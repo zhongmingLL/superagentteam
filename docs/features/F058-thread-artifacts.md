@@ -94,5 +94,9 @@ operator 想回看时只能翻聊天记录。Clowder F232 的结论是“按 thr
 - web ArtifactsPane 5/5 + Workspace tab 切换；**32 files / 156 tests** + build
 - 隔离栈 3007/3016：3 artifacts（file/image/code）、筛选/详情/390 截图
   `docs/design/F058/`
+- 合入与部署：PR #288 merged `52ca52767`；砚砚 approve @ `7f0152a2c`，CI 5/5；
+  runtime 3005/3014 已部署 `52ca52767`；`/api/thread-artifacts` 200、legacy
+  `/api/artifacts` 仍 200、Web 模块已加载。
+- v2：file artifact 指向 workspace 内路径时联动 F057 Explorer（当前仅外链）。
 
 [宪宪/deepseek-flash🐾]

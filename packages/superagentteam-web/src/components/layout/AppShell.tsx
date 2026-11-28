@@ -11,6 +11,7 @@ import { NewThreadDialog } from "@/components/threads/NewThreadDialog";
 import { NavRail } from "@/components/layout/NavRail";
 import { SessionChainButton } from "@/components/session/SessionChainButton";
 import { ObservabilityButton } from "@/components/observability/ObservabilityButton";
+import { WorkspaceButton } from "@/components/workspace/WorkspaceButton";
 import { Icon } from "@/components/ui/Icon";
 import { usePolling } from "@/lib/polling";
 
@@ -100,6 +101,7 @@ export function AppShell() {
 					</div>
 					<div className="st-topbar-actions">
 						<ObservabilityButton threadId={activeThreadId} />
+						<WorkspaceButton threadId={activeThreadId} />
 						<SessionChainButton threadId={activeThreadId} agents={agents} />
 						<button
 							type="button"

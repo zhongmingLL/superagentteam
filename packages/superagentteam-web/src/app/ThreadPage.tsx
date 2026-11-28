@@ -5,6 +5,7 @@ import { Composer } from "@/components/chat/Composer";
 import { MessageList } from "@/components/chat/MessageList";
 import { LivePill } from "@/components/a2a/LivePill";
 import { QueueStrip } from "@/components/a2a/QueueStrip";
+import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
 import { useA2AStore } from "@/domains/a2a/store";
 import { useAgentStore } from "@/domains/agent/store";
 import { useChatStore } from "@/domains/chat/store";
@@ -13,6 +14,7 @@ import { useExecutionStore } from "@/domains/events/execution-store";
 import { useEventStore } from "@/domains/events/store";
 import { useThreadEvents } from "@/domains/events/use-thread-events";
 import { useThreadStore } from "@/domains/thread/store";
+import { useWorkspaceStore } from "@/domains/workspace/store";
 import { initialForName, toneFor } from "@/lib/identity";
 import { usePolling } from "@/lib/polling";
 
@@ -68,6 +70,8 @@ export function ThreadPage() {
 	const openedThreadRef = useRef<string | null>(null);
 	const lastMarkedRef = useRef<{ threadId: string; messageId: string } | null>(null);
 	const [stopError, setStopError] = useState<string | undefined>();
+	const workspaceOpen = useWorkspaceStore((state) => state.threadId === threadId && state.open);
+	const closeWorkspace = useWorkspaceStore((state) => state.close);
 
 	const handleEventRefresh = useCallback(
 		(topics: readonly ChangeTopic[]) => {
@@ -221,7 +225,11 @@ export function ThreadPage() {
 				</header>
 			</section>
 			<div className="st-thread-divider" data-testid="thread-header-divider" aria-hidden="true" />
-			<section className="st-thread-page-body" aria-busy={!chatMatches || chatStatus === "loading"}>
+			<section
+				className={`st-thread-page-body${workspaceOpen ? " has-workspace" : ""}`}
+				aria-busy={!chatMatches || chatStatus === "loading"}
+			>
+			<div className="st-thread-main-column">
 			{deleted ? <p className="st-thread-deleted">这个对话已删除，历史只读。</p> : null}
 			{realtimeStatus === "fallback" ? (
 				<p className="st-realtime-note" role="status">
@@ -305,6 +313,14 @@ export function ThreadPage() {
 					disabledReason="这个对话已删除，不能再发送消息。"
 				/>
 			</div>
+			</div>
+			{workspaceOpen ? (
+				<WorkspacePanel
+					threadId={threadId}
+					rootLabel={thread.projectPath.split(/[\\/]/).filter(Boolean).pop() ?? thread.projectPath}
+					onClose={closeWorkspace}
+				/>
+			) : null}
 			</section>
 		</>
 	);

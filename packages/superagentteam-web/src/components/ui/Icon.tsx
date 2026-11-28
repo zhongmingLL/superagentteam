@@ -24,7 +24,10 @@ export type IconName =
 	| "brain"
 	| "sun"
 	| "moon"
-	| "activity";
+	| "activity"
+	| "folder"
+	| "file"
+	| "refresh";
 
 const paths: Record<IconName, ReactNode> = {
 	threads: (
@@ -172,11 +175,25 @@ const paths: Record<IconName, ReactNode> = {
 	),
 	moon: <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />,
 	activity: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
+	folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
+	file: (
+		<>
+			<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+			<path d="M14 2v6h6" />
+		</>
+	),
+	refresh: (
+		<>
+			<path d="M21 12a9 9 0 1 1-2.64-6.36" />
+			<path d="M21 3v6h-6" />
+		</>
+	),
 };
 
-export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
+export function Icon({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) {
 	return (
 		<svg
+			className={className}
 			aria-hidden="true"
 			focusable="false"
 			width={size}

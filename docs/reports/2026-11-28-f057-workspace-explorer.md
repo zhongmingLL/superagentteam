@@ -58,6 +58,19 @@ thread 右侧文件树 + 文件查看，不切 IDE 就能和 agent 一起看代�
 - 截图：`docs/design/F057/f057-workspace-{markdown,code,image}-1440.png`、
   `f057-workspace-390.png`。
 
+## 部署复核补充（安全硬化）
+
+部署后在真实 runtime 复核发现：tree 已跳过 `.git`/`node_modules`，但直接
+`file?path=.git/config` 仍可读（`evaluateMemoryPath` 只拦文件名/前缀，不拦目录
+段）。这是与“denylist 目录不可读”契约不一致的 P2 缺口，已修：
+
+- `resolveEntry` 现在对相对路径的每个段执行与 tree 相同的 denied-entry 检查；
+  `.git`/`node_modules`/`dist`/构建目录/agent 状态目录（`.claude`/`.gemini`/
+  `.kimi-code`/`.pi`/`.codex`/`.cat-cafe`/`.worktrees`/`.playwright-mcp`）直接
+  403 path_denied。
+- 回归：`.git/config`、`node_modules/pkg/index.js`、`.claude/settings.json`、
+  `dist/app.js` 均 403；API 7/7 继续绿。
+
 ## 已知限制
 
 - 只读：无编辑/上传/搜索/diff/Git tab/terminal/browser preview/artifact 聚合/

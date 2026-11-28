@@ -37,6 +37,14 @@ export const MAX_MEDIA_BYTES = 10 * 1024 * 1024;
 const EXTRA_DENIED_DIRS = new Set([
 	".superagentteam",
 	".codeteam",
+	".claude",
+	".gemini",
+	".kimi-code",
+	".pi",
+	".codex",
+	".cat-cafe",
+	".worktrees",
+	".playwright-mcp",
 	".next",
 	".turbo",
 	".cache",
@@ -142,6 +150,10 @@ export function normalizeRelativePath(input: string | undefined): string {
 }
 
 function resolveEntry(root: string, relativePath: string): { absolutePath: string; relativePath: string } {
+	const segments = relativePath.split("/").filter((segment) => segment !== "");
+	if (segments.some((segment) => deniedEntry(segment))) {
+		throw new WorkspaceError("path_denied", "path contains a denied segment");
+	}
 	const decision = evaluateMemoryPath(relativePath, { root });
 	if (!decision.allowed) {
 		throw new WorkspaceError("path_denied", `path denied: ${decision.reason}`);

@@ -54,6 +54,8 @@ describe("F057 workspace API", () => {
 		mkdirSync(join(projectDir, "assets"), { recursive: true });
 		mkdirSync(join(projectDir, "node_modules", "pkg"), { recursive: true });
 		mkdirSync(join(projectDir, "dist"), { recursive: true });
+		mkdirSync(join(projectDir, ".git"), { recursive: true });
+		mkdirSync(join(projectDir, ".claude"), { recursive: true });
 		mkdirSync(outsideDir, { recursive: true });
 		writeFileSync(join(projectDir, "README.md"), "# Hello\n\nworkspace demo\n");
 		writeFileSync(join(projectDir, "src", "app.ts"), "export const x = 1;\n");
@@ -63,6 +65,8 @@ describe("F057 workspace API", () => {
 		writeFileSync(join(projectDir, "secret.pem"), "-----BEGIN PRIVATE KEY-----\n");
 		writeFileSync(join(projectDir, "node_modules", "pkg", "index.js"), "module.exports = 1\n");
 		writeFileSync(join(projectDir, "dist", "app.js"), "built\n");
+		writeFileSync(join(projectDir, ".git", "config"), "[remote]\n\turl = https://token@example.com/repo.git\n");
+		writeFileSync(join(projectDir, ".claude", "settings.json"), '{"secret":"state"}\n');
 		writeFileSync(join(projectDir, "big.txt"), "x".repeat(600 * 1024));
 		writeFileSync(join(projectDir, "binary.bin"), Buffer.from([0x00, 0x01, 0x02, 0xff]));
 		writeFileSync(join(outsideDir, "outside.txt"), "outside secret\n");
@@ -187,6 +191,12 @@ describe("F057 workspace API", () => {
 		const symlink = await fetch(url("/api/workspace/file", "&path=symlink-out"), { headers });
 		expect(symlink.status).toBe(403);
 		expect(((await symlink.json()) as { error: string }).error).toBe("path_denied");
+
+		for (const path of [".git/config", "node_modules/pkg/index.js", ".claude/settings.json", "dist/app.js"]) {
+			const denied = await fetch(url("/api/workspace/file", `&path=${encodeURIComponent(path)}`), { headers });
+			expect(denied.status).toBe(403);
+			expect(((await denied.json()) as { error: string }).error).toBe("path_denied");
+		}
 	});
 
 	it("rejects directories, binary files, oversized text and unsupported media", async () => {

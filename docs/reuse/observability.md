@@ -72,6 +72,10 @@ updated: 2026-10-29
   `/api/tool-usage`、`/api/logs/tail` 的 operator auth/HTTP/Console 面归 W7a；
   `/request-generations` 归 W7+。契约冻结在
   `packages/superagentteam-daemon/src/observability/contracts.ts`。
+- **F059 人形轨迹（2026-11-29）**：`/api/thread-trajectory` 从
+  invocation/turn/attempt/messages canonical 账本投影 input→dispatch→turn→
+  tool→terminal→response；Workspace「轨迹」tab；不复制 raw events、不内联
+  tool args/result；F055 raw traces/metrics/logs 继续是 raw 面。
 
 ## 风险与回滚
 

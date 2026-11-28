@@ -114,6 +114,14 @@ export class InvocationRecordStore {
 		return row ? mapRecord(row) : null;
 	}
 
+	/** F059: newest-first invocation list for the thread trajectory projection. */
+	listByThread(threadId: string, limit = 20): InvocationRecord[] {
+		const rows = this.db
+			.prepare("SELECT * FROM invocation_records WHERE thread_id = ? ORDER BY created_at DESC LIMIT ?")
+			.all(threadId, limit) as unknown as RecordRow[];
+		return rows.map(mapRecord);
+	}
+
 	/**
 	 * Claim-time status flip (G-02). Idempotent on running (returns the
 	 * record); terminal or missing returns null so callers distinguish

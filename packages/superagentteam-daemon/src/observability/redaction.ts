@@ -148,6 +148,7 @@ export const TRACE_ATTRIBUTE_ALLOWLIST: ReadonlyMap<string, TraceAttributeClassi
 	["target.count", "number"],
 	["entry.count", "number"],
 	["artifact.count", "number"],
+	["invocation.count", "number"],
 	["workspace.kind", "string"],
 	["tool.status", "string"],
 	["profile.id", "string"],

@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { MessageContent } from "@/components/chat/MessageContent";
 import { Icon } from "@/components/ui/Icon";
 import { ArtifactsPane } from "@/components/workspace/ArtifactsPane";
+import { TrajectoryPane } from "@/components/workspace/TrajectoryPane";
 import type { ArtifactsApi } from "@/domains/artifacts/api";
+import type { TrajectoryApi } from "@/domains/trajectory/api";
 import {
 	workspaceApi,
 	type WorkspaceEntryView,
@@ -48,12 +50,23 @@ export interface WorkspacePanelProps {
 	rootLabel?: string;
 	api?: WorkspaceApi;
 	artifactsApi?: ArtifactsApi;
+	trajectoryApi?: TrajectoryApi;
+	agentLabel?: (agentId: string) => string;
 	onClose: () => void;
 }
 
-export function WorkspacePanel({ threadId, rootLabel, api = workspaceApi, artifactsApi, onClose }: WorkspacePanelProps) {
-	const [mode, setMode] = useState<"files" | "artifacts">("files");
+export function WorkspacePanel({
+	threadId,
+	rootLabel,
+	api = workspaceApi,
+	artifactsApi,
+	trajectoryApi,
+	agentLabel,
+	onClose,
+}: WorkspacePanelProps) {
+	const [mode, setMode] = useState<"files" | "artifacts" | "trajectory">("files");
 	const [artifactsRefresh, setArtifactsRefresh] = useState(0);
+	const [trajectoryRefresh, setTrajectoryRefresh] = useState(0);
 	const [trees, setTrees] = useState<Record<string, WorkspaceTreeView>>({});
 	const [treeLoading, setTreeLoading] = useState<ReadonlySet<string>>(() => new Set());
 	const [treeErrors, setTreeErrors] = useState<Record<string, string>>({});
@@ -264,10 +277,13 @@ export function WorkspacePanel({ threadId, rootLabel, api = workspaceApi, artifa
 					<button
 						type="button"
 						className="st-icon-button"
-						aria-label={mode === "files" ? "刷新 Workspace" : "刷新产物"}
+						aria-label={
+							mode === "files" ? "刷新 Workspace" : mode === "artifacts" ? "刷新产物" : "刷新轨迹"
+						}
 						onClick={() => {
 							if (mode === "files") void refresh();
-							else setArtifactsRefresh((current) => current + 1);
+							else if (mode === "artifacts") setArtifactsRefresh((current) => current + 1);
+							else setTrajectoryRefresh((current) => current + 1);
 						}}
 						disabled={refreshing}
 					>
@@ -296,6 +312,15 @@ export function WorkspacePanel({ threadId, rootLabel, api = workspaceApi, artifa
 					onClick={() => setMode("artifacts")}
 				>
 					产物
+				</button>
+				<button
+					type="button"
+					role="tab"
+					aria-selected={mode === "trajectory"}
+					className={`st-workspace-tab${mode === "trajectory" ? " is-active" : ""}`}
+					onClick={() => setMode("trajectory")}
+				>
+					轨迹
 				</button>
 			</div>
 			{mode === "files" ? (
@@ -328,8 +353,15 @@ export function WorkspacePanel({ threadId, rootLabel, api = workspaceApi, artifa
 					<div className="st-workspace-viewer-body">{renderViewer()}</div>
 				</section>
 			</div>
-			) : (
+			) : mode === "artifacts" ? (
 				<ArtifactsPane threadId={threadId} api={artifactsApi} refreshSignal={artifactsRefresh} />
+			) : (
+				<TrajectoryPane
+					threadId={threadId}
+					api={trajectoryApi}
+					agentLabel={agentLabel}
+					refreshSignal={trajectoryRefresh}
+				/>
 			)}
 		</aside>
 	);

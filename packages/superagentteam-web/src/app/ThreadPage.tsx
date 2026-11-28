@@ -318,6 +318,7 @@ export function ThreadPage() {
 				<WorkspacePanel
 					threadId={threadId}
 					rootLabel={thread.projectPath.split(/[\\/]/).filter(Boolean).pop() ?? thread.projectPath}
+					agentLabel={(agentId) => agents.find((agent) => agent.id === agentId)?.displayName ?? agentId}
 					onClose={closeWorkspace}
 				/>
 			) : null}

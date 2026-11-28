@@ -38,6 +38,10 @@ updated: 2026-11-28
   - 与 Clowder 的差异：Clowder 前端 send + PATCH block-state 两步；SAT 收成一个
     服务端 action，因为 message identity / 投递真相由服务端持有。
   - `OptionAction`（F155 直接 callback endpoint）仍 deferred；审批/权限块仍禁止。
+- **F057 Workspace Explorer v1（2026-11-28）**：thread 右侧只读文件树 +
+  Markdown/代码/图片/音频查看；root=thread.projectPath，客户端只传相对路径；
+  realpath containment/traversal/symlink/denylist 拒绝；tree/file/file-raw
+  GET API。写/搜索/diff/Git/browser/terminal/artifact 仍 deferred。
 
 ## 代码面
 
@@ -62,6 +66,8 @@ SuperAgentTeam 落点：
 - `card` 的 body 复用 Hub 的 markdown 渲染；`html_widget` 用 sandbox iframe；
   `media_gallery` / `file` / `audio` 只读 URL；`interactive` 选择返回已落地
   （F056），`OptionAction` callback 仍未接入。
+- Workspace 以 `thread.projectPath` 为唯一 root；不引入 Clowder 的
+  worktreeId/linked-root 抽象，直到 SAT 真的有 worktree 需求。
 - 不引入 Clowder 的上传、TTS、任意 RichBlock action endpoint、转发与 recall
   管线；这些是后续独立决策。
 - 未知 kind 必须显示 fallback，不静默丢弃；块数/媒体数/高度有边界。

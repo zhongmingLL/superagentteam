@@ -18,6 +18,7 @@ import { createQueueRoutes, type QueueRoutes } from "./routes/queue.ts";
 import { createSessionRoutes, type SessionRoutes } from "./routes/sessions.ts";
 import { createTelemetryRoutes, type TelemetryRoutes } from "./routes/telemetry.ts";
 import { createThreadRoutes } from "./routes/threads.ts";
+import { createWorkspaceRoutes, type WorkspaceRoutes } from "./routes/workspace.ts";
 import {
 	type BrowserSession,
 	hasForbiddenIdentityHeaders,
@@ -95,6 +96,9 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 		: null;
 	const messageActionRoutes: MessageActionRoutes | null = options.a2a
 		? createMessageActionRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus, clock })
+		: null;
+	const workspaceRoutes: WorkspaceRoutes | null = options.a2a
+		? createWorkspaceRoutes({ runtime: options.a2a.runtime })
 		: null;
 	const queueRoutes: QueueRoutes | null = options.a2a
 		? createQueueRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus })
@@ -262,12 +266,14 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (liveRoutes?.handle(request, response, url, context)) return true;
 			if (messageRoutes && (await messageRoutes.handle(request, response, url, context))) return true;
 			if (messageActionRoutes && (await messageActionRoutes.handle(request, response, url, context))) return true;
+			if (workspaceRoutes?.handle(request, response, url, context)) return true;
 			if (agentRoutes && (await agentRoutes.handle(request, response, url, context))) return true;
 			if (legacyRoutes?.handle(request, response, url, context)) return true;
 			if (
 				!threadRoutes ||
 				!messageRoutes ||
 				!messageActionRoutes ||
+				!workspaceRoutes ||
 				!queueRoutes ||
 				!liveRoutes ||
 				!invocationRoutes ||

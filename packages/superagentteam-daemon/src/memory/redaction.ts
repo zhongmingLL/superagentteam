@@ -264,3 +264,13 @@ export function isAllowedEvidenceFile(relativePath: string): boolean {
 	if (isDeniedName(basename)) return false;
 	return basename.endsWith(".md");
 }
+
+/**
+ * F057: shared path deny policy for read-only workspace browsing. Directory
+ * names use the memory indexer's skip set; file names use the secret denylist
+ * (.env*, *.pem, credentials*, secrets*, ...).
+ */
+export function isDeniedWorkspaceEntry(name: string): boolean {
+	const lower = name.toLowerCase();
+	return DENIED_DIRS.has(lower) || isDeniedName(name);
+}

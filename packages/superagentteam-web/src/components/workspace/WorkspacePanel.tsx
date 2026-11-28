@@ -1,0 +1,304 @@
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+
+import { MessageContent } from "@/components/chat/MessageContent";
+import { Icon } from "@/components/ui/Icon";
+import {
+	workspaceApi,
+	type WorkspaceEntryView,
+	type WorkspaceApi,
+	type WorkspaceFileView,
+	type WorkspaceTreeView,
+} from "@/domains/workspace/api";
+import { ApiError } from "@/lib/api/client.ts";
+
+const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"]);
+const AUDIO_EXTENSIONS = new Set([".mp3", ".wav", ".ogg", ".m4a"]);
+const MARKDOWN_EXTENSIONS = new Set([".md", ".mdx"]);
+const MAX_RENDER_LINES = 4000;
+
+type FileState =
+	| { kind: "empty" }
+	| { kind: "loading"; path: string }
+	| { kind: "markdown"; path: string; file: WorkspaceFileView }
+	| { kind: "text"; path: string; file: WorkspaceFileView }
+	| { kind: "image"; path: string; url: string }
+	| { kind: "audio"; path: string; url: string }
+	| { kind: "error"; path: string; code?: string; message: string };
+
+function extensionOf(path: string): string {
+	const dot = path.lastIndexOf(".");
+	return dot >= 0 ? path.slice(dot).toLowerCase() : "";
+}
+
+function formatBytes(size: number): string {
+	if (size < 1024) return `${size} B`;
+	if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+	return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function errorMessage(error: unknown): { code?: string; message: string } {
+	if (error instanceof ApiError) return { code: error.code, message: error.message };
+	return { message: error instanceof Error ? error.message : "加载失败" };
+}
+
+export interface WorkspacePanelProps {
+	threadId: string;
+	rootLabel?: string;
+	api?: WorkspaceApi;
+	onClose: () => void;
+}
+
+export function WorkspacePanel({ threadId, rootLabel, api = workspaceApi, onClose }: WorkspacePanelProps) {
+	const [trees, setTrees] = useState<Record<string, WorkspaceTreeView>>({});
+	const [treeLoading, setTreeLoading] = useState<ReadonlySet<string>>(() => new Set());
+	const [treeErrors, setTreeErrors] = useState<Record<string, string>>({});
+	const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+	const [selectedPath, setSelectedPath] = useState<string | null>(null);
+	const [fileState, setFileState] = useState<FileState>({ kind: "empty" });
+	const [refreshing, setRefreshing] = useState(false);
+
+	const loadTree = useCallback(
+		async (path: string) => {
+			setTreeLoading((current) => new Set(current).add(path));
+			setTreeErrors((current) => {
+				const next = { ...current };
+				delete next[path];
+				return next;
+			});
+			try {
+				const tree = await api.tree(threadId, path, 1);
+				setTrees((current) => ({ ...current, [path]: tree }));
+			} catch (error) {
+				setTreeErrors((current) => ({ ...current, [path]: errorMessage(error).message }));
+			} finally {
+				setTreeLoading((current) => {
+					const next = new Set(current);
+					next.delete(path);
+					return next;
+				});
+			}
+		},
+		[api, threadId],
+	);
+
+	const loadFile = useCallback(
+		async (path: string) => {
+			const extension = extensionOf(path);
+			if (IMAGE_EXTENSIONS.has(extension)) {
+				setFileState({ kind: "image", path, url: api.rawUrl(threadId, path) });
+				return;
+			}
+			if (AUDIO_EXTENSIONS.has(extension)) {
+				setFileState({ kind: "audio", path, url: api.rawUrl(threadId, path) });
+				return;
+			}
+			setFileState({ kind: "loading", path });
+			try {
+				const file = await api.file(threadId, path);
+				setFileState({
+					kind: MARKDOWN_EXTENSIONS.has(extension) ? "markdown" : "text",
+					path,
+					file,
+				});
+			} catch (error) {
+				setFileState({ kind: "error", path, ...errorMessage(error) });
+			}
+		},
+		[api, threadId],
+	);
+
+	useEffect(() => {
+		setTrees({});
+		setTreeErrors({});
+		setExpanded(new Set());
+		setSelectedPath(null);
+		setFileState({ kind: "empty" });
+		void loadTree("");
+	}, [threadId, loadTree]);
+
+	const toggleDirectory = (path: string) => {
+		setExpanded((current) => {
+			const next = new Set(current);
+			if (next.has(path)) next.delete(path);
+			else next.add(path);
+			return next;
+		});
+		if (trees[path] === undefined) void loadTree(path);
+	};
+
+	const openFile = (path: string) => {
+		setSelectedPath(path);
+		void loadFile(path);
+	};
+
+	const refresh = async () => {
+		setRefreshing(true);
+		setTrees({});
+		setTreeErrors({});
+		setExpanded(new Set());
+		await loadTree("");
+		if (selectedPath !== null) await loadFile(selectedPath);
+		setRefreshing(false);
+	};
+
+	const renderEntries = (entries: WorkspaceEntryView[], depth: number): ReactNode =>
+		entries.map((entry) => {
+			if (entry.type === "directory") {
+				const open = expanded.has(entry.path);
+				const childTree = trees[entry.path];
+				return (
+					<div key={entry.path} className="st-workspace-node">
+						<button
+							type="button"
+							className={`st-workspace-row is-dir${open ? " is-open" : ""}`}
+							style={{ paddingLeft: 8 + depth * 14 }}
+							aria-expanded={open}
+							onClick={() => toggleDirectory(entry.path)}
+						>
+							<Icon name="chevron" size={12} className="st-workspace-chevron" />
+							<Icon name="folder" size={14} />
+							<span className="st-workspace-row-name">{entry.name}</span>
+						</button>
+						{open ? (
+							treeLoading.has(entry.path) ? (
+								<p className="st-workspace-note" style={{ paddingLeft: 22 + depth * 14 }}>
+									加载中…
+								</p>
+							) : treeErrors[entry.path] ? (
+								<p className="st-workspace-error" style={{ paddingLeft: 22 + depth * 14 }}>
+									{treeErrors[entry.path]}
+								</p>
+							) : (
+								<>
+									{renderEntries(childTree?.entries ?? entry.children ?? [], depth + 1)}
+									{childTree?.truncated ? (
+										<p className="st-workspace-note" style={{ paddingLeft: 22 + depth * 14 }}>
+											目录过大，仅展示前 500 项
+										</p>
+									) : null}
+								</>
+							)
+						) : null}
+					</div>
+				);
+			}
+			return (
+				<button
+					key={entry.path}
+					type="button"
+					className={`st-workspace-row${selectedPath === entry.path ? " is-selected" : ""}`}
+					style={{ paddingLeft: 8 + depth * 14 }}
+					onClick={() => openFile(entry.path)}
+				>
+					<span className="st-workspace-row-spacer" aria-hidden="true" />
+					<Icon name="file" size={14} />
+					<span className="st-workspace-row-name">{entry.name}</span>
+					{entry.size !== undefined ? <span className="st-workspace-row-size">{formatBytes(entry.size)}</span> : null}
+				</button>
+			);
+		});
+
+	const renderViewer = (): ReactNode => {
+		switch (fileState.kind) {
+			case "empty":
+				return <p className="st-workspace-empty">选择一个文件查看内容</p>;
+			case "loading":
+				return <p className="st-workspace-note">加载 {fileState.path}…</p>;
+			case "error":
+				return (
+					<div className="st-workspace-error" role="alert">
+						<strong>{fileState.code ?? "读取失败"}</strong>
+						<span>{fileState.message}</span>
+					</div>
+				);
+			case "image":
+				return <img className="st-workspace-image" src={fileState.url} alt={fileState.path} />;
+			case "audio":
+				return <audio className="st-workspace-audio" controls src={fileState.url} />;
+			case "markdown":
+				return (
+					<div className="st-workspace-markdown">
+						<MessageContent content={fileState.file.content} />
+					</div>
+				);
+			case "text": {
+				const lines = fileState.file.content.split("\n");
+				const shown = lines.slice(0, MAX_RENDER_LINES);
+				return (
+					<>
+						<pre className="st-workspace-code">
+							<code>
+								{shown.map((line, index) => (
+									<span className="st-workspace-line" key={index}>
+										<span className="st-workspace-line-no" aria-hidden="true">
+											{index + 1}
+										</span>
+										<span className="st-workspace-line-text">{line === "" ? " " : line}</span>
+									</span>
+								))}
+							</code>
+						</pre>
+						{lines.length > MAX_RENDER_LINES ? (
+							<p className="st-workspace-note">文件较长，仅展示前 {MAX_RENDER_LINES} 行</p>
+						) : null}
+					</>
+				);
+			}
+		}
+	};
+
+	const rootTree = trees[""];
+	return (
+		<aside className="st-workspace-panel" aria-label="Workspace">
+			<header className="st-workspace-header">
+				<div className="st-workspace-title">
+					<strong>Workspace</strong>
+					{rootLabel ? <span className="st-workspace-root">{rootLabel}</span> : null}
+				</div>
+				<div className="st-workspace-header-actions">
+					<button
+						type="button"
+						className="st-icon-button"
+						aria-label="刷新 Workspace"
+						onClick={() => void refresh()}
+						disabled={refreshing}
+					>
+						<Icon name="refresh" size={15} />
+					</button>
+					<button type="button" className="st-icon-button" aria-label="关闭 Workspace" onClick={onClose}>
+						<Icon name="close" size={16} />
+					</button>
+				</div>
+			</header>
+			<div className="st-workspace-body">
+				<div className="st-workspace-tree" role="tree" aria-label="文件树">
+					{treeLoading.has("") && rootTree === undefined ? (
+						<p className="st-workspace-note">加载中…</p>
+					) : treeErrors[""] ? (
+						<p className="st-workspace-error" role="alert">
+							{treeErrors[""]}
+						</p>
+					) : rootTree && rootTree.entries.length > 0 ? (
+						<>
+							{renderEntries(rootTree.entries, 0)}
+							{rootTree.truncated ? (
+								<p className="st-workspace-note">目录过大，仅展示前 500 项</p>
+							) : null}
+						</>
+					) : (
+						<p className="st-workspace-note">目录为空</p>
+					)}
+				</div>
+				<section className="st-workspace-viewer" aria-label="文件预览">
+					<header className="st-workspace-viewer-head">
+						<span className="st-workspace-viewer-path">{selectedPath ?? "预览"}</span>
+						{fileState.kind === "markdown" || fileState.kind === "text" ? (
+							<span className="st-workspace-viewer-size">{formatBytes(fileState.file.size)}</span>
+						) : null}
+					</header>
+					<div className="st-workspace-viewer-body">{renderViewer()}</div>
+				</section>
+			</div>
+		</aside>
+	);
+}

@@ -1,0 +1,118 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
+import type { WorkspaceApi, WorkspaceTreeView } from "@/domains/workspace/api";
+import { ApiError } from "@/lib/api/client.ts";
+
+const ROOT_TREE: WorkspaceTreeView = {
+	path: "",
+	truncated: false,
+	entries: [
+		{ name: "docs", path: "docs", type: "directory" },
+		{ name: "src", path: "src", type: "directory" },
+		{ name: "README.md", path: "README.md", type: "file", size: 20 },
+		{ name: "big.txt", path: "big.txt", type: "file", size: 600_000 },
+		{ name: "image.png", path: "image.png", type: "file", size: 100 },
+	],
+};
+
+const DOCS_TREE: WorkspaceTreeView = {
+	path: "docs",
+	truncated: false,
+	entries: [{ name: "guide.md", path: "docs/guide.md", type: "file", size: 10 }],
+};
+
+const SRC_TREE: WorkspaceTreeView = {
+	path: "src",
+	truncated: false,
+	entries: [{ name: "app.ts", path: "src/app.ts", type: "file", size: 40 }],
+};
+
+function fakeApi(): WorkspaceApi {
+	return {
+		tree: vi.fn(async (_threadId: string, path = "") => {
+			if (path === "docs") return DOCS_TREE;
+			if (path === "src") return SRC_TREE;
+			return ROOT_TREE;
+		}),
+		file: vi.fn(async (_threadId: string, path: string) => {
+			if (path === "README.md") {
+				return {
+					path,
+					size: 18,
+					sha256: "a".repeat(64),
+					mime: "text/markdown",
+					content: "# Hello\n\nWorld",
+				};
+			}
+			if (path === "src/app.ts") {
+				return {
+					path,
+					size: 40,
+					sha256: "b".repeat(64),
+					mime: "text/typescript",
+					content: "export const x = 1;\nexport const y = 2;",
+				};
+			}
+			throw new ApiError(403, "path_denied", "path denied", {});
+		}),
+		rawUrl: (threadId: string, path: string) =>
+			`/api/workspace/file/raw?threadId=${encodeURIComponent(threadId)}&path=${encodeURIComponent(path)}`,
+	};
+}
+
+describe("F057 WorkspacePanel", () => {
+	it("renders the root tree and expands directories lazily", async () => {
+		const api = fakeApi();
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		expect(await screen.findByRole("button", { name: /README\.md/ })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "docs" })).toBeInTheDocument();
+		expect(api.tree).toHaveBeenCalledWith("thread:1", "", 1);
+
+		fireEvent.click(screen.getByRole("button", { name: "docs" }));
+		expect(await screen.findByRole("button", { name: /guide\.md/ })).toBeInTheDocument();
+		expect(api.tree).toHaveBeenCalledWith("thread:1", "docs", 1);
+	});
+
+	it("renders markdown files and code files with line numbers", async () => {
+		const api = fakeApi();
+		const { container } = render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		fireEvent.click(await screen.findByRole("button", { name: /README\.md/ }));
+		expect(await screen.findByRole("heading", { name: "Hello" })).toBeInTheDocument();
+		expect(api.file).toHaveBeenCalledWith("thread:1", "README.md");
+
+		fireEvent.click(screen.getByRole("button", { name: "src" }));
+		fireEvent.click(await screen.findByRole("button", { name: /app\.ts/ }));
+		expect(await screen.findByText("export const x = 1;")).toBeInTheDocument();
+		expect(container.querySelectorAll(".st-workspace-line-no")).toHaveLength(2);
+	});
+
+	it("opens images through the raw endpoint without reading them as text", async () => {
+		const api = fakeApi();
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		fireEvent.click(await screen.findByRole("button", { name: /image\.png/ }));
+		const image = await screen.findByRole("img");
+		expect(image).toHaveAttribute("src", "/api/workspace/file/raw?threadId=thread%3A1&path=image.png");
+		expect(api.file).not.toHaveBeenCalledWith("thread:1", "image.png");
+	});
+
+	it("shows typed errors and calls onClose", async () => {
+		const api = fakeApi();
+		const onClose = vi.fn();
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={onClose} />);
+		fireEvent.click(await screen.findByRole("button", { name: /big\.txt/ }));
+		const alert = await screen.findByRole("alert");
+		expect(alert).toHaveTextContent("path_denied");
+		fireEvent.click(screen.getByRole("button", { name: "关闭 Workspace" }));
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
+	it("refreshes the root tree", async () => {
+		const api = fakeApi();
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		await screen.findByRole("button", { name: /README\.md/ });
+		fireEvent.click(screen.getByRole("button", { name: "刷新 Workspace" }));
+		await waitFor(() => expect(api.tree).toHaveBeenCalledTimes(2));
+	});
+});

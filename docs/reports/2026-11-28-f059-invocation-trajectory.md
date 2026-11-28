@@ -56,8 +56,20 @@ operator 2026-11-28：F055 已有 raw traces/metrics/logs，人形轨迹是独�
 - 运行中 invocation 只显示已发生步骤；不会虚构终态。
 - 跨 thread 全局轨迹、控制面（重试/取消/接管）不在 v1。
 
+## 合入与部署
+
+- PR #290 merged `306b9fb997c00da0badfc476b4d5f401be1a62f0`；非作者 review：
+  砚砚 approve @ `b4552a018`，CI run `46164008491` 5/5。
+- 部署：runtime 3005/3014 已重启到 `306b9fb99`；`/health.runningRevision` 一致。
+- 部署核验（真实 runtime，`queue-测试`）：`/api/thread-trajectory` 返回 5/7 个
+  真实 invocation（completed，22/30/6 步），`truncated` 按 limit 生效；Web 已加载
+  `thread-trajectory` API 模块。
+- **v2 建议（砚砚 review 注，非阻塞）**：轨迹步骤未来可与 F055 span 交叉引用，
+  做 span duration vs step duration 对账；v1 不需要。
+
 ## 状态
 
-- 实现、单测、fullstack、隔离栈验收完成；待非作者 review、CI、合入与 runtime 部署。
+- 实现、单测、fullstack、隔离栈、非作者 review、合入与 runtime 部署完成；
+  待 operator 实机确认后标 `done`。
 
 [宪宪/deepseek-flash🐾]

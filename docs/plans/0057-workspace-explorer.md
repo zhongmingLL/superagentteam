@@ -58,7 +58,10 @@ source_decision: "operator 2026-11-28: 先做只读 Workspace Explorer"
 
 1. daemon full + web tests/build。
 2. 隔离栈 3007/3016 + 真实目录；1440/390 截图 `docs/design/F057/`。
-3. F057 feature/report/BACKLOG/docs index；reuse card 更新；review + CI + merge +
+3. **部署复核 checklist**：tree 与直接 file/raw 的 denylist 必须一致
+   （`.git`/`node_modules`/构建目录/agent 状态目录）；用一条 denied 直读 + 一条
+   allowed 直读验证。
+4. F057 feature/report/BACKLOG/docs index；reuse card 更新；review + CI + merge +
    runtime 部署。
 
 ## 验证命令

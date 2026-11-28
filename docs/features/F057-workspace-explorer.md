@@ -116,5 +116,9 @@ v1 直接 `threadId + relative path`，不引入 Clowder 的 worktreeId 抽象�
 - web 6/6（panel+store）；**31 files / 150 tests** + tsc/vite build
 - 隔离栈 3007/3016：markdown/code/image 查看、denylist 生效、390
   `scrollWidth=390`；截图 `docs/design/F057/`
+- 合入与部署：PR #285 merged `a81d7d56e`（review `cf3679a65`）+ 安全 fix
+  PR #286 merged `efa8cfff4`（review `970e0e4cf`）；runtime 3005/3014 已部署
+  `efa8cfff4`；`.git/config`/node_modules 直读 403、README 200。
+- 部署复核项：tree 与 file/raw 的 denylist 一致性（本次部署自查抓到并修复）。
 
 [宪宪/deepseek-flash🐾]

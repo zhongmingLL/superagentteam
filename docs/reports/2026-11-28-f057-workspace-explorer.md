@@ -82,8 +82,25 @@ thread 右侧文件树 + 文件查看，不切 IDE 就能和 agent 一起看代�
   媒体 10MB 上限；SVG 走文本查看而非图片渲染。
 - root 固定为 thread.projectPath；不支持多 root/linked roots/worktreeId。
 
+## 合入与部署
+
+- PR #285 merged `a81d7d56e`；非作者 review：砚砚 approve @ `cf3679a65`，CI 5/5。
+- 部署复核发现 P2：tree 跳过 `.git`/`node_modules`，但直接 `file?path=.git/config`
+  仍可读（tree/file denylist 分叉）。PR #286 merged `efa8cfff4`；砚砚 approve @
+  `970e0e4cf`，CI 5/5；`resolveEntry` 增加 per-segment denied 检查，补齐
+  agent/tool 状态目录。
+- 部署：runtime 3005/3014 已重启到 `efa8cfff4`；`/health.runningRevision` 一致。
+- 部署核验（真实 runtime，thread projectPath=`/home/ming/agent/codeteam`）：
+  - `.git/config`、`node_modules/.package-lock.json` → `403 path_denied`；
+  - `README.md` → 200；
+  - tree 不出现 `.git`/`node_modules`；Web 已加载 workspace API 模块。
+- **部署复核 checklist（砚砚建议）**：文件树与直接 file/raw 读取的 denylist
+  必须一致性复核（本次 P2 即由此发现）；同类策略分叉应作为 workspace 类
+  feature 的固定部署检查项。
+
 ## 状态
 
-- 实现、单测、全量、隔离栈验收完成；待非作者 review、CI、合入与 runtime 部署。
+- 实现、单测、全量、隔离栈、两轮非作者 review、合入与 runtime 部署完成；
+  待 operator 实机确认后标 `done`。
 
 [宪宪/deepseek-flash🐾]

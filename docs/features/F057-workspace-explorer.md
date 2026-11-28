@@ -45,8 +45,8 @@ v1 直接 `threadId + relative path`，不引入 Clowder 的 worktreeId 抽象�
       （超长截断提示）、图片 `<img>`、音频 `<audio>`；二进制/过大/缺失有 typed
       状态文案。
 - [x] AC-3：安全边界：root 为 realpath(projectPath)；客户端只能传相对路径；
-      traversal / 绝对路径 / 符号链接逃逸 / denylist 全部拒绝；文本 ≤512KB、
-      媒体 ≤10MB；只读 GET，无写接口。
+      traversal / 绝对路径 / 符号链接逃逸 / denylist 目录段全部拒绝；文本
+      ≤512KB、媒体 ≤10MB；只读 GET，无写接口。
 - [x] AC-4：session auth + thread owner；跨 thread/不存在路径返回 typed 403/404；
       响应不泄露 root 以外的路径。
 - [x] AC-5：1440 与 390 可用，无横向滚动；窄屏面板为全屏 overlay，可关闭。
@@ -73,6 +73,8 @@ v1 直接 `threadId + relative path`，不引入 Clowder 的 worktreeId 抽象�
   denylist / symlink escape）与 denied 目录/文件名集合。
 - 新增 workspace 专用 helper：拒绝绝对路径、拒绝 `..` 段、root 空路径特判、
   tree 条目跳过 symlink。
+- 直接 `file` 读取同样拒绝 denied 目录段（`.git`/`node_modules`/`dist`/构建
+  目录/agent 状态目录），与 tree 的跳过规则一致。
 - 所有拒绝都 typed；F055 span `superagentteam.workspace.read`（只记入口类型/
   条目数，不写文件路径内容）。
 

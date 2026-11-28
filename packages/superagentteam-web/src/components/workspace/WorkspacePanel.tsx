@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { MessageContent } from "@/components/chat/MessageContent";
 import { Icon } from "@/components/ui/Icon";
+import { ArtifactsPane } from "@/components/workspace/ArtifactsPane";
+import type { ArtifactsApi } from "@/domains/artifacts/api";
 import {
 	workspaceApi,
 	type WorkspaceEntryView,
@@ -45,10 +47,13 @@ export interface WorkspacePanelProps {
 	threadId: string;
 	rootLabel?: string;
 	api?: WorkspaceApi;
+	artifactsApi?: ArtifactsApi;
 	onClose: () => void;
 }
 
-export function WorkspacePanel({ threadId, rootLabel, api = workspaceApi, onClose }: WorkspacePanelProps) {
+export function WorkspacePanel({ threadId, rootLabel, api = workspaceApi, artifactsApi, onClose }: WorkspacePanelProps) {
+	const [mode, setMode] = useState<"files" | "artifacts">("files");
+	const [artifactsRefresh, setArtifactsRefresh] = useState(0);
 	const [trees, setTrees] = useState<Record<string, WorkspaceTreeView>>({});
 	const [treeLoading, setTreeLoading] = useState<ReadonlySet<string>>(() => new Set());
 	const [treeErrors, setTreeErrors] = useState<Record<string, string>>({});
@@ -259,8 +264,11 @@ export function WorkspacePanel({ threadId, rootLabel, api = workspaceApi, onClos
 					<button
 						type="button"
 						className="st-icon-button"
-						aria-label="刷新 Workspace"
-						onClick={() => void refresh()}
+						aria-label={mode === "files" ? "刷新 Workspace" : "刷新产物"}
+						onClick={() => {
+							if (mode === "files") void refresh();
+							else setArtifactsRefresh((current) => current + 1);
+						}}
 						disabled={refreshing}
 					>
 						<Icon name="refresh" size={15} />
@@ -270,6 +278,27 @@ export function WorkspacePanel({ threadId, rootLabel, api = workspaceApi, onClos
 					</button>
 				</div>
 			</header>
+			<div className="st-workspace-tabs" role="tablist" aria-label="Workspace 模式">
+				<button
+					type="button"
+					role="tab"
+					aria-selected={mode === "files"}
+					className={`st-workspace-tab${mode === "files" ? " is-active" : ""}`}
+					onClick={() => setMode("files")}
+				>
+					文件
+				</button>
+				<button
+					type="button"
+					role="tab"
+					aria-selected={mode === "artifacts"}
+					className={`st-workspace-tab${mode === "artifacts" ? " is-active" : ""}`}
+					onClick={() => setMode("artifacts")}
+				>
+					产物
+				</button>
+			</div>
+			{mode === "files" ? (
 			<div className="st-workspace-body">
 				<div className="st-workspace-tree" role="tree" aria-label="文件树">
 					{treeLoading.has("") && rootTree === undefined ? (
@@ -299,6 +328,9 @@ export function WorkspacePanel({ threadId, rootLabel, api = workspaceApi, onClos
 					<div className="st-workspace-viewer-body">{renderViewer()}</div>
 				</section>
 			</div>
+			) : (
+				<ArtifactsPane threadId={threadId} api={artifactsApi} refreshSignal={artifactsRefresh} />
+			)}
 		</aside>
 	);
 }

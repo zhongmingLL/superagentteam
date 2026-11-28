@@ -114,6 +114,7 @@ updated: 2026-11-24
 | [`features/F055-runtime-observability.md`](features/F055-runtime-observability.md) | F055：Thread-first runtime observability（trace/metrics/logs 重基、A2A 主链埋点、telemetry API + Hub 面板） |
 | [`features/F056-interactive-rich-block-response.md`](features/F056-interactive-rich-block-response.md) | F056：Interactive rich-block responses（选项点击后作为用户消息返回给 agent，block 状态持久化） |
 | [`features/F057-workspace-explorer.md`](features/F057-workspace-explorer.md) | F057：Workspace Explorer v1（thread 右侧只读文件树 + Markdown/代码/图片/音频查看器） |
+| [`features/F058-thread-artifacts.md`](features/F058-thread-artifacts.md) | F058：Thread Artifacts（thread 内 rich-block 产物聚合 + Workspace「产物」tab） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

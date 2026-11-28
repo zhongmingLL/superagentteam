@@ -42,6 +42,10 @@ updated: 2026-11-28
   Markdown/代码/图片/音频查看；root=thread.projectPath，客户端只传相对路径；
   realpath containment/traversal/symlink/denylist 拒绝；tree/file/file-raw
   GET API。写/搜索/diff/Git/browser/terminal/artifact 仍 deferred。
+- **F058 Thread Artifacts（2026-11-28）**：从 thread 最近 500 条消息的
+  `extra.rich` 聚合 file/media_gallery/audio/diff → `GET /api/thread-artifacts`；
+  Workspace 面板「文件/产物」tabs、类型筛选/搜索/详情/跳回原消息。只读投影，
+  无 artifact 存储；全局产物/PR/上传仍 deferred。
 
 ## 代码面
 
@@ -68,6 +72,8 @@ SuperAgentTeam 落点：
   （F056），`OptionAction` callback 仍未接入。
 - Workspace 以 `thread.projectPath` 为唯一 root；不引入 Clowder 的
   worktreeId/linked-root 抽象，直到 SAT 真的有 worktree 需求。
+- Thread Artifacts 只投影 `messages.extra.rich`，不写第二套 artifact store；
+  file 产物的 URL 直接外链，不做 workspace 路径解析。
 - 不引入 Clowder 的上传、TTS、任意 RichBlock action endpoint、转发与 recall
   管线；这些是后续独立决策。
 - 未知 kind 必须显示 fallback，不静默丢弃；块数/媒体数/高度有边界。

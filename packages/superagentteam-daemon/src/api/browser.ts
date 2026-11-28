@@ -266,7 +266,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (liveRoutes?.handle(request, response, url, context)) return true;
 			if (messageRoutes && (await messageRoutes.handle(request, response, url, context))) return true;
 			if (messageActionRoutes && (await messageActionRoutes.handle(request, response, url, context))) return true;
-			if (workspaceRoutes && workspaceRoutes.handle(request, response, url, context)) return true;
+			if (workspaceRoutes?.handle(request, response, url, context)) return true;
 			if (agentRoutes && (await agentRoutes.handle(request, response, url, context))) return true;
 			if (legacyRoutes?.handle(request, response, url, context)) return true;
 			if (

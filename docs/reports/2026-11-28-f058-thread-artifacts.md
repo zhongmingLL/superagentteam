@@ -59,8 +59,21 @@ operator 2026-11-28：聚合本 thread 的 rich blocks/文件产物，点开复�
 - file artifact 只提供 URL 链接，不解析 workspace 路径；无版本/去重索引。
 - 全局产物中心 / 分组 / 猫过滤（Clowder Phase B）未做。
 
+## 合入与部署
+
+- PR #288 merged `52ca527670c5c2d096498c1d1e826dd599978e08`；非作者 review：
+  砚砚 approve @ `7f0152a2c`，CI run `46162161492` 5/5。
+- 部署：runtime 3005/3014 已重启到 `52ca52767`；`/health.runningRevision` 一致。
+- 部署核验（真实 runtime）：
+  - `GET /api/thread-artifacts?threadId=...` → 200（`scannedMessages` 返回）；
+  - legacy `GET /api/artifacts` 仍为 200 disabled 占位，未被新路由抢占；
+  - Web 已加载 `thread-artifacts` API 模块。
+- **v2 建议（砚砚 review 注，非阻塞）**：file artifact 的 URL 若指向 workspace
+  内路径，可联动 F057 Explorer 直接打开文件；当前 v1 仅外链展示。
+
 ## 状态
 
-- 实现、单测、全量、隔离栈验收完成；待非作者 review、CI、合入与 runtime 部署。
+- 实现、单测、全量、隔离栈、非作者 review、合入与 runtime 部署完成；
+  待 operator 实机确认后标 `done`。
 
 [宪宪/deepseek-flash🐾]

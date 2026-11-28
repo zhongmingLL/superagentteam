@@ -198,6 +198,7 @@ updated: 2026-11-24
 - [Reuse card thread-first revalidation](reports/2026-11-24-reuse-thread-first-revalidation.md)
 - [F032 legacy inventory](reports/2026-11-24-f032-legacy-inventory.md)
 - [Runtime startup investigation](reports/2026-11-25-runtime-startup-investigation.md)
+- [Clowder workspace survey — SAT 可落地项](reports/2026-11-28-clowder-workspace-survey.md)
 
 ---
 

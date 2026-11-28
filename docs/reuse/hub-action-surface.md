@@ -46,6 +46,10 @@ updated: 2026-11-28
   `extra.rich` 聚合 file/media_gallery/audio/diff → `GET /api/thread-artifacts`；
   Workspace 面板「文件/产物」tabs、类型筛选/搜索/详情/跳回原消息。只读投影，
   无 artifact 存储；全局产物/PR/上传仍 deferred。
+- **F059 Invocation Trajectory（2026-11-29）**：Workspace 第三 tab「轨迹」；
+  `/api/thread-trajectory` 从 invocation/turn/attempt/messages canonical 账本
+  投影 input→dispatch→turn→tool→terminal→response 人形时间线；只读、无第二存储。
+  raw trace replay/prompt X-Ray/控制面/全局轨迹仍 deferred（F055 raw 保留）。
 
 ## 代码面
 

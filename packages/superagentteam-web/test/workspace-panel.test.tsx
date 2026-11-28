@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
 import type { ArtifactsApi } from "@/domains/artifacts/api";
+import type { TrajectoryApi } from "@/domains/trajectory/api";
 import type { WorkspaceApi, WorkspaceTreeView } from "@/domains/workspace/api";
 import { ApiError } from "@/lib/api/client.ts";
 
@@ -144,5 +145,37 @@ describe("F057 WorkspacePanel", () => {
 
 		fireEvent.click(screen.getByRole("tab", { name: "文件" }));
 		expect(screen.getByRole("button", { name: /README\.md/ })).toBeInTheDocument();
+	});
+
+	it("switches to the trajectory tab", async () => {
+		const api = fakeApi();
+		const trajectory: TrajectoryApi = {
+			get: vi.fn(async () => ({
+				scannedInvocations: 1,
+				truncated: false,
+				invocations: [
+					{
+						invocationId: "inv:1",
+						status: "completed" as const,
+						createdAt: 1000,
+						targetAgentIds: ["a1"],
+						steps: [{ kind: "input" as const, at: 1000, preview: "轨迹输入" }],
+					},
+				],
+			})),
+		};
+		render(
+			<WorkspacePanel
+				threadId="thread:1"
+				api={api}
+				trajectoryApi={trajectory}
+				agentLabel={() => "Agent a1"}
+				onClose={vi.fn()}
+			/>,
+		);
+		await screen.findByRole("button", { name: /README\.md/ });
+		fireEvent.click(screen.getByRole("tab", { name: "轨迹" }));
+		expect(await screen.findByText("轨迹输入")).toBeInTheDocument();
+		expect(trajectory.get).toHaveBeenCalledWith("thread:1");
 	});
 });

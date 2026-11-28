@@ -16,3 +16,4 @@ export * from "./multi-mention.ts";
 export * from "./session.ts";
 export * from "./thread.ts";
 export * from "./thread-context.ts";
+export * from "./trajectory.ts";

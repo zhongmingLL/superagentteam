@@ -19,6 +19,7 @@ import { createQueueRoutes, type QueueRoutes } from "./routes/queue.ts";
 import { createSessionRoutes, type SessionRoutes } from "./routes/sessions.ts";
 import { createTelemetryRoutes, type TelemetryRoutes } from "./routes/telemetry.ts";
 import { createThreadRoutes } from "./routes/threads.ts";
+import { createTrajectoryRoutes, type TrajectoryRoutes } from "./routes/trajectory.ts";
 import { createWorkspaceRoutes, type WorkspaceRoutes } from "./routes/workspace.ts";
 import {
 	type BrowserSession,
@@ -103,6 +104,9 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 		: null;
 	const artifactRoutes: ArtifactRoutes | null = options.a2a
 		? createArtifactRoutes({ runtime: options.a2a.runtime })
+		: null;
+	const trajectoryRoutes: TrajectoryRoutes | null = options.a2a
+		? createTrajectoryRoutes({ runtime: options.a2a.runtime })
 		: null;
 	const queueRoutes: QueueRoutes | null = options.a2a
 		? createQueueRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus })
@@ -272,6 +276,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (messageActionRoutes && (await messageActionRoutes.handle(request, response, url, context))) return true;
 			if (workspaceRoutes?.handle(request, response, url, context)) return true;
 			if (artifactRoutes?.handle(request, response, url, context)) return true;
+			if (trajectoryRoutes?.handle(request, response, url, context)) return true;
 			if (agentRoutes && (await agentRoutes.handle(request, response, url, context))) return true;
 			if (legacyRoutes?.handle(request, response, url, context)) return true;
 			if (
@@ -280,6 +285,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 				!messageActionRoutes ||
 				!workspaceRoutes ||
 				!artifactRoutes ||
+				!trajectoryRoutes ||
 				!queueRoutes ||
 				!liveRoutes ||
 				!invocationRoutes ||

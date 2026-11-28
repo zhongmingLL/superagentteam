@@ -27,7 +27,10 @@ export type IconName =
 	| "activity"
 	| "folder"
 	| "file"
-	| "refresh";
+	| "refresh"
+	| "image"
+	| "audio"
+	| "code";
 
 const paths: Record<IconName, ReactNode> = {
 	threads: (
@@ -186,6 +189,26 @@ const paths: Record<IconName, ReactNode> = {
 		<>
 			<path d="M21 12a9 9 0 1 1-2.64-6.36" />
 			<path d="M21 3v6h-6" />
+		</>
+	),
+	image: (
+		<>
+			<rect x="3" y="3" width="18" height="18" rx="2" />
+			<circle cx="8.5" cy="8.5" r="1.5" />
+			<path d="m21 15-5-5L5 21" />
+		</>
+	),
+	audio: (
+		<>
+			<path d="M9 18V5l12-2v13" />
+			<circle cx="6" cy="18" r="3" />
+			<circle cx="18" cy="16" r="3" />
+		</>
+	),
+	code: (
+		<>
+			<path d="m16 18 6-6-6-6" />
+			<path d="m8 6-6 6 6 6" />
 		</>
 	),
 };

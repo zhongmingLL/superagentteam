@@ -1,0 +1,116 @@
+import type { StoredMessage, ThreadArtifact, ThreadArtifactsView } from "@superagentteam/shared/types";
+
+// F058: derive a thread's artifacts from rich blocks. This is a projection of
+// existing message truth; no artifact store or second write path is introduced.
+
+export const MAX_ARTIFACT_SCAN_MESSAGES = 500;
+
+function text(value: unknown): string | undefined {
+	return typeof value === "string" && value.trim() !== "" ? value : undefined;
+}
+
+function number(value: unknown): number | undefined {
+	return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+function record(value: unknown): Record<string, unknown> | undefined {
+	return value !== null && typeof value === "object" && !Array.isArray(value)
+		? (value as Record<string, unknown>)
+		: undefined;
+}
+
+function basename(url: string): string {
+	try {
+		const parsed = new URL(url, "http://local.invalid");
+		const name = parsed.pathname.split("/").filter(Boolean).pop();
+		return name ? decodeURIComponent(name) : url;
+	} catch {
+		return url;
+	}
+}
+
+function artifactBase(message: StoredMessage, blockId: string, index: number) {
+	return {
+		id: `${message.id}:${blockId}:${index}`,
+		sourceMessageId: message.id,
+		createdAt: message.timestamp,
+		...(message.from.kind === "agent" ? { agentId: message.from.agentId } : {}),
+	};
+}
+
+export function collectThreadArtifacts(
+	messages: readonly StoredMessage[],
+	scanLimit = MAX_ARTIFACT_SCAN_MESSAGES,
+): ThreadArtifactsView {
+	const artifacts: ThreadArtifact[] = [];
+	for (const message of messages) {
+		const blocks = message.extra?.rich?.blocks ?? [];
+		for (const block of blocks) {
+			const data = block as Record<string, unknown>;
+			switch (block.kind) {
+				case "file": {
+					const url = text(data.url);
+					const fileName = text(data.fileName);
+					if (!url && !fileName) break;
+					artifacts.push({
+						...artifactBase(message, block.id, artifacts.length),
+						type: "file",
+						name: fileName ?? (url ? basename(url) : "文件"),
+						...(url ? { url } : {}),
+						...(fileName ? { fileName } : {}),
+						...(text(data.mimeType) ? { mimeType: text(data.mimeType)! } : {}),
+						...(number(data.fileSize) !== undefined ? { fileSize: number(data.fileSize)! } : {}),
+					});
+					break;
+				}
+				case "media_gallery": {
+					const items = Array.isArray(data.items) ? data.items : [];
+					items.forEach((raw) => {
+						const item = record(raw);
+						const url = text(item?.url);
+						if (!item || !url) return;
+						artifacts.push({
+							...artifactBase(message, block.id, artifacts.length),
+							type: "image",
+							name: text(item.alt) ?? text(item.caption) ?? basename(url),
+							url,
+						});
+					});
+					break;
+				}
+				case "audio": {
+					const url = text(data.url);
+					if (!url) break;
+					artifacts.push({
+						...artifactBase(message, block.id, artifacts.length),
+						type: "audio",
+						name: text(data.title) ?? basename(url),
+						url,
+						...(text(data.mimeType) ? { mimeType: text(data.mimeType)! } : {}),
+					});
+					break;
+				}
+				case "diff": {
+					const diff = text(data.diff);
+					if (!diff) break;
+					artifacts.push({
+						...artifactBase(message, block.id, artifacts.length),
+						type: "code",
+						name: text(data.filePath) ?? "diff",
+						text: diff,
+						...(text(data.languageHint) ? { languageHint: text(data.languageHint)! } : {}),
+					});
+					break;
+				}
+				default:
+					break;
+			}
+		}
+	}
+	artifacts.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name));
+	return {
+		artifacts,
+		scannedMessages: messages.length,
+		truncated: messages.length >= scanLimit,
+	};
+}

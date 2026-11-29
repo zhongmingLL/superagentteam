@@ -15,5 +15,5 @@ test("F054 lists a sealed session chain and opens its digest and transcript", as
 
 	await dialog.getByRole("button", { name: "Transcript" }).click();
 	await expect(dialog.getByText("#2")).toBeVisible();
-	await expect(dialog.getByText("done")).toBeVisible();
+	await expect(dialog.locator(".st-session-transcript").getByText("done")).toBeVisible();
 });

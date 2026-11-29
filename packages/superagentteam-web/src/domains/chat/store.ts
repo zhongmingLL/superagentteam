@@ -64,6 +64,7 @@ function errorMessage(error: unknown, fallback: string): string {
 export function createChatStore(deps: ChatStoreDeps) {
 	return create<ChatState>((set, get) => {
 		let requestSeq = 0;
+		let latestInFlight: { threadId: string; promise: Promise<boolean> } | null = null;
 		const offline = deps.offline ?? chatOfflineStore;
 		const threadCache = new Map<string, CachedThreadState>();
 
@@ -109,7 +110,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 			});
 		};
 
-		const fetchLatest = async (threadId: string): Promise<boolean> => {
+		const fetchLatestUncached = async (threadId: string): Promise<boolean> => {
 			const seq = ++requestSeq;
 			try {
 				const body = await deps.api.list(threadId, { limit: MESSAGE_WINDOW_LIMIT });
@@ -138,6 +139,16 @@ export function createChatStore(deps: ChatStoreDeps) {
 				}));
 				return false;
 			}
+		};
+
+		const fetchLatest = (threadId: string): Promise<boolean> => {
+			if (latestInFlight?.threadId === threadId) return latestInFlight.promise;
+			const promise = fetchLatestUncached(threadId);
+			latestInFlight = { threadId, promise };
+			void promise.finally(() => {
+				if (latestInFlight?.promise === promise) latestInFlight = null;
+			});
+			return promise;
 		};
 
 		return {

@@ -2,7 +2,7 @@
 feature_ids: [superagentteam/F062]
 related_features: [superagentteam/F020, superagentteam/F021, superagentteam/F022, superagentteam/F052, superagentteam/F060, superagentteam/F061]
 title: "F062: Thread cache & reading position — 二次进入瞬间恢复、冷启动快照、固定到最新"
-status: implementing
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: []
 vision_guard: 墨墨 (Qwen 3.8 Flash)
@@ -32,16 +32,16 @@ per-thread `threadStates` + IndexedDB + 固定的“到最新”按钮解决了�
 
 ## 验收标准
 
-- [ ] AC-1：per-thread 内存缓存（最多 10 个 thread）；切回已访问 thread 立即恢复
+- [x] AC-1：per-thread 内存缓存（最多 10 个 thread）；切回已访问 thread 立即恢复
       messages/hasMore/followingLatest，不经过空列表状态。
-- [ ] AC-2：缓存命中且 `followingLatest=true` 时后台 revalidate；`followingLatest=false`
+- [x] AC-2：缓存命中且 `followingLatest=true` 时后台 revalidate；`followingLatest=false`
       时保留当前窗口，不强制拉回最新；API 失败保留缓存并显示本地快照标记。
-- [ ] AC-3：IndexedDB 快照（最多 50 条/thread、10 个 thread；不持久化 processing
+- [x] AC-3：IndexedDB 快照（最多 50 条/thread、10 个 thread；不持久化 processing
       占位）；F5 冷启动先渲染快照，API 成功后原子覆盖并清除离线标记。
-- [ ] AC-4：固定右下角“到最新”按钮（`aria-label="到最新"`）在滚离底部或
+- [x] AC-4：固定右下角“到最新”按钮（`aria-label="到最新"`）在滚离底部或
       `followingLatest=false` 时出现；点击调用 `resumeLatest()` 并滚到底；1440/390 可用。
-- [ ] AC-5：原有 per-thread 滚动位置恢复保持；固定按钮不遮挡 composer/消息内容。
-- [ ] AC-6：store 缓存/IDB、MessageList 按钮、真实 Hub 二次进入/F5 冷启动均有证据；
+- [x] AC-5：原有 per-thread 滚动位置恢复保持；固定按钮不遮挡 composer/消息内容。
+- [x] AC-6：store 缓存/IDB、MessageList 按钮、真实 Hub 二次进入/F5 冷启动均有证据；
       缓存关键路径有 RED→GREEN 回归。
 
 ## AC-E2E
@@ -62,5 +62,13 @@ per-thread `threadStates` + IndexedDB + 固定的“到最新”按钮解决了�
 - **本地数据**：消息含用户内容，IDB 仅存最近窗口；需要登出清理/容量上限。
 - **重复请求**：缓存命中后仍可能后台 revalidate；以 UI 即时为先，避免阻塞。
 - **滚动漂移**：原始 `scrollTop` 在内容高度变化时可能偏移；v1 先接受，v2 再做消息锚点。
+
+## 证据
+
+- 报告：`docs/reports/2026-11-29-f062-thread-cache-reading-position.md`
+- commit `5a1fd5c8e`；web **37 files / 174 tests** + typecheck/build
+- 真实 Hub：二次进入 83ms（API 延迟 1500ms）、F5 冷启动 245ms、滚动位置恢复、
+  固定按钮 1440/390；截图 `docs/design/F062/`
+- 测试：`chat-store-cache.test.ts`、`message-list.test.tsx`
 
 [宪宪/deepseek-flash🐾]

@@ -102,3 +102,14 @@ workspace 相关入口，点击进入对应内容。
   `RightRail · Sessions` / `RightRail · Observability` /
   `F065 · Right Rail · 390`（pen.dev 云端文档；本地 `.pen` 需在 pen.dev
   Save As 到 `docs/design/F065/F065-right-rail.pen`）。
+
+## 合入与部署
+
+- PR #317 merged `f858baba9`（base `superagentteam-work`）；reviewed HEAD
+  `0935761fb`；砚砚 approve（`1a444f42d` 的 approve 覆盖设计稿 docs delta）；
+  CI 5/5（e2e-browser 1m3s 跑 14 条，build-check-test 3m2s）。
+- runtime 3005/3014 重新构建 web dist 并重启到 `f858baba9`：health
+  `runningRevision=f858baba9`、3005 200；实机确认右栏 `Workspace 侧栏` 三 tab
+  切换（文件 / Sessions / Observability）与 Session chain 内容。
+- 已知 nano：Escape 在 Sessions section 下由面板守卫（封存中不关栏），其余
+  section 直接关栏；v2 统一语义。

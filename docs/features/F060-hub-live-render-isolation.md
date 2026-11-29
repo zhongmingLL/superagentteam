@@ -56,6 +56,9 @@ operator 在 `a2a-测试` 触发 interactive block 后，agent D 开始流式输
 ## 修复
 
 - `MessageRow` 以 `React.memo` 包裹；只让正在回复的行接收变化的 `live` 对象。
+- `MarkdownContent` / `MessageContent` 再加一层 `memo`，`remarkPlugins` 提为
+  模块常量。`MessageRow` memo 保证流式 token 不重渲染行；内层 memo 保证即使
+  行因缓存恢复/父级变化重渲染，内容未变时也不重新解析 Markdown。
 - `liveInvocations` / `liveExecutions` 空值改为模块常量；
   `liveParentIds` / `messagesById` 改为 `useMemo`。
 - `ThreadPage` 的标签与动作回调改为 `useCallback`。
@@ -68,6 +71,9 @@ operator 在 `a2a-测试` 触发 interactive block 后，agent D 开始流式输
 - E2E 级回归：`thread-page-live-stream-isolation.test.tsx` 用真实 ThreadPage +
   88 条历史消息 + 20 个流式 token；修复前 RED（历史内容被重渲染），修复后
   GREEN。web full **35 files / 163 tests** + tsc/vite build。
+- Markdown 内层回归：`markdown-content-memo.test.tsx` 证明父级重渲染时内容未变
+  不重新解析；去掉 `MarkdownContent` memo 时 RED，补上后 GREEN。web full
+  **36 files / 165 tests** + tsc/vite build。
 - 报告：`docs/reports/2026-11-29-hub-live-stream-render.md`。
 - runtime web 源码已更新到 `9b8edaee4`（Vite dev 服务直接读取源码，
   `MessageList.tsx` 已含 `EMPTY_LIVE_INVOCATIONS`，`/` 200）；本次无 daemon

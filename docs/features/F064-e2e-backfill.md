@@ -22,6 +22,14 @@ F044–F051 有显式 `AC-E2E`，但 F052–F060 的 feature doc 没有这一行
 F060 的“功能 E2E 全绿、流式期间整页卡死”就是该缺口的后果。F061 已给新
 feature 加了门禁，F064 负责把历史 U 层缺口集中补齐。
 
+## 决策记录
+
+- 2026-11-29 operator 批准 Playwright devDependency 与 CI 浏览器安装预算。
+- `@playwright/test@1.65.1` 放在 `packages/superagentteam-web` devDependencies；
+  harness 与用例位于 `packages/superagentteam-web/e2e/`。
+- CI 新增 `e2e-browser` job，只在 `superagentteam`/`upstream` 变更时运行；
+  使用 `mkdtemp` data dir + 隔离 `3007/3016`，不读写 `3005/3014`。
+
 ## 审计结果
 
 | Feature | U 层 | 现有证据 | 缺口 | 优先级 |
@@ -41,9 +49,10 @@ feature 加了门禁，F064 负责把历史 U 层缺口集中补齐。
 
 ## 方案
 
-1. **Playwright harness**：新增 `e2e/` 目录与 Playwright devDependency；用
-   `superagentteam runtime` 启动隔离 test stack（preview 模式，3007/3016），
-   fixture data dir 做 seed；测试真实浏览器，不再用 jsdom 冒充 U。
+1. **Playwright harness**：`packages/superagentteam-web/e2e/` + Playwright
+   devDependency；用 `superagentteam runtime` 启动隔离 test stack（preview
+   模式，3007/3016），`mkdtemp` data dir 做 seed；测试真实浏览器，不再用
+   jsdom 冒充 U。
 2. **F064a**：F052 Markdown + F062 thread cache/cold start/FAB。
 3. **F064b**：F057 Workspace + F058 Artifacts + F059 Trajectory。
 4. **F064c**：F056 Interactive block + F054 Sessions + F055 Observability。
@@ -53,12 +62,14 @@ feature 加了门禁，F064 负责把历史 U 层缺口集中补齐。
 
 ## 验收标准
 
-- [ ] AC-1：`e2e/` harness 可重复启动/清理隔离栈，不读写 3005/3014 或生产数据。
-- [ ] AC-2：F052/F062 真实浏览器用例通过（P1 第一批）。
+- [x] AC-1：`e2e/` harness 可重复启动/清理隔离栈，不读写 3005/3014 或生产数据。
+- [x] AC-2：F052/F062 真实浏览器用例通过（P1 第一批）。
 - [ ] AC-3：F057/F058/F059 面板用例通过。
 - [ ] AC-4：F056/F054/F055 用例通过。
 - [ ] AC-5：F053/F060 流式/队列用例通过，或有明确 waiver。
 - [ ] AC-6：每个 U feature 的 AC-E2E 证据路径可追溯；CI 或文档化运行命令。
+  F064a 已完成 F052/F062 的可追溯证据与 `e2e-browser` CI job；其余 U feature
+  在 F064b/c/d 补齐。
 
 ## AC-E2E
 
@@ -75,8 +86,19 @@ feature 加了门禁，F064 负责把历史 U 层缺口集中补齐。
 ## 风险
 
 - 真实浏览器 + worker 测试比 unit 慢且更易 flake；需要隔离栈、固定 seed 和
-  明确的重试/超时策略。
-- Playwright 是新外部依赖；需要 CI 浏览器安装与运行预算。
+  明确的重试/超时策略。当前 harness 固定单 worker、失败保留 trace。
+- Playwright 已于 2026-11-29 获 operator 批准；CI 浏览器安装成本已纳入
+  `e2e-browser` job。
 - 测试数据包含对话内容；fixture 必须最小化、脱敏、可重建。
+
+## 证据
+
+- Harness：`packages/superagentteam-web/e2e/harness/stack.mjs`
+- F052：`packages/superagentteam-web/e2e/tests/f052-markdown.spec.ts`
+- F062：`packages/superagentteam-web/e2e/tests/f062-thread-cache.spec.ts`
+- 本地运行：`npm run e2e --workspace @superagentteam/web` → **4/4 passed**
+  （F052 + F062 冷启动/FAB/滚动位置恢复）；web unit 37 files/182 tests。
+- CI：`.github/workflows/ci.yml` `e2e-browser` job。
+- 报告：`docs/reports/2026-11-29-f064a-browser-e2e.md`
 
 [宪宪/deepseek-flash🐾]

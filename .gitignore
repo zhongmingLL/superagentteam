@@ -30,6 +30,8 @@ packages/ai/src/providers/.model-generation-*/
 
 # Package specific
 .playwright-mcp/
+packages/superagentteam-web/e2e/test-results/
+packages/superagentteam-web/e2e/playwright-report/
 .npm/
 coverage/
 .nyc_output/

@@ -39,6 +39,7 @@ export interface ChatState {
 		customInput?: string,
 	): Promise<RespondToRichBlockReceipt>;
 	reset(): void;
+	clearSession(): Promise<void>;
 }
 
 export interface ChatStoreDeps {
@@ -65,8 +66,22 @@ export function createChatStore(deps: ChatStoreDeps) {
 	return create<ChatState>((set, get) => {
 		let requestSeq = 0;
 		let latestInFlight: { threadId: string; promise: Promise<boolean> } | null = null;
+		let sessionActive = true;
 		const offline = deps.offline ?? chatOfflineStore;
 		const threadCache = new Map<string, CachedThreadState>();
+
+		const idleState = () => ({
+			threadId: null,
+			messages: [] as MessageView[],
+			status: "idle" as ChatStatus,
+			error: undefined,
+			hasMore: false,
+			loadingOlder: false,
+			followingLatest: true,
+			offlineSnapshot: false,
+			pendingUserMessages: [] as PendingUserMessage[],
+			sending: false,
+		});
 
 		const trimCache = (): void => {
 			if (threadCache.size <= THREAD_CACHE_LIMIT) return;
@@ -82,6 +97,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 			hasMore: boolean,
 			followingLatest: boolean,
 		): void => {
+			if (!sessionActive) return;
 			threadCache.set(threadId, {
 				messages: messages.slice(-THREAD_CACHE_MESSAGE_LIMIT),
 				hasMore,
@@ -164,6 +180,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 			sending: false,
 
 			async loadLatest(threadId) {
+				sessionActive = true;
 				if (get().threadId !== threadId) {
 					saveCurrentThread();
 					const cached = threadCache.get(threadId);
@@ -328,18 +345,16 @@ export function createChatStore(deps: ChatStoreDeps) {
 			reset() {
 				saveCurrentThread();
 				requestSeq += 1;
-				set({
-					threadId: null,
-					messages: [],
-					status: "idle",
-					error: undefined,
-					hasMore: false,
-					loadingOlder: false,
-					followingLatest: true,
-					offlineSnapshot: false,
-					pendingUserMessages: [],
-					sending: false,
-				});
+				set(idleState());
+			},
+
+			async clearSession() {
+				sessionActive = false;
+				requestSeq += 1;
+				latestInFlight = null;
+				threadCache.clear();
+				set(idleState());
+				await offline.clear().catch(() => undefined);
 			},
 		};
 	});

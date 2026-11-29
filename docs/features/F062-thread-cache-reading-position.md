@@ -63,9 +63,9 @@ per-thread `threadStates` + IndexedDB + 固定的“到最新”按钮解决了�
 - **重复请求**：缓存命中后仍可能后台 revalidate；以 UI 即时为先，避免阻塞。
 - **滚动漂移**：已用 `{top, atBottom}` 锚点保证“之前在最底部”刷新后仍回最新；
   offset 内部的具体消息 anchor 仍留 v2。
-- **登出清理未接线**：IDB 是明文快照，当前登出/unauthorized 不自动清空；
-  follow-up task `0001795951068046-002211-f30052d8` 负责把 `chatOfflineStore.clear()`
-  接到 session reset。
+- **登出清理已接线**：401/`markUnauthenticated` 会调用 `clearSession()`，同时清空
+  chat 内存 thread cache 与 IDB 快照；`sessionActive` 闸门阻止 session 失效后
+  的 in-flight fetch 或卸载 reset 再把消息写回。
 - **多标签页竞争**：同一 thread 的两个 tab 均写 IDB，last-writer-wins；
   单 operator 本地实例接受，记录为 known limitation。
 
@@ -84,6 +84,12 @@ per-thread `threadStates` + IndexedDB + 固定的“到最新”按钮解决了�
   state 提交前把页面拉到底；所有自动到底路径加
   `positionedThread === current thread` 闸门，effect 改用 `pinnedRef`。
   浏览器复验 offset 500 跨 F5 保持、bottom 仍回最新。
+- 登出清理：`createChatStore.clearSession()` 清空内存 thread cache + IDB；
+  session store 的 401/`markUnauthenticated` 路径统一接线；回归
+  `chat-store-cache.test.ts`（含 in-flight fetch 跨 reset 竞态）+
+  `session-store.test.ts`；真实浏览器复验 IDB `count 1 → 0` 后进入 `/relogin`，
+  见 `docs/reports/2026-11-29-f062-session-cache-purge.md` 与
+  `docs/design/F062/f062-session-purge-relogin.png`。
 - PR #305 merged `bf0c92c12`、PR #306 merged `5f62df883`；runtime 3005
   preview 已到 `5f62df883`；线上 offset/bottom F5 复验通过；透明 FAB 截图
   `docs/design/F062/f062-transparent-fab-{1440,390}.png`。

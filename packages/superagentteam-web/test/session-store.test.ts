@@ -91,4 +91,37 @@ describe("session store", () => {
 		await expect(second.getState().probe()).resolves.toBe("unavailable");
 		expect(second.getState().status).toBe("authenticated");
 	});
+
+	it("runs session cleanup on every unauthenticated path", async () => {
+		const setToken = vi.fn();
+		const onUnauthenticated = vi.fn();
+		const client = {
+			get: vi.fn(async () => Promise.reject(new ApiError(401, "unauthorized", "expired", undefined))),
+		} as unknown as Pick<ApiClient, "get">;
+		const store = createSessionStore({ client, setToken, onUnauthenticated });
+
+		await store.getState().load();
+		expect(onUnauthenticated).toHaveBeenCalledTimes(1);
+
+		await expect(store.getState().probe()).resolves.toBe("unauthorized");
+		expect(onUnauthenticated).toHaveBeenCalledTimes(2);
+
+		store.getState().markUnauthenticated();
+		expect(onUnauthenticated).toHaveBeenCalledTimes(3);
+	});
+
+	it("does not run session cleanup on a successful load", async () => {
+		const setToken = vi.fn();
+		const onUnauthenticated = vi.fn();
+		const client = { get: vi.fn(async () => ({ userId: "operator:1", csrfToken: "csrf" })) } as unknown as Pick<
+			ApiClient,
+			"get"
+		>;
+		const store = createSessionStore({ client, setToken, onUnauthenticated });
+
+		await store.getState().load();
+
+		expect(store.getState().status).toBe("authenticated");
+		expect(onUnauthenticated).not.toHaveBeenCalled();
+	});
 });

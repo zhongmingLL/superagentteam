@@ -194,4 +194,59 @@ describe("chat store thread cache", () => {
 		finish({ messages: [message()], hasMore: false });
 		await secondRefresh;
 	});
+
+	it("purges memory and IndexedDB caches on session reset", async () => {
+		const offline = fakeOffline();
+		const api = {
+			list: vi.fn(async (threadId: string) => ({
+				messages: [message({ id: `msg:${threadId}`, threadId })],
+				hasMore: false,
+			})),
+			send: vi.fn(),
+			respondToRichBlock: vi.fn(),
+		};
+		const store = createChatStore({ api, offline });
+		await store.getState().loadLatest("thread:1");
+		const savesBefore = vi.mocked(offline.saveMessages).mock.calls.length;
+
+		await store.getState().clearSession();
+
+		expect(offline.clear).toHaveBeenCalledTimes(1);
+		expect(store.getState()).toMatchObject({
+			threadId: null,
+			messages: [],
+			status: "idle",
+			followingLatest: true,
+		});
+		store.getState().reset();
+		expect(vi.mocked(offline.saveMessages).mock.calls.length).toBe(savesBefore);
+
+		const listCallsBefore = api.list.mock.calls.length;
+		await store.getState().loadLatest("thread:1");
+		expect(api.list.mock.calls.length).toBe(listCallsBefore + 1);
+	});
+
+	it("ignores a latest fetch that resolves after session reset", async () => {
+		let finish: (value: { messages: MessageView[]; hasMore: boolean }) => void = () => {};
+		const api = {
+			list: vi.fn(
+				() =>
+					new Promise<{ messages: MessageView[]; hasMore: boolean }>((resolve) => {
+						finish = resolve;
+					}),
+			),
+			send: vi.fn(),
+			respondToRichBlock: vi.fn(),
+		};
+		const offline = fakeOffline();
+		const store = createChatStore({ api, offline });
+
+		const loading = store.getState().loadLatest("thread:1");
+		await store.getState().clearSession();
+		finish({ messages: [message()], hasMore: false });
+		await loading;
+
+		expect(store.getState().messages).toEqual([]);
+		expect(offline.saveMessages).not.toHaveBeenCalled();
+	});
 });

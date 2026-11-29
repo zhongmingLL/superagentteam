@@ -518,10 +518,11 @@ export function MessageList({
 }: MessageListProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const positionedThread = useRef<string | null>(null);
+	const threadIdRef = useRef(thread.id);
 	const pinnedRef = useRef(true);
 	const [pinned, setPinned] = useState(true);
 	const scrollKey = `superagentteam:scroll:${thread.id}`;
-	pinnedRef.current = pinned;
+	threadIdRef.current = thread.id;
 
 	useEffect(() => {
 		const element = scrollRef.current;
@@ -542,7 +543,7 @@ export function MessageList({
 			setPinned(atBottom);
 			return;
 		}
-		if (pinned) {
+		if (pinnedRef.current) {
 			scrollElementToBottom(element);
 			saveScrollPosition(scrollKey, element);
 		}
@@ -552,7 +553,9 @@ export function MessageList({
 		const element = scrollRef.current;
 		if (!element || typeof ResizeObserver === "undefined") return;
 		const observer = new ResizeObserver(() => {
-			if (pinnedRef.current) scrollElementToBottom(element);
+			if (positionedThread.current === threadIdRef.current && pinnedRef.current) {
+				scrollElementToBottom(element);
+			}
 		});
 		observer.observe(element);
 		return () => observer.disconnect();
@@ -561,7 +564,9 @@ export function MessageList({
 	useEffect(() => {
 		const onLayoutChanged = (): void => {
 			const element = scrollRef.current;
-			if (element && pinnedRef.current) scrollElementToBottom(element);
+			if (element && positionedThread.current === threadIdRef.current && pinnedRef.current) {
+				scrollElementToBottom(element);
+			}
 		};
 		window.addEventListener("superagentteam:chat-layout-changed", onLayoutChanged);
 		return () => window.removeEventListener("superagentteam:chat-layout-changed", onLayoutChanged);
@@ -569,7 +574,9 @@ export function MessageList({
 
 	useEffect(() => {
 		const element = scrollRef.current;
-		if (element && pinnedRef.current) scrollElementToBottom(element);
+		if (element && positionedThread.current === threadIdRef.current && pinnedRef.current) {
+			scrollElementToBottom(element);
+		}
 	}, [liveExecutions]);
 
 	const showLatest = !followingLatest || !pinned;
@@ -605,6 +612,7 @@ export function MessageList({
 			ref={scrollRef}
 			onScroll={(event) => {
 				const element = event.currentTarget;
+				if (positionedThread.current !== thread.id) return;
 				const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
 				pinnedRef.current = atBottom;
 				setPinned(atBottom);

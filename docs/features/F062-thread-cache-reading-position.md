@@ -80,6 +80,10 @@ per-thread `threadStates` + IndexedDB + 固定的“到最新”按钮解决了�
 - 后续修复：刷新后有时不在最新 → sessionStorage 从裸 `scrollTop` 改为
   `{top, atBottom}` 锚点；bottom 锚点强制回最新，offset 保持原位置。
   同时固定“到最新”按钮背景改为透明。回归 `message-list.test.tsx`。
+- Race hotfix：恢复 offset 后 ResizeObserver/后续 messages 更新在 pinned
+  state 提交前把页面拉到底；所有自动到底路径加
+  `positionedThread === current thread` 闸门，effect 改用 `pinnedRef`。
+  浏览器复验 offset 500 跨 F5 保持、bottom 仍回最新。
 - 真实 Hub：二次进入 83ms（API 延迟 1500ms）、F5 冷启动 245ms、滚动位置恢复、
   固定按钮 1440/390；截图 `docs/design/F062/`
 - 测试：`chat-store-cache.test.ts`、`message-list.test.tsx`

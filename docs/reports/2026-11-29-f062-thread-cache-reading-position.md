@@ -92,6 +92,20 @@ data `/tmp/f062-e2e.5mQ1yT`（F037 数据副本），web source 为 commit `5a1f
 - **回归**：`message-list.test.tsx` 覆盖 bottom/offset remount；web
   **37 files / 177 tests** + typecheck/build。
 
+### Race hotfix：ResizeObserver / 后续消息更新
+
+- 第一版 offset 锚点上线后，真实 F5 仍偶发回到最新：恢复 offset 后，
+  ResizeObserver 或后续 messages 更新在 `pinned` state 尚未提交时看到
+  stale `pinned=true`，把页面拉到底并覆盖锚点。
+- 修复：所有自动到底/保存路径要求
+  `positionedThread === current thread`；effect 使用 `pinnedRef.current`
+  而不是 render 里的 stale `pinned`；移除 render 顶部的 ref 同步。
+- 真实浏览器复验：offset 500 → reload 后仍 500（FAB 可见、背景
+  `rgba(0, 0, 0, 0)`、shadow `none`）；bottom 锚点 → reload 后仍在
+  `scrollHeight - clientHeight`（FAB 隐藏）。
+- 回归：`message-list.test.tsx` 新增“新消息到达不把 offset 跳到底”；web
+  **37 files / 178 tests** + typecheck/build。
+
 ## E2E 归属
 
 - B: n/a — 纯 web/IndexedDB，无 daemon/DDL。

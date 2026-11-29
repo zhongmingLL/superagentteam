@@ -1,3 +1,4 @@
+import type { StoredToolEvent } from "@superagentteam/shared/types";
 import { api } from "@/lib/api";
 import type { ApiClient } from "@/lib/api/client.ts";
 
@@ -37,6 +38,17 @@ export interface QueueSnapshot {
 export interface LiveSnapshot {
 	threadId: string;
 	invocations: LiveInvocationView[];
+	drafts?: LiveDraftView[];
+}
+
+export interface LiveDraftView {
+	turnExecutionId: string;
+	agentId: string;
+	content: string;
+	thinking?: string;
+	toolEvents: StoredToolEvent[];
+	createdAt: number;
+	updatedAt: number;
 }
 
 export interface RetryInvocationReceipt {

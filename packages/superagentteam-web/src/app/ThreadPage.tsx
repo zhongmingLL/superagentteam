@@ -49,6 +49,7 @@ export function ThreadPage() {
 	const a2aThreadId = useA2AStore((state) => state.threadId);
 	const a2aQueue = useA2AStore((state) => state.queue);
 	const a2aLive = useA2AStore((state) => state.live);
+	const a2aDrafts = useA2AStore((state) => state.drafts);
 	const a2aCap = useA2AStore((state) => state.cap);
 	const a2aStatus = useA2AStore((state) => state.status);
 	const a2aError = useA2AStore((state) => state.error);
@@ -64,6 +65,7 @@ export function ThreadPage() {
 	const markRead = useThreadStore((state) => state.markRead);
 	const refreshThreads = useThreadStore((state) => state.refresh);
 	const chatMatches = chatThreadId === threadId;
+	const a2aMatches = a2aThreadId === threadId;
 	const deleted = resolvedThread?.deletedAt !== null && resolvedThread?.deletedAt !== undefined;
 	const latestMessageId = chatMatches && messages.length > 0 ? messages[messages.length - 1]?.id : undefined;
 	const [visible, setVisible] = useState(
@@ -135,6 +137,11 @@ export function ThreadPage() {
 			resetA2A();
 		};
 	}, [threadId, loadDetail, loadLatest, loadA2A, reset, resetA2A]);
+
+	useEffect(() => {
+		if (!threadId || !a2aMatches || a2aDrafts.length === 0) return;
+		useExecutionStore.getState().hydrate(threadId, a2aDrafts);
+	}, [threadId, a2aMatches, a2aDrafts]);
 
 	useEffect(() => {
 		const onChange = (): void => setVisible(document.visibilityState !== "hidden");
@@ -220,7 +227,6 @@ export function ThreadPage() {
 		return <p className="st-page-note">{detailStatus === "loading" || listStatus === "loading" ? "正在加载对话…" : "对话不存在"}</p>;
 	}
 
-	const a2aMatches = a2aThreadId === threadId;
 	const memberViews = thread.participants.map((id) => ({
 		id,
 		name: agents.find((agent) => agent.id === id)?.displayName ?? id,

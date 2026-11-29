@@ -59,10 +59,18 @@ describe("chat store", () => {
 		expect(store.getState().status).toBe("ready");
 	});
 
-	it("keeps a receipt-backed pending row instead of optimistically inserting a message", async () => {
+	it("inserts the admitted message immediately and does not await the background refresh", async () => {
+		let finishRefresh: (value: { messages: MessageView[]; hasMore: boolean }) => void = () => {};
+		const refreshPromise = new Promise<{ messages: MessageView[]; hasMore: boolean }>((resolve) => {
+			finishRefresh = resolve;
+		});
+		const sent = message({ id: "msg:sent", content: "hello" });
 		const api = {
-			list: vi.fn(async () => ({ messages: [] as MessageView[], hasMore: false })),
-			send: vi.fn(async () => ({ status: "queued" as const, userMessageId: "msg:sent" })),
+			list: vi
+				.fn()
+				.mockResolvedValueOnce({ messages: [] as MessageView[], hasMore: false })
+				.mockReturnValueOnce(refreshPromise),
+			send: vi.fn(async () => ({ status: "queued" as const, userMessageId: sent.id })),
 			respondToRichBlock: vi.fn(),
 		};
 		const store = createChatStore({ api });
@@ -70,8 +78,15 @@ describe("chat store", () => {
 
 		await store.getState().send("hello", "key-1");
 
-		expect(store.getState().messages).toEqual([]);
-		expect(store.getState().pendingUserMessages).toEqual([{ messageId: "msg:sent", content: "hello" }]);
+		expect(store.getState().sending).toBe(false);
+		expect(store.getState().pendingUserMessages).toEqual([]);
+		expect(store.getState().messages).toEqual([
+			expect.objectContaining({ id: sent.id, content: "hello", type: "user" }),
+		]);
+
+		finishRefresh({ messages: [sent], hasMore: false });
+		await Promise.resolve();
+		expect(store.getState().messages.map((item) => item.id)).toEqual([sent.id]);
 	});
 
 	it("clears the pending row once the sent message appears in the history", async () => {

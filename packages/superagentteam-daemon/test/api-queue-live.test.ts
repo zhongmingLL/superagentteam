@@ -161,6 +161,19 @@ describe("F016c-M1 S4 queue and live API", () => {
 				 VALUES ('attempt:1', 'inv:1', 'queue:seed', ?, 'a1', 1, 'turn:1', 'appended', 'streaming', 'msg:response-1', ?, ?)`,
 			)
 			.run(threadId, now, now);
+		runtime.drafts.create({
+			attemptId: "attempt:1",
+			turnExecutionId: "turn:1",
+			parentInvocationId: "inv:1",
+			threadId,
+			agentId: "a1",
+			content: "draft body",
+			toolEvents: [],
+			thinking: "draft thinking",
+			richBlocks: [],
+			createdAt: now,
+			updatedAt: now,
+		});
 		runtime.tracker.start(threadId, "a1", userId, "turn:1");
 	}
 
@@ -217,6 +230,7 @@ describe("F016c-M1 S4 queue and live API", () => {
 				responseStatus: string;
 				evidenceRank: string;
 			}>;
+			drafts: Array<{ turnExecutionId: string; content: string; thinking?: string }>;
 		};
 		expect(liveBody.invocations).toHaveLength(1);
 		expect(liveBody.invocations[0]).toMatchObject({
@@ -227,6 +241,13 @@ describe("F016c-M1 S4 queue and live API", () => {
 			responseStatus: "processing",
 			evidenceRank: "record+tracker",
 		});
+		expect(liveBody.drafts).toEqual([
+			expect.objectContaining({
+				turnExecutionId: "turn:1",
+				content: "draft body",
+				thinking: "draft thinking",
+			}),
+		]);
 
 		const queueWithLive = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/queue`, {
 			headers: { cookie: auth.cookie },

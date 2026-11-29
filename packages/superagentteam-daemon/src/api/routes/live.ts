@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { StoredToolEvent } from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import { getThreadLiveInvocations } from "../../domains/invocation/read-models/live.ts";
@@ -13,6 +14,16 @@ export interface LiveRoutes {
 
 export interface LiveRoutesOptions {
 	runtime: A2ARuntime;
+}
+
+export interface LiveDraftView {
+	turnExecutionId: string;
+	agentId: string;
+	content: string;
+	thinking?: string;
+	toolEvents: StoredToolEvent[];
+	createdAt: number;
+	updatedAt: number;
 }
 
 export function createLiveRoutes(options: LiveRoutesOptions): LiveRoutes {
@@ -42,7 +53,16 @@ export function createLiveRoutes(options: LiveRoutesOptions): LiveRoutes {
 			{ tracker: runtime.tracker, turns: runtime.turns, attempts: runtime.attempts, messages: runtime.messages },
 			threadId,
 		);
-		sendJson(response, 200, { threadId, invocations });
+		const drafts: LiveDraftView[] = runtime.drafts.getByThread(threadId, { limit: 20 }).map((draft) => ({
+			turnExecutionId: draft.turnExecutionId,
+			agentId: draft.agentId,
+			content: draft.content,
+			...(draft.thinking ? { thinking: draft.thinking } : {}),
+			toolEvents: draft.toolEvents,
+			createdAt: draft.createdAt,
+			updatedAt: draft.updatedAt,
+		}));
+		sendJson(response, 200, { threadId, invocations, drafts });
 		return true;
 	}
 

@@ -198,6 +198,48 @@ describe("F016c-M1 S3 message API", () => {
 		expect(((await conflict.json()) as { error: string }).error).toBe("idempotency_conflict");
 	});
 
+	it("publishes message and queue changes over SSE after admission", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const thread = await createThread(base, auth);
+		const controller = new AbortController();
+		const events = await fetch(`${base}/api/events?threadId=${encodeURIComponent(thread.id)}`, {
+			headers: { cookie: auth.cookie },
+			signal: controller.signal,
+		});
+		expect(events.status).toBe(200);
+		const reader = events.body!.getReader();
+		const decoder = new TextDecoder();
+		let buffer = "";
+		const readChange = (async () => {
+			while (true) {
+				const { value, done } = await reader.read();
+				if (done) throw new Error("SSE stream closed before a change event");
+				buffer += decoder.decode(value, { stream: true });
+				const marker = buffer.indexOf("event: change");
+				if (marker < 0) continue;
+				const end = buffer.indexOf("\n\n", marker);
+				if (end >= 0) return buffer.slice(marker, end);
+			}
+		})();
+
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		const response = await postMessage(base, auth, {
+			threadId: thread.id,
+			content: "notify",
+			idempotencyKey: "sse-1",
+			targets: ["a1"],
+		});
+		expect(response.status).toBe(202);
+		const change = await Promise.race([
+			readChange,
+			new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("SSE change timeout")), 3_000)),
+		]);
+		controller.abort();
+		await readChange.catch(() => {});
+		expect(change).toContain('"topics":["messages","queue","thread"]');
+	});
+
 	it("paginates with a timestamp:id cursor and reports damaged cursors", async () => {
 		const base = await start();
 		const auth = await login(base);

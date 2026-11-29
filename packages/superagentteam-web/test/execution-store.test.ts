@@ -102,6 +102,40 @@ describe("execution store", () => {
 		expect(turn.error).toBe("boom");
 	});
 
+	it("hydrates a persisted draft and does not overwrite newer live tokens", () => {
+		store.getState().hydrate(threadId, [
+			{
+				turnExecutionId,
+				agentId: "a1",
+				content: "draft",
+				thinking: "draft thinking",
+				toolEvents: [],
+				createdAt: 5,
+				updatedAt: 10,
+			},
+		]);
+
+		let turn = store.getState().turns[turnExecutionId]!;
+		expect(turn.text).toBe("draft");
+		expect(turn.thinking).toBe("draft thinking");
+
+		store.getState().apply(threadId, event({ type: "text", seq: 1, content: "+live", timestamp: 12 }));
+		turn = store.getState().turns[turnExecutionId]!;
+		expect(turn.text).toBe("draft+live");
+
+		store.getState().hydrate(threadId, [
+			{
+				turnExecutionId,
+				agentId: "a1",
+				content: "stale",
+				toolEvents: [],
+				createdAt: 5,
+				updatedAt: 11,
+			},
+		]);
+		expect(store.getState().turns[turnExecutionId]!.text).toBe("draft+live");
+	});
+
 	it("ignores other threads and resets on thread change", () => {
 		store.getState().apply("thread:other", event({ seq: 1 }));
 		expect(store.getState().turns[turnExecutionId]).toBeUndefined();

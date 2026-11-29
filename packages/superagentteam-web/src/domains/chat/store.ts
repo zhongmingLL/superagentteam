@@ -295,14 +295,30 @@ export function createChatStore(deps: ChatStoreDeps) {
 						idempotencyKey,
 						...(targetAgentIds && targetAgentIds.length > 0 ? { targets: targetAgentIds } : {}),
 					});
+					if (get().threadId !== threadId) {
+						set({ sending: false });
+						return receipt;
+					}
+					const now = Date.now();
 					set((state) => ({
 						sending: false,
-						pendingUserMessages: [
-							...state.pendingUserMessages.filter((pending) => pending.messageId !== receipt.userMessageId),
-							{ messageId: receipt.userMessageId, content },
+						messages: [
+							...state.messages.filter((message) => message.id !== receipt.userMessageId),
+							{
+								id: receipt.userMessageId,
+								threadId,
+								type: "user" as const,
+								from: { kind: "user" as const, userId: "operator" },
+								content,
+								timestamp: now,
+								updatedAt: now,
+							},
 						],
+						pendingUserMessages: state.pendingUserMessages.filter(
+							(pending) => pending.messageId !== receipt.userMessageId,
+						),
 					}));
-					await get().refresh();
+					void get().refresh();
 					return receipt;
 				} catch (error) {
 					set({ sending: false });

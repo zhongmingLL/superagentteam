@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { RichMessageExtra, StoredMessage } from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
+import type { ChangeBus } from "../../infrastructure/events/bus.ts";
 import { HttpError, readJsonBody, sendError, sendJson } from "../http.ts";
 import { requireCsrf } from "../session.ts";
 import type { ApiRouteContext } from "./context.ts";
@@ -37,6 +38,7 @@ export interface MessageRoutes {
 export interface MessageRoutesOptions {
 	runtime: A2ARuntime;
 	clock?: () => number;
+	changeBus?: ChangeBus;
 }
 
 function fail(response: ServerResponse, status: number, code: string, message: string): true {
@@ -246,6 +248,7 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 			span?.setAttribute("target.count", result.targetAgentIds.length);
 			span?.setStatus("ok");
 			telemetry.recordMessageAdmitted("conversation_input");
+			options.changeBus?.publish(threadId, ["messages", "queue", "thread"]);
 			sendJson(response, 202, {
 				status: "queued",
 				userMessageId: result.message.id,
@@ -265,6 +268,7 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 					existing.from.kind === "user" &&
 					existing.from.userId === context.session.userId
 				) {
+					options.changeBus?.publish(threadId, ["messages", "queue", "thread"]);
 					sendJson(response, 202, { status: "queued", userMessageId: existing.id, merged: false });
 					return true;
 				}

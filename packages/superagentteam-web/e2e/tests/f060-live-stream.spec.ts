@@ -30,3 +30,36 @@ test("F060 keeps history stable and the composer interactive while tokens stream
 	await expect(page.locator('[data-f060-marker="1"]')).toHaveCount(1);
 	await expect(page.getByText("F060 history sentinel 30")).toBeVisible();
 });
+
+test("F060 hydrates the persisted in-flight draft after a refresh", async ({ page }) => {
+	await page.route(/\/api\/threads\/[^/]+\/live$/, async (route) => {
+		const url = new URL(route.request().url());
+		const match = url.pathname.match(/^\/api\/threads\/([^/]+)\/live$/);
+		const threadId = match ? decodeURIComponent(match[1]!) : "";
+		const now = Date.now();
+		await route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({
+				threadId,
+				invocations: [],
+				drafts: [
+					{
+						turnExecutionId: "turn:f064-live",
+						agentId: "f064-agent",
+						content: "draft-before-refresh",
+						thinking: "draft-thinking",
+						toolEvents: [],
+						createdAt: now - 5_000,
+						updatedAt: now,
+					},
+				],
+			}),
+		});
+	});
+
+	await page.goto("/");
+	await page.getByRole("link", { name: /F060 Live Stream E2E/ }).click();
+	await expect(page.getByText("draft-before-refresh")).toBeVisible();
+	await expect(page.getByText("draft-thinking")).toBeVisible();
+});

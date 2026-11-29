@@ -120,5 +120,7 @@ v1 直接 `threadId + relative path`，不引入 Clowder 的 worktreeId 抽象�
   PR #286 merged `efa8cfff4`（review `970e0e4cf`）；runtime 3005/3014 已部署
   `efa8cfff4`；`.git/config`/node_modules 直读 403、README 200。
 - 部署复核项：tree 与 file/raw 的 denylist 一致性（本次部署自查抓到并修复）。
+- F064b 真实浏览器回归：`packages/superagentteam-web/e2e/tests/f057-workspace.spec.ts`
+  （tree/markdown/code/image/denylist + 大文件 typed error）。
 
 [宪宪/deepseek-flash🐾]

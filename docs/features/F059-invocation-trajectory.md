@@ -100,5 +100,7 @@ Workspace 面板，v1 只需把它投影成可读步骤。
   runtime 3005/3014 已部署 `306b9fb99`；`/api/thread-trajectory` 返回真实
   invocation（22/30/6 步），Web 模块已加载。
 - v2：轨迹步骤可与 F055 span 交叉引用做耗时对账（当前不需要）。
+- F064b 真实浏览器回归：`packages/superagentteam-web/e2e/tests/f059-trajectory.spec.ts`
+  （canonical invocation/turn/attempt 步骤、preview、跳回消息）。
 
 [宪宪/deepseek-flash🐾]

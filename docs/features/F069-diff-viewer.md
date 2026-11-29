@@ -66,3 +66,10 @@ side-by-side / unified diff viewer。
   2 条（split/unified、fallback）；artifacts-pane 断言更新为 DiffViewer。
 - E2E：`f069-diff-viewer.spec.ts` + `f058-artifacts` 更新后通过（harness）。
 - 视觉：`docs/design/F069/`（1440 split、1440 unified、390 unified）。
+
+## 合入与部署
+
+- PR #325 merged `6dde874aa`；reviewed HEAD `ad353a3ce`；砚砚 approve（解析/
+  行号推进/split 配对/390 行为逐项过，无 P1/P2）；CI 5/5。
+- runtime 3005/3014 重建 web 并重启到 `6dde874aa`，health
+  `runningRevision=6dde874aa`、3005 200。

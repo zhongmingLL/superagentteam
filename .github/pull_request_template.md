@@ -11,6 +11,14 @@
 
 ## E2E evidence (0021 method)
 
+<!-- Machine-readable attestations; the E2E trigger guard reads these. -->
+E2E-B: <!-- path | n/a — reason -->
+E2E-U: <!-- path | n/a — reason -->
+E2E-P: <!-- path | n/a — reason -->
+
+> `n/a` requires the `e2e-waived` label and a concrete reason. Hub web source
+> changes require `E2E-U`; daemon/shared source changes require `E2E-B`.
+
 - [ ] B layer: real daemon + real pi worker + mock provider (label mock usage).
 - [ ] U layer: real Hub + browser (screenshots/coordinates) when UI is touched.
 - [ ] P layer: real account/provider success path when the change is a feature success path.

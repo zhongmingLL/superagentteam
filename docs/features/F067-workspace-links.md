@@ -76,3 +76,11 @@ source_decision: "operator 2026-11-30：P1 第二项 workspace 联动（对比 C
   插入；`workspace-panel` pendingOpen；`rich-blocks-diff` 按钮事件。
 - E2E：`f067-workspace-links.spec.ts` 通过（隔离 harness 3007/3016）。
 - 视觉：`docs/design/F067/`（1440 引用插入、1440 diff 按钮、390 inline 打开）。
+
+## 合入与部署
+
+- PR #321 merged `8aaf32494`；reviewed HEAD `1f11af54e`；砚砚 approve（F060
+  memo 不变量保持、路径 fail-closed、引用一致）；CI 5/5。
+- 评审 P3 已修：`close()` 同时清 `pendingOpen`（跨 thread 不残留）。
+- runtime 3005/3014 重新构建 web 并重启到 `8aaf32494`，health
+  `runningRevision=8aaf32494`、3005 200。

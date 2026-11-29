@@ -106,6 +106,19 @@ data `/tmp/f062-e2e.5mQ1yT`（F037 数据副本），web source 为 commit `5a1f
 - 回归：`message-list.test.tsx` 新增“新消息到达不把 offset 跳到底”；web
   **37 files / 178 tests** + typecheck/build。
 
+### 合入与线上复验
+
+- PR #305 merged `bf0c92c12`（bottom/offset 锚点 + 透明 FAB）；
+  PR #306 merged `5f62df883`（ResizeObserver/stale pinned race）。
+- runtime 3005 preview 已部署到 `5f62df883`；health/revision 一致。
+- 线上隧道（清 IDB/sessionStorage 后）：
+  - offset 500 → F5 → **top 500**、FAB 可见、背景 `rgba(0, 0, 0, 0)`、
+    shadow `none`；
+  - bottom → F5 → **top 13160 / max 13160**、FAB 隐藏；
+  - 390 视口 `scrollWidth=390`，FAB 背景透明。
+- 截图：`docs/design/F062/f062-transparent-fab-1440.png`、
+  `f062-transparent-fab-390.png`。
+
 ## E2E 归属
 
 - B: n/a — 纯 web/IndexedDB，无 daemon/DDL。

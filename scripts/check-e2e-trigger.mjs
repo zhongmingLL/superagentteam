@@ -35,7 +35,9 @@ export function parseAttestation(body, key) {
 
 function validateLayer({ layer, attestation, patterns, fileExists, waived, errors }) {
 	const key = `E2E-${layer}`;
-	const allowed = patterns.map((pattern) => pattern.source.replaceAll("\\/", "/")).join(", ");
+	const allowed = patterns
+		.map((pattern) => pattern.source.replaceAll("\\/", "/").replace(/^\^/, ""))
+		.join(", ");
 	if (!attestation) {
 		errors.push(
 			`${key} is required because this PR changes ${layer === "U" ? "Hub web source" : "runtime source"}. ` +

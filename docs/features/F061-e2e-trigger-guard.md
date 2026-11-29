@@ -55,8 +55,13 @@ UI 源码变更可以不声明 U 层证据就合入。BUG-F037-006（长 thread 
 ## 证据
 
 - 门禁脚本：`scripts/check-e2e-trigger.mjs`
-- 单测：`scripts/check-e2e-trigger.test.mjs`（13 个场景）
+- 单测：`scripts/check-e2e-trigger.test.mjs`（13 个场景；`npm run test:scripts`
+  75/75 通过）
 - CI：`.github/workflows/ci.yml` `build-check-test` 的 E2E trigger guard step
 - 标准：`docs/architecture/0021-e2e-acceptance-standard.md` §2.1/§2.2
+- 真实 diff 验证：对 PR #292 的修复范围（`376c3f337...520dff69d`）无声明时
+  RED（exit 1），补 `E2E-U: packages/superagentteam-web/test/message-list-live-memo.test.tsx`
+  后 GREEN（exit 0）。
+- Doc index：71 feature docs / 61 BACKLOG rows。
 
 [宪宪/deepseek-flash🐾]

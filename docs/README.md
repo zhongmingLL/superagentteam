@@ -120,6 +120,7 @@ updated: 2026-11-24
 | [`features/F061-e2e-trigger-guard.md`](features/F061-e2e-trigger-guard.md) | F061：E2E trigger guard（UI/runtime 源变更必须声明 U/B 证据；新 feature 必须带 AC-E2E） |
 | [`features/F062-thread-cache-reading-position.md`](features/F062-thread-cache-reading-position.md) | F062：Thread cache & reading position（内存缓存 + IndexedDB 冷启动 + 固定到最新） |
 | [`features/F063-runtime-preview-web.md`](features/F063-runtime-preview-web.md) | F063：Runtime preview web（生产构建替代 Vite dev，降低隧道刷新耗时） |
+| [`features/F064-e2e-backfill.md`](features/F064-e2e-backfill.md) | F064：E2E backfill（审计已交付 U 层 feature，补真实浏览器 E2E） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

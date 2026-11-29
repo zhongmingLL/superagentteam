@@ -158,5 +158,7 @@ redaction / health 归一个 owner；trace/metrics/logs 只回答“发生了什
   的 `telemetry-salt` 存在；一条真实 ingress 触发 `ingress → queue.process →
   route → turn` 4 spans（全 ok，HMAC ID）；`/api/telemetry/metrics` 7 series、
   `/api/telemetry/logs` 可读、`/api/telemetry/health` trace/metrics/logs ready。
+- F064c 真实浏览器回归：`packages/superagentteam-web/e2e/tests/f055-observability.spec.ts`
+  （live `superagentteam.trajectory.read` span、Metrics/Logs tabs）。
 
 [宪宪/deepseek-flash🐾]

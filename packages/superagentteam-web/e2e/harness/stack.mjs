@@ -211,6 +211,85 @@ function seedTrajectoryThread(thread) {
 	db.close();
 }
 
+function seedInteractiveThread(thread) {
+	const db = openDb();
+	const createdAt = Date.now() - 20_000;
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 1,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "请选择一个方案",
+		createdAt,
+		extra: {
+			rich: {
+				v: 1,
+				blocks: [
+					{
+						id: "choose",
+						kind: "interactive",
+						v: 1,
+						interactiveType: "select",
+						title: "选一个方案",
+						messageTemplate: "我选了：{selection}",
+						options: [
+							{ id: "a", label: "方案 A", description: "快速方案" },
+							{ id: "b", label: "方案 B" },
+						],
+					},
+				],
+			},
+		},
+	});
+	db.prepare("INSERT INTO thread_participants (thread_id, agent_id, joined_at) VALUES (?, 'f064-agent', ?)").run(
+		thread.id,
+		createdAt,
+	);
+	updateThreadActivity(db, thread.id, createdAt);
+	db.close();
+}
+
+function seedSessionThread(thread) {
+	const db = openDb();
+	const createdAt = Date.now() - 90_000;
+	const sealedAt = createdAt + 5_000;
+	db.prepare(
+		`INSERT INTO agent_sessions (id, thread_id, agent_id, user_id, seq, status, working_directory, message_count, seal_reason, created_at, updated_at, sealed_at)
+		 VALUES ('sess:f064', ?, 'f064-agent', ?, 0, 'sealed', ?, 2, 'manual', ?, ?, ?)`,
+	).run(thread.id, thread.createdBy, repoRoot, createdAt, sealedAt, sealedAt);
+	const digest = {
+		v: 1,
+		sessionId: "sess:f064",
+		threadId: thread.id,
+		agentId: "f064-agent",
+		seq: 0,
+		createdAt,
+		sealedAt,
+		sealReason: "manual",
+		window: { fromSeq: 1, toSeq: 2, messageCount: 2, truncated: false },
+		senders: { user: 1, agents: { "f064-agent": 1 }, system: 0 },
+		tools: [{ name: "superagentteam_post_message", count: 1 }],
+		errors: { count: 0, samples: [] },
+		firstUserMessage: "hello",
+		lastUserMessage: "hello",
+		lastAgentMessage: "done",
+		recent: [
+			{ role: "user", label: "operator", content: "hello", at: createdAt },
+			{ role: "agent", label: "f064-agent", content: "done", at: sealedAt },
+		],
+	};
+	const transcript = [
+		{ seq: 1, at: createdAt, from: { kind: "user", id: "operator" }, content: "hello" },
+		{ seq: 2, at: sealedAt, from: { kind: "agent", id: "f064-agent" }, content: "done" },
+	];
+	db.prepare(
+		`INSERT INTO session_artifacts (session_id, thread_id, agent_id, seq, sealed_at, seal_reason, from_seq, to_seq, message_count, transcript_bytes, digest_json, transcript_json, created_at)
+		 VALUES ('sess:f064', ?, 'f064-agent', 0, ?, 'manual', 1, 2, 2, 2048, ?, ?, ?)`,
+	).run(thread.id, sealedAt, JSON.stringify(digest), JSON.stringify(transcript), sealedAt);
+	updateThreadActivity(db, thread.id, sealedAt);
+	db.close();
+}
+
 async function waitFor(url, label, timeoutMs = 60_000) {
 	const startedAt = Date.now();
 	while (Date.now() - startedAt < timeoutMs) {
@@ -333,6 +412,17 @@ async function main() {
 	seedArtifactsThread(artifactsThread);
 	const trajectoryThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F059 Trajectory E2E"]);
 	seedTrajectoryThread(trajectoryThread);
+	const interactiveThread = jsonCli([
+		"thread",
+		"create",
+		"--project-path",
+		repoRoot,
+		"--title",
+		"F056 Interactive E2E",
+	]);
+	seedInteractiveThread(interactiveThread);
+	const sessionThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F054 Sessions E2E"]);
+	seedSessionThread(sessionThread);
 
 	const env = {
 		...process.env,

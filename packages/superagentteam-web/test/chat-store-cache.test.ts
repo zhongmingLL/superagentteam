@@ -166,4 +166,32 @@ describe("chat store thread cache", () => {
 			true,
 		);
 	});
+
+	it("dedupes concurrent latest fetches for the same thread", async () => {
+		let finish: (value: { messages: MessageView[]; hasMore: boolean }) => void = () => {};
+		const api = {
+			list: vi.fn(
+				() =>
+					new Promise<{ messages: MessageView[]; hasMore: boolean }>((resolve) => {
+						finish = resolve;
+					}),
+			),
+			send: vi.fn(),
+			respondToRichBlock: vi.fn(),
+		};
+		const store = createChatStore({ api, offline: fakeOffline() });
+
+		const loading = store.getState().loadLatest("thread:1");
+		const refreshing = store.getState().refresh();
+
+		expect(api.list).toHaveBeenCalledTimes(1);
+		finish({ messages: [message()], hasMore: false });
+		await Promise.all([loading, refreshing]);
+		expect(store.getState().messages.map((item) => item.id)).toEqual(["msg:1"]);
+
+		const secondRefresh = store.getState().refresh();
+		expect(api.list).toHaveBeenCalledTimes(2);
+		finish({ messages: [message()], hasMore: false });
+		await secondRefresh;
+	});
 });

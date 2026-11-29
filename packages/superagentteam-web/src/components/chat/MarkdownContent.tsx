@@ -1,4 +1,4 @@
-import { Children, type ReactNode } from "react";
+import { Children, memo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
@@ -73,15 +73,14 @@ const components: Components = {
 	img: ({ src, alt }) => <img className="st-markdown-image" src={src} alt={alt ?? ""} loading="lazy" />,
 };
 
-export function MarkdownContent({ content }: { content: string }) {
+const REMARK_PLUGINS = [remarkGfm, remarkBreaks];
+
+export const MarkdownContent = memo(function MarkdownContent({ content }: { content: string }) {
 	return (
 		<div className="st-message-content">
-			<ReactMarkdown
-				remarkPlugins={[remarkGfm, remarkBreaks]}
-				components={components}
-			>
+			<ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={components}>
 				{content}
 			</ReactMarkdown>
 		</div>
 	);
-}
+});

@@ -31,6 +31,9 @@ source_decision: "operator 2026-11-29: 在 a2a-测试 测试 interactive block �
 ## 修复
 
 - `MessageRow` 用 `React.memo` 包裹；历史消息只有在自身 props 变化时才重渲染。
+- `MarkdownContent` / `MessageContent` 再加一层 `memo`，`remarkPlugins` 提为
+  模块常量；已挂载的行因父级/状态变化重渲染时，内容未变也不重新解析 Markdown。
+  它不覆盖 thread 切换/组件 remount 的首次解析——那需要 F062 的 thread cache。
 - `messagesById` / `liveParentIds` 用 `useMemo`；`liveInvocations` /
   `liveExecutions` 空值改用模块级常量，避免每次新建引用。
 - `ThreadPage` 的 `agentLabel` / `threadLabel` / `onOpenThread` /
@@ -42,7 +45,9 @@ source_decision: "operator 2026-11-29: 在 a2a-测试 测试 interactive block �
 - 新增 `message-list-live-memo.test.tsx`：两条历史消息 + 一条 processing 消息，
   更新 `liveExecutions` 后断言历史 `MessageContent` 不再渲染，只有 live 文本
   更新。
-- web full **34 files / 162 tests** + tsc/vite build。
+- 新增 `markdown-content-memo.test.tsx`：父级重渲染但 content 未变时不重新解析；
+  去掉 `MarkdownContent` memo 时 RED，补上后 GREEN。
+- web full **36 files / 165 tests** + tsc/vite build。
 - 未改后端/协议；无 DDL、无状态迁移。
 
 ## Bug 编号

@@ -306,3 +306,162 @@ export function readWorkspaceMediaBytes(
 	const absolute = realpathSync(resolve(root, media.path));
 	return { bytes: readFileSync(absolute), mime: media.mime, path: media.path };
 }
+
+// F066: bounded read-only workspace search (content + filename modes).
+
+export const MAX_SEARCH_RESULTS = 100;
+export const MAX_SEARCH_FILES = 2000;
+export const MAX_SEARCH_FILE_BYTES = 256 * 1024;
+export const MAX_SEARCH_DEPTH = 8;
+export const MAX_SEARCH_PREVIEW_CHARS = 200;
+export const MAX_QUERY_CHARS = 200;
+
+export type WorkspaceSearchMode = "content" | "filename";
+
+export interface WorkspaceSearchMatch {
+	path: string;
+	line?: number;
+	preview?: string;
+	matchStart?: number;
+	matchLength?: number;
+}
+
+export interface WorkspaceSearchView {
+	mode: WorkspaceSearchMode;
+	query: string;
+	results: WorkspaceSearchMatch[];
+	scannedFiles: number;
+	truncated: boolean;
+}
+
+function collectSearchFiles(
+	absoluteDir: string,
+	relativeDir: string,
+	depth: number,
+	budget: { remaining: number; truncated: boolean },
+	out: Array<{ absolutePath: string; relativePath: string }>,
+): void {
+	let dirents: Dirent[];
+	try {
+		dirents = readdirSync(absoluteDir, { withFileTypes: true });
+	} catch {
+		return;
+	}
+	for (const dirent of dirents) {
+		if (budget.remaining <= 0) {
+			budget.truncated = true;
+			return;
+		}
+		if (dirent.isSymbolicLink()) continue;
+		if (deniedEntry(dirent.name)) continue;
+		const childRel = relativeDir === "" ? dirent.name : `${relativeDir}/${dirent.name}`;
+		if (dirent.isDirectory()) {
+			if (depth > 1) collectSearchFiles(resolve(absoluteDir, dirent.name), childRel, depth - 1, budget, out);
+			continue;
+		}
+		if (!dirent.isFile()) continue;
+		out.push({ absolutePath: resolve(absoluteDir, dirent.name), relativePath: childRel });
+		budget.remaining -= 1;
+	}
+}
+
+function fuzzyScore(name: string, query: string): number {
+	const haystack = name.toLowerCase();
+	const needle = query.toLowerCase();
+	const direct = haystack.indexOf(needle);
+	if (direct >= 0) return direct === 0 ? 0 : 1;
+	let position = 0;
+	for (const char of needle) {
+		const found = haystack.indexOf(char, position);
+		if (found < 0) return -1;
+		position = found + 1;
+	}
+	return 2;
+}
+
+function clipPreview(text: string): string {
+	if (text.length <= MAX_SEARCH_PREVIEW_CHARS) return text;
+	return `${text.slice(0, MAX_SEARCH_PREVIEW_CHARS)}…`;
+}
+
+export function searchWorkspace(root: string, query: string, mode: WorkspaceSearchMode): WorkspaceSearchView {
+	const trimmed = query.trim();
+	if (trimmed === "") throw new WorkspaceError("path_invalid", "query is required");
+	if (trimmed.length > MAX_QUERY_CHARS)
+		throw new WorkspaceError("path_invalid", `query exceeds ${MAX_QUERY_CHARS} chars`);
+	const files: Array<{ absolutePath: string; relativePath: string }> = [];
+	const budget = { remaining: MAX_SEARCH_FILES, truncated: false };
+	collectSearchFiles(root, "", MAX_SEARCH_DEPTH, budget, files);
+	const needle = trimmed.toLowerCase();
+	const results: WorkspaceSearchMatch[] = [];
+	let truncated = budget.truncated;
+
+	if (mode === "filename") {
+		const scored: Array<{ score: number; path: string }> = [];
+		for (const file of files) {
+			const name = file.relativePath.split("/").pop() ?? file.relativePath;
+			const score = fuzzyScore(name, trimmed);
+			if (score >= 0) scored.push({ score, path: file.relativePath });
+		}
+		scored.sort((a, b) => a.score - b.score || a.path.localeCompare(b.path));
+		for (const item of scored) {
+			if (results.length >= MAX_SEARCH_RESULTS) {
+				truncated = true;
+				break;
+			}
+			results.push({ path: item.path });
+		}
+		return { mode, query: trimmed, results, scannedFiles: files.length, truncated };
+	}
+
+	for (const file of files) {
+		if (results.length >= MAX_SEARCH_RESULTS) {
+			truncated = true;
+			break;
+		}
+		let info: ReturnType<typeof statSync>;
+		try {
+			info = statSync(file.absolutePath);
+		} catch {
+			continue;
+		}
+		if (!info.isFile() || info.size > MAX_SEARCH_FILE_BYTES) continue;
+		const mime = guessMime(file.absolutePath);
+		if (!isTextMime(mime)) continue;
+		let bytes: Buffer;
+		try {
+			bytes = readFileSync(file.absolutePath);
+		} catch {
+			continue;
+		}
+		if (bytes.includes(0)) continue;
+		let content: string;
+		try {
+			content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+		} catch {
+			continue;
+		}
+		const lines = content.split("\n");
+		for (let index = 0; index < lines.length; index += 1) {
+			const line = lines[index] ?? "";
+			const start = line.toLowerCase().indexOf(needle);
+			if (start < 0) continue;
+			if (results.length >= MAX_SEARCH_RESULTS) {
+				truncated = true;
+				break;
+			}
+			results.push({
+				path: file.relativePath,
+				line: index + 1,
+				preview: clipPreview(line.trim()),
+				matchStart: start,
+				matchLength: trimmed.length,
+			});
+		}
+		if (results.length >= MAX_SEARCH_RESULTS) {
+			truncated = true;
+			break;
+		}
+	}
+	return { mode, query: trimmed, results, scannedFiles: files.length, truncated };
+}

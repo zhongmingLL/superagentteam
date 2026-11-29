@@ -7,7 +7,9 @@ import {
 	readWorkspaceMediaBytes,
 	readWorkspaceText,
 	resolveWorkspaceRoot,
+	searchWorkspace,
 	WorkspaceError,
+	type WorkspaceSearchMode,
 } from "../../domains/workspace/files.ts";
 import { sendError, sendJson } from "../http.ts";
 import type { ApiRouteContext } from "./context.ts";
@@ -15,6 +17,7 @@ import type { ApiRouteContext } from "./context.ts";
 const TREE_PATH = "/api/workspace/tree";
 const FILE_PATH = "/api/workspace/file";
 const RAW_PATH = "/api/workspace/file/raw";
+const SEARCH_PATH = "/api/workspace/search";
 
 export interface WorkspaceRoutes {
 	handle(request: IncomingMessage, response: ServerResponse, url: URL, context: ApiRouteContext): boolean;
@@ -60,7 +63,14 @@ export function createWorkspaceRoutes(options: WorkspaceRoutesOptions): Workspac
 
 	function handle(request: IncomingMessage, response: ServerResponse, url: URL, context: ApiRouteContext): boolean {
 		if (request.method !== "GET") return false;
-		if (url.pathname !== TREE_PATH && url.pathname !== FILE_PATH && url.pathname !== RAW_PATH) return false;
+		if (
+			url.pathname !== TREE_PATH &&
+			url.pathname !== FILE_PATH &&
+			url.pathname !== RAW_PATH &&
+			url.pathname !== SEARCH_PATH
+		) {
+			return false;
+		}
 
 		const threadId = url.searchParams.get("threadId");
 		if (threadId === null || threadId.trim() === "") {
@@ -77,7 +87,14 @@ export function createWorkspaceRoutes(options: WorkspaceRoutesOptions): Workspac
 		const span = runtime.telemetry.startSpan("superagentteam.workspace.read", {
 			"thread.id": threadId,
 			"user.id": context.session.userId,
-			"workspace.kind": url.pathname === TREE_PATH ? "tree" : url.pathname === RAW_PATH ? "raw" : "file",
+			"workspace.kind":
+				url.pathname === TREE_PATH
+					? "tree"
+					: url.pathname === RAW_PATH
+						? "raw"
+						: url.pathname === SEARCH_PATH
+							? "search"
+							: "file",
 		});
 		try {
 			const root = resolveWorkspaceRoot(thread.projectPath);
@@ -96,6 +113,22 @@ export function createWorkspaceRoutes(options: WorkspaceRoutesOptions): Workspac
 				const file = readWorkspaceText(root, url.searchParams.get("path") ?? undefined);
 				span?.setStatus("ok");
 				sendJson(response, 200, file);
+				return true;
+			}
+			if (url.pathname === SEARCH_PATH) {
+				const query = url.searchParams.get("q") ?? "";
+				if (query.trim() === "") {
+					return fail(response, 400, "invalid_input", "q is required");
+				}
+				const modeParam = url.searchParams.get("mode") ?? "content";
+				if (modeParam !== "content" && modeParam !== "filename") {
+					return fail(response, 400, "invalid_input", "mode must be content or filename");
+				}
+				const result = searchWorkspace(root, query, modeParam as WorkspaceSearchMode);
+				span?.setAttribute("result.count", result.results.length);
+				span?.setAttribute("scanned.count", result.scannedFiles);
+				span?.setStatus("ok");
+				sendJson(response, 200, result);
 				return true;
 			}
 			const media = readWorkspaceMediaBytes(root, url.searchParams.get("path") ?? undefined);

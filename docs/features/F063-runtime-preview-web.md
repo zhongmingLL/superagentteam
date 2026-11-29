@@ -2,7 +2,7 @@
 feature_ids: [superagentteam/F063]
 related_features: [superagentteam/F022, superagentteam/F033, superagentteam/F062]
 title: "F063: Runtime preview web — 用生产构建替代 Vite dev 服务 3005"
-status: implementing
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: []
 vision_guard: 墨墨 (Qwen 3.8 Flash)
@@ -33,15 +33,15 @@ source_decision: "operator 2026-11-29: 刷新前端页面需要 10s；Clowder �
 
 ## 验收标准
 
-- [ ] AC-1：`SUPERAGENTTEAM_WEB_MODE=preview` 时 runtime spawn `vite preview`；
+- [x] AC-1：`SUPERAGENTTEAM_WEB_MODE=preview` 时 runtime spawn `vite preview`；
       默认仍 spawn `vite` dev。
-- [ ] AC-2：preview 模式要求 `packages/superagentteam-web/dist/index.html`；
+- [x] AC-2：preview 模式要求 `packages/superagentteam-web/dist/index.html`；
       缺失时 `runtime_web_build_missing` fail closed。
-- [ ] AC-3：Vite preview 配置 `allowedHosts` 与 `/api`、`/auth/console` 代理；
+- [x] AC-3：Vite preview 配置 `allowedHosts` 与 `/api`、`/auth/console` 代理；
       隧道域名与 SSE/API 正常。
-- [ ] AC-4：真实隧道刷新 before/after 证据；目标接近 2s，资源数从 102 降到约 10。
-- [ ] AC-5：dev 模式回归不变；`runtime-web-mode.test.ts` 覆盖模式选择。
-- [ ] AC-6：runbook 记录 build + preview 切换步骤，deploy 证据完整。
+- [x] AC-4：真实隧道刷新 before/after 证据；目标接近 2s，资源数从 102 降到约 10。
+- [x] AC-5：dev 模式回归不变；`runtime-web-mode.test.ts` 覆盖模式选择。
+- [x] AC-6：runbook 记录 build + preview 切换步骤，deploy 证据完整。
 
 ## AC-E2E
 
@@ -60,5 +60,15 @@ source_decision: "operator 2026-11-29: 刷新前端页面需要 10s；Clowder �
 - preview 需要 build 产物；漏 build 会 fail closed，部署步骤必须包含 web build。
 - `vite preview` 不是生产 HTTP server；若需更强缓存/压缩，后续换 daemon static 或加压缩。
 - 隧道代理/SSE 必须在 preview 下回归，不能只看首页 HTML。
+- **build 陈旧性（P3-nano）**：preflight 只查 `dist/index.html` 存在，不查
+  mtime；部署必须严格按 build → 重启顺序执行。
+
+## 证据
+
+- 报告：`docs/reports/2026-11-29-f063-runtime-preview-web.md`
+- PR #300 merged `824fa636e`；砚砚 approve @ `fd1b5b966`/`8866e642e`；CI 5/5
+- 隧道 after：首页 544ms（首次）/264ms，10 个根资源/320KB；首条 thread 545ms，
+  `/api/messages` 1 次（PR #302 dedupe，merged `b12ce02ff`）
+- runtime 3005 已切 preview，head `b12ce02ff`；SSE/API 正常
 
 [宪宪/deepseek-flash🐾]

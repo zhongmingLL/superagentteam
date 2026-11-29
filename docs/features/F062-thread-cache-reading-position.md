@@ -74,6 +74,8 @@ per-thread `threadStates` + IndexedDB + 固定的“到最新”按钮解决了�
 - commit `5a1fd5c8e`；web **37 files / 174 tests** + typecheck/build
 - PR #298 merged `95eefaac6`；砚砚 approve @ `5e7889ff7`；CI 5/5；
   runtime web 已热更新到 `95eefaac6`
+- PR #302 merged `b12ce02ff`：同 thread 并发 latest fetch 共享 in-flight
+  promise；首条 thread 的 `/api/messages` 从 3 次降到 1 次
 - 真实 Hub：二次进入 83ms（API 延迟 1500ms）、F5 冷启动 245ms、滚动位置恢复、
   固定按钮 1440/390；截图 `docs/design/F062/`
 - 测试：`chat-store-cache.test.ts`、`message-list.test.tsx`

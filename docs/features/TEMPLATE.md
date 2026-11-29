@@ -18,6 +18,15 @@ created: 2026-10-25
 ## Acceptance Criteria
 - [ ] AC-1: ...
 
+## AC-E2E（0021；新 feature 必填，不可删除）
+
+- B: <planned/actual evidence path | n/a — reason>
+- U: <planned/actual evidence path | n/a — reason>
+- P: <planned/actual evidence path | n/a — reason>
+
+> U 层在“用户能在 Hub 看见/操作”时必填；`n/a` 必须写 reason。
+> 机器门禁见 `scripts/check-e2e-trigger.mjs`。
+
 ## Dependencies
 ## Risk
 ## Open Questions

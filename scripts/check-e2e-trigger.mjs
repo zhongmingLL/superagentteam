@@ -22,7 +22,7 @@ function normalize(value) {
 }
 
 export function parseAttestation(body, key) {
-	const matches = [...body.matchAll(new RegExp(`^${key}:\\s*(.+)$`, "gm"))];
+	const matches = [...body.matchAll(new RegExp(`^[ \\t]*(?:[-*]\\s+)?${key}:\\s*(.+)$`, "gm"))];
 	if (matches.length === 0) return undefined;
 	if (matches.length > 1) return { error: `${key} is declared more than once` };
 	const value = normalize(matches[0][1]);

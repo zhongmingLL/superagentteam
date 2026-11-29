@@ -137,6 +137,8 @@ guide 的 claim TTL 为 15s；若 `steer` RPC 挂起超过 TTL，claim 过期后
 
 - 计划：`docs/plans/0053-queue-steer.md`
 - 报告：`docs/reports/2026-11-28-f053-queue-steer.md`（执行时创建）
+- F064d 真实浏览器回归：`packages/superagentteam-web/e2e/tests/f053-queue-steer.spec.ts`
+  （queued row + steer dialog；queue snapshot fixture，action 语义由 fullstack 覆盖）。
 - 参考：Clowder `docs/features/F047-queue-steer.md`、
   `packages/web/src/components/SteerQueuedEntryModal.tsx`
 

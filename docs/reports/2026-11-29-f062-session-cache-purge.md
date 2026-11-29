@@ -51,6 +51,12 @@ map_delta: "none"
   `markUnauthenticated` 均触发 cleanup hook。
 - web 37 files / 182 tests；typecheck；build。
 
+## 交付
+
+- PR #308 merged `8e2c08ae4`；砚砚 approve @ `79f1b6822`；CI 5/5。
+- runtime 3005 web bundle 已热更新到该合并点（daemon 无变更，未重启；
+  runtime-state head 仍为上次启动点 `5f62df883`）。
+
 ## 结论
 
 U 层真实浏览器验证通过：session 失效后 IDB 消息快照从 1 → 0，内存缓存与回写

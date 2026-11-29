@@ -55,8 +55,10 @@ UI 源码变更可以不声明 U 层证据就合入。BUG-F037-006（长 thread 
 ## 证据
 
 - 门禁脚本：`scripts/check-e2e-trigger.mjs`
-- 单测：`scripts/check-e2e-trigger.test.mjs`（13 个场景；`npm run test:scripts`
-  75/75 通过）
+- 单测：`scripts/check-e2e-trigger.test.mjs`（14 个场景；`npm run test:scripts`
+  76/76 通过）
+- PR #304 merged `03117941c`：`parseAttestation` 接受可选缩进与 `-`/`*` bullet，
+  并补嵌套列表回归；fail-closed/重复/缺失语义不变。
 - CI：`.github/workflows/ci.yml` `build-check-test` 的 E2E trigger guard step
 - 标准：`docs/architecture/0021-e2e-acceptance-standard.md` §2.1/§2.2
 - 真实 diff 验证：对 PR #292 的修复范围（`376c3f337...520dff69d`）无声明时

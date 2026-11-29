@@ -67,3 +67,10 @@ workspace 代码查看带语法高亮。本 feature 为常用语言补 token 高
   workspace-panel 代码渲染断言更新为高亮感知。
 - E2E：`f068-syntax-highlight.spec.ts` 通过（隔离 harness 3007/3016）。
 - 视觉：`docs/design/F068/`（1440 浅色、1440 深色、390）。
+
+## 合入与部署
+
+- PR #323 merged `a162d8f3c`；reviewed HEAD `8512d2f1b`；砚砚 approve（XSS 安全链
+  完整、10.7.3 复用取舍接受、逐行高亮性能有界）；CI 5/5。
+- runtime 3005/3014 重建 web 并重启到 `a162d8f3c`，health
+  `runningRevision=a162d8f3c`、3005 200。

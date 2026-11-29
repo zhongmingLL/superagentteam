@@ -57,8 +57,9 @@ operator 在 `a2a-测试` 触发 interactive block 后，agent D 开始流式输
 
 - `MessageRow` 以 `React.memo` 包裹；只让正在回复的行接收变化的 `live` 对象。
 - `MarkdownContent` / `MessageContent` 再加一层 `memo`，`remarkPlugins` 提为
-  模块常量。`MessageRow` memo 保证流式 token 不重渲染行；内层 memo 保证即使
-  行因缓存恢复/父级变化重渲染，内容未变时也不重新解析 Markdown。
+  模块常量。`MessageRow` memo 保证流式 token 不重渲染行；内层 memo 保证已挂载
+  的行因父级/状态变化重渲染时，内容未变也不重新解析 Markdown。它不覆盖
+  thread 切换/组件 remount 的首次解析——那需要 F062 的 thread cache。
 - `liveInvocations` / `liveExecutions` 空值改为模块常量；
   `liveParentIds` / `messagesById` 改为 `useMemo`。
 - `ThreadPage` 的标签与动作回调改为 `useCallback`。

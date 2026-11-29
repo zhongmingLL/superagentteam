@@ -32,7 +32,8 @@ source_decision: "operator 2026-11-29: 在 a2a-测试 测试 interactive block �
 
 - `MessageRow` 用 `React.memo` 包裹；历史消息只有在自身 props 变化时才重渲染。
 - `MarkdownContent` / `MessageContent` 再加一层 `memo`，`remarkPlugins` 提为
-  模块常量；即使行因缓存恢复/父级变化重渲染，内容未变时也不重新解析 Markdown。
+  模块常量；已挂载的行因父级/状态变化重渲染时，内容未变也不重新解析 Markdown。
+  它不覆盖 thread 切换/组件 remount 的首次解析——那需要 F062 的 thread cache。
 - `messagesById` / `liveParentIds` 用 `useMemo`；`liveInvocations` /
   `liveExecutions` 空值改用模块级常量，避免每次新建引用。
 - `ThreadPage` 的 `agentLabel` / `threadLabel` / `onOpenThread` /

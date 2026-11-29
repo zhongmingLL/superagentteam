@@ -4845,6 +4845,143 @@ svg {
 	color: #ffdcd7;
 }
 
+/* F069: workspace diff viewer */
+.st-diff-viewer {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-1);
+}
+
+.st-diff-viewer-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--st-hairline);
+}
+
+.st-diff-viewer-path {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--st-muted);
+	font-family: var(--st-font-mono);
+	font-size: 9.5px;
+}
+
+.st-diff-viewer-modes {
+	display: flex;
+	gap: 2px;
+	flex: none;
+}
+
+.st-diff-viewer-modes button {
+	padding: 2px 8px;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	color: var(--st-muted);
+	font-size: 10px;
+	cursor: pointer;
+}
+
+.st-diff-viewer-modes button.is-active {
+	background: var(--st-surface-2);
+	color: var(--st-ink);
+	font-weight: 600;
+}
+
+.st-diff-hunk-header {
+	padding: 3px 8px;
+	background: var(--st-surface-2);
+	color: var(--st-muted);
+	font-family: var(--st-font-mono);
+	font-size: 9.5px;
+}
+
+.st-diff-row {
+	display: grid;
+	grid-template-columns: 40px 40px 16px minmax(0, 1fr);
+	font-family: var(--st-font-mono);
+	font-size: 10px;
+	line-height: 1.5;
+}
+
+.st-diff-ln {
+	padding: 0 4px;
+	text-align: right;
+	color: var(--st-muted);
+	user-select: none;
+}
+
+.st-diff-sign {
+	text-align: center;
+	color: var(--st-muted);
+	user-select: none;
+}
+
+.st-diff-text {
+	padding: 0 6px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	color: var(--st-body);
+}
+
+.st-diff-row.is-add,
+.st-diff-split-side.is-add {
+	background: rgba(34, 197, 94, 0.12);
+}
+
+.st-diff-row.is-del,
+.st-diff-split-side.is-del {
+	background: rgba(239, 68, 68, 0.12);
+}
+
+[data-theme="dark"] .st-diff-row.is-add,
+[data-theme="dark"] .st-diff-split-side.is-add {
+	background: rgba(34, 197, 94, 0.18);
+}
+
+[data-theme="dark"] .st-diff-row.is-del,
+[data-theme="dark"] .st-diff-split-side.is-del {
+	background: rgba(239, 68, 68, 0.2);
+}
+
+.st-diff-split-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 1px;
+	background: var(--st-hairline);
+}
+
+.st-diff-split-side {
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr);
+	background: var(--st-surface-1);
+	font-family: var(--st-font-mono);
+	font-size: 10px;
+	line-height: 1.5;
+}
+
+.st-diff-split-side.is-empty {
+	background: var(--st-surface-2);
+}
+
+.st-diff-viewer-fallback {
+	max-height: 320px;
+	margin: 0;
+	overflow: auto;
+	padding: 8px;
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-2);
+	font-family: var(--st-font-mono);
+	font-size: 10px;
+}
+
 .st-workspace-tree {
 	flex: 0 0 40%;
 	min-height: 120px;

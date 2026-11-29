@@ -64,8 +64,11 @@ describe("F058 ArtifactsPane", () => {
 		expect(await screen.findByRole("img")).toHaveAttribute("src", "/uploads/a.png");
 
 		fireEvent.click(screen.getByRole("button", { name: /src\/app\.ts/ }));
-		expect(await screen.findByText("+new")).toBeInTheDocument();
-		expect(screen.getByText("-old")).toBeInTheDocument();
+		expect(await screen.findByLabelText("Diff 预览")).toBeInTheDocument();
+		expect(screen.getByText("old")).toBeInTheDocument();
+		expect(screen.getByText("new")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("tab", { name: "Unified" }));
+		expect(screen.getByText("new", { selector: ".st-diff-text" })).toBeInTheDocument();
 
 		fireEvent.click(screen.getByRole("button", { name: /报告\.pdf/ }));
 		const link = screen.getByRole("link", { name: "报告.pdf" });

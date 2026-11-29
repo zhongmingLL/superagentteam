@@ -2,6 +2,7 @@ import type { ThreadArtifact, ThreadArtifactType, ThreadArtifactsView } from "@s
 import { useEffect, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { DiffViewer } from "@/components/workspace/DiffViewer";
 import { artifactsApi, type ArtifactsApi } from "@/domains/artifacts/api";
 import { formatRelative } from "@/lib/time";
 
@@ -209,24 +210,7 @@ function ArtifactDetail({ artifact }: { artifact: ThreadArtifact }) {
 				)
 			) : null}
 			{artifact.type === "code" && artifact.text ? (
-				<pre className="st-artifact-code">
-					<code>
-						{artifact.text.split("\n").map((line, index) => {
-							const tone = line.startsWith("@@")
-								? "is-hunk"
-								: line.startsWith("+")
-									? "is-add"
-									: line.startsWith("-")
-										? "is-del"
-										: "";
-							return (
-								<span className={`st-diff-line${tone ? ` ${tone}` : ""}`} key={index}>
-									{line === "" ? " " : line}
-								</span>
-							);
-						})}
-					</code>
-				</pre>
+				<DiffViewer diff={artifact.text} filePath={artifact.fileName ?? artifact.name} />
 			) : null}
 			{artifact.type === "text" && artifact.text ? (
 				<pre className="st-artifact-code">

@@ -136,7 +136,7 @@ describe("F016c-M1 headless end-to-end", () => {
 		const live = await fetch(`${base}/api/threads/${encodeURIComponent(thread.id)}/live`, {
 			headers: { cookie },
 		});
-		expect(await live.json()).toEqual({ threadId: thread.id, invocations: [] });
+		expect(await live.json()).toEqual({ threadId: thread.id, invocations: [], drafts: [] });
 
 		const agents = await fetch(`${base}/api/agents`, { headers: { cookie } });
 		expect(((await agents.json()) as { agents: unknown[] }).agents).toHaveLength(1);

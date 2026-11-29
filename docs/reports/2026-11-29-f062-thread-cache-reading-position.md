@@ -69,7 +69,17 @@ data `/tmp/f062-e2e.5mQ1yT`（F037 数据副本），web source 为 commit `5a1f
   变化可能有少量漂移（F062 v2 候选）。
 - IDB 只保留最近 50 条/10 个 thread；更早历史仍由 `loadOlder()` 按需拉取。
 - 不做 Markdown AST/解析结果缓存；F060/#297 的 memo 已覆盖 mounted re-render。
-- 尚未接登出清理（`chatOfflineStore.clear()` 已预留）。
+- 尚未接登出清理（`chatOfflineStore.clear()` 已预留）；follow-up task
+  `0001795951068046-002211-f30052d8`。
+- 多标签页同 thread 写 IDB 为 last-writer-wins；单 operator 本地实例接受。
+
+## 合入与部署
+
+- PR #298 merged `95eefaac6`；reviewed HEAD `5e7889ff7`；砚砚 approve，无 P1/P2；
+  CI 5/5。
+- runtime web 已热更新到 `95eefaac6`：`offline-store.ts` 含
+  `superagentteam-offline`，`MessageList` 含 `st-latest-fab`，thread 页 200。
+- 本次无 daemon 代码变更，未重启 3005/3014。
 
 ## E2E 归属
 

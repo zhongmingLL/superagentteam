@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { AgentView } from "@/domains/agent/api";
 import { Icon } from "@/components/ui/Icon";
+import { onQuoteToComposer } from "@/lib/workspace-events";
 
 export interface ComposerProps {
 	threadId: string;
@@ -46,6 +47,16 @@ export function Composer({ threadId, onSend, agents = [], disabled = false, disa
 	useEffect(() => {
 		writeDraft(threadId, content);
 	}, [threadId, content]);
+
+	useEffect(() => {
+		return onQuoteToComposer(({ text, path, line }) => {
+			const label = path !== undefined ? `${path}${line !== undefined ? `:${line}` : ""}` : "";
+			const header = label !== "" ? `\`${label}\`\n` : "";
+			const quoted = `${header}> ${text.replace(/\n/g, "\n> ")}\n\n`;
+			setContent((previous) => (previous.trim() === "" ? quoted : `${previous.replace(/\s+$/, "")}\n\n${quoted}`));
+			requestAnimationFrame(() => textareaRef.current?.focus());
+		});
+	}, []);
 
 	useEffect(() => {
 		const element = textareaRef.current;

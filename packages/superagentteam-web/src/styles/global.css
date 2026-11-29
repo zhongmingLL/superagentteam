@@ -1789,6 +1789,15 @@ svg {
 	white-space: pre-wrap;
 }
 
+/* F067: inline file reference (button styled as inline code) */
+.st-message-content button.st-inline-code.st-workspace-inline-link {
+	border: 0;
+	cursor: pointer;
+	color: var(--st-primary);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
 .st-message-content .st-code-block .st-inline-code {
 	padding: 0;
 	background: transparent;
@@ -1952,6 +1961,17 @@ svg {
 	color: var(--st-muted);
 	font-family: var(--st-font-mono);
 	font-size: 9.5px;
+}
+
+.st-rich-diff-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.st-rich-diff-head .st-rich-diff-path {
+	margin-bottom: 0;
 }
 
 .st-rich-diff pre {
@@ -4808,6 +4828,10 @@ svg {
 	border-bottom: 1px solid var(--st-hairline);
 	color: var(--st-muted);
 	font-size: 10px;
+}
+
+.st-workspace-quote {
+	margin-left: auto;
 }
 
 .st-workspace-viewer-path {

@@ -16,6 +16,8 @@ import {
 	type WorkspaceTreeView,
 } from "@/domains/workspace/api";
 import { ApiError } from "@/lib/api/client.ts";
+import { requestQuoteToComposer } from "@/lib/workspace-events";
+import { useWorkspaceStore } from "@/domains/workspace/store";
 
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"]);
 const AUDIO_EXTENSIONS = new Set([".mp3", ".wav", ".ogg", ".m4a"]);
@@ -82,7 +84,10 @@ export function WorkspacePanel({
 	const [searching, setSearching] = useState(false);
 	const [searchError, setSearchError] = useState<string | undefined>();
 	const [highlightLine, setHighlightLine] = useState<number | null>(null);
+	const [quoteSelection, setQuoteSelection] = useState<{ text: string; line?: number } | null>(null);
 	const highlightedLineRef = useRef<HTMLSpanElement | null>(null);
+	const pendingOpen = useWorkspaceStore((state) => state.pendingOpen);
+	const consumePendingOpen = useWorkspaceStore((state) => state.consumePendingOpen);
 
 	const loadTree = useCallback(
 		async (path: string) => {
@@ -170,8 +175,17 @@ export function WorkspacePanel({
 
 	useEffect(() => {
 		if (highlightLine === null) return;
-		highlightedLineRef.current?.scrollIntoView({ block: "center" });
+		highlightedLineRef.current?.scrollIntoView?.({ block: "center" });
 	}, [fileState, highlightLine]);
+
+	useEffect(() => {
+		if (!pendingOpen) return;
+		setMode("files");
+		setSelectedPath(pendingOpen.path);
+		setHighlightLine(pendingOpen.line ?? null);
+		void loadFile(pendingOpen.path);
+		consumePendingOpen();
+	}, [consumePendingOpen, loadFile, pendingOpen]);
 
 	const toggleDirectory = (path: string) => {
 		setExpanded((current) => {
@@ -187,6 +201,24 @@ export function WorkspacePanel({
 		setSelectedPath(path);
 		setHighlightLine(line ?? null);
 		void loadFile(path);
+	};
+
+	const captureSelection = (): void => {
+		const selection = window.getSelection();
+		if (!selection || selection.isCollapsed) {
+			setQuoteSelection(null);
+			return;
+		}
+		const text = selection.toString().trim();
+		if (text === "") {
+			setQuoteSelection(null);
+			return;
+		}
+		const anchor = selection.anchorNode;
+		const element = anchor instanceof Element ? anchor : (anchor?.parentElement ?? null);
+		const lineElement = element?.closest("[data-line]") as HTMLElement | null;
+		const line = lineElement?.dataset.line !== undefined ? Number(lineElement.dataset.line) : undefined;
+		setQuoteSelection({ text, line });
 	};
 
 	const refresh = async () => {
@@ -290,6 +322,7 @@ export function WorkspacePanel({
 									<span
 										className={`st-workspace-line${highlightLine === index + 1 ? " is-highlighted" : ""}`}
 										key={index}
+										data-line={index + 1}
 										ref={highlightLine === index + 1 ? highlightedLineRef : undefined}
 									>
 										<span className="st-workspace-line-no" aria-hidden="true">
@@ -456,8 +489,26 @@ export function WorkspacePanel({
 						{fileState.kind === "markdown" || fileState.kind === "text" ? (
 							<span className="st-workspace-viewer-size">{formatBytes(fileState.file.size)}</span>
 						) : null}
+						{quoteSelection ? (
+							<button
+								type="button"
+								className="st-link-button st-workspace-quote"
+								onClick={() => {
+									requestQuoteToComposer({
+										text: quoteSelection.text,
+										path: selectedPath ?? undefined,
+										line: quoteSelection.line,
+									});
+									setQuoteSelection(null);
+								}}
+							>
+								引用选中内容
+							</button>
+						) : null}
 					</header>
-					<div className="st-workspace-viewer-body">{renderViewer()}</div>
+					<div className="st-workspace-viewer-body" onMouseUp={captureSelection}>
+						{renderViewer()}
+					</div>
 				</section>
 			</div>
 			) : mode === "artifacts" ? (

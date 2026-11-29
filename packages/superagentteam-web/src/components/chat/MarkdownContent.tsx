@@ -3,8 +3,12 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 
+import { requestWorkspaceOpen } from "@/lib/workspace-events";
+
 const MENTION_RE =
 	/(^|[\s([{（「『【《，。；：、\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff])(@[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)/g;
+
+const FILE_REF_RE = /^([A-Za-z0-9_][A-Za-z0-9_./-]*\.[A-Za-z0-9]+)(?::(\d+))?$/;
 
 function highlightMentions(children: ReactNode): ReactNode {
 	return Children.map(children, (child) => {
@@ -59,9 +63,26 @@ const components: Components = {
 	),
 	hr: () => <hr />,
 	pre: ({ children }) => <pre className="st-code-block">{children}</pre>,
-	code: ({ className, children }) => (
-		<code className={`st-inline-code${className ? ` ${className}` : ""}`}>{children}</code>
-	),
+	code: ({ className, children }) => {
+		if (!className) {
+			const text = String(children ?? "").trim();
+			const match = text.match(FILE_REF_RE);
+			if (match?.[1]) {
+				const line = match[2] !== undefined ? Number(match[2]) : undefined;
+				return (
+					<button
+						type="button"
+						className="st-inline-code st-workspace-inline-link"
+						title={`在 Workspace 打开 ${text}`}
+						onClick={() => requestWorkspaceOpen(match[1]!, line)}
+					>
+						{children}
+					</button>
+				);
+			}
+		}
+		return <code className={`st-inline-code${className ? ` ${className}` : ""}`}>{children}</code>;
+	},
 	table: ({ children }) => (
 		<div className="st-table-wrap">
 			<table>{children}</table>

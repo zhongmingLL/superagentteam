@@ -2,8 +2,22 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { MessageContent } from "@/components/chat/MessageContent";
 import { shouldFoldMarkdown } from "@/components/chat/CollapsibleMarkdown";
+import { onWorkspaceOpen } from "@/lib/workspace-events";
 
 describe("markdown message content", () => {
+	it("renders file references as workspace links", () => {
+		const events: unknown[] = [];
+		const off = onWorkspaceOpen((request) => events.push(request));
+		render(<MessageContent content="见 `src/app.ts:42` 与 `README.md`" />);
+		fireEvent.click(screen.getByRole("button", { name: "src/app.ts:42" }));
+		fireEvent.click(screen.getByRole("button", { name: "README.md" }));
+		off();
+		expect(events).toEqual([
+			{ path: "src/app.ts", line: 42 },
+			{ path: "README.md", line: undefined },
+		]);
+	});
+
 	it("renders headings, lists, tables, code, links and task items", () => {
 		const content = [
 			"# Title",

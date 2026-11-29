@@ -62,11 +62,18 @@ per-thread `threadStates` + IndexedDB + 固定的“到最新”按钮解决了�
 - **本地数据**：消息含用户内容，IDB 仅存最近窗口；需要登出清理/容量上限。
 - **重复请求**：缓存命中后仍可能后台 revalidate；以 UI 即时为先，避免阻塞。
 - **滚动漂移**：原始 `scrollTop` 在内容高度变化时可能偏移；v1 先接受，v2 再做消息锚点。
+- **登出清理未接线**：IDB 是明文快照，当前登出/unauthorized 不自动清空；
+  follow-up task `0001795951068046-002211-f30052d8` 负责把 `chatOfflineStore.clear()`
+  接到 session reset。
+- **多标签页竞争**：同一 thread 的两个 tab 均写 IDB，last-writer-wins；
+  单 operator 本地实例接受，记录为 known limitation。
 
 ## 证据
 
 - 报告：`docs/reports/2026-11-29-f062-thread-cache-reading-position.md`
 - commit `5a1fd5c8e`；web **37 files / 174 tests** + typecheck/build
+- PR #298 merged `95eefaac6`；砚砚 approve @ `5e7889ff7`；CI 5/5；
+  runtime web 已热更新到 `95eefaac6`
 - 真实 Hub：二次进入 83ms（API 延迟 1500ms）、F5 冷启动 245ms、滚动位置恢复、
   固定按钮 1440/390；截图 `docs/design/F062/`
 - 测试：`chat-store-cache.test.ts`、`message-list.test.tsx`

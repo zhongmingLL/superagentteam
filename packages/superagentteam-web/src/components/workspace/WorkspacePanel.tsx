@@ -17,6 +17,7 @@ import {
 } from "@/domains/workspace/api";
 import { ApiError } from "@/lib/api/client.ts";
 import { requestQuoteToComposer } from "@/lib/workspace-events";
+import { highlightSourceLine, languageForPath, MAX_HIGHLIGHT_LINES } from "@/lib/syntax-highlight";
 import { useWorkspaceStore } from "@/domains/workspace/store";
 
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"]);
@@ -314,23 +315,35 @@ export function WorkspacePanel({
 			case "text": {
 				const lines = fileState.file.content.split("\n");
 				const shown = lines.slice(0, MAX_RENDER_LINES);
+				const language = languageForPath(fileState.path);
 				return (
 					<>
 						<pre className="st-workspace-code">
 							<code>
-								{shown.map((line, index) => (
-									<span
-										className={`st-workspace-line${highlightLine === index + 1 ? " is-highlighted" : ""}`}
-										key={index}
-										data-line={index + 1}
-										ref={highlightLine === index + 1 ? highlightedLineRef : undefined}
-									>
-										<span className="st-workspace-line-no" aria-hidden="true">
-											{index + 1}
+								{shown.map((line, index) => {
+									const code =
+										index < MAX_HIGHLIGHT_LINES ? highlightSourceLine(line, language) : undefined;
+									return (
+										<span
+											className={`st-workspace-line${highlightLine === index + 1 ? " is-highlighted" : ""}`}
+											key={index}
+											data-line={index + 1}
+											ref={highlightLine === index + 1 ? highlightedLineRef : undefined}
+										>
+											<span className="st-workspace-line-no" aria-hidden="true">
+												{index + 1}
+											</span>
+											{code !== undefined ? (
+												<span
+													className="st-workspace-line-text"
+													dangerouslySetInnerHTML={{ __html: code }}
+												/>
+											) : (
+												<span className="st-workspace-line-text">{line === "" ? " " : line}</span>
+											)}
 										</span>
-										<span className="st-workspace-line-text">{line === "" ? " " : line}</span>
-									</span>
-								))}
+									);
+								})}
 							</code>
 						</pre>
 						{lines.length > MAX_RENDER_LINES ? (

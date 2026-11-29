@@ -90,3 +90,15 @@ workspace 相关入口，点击进入对应内容。
   F057/F058/F059 原入口断言不变仍绿。
 - 视觉：`docs/design/F065/`（1440 三 section + 390 文件/Observability）；
   Observability 在 400px 栏内改为上下布局（trace list/detail 堆叠）。
+
+## 设计稿（pencil）
+
+- 导出稿：`docs/design/F065/exports/f065-design-files-1440.png`、
+  `f065-design-sessions-1440.png`、`f065-design-observability-1440.png`、
+  `f065-design-390.png`。设计要点：右栏 400px、顶部三 tab（文件 / Sessions /
+  Observability）、文件 section 保留 Workspace 自身三 tab（文件/产物/轨迹）、
+  Observability 在窄栏内上下堆叠、390 全屏覆盖。
+- 源稿：pencil canvas `F065 · Workspace Right Rail · 1440` /
+  `RightRail · Sessions` / `RightRail · Observability` /
+  `F065 · Right Rail · 390`（pen.dev 云端文档；本地 `.pen` 需在 pen.dev
+  Save As 到 `docs/design/F065/F065-right-rail.pen`）。

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -11,8 +12,10 @@ const repoRoot = resolve(harnessDir, "../../../..");
 const cli = join(repoRoot, "packages", "superagentteam-daemon", "dist", "cli.js");
 const webPort = Number(process.env.SUPERAGENTTEAM_E2E_WEB_PORT ?? "3007");
 const daemonPort = Number(process.env.SUPERAGENTTEAM_E2E_DAEMON_PORT ?? "3016");
+const ssePort = Number(process.env.SUPERAGENTTEAM_E2E_SSE_PORT ?? "3099");
 const dataDir = mkdtempSync(join(tmpdir(), "superagentteam-f064-"));
 let stopping = false;
+let sseServer;
 
 function cliArgs(args) {
 	return [cli, "--data-dir", dataDir, ...args];
@@ -37,11 +40,11 @@ function openDb() {
 
 function insertMessage(
 	db,
-	{ threadId, seq, authorKind = "user", authorId, body, createdAt, extra = null, toolEvents = null },
+	{ threadId, seq, authorKind = "user", authorId, body, createdAt, extra = null, toolEvents = null, lifecycle = null },
 ) {
 	db.prepare(
-		`INSERT INTO messages (id, thread_id, seq, author_kind, author_id, body_md, tool_events_json, extra_json, mentions_user, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+		`INSERT INTO messages (id, thread_id, seq, author_kind, author_id, body_md, tool_events_json, lifecycle_json, extra_json, mentions_user, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
 	).run(
 		`msg:${threadId}:${seq}`,
 		threadId,
@@ -50,6 +53,7 @@ function insertMessage(
 		authorId,
 		body,
 		toolEvents === null ? null : JSON.stringify(toolEvents),
+		lifecycle === null ? null : JSON.stringify(lifecycle),
 		extra === null ? null : JSON.stringify(extra),
 		createdAt,
 		createdAt,
@@ -290,6 +294,98 @@ function seedSessionThread(thread) {
 	db.close();
 }
 
+function seedQueueThread(thread) {
+	const db = openDb();
+	const createdAt = Date.now() - 15_000;
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 1,
+		authorId: thread.createdBy,
+		body: "排队消息",
+		createdAt,
+	});
+	updateThreadActivity(db, thread.id, createdAt);
+	db.close();
+}
+
+function seedLiveThread(thread) {
+	const db = openDb();
+	const base = Date.now() - 120_000;
+	for (let index = 1; index <= 30; index += 1) {
+		const number = String(index).padStart(2, "0");
+		insertMessage(db, {
+			threadId: thread.id,
+			seq: index,
+			authorId: thread.createdBy,
+			body: `F060 history sentinel ${number}`,
+			createdAt: base + index * 1_000,
+		});
+	}
+	const startedAt = base + 31_000;
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 31,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "",
+		createdAt: startedAt,
+		lifecycle: {
+			kind: "response",
+			parentInvocationId: "inv:f064-live",
+			turnExecutionId: "turn:f064-live",
+			target: { kind: "agent", id: "f064-agent" },
+			status: "processing",
+			startedAt,
+		},
+	});
+	updateThreadActivity(db, thread.id, startedAt);
+	db.close();
+}
+
+function startMockEventServer() {
+	sseServer = createServer((request, response) => {
+		const url = new URL(request.url ?? "/", "http://127.0.0.1");
+		if (url.pathname !== "/events") {
+			response.writeHead(404);
+			response.end();
+			return;
+		}
+		const threadId = url.searchParams.get("threadId") ?? "";
+		response.writeHead(200, {
+			"content-type": "text/event-stream; charset=utf-8",
+			"cache-control": "no-cache, no-transform",
+			connection: "keep-alive",
+			"access-control-allow-origin": "*",
+		});
+		const send = (eventName, data) => {
+			response.write(`event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`);
+		};
+		send("ready", { threadId });
+		let seq = 0;
+		const timer = setInterval(() => {
+			seq += 1;
+			send("stream", {
+				threadId,
+				event: {
+					type: "text",
+					seq,
+					agentId: "f064-agent",
+					turnExecutionId: "turn:f064-live",
+					timestamp: Date.now(),
+					content: `token-${String(seq).padStart(2, "0")} `,
+				},
+			});
+			if (seq >= 40) {
+				clearInterval(timer);
+				send("change", { threadId, topics: ["live"], at: Date.now() });
+				setTimeout(() => response.end(), 100);
+			}
+		}, 50);
+		request.on("close", () => clearInterval(timer));
+	});
+	sseServer.listen(ssePort, "127.0.0.1");
+}
+
 async function waitFor(url, label, timeoutMs = 60_000) {
 	const startedAt = Date.now();
 	while (Date.now() - startedAt < timeoutMs) {
@@ -317,6 +413,11 @@ function stopSync() {
 	}
 	try {
 		rmSync(dataDir, { recursive: true, force: true });
+	} catch {
+		// Best-effort cleanup.
+	}
+	try {
+		sseServer?.close();
 	} catch {
 		// Best-effort cleanup.
 	}
@@ -423,6 +524,11 @@ async function main() {
 	seedInteractiveThread(interactiveThread);
 	const sessionThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F054 Sessions E2E"]);
 	seedSessionThread(sessionThread);
+	const queueThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F053 Queue Steer E2E"]);
+	seedQueueThread(queueThread);
+	const liveThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F060 Live Stream E2E"]);
+	seedLiveThread(liveThread);
+	startMockEventServer();
 
 	const env = {
 		...process.env,
@@ -442,6 +548,7 @@ async function main() {
 			dataDir,
 			web: `http://localhost:${webPort}`,
 			daemon: `http://127.0.0.1:${daemonPort}`,
+			sse: `http://127.0.0.1:${ssePort}`,
 			worktree: repoRoot,
 		})}\n`,
 	);

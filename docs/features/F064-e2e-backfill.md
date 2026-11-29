@@ -2,12 +2,12 @@
 feature_ids: [superagentteam/F064]
 related_features: [superagentteam/F037, superagentteam/F050, superagentteam/F052, superagentteam/F053, superagentteam/F054, superagentteam/F055, superagentteam/F056, superagentteam/F057, superagentteam/F058, superagentteam/F059, superagentteam/F060, superagentteam/F061, superagentteam/F062]
 title: "F064: E2E backfill — 给已交付的 U 层 feature 补真实浏览器 E2E"
-status: implementing
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: []
 vision_guard: 墨墨 (Qwen 3.8 Flash)
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 architecture_cell: "verification-harness"
 map_delta: "none"
 source_decision: "operator 2026-11-29: 之前开发哪些 feature 需要补 E2E 测试，集中补做下"
@@ -66,10 +66,11 @@ feature 加了门禁，F064 负责把历史 U 层缺口集中补齐。
 - [x] AC-2：F052/F062 真实浏览器用例通过（P1 第一批）。
 - [x] AC-3：F057/F058/F059 面板用例通过。
 - [x] AC-4：F056/F054/F055 用例通过。
-- [ ] AC-5：F053/F060 流式/队列用例通过，或有明确 waiver。
-- [ ] AC-6：每个 U feature 的 AC-E2E 证据路径可追溯；CI 或文档化运行命令。
-  F064a/F064b/F064c 已完成 F052/F054/F055/F056/F057/F058/F059/F062 的
-  可追溯证据与 `e2e-browser` CI job；其余 U feature 在 F064d 补齐。
+- [x] AC-5：F053/F060 流式/队列用例通过，或有明确 waiver。
+- [x] AC-6：每个 U feature 的 AC-E2E 证据路径可追溯；CI 或文档化运行命令。
+  P1/P2 清单（F052/F053/F054/F055/F056/F057/F058/F059/F060/F062）已全部
+  有真实浏览器证据与 `e2e-browser` CI；F034–F043/F046 的 P3 UI 面按审计表
+  逐项判定，不在本轮一次性补齐的范围。
 
 ## AC-E2E
 
@@ -95,19 +96,22 @@ feature 加了门禁，F064 负责把历史 U 层缺口集中补齐。
 
 - Harness：`packages/superagentteam-web/e2e/harness/stack.mjs`
 - F052：`packages/superagentteam-web/e2e/tests/f052-markdown.spec.ts`
+- F053：`packages/superagentteam-web/e2e/tests/f053-queue-steer.spec.ts`
 - F054：`packages/superagentteam-web/e2e/tests/f054-sessions.spec.ts`
 - F055：`packages/superagentteam-web/e2e/tests/f055-observability.spec.ts`
 - F056：`packages/superagentteam-web/e2e/tests/f056-interactive.spec.ts`
 - F057：`packages/superagentteam-web/e2e/tests/f057-workspace.spec.ts`
 - F058：`packages/superagentteam-web/e2e/tests/f058-artifacts.spec.ts`
 - F059：`packages/superagentteam-web/e2e/tests/f059-trajectory.spec.ts`
+- F060：`packages/superagentteam-web/e2e/tests/f060-live-stream.spec.ts`
 - F062：`packages/superagentteam-web/e2e/tests/f062-thread-cache.spec.ts`
-- 本地运行：`npm run e2e --workspace @superagentteam/web` → **10/10 passed**
-  （F052/F054/F055/F056/F057/F058/F059 + F062 冷启动/FAB/滚动位置恢复）；
-  web unit 37 files/182 tests。
+- 本地运行：`npm run e2e --workspace @superagentteam/web` → **12/12 passed**
+  （F052/F053/F054/F055/F056/F057/F058/F059/F060 + F062×3）；web unit
+  37 files/182 tests。
 - CI：`.github/workflows/ci.yml` `e2e-browser` job。
 - 报告：`docs/reports/2026-11-29-f064a-browser-e2e.md`
   `docs/reports/2026-11-29-f064b-workspace-artifacts-trajectory.md`
   `docs/reports/2026-11-30-f064c-interactive-sessions-observability.md`
+  `docs/reports/2026-11-30-f064d-queue-streaming.md`
 
 [宪宪/deepseek-flash🐾]

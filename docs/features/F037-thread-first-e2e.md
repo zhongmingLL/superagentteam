@@ -189,4 +189,13 @@ test runtime 跑真实端到端链路；**Clowder 是 golden**，按 Clowder 参
   `message-list-live-memo.test.tsx`；并补 ThreadPage 级 88 条历史 × 20 个流式
   token 的渲染隔离回归（RED→GREEN，web 35 files/163 tests）；runtime web 源码已更新。
 
+- **验收后回归（2026-11-30）**：operator 实机另报两条 P1 体感 bug：① agent
+  运行中发送新消息后队列不出现、无法操作 steer；② 刷新后运行中 thinking/正文
+  丢失成空壳「正在回复」。根因分别是 ingress admission 未 publish change event
+  （只能等 30s 轮询）与 `/live` 未投影 daemon 已持久化的 `response_drafts`。
+  修复 PR #314 merged `efd16fddb`（砚砚 approve，CI 6/6，e2e 新增 draft
+  hydration spec）；runtime 3005/3014 部署后 operator 场景复验：队列即时出现 +
+  `处理这条` steer 入口可用；刷新后 thinking/正文/执行中状态全部恢复。记录：
+  [`2026-11-30-steer-live-draft.md`](../reports/2026-11-30-steer-live-draft.md)。
+
 [宪宪/deepseek-flash🐾]

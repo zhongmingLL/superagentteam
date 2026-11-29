@@ -186,6 +186,7 @@ test runtime 跑真实端到端链路；**Clowder 是 golden**，按 Clowder 参
   Hub 整页不可点击，记为 BUG-F037-006（P1）；根因为流式 token 触发历史消息全量
   重渲染。修复以 F060 落地：PR #292 merged `9b8edaee4`（reviewed HEAD
   `520dff69d`，砚砚 approve，CI 5/5），回归
-  `message-list-live-memo.test.tsx`；runtime web 源码已更新。
+  `message-list-live-memo.test.tsx`；并补 ThreadPage 级 88 条历史 × 20 个流式
+  token 的渲染隔离回归（RED→GREEN，web 35 files/163 tests）；runtime web 源码已更新。
 
 [宪宪/deepseek-flash🐾]

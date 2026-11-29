@@ -71,9 +71,25 @@ source_decision: "operator 2026-11-29: 在 a2a-测试 测试 interactive block �
   `/` 200。本次 diff 不含 daemon 文件，daemon 仍为 `306b9fb99`，未重启以避免
   中断线上运行中的 agent。
 
+## E2E 覆盖缺口
+
+F037/F056 做过 E2E，但没有覆盖“长 thread + 流式 token + 用户交互”的组合：
+
+- F037 的 Hub 浏览器 E2E 由 Playwright MCP 人工驱动，仓库没有自动化浏览器回归；
+  用例在短 thread、状态稳定后验证功能，不测流式期间的点击延迟。
+- web 单测运行在 jsdom，没有真实主线程渲染成本；它能证明功能正确，但不能暴露
+  89 条历史 Markdown 每 token 重解析造成的长任务。
+- 因此这个 bug 是“功能 E2E 全绿、真实使用仍卡死”的覆盖缺口，不是单测断言写错。
+
+新增 `thread-page-live-stream-isolation.test.tsx`：真实 `ThreadPage` + 88 条历史
+消息 + 20 个流式 token，断言历史 `MessageContent` 不参与重渲染。修复前 RED
+（`history-*` 出现在流式后的渲染输出），修复后 GREEN；web full
+**35 files / 163 tests** + typecheck 通过。该测试补的是页面级渲染隔离，不替代
+真实浏览器帧率验收。
+
 ## 状态
 
-- 已合入、review、CI 与 runtime web 更新完成；待 operator 在 `a2a-测试` 重试
-  interactive block 流程确认体感。
+- 修复合入、review、CI 与 runtime web 更新完成；E2E 级回归已补（RED→GREEN）；
+  待 operator 在 `a2a-测试` 重试 interactive block 流程确认体感。
 
 [宪宪/deepseek-flash🐾]

@@ -65,11 +65,21 @@ operator 在 `a2a-测试` 触发 interactive block 后，agent D 开始流式输
 
 - PR #292 merged `9b8edaee4`；reviewed HEAD `520dff69d`；砚砚 approve，
   无 P1/P2；CI 5/5。
-- web full **34 files / 162 tests** + tsc/vite build。
+- E2E 级回归：`thread-page-live-stream-isolation.test.tsx` 用真实 ThreadPage +
+  88 条历史消息 + 20 个流式 token；修复前 RED（历史内容被重渲染），修复后
+  GREEN。web full **35 files / 163 tests** + tsc/vite build。
 - 报告：`docs/reports/2026-11-29-hub-live-stream-render.md`。
 - runtime web 源码已更新到 `9b8edaee4`（Vite dev 服务直接读取源码，
   `MessageList.tsx` 已含 `EMPTY_LIVE_INVOCATIONS`，`/` 200）；本次无 daemon
   代码变更，daemon 仍为 `306b9fb99`，未重启以避免中断线上运行中的 agent。
+
+## E2E 覆盖缺口
+
+F037/F056 做过功能 E2E，但没有覆盖“长 thread + 流式 token + 用户交互”的组合：
+浏览器 E2E 是 Playwright MCP 人工驱动、短 thread、状态稳定后验收；web 单测跑在
+jsdom，没有主线程渲染成本。因此“功能全对、但流式期间整页卡死”没有被当时的用例
+抓住。本 feature 补的是页面级渲染隔离自动回归；真实浏览器帧率/长任务仍需在
+operator 实机复测时观察，二者不能互相替代。
 
 ## 非目标
 

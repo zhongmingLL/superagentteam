@@ -93,6 +93,9 @@ per-thread `threadStates` + IndexedDB + 固定的“到最新”按钮解决了�
 - PR #305 merged `bf0c92c12`、PR #306 merged `5f62df883`；runtime 3005
   preview 已到 `5f62df883`；线上 offset/bottom F5 复验通过；透明 FAB 截图
   `docs/design/F062/f062-transparent-fab-{1440,390}.png`。
+- PR #308 merged `8e2c08ae4`：session 401 清理内存 thread cache + IDB；runtime
+  3005 web bundle 已热更新到该合并点（daemon 无变更，未重启；runtime-state
+  head 仍为上次启动点 `5f62df883`）。
 - 真实 Hub：二次进入 83ms（API 延迟 1500ms）、F5 冷启动 245ms、滚动位置恢复、
   固定按钮 1440/390；截图 `docs/design/F062/`
 - 测试：`chat-store-cache.test.ts`、`message-list.test.tsx`

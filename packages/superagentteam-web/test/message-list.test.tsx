@@ -234,6 +234,35 @@ describe("message list", () => {
 		expect(restored!.scrollTop).toBe(200);
 	});
 
+	it("does not jump an offset anchor when another message arrives", () => {
+		window.sessionStorage.setItem(
+			"superagentteam:scroll:thread:1",
+			JSON.stringify({ top: 200, atBottom: false }),
+		);
+		const { container, rerender } = renderList({ messages: [message()] });
+		const scroll = container.querySelector<HTMLElement>(".st-message-scroll");
+		expect(scroll).not.toBeNull();
+		expect(scroll!.scrollTop).toBe(200);
+
+		rerender(
+			<MessageList
+				thread={thread}
+				messages={[message(), message({ id: "msg:2", content: "arrived later" })]}
+				status="ready"
+				hasMore={false}
+				loadingOlder={false}
+				followingLatest
+				pendingUserMessages={[]}
+				onLoadOlder={() => {}}
+				onRetry={() => {}}
+				onResumeLatest={() => {}}
+			/>,
+		);
+
+		expect(scroll!.scrollTop).toBe(200);
+		expect(screen.getByRole("button", { name: "到最新" })).toBeInTheDocument();
+	});
+
 	it("shows the local snapshot notice", () => {
 		renderList({ offlineSnapshot: true });
 		expect(screen.getByRole("status")).toHaveTextContent("本地快照");

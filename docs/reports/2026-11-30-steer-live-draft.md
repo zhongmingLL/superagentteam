@@ -54,6 +54,31 @@ operator 实机：
   （route mock live snapshot → 真实 MessageList 显示 draft text/thinking）。
 - 现有 F053 queue snapshot UI + F060 40-token SSE 用例继续通过。
 
+## 合入与部署
+
+- PR #314（base `superagentteam-work`）reviewed HEAD `35b3db1e5`；
+  砚砚 approve，无 P1/P2；CI 6/6（e2e-browser 1m29s 含新增 hydration spec，
+  build-check-test 2m42s headSha 逐字 pin）。
+- merge commit `efd16fddb`；runtime worktree 已 ff 到该 commit 并重建
+  daemon/web dist；按 runbook 拉起后 `health.runningRevision=efd16fddb335dc…`，
+  web 3005 返回 200。
+
+## 实机复验（operator 场景，2026-11-30）
+
+在 runtime 3005 的 `queue-测试` 线程用真实 agent A 复验两条 bug；截图
+`docs/design/F053/f053-f060-verify-queue-draft-3005.png`。
+
+1. **运行中发送 → 队列立即出现（未刷新）**：A 执行心跳任务期间发送第二条
+   `@agentA` 消息，`消息队列` 区域立即出现，显示 `#2 Agent A 排队中` 与
+   `处理这条` 入口；点击后出现 steer 对话框（「接进当前回复」/「停下并处理
+   这条」）。A 的 turn 结束后排队消息被自动认领处理，队列清空。修复前需要
+   刷新才能看到队列。
+2. **刷新 → live draft 恢复**：A streaming 中（thinking
+   `Run heartbeat task…` + 正文 `收到，心跳任务开始 🚀` + `正在回复…`）刷新页面，
+   thinking/正文/`正在回复…`/执行中状态/操作入口/队列条全部恢复；draft 不再
+   变回空壳「正在回复」。工具执行详情刷新后需等下一 SSE 事件才回到`运行中`，
+   不影响正文/thinking 的恢复语义。
+
 ## 边界
 
 - 本修复让刷新恢复 daemon 已持久化的 draft 快照；SSE 断线期间未 flush 的

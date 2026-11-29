@@ -54,14 +54,15 @@ per-thread `threadStates` + IndexedDB + 固定的“到最新”按钮解决了�
 
 - 后端消息搜索、全量消息镜像、虚拟滚动/窗口化。
 - 本地存储加密/多用户隔离协议；只做同源浏览器本地快照，沿用现有 session 边界。
-- 消息锚点级滚动精确定位（v1 保留现有 `scrollTop`；如内容漂移明显再做 anchor）。
+- 消息锚点级滚动精确定位（v1 用 bottom/offset 锚点；具体消息 anchor 留 v2）。
 
 ## 风险
 
 - **陈旧快照**：必须 API 权威覆盖，并有本地/离线标记；不把快照当最新。
 - **本地数据**：消息含用户内容，IDB 仅存最近窗口；需要登出清理/容量上限。
 - **重复请求**：缓存命中后仍可能后台 revalidate；以 UI 即时为先，避免阻塞。
-- **滚动漂移**：原始 `scrollTop` 在内容高度变化时可能偏移；v1 先接受，v2 再做消息锚点。
+- **滚动漂移**：已用 `{top, atBottom}` 锚点保证“之前在最底部”刷新后仍回最新；
+  offset 内部的具体消息 anchor 仍留 v2。
 - **登出清理未接线**：IDB 是明文快照，当前登出/unauthorized 不自动清空；
   follow-up task `0001795951068046-002211-f30052d8` 负责把 `chatOfflineStore.clear()`
   接到 session reset。
@@ -76,6 +77,16 @@ per-thread `threadStates` + IndexedDB + 固定的“到最新”按钮解决了�
   runtime web 已热更新到 `95eefaac6`
 - PR #302 merged `b12ce02ff`：同 thread 并发 latest fetch 共享 in-flight
   promise；首条 thread 的 `/api/messages` 从 3 次降到 1 次
+- 后续修复：刷新后有时不在最新 → sessionStorage 从裸 `scrollTop` 改为
+  `{top, atBottom}` 锚点；bottom 锚点强制回最新，offset 保持原位置。
+  同时固定“到最新”按钮背景改为透明。回归 `message-list.test.tsx`。
+- Race hotfix：恢复 offset 后 ResizeObserver/后续 messages 更新在 pinned
+  state 提交前把页面拉到底；所有自动到底路径加
+  `positionedThread === current thread` 闸门，effect 改用 `pinnedRef`。
+  浏览器复验 offset 500 跨 F5 保持、bottom 仍回最新。
+- PR #305 merged `bf0c92c12`、PR #306 merged `5f62df883`；runtime 3005
+  preview 已到 `5f62df883`；线上 offset/bottom F5 复验通过；透明 FAB 截图
+  `docs/design/F062/f062-transparent-fab-{1440,390}.png`。
 - 真实 Hub：二次进入 83ms（API 延迟 1500ms）、F5 冷启动 245ms、滚动位置恢复、
   固定按钮 1440/390；截图 `docs/design/F062/`
 - 测试：`chat-store-cache.test.ts`、`message-list.test.tsx`

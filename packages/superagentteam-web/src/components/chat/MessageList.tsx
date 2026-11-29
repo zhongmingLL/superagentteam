@@ -18,6 +18,48 @@ export interface PendingUserMessageView {
 const EMPTY_LIVE_INVOCATIONS: LiveInvocationView[] = [];
 const EMPTY_LIVE_EXECUTIONS: LiveExecutionMap = {};
 
+interface SavedScrollPosition {
+	top: number;
+	atBottom: boolean;
+}
+
+function readSavedScrollPosition(key: string): SavedScrollPosition | null {
+	try {
+		const raw = window.sessionStorage.getItem(key);
+		if (raw === null) return null;
+		try {
+			const parsed = JSON.parse(raw) as Partial<SavedScrollPosition>;
+			if (
+				typeof parsed.top === "number" &&
+				Number.isFinite(parsed.top) &&
+				parsed.top >= 0
+			) {
+				return { top: parsed.top, atBottom: parsed.atBottom === true };
+			}
+		} catch {
+			// Legacy records stored a bare scrollTop number.
+		}
+		const legacy = Number(raw);
+		if (Number.isFinite(legacy) && legacy >= 0) return { top: legacy, atBottom: false };
+	} catch {
+		// Storage may be unavailable.
+	}
+	return null;
+}
+
+function scrollElementToBottom(element: HTMLElement): void {
+	element.scrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
+}
+
+function saveScrollPosition(key: string, element: HTMLElement): void {
+	const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+	try {
+		window.sessionStorage.setItem(key, JSON.stringify({ top: element.scrollTop, atBottom }));
+	} catch {
+		// Storage may be unavailable; live scrolling still works.
+	}
+}
+
 export interface MessageListProps {
 	thread: ThreadView;
 	messages: MessageView[];
@@ -476,43 +518,44 @@ export function MessageList({
 }: MessageListProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const positionedThread = useRef<string | null>(null);
+	const threadIdRef = useRef(thread.id);
 	const pinnedRef = useRef(true);
 	const [pinned, setPinned] = useState(true);
 	const scrollKey = `superagentteam:scroll:${thread.id}`;
-	pinnedRef.current = pinned;
+	threadIdRef.current = thread.id;
 
 	useEffect(() => {
 		const element = scrollRef.current;
 		if (!element || messages.length === 0) return;
 		if (positionedThread.current !== thread.id) {
 			positionedThread.current = thread.id;
-			let saved: number | null = null;
-			try {
-				const raw = window.sessionStorage.getItem(scrollKey);
-				if (raw !== null) saved = Number(raw);
-			} catch {
-				saved = null;
-			}
-			if (saved === null || !Number.isFinite(saved) || saved < 0) {
-				element.scrollTop = element.scrollHeight;
+			const saved = readSavedScrollPosition(scrollKey);
+			if (!saved || saved.atBottom) {
+				scrollElementToBottom(element);
 				pinnedRef.current = true;
 				setPinned(true);
+				saveScrollPosition(scrollKey, element);
 				return;
 			}
-			element.scrollTop = saved;
+			element.scrollTop = saved.top;
 			const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
 			pinnedRef.current = atBottom;
 			setPinned(atBottom);
 			return;
 		}
-		if (pinned) element.scrollTop = element.scrollHeight;
+		if (pinnedRef.current) {
+			scrollElementToBottom(element);
+			saveScrollPosition(scrollKey, element);
+		}
 	}, [messages.length, pendingUserMessages.length, pinned, scrollKey, thread.id]);
 
 	useEffect(() => {
 		const element = scrollRef.current;
 		if (!element || typeof ResizeObserver === "undefined") return;
 		const observer = new ResizeObserver(() => {
-			if (pinnedRef.current) element.scrollTop = element.scrollHeight;
+			if (positionedThread.current === threadIdRef.current && pinnedRef.current) {
+				scrollElementToBottom(element);
+			}
 		});
 		observer.observe(element);
 		return () => observer.disconnect();
@@ -521,7 +564,9 @@ export function MessageList({
 	useEffect(() => {
 		const onLayoutChanged = (): void => {
 			const element = scrollRef.current;
-			if (element && pinnedRef.current) element.scrollTop = element.scrollHeight;
+			if (element && positionedThread.current === threadIdRef.current && pinnedRef.current) {
+				scrollElementToBottom(element);
+			}
 		};
 		window.addEventListener("superagentteam:chat-layout-changed", onLayoutChanged);
 		return () => window.removeEventListener("superagentteam:chat-layout-changed", onLayoutChanged);
@@ -529,7 +574,9 @@ export function MessageList({
 
 	useEffect(() => {
 		const element = scrollRef.current;
-		if (element && pinnedRef.current) element.scrollTop = element.scrollHeight;
+		if (element && positionedThread.current === threadIdRef.current && pinnedRef.current) {
+			scrollElementToBottom(element);
+		}
 	}, [liveExecutions]);
 
 	const showLatest = !followingLatest || !pinned;
@@ -548,7 +595,10 @@ export function MessageList({
 		pinnedRef.current = true;
 		setPinned(true);
 		const element = scrollRef.current;
-		if (element) element.scrollTop = element.scrollHeight;
+		if (element) {
+			scrollElementToBottom(element);
+			saveScrollPosition(scrollKey, element);
+		}
 	};
 	return (
 		<div className="st-message-shell">
@@ -562,14 +612,11 @@ export function MessageList({
 			ref={scrollRef}
 			onScroll={(event) => {
 				const element = event.currentTarget;
+				if (positionedThread.current !== thread.id) return;
 				const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
 				pinnedRef.current = atBottom;
 				setPinned(atBottom);
-				try {
-					window.sessionStorage.setItem(scrollKey, String(element.scrollTop));
-				} catch {
-					// Storage may be unavailable; live scrolling still works.
-				}
+				saveScrollPosition(scrollKey, element);
 			}}
 		>
 			{error && (messages.length > 0 || pendingUserMessages.length > 0) ? (

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MessageList } from "@/components/chat/MessageList";
 import type { MessageView } from "@/domains/chat/api";
@@ -50,6 +50,26 @@ function renderList(overrides: Partial<React.ComponentProps<typeof MessageList>>
 }
 
 describe("message list", () => {
+	const originalScrollHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollHeight");
+	const originalClientHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight");
+
+	beforeEach(() => {
+		window.sessionStorage.clear();
+		Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+			configurable: true,
+			get: () => 1000,
+		});
+		Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+			configurable: true,
+			get: () => 500,
+		});
+	});
+
+	afterEach(() => {
+		if (originalScrollHeight) Object.defineProperty(HTMLElement.prototype, "scrollHeight", originalScrollHeight);
+		if (originalClientHeight) Object.defineProperty(HTMLElement.prototype, "clientHeight", originalClientHeight);
+	});
+
 	it("renders the execution record above the final answer", () => {
 		renderList({
 			messages: [
@@ -176,6 +196,71 @@ describe("message list", () => {
 		scroll!.scrollTop = 500;
 		fireEvent.scroll(scroll!);
 		expect(screen.queryByRole("button", { name: "到最新" })).toBeNull();
+	});
+
+	it("keeps a bottom anchor at latest after a remount", () => {
+		const first = renderList({ messages: [message()] });
+		const scroll = first.container.querySelector<HTMLElement>(".st-message-scroll");
+		expect(scroll).not.toBeNull();
+		Object.defineProperty(scroll, "scrollHeight", { configurable: true, value: 1000 });
+		Object.defineProperty(scroll, "clientHeight", { configurable: true, value: 500 });
+		scroll!.scrollTop = 500;
+		fireEvent.scroll(scroll!);
+		first.unmount();
+
+		const second = renderList({ messages: [message()] });
+		const restored = second.container.querySelector<HTMLElement>(".st-message-scroll");
+		expect(restored).not.toBeNull();
+		Object.defineProperty(restored, "scrollHeight", { configurable: true, value: 1000 });
+		Object.defineProperty(restored, "clientHeight", { configurable: true, value: 500 });
+		expect(restored!.scrollTop).toBe(500);
+	});
+
+	it("keeps an offset anchor after a remount", () => {
+		const first = renderList({ messages: [message()] });
+		const scroll = first.container.querySelector<HTMLElement>(".st-message-scroll");
+		expect(scroll).not.toBeNull();
+		Object.defineProperty(scroll, "scrollHeight", { configurable: true, value: 1000 });
+		Object.defineProperty(scroll, "clientHeight", { configurable: true, value: 500 });
+		scroll!.scrollTop = 200;
+		fireEvent.scroll(scroll!);
+		first.unmount();
+
+		const second = renderList({ messages: [message()] });
+		const restored = second.container.querySelector<HTMLElement>(".st-message-scroll");
+		expect(restored).not.toBeNull();
+		Object.defineProperty(restored, "scrollHeight", { configurable: true, value: 1000 });
+		Object.defineProperty(restored, "clientHeight", { configurable: true, value: 500 });
+		expect(restored!.scrollTop).toBe(200);
+	});
+
+	it("does not jump an offset anchor when another message arrives", () => {
+		window.sessionStorage.setItem(
+			"superagentteam:scroll:thread:1",
+			JSON.stringify({ top: 200, atBottom: false }),
+		);
+		const { container, rerender } = renderList({ messages: [message()] });
+		const scroll = container.querySelector<HTMLElement>(".st-message-scroll");
+		expect(scroll).not.toBeNull();
+		expect(scroll!.scrollTop).toBe(200);
+
+		rerender(
+			<MessageList
+				thread={thread}
+				messages={[message(), message({ id: "msg:2", content: "arrived later" })]}
+				status="ready"
+				hasMore={false}
+				loadingOlder={false}
+				followingLatest
+				pendingUserMessages={[]}
+				onLoadOlder={() => {}}
+				onRetry={() => {}}
+				onResumeLatest={() => {}}
+			/>,
+		);
+
+		expect(scroll!.scrollTop).toBe(200);
+		expect(screen.getByRole("button", { name: "到最新" })).toBeInTheDocument();
 	});
 
 	it("shows the local snapshot notice", () => {

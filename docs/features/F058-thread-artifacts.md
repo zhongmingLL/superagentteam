@@ -98,5 +98,7 @@ operator 想回看时只能翻聊天记录。Clowder F232 的结论是“按 thr
   runtime 3005/3014 已部署 `52ca52767`；`/api/thread-artifacts` 200、legacy
   `/api/artifacts` 仍 200、Web 模块已加载。
 - v2：file artifact 指向 workspace 内路径时联动 F057 Explorer（当前仅外链）。
+- F064b 真实浏览器回归：`packages/superagentteam-web/e2e/tests/f058-artifacts.spec.ts`
+  （file/image/audio/code 聚合、筛选、搜索、详情）。
 
 [宪宪/deepseek-flash🐾]

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -31,21 +31,183 @@ function jsonCli(args) {
 	return JSON.parse(runCli(["--json", ...args]));
 }
 
-function seedMessages(threadId, createdBy, bodies) {
-	const db = new DatabaseSync(join(dataDir, "f018.db"));
-	const insert = db.prepare(
-		`INSERT INTO messages (id, thread_id, seq, author_kind, author_id, body_md, mentions_user, created_at, updated_at)
-		 VALUES (?, ?, ?, 'user', ?, ?, 0, ?, ?)`,
+function openDb() {
+	return new DatabaseSync(join(dataDir, "f018.db"));
+}
+
+function insertMessage(
+	db,
+	{ threadId, seq, authorKind = "user", authorId, body, createdAt, extra = null, toolEvents = null },
+) {
+	db.prepare(
+		`INSERT INTO messages (id, thread_id, seq, author_kind, author_id, body_md, tool_events_json, extra_json, mentions_user, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+	).run(
+		`msg:${threadId}:${seq}`,
+		threadId,
+		seq,
+		authorKind,
+		authorId,
+		body,
+		toolEvents === null ? null : JSON.stringify(toolEvents),
+		extra === null ? null : JSON.stringify(extra),
+		createdAt,
+		createdAt,
 	);
-	const updateThread = db.prepare("UPDATE threads SET last_active_at = ?, updated_at = ? WHERE id = ?");
+}
+
+function updateThreadActivity(db, threadId, timestamp) {
+	db.prepare("UPDATE threads SET last_active_at = ?, updated_at = ? WHERE id = ?").run(timestamp, timestamp, threadId);
+}
+
+function seedMessages(threadId, createdBy, bodies) {
+	const db = openDb();
 	const base = Date.now() - 120_000;
 	bodies.forEach((body, index) => {
 		const seq = index + 1;
 		const timestamp = base + seq * 1_000;
-		insert.run(`msg:${threadId}:${seq}`, threadId, seq, createdBy, body, timestamp, timestamp);
+		insertMessage(db, { threadId, seq, authorId: createdBy, body, createdAt: timestamp });
 	});
-	const lastTimestamp = base + bodies.length * 1_000;
-	updateThread.run(lastTimestamp, lastTimestamp, threadId);
+	updateThreadActivity(db, threadId, base + bodies.length * 1_000);
+	db.close();
+}
+
+function seedWorkspaceFixture(dir) {
+	mkdirSync(join(dir, "docs"), { recursive: true });
+	mkdirSync(join(dir, "src"), { recursive: true });
+	mkdirSync(join(dir, "node_modules"), { recursive: true });
+	mkdirSync(join(dir, ".git"), { recursive: true });
+	writeFileSync(join(dir, "README.md"), "# Workspace Hello\n\nMarkdown from F057 fixture.\n");
+	writeFileSync(join(dir, "docs", "guide.md"), "# Guide\n\nGuide body.\n");
+	writeFileSync(join(dir, "src", "app.ts"), "export const x = 1;\nexport const y = 2;");
+	writeFileSync(
+		join(dir, "image.png"),
+		Buffer.from(
+			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nU8AAAAASUVORK5CYII=",
+			"base64",
+		),
+	);
+	writeFileSync(join(dir, "big.txt"), "x".repeat(700_000));
+	writeFileSync(join(dir, "node_modules", "secret.js"), "module.exports = 1;\n");
+	writeFileSync(join(dir, ".git", "config"), "[core]\n\trepositoryformatversion = 0\n");
+}
+
+function seedArtifactsThread(thread) {
+	const db = openDb();
+	const createdAt = Date.now() - 30_000;
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 1,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "Artifacts fixture",
+		createdAt,
+		extra: {
+			rich: {
+				v: 1,
+				blocks: [
+					{
+						id: "artifact-file",
+						kind: "file",
+						v: 1,
+						fileName: "报告.pdf",
+						url: "https://example.com/report.pdf",
+						mimeType: "application/pdf",
+						fileSize: 2048,
+					},
+					{
+						id: "artifact-gallery",
+						kind: "media_gallery",
+						v: 1,
+						items: [{ url: "https://example.com/pixel.png", alt: "图 A" }],
+					},
+					{
+						id: "artifact-audio",
+						kind: "audio",
+						v: 1,
+						url: "https://example.com/voice.mp3",
+						title: "语音 A",
+						mimeType: "audio/mpeg",
+					},
+					{
+						id: "artifact-diff",
+						kind: "diff",
+						v: 1,
+						filePath: "src/app.ts",
+						diff: "@@ -1 +1 @@\n-old\n+new",
+						languageHint: "ts",
+					},
+				],
+			},
+		},
+	});
+	updateThreadActivity(db, thread.id, createdAt);
+	db.close();
+}
+
+function seedTrajectoryThread(thread) {
+	const db = openDb();
+	const t0 = Date.now() - 60_000;
+	const userMessageId = `msg:${thread.id}:1`;
+	const responseMessageId = `msg:${thread.id}:2`;
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 1,
+		authorId: thread.createdBy,
+		body: "看一下这个改动",
+		createdAt: t0,
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 2,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "已完成",
+		createdAt: t0 + 1_000,
+		toolEvents: [
+			{
+				toolCallId: "tool:f064",
+				name: "superagentteam_post_message",
+				status: "completed",
+				at: t0 + 900,
+				endedAt: t0 + 950,
+			},
+		],
+	});
+	db.prepare(
+		`INSERT INTO invocation_records (invocation_id, thread_id, user_id, source_record_id, user_message_id, target_agent_ids_json, status, successful_agent_ids_json, created_at, started_at, ended_at)
+		 VALUES (?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?, ?)`,
+	).run(
+		"inv:f064",
+		thread.id,
+		thread.createdBy,
+		"source:f064",
+		userMessageId,
+		JSON.stringify(["f064-agent"]),
+		JSON.stringify(["f064-agent"]),
+		t0,
+		t0 + 200,
+		t0 + 1_000,
+	);
+	db.prepare(
+		`INSERT INTO turn_executions (turn_execution_id, parent_invocation_id, thread_id, user_id, agent_id, execution_kind, causal_json, status, terminal_reason, started_at, ended_at)
+		 VALUES (?, ?, ?, ?, 'f064-agent', 'ordinary', '{}', 'completed', 'done', ?, ?)`,
+	).run("turn:f064", "inv:f064", thread.id, thread.createdBy, t0 + 300, t0 + 950);
+	db.prepare(
+		`INSERT INTO invocation_attempts (attempt_id, parent_invocation_id, queue_entry_id, thread_id, target_agent_id, attempt, turn_execution_id, delivery_state, provider, model, response_message_id, created_at, started_at, ended_at)
+		 VALUES (?, ?, ?, ?, 'f064-agent', 1, ?, 'appended', 'openai', 'gpt-4.1-mini', ?, ?, ?, ?)`,
+	).run(
+		"attempt:f064",
+		"inv:f064",
+		"queue:f064",
+		thread.id,
+		"turn:f064",
+		responseMessageId,
+		t0 + 250,
+		t0 + 300,
+		t0 + 950,
+	);
+	updateThreadActivity(db, thread.id, t0 + 1_000);
 	db.close();
 }
 
@@ -156,6 +318,21 @@ async function main() {
 			return `F062 cache sentinel ${number}\n\nParagraph ${number} for the scroll and IndexedDB snapshot checks.`;
 		}),
 	);
+	const workspaceDir = join(dataDir, "workspace-fixture");
+	seedWorkspaceFixture(workspaceDir);
+	const workspaceThread = jsonCli([
+		"thread",
+		"create",
+		"--project-path",
+		workspaceDir,
+		"--title",
+		"F057 Workspace E2E",
+	]);
+	seedMessages(workspaceThread.id, workspaceThread.createdBy, ["Workspace fixture thread"]);
+	const artifactsThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F058 Artifacts E2E"]);
+	seedArtifactsThread(artifactsThread);
+	const trajectoryThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F059 Trajectory E2E"]);
+	seedTrajectoryThread(trajectoryThread);
 
 	const env = {
 		...process.env,

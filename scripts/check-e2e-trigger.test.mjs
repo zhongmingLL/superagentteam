@@ -147,3 +147,16 @@ test("rejects duplicate attestations", () => {
 	assert.equal(result.errors.length, 1);
 	assert.match(result.errors[0], /declared more than once/);
 });
+
+test("accepts indented bullet attestations", () => {
+	const result = validate({
+		changedFiles: ["packages/superagentteam-web/src/app/ThreadPage.tsx"],
+		body: [
+			"- Attestations:",
+			"  - E2E-U: packages/superagentteam-web/test/thread-page-live-stream-isolation.test.tsx",
+			"  - E2E-B: n/a — no runtime change",
+		].join("\n"),
+		labels: ["e2e-waived"],
+	});
+	assert.deepEqual(result.errors, []);
+});

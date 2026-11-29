@@ -81,6 +81,17 @@ data `/tmp/f062-e2e.5mQ1yT`（F037 数据副本），web source 为 commit `5a1f
   `superagentteam-offline`，`MessageList` 含 `st-latest-fab`，thread 页 200。
 - 本次无 daemon 代码变更，未重启 3005/3014。
 
+## 后续修复：刷新落点与按钮样式
+
+- **现象**：刷新后进入 thread，有时在最新，有时不在。
+- **根因**：sessionStorage 只存裸 `scrollTop`；IDB/API 内容高度变化后，原本
+  “在底部”的像素可能不再等于最新，effect 会把它当 offset。
+- **修复**：存 `{top, atBottom}`；bottom 锚点强制滚到
+  `scrollHeight - clientHeight`，offset 锚点恢复原 top；旧裸数字按 offset 兼容。
+- **样式**：`.st-latest-fab` 背景与阴影改为透明，仅保留边框/文字。
+- **回归**：`message-list.test.tsx` 覆盖 bottom/offset remount；web
+  **37 files / 177 tests** + typecheck/build。
+
 ## E2E 归属
 
 - B: n/a — 纯 web/IndexedDB，无 daemon/DDL。

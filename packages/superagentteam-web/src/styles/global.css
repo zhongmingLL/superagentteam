@@ -1137,15 +1137,15 @@ svg {
 	padding: 6px 12px;
 	border: 1px solid var(--st-hairline-strong);
 	border-radius: 999px;
-	background: var(--st-surface-1);
+	background: transparent;
 	color: var(--st-ink);
-	box-shadow: 0 4px 14px rgb(15 23 42 / 12%);
+	box-shadow: none;
 	font-size: 12px;
 	cursor: pointer;
 }
 
 .st-latest-fab:hover {
-	background: var(--st-surface-2);
+	border-color: var(--st-ink);
 }
 
 .st-latest-fab:focus-visible {

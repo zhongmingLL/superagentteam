@@ -23,8 +23,9 @@ test("F058 aggregates rich-block artifacts and filters/search/details them", asy
 
 	await panel.getByLabel("搜索产物").fill("");
 	await panel.getByRole("button", { name: /src\/app\.ts/ }).click();
-	await expect(panel.getByText("+new")).toBeVisible();
-	await expect(panel.getByText("-old")).toBeVisible();
+	await expect(panel.getByLabel("Diff 预览")).toBeVisible();
+	await expect(panel.locator(".st-diff-split-side.is-add")).toContainText("new");
+	await expect(panel.locator(".st-diff-split-side.is-del")).toContainText("old");
 
 	await panel.getByRole("button", { name: /图 A/ }).click();
 	await expect(panel.locator("img")).toHaveAttribute("src", "https://example.com/pixel.png");

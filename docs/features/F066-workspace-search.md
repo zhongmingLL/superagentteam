@@ -74,3 +74,12 @@ Clowder F063 Phase 1.3 提供全文搜索 + 文件名搜索，SAT 在 REUSE-MATR
 - web：workspace-panel 9/9（新增 2 条搜索用例）；全量 web 测试绿。
 - E2E：`f066-workspace-search.spec.ts` 通过（隔离 harness 3007/3016）。
 - 视觉：`docs/design/F066/`（1440 内容搜索、1440 打开文件、390）。
+
+## 合入与部署
+
+- PR #319 merged `f468b2017`；reviewed HEAD `1d279ffaa`；砚砚 approve（安全边界
+  结构性等效 F057 链、`q` 与路径解析隔离、四层 cap 绑定、offset 不影响输出）；
+  CI 5/5（e2e-browser 1m15s，build-check-test 3m0s）。
+- runtime 3005/3014：daemon + web dist 重建后重启到 `f468b2017`，health
+  `runningRevision=f468b2017`、3005 200；实机在真实项目搜索
+  `thread-first-runtime` 命中 AGENTS.md/BACKLOG/docs 并显示 100 条截断提示。

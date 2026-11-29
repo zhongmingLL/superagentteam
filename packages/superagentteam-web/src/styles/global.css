@@ -4748,6 +4748,103 @@ svg {
 	background: var(--st-primary-soft, #eff6ff);
 }
 
+/* F068: workspace syntax highlighting tokens (light) */
+.st-workspace-code .hljs-comment,
+.st-workspace-code .hljs-quote {
+	color: #6e7781;
+	font-style: italic;
+}
+
+.st-workspace-code .hljs-keyword,
+.st-workspace-code .hljs-selector-tag,
+.st-workspace-code .hljs-meta {
+	color: #cf222e;
+}
+
+.st-workspace-code .hljs-string,
+.st-workspace-code .hljs-regexp,
+.st-workspace-code .hljs-addition {
+	color: #0a3069;
+}
+
+.st-workspace-code .hljs-number,
+.st-workspace-code .hljs-literal {
+	color: #0550ae;
+}
+
+.st-workspace-code .hljs-title,
+.st-workspace-code .hljs-function,
+.st-workspace-code .hljs-section {
+	color: #8250df;
+}
+
+.st-workspace-code .hljs-type,
+.st-workspace-code .hljs-built_in,
+.st-workspace-code .hljs-class {
+	color: #953800;
+}
+
+.st-workspace-code .hljs-attr,
+.st-workspace-code .hljs-attribute,
+.st-workspace-code .hljs-variable,
+.st-workspace-code .hljs-template-variable,
+.st-workspace-code .hljs-tag,
+.st-workspace-code .hljs-name {
+	color: #116329;
+}
+
+.st-workspace-code .hljs-deletion {
+	color: #82071e;
+}
+
+/* F068: dark tokens */
+[data-theme="dark"] .st-workspace-code .hljs-comment,
+[data-theme="dark"] .st-workspace-code .hljs-quote {
+	color: #8b949e;
+}
+
+[data-theme="dark"] .st-workspace-code .hljs-keyword,
+[data-theme="dark"] .st-workspace-code .hljs-selector-tag,
+[data-theme="dark"] .st-workspace-code .hljs-meta {
+	color: #ff7b72;
+}
+
+[data-theme="dark"] .st-workspace-code .hljs-string,
+[data-theme="dark"] .st-workspace-code .hljs-regexp,
+[data-theme="dark"] .st-workspace-code .hljs-addition {
+	color: #a5d6ff;
+}
+
+[data-theme="dark"] .st-workspace-code .hljs-number,
+[data-theme="dark"] .st-workspace-code .hljs-literal {
+	color: #79c0ff;
+}
+
+[data-theme="dark"] .st-workspace-code .hljs-title,
+[data-theme="dark"] .st-workspace-code .hljs-function,
+[data-theme="dark"] .st-workspace-code .hljs-section {
+	color: #d2a8ff;
+}
+
+[data-theme="dark"] .st-workspace-code .hljs-type,
+[data-theme="dark"] .st-workspace-code .hljs-built_in,
+[data-theme="dark"] .st-workspace-code .hljs-class {
+	color: #ffa657;
+}
+
+[data-theme="dark"] .st-workspace-code .hljs-attr,
+[data-theme="dark"] .st-workspace-code .hljs-attribute,
+[data-theme="dark"] .st-workspace-code .hljs-variable,
+[data-theme="dark"] .st-workspace-code .hljs-template-variable,
+[data-theme="dark"] .st-workspace-code .hljs-tag,
+[data-theme="dark"] .st-workspace-code .hljs-name {
+	color: #7ee787;
+}
+
+[data-theme="dark"] .st-workspace-code .hljs-deletion {
+	color: #ffdcd7;
+}
+
 .st-workspace-tree {
 	flex: 0 0 40%;
 	min-height: 120px;

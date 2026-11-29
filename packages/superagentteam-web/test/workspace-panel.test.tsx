@@ -97,7 +97,9 @@ describe("F057 WorkspacePanel", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "src" }));
 		fireEvent.click(await screen.findByRole("button", { name: /app\.ts/ }));
-		expect(await screen.findByText("export const x = 1;")).toBeInTheDocument();
+		await waitFor(() => expect(container.querySelectorAll(".st-workspace-line-text")).toHaveLength(2));
+		expect(container.querySelector(".st-workspace-line-text")?.textContent).toBe("export const x = 1;");
+		expect(container.querySelectorAll(".st-workspace-code .hljs-keyword").length).toBeGreaterThan(0);
 		expect(container.querySelectorAll(".st-workspace-line-no")).toHaveLength(2);
 	});
 
@@ -227,7 +229,10 @@ describe("F057 WorkspacePanel", () => {
 			});
 			const api = fakeApi();
 			render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
-			expect(await screen.findByText("export const y = 2;", { exact: false })).toBeInTheDocument();
+			await waitFor(() => {
+				const highlighted = document.querySelector(".st-workspace-line.is-highlighted");
+				expect(highlighted?.textContent).toContain("export const y = 2;");
+			});
 			expect(useWorkspaceStore.getState().pendingOpen).toBeNull();
 			useWorkspaceStore.getState().requestOpen("README.md");
 			useWorkspaceStore.getState().close();

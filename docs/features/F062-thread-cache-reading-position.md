@@ -1,0 +1,66 @@
+---
+feature_ids: [superagentteam/F062]
+related_features: [superagentteam/F020, superagentteam/F021, superagentteam/F022, superagentteam/F052, superagentteam/F060, superagentteam/F061]
+title: "F062: Thread cache & reading position — 二次进入瞬间恢复、冷启动快照、固定到最新"
+status: implementing
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+reviewers: []
+vision_guard: 墨墨 (Qwen 3.8 Flash)
+created: 2026-11-29
+updated: 2026-11-29
+architecture_cell: "hub-thread-surface"
+map_delta: "none"
+source_decision: "operator 2026-11-29: F062 per-thread 内存缓存 + IndexedDB + 固定“到最新” + 滚动翻看历史时右下提供“到最新”按钮，建议多参考 clowder"
+---
+
+# F062: Thread cache & reading position
+
+## Why
+
+SAT 当前每次进入 thread 都会清空 chat store 并重新请求 50 条消息；二次进入没有
+缓存，F5 冷启动也没有本地快照，Markdown 与滚动位置都要重新建立。Clowder 用
+per-thread `threadStates` + IndexedDB + 固定的“到最新”按钮解决了这三件事：
+二次进入瞬间恢复、冷启动先渲染快照再 revalidate、滚在历史里时右下角始终有返回
+最新的入口。SAT 需要对齐这套用户可感知行为。
+
+## 用户结果
+
+- 同一 session 内切走再切回 thread，消息立即出现，不再白屏/loading 闪烁。
+- F5 / 新标签冷启动时，先用本地快照渲染上次窗口与滚动位置，再由 API 覆盖为权威数据。
+- 滚在历史里时，右下角始终有“到最新”按钮；点击回到最新并恢复跟随。
+- API 失败/离线时，可读本地快照，但 UI 明确标记“本地快照/离线”，不假装最新。
+
+## 验收标准
+
+- [ ] AC-1：per-thread 内存缓存（最多 10 个 thread）；切回已访问 thread 立即恢复
+      messages/hasMore/followingLatest，不经过空列表状态。
+- [ ] AC-2：缓存命中且 `followingLatest=true` 时后台 revalidate；`followingLatest=false`
+      时保留当前窗口，不强制拉回最新；API 失败保留缓存并显示本地快照标记。
+- [ ] AC-3：IndexedDB 快照（最多 50 条/thread、10 个 thread；不持久化 processing
+      占位）；F5 冷启动先渲染快照，API 成功后原子覆盖并清除离线标记。
+- [ ] AC-4：固定右下角“到最新”按钮（`aria-label="到最新"`）在滚离底部或
+      `followingLatest=false` 时出现；点击调用 `resumeLatest()` 并滚到底；1440/390 可用。
+- [ ] AC-5：原有 per-thread 滚动位置恢复保持；固定按钮不遮挡 composer/消息内容。
+- [ ] AC-6：store 缓存/IDB、MessageList 按钮、真实 Hub 二次进入/F5 冷启动均有证据；
+      缓存关键路径有 RED→GREEN 回归。
+
+## AC-E2E
+
+- B: n/a — 纯 Hub 前端状态与本地存储，无 daemon/DDL 变更。
+- U: required — 真实 Hub：二次进入、F5 冷启动、滚历史时按钮、1440/390 截图。
+- P: n/a — 不涉及模型/provider 成功路径。
+
+## 非目标
+
+- 后端消息搜索、全量消息镜像、虚拟滚动/窗口化。
+- 本地存储加密/多用户隔离协议；只做同源浏览器本地快照，沿用现有 session 边界。
+- 消息锚点级滚动精确定位（v1 保留现有 `scrollTop`；如内容漂移明显再做 anchor）。
+
+## 风险
+
+- **陈旧快照**：必须 API 权威覆盖，并有本地/离线标记；不把快照当最新。
+- **本地数据**：消息含用户内容，IDB 仅存最近窗口；需要登出清理/容量上限。
+- **重复请求**：缓存命中后仍可能后台 revalidate；以 UI 即时为先，避免阻塞。
+- **滚动漂移**：原始 `scrollTop` 在内容高度变化时可能偏移；v1 先接受，v2 再做消息锚点。
+
+[宪宪/deepseek-flash🐾]

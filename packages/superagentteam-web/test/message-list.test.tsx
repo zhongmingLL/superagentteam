@@ -138,6 +138,51 @@ describe("message list", () => {
 		expect(container.querySelectorAll<HTMLElement>(".st-message-avatar.is-operator")).toHaveLength(2);
 	});
 
+	it("shows the fixed latest button only when the reader left the bottom", () => {
+		const onResumeLatest = vi.fn();
+		const { rerender } = renderList({ onResumeLatest });
+		expect(screen.queryByRole("button", { name: "到最新" })).toBeNull();
+
+		rerender(
+			<MessageList
+				thread={thread}
+				messages={[message()]}
+				status="ready"
+				hasMore={false}
+				loadingOlder={false}
+				followingLatest={false}
+				pendingUserMessages={[]}
+				onLoadOlder={() => {}}
+				onRetry={() => {}}
+				onResumeLatest={onResumeLatest}
+			/>,
+		);
+		const button = screen.getByRole("button", { name: "到最新" });
+		expect(button).toHaveTextContent("到最新");
+		fireEvent.click(button);
+		expect(onResumeLatest).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows the fixed latest button after scrolling away from the bottom", () => {
+		const { container } = renderList();
+		const scroll = container.querySelector<HTMLElement>(".st-message-scroll");
+		expect(scroll).not.toBeNull();
+		Object.defineProperty(scroll, "scrollHeight", { configurable: true, value: 1000 });
+		Object.defineProperty(scroll, "clientHeight", { configurable: true, value: 500 });
+		scroll!.scrollTop = 0;
+		fireEvent.scroll(scroll!);
+		expect(screen.getByRole("button", { name: "到最新" })).toBeInTheDocument();
+
+		scroll!.scrollTop = 500;
+		fireEvent.scroll(scroll!);
+		expect(screen.queryByRole("button", { name: "到最新" })).toBeNull();
+	});
+
+	it("shows the local snapshot notice", () => {
+		renderList({ offlineSnapshot: true });
+		expect(screen.getByRole("status")).toHaveTextContent("本地快照");
+	});
+
 	it("places agent and operator metadata above the bubble surface", () => {
 		const { container } = renderList({
 			messages: [

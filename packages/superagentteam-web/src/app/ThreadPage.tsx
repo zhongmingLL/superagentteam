@@ -37,6 +37,7 @@ export function ThreadPage() {
 	const hasMore = useChatStore((state) => state.hasMore);
 	const loadingOlder = useChatStore((state) => state.loadingOlder);
 	const followingLatest = useChatStore((state) => state.followingLatest);
+	const offlineSnapshot = useChatStore((state) => state.offlineSnapshot);
 	const pendingUserMessages = useChatStore((state) => state.pendingUserMessages);
 	const loadLatest = useChatStore((state) => state.loadLatest);
 	const loadOlder = useChatStore((state) => state.loadOlder);
@@ -269,6 +270,7 @@ export function ThreadPage() {
 				hasMore={chatMatches ? hasMore : false}
 				loadingOlder={chatMatches ? loadingOlder : false}
 				followingLatest={chatMatches ? followingLatest : true}
+				offlineSnapshot={chatMatches ? offlineSnapshot : false}
 				pendingUserMessages={chatMatches ? pendingUserMessages : []}
 				onLoadOlder={() => void loadOlder()}
 				onRetry={() => void refresh()}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import type { LiveInvocationView } from "@/domains/a2a/api";
 import type { MessageView } from "@/domains/chat/api";
@@ -14,6 +14,9 @@ export interface PendingUserMessageView {
 	messageId: string;
 	content: string;
 }
+
+const EMPTY_LIVE_INVOCATIONS: LiveInvocationView[] = [];
+const EMPTY_LIVE_EXECUTIONS: LiveExecutionMap = {};
 
 export interface MessageListProps {
 	thread: ThreadView;
@@ -234,7 +237,10 @@ function MultiMentionCard({
 	);
 }
 
-function MessageRow({
+// F060 hotfix: live turns update `liveExecutions` on every token. Keep
+// historical rows memoized with stable props so only the active reply
+// re-renders, instead of re-parsing every message's Markdown per token.
+const MessageRow = memo(function MessageRow({
 	message,
 	messagesById,
 	onRetryInvocation,
@@ -444,7 +450,7 @@ function MessageRow({
 			) : null}
 		</article>
 	);
-}
+});
 
 export function MessageList({
 	thread,
@@ -455,8 +461,8 @@ export function MessageList({
 	loadingOlder,
 	followingLatest,
 	pendingUserMessages,
-	liveInvocations = [],
-	liveExecutions = {},
+	liveInvocations = EMPTY_LIVE_INVOCATIONS,
+	liveExecutions = EMPTY_LIVE_EXECUTIONS,
 	agentLabel,
 	threadLabel,
 	onOpenThread,
@@ -525,12 +531,16 @@ export function MessageList({
 	}, [liveExecutions]);
 
 	const showLatest = !followingLatest || !pinned;
-	const liveParentIds = new Set(
-		liveInvocations
-			.map((invocation) => invocation.parentInvocationId)
-			.filter((invocationId): invocationId is string => invocationId !== null),
+	const liveParentIds = useMemo(
+		() =>
+			new Set(
+				liveInvocations
+					.map((invocation) => invocation.parentInvocationId)
+					.filter((invocationId): invocationId is string => invocationId !== null),
+			),
+		[liveInvocations],
 	);
-	const messagesById = new Map(messages.map((message) => [message.id, message]));
+	const messagesById = useMemo(() => new Map(messages.map((message) => [message.id, message])), [messages]);
 	const scrollToLatest = (): void => {
 		if (!followingLatest) onResumeLatest();
 		pinnedRef.current = true;

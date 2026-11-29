@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { Composer } from "@/components/chat/Composer";
 import { MessageList } from "@/components/chat/MessageList";
+import type { RichBlockResponseInput } from "@/components/chat/RichBlocks";
 import { LivePill } from "@/components/a2a/LivePill";
 import { QueueStrip } from "@/components/a2a/QueueStrip";
 import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
@@ -72,6 +73,30 @@ export function ThreadPage() {
 	const [stopError, setStopError] = useState<string | undefined>();
 	const workspaceOpen = useWorkspaceStore((state) => state.threadId === threadId && state.open);
 	const closeWorkspace = useWorkspaceStore((state) => state.close);
+	const agentLabel = useCallback(
+		(agentId: string) => agents.find((agent) => agent.id === agentId)?.displayName ?? agentId,
+		[agents],
+	);
+	const threadLabel = useCallback(
+		(sourceThreadId: string) =>
+			threadList.find((item) => item.id === sourceThreadId)?.title ?? sourceThreadId,
+		[threadList],
+	);
+	const handleOpenThread = useCallback(
+		(sourceThreadId: string) => navigate(`/thread/${encodeURIComponent(sourceThreadId)}`),
+		[navigate],
+	);
+	const handleRetryInvocation = useCallback(
+		(invocationId: string) => retryInvocation(invocationId),
+		[retryInvocation],
+	);
+	const handleRichBlockRespond = useCallback(
+		async (messageId: string, blockId: string, input: RichBlockResponseInput) => {
+			await respondToRichBlock(messageId, blockId, input.selectedIds, input.customInput);
+			await refreshA2A();
+		},
+		[respondToRichBlock, refreshA2A],
+	);
 
 	const handleEventRefresh = useCallback(
 		(topics: readonly ChangeTopic[]) => {
@@ -247,23 +272,14 @@ export function ThreadPage() {
 				pendingUserMessages={chatMatches ? pendingUserMessages : []}
 				onLoadOlder={() => void loadOlder()}
 				onRetry={() => void refresh()}
-				onRetryInvocation={(invocationId) => retryInvocation(invocationId)}
+				onRetryInvocation={handleRetryInvocation}
 				onResumeLatest={() => void resumeLatest()}
-				liveInvocations={a2aMatches ? a2aLive : []}
+				liveInvocations={a2aMatches ? a2aLive : undefined}
 				liveExecutions={liveExecutions}
-				agentLabel={(agentId) => agents.find((agent) => agent.id === agentId)?.displayName ?? agentId}
-				threadLabel={(sourceThreadId) =>
-					threadList.find((item) => item.id === sourceThreadId)?.title ?? sourceThreadId
-				}
-				onOpenThread={(sourceThreadId) => navigate(`/thread/${encodeURIComponent(sourceThreadId)}`)}
-				onRichBlockRespond={
-					deleted
-						? undefined
-						: async (messageId, blockId, input) => {
-								await respondToRichBlock(messageId, blockId, input.selectedIds, input.customInput);
-								await refreshA2A();
-							}
-				}
+				agentLabel={agentLabel}
+				threadLabel={threadLabel}
+				onOpenThread={handleOpenThread}
+				onRichBlockRespond={deleted ? undefined : handleRichBlockRespond}
 			/>
 			{a2aMatches && (a2aStatus === "error" || a2aError !== undefined) ? (
 				<p className="st-a2a-degraded" role="status">
@@ -318,7 +334,7 @@ export function ThreadPage() {
 				<WorkspacePanel
 					threadId={threadId}
 					rootLabel={thread.projectPath.split(/[\\/]/).filter(Boolean).pop() ?? thread.projectPath}
-					agentLabel={(agentId) => agents.find((agent) => agent.id === agentId)?.displayName ?? agentId}
+					agentLabel={agentLabel}
 					onClose={closeWorkspace}
 				/>
 			) : null}

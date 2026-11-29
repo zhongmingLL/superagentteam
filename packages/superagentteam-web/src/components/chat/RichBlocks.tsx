@@ -6,6 +6,8 @@ import {
 	type RichMessageExtra,
 } from "@superagentteam/shared/types";
 
+import { requestWorkspaceOpen } from "@/lib/workspace-events";
+
 import { MessageContent } from "./MessageContent";
 
 type RichBlock = RichMessageExtra["blocks"][number];
@@ -102,7 +104,18 @@ function BlockDiff({ block }: { block: Record<string, unknown> }) {
 	if (!diff) return <RichFallback kind="diff" reason="缺少 diff 内容" />;
 	return (
 		<section className="st-rich-diff">
-			{filePath ? <div className="st-rich-diff-path">{filePath}</div> : null}
+			{filePath ? (
+				<div className="st-rich-diff-head">
+					<div className="st-rich-diff-path">{filePath}</div>
+					<button
+						type="button"
+						className="st-link-button st-rich-diff-open"
+						onClick={() => requestWorkspaceOpen(filePath)}
+					>
+						在 Workspace 打开
+					</button>
+				</div>
+			) : null}
 			<pre>
 				<code>
 					{diff.split("\n").map((line, index) => {

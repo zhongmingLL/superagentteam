@@ -508,7 +508,7 @@ async function main() {
 		"--title",
 		"F057 Workspace E2E",
 	]);
-	seedMessages(workspaceThread.id, workspaceThread.createdBy, ["Workspace fixture thread"]);
+	seedMessages(workspaceThread.id, workspaceThread.createdBy, ["Workspace fixture thread", "打开 `README.md:1` 看看"]);
 	const artifactsThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F058 Artifacts E2E"]);
 	seedArtifactsThread(artifactsThread);
 	const trajectoryThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F059 Trajectory E2E"]);

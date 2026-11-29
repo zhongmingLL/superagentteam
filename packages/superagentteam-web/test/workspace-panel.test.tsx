@@ -5,6 +5,7 @@ import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
 import type { ArtifactsApi } from "@/domains/artifacts/api";
 import type { TrajectoryApi } from "@/domains/trajectory/api";
 import type { WorkspaceApi, WorkspaceTreeView } from "@/domains/workspace/api";
+import { useWorkspaceStore } from "@/domains/workspace/store";
 import { ApiError } from "@/lib/api/client.ts";
 
 const ROOT_TREE: WorkspaceTreeView = {
@@ -215,5 +216,24 @@ describe("F057 WorkspacePanel", () => {
 		});
 		expect(await screen.findByRole("button", { name: /src\/app\.ts/ })).toBeInTheDocument();
 		expect(api.search).toHaveBeenCalledWith("thread:1", "app", "filename");
+	});
+
+	it("opens a pending workspace file request from another surface", async () => {
+		try {
+			useWorkspaceStore.setState({
+				threadId: "thread:1",
+				open: true,
+				pendingOpen: { path: "src/app.ts", line: 2 },
+			});
+			const api = fakeApi();
+			render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+			expect(await screen.findByText("export const y = 2;", { exact: false })).toBeInTheDocument();
+			expect(useWorkspaceStore.getState().pendingOpen).toBeNull();
+			useWorkspaceStore.getState().requestOpen("README.md");
+			useWorkspaceStore.getState().close();
+			expect(useWorkspaceStore.getState().pendingOpen).toBeNull();
+		} finally {
+			useWorkspaceStore.setState({ pendingOpen: null });
+		}
 	});
 });

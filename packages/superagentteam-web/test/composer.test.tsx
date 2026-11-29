@@ -1,14 +1,23 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Composer } from "@/components/chat/Composer";
 import type { AgentView } from "@/domains/agent/api";
+import { requestQuoteToComposer } from "@/lib/workspace-events";
 
 afterEach(() => {
 	window.sessionStorage.clear();
 });
 
 describe("composer", () => {
+	it("inserts a quoted workspace selection on demand", () => {
+		render(<Composer threadId="thread:1" onSend={vi.fn(async () => {})} />);
+		act(() => {
+			requestQuoteToComposer({ text: "const x = 1;", path: "src/app.ts", line: 2 });
+		});
+		expect(screen.getByLabelText("消息内容")).toHaveValue("`src/app.ts:2`\n> const x = 1;\n\n");
+	});
+
 	it("sends on Enter and clears the draft after success", async () => {
 		const onSend = vi.fn(async () => {});
 		render(<Composer threadId="thread:1" onSend={onSend} />);

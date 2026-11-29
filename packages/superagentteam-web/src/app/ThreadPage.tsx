@@ -18,6 +18,7 @@ import { useThreadStore } from "@/domains/thread/store";
 import { useWorkspaceStore } from "@/domains/workspace/store";
 import { initialForName, toneFor } from "@/lib/identity";
 import { usePolling } from "@/lib/polling";
+import { onWorkspaceOpen } from "@/lib/workspace-events";
 
 export function ThreadPage() {
 	const { threadId } = useParams<{ threadId: string }>();
@@ -76,6 +77,20 @@ export function ThreadPage() {
 	const [stopError, setStopError] = useState<string | undefined>();
 	const workspaceOpen = useWorkspaceStore((state) => state.threadId === threadId && state.open);
 	const closeWorkspace = useWorkspaceStore((state) => state.close);
+
+	useEffect(() => {
+		if (!threadId) return;
+		return onWorkspaceOpen((request) => {
+			let path = request.path.replace(/\\/g, "/");
+			const projectPath = resolvedThread?.projectPath?.replace(/\\/g, "/").replace(/\/+$/, "");
+			if (path.startsWith("/")) {
+				if (!projectPath || !path.startsWith(`${projectPath}/`)) return;
+				path = path.slice(projectPath.length + 1);
+			}
+			useWorkspaceStore.getState().openFor(threadId, "files");
+			useWorkspaceStore.getState().requestOpen(path, request.line);
+		});
+	}, [resolvedThread?.projectPath, threadId]);
 	const agentLabel = useCallback(
 		(agentId: string) => agents.find((agent) => agent.id === agentId)?.displayName ?? agentId,
 		[agents],

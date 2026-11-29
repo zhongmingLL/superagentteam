@@ -12,7 +12,7 @@ import {
 import { ApiError } from "@/lib/api/client";
 import { formatRelative } from "@/lib/time";
 
-export interface SessionChainDialogProps {
+export interface SessionChainPanelProps {
 	threadId: string;
 	agents: AgentView[];
 	api?: Pick<SessionApi, "chain" | "detail" | "transcript" | "seal">;
@@ -41,7 +41,7 @@ function senderLabel(entry: SessionTranscriptEntry): string {
 	return entry.from.id;
 }
 
-export function SessionChainDialog({ threadId, agents, api = sessionApi, onClose }: SessionChainDialogProps) {
+export function SessionChainPanel({ threadId, agents, api = sessionApi, onClose }: SessionChainPanelProps) {
 	const titleId = useId();
 	const [sessions, setSessions] = useState<SessionChainItem[]>([]);
 	const [loading, setLoading] = useState(true);
@@ -128,14 +128,7 @@ export function SessionChainDialog({ threadId, agents, api = sessionApi, onClose
 	}
 
 	return (
-		<div
-			className="st-dialog-backdrop"
-			role="presentation"
-			onClick={(event) => {
-				if (event.target === event.currentTarget && sealingId === null) onClose();
-			}}
-		>
-			<div className="st-dialog st-session-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+		<section className="st-rail-panel st-session-panel" aria-label="Sessions" aria-labelledby={titleId}>
 				<div className="st-session-dialog-head">
 					<h2 id={titleId}>Session chain</h2>
 					<button type="button" className="st-link-button" onClick={onClose} disabled={sealingId !== null}>
@@ -254,8 +247,7 @@ export function SessionChainDialog({ threadId, agents, api = sessionApi, onClose
 						}}
 					/>
 				) : null}
-			</div>
-		</div>
+		</section>
 	);
 }
 

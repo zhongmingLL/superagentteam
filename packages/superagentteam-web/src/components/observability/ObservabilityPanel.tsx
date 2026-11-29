@@ -13,7 +13,7 @@ import {
 type Tab = "traces" | "metrics" | "logs";
 type TraceFilterKind = "thread" | "invocation" | "turn" | "agent";
 
-export interface ObservabilityDialogProps {
+export interface ObservabilityPanelProps {
 	threadId?: string;
 	api?: Pick<TelemetryApi, "traces" | "metrics" | "logs" | "health">;
 	onClose(): void;
@@ -29,7 +29,7 @@ function shortId(value: string): string {
 	return value.length > 12 ? `${value.slice(0, 12)}…` : value;
 }
 
-export function ObservabilityDialog({ threadId, api = telemetryApi, onClose }: ObservabilityDialogProps) {
+export function ObservabilityPanel({ threadId, api = telemetryApi, onClose }: ObservabilityPanelProps) {
 	const titleId = useId();
 	const [tab, setTab] = useState<Tab>("traces");
 	const [health, setHealth] = useState<TelemetryHealthResponse | null>(null);
@@ -116,14 +116,7 @@ export function ObservabilityDialog({ threadId, api = telemetryApi, onClose }: O
 	};
 
 	return (
-		<div
-			className="st-dialog-backdrop"
-			role="presentation"
-			onClick={(event) => {
-				if (event.target === event.currentTarget) onClose();
-			}}
-		>
-			<div className="st-dialog st-observability-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+		<section className="st-rail-panel st-observability-panel" aria-label="Observability" aria-labelledby={titleId}>
 				<div className="st-observability-head">
 					<h2 id={titleId}>Observability</h2>
 					<div className="st-observability-head-actions">
@@ -305,7 +298,6 @@ export function ObservabilityDialog({ threadId, api = telemetryApi, onClose }: O
 						{logs && logs.entries.length === 0 ? <p className="st-field-note">还没有日志。</p> : null}
 					</div>
 				) : null}
-			</div>
-		</div>
+		</section>
 	);
 }

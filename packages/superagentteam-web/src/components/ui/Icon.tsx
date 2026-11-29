@@ -30,7 +30,8 @@ export type IconName =
 	| "refresh"
 	| "image"
 	| "audio"
-	| "code";
+	| "code"
+	| "panel-right";
 
 const paths: Record<IconName, ReactNode> = {
 	threads: (
@@ -209,6 +210,12 @@ const paths: Record<IconName, ReactNode> = {
 		<>
 			<path d="m16 18 6-6-6-6" />
 			<path d="m8 6-6 6 6 6" />
+		</>
+	),
+	"panel-right": (
+		<>
+			<rect x="3" y="4" width="18" height="16" rx="2" />
+			<path d="M15 4v16" />
 		</>
 	),
 };

@@ -4514,6 +4514,82 @@ svg {
 }
 
 
+/* F065: unified workspace right rail */
+.st-right-rail {
+	width: 400px;
+	max-width: 42vw;
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	margin-left: 12px;
+	border-left: 1px solid var(--st-hairline);
+	background: var(--st-surface-1);
+}
+
+.st-right-rail-tabs {
+	display: flex;
+	gap: 2px;
+	padding: 4px 8px;
+	border-bottom: 1px solid var(--st-hairline);
+	flex: none;
+}
+
+.st-right-rail-tab {
+	padding: 3px 10px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--st-muted);
+	font-size: 11.5px;
+	cursor: pointer;
+}
+
+.st-right-rail-tab:hover {
+	color: var(--st-text);
+	background: var(--st-surface-2);
+}
+
+.st-right-rail-tab.is-active {
+	color: var(--st-text);
+	background: var(--st-surface-2);
+	font-weight: 600;
+}
+
+.st-right-rail-body {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.st-right-rail .st-workspace-panel {
+	position: static;
+	inset: auto;
+	width: 100%;
+	max-width: none;
+	margin-left: 0;
+	border-left: 0;
+}
+
+.st-rail-panel {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: auto;
+	padding: 8px 10px 12px;
+}
+
+/* Narrow rail: stack trace list/detail and let the filter wrap. */
+.st-right-rail .st-observability-filter {
+	flex-wrap: wrap;
+}
+
+.st-right-rail .st-observability-trace-layout {
+	grid-template-columns: minmax(0, 1fr);
+}
+
 /* F057: Workspace Explorer (read-only) */
 .st-workspace-panel {
 	width: 400px;
@@ -4753,6 +4829,17 @@ svg {
 
 	.st-workspace-tree {
 		flex-basis: 45%;
+	}
+
+	.st-right-rail {
+		position: fixed;
+		inset: 0;
+		z-index: 60;
+		width: auto;
+		max-width: none;
+		margin-left: 0;
+		border-left: 0;
+		border-radius: 0;
 	}
 }
 

@@ -43,6 +43,16 @@ feature: "docs/features/F063-runtime-preview-web.md"
 
 ## 状态
 
-- 代码/测试完成，待 review、合入、runtime 切换 preview 后补隧道 after 数据。
+- 已合入并部署 preview；after 数据已补齐。
+
+## 隧道 after（部署后）
+
+- 首页缓存禁用冷加载：**544ms**（首次，10 resources / 320KB）；
+  重复加载 **264ms**。
+- 首条 thread（清空 IDB 后）：**545ms**；只发 **1 次**
+  `/api/messages?...limit=50`（187ms / 240KB）；before dedupe 为 3 次 ~1.5s。
+- 无 `实时更新不可用` fallback，SSE/API 代理正常；asset
+  `index-BDLsnvWR.js`；health `runningRevision=b12ce02ff`。
+- 收口：PR #300 merged `824fa636e`；PR #302 dedupe merged `b12ce02ff`。
 
 [宪宪/deepseek-flash🐾]

@@ -45,8 +45,35 @@ source_decision: "operator 2026-11-29: 在 a2a-测试 测试 interactive block �
 - web full **34 files / 162 tests** + tsc/vite build。
 - 未改后端/协议；无 DDL、无状态迁移。
 
+## Bug 编号
+
+### BUG-F037-006（P1，Hub）— agent 运行中整页无法点击
+
+- **现象**：`a2a-测试` 点 interactive block 后 agent D 开始运行，页面整页不可点击；
+  `queue-测试` 的同类页面问题可能相关。
+- **复现**：在消息较多的 thread（89 条）触发一次 agent 流式回复，运行期间点击
+  导航/消息区域无响应。
+- **期望**：agent 流式输出期间页面保持可操作。
+- **根因**：每个 token 更新 `liveExecutions` → `MessageList` 全量重渲染；
+  `MessageRow` 无 memo、`messagesById`/`liveParentIds` 每次新建、ThreadPage 回调
+  为内联函数、`liveInvocations` 默认 `[]` 每次新建，导致 89 条历史 Markdown
+  反复解析，主线程饱和。
+- **修复 commit**：`520dff69d`（PR #292 merged `9b8edaee4`）。
+- **回归**：`message-list-live-memo.test.tsx`（历史行不重渲染 + live 行仍更新）。
+- **状态**：fixed / verified。
+
+## 合入与部署
+
+- 非作者 review：砚砚 approve @ `520dff69d`，无 P1/P2。
+- PR #292 merged `9b8edaee4`（base `superagentteam-work`）；CI 5/5。
+- runtime：`/home/ming/agent/superagentteam-runtime` checkout 到 `9b8edaee4`；
+  Vite dev 服务直接读取源码，`MessageList.tsx` 已含 `EMPTY_LIVE_INVOCATIONS`，
+  `/` 200。本次 diff 不含 daemon 文件，daemon 仍为 `306b9fb99`，未重启以避免
+  中断线上运行中的 agent。
+
 ## 状态
 
-- 修复与回归测试完成；待非作者 review、CI、合入与 runtime 部署。
+- 已合入、review、CI 与 runtime web 更新完成；待 operator 在 `a2a-测试` 重试
+  interactive block 流程确认体感。
 
 [宪宪/deepseek-flash🐾]

@@ -7,7 +7,7 @@ owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: []
 vision_guard: 墨墨 (Qwen 3.8 Flash)
 created: 2026-11-26
-updated: 2026-11-28
+updated: 2026-11-29
 source_decision: "operator 2026-11-25/26: thread-first 当前实现的所有大特性（A2A 等）做前后端端到端测试；先构造用例，再逐项执行，记录 bug，然后逐一修复"
 ---
 
@@ -182,5 +182,10 @@ test runtime 跑真实端到端链路；**Clowder 是 golden**，按 Clowder 参
   最终 runtime `dceb0f86e`；BUG-F037-001..005 + BUG-F051-001 全部处置（002 为
   P3 deferred）；web 120/120、daemon 561/5、CI 5/5。收口报告
   [`2026-11-28-f037-acceptance-close.md`](../reports/2026-11-28-f037-acceptance-close.md)。
+- **验收后回归（2026-11-29）**：operator 在 F056 实机验收时发现 agent 运行中
+  Hub 整页不可点击，记为 BUG-F037-006（P1）；根因为流式 token 触发历史消息全量
+  重渲染。修复以 F060 落地：PR #292 merged `9b8edaee4`（reviewed HEAD
+  `520dff69d`，砚砚 approve，CI 5/5），回归
+  `message-list-live-memo.test.tsx`；runtime web 源码已更新。
 
 [宪宪/deepseek-flash🐾]

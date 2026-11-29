@@ -23,10 +23,29 @@ export interface WorkspaceFileView {
 	content: string;
 }
 
+export type WorkspaceSearchMode = "content" | "filename";
+
+export interface WorkspaceSearchMatch {
+	path: string;
+	line?: number;
+	preview?: string;
+	matchStart?: number;
+	matchLength?: number;
+}
+
+export interface WorkspaceSearchView {
+	mode: WorkspaceSearchMode;
+	query: string;
+	results: WorkspaceSearchMatch[];
+	scannedFiles: number;
+	truncated: boolean;
+}
+
 export interface WorkspaceApi {
 	tree(threadId: string, path?: string, depth?: number): Promise<WorkspaceTreeView>;
 	file(threadId: string, path: string): Promise<WorkspaceFileView>;
 	rawUrl(threadId: string, path: string): string;
+	search(threadId: string, query: string, mode: WorkspaceSearchMode): Promise<WorkspaceSearchView>;
 }
 
 export function createWorkspaceApi(client: Pick<ApiClient, "get">): WorkspaceApi {
@@ -43,6 +62,10 @@ export function createWorkspaceApi(client: Pick<ApiClient, "get">): WorkspaceApi
 		rawUrl(threadId, path) {
 			const query = new URLSearchParams({ threadId, path });
 			return `/api/workspace/file/raw?${query.toString()}`;
+		},
+		search(threadId, query, mode) {
+			const params = new URLSearchParams({ threadId, q: query, mode });
+			return client.get<WorkspaceSearchView>(`/api/workspace/search?${params.toString()}`);
 		},
 	};
 }

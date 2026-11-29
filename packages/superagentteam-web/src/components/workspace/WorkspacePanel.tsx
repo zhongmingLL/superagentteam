@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { MessageContent } from "@/components/chat/MessageContent";
 import { Icon } from "@/components/ui/Icon";
@@ -11,6 +11,8 @@ import {
 	type WorkspaceEntryView,
 	type WorkspaceApi,
 	type WorkspaceFileView,
+	type WorkspaceSearchMode,
+	type WorkspaceSearchView,
 	type WorkspaceTreeView,
 } from "@/domains/workspace/api";
 import { ApiError } from "@/lib/api/client.ts";
@@ -74,6 +76,13 @@ export function WorkspacePanel({
 	const [selectedPath, setSelectedPath] = useState<string | null>(null);
 	const [fileState, setFileState] = useState<FileState>({ kind: "empty" });
 	const [refreshing, setRefreshing] = useState(false);
+	const [searchQuery, setSearchQuery] = useState("");
+	const [searchMode, setSearchMode] = useState<WorkspaceSearchMode>("content");
+	const [searchResults, setSearchResults] = useState<WorkspaceSearchView | null>(null);
+	const [searching, setSearching] = useState(false);
+	const [searchError, setSearchError] = useState<string | undefined>();
+	const [highlightLine, setHighlightLine] = useState<number | null>(null);
+	const highlightedLineRef = useRef<HTMLSpanElement | null>(null);
 
 	const loadTree = useCallback(
 		async (path: string) => {
@@ -134,6 +143,36 @@ export function WorkspacePanel({
 		void loadTree("");
 	}, [threadId, loadTree]);
 
+	useEffect(() => {
+		const query = searchQuery.trim();
+		if (query === "") {
+			setSearchResults(null);
+			setSearchError(undefined);
+			setSearching(false);
+			return;
+		}
+		setSearching(true);
+		const timer = window.setTimeout(() => {
+			void api
+				.search(threadId, query, searchMode)
+				.then((result) => {
+					setSearchResults(result);
+					setSearchError(undefined);
+				})
+				.catch((error: unknown) => {
+					setSearchResults(null);
+					setSearchError(errorMessage(error).message);
+				})
+				.finally(() => setSearching(false));
+		}, 300);
+		return () => window.clearTimeout(timer);
+	}, [api, searchMode, searchQuery, threadId]);
+
+	useEffect(() => {
+		if (highlightLine === null) return;
+		highlightedLineRef.current?.scrollIntoView({ block: "center" });
+	}, [fileState, highlightLine]);
+
 	const toggleDirectory = (path: string) => {
 		setExpanded((current) => {
 			const next = new Set(current);
@@ -144,8 +183,9 @@ export function WorkspacePanel({
 		if (trees[path] === undefined) void loadTree(path);
 	};
 
-	const openFile = (path: string) => {
+	const openFile = (path: string, line?: number) => {
 		setSelectedPath(path);
+		setHighlightLine(line ?? null);
 		void loadFile(path);
 	};
 
@@ -247,7 +287,11 @@ export function WorkspacePanel({
 						<pre className="st-workspace-code">
 							<code>
 								{shown.map((line, index) => (
-									<span className="st-workspace-line" key={index}>
+									<span
+										className={`st-workspace-line${highlightLine === index + 1 ? " is-highlighted" : ""}`}
+										key={index}
+										ref={highlightLine === index + 1 ? highlightedLineRef : undefined}
+									>
 										<span className="st-workspace-line-no" aria-hidden="true">
 											{index + 1}
 										</span>
@@ -325,6 +369,68 @@ export function WorkspacePanel({
 			</div>
 			{mode === "files" ? (
 			<div className="st-workspace-body">
+				<div className="st-workspace-search" role="search">
+					<input
+						type="search"
+						value={searchQuery}
+						placeholder="搜索文件内容或文件名"
+						aria-label="搜索 Workspace"
+						onChange={(event) => setSearchQuery(event.target.value)}
+					/>
+					<div className="st-workspace-search-modes">
+						<button
+							type="button"
+							className={searchMode === "content" ? "is-active" : ""}
+							aria-pressed={searchMode === "content"}
+							onClick={() => setSearchMode("content")}
+						>
+							内容
+						</button>
+						<button
+							type="button"
+							className={searchMode === "filename" ? "is-active" : ""}
+							aria-pressed={searchMode === "filename"}
+							onClick={() => setSearchMode("filename")}
+						>
+							文件名
+						</button>
+					</div>
+				</div>
+				{searchQuery.trim() !== "" ? (
+					<div className="st-workspace-tree" role="list" aria-label="搜索结果">
+						{searching ? <p className="st-workspace-note">搜索中…</p> : null}
+						{searchError ? (
+							<p className="st-workspace-error" role="alert">
+								{searchError}
+							</p>
+						) : null}
+						{searchResults && !searching && searchResults.results.length === 0 ? (
+							<p className="st-workspace-note">没有匹配结果</p>
+						) : null}
+						{searchResults?.results.map((match) => (
+							<button
+								key={`${match.path}:${match.line ?? 0}`}
+								type="button"
+								className="st-workspace-search-result"
+								aria-label={
+									match.line !== undefined
+										? `${match.path}:${match.line}${match.preview !== undefined ? ` ${match.preview}` : ""}`
+										: match.path
+								}
+								onClick={() => openFile(match.path, match.line)}
+							>
+								<span className="st-workspace-search-path">
+									{match.path}
+									{match.line !== undefined ? `:${match.line}` : ""}
+								</span>
+								{match.preview !== undefined && match.preview !== "" ? (
+									<span className="st-workspace-search-preview">{match.preview}</span>
+								) : null}
+							</button>
+						))}
+						{searchResults?.truncated ? <p className="st-workspace-note">结果过多，仅展示前 100 条</p> : null}
+					</div>
+				) : (
 				<div className="st-workspace-tree" role="tree" aria-label="文件树">
 					{treeLoading.has("") && rootTree === undefined ? (
 						<p className="st-workspace-note">加载中…</p>
@@ -343,6 +449,7 @@ export function WorkspacePanel({
 						<p className="st-workspace-note">目录为空</p>
 					)}
 				</div>
+				)}
 				<section className="st-workspace-viewer" aria-label="文件预览">
 					<header className="st-workspace-viewer-head">
 						<span className="st-workspace-viewer-path">{selectedPath ?? "预览"}</span>

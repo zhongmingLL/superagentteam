@@ -61,6 +61,16 @@ function fakeApi(): WorkspaceApi {
 		}),
 		rawUrl: (threadId: string, path: string) =>
 			`/api/workspace/file/raw?threadId=${encodeURIComponent(threadId)}&path=${encodeURIComponent(path)}`,
+		search: vi.fn(async (_threadId: string, query: string, mode) => ({
+			mode,
+			query,
+			scannedFiles: 3,
+			truncated: false,
+			results:
+				query === "hello"
+					? [{ path: "README.md", line: 1, preview: "# Hello" }]
+					: [{ path: "src/app.ts", line: 2, preview: "export const y = 2;" }],
+		})),
 	};
 }
 
@@ -177,5 +187,33 @@ describe("F057 WorkspacePanel", () => {
 		fireEvent.click(screen.getByRole("tab", { name: "轨迹" }));
 		expect(await screen.findByText("轨迹输入")).toBeInTheDocument();
 		expect(trajectory.get).toHaveBeenCalledWith("thread:1");
+	});
+
+	it("searches content and opens the matched file at the highlighted line", async () => {
+		const api = fakeApi();
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		await screen.findByRole("button", { name: /README\.md/ });
+
+		fireEvent.change(screen.getByRole("searchbox", { name: "搜索 Workspace" }), {
+			target: { value: "hello" },
+		});
+		expect(await screen.findByRole("button", { name: /README\.md:1/ })).toBeInTheDocument();
+		expect(api.search).toHaveBeenCalledWith("thread:1", "hello", "content");
+
+		fireEvent.click(screen.getByRole("button", { name: /README\.md:1/ }));
+		expect(await screen.findByText("Hello", { exact: false })).toBeInTheDocument();
+	});
+
+	it("switches to filename search mode", async () => {
+		const api = fakeApi();
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		await screen.findByRole("button", { name: /README\.md/ });
+
+		fireEvent.click(screen.getByRole("button", { name: "文件名" }));
+		fireEvent.change(screen.getByRole("searchbox", { name: "搜索 Workspace" }), {
+			target: { value: "app" },
+		});
+		expect(await screen.findByRole("button", { name: /src\/app\.ts/ })).toBeInTheDocument();
+		expect(api.search).toHaveBeenCalledWith("thread:1", "app", "filename");
 	});
 });

@@ -6,7 +6,7 @@ import { MessageList } from "@/components/chat/MessageList";
 import type { RichBlockResponseInput } from "@/components/chat/RichBlocks";
 import { LivePill } from "@/components/a2a/LivePill";
 import { QueueStrip } from "@/components/a2a/QueueStrip";
-import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
+import { RightRail } from "@/components/layout/RightRail";
 import { useA2AStore } from "@/domains/a2a/store";
 import { useAgentStore } from "@/domains/agent/store";
 import { useChatStore } from "@/domains/chat/store";
@@ -135,6 +135,7 @@ export function ThreadPage() {
 		return () => {
 			reset();
 			resetA2A();
+			useWorkspaceStore.getState().close();
 		};
 	}, [threadId, loadDetail, loadLatest, loadA2A, reset, resetA2A]);
 
@@ -339,9 +340,10 @@ export function ThreadPage() {
 			</div>
 			</div>
 			{workspaceOpen ? (
-				<WorkspacePanel
+				<RightRail
 					threadId={threadId}
 					rootLabel={thread.projectPath.split(/[\\/]/).filter(Boolean).pop() ?? thread.projectPath}
+					agents={agents}
 					agentLabel={agentLabel}
 					onClose={closeWorkspace}
 				/>

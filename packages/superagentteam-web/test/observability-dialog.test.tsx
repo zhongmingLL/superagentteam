@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { ObservabilityDialog } from "@/components/observability/ObservabilityDialog";
+import { ObservabilityPanel } from "@/components/observability/ObservabilityPanel";
 import type { TelemetryApi, TelemetrySpan } from "@/domains/telemetry/api";
 
 function span(overrides: Partial<TelemetrySpan> = {}): TelemetrySpan {
@@ -74,10 +74,10 @@ function api(): Pick<TelemetryApi, "traces" | "metrics" | "logs" | "health"> {
 	};
 }
 
-describe("observability dialog", () => {
+describe("observability panel", () => {
 	it("shows health, traces and span detail", async () => {
 		const fake = api();
-		render(<ObservabilityDialog threadId="thread:1" api={fake} onClose={() => {}} />);
+		render(<ObservabilityPanel threadId="thread:1" api={fake} onClose={() => {}} />);
 		expect(await screen.findByText("Trace ring")).toBeInTheDocument();
 		expect((await screen.findAllByText("superagentteam.turn")).length).toBeGreaterThan(0);
 		expect(fake.traces).toHaveBeenCalledWith({ threadId: "thread:1", limit: 100 });
@@ -88,7 +88,7 @@ describe("observability dialog", () => {
 
 	it("loads metrics and logs tabs", async () => {
 		const fake = api();
-		render(<ObservabilityDialog threadId="thread:1" api={fake} onClose={() => {}} />);
+		render(<ObservabilityPanel threadId="thread:1" api={fake} onClose={() => {}} />);
 		await screen.findByText("Attributes");
 		fireEvent.click(screen.getByRole("tab", { name: "Metrics" }));
 		expect(await screen.findByText("superagentteam_turns_completed_total")).toBeInTheDocument();
@@ -106,7 +106,7 @@ describe("observability dialog", () => {
 			spans: [],
 			truncated: false,
 		}));
-		render(<ObservabilityDialog threadId="thread:1" api={fake} onClose={() => {}} />);
+		render(<ObservabilityPanel threadId="thread:1" api={fake} onClose={() => {}} />);
 		expect(await screen.findByText(/telemetry 已关闭/)).toBeInTheDocument();
 	});
 });

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AgentView } from "@/domains/agent/api";
-import { SessionChainDialog } from "@/components/session/SessionChainDialog";
+import { SessionChainPanel } from "@/components/session/SessionChainPanel";
 import { ApiError } from "@/lib/api/client";
 
 const agents: AgentView[] = [{ id: "a1", displayName: "Agent A1", enabled: true, status: "idle" }];
@@ -78,7 +78,7 @@ function artifact(overrides: Partial<SessionArtifactView> = {}): SessionArtifact
 	};
 }
 
-describe("session chain dialog", () => {
+describe("session chain panel", () => {
 	it("seals an active session and shows the resulting digest", async () => {
 		const active = session();
 		const sealed = session({ status: "sealed", sealReason: "manual", sealedAt: 2_000, hasArtifact: true });
@@ -91,7 +91,7 @@ describe("session chain dialog", () => {
 			transcript: vi.fn(),
 			seal: vi.fn(async () => ({ session: sealed as AgentSession, artifact: artifact() })),
 		};
-		render(<SessionChainDialog threadId="t1" agents={agents} api={api} onClose={() => {}} />);
+		render(<SessionChainPanel threadId="t1" agents={agents} api={api} onClose={() => {}} />);
 		expect(await screen.findByText("Agent A1")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "封存" }));
 		expect(screen.getByText("确认封存？")).toBeInTheDocument();
@@ -115,7 +115,7 @@ describe("session chain dialog", () => {
 			})),
 			seal: vi.fn(),
 		};
-		render(<SessionChainDialog threadId="t1" agents={agents} api={api} onClose={() => {}} />);
+		render(<SessionChainPanel threadId="t1" agents={agents} api={api} onClose={() => {}} />);
 		await screen.findByText("Agent A1");
 		fireEvent.click(screen.getByRole("button", { name: "摘要" }));
 		await waitFor(() => expect(api.detail).toHaveBeenCalledWith("sess:1"));
@@ -136,7 +136,7 @@ describe("session chain dialog", () => {
 			transcript: vi.fn(),
 			seal: vi.fn(),
 		};
-		render(<SessionChainDialog threadId="t1" agents={agents} api={api} onClose={() => {}} />);
+		render(<SessionChainPanel threadId="t1" agents={agents} api={api} onClose={() => {}} />);
 		await screen.findByText("Agent A1");
 		expect(screen.getByText("无制品")).toBeInTheDocument();
 	});
@@ -150,7 +150,7 @@ describe("session chain dialog", () => {
 				throw new ApiError(409, "session_active_invocation", "busy", {});
 			}),
 		};
-		render(<SessionChainDialog threadId="t1" agents={agents} api={api} onClose={() => {}} />);
+		render(<SessionChainPanel threadId="t1" agents={agents} api={api} onClose={() => {}} />);
 		await screen.findByText("Agent A1");
 		fireEvent.click(screen.getByRole("button", { name: "封存" }));
 		fireEvent.click(screen.getByRole("button", { name: "确认" }));

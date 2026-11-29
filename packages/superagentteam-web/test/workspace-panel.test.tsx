@@ -229,6 +229,9 @@ describe("F057 WorkspacePanel", () => {
 			render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
 			expect(await screen.findByText("export const y = 2;", { exact: false })).toBeInTheDocument();
 			expect(useWorkspaceStore.getState().pendingOpen).toBeNull();
+			useWorkspaceStore.getState().requestOpen("README.md");
+			useWorkspaceStore.getState().close();
+			expect(useWorkspaceStore.getState().pendingOpen).toBeNull();
 		} finally {
 			useWorkspaceStore.setState({ pendingOpen: null });
 		}

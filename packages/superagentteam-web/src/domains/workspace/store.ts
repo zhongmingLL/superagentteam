@@ -36,6 +36,6 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 		set({ pendingOpen: null });
 	},
 	close() {
-		set({ open: false });
+		set({ open: false, pendingOpen: null });
 	},
 }));

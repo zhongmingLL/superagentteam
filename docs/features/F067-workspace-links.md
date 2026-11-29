@@ -66,6 +66,9 @@ source_decision: "operator 2026-11-30：P1 第二项 workspace 联动（对比 C
 - inline code 误识别：保守正则（必须带扩展名、无空格、非 URL）；普通正文不识别。
 - 跨仓库绝对路径：仅 projectPath 前缀可归一化，其余忽略（诚实不打开）。
 - 引用格式为纯文本（非结构化 attachment）；v2 可升级为 context attachment。
+- inline code 误识别：IP（`192.168.1.1`）与版本串（`v1.2`）会命中文件引用正则
+  变成死链（点击 404）；v2 改为「扩展名白名单 + 必须含子目录段」策略。
+- CJK 前缀引用（`你好README.md`）不识别（与 mention 正则同类假阴性，无害）。
 
 ## 证据
 

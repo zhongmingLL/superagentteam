@@ -26,6 +26,7 @@ export interface MessageListProps {
 	hasMore: boolean;
 	loadingOlder: boolean;
 	followingLatest: boolean;
+	offlineSnapshot?: boolean;
 	pendingUserMessages: PendingUserMessageView[];
 	liveInvocations?: LiveInvocationView[];
 	liveExecutions?: LiveExecutionMap;
@@ -460,6 +461,7 @@ export function MessageList({
 	hasMore,
 	loadingOlder,
 	followingLatest,
+	offlineSnapshot = false,
 	pendingUserMessages,
 	liveInvocations = EMPTY_LIVE_INVOCATIONS,
 	liveExecutions = EMPTY_LIVE_EXECUTIONS,
@@ -549,6 +551,12 @@ export function MessageList({
 		if (element) element.scrollTop = element.scrollHeight;
 	};
 	return (
+		<div className="st-message-shell">
+		{offlineSnapshot ? (
+			<p className="st-offline-note" role="status">
+				本地快照
+			</p>
+		) : null}
 		<div
 			className="st-message-scroll"
 			ref={scrollRef}
@@ -652,13 +660,13 @@ export function MessageList({
 						</article>
 					);
 				})}
-			{showLatest ? (
-				<div className="st-latest-anchor">
-					<button type="button" className="st-button st-button-secondary" onClick={scrollToLatest}>
-						回到最新
-					</button>
-				</div>
-			) : null}
+			<div className="st-latest-anchor" aria-hidden="true" />
+		</div>
+		{showLatest ? (
+			<button type="button" className="st-latest-fab" aria-label="到最新" onClick={scrollToLatest}>
+				↓ 到最新
+			</button>
+		) : null}
 		</div>
 	);
 }

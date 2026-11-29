@@ -1,0 +1,80 @@
+---
+title: "F062 报告：Thread cache & reading position"
+doc_kind: report
+status: active
+created: 2026-11-29
+updated: 2026-11-29
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+feature: "docs/features/F062-thread-cache-reading-position.md"
+commit: "5a1fd5c8e"
+---
+
+# F062：Thread cache & reading position
+
+## 实现
+
+- **内存缓存**：`createChatStore` 内 `Map<threadId, {messages, hasMore,
+  followingLatest, updatedAt}>`，上限 10；切走/`reset()` 前快照当前 thread；
+  切回缓存命中时同步恢复 `status=ready`，不经过空列表。
+- **revalidate 策略**：缓存命中且 `followingLatest=true` 时后台 `fetchLatest`；
+  滚在历史里（`followingLatest=false`）不强制拉回最新；API 失败保留本地数据并
+  标记 `offlineSnapshot`。
+- **IndexedDB**：`domains/chat/offline-store.ts`，DB `superagentteam-offline` v1，
+  `thread-messages` keyPath `threadId`；最多 50 条/thread、10 个 thread；
+  过滤 `lifecycle.status=processing` 的占位；F5 先渲染快照，API 成功后覆盖并
+  清除离线标记。
+- **固定“到最新”**：`MessageList` 外层 `.st-message-shell` + 绝对定位
+  `.st-latest-fab`（`aria-label="到最新"`），滚离底部或 `followingLatest=false`
+  时出现；点击复用 `scrollToLatest()` 的 resume 逻辑。
+- **离线标记**：`.st-offline-note` 固定在消息滚动区上方，滚在历史里也可见。
+
+## 单元验证
+
+- `web full` **37 files / 174 tests** + typecheck + vite build 通过。
+- `chat-store-cache.test.ts`：缓存命中同步恢复、scrolled-up 不强制刷新、
+  IDB 快照先渲染、API 失败保留快照、切走前写 offline store、F5 snapshot 不拉回最新。
+- `message-list.test.tsx`：滚离底部出现固定按钮、`followingLatest=false` 出现、
+  点击调用 `onResumeLatest`、底部隐藏、离线快照提示。
+
+## 真实浏览器验证
+
+隔离栈：worktree `/home/ming/agent/codeteam-f037`，test ports `3007/3016`，
+data `/tmp/f062-e2e.5mQ1yT`（F037 数据副本），web source 为 commit `5a1fd5c8e`。
+
+### 1. 二次进入缓存
+
+- thread `F037 Hub E2E Renamed`，37 条消息；Playwright route 把
+  `/api/messages` 延迟 1500ms。
+- 从 Threads 切回 thread：**83ms** 恢复 37 条消息；`scrollTop=800` 保持；
+  无离线标记（内存缓存，后台 revalidate）。
+
+### 2. F5 冷启动 IDB
+
+- 同 thread，API 延迟 1500ms 后 reload。
+- **245ms** 渲染 37 条快照；显示 `本地快照`；滚动位置恢复到 4588（底部）。
+- API 成功后离线标记消失，消息保持 37 条。
+- 截图：`docs/design/F062/f062-cold-snapshot-1440.png`。
+
+### 3. 固定“到最新”
+
+- 1440×900：滚到 `scrollTop=600`，按钮出现，`right=1398 < 1440`；
+  点击后 `scrollTop=max`，按钮消失。
+- 390×844：按钮出现，`right=364 < 390`，`scrollWidth=390` 无横向滚动。
+- 截图：`docs/design/F062/f062-thread-1440-scrolled.png`、
+  `docs/design/F062/f062-thread-390-scrolled.png`。
+
+## 边界与已知限制
+
+- 滚动位置仍用现有 per-thread `sessionStorage` 像素值，不是消息锚点；内容高度
+  变化可能有少量漂移（F062 v2 候选）。
+- IDB 只保留最近 50 条/10 个 thread；更早历史仍由 `loadOlder()` 按需拉取。
+- 不做 Markdown AST/解析结果缓存；F060/#297 的 memo 已覆盖 mounted re-render。
+- 尚未接登出清理（`chatOfflineStore.clear()` 已预留）。
+
+## E2E 归属
+
+- B: n/a — 纯 web/IndexedDB，无 daemon/DDL。
+- U: required — 以上真实 Hub 浏览器证据。
+- P: n/a — 不涉及模型/provider 成功路径。
+
+[宪宪/deepseek-flash🐾]

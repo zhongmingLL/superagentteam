@@ -1100,6 +1100,66 @@ svg {
 	scrollbar-gutter: stable;
 }
 
+.st-message-shell {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	min-width: 0;
+}
+
+.st-message-shell > .st-message-scroll {
+	flex: 1;
+}
+
+.st-offline-note {
+	flex: none;
+	margin: 0;
+	margin-bottom: 6px;
+	padding: 5px 10px;
+	border: 1px solid var(--st-hairline-strong);
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-2);
+	color: var(--st-muted);
+	font-size: 11px;
+	text-align: center;
+}
+
+.st-latest-fab {
+	position: absolute;
+	right: 18px;
+	bottom: 14px;
+	z-index: 5;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 6px 12px;
+	border: 1px solid var(--st-hairline-strong);
+	border-radius: 999px;
+	background: var(--st-surface-1);
+	color: var(--st-ink);
+	box-shadow: 0 4px 14px rgb(15 23 42 / 12%);
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.st-latest-fab:hover {
+	background: var(--st-surface-2);
+}
+
+.st-latest-fab:focus-visible {
+	outline: 2px solid var(--st-accent, #2563eb);
+	outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+	.st-latest-fab {
+		right: 12px;
+		bottom: 10px;
+	}
+}
+
 .st-inline-error {
 	display: flex;
 	align-items: center;

@@ -7,6 +7,7 @@ import {
 	type RespondToRichBlockReceipt,
 	type SendMessageReceipt,
 } from "./api.ts";
+import { type ChatOfflineStore, chatOfflineStore, type OfflineMessagesSnapshot } from "./offline-store.ts";
 
 export type ChatStatus = "idle" | "loading" | "ready" | "error";
 
@@ -23,6 +24,7 @@ export interface ChatState {
 	hasMore: boolean;
 	loadingOlder: boolean;
 	followingLatest: boolean;
+	offlineSnapshot: boolean;
 	pendingUserMessages: PendingUserMessage[];
 	sending: boolean;
 	loadLatest(threadId: string): Promise<boolean>;
@@ -41,9 +43,19 @@ export interface ChatState {
 
 export interface ChatStoreDeps {
 	api: Pick<MessageApi, "list" | "send" | "respondToRichBlock">;
+	offline?: ChatOfflineStore;
 }
 
 const MESSAGE_WINDOW_LIMIT = 50;
+const THREAD_CACHE_LIMIT = 10;
+const THREAD_CACHE_MESSAGE_LIMIT = 200;
+
+interface CachedThreadState {
+	messages: MessageView[];
+	hasMore: boolean;
+	followingLatest: boolean;
+	updatedAt: number;
+}
 
 function errorMessage(error: unknown, fallback: string): string {
 	return error instanceof Error ? error.message : fallback;
@@ -52,6 +64,50 @@ function errorMessage(error: unknown, fallback: string): string {
 export function createChatStore(deps: ChatStoreDeps) {
 	return create<ChatState>((set, get) => {
 		let requestSeq = 0;
+		const offline = deps.offline ?? chatOfflineStore;
+		const threadCache = new Map<string, CachedThreadState>();
+
+		const trimCache = (): void => {
+			if (threadCache.size <= THREAD_CACHE_LIMIT) return;
+			const stale = [...threadCache.entries()]
+				.sort((left, right) => left[1].updatedAt - right[1].updatedAt)
+				.slice(0, threadCache.size - THREAD_CACHE_LIMIT);
+			for (const [threadId] of stale) threadCache.delete(threadId);
+		};
+
+		const saveSnapshot = (
+			threadId: string,
+			messages: MessageView[],
+			hasMore: boolean,
+			followingLatest: boolean,
+		): void => {
+			threadCache.set(threadId, {
+				messages: messages.slice(-THREAD_CACHE_MESSAGE_LIMIT),
+				hasMore,
+				followingLatest,
+				updatedAt: Date.now(),
+			});
+			trimCache();
+			void offline.saveMessages(threadId, messages, hasMore, followingLatest).catch(() => {});
+		};
+
+		const saveCurrentThread = (): void => {
+			const state = get();
+			if (!state.threadId) return;
+			if (state.messages.length === 0 && state.status !== "ready") return;
+			saveSnapshot(state.threadId, state.messages, state.hasMore, state.followingLatest);
+		};
+
+		const mergeFetchedMessages = (previous: MessageView[], next: MessageView[]): MessageView[] => {
+			const previousById = new Map(previous.map((message) => [message.id, message]));
+			return next.map((fresh) => {
+				const cached = previousById.get(fresh.id);
+				if (cached && cached.updatedAt === fresh.updatedAt && cached.content === fresh.content) {
+					return cached;
+				}
+				return fresh;
+			});
+		};
 
 		const fetchLatest = async (threadId: string): Promise<boolean> => {
 			const seq = ++requestSeq;
@@ -60,19 +116,25 @@ export function createChatStore(deps: ChatStoreDeps) {
 				if (seq !== requestSeq || get().threadId !== threadId) return false;
 				const present = new Set(body.messages.map((message) => message.id));
 				set((state) => ({
-					messages: body.messages,
+					messages: mergeFetchedMessages(state.messages, body.messages),
 					hasMore: body.hasMore,
 					status: "ready",
 					error: undefined,
+					offlineSnapshot: false,
 					loadingOlder: false,
 					pendingUserMessages: state.pendingUserMessages.filter((pending) => !present.has(pending.messageId)),
 				}));
+				const next = get();
+				if (next.threadId === threadId) {
+					saveSnapshot(threadId, next.messages, next.hasMore, next.followingLatest);
+				}
 				return true;
 			} catch (error) {
 				if (seq !== requestSeq || get().threadId !== threadId) return false;
 				set((state) => ({
 					status: state.messages.length === 0 ? "error" : "ready",
 					error: errorMessage(error, "无法加载消息"),
+					offlineSnapshot: state.messages.length > 0,
 				}));
 				return false;
 			}
@@ -86,11 +148,31 @@ export function createChatStore(deps: ChatStoreDeps) {
 			hasMore: false,
 			loadingOlder: false,
 			followingLatest: true,
+			offlineSnapshot: false,
 			pendingUserMessages: [],
 			sending: false,
 
 			async loadLatest(threadId) {
 				if (get().threadId !== threadId) {
+					saveCurrentThread();
+					const cached = threadCache.get(threadId);
+					if (cached && cached.messages.length > 0) {
+						threadCache.set(threadId, { ...cached, updatedAt: Date.now() });
+						set({
+							threadId,
+							messages: cached.messages,
+							status: "ready",
+							error: undefined,
+							hasMore: cached.hasMore,
+							loadingOlder: false,
+							followingLatest: cached.followingLatest,
+							offlineSnapshot: false,
+							pendingUserMessages: [],
+							sending: false,
+						});
+						if (cached.followingLatest) void fetchLatest(threadId);
+						return true;
+					}
 					set({
 						threadId,
 						messages: [],
@@ -99,8 +181,27 @@ export function createChatStore(deps: ChatStoreDeps) {
 						hasMore: false,
 						loadingOlder: false,
 						followingLatest: true,
+						offlineSnapshot: false,
 						pendingUserMessages: [],
+						sending: false,
 					});
+					let snapshot: OfflineMessagesSnapshot | null = null;
+					try {
+						snapshot = await offline.loadMessages(threadId);
+					} catch {
+						snapshot = null;
+					}
+					if (get().threadId !== threadId) return false;
+					if (snapshot && snapshot.messages.length > 0) {
+						set({
+							messages: snapshot.messages,
+							hasMore: snapshot.hasMore,
+							status: "ready",
+							offlineSnapshot: true,
+							followingLatest: snapshot.followingLatest,
+						});
+						if (!snapshot.followingLatest) return true;
+					}
 				} else if (get().messages.length === 0) {
 					set({ status: "loading", error: undefined });
 				}
@@ -135,6 +236,10 @@ export function createChatStore(deps: ChatStoreDeps) {
 						followingLatest: false,
 						error: undefined,
 					}));
+					const next = get();
+					if (next.threadId === threadId) {
+						saveSnapshot(threadId, next.messages, next.hasMore, next.followingLatest);
+					}
 					return true;
 				} catch (error) {
 					if (seq !== requestSeq || get().threadId !== threadId) return false;
@@ -210,6 +315,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 			},
 
 			reset() {
+				saveCurrentThread();
 				requestSeq += 1;
 				set({
 					threadId: null,
@@ -219,6 +325,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 					hasMore: false,
 					loadingOlder: false,
 					followingLatest: true,
+					offlineSnapshot: false,
 					pendingUserMessages: [],
 					sending: false,
 				});

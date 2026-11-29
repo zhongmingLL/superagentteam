@@ -78,6 +78,15 @@ async function start(args: ParsedArgs, context: CliCommandContext, restart: bool
 			`missing required environment: ${resolved.missingEnvNames.join(", ")}; add them to ${envFile ?? defaultRuntimeEnvFile()} (mode 0600)`,
 		);
 	}
+	if (
+		resolved.env.SUPERAGENTTEAM_WEB_MODE === "preview" &&
+		!existsSync(join(worktree, "packages", "superagentteam-web", "dist", "index.html"))
+	) {
+		throw new ControlError(
+			"runtime_web_build_missing",
+			`preview web mode requires ${join(worktree, "packages", "superagentteam-web", "dist", "index.html")}; run npm run build --workspace @superagentteam/web first`,
+		);
+	}
 	const webPort = portOption(args, "web-port", DEFAULT_WEB_PORT);
 	const result = await runtime.start({
 		worktree,

@@ -7,6 +7,10 @@ const allowedHosts = (process.env.SUPERAGENTTEAM_ALLOWED_HOSTS ?? "")
 	.split(",")
 	.map((host) => host.trim())
 	.filter((host) => host.length > 0);
+const proxy = {
+	"/api": { target: daemonOrigin, changeOrigin: false },
+	"/auth/console": { target: daemonOrigin, changeOrigin: false },
+};
 
 export default defineConfig({
 	plugins: [react()],
@@ -17,9 +21,12 @@ export default defineConfig({
 		port: 3000,
 		strictPort: true,
 		allowedHosts,
-		proxy: {
-			"/api": { target: daemonOrigin, changeOrigin: false },
-			"/auth/console": { target: daemonOrigin, changeOrigin: false },
-		},
+		proxy,
+	},
+	preview: {
+		port: 3000,
+		strictPort: true,
+		allowedHosts,
+		proxy,
 	},
 });

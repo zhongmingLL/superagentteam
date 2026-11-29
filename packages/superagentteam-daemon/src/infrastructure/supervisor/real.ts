@@ -8,6 +8,10 @@ import type { RuntimeDaemonSpawnInput, RuntimeHealthProbe, RuntimeSpawner, Runti
 
 const DEFAULT_HEALTH_TIMEOUT_MS = 2_000;
 
+export function resolveWebMode(env: Readonly<Record<string, string | undefined>>): "dev" | "preview" {
+	return env.SUPERAGENTTEAM_WEB_MODE === "preview" ? "preview" : "dev";
+}
+
 function stringEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
 	const result: Record<string, string> = {};
 	for (const [key, value] of Object.entries(env)) {
@@ -46,18 +50,23 @@ export class RealRuntimeSpawner implements RuntimeSpawner {
 
 	spawnWeb(input: RuntimeWebSpawnInput): { pid: number } {
 		const log = this.openLog("runtime-web.log");
+		const mode = resolveWebMode(input.env);
+		const webRoot = join(input.worktree, "packages", "superagentteam-web");
+		if (mode === "preview" && !existsSync(join(webRoot, "dist", "index.html"))) {
+			throw new ControlError(
+				"runtime_web_build_missing",
+				`preview web mode requires ${join(webRoot, "dist", "index.html")}; run npm run build --workspace @superagentteam/web first`,
+			);
+		}
+		const viteArgs =
+			mode === "preview"
+				? ["preview", "--host", "0.0.0.0", "--port", String(input.webPort), "--strictPort"]
+				: ["--host", "0.0.0.0", "--port", String(input.webPort), "--strictPort"];
 		const child = spawn(
 			process.execPath,
-			[
-				join(input.worktree, "node_modules", ".bin", "vite"),
-				"--host",
-				"0.0.0.0",
-				"--port",
-				String(input.webPort),
-				"--strictPort",
-			],
+			[join(input.worktree, "node_modules", ".bin", "vite"), ...viteArgs],
 			{
-				cwd: join(input.worktree, "packages", "superagentteam-web"),
+				cwd: webRoot,
 				detached: true,
 				stdio: ["ignore", log.fd, log.fd],
 				env: {

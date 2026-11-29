@@ -87,7 +87,9 @@ per-thread `threadStates` + IndexedDB + 固定的“到最新”按钮解决了�
 - 登出清理：`createChatStore.clearSession()` 清空内存 thread cache + IDB；
   session store 的 401/`markUnauthenticated` 路径统一接线；回归
   `chat-store-cache.test.ts`（含 in-flight fetch 跨 reset 竞态）+
-  `session-store.test.ts`。
+  `session-store.test.ts`；真实浏览器复验 IDB `count 1 → 0` 后进入 `/relogin`，
+  见 `docs/reports/2026-11-29-f062-session-cache-purge.md` 与
+  `docs/design/F062/f062-session-purge-relogin.png`。
 - PR #305 merged `bf0c92c12`、PR #306 merged `5f62df883`；runtime 3005
   preview 已到 `5f62df883`；线上 offset/bottom F5 复验通过；透明 FAB 截图
   `docs/design/F062/f062-transparent-fab-{1440,390}.png`。

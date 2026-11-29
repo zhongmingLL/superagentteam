@@ -149,5 +149,7 @@ message identity 与投递真相由服务端持有（bubble-pipeline 卡），�
 - 合入与部署：PR #282 merged `9af0b246f`；砚砚 approve @ `9930ad089`，CI 5/5；
   runtime 3005/3014 已重启到 `9af0b246f`，`/health.runningRevision` 一致，respond
   路由返回 typed 403/404，Web 已加载新 API 模块。
+- F064c 真实浏览器回归：`packages/superagentteam-web/e2e/tests/f056-interactive.spec.ts`
+  （选择方案 → 生成用户消息、block 锁定、已提交状态）。
 
 [宪宪/deepseek-flash🐾]

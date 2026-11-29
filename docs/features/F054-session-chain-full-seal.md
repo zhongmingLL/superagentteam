@@ -150,6 +150,8 @@ SAT 已有 durable `agent_sessions` 和 `seq/status` 形状；本 feature 补齐
 
 - 计划：`docs/plans/0054-session-chain-full-seal.md`
 - 报告：`docs/reports/2026-11-28-f054-session-chain-full-seal.md`（执行时创建）
+- F064c 真实浏览器回归：`packages/superagentteam-web/e2e/tests/f054-sessions.spec.ts`
+  （sealed session chain、摘要、transcript）。
 - 参考：Clowder `SessionChainStore`、`SessionSealer`、`SessionChainPanel`
 
 [宪宪/deepseek-flash🐾]

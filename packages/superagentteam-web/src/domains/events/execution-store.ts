@@ -19,11 +19,22 @@ export interface LiveExecutionState {
 
 export type LiveExecutionMap = Record<string, LiveExecutionState>;
 
+export interface LiveDraftSeed {
+	turnExecutionId: string;
+	agentId: string;
+	content: string;
+	thinking?: string;
+	toolEvents: StoredToolEvent[];
+	createdAt: number;
+	updatedAt: number;
+}
+
 export interface ExecutionStoreState {
 	threadId: string | null;
 	turns: LiveExecutionMap;
 	begin(threadId: string): void;
 	apply(threadId: string, event: AgentStreamEvent): void;
+	hydrate(threadId: string, drafts: readonly LiveDraftSeed[]): void;
 	reset(): void;
 }
 
@@ -147,6 +158,44 @@ export function createExecutionStore() {
 			set((previous) => ({
 				turns: prune({ ...previous.turns, [event.turnExecutionId]: next }),
 			}));
+		},
+
+		hydrate(threadId, drafts) {
+			if (get().threadId !== threadId || drafts.length === 0) return;
+			set((previous) => {
+				let turns = previous.turns;
+				let changed = false;
+				for (const draft of drafts) {
+					if (draft.content === "" && !draft.thinking && draft.toolEvents.length === 0) continue;
+					const current = turns[draft.turnExecutionId];
+					if (current && current.updatedAt >= draft.updatedAt) continue;
+					const base: LiveExecutionState = current ?? {
+						threadId,
+						turnExecutionId: draft.turnExecutionId,
+						agentId: draft.agentId,
+						thinking: "",
+						text: "",
+						toolEvents: [],
+						status: "running",
+						lastSeq: 0,
+						startedAt: draft.createdAt,
+						updatedAt: draft.updatedAt,
+					};
+					turns = {
+						...turns,
+						[draft.turnExecutionId]: {
+							...base,
+							agentId: draft.agentId,
+							thinking: draft.thinking ?? "",
+							text: draft.content,
+							toolEvents: draft.toolEvents,
+							updatedAt: draft.updatedAt,
+						},
+					};
+					changed = true;
+				}
+				return changed ? { turns: prune(turns) } : previous;
+			});
 		},
 
 		reset() {

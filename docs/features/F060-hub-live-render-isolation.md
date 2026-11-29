@@ -78,6 +78,9 @@ operator 在 `a2a-测试` 触发 interactive block 后，agent D 开始流式输
 - 报告：`docs/reports/2026-11-29-hub-live-stream-render.md`。
 - F064d 真实浏览器回归：`packages/superagentteam-web/e2e/tests/f060-live-stream.spec.ts`
   （40 个 SSE token 流式期间历史行 DOM 稳定、composer 可输入；mock SSE transport）。
+- Post-close fix：`/api/threads/:id/live` 返回 `response_drafts`，web
+  `useExecutionStore.hydrate()` 恢复刷新后的 live text/thinking/tool events；
+  E2E 新增 draft hydration 用例。详见 `docs/reports/2026-11-30-steer-live-draft.md`。
 - runtime web 源码已更新到 `9b8edaee4`（Vite dev 服务直接读取源码，
   `MessageList.tsx` 已含 `EMPTY_LIVE_INVOCATIONS`，`/` 200）；本次无 daemon
   代码变更，daemon 仍为 `306b9fb99`，未重启以避免中断线上运行中的 agent。

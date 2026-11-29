@@ -1,7 +1,14 @@
 import { create } from "zustand";
 import { ApiError } from "@/lib/api/client";
 
-import { type A2AApi, a2aApi, type LiveInvocationView, type QueueEntryView, type SteerMode } from "./api.ts";
+import {
+	type A2AApi,
+	a2aApi,
+	type LiveDraftView,
+	type LiveInvocationView,
+	type QueueEntryView,
+	type SteerMode,
+} from "./api.ts";
 
 export type A2AStatus = "idle" | "loading" | "ready" | "error";
 
@@ -9,6 +16,7 @@ export interface A2AState {
 	threadId: string | null;
 	queue: QueueEntryView[];
 	live: LiveInvocationView[];
+	drafts: LiveDraftView[];
 	cap?: number;
 	status: A2AStatus;
 	error?: string;
@@ -40,6 +48,7 @@ export function createA2AStore(deps: A2AStoreDeps) {
 				set({
 					queue: queue.queue,
 					live: live.invocations,
+					drafts: live.drafts ?? [],
 					cap: queue.cap.perKind,
 					status: "ready",
 					error: undefined,
@@ -59,13 +68,14 @@ export function createA2AStore(deps: A2AStoreDeps) {
 			threadId: null,
 			queue: [],
 			live: [],
+			drafts: [],
 			cap: undefined,
 			status: "idle",
 			error: undefined,
 
 			async load(threadId) {
 				if (get().threadId !== threadId) {
-					set({ threadId, queue: [], live: [], cap: undefined, status: "loading", error: undefined });
+					set({ threadId, queue: [], live: [], drafts: [], cap: undefined, status: "loading", error: undefined });
 				}
 				return fetchSnapshot(threadId);
 			},
@@ -129,7 +139,7 @@ export function createA2AStore(deps: A2AStoreDeps) {
 
 			reset() {
 				requestSeq += 1;
-				set({ threadId: null, queue: [], live: [], cap: undefined, status: "idle", error: undefined });
+				set({ threadId: null, queue: [], live: [], drafts: [], cap: undefined, status: "idle", error: undefined });
 			},
 		};
 	});

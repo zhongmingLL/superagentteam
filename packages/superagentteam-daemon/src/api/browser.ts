@@ -94,7 +94,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 		? createThreadRoutes({ runtime: options.a2a.runtime, clock, changeBus: options.changeBus })
 		: null;
 	const messageRoutes: MessageRoutes | null = options.a2a
-		? createMessageRoutes({ runtime: options.a2a.runtime, clock })
+		? createMessageRoutes({ runtime: options.a2a.runtime, clock, changeBus: options.changeBus })
 		: null;
 	const messageActionRoutes: MessageActionRoutes | null = options.a2a
 		? createMessageActionRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus, clock })

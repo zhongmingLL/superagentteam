@@ -56,6 +56,7 @@ export type ControlErrorCode =
 	| "runtime_process_identity_unavailable"
 	| "runtime_daemon_unhealthy"
 	| "runtime_web_unhealthy"
+	| "runtime_web_build_missing"
 	| "runtime_start_failed"
 	| "runtime_identity_mismatch"
 	| "runtime_end_timeout"

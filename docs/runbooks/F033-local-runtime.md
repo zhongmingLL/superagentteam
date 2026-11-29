@@ -78,6 +78,24 @@ NODE_ENV=development npm run build:offline
 
 更新后按上面的 `runtime restart` 重启；先 `status` 确认旧进程 identity，再重启。
 
+## Preview 模式（生产构建，推荐给 operator runtime）
+
+Vite dev 在隧道下会拉 100+ 个模块；operator runtime 应使用生产构建：
+
+```bash
+cd /home/ming/agent/superagentteam-runtime
+NODE_ENV=development npm run build --workspace @superagentteam/web
+# runtime.env 追加：SUPERAGENTTEAM_WEB_MODE=preview
+```
+
+然后按上面的“状态 / 收尾”和“启动 runtime”步骤让新 env 生效。
+
+- 默认 `dev` 不变；preview 只由 `SUPERAGENTTEAM_WEB_MODE=preview` 显式开启。
+- preview 要求 `packages/superagentteam-web/dist/index.html`，缺失会
+  `runtime_web_build_missing` fail closed。
+- preview 由 `vite preview` 服务，`allowedHosts` 与 `/api`、`/auth/console`
+  代理沿用 vite config；无 HMR。
+
 ## env 文件
 
 - 默认：`/home/ming/.config/superagentteam/runtime.env`，权限 `0600`。

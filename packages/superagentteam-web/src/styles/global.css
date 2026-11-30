@@ -5227,6 +5227,8 @@ svg {
 	flex: none;
 	display: flex;
 	align-items: center;
+	flex-wrap: wrap;
+	row-gap: 4px;
 	gap: 8px;
 	padding: 6px 10px;
 	border-bottom: 1px solid var(--st-hairline);
@@ -5236,6 +5238,11 @@ svg {
 
 .st-workspace-quote {
 	margin-left: auto;
+}
+
+.st-workspace-viewer-head .st-link-button {
+	flex: none;
+	white-space: nowrap;
 }
 
 .st-workspace-viewer-path {
@@ -5317,6 +5324,97 @@ svg {
 	margin: 6px 0;
 	color: var(--st-danger);
 	font-size: 10.5px;
+}
+
+/* F071: workspace editing */
+.st-workspace-edit-toggle {
+	flex: none;
+}
+
+.st-workspace-edit-state {
+	flex: none;
+	color: var(--st-info);
+	font-size: 10px;
+	white-space: nowrap;
+}
+
+.st-workspace-saved {
+	flex: none;
+	color: var(--st-success);
+	font-size: 10px;
+	white-space: nowrap;
+}
+
+.st-workspace-conflict,
+.st-workspace-edit-error {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0 0 8px;
+	padding: 8px;
+	border: 1px solid var(--st-danger);
+	border-radius: var(--st-radius-sm);
+	background: color-mix(in srgb, var(--st-danger) 8%, transparent);
+	color: var(--st-body);
+	font-size: 10.5px;
+}
+
+.st-workspace-conflict strong {
+	color: var(--st-danger);
+}
+
+.st-workspace-conflict-actions {
+	display: flex;
+	gap: 8px;
+}
+
+.st-workspace-edit-error {
+	color: var(--st-danger);
+}
+
+.st-workspace-editor {
+	display: flex;
+	min-height: 100%;
+	overflow: hidden;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-1);
+}
+
+.st-workspace-editor-gutter {
+	flex: none;
+	width: 42px;
+	padding: 8px 6px 8px 0;
+	overflow: hidden;
+	border-right: 1px solid var(--st-hairline);
+	color: var(--st-muted);
+	font-family: var(--st-font-mono);
+	font-size: 10.5px;
+	line-height: 1.55;
+	text-align: right;
+	user-select: none;
+}
+
+.st-workspace-editor-gutter span {
+	display: block;
+}
+
+.st-workspace-editor-input {
+	flex: 1;
+	min-width: 0;
+	min-height: 60vh;
+	padding: 8px 10px;
+	border: 0;
+	outline: none;
+	resize: none;
+	background: transparent;
+	color: var(--st-body);
+	font-family: var(--st-font-mono);
+	font-size: 10.5px;
+	line-height: 1.55;
+	tab-size: 2;
+	white-space: pre;
+	overflow: auto;
 }
 
 .st-workspace-error strong {

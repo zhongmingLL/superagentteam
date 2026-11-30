@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { type Dirent, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { type Dirent, lstatSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import { defaultMemoryDenyPrefixes, evaluateMemoryPath, isDeniedWorkspaceEntry } from "../../memory/redaction.ts";
@@ -17,6 +17,7 @@ export type WorkspaceErrorCode =
 	| "not_a_directory"
 	| "binary_file"
 	| "file_too_large"
+	| "not_editable"
 	| "media_unsupported";
 
 export class WorkspaceError extends Error {
@@ -32,7 +33,37 @@ export class WorkspaceError extends Error {
 export const MAX_TREE_DEPTH = 5;
 export const MAX_TREE_ENTRIES = 500;
 export const MAX_TEXT_BYTES = 512 * 1024;
+export const MAX_WRITE_BYTES = MAX_TEXT_BYTES;
 export const MAX_MEDIA_BYTES = 10 * 1024 * 1024;
+
+// Keep in sync with the web WorkspacePanel editable path check; the server is authoritative.
+const EDITABLE_EXTENSIONS = new Set([
+	".ts",
+	".tsx",
+	".js",
+	".jsx",
+	".json",
+	".md",
+	".mdx",
+	".css",
+	".html",
+	".yaml",
+	".yml",
+	".toml",
+	".sh",
+	".py",
+	".txt",
+]);
+const EDITABLE_DOTFILES = new Set([
+	".gitignore",
+	".npmrc",
+	".eslintrc",
+	".prettierrc",
+	".editorconfig",
+	".nvmrc",
+	".dockerignore",
+	".prettierignore",
+]);
 
 const EXTRA_DENIED_DIRS = new Set([
 	".superagentteam",
@@ -305,6 +336,142 @@ export function readWorkspaceMediaBytes(
 	const media = resolveWorkspaceMedia(root, input);
 	const absolute = realpathSync(resolve(root, media.path));
 	return { bytes: readFileSync(absolute), mime: media.mime, path: media.path };
+}
+
+// F071: default read-only workspace gains an explicit write path. The contract
+// mirrors Clowder F063: relative paths only, lstat + realpath containment,
+// read/write denylist, editable-extension allowlist, and sha256 CAS.
+
+export function isWorkspaceTextEditable(relativePath: string): boolean {
+	const basename = relativePath.split("/").pop() ?? relativePath;
+	const ext = extname(basename).toLowerCase();
+	return EDITABLE_EXTENSIONS.has(ext) || EDITABLE_DOTFILES.has(basename.toLowerCase());
+}
+
+function assertNoSymlinkComponents(root: string, relativePath: string): void {
+	const segments = relativePath.split("/").filter((segment) => segment !== "");
+	let current = root;
+	for (const segment of segments) {
+		current = resolve(current, segment);
+		let info: ReturnType<typeof lstatSync>;
+		try {
+			info = lstatSync(current);
+		} catch {
+			throw new WorkspaceError("path_not_found", `path not found: ${relativePath}`);
+		}
+		if (info.isSymbolicLink()) {
+			throw new WorkspaceError("path_denied", "symlink paths are not allowed");
+		}
+	}
+}
+
+export interface WorkspaceWriteEntry {
+	absolutePath: string;
+	relativePath: string;
+	size: number;
+}
+
+export function resolveWorkspaceWriteEntry(root: string, input: string | undefined): WorkspaceWriteEntry {
+	const relativePath = normalizeRelativePath(input);
+	if (relativePath === "") throw new WorkspaceError("not_a_file", "path is required");
+	const segments = relativePath.split("/").filter((segment) => segment !== "");
+	if (segments.some((segment) => deniedEntry(segment))) {
+		throw new WorkspaceError("path_denied", "path contains a denied segment");
+	}
+	const decision = evaluateMemoryPath(relativePath, { root });
+	if (!decision.allowed) throw new WorkspaceError("path_denied", `path denied: ${decision.reason}`);
+	assertNoSymlinkComponents(root, relativePath);
+	let absolute: string;
+	try {
+		absolute = realpathSync(decision.absolutePath);
+	} catch {
+		throw new WorkspaceError("path_not_found", `path not found: ${relativePath}`);
+	}
+	const rel = relative(root, absolute);
+	if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) {
+		throw new WorkspaceError("path_denied", "resolved path escapes workspace root");
+	}
+	const realRelative = rel.split(sep).join("/");
+	if (realRelative.split("/").some((segment) => deniedEntry(segment))) {
+		throw new WorkspaceError("path_denied", "resolved path contains a denied segment");
+	}
+	const info = statSync(absolute);
+	if (!info.isFile()) throw new WorkspaceError("not_a_file", `not a file: ${relativePath}`);
+	return { absolutePath: absolute, relativePath: realRelative, size: info.size };
+}
+
+function hashBytes(bytes: Buffer): string {
+	return createHash("sha256").update(bytes).digest("hex");
+}
+
+let writeChain: Promise<unknown> = Promise.resolve();
+
+export function serializeWorkspaceWrite<T>(task: () => Promise<T> | T): Promise<T> {
+	const run = writeChain.then(task);
+	writeChain = run.then(
+		() => undefined,
+		() => undefined,
+	);
+	return run;
+}
+
+export interface WorkspaceWriteSuccess {
+	conflict: false;
+	path: string;
+	sha256: string;
+	size: number;
+}
+
+export interface WorkspaceWriteConflict {
+	conflict: true;
+	currentSha256: string;
+}
+
+export type WorkspaceWriteOutcome = WorkspaceWriteSuccess | WorkspaceWriteConflict;
+
+export function writeWorkspaceText(
+	root: string,
+	input: string | undefined,
+	content: string,
+	baseSha256: string,
+): Promise<WorkspaceWriteOutcome> {
+	const entry = resolveWorkspaceWriteEntry(root, input);
+	if (!isWorkspaceTextEditable(entry.relativePath)) {
+		throw new WorkspaceError("not_editable", `file type is not editable: ${entry.relativePath}`);
+	}
+	const bytes = Buffer.from(content, "utf8");
+	if (bytes.includes(0)) throw new WorkspaceError("binary_file", "content contains NUL bytes");
+	try {
+		new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+	} catch {
+		throw new WorkspaceError("binary_file", "content is not valid UTF-8");
+	}
+	if (bytes.length > MAX_WRITE_BYTES) {
+		throw new WorkspaceError("file_too_large", `content exceeds ${MAX_WRITE_BYTES} bytes`);
+	}
+
+	return serializeWorkspaceWrite(() => {
+		// Re-check inside the serialized boundary: a local actor could swap a
+		// path component for a symlink between the initial resolve and this write.
+		assertNoSymlinkComponents(root, entry.relativePath);
+		const current = readFileSync(entry.absolutePath);
+		try {
+			new TextDecoder("utf-8", { fatal: true }).decode(current);
+		} catch {
+			throw new WorkspaceError("binary_file", "file is not valid UTF-8");
+		}
+		const currentSha256 = hashBytes(current);
+		if (currentSha256 !== baseSha256) {
+			return { conflict: true, currentSha256 } satisfies WorkspaceWriteConflict;
+		}
+		writeFileSync(entry.absolutePath, content, "utf8");
+		return {
+			conflict: false,
+			path: entry.relativePath,
+			sha256: hashBytes(bytes),
+			size: bytes.length,
+		} satisfies WorkspaceWriteSuccess;
+	});
 }
 
 // F066: bounded read-only workspace search (content + filename modes).

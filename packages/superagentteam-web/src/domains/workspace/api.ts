@@ -41,14 +41,34 @@ export interface WorkspaceSearchView {
 	truncated: boolean;
 }
 
+export interface WorkspaceEditSession {
+	token: string;
+	expiresAt: number;
+}
+
+export interface WorkspaceWriteResult {
+	path: string;
+	sha256: string;
+	size: number;
+}
+
 export interface WorkspaceApi {
 	tree(threadId: string, path?: string, depth?: number): Promise<WorkspaceTreeView>;
 	file(threadId: string, path: string): Promise<WorkspaceFileView>;
 	rawUrl(threadId: string, path: string): string;
 	search(threadId: string, query: string, mode: WorkspaceSearchMode): Promise<WorkspaceSearchView>;
+	editSession(threadId: string): Promise<WorkspaceEditSession>;
+	revokeEditSession(threadId: string, token: string): Promise<{ revoked: boolean }>;
+	write(
+		threadId: string,
+		path: string,
+		content: string,
+		baseSha256: string,
+		editSessionToken: string,
+	): Promise<WorkspaceWriteResult>;
 }
 
-export function createWorkspaceApi(client: Pick<ApiClient, "get">): WorkspaceApi {
+export function createWorkspaceApi(client: Pick<ApiClient, "get" | "post" | "put" | "delete">): WorkspaceApi {
 	return {
 		tree(threadId, path = "", depth = 1) {
 			const query = new URLSearchParams({ threadId, depth: String(depth) });
@@ -66,6 +86,21 @@ export function createWorkspaceApi(client: Pick<ApiClient, "get">): WorkspaceApi
 		search(threadId, query, mode) {
 			const params = new URLSearchParams({ threadId, q: query, mode });
 			return client.get<WorkspaceSearchView>(`/api/workspace/search?${params.toString()}`);
+		},
+		editSession(threadId) {
+			return client.post<WorkspaceEditSession>("/api/workspace/edit-session", { threadId });
+		},
+		revokeEditSession(threadId, token) {
+			return client.delete<{ revoked: boolean }>("/api/workspace/edit-session", { threadId, token });
+		},
+		write(threadId, path, content, baseSha256, editSessionToken) {
+			return client.put<WorkspaceWriteResult>("/api/workspace/file", {
+				threadId,
+				path,
+				content,
+				baseSha256,
+				editSessionToken,
+			});
 		},
 	};
 }

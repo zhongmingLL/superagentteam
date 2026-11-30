@@ -72,6 +72,13 @@ function fakeApi(): WorkspaceApi {
 					? [{ path: "README.md", line: 1, preview: "# Hello" }]
 					: [{ path: "src/app.ts", line: 2, preview: "export const y = 2;" }],
 		})),
+		editSession: vi.fn(async () => ({ token: "edit-token", expiresAt: Date.now() + 30 * 60 * 1000 })),
+		revokeEditSession: vi.fn(async () => ({ revoked: true })),
+		write: vi.fn(async (_threadId: string, path: string, content: string) => ({
+			path,
+			sha256: "c".repeat(64),
+			size: content.length,
+		})),
 	};
 }
 
@@ -129,6 +136,75 @@ describe("F057 WorkspacePanel", () => {
 		await screen.findByRole("button", { name: /README\.md/ });
 		fireEvent.click(screen.getByRole("button", { name: "刷新 Workspace" }));
 		await waitFor(() => expect(api.tree).toHaveBeenCalledTimes(2));
+	});
+
+	it("edits a text file and saves with the loaded base sha", async () => {
+		const api = fakeApi();
+		const { container } = render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		fireEvent.click(await screen.findByRole("button", { name: "src" }));
+		fireEvent.click(await screen.findByRole("button", { name: /app\.ts/ }));
+		await waitFor(() => expect(container.querySelectorAll(".st-workspace-line-text")).toHaveLength(2));
+
+		fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+		const editor = await screen.findByRole("textbox", { name: "编辑文件内容" });
+		expect(editor).toHaveValue("export const x = 1;\nexport const y = 2;");
+		fireEvent.change(editor, { target: { value: "export const x = 42;" } });
+		expect(screen.getByText(/未保存/)).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+		await waitFor(() =>
+			expect(api.write).toHaveBeenCalledWith(
+				"thread:1",
+				"src/app.ts",
+				"export const x = 42;",
+				"b".repeat(64),
+				"edit-token",
+			),
+		);
+		expect(await screen.findByText("已保存")).toBeInTheDocument();
+		await waitFor(() => expect(container.textContent).toContain("export const x = 42;"));
+	});
+
+	it("supports Ctrl+S and shows a conflict with reload", async () => {
+		const api = fakeApi();
+		vi.mocked(api.write).mockRejectedValueOnce(
+			new ApiError(409, "conflict", "file was modified", { currentSha256: "d".repeat(64) }),
+		);
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		fireEvent.click(await screen.findByRole("button", { name: /README\.md/ }));
+		await screen.findByRole("heading", { name: "Hello" });
+		fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+		const editor = await screen.findByRole("textbox", { name: "编辑文件内容" });
+		fireEvent.change(editor, { target: { value: "# Mine" } });
+		fireEvent.keyDown(editor, { key: "s", ctrlKey: true });
+
+		expect(await screen.findByText("文件已被外部修改")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "重新加载" }));
+		await waitFor(() => expect(api.file).toHaveBeenCalledTimes(2));
+		expect(await screen.findByRole("textbox", { name: "编辑文件内容" })).toHaveValue("# Hello\n\nWorld");
+	});
+
+	it("exits edit mode when the edit session expires", async () => {
+		const api = fakeApi();
+		vi.mocked(api.write).mockRejectedValueOnce(new ApiError(401, "edit_session_invalid", "expired", {}));
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		fireEvent.click(await screen.findByRole("button", { name: /README\.md/ }));
+		await screen.findByRole("heading", { name: "Hello" });
+		fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+		const editor = await screen.findByRole("textbox", { name: "编辑文件内容" });
+		fireEvent.change(editor, { target: { value: "# Mine" } });
+		fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+		expect(await screen.findByText("编辑会话已过期，请重新进入编辑")).toBeInTheDocument();
+		expect(screen.queryByRole("textbox", { name: "编辑文件内容" })).not.toBeInTheDocument();
+	});
+
+	it("does not offer editing for images", async () => {
+		const api = fakeApi();
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		fireEvent.click(await screen.findByRole("button", { name: /image\.png/ }));
+		expect(await screen.findByRole("img")).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "编辑" })).not.toBeInTheDocument();
 	});
 
 	it("switches between files and artifacts tabs", async () => {

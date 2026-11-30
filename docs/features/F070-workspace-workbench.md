@@ -2,7 +2,7 @@
 feature_ids: [superagentteam/F070]
 related_features: [superagentteam/F057, superagentteam/F058, superagentteam/F065, superagentteam/F066, superagentteam/F067, superagentteam/F068, superagentteam/F069]
 title: "F070: Workspace Workbench — 拖拽/全屏/多页 + VSCode 式文件页"
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: []
 created: 2026-12-01
@@ -40,13 +40,13 @@ F065 的右侧栏是固定宽度的单页三 tab；operator 实际使用中三�
   打开一页；对应 Clowder F307 的 surface 模型（Home → tab）。
 - 390：工作台全屏、树与编辑器上下分栏。
 
-## 范围（原型阶段）
+## 原型阶段范围（历史）
 
 - 仅 HTML 原型 + 本 doc/BACKLOG 登记；不改产品代码。
 - 原型确认后正式立项实现：F065 右栏布局升级（拖拽/全屏/多 tab）+ 文件页
   编辑器化；现有 F057/F058/F059/F066/F067/F068/F069 能力作为 surface 内容接入。
 
-## 非目标（原型阶段）
+## 原型阶段非目标（历史）
 
 - 正式产品实现、状态持久化、split/sidecar 完整拓扑（F307 级）。
 - pencil 正式设计稿（pen.dev free plan 额度用尽，恢复后补）。
@@ -54,9 +54,11 @@ F065 的右侧栏是固定宽度的单页三 tab；operator 实际使用中三�
 ## 验收（原型 review）
 
 - [x] operator 确认三个交互方向（拖拽+全屏 / 编辑器页 / 多页 Home）。
-- [x] 实现（2026-12-01）：布局（拖拽/全屏）→ 多页 tab → 文件页编辑器化。
 
 ## 实现（产品）
+
+2026-12-01 实现完成（PR #328，exact HEAD `df266368e`）：布局（拖拽/全屏）→
+多页 tab → 文件页编辑器化。
 
 - `domains/workspace/store.ts`：surface 模型（files/sessions/observability/changes/
   git/preview/tasks）、activeSurface、fullscreen、width（localStorage 持久化）、
@@ -77,8 +79,29 @@ F065 的右侧栏是固定宽度的单页三 tab；operator 实际使用中三�
   tab 关闭）；F054/F055/F065 适配 Home 卡片入口。
 - 视觉：`docs/design/F070/`（1440 文件页、1440 Home、1440 全屏、390 文件页）。
 
+## 验收（实现）
+
+- [x] 拖拽 320–760px、双击复位 420、宽度 localStorage 持久化。
+- [x] 全屏 fixed inset + Escape 退出；Chat 保持 mounted，退出后状态无损。
+- [x] surface tab 切换/关闭 + `+` Home 功能卡片入口；关闭 active 时回退相邻或 home。
+- [x] VSCode 式文件页（面包屑 + 左树 170px + 编辑器 tab/行号/高亮）。
+- [x] 390：右栏全屏；文件页树/编辑器上下分栏。
+- [x] F054/F055/F065 经 Home 卡片入口等价覆盖。
+
 ## AC-E2E（0021）
 
-- B: n/a — HTML 原型阶段，未进入产品实现；实现 PR 按 0021 补 B 层证据。
-- U: n/a — 同上；原型截图见 `docs/prototypes/F070-workspace-workbench/screenshots/`。
-- P: n/a — 同上；无 runtime 变更。
+- B: n/a — web-only，无 daemon/API 行为变更。
+- U: `packages/superagentteam-web/e2e/tests/f070-workspace-workbench.spec.ts`
+  （拖拽/复位/全屏/Home/tab 关闭）；F054/F055/F065 适配 Home 入口；视觉证据
+  `docs/design/F070/`。
+- P: n/a — 无调度/写路径变更。
+
+## 合入与部署
+
+- PR #328 merged `f57dda74f`；reviewed HEAD `df266368e`；砚砚 approve（布局回归 /
+  store 生命周期 / 拖拽全屏 / e2e 适配四项通过，无 P1/P2）；CI 6/6。
+- web-only 部署：runtime worktree ff-only 到 `f57dda74f` 并重建 web dist；3005
+  已实服新 bundle（含 F070 文案），health ready；daemon 无变更未重启，
+  `runningRevision` 仍为 `ea3b60426`。
+- 两个 non-blocking nano 记 v2：拖拽中每像素 localStorage 写（改为 drag end 写
+  一次）；resize handle 无键盘 resize（a11y）。

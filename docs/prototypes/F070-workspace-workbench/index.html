@@ -63,6 +63,8 @@
   .ws-head b { font-size:11px; }
   .ws-head .root { font-size:9.5px; color:var(--muted); font-family:var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ws-head .spacer { flex:1; }
+  .page-toolbar { height:32px; display:flex; align-items:center; gap:8px; padding:0 10px; border-bottom:1px solid var(--hairline); font-size:10.5px; flex:none; }
+  .page-toolbar .root { font-size:9.5px; color:var(--muted); font-family:var(--mono); }
   .home { padding:16px; overflow:auto; }
   .home h3 { margin:0 0 4px; font-size:17px; }
   .home .sub { color:var(--muted); font-size:10.5px; margin-bottom:12px; }
@@ -155,6 +157,7 @@
   </div>
   <div class="rail" id="rail">
     <div class="rail-handle" id="handle" title="拖拽调整宽度，双击复位"></div>
+    <div class="ws-head"><b>Workspace</b><span class="root">codeteam · codeteam-work @ dc223e57</span><span class="spacer"></span><span style="color:var(--muted)">↻</span></div>
     <div class="rail-tabs" id="tabs"></div>
     <div class="rail-body" id="pages"></div>
   </div>
@@ -248,8 +251,8 @@ function openSurface(id) {
   if (!openTabs.includes(id)) openTabs.push(id);
   activeTab = id; render();
 }
-function pageShell(inner, head) {
-  return `<div class="ws-head"><b>Workspace</b><span class="root">codeteam · codeteam-work @ dc223e57</span><span class="spacer"></span><span style="color:var(--muted)">↻</span></div>${inner}`;
+function pageShell(inner) {
+  return inner;
 }
 function renderHome() {
   const cards = Object.entries(SURFACES).map(([id, s]) => `
@@ -295,7 +298,7 @@ function renderChanges() {
     return `<div class="drow ${cls}"><span class="n">${kind === "add" ? "" : kind === "hunk" ? "" : "1"}</span><span class="n">${kind === "del" ? "" : "1"}</span><span>${kind === "add" ? "+" : kind === "del" ? "-" : " "}</span><span>${text}</span></div>`;
   }).join("");
   return pageShell(`
-    <div class="ws-head" style="border-top:1px solid var(--hairline)"><b style="font-size:10.5px">变更</b><span class="root">工作区未提交变更 · 3 files</span><span class="spacer"></span>
+    <div class="page-toolbar"><b>变更</b><span class="root">工作区未提交变更 · 3 files</span><span class="spacer"></span>
       <div class="diffmodes"><button class="${diffMode === "split" ? "active" : ""}" onclick="setDiff('split')">Side-by-side</button><button class="${diffMode === "unified" ? "active" : ""}" onclick="setDiff('unified')">Unified</button></div>
     </div>
     <div class="diff">${rows}</div>`);

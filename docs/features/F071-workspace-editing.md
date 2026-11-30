@@ -2,7 +2,7 @@
 feature_ids: [superagentteam/F071]
 related_features: [superagentteam/F057, superagentteam/F065, superagentteam/F066, superagentteam/F067, superagentteam/F068, superagentteam/F070]
 title: "F071: Workspace 文件编辑 — 写接口 + 编辑会话 + 冲突/审计"
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: []
 created: 2026-12-01
@@ -143,3 +143,19 @@ PUT    /api/workspace/file          { threadId, path, content, baseSha256, editS
   ts imports / legacy boundary / entry graphs / tsc / web typecheck / browser
   smoke）。
 - 视觉：`docs/design/F071/f071-edit-1440.png`、`f071-edit-390.png`。
+
+## 合入与部署
+
+- PR #330 merged `44b099f62`；reviewed HEAD `3b5088d46`；砚砚 approve（路径安全 /
+  CAS 并发 / API 契约 / Web 生命周期 / 测试真实性五项通过，无 P1/P2）；CI 6/6
+  （含 e2e-browser 59s）。
+- Review P3 处置（均不阻塞）：
+  - P3-1：锁内 lstat 复查到 `writeFileSync` 之间仍有微秒级 TOCTOU 窗口；同 uid
+    本地行为者可直接写文件，不在 web 威胁模型内。v2 可用 `O_NOFOLLOW` 闭合。
+  - P3-2：thread 切换/卸载时未保存 draft 直接丢弃、无确认；本轮 UX 取舍接受，
+    v2 增加确认提示。
+- runtime 部署：worktree ff-only 到 `44b099f62`；`build:offline` 重建 daemon，
+  web 用生产 build（`npm run build --workspace @superagentteam/web`，659KB）；
+  `runtime restart` 后 health `runningRevision=44b099f62`、3005 200。
+- 实机非破坏性验收：3005 打开真实 thread → Workspace → README.md → 编辑（textarea
+  出现）→ 取消（未写盘、token 撤销），通过。

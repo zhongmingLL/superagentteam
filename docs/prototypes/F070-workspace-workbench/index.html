@@ -222,7 +222,7 @@ function renderTabs() {
     const s = SURFACES[id];
     const tab = document.createElement("div");
     tab.className = "tab" + (id === activeTab ? " active" : "");
-    tab.innerHTML = `<span>${s.icon}</span><span>${s.label}</span><span class="t-close" data-close="${id}">×</span>`;
+    tab.innerHTML = `<span>${s.label}</span><span class="t-close" data-close="${id}">×</span>`;
     tab.onclick = (e) => {
       if (e.target.dataset.close) { closeTab(e.target.dataset.close); return; }
       activeTab = id; render();
@@ -254,7 +254,6 @@ function pageShell(inner, head) {
 function renderHome() {
   const cards = Object.entries(SURFACES).map(([id, s]) => `
     <div class="card" onclick="openSurface('${id}')">
-      <div class="ic">${s.icon}</div>
       <div class="name">${s.label}</div>
       <div class="desc">${{files:"浏览与打开工作区文件",changes:"看看这次改了什么",git:"分支、提交与仓库状态",preview:"打开当前 worktree 的 Browser",session:"查看会话与运行详情",tasks:"任务与执行进度"}[id]}</div>
     </div>`).join("");
@@ -281,7 +280,7 @@ function renderFiles() {
       <div class="file-split">
         <div class="tree">${treeRows}</div>
         <div class="editor">
-          <div class="ed-tabs"><div class="ed-tab"><span style="color:var(--primary)">${f.lang === "md" ? "M↓" : "TS"}</span><span>${selFile.split("/").pop()}</span></div></div>
+          <div class="ed-tabs"><div class="ed-tab"><span>${selFile.split("/").pop()}</span></div></div>
           <div class="ed-body">${lines}</div>
         </div>
       </div>

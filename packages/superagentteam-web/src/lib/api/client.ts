@@ -36,6 +36,8 @@ export interface ApiClient {
 	request<T>(path: string, init?: RequestInit): Promise<T>;
 	get<T>(path: string): Promise<T>;
 	post<T>(path: string, body: unknown): Promise<T>;
+	put<T>(path: string, body: unknown): Promise<T>;
+	delete<T>(path: string, body?: unknown): Promise<T>;
 }
 
 export function createApiClient(options: ApiClientOptions = {}): ApiClient {
@@ -89,5 +91,11 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
 		request,
 		get: (path) => request(path),
 		post: (path, body) => request(path, { method: "POST", body: JSON.stringify(body) }),
+		put: (path, body) => request(path, { method: "PUT", body: JSON.stringify(body) }),
+		delete: (path, body) =>
+			request(path, {
+				method: "DELETE",
+				...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+			}),
 	};
 }

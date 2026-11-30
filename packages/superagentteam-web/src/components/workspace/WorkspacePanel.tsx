@@ -24,6 +24,34 @@ const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".ic
 const AUDIO_EXTENSIONS = new Set([".mp3", ".wav", ".ogg", ".m4a"]);
 const MARKDOWN_EXTENSIONS = new Set([".md", ".mdx"]);
 const MAX_RENDER_LINES = 4000;
+// Keep in sync with domains/workspace/files.ts in the daemon; the server is authoritative.
+const EDITABLE_EXTENSIONS = new Set([
+	".ts",
+	".tsx",
+	".js",
+	".jsx",
+	".json",
+	".md",
+	".mdx",
+	".css",
+	".html",
+	".yaml",
+	".yml",
+	".toml",
+	".sh",
+	".py",
+	".txt",
+]);
+const EDITABLE_DOTFILES = new Set([
+	".gitignore",
+	".npmrc",
+	".eslintrc",
+	".prettierrc",
+	".editorconfig",
+	".nvmrc",
+	".dockerignore",
+	".prettierignore",
+]);
 
 type FileState =
 	| { kind: "empty" }
@@ -37,6 +65,11 @@ type FileState =
 function extensionOf(path: string): string {
 	const dot = path.lastIndexOf(".");
 	return dot >= 0 ? path.slice(dot).toLowerCase() : "";
+}
+
+function isEditablePath(path: string): boolean {
+	const basename = path.split("/").pop() ?? path;
+	return EDITABLE_EXTENSIONS.has(extensionOf(basename)) || EDITABLE_DOTFILES.has(basename.toLowerCase());
 }
 
 function formatBytes(size: number): string {
@@ -88,9 +121,53 @@ export function WorkspacePanel({
 	const [searchError, setSearchError] = useState<string | undefined>();
 	const [highlightLine, setHighlightLine] = useState<number | null>(null);
 	const [quoteSelection, setQuoteSelection] = useState<{ text: string; line?: number } | null>(null);
+	const [editing, setEditing] = useState(false);
+	const [draft, setDraft] = useState("");
+	const [saving, setSaving] = useState(false);
+	const [editError, setEditError] = useState<string | undefined>();
+	const [conflictSha, setConflictSha] = useState<string | null>(null);
+	const [savedNotice, setSavedNotice] = useState<string | null>(null);
 	const highlightedLineRef = useRef<HTMLSpanElement | null>(null);
+	const editorRef = useRef<HTMLTextAreaElement | null>(null);
+	const gutterRef = useRef<HTMLDivElement | null>(null);
+	const editSessionRef = useRef<{ threadId: string; token: string } | null>(null);
+	const startingRef = useRef(false);
+	const savingRef = useRef(false);
 	const pendingOpen = useWorkspaceStore((state) => state.pendingOpen);
 	const consumePendingOpen = useWorkspaceStore((state) => state.consumePendingOpen);
+
+	const currentFile = fileState.kind === "text" || fileState.kind === "markdown" ? fileState.file : null;
+	const editableFile = currentFile !== null && isEditablePath(currentFile.path);
+	const dirty = editing && currentFile !== null && draft !== currentFile.content;
+
+	const clearEditing = useCallback(
+		(revoke: boolean) => {
+			const active = editSessionRef.current;
+			if (revoke && active) {
+				void api.revokeEditSession(active.threadId, active.token).catch(() => undefined);
+			}
+			editSessionRef.current = null;
+			setEditing(false);
+			setDraft("");
+			setSaving(false);
+			setConflictSha(null);
+			setEditError(undefined);
+		},
+		[api],
+	);
+
+	useEffect(() => {
+		return () => {
+			const active = editSessionRef.current;
+			if (active) void api.revokeEditSession(active.threadId, active.token).catch(() => undefined);
+			editSessionRef.current = null;
+		};
+	}, [api]);
+
+	useEffect(() => {
+		clearEditing(true);
+		setSavedNotice(null);
+	}, [threadId, clearEditing]);
 
 	const loadTree = useCallback(
 		async (path: string) => {
@@ -183,12 +260,17 @@ export function WorkspacePanel({
 
 	useEffect(() => {
 		if (!pendingOpen) return;
+		if (editing && dirty && !window.confirm("放弃未保存的修改？")) {
+			consumePendingOpen();
+			return;
+		}
+		if (editing) clearEditing(true);
 		setMode("files");
 		setSelectedPath(pendingOpen.path);
 		setHighlightLine(pendingOpen.line ?? null);
 		void loadFile(pendingOpen.path);
 		consumePendingOpen();
-	}, [consumePendingOpen, loadFile, pendingOpen]);
+	}, [clearEditing, consumePendingOpen, dirty, editing, loadFile, pendingOpen]);
 
 	const toggleDirectory = (path: string) => {
 		setExpanded((current) => {
@@ -201,9 +283,111 @@ export function WorkspacePanel({
 	};
 
 	const openFile = (path: string, line?: number) => {
+		if (editing && dirty && !window.confirm("放弃未保存的修改？")) return;
+		if (editing) clearEditing(true);
+		setSavedNotice(null);
 		setSelectedPath(path);
 		setHighlightLine(line ?? null);
 		void loadFile(path);
+	};
+
+	const startEdit = async (): Promise<void> => {
+		if (startingRef.current || currentFile === null || !editableFile || editing || saving) return;
+		startingRef.current = true;
+		setEditError(undefined);
+		setConflictSha(null);
+		setSavedNotice(null);
+		try {
+			const session = await api.editSession(threadId);
+			editSessionRef.current = { threadId, token: session.token };
+			setDraft(currentFile.content);
+			setEditing(true);
+			window.requestAnimationFrame(() => editorRef.current?.focus());
+		} catch (error) {
+			setEditError(errorMessage(error).message);
+		} finally {
+			startingRef.current = false;
+		}
+	};
+
+	const cancelEdit = (): void => {
+		if (dirty && !window.confirm("放弃未保存的修改？")) return;
+		clearEditing(true);
+		setSavedNotice(null);
+	};
+
+	const saveEdit = async (): Promise<void> => {
+		if (savingRef.current || !editing || currentFile === null || !editableFile || conflictSha !== null) return;
+		const token = editSessionRef.current?.token;
+		if (token === undefined) {
+			setEditError("编辑会话已失效，请重新进入编辑");
+			return;
+		}
+		savingRef.current = true;
+		setSaving(true);
+		setEditError(undefined);
+		try {
+			const result = await api.write(threadId, currentFile.path, draft, currentFile.sha256, token);
+			setFileState((previous) =>
+				previous.kind === "text" || previous.kind === "markdown"
+					? {
+							kind: previous.kind,
+							path: previous.path,
+							file: { ...previous.file, content: draft, sha256: result.sha256, size: result.size },
+						}
+					: previous,
+			);
+			clearEditing(true);
+			setSavedNotice("已保存");
+		} catch (error) {
+			if (error instanceof ApiError && error.status === 409) {
+				const body =
+					typeof error.body === "object" && error.body !== null
+						? (error.body as { currentSha256?: unknown })
+						: null;
+				setConflictSha(typeof body?.currentSha256 === "string" ? body.currentSha256 : "unknown");
+			} else if (error instanceof ApiError && error.status === 401) {
+				clearEditing(false);
+				setEditError("编辑会话已过期，请重新进入编辑");
+			} else {
+				setEditError(errorMessage(error).message);
+			}
+		} finally {
+			savingRef.current = false;
+			setSaving(false);
+		}
+	};
+
+	const reloadAfterConflict = async (): Promise<void> => {
+		if (currentFile === null) return;
+		setConflictSha(null);
+		setEditError(undefined);
+		try {
+			const file = await api.file(threadId, currentFile.path);
+			setFileState((previous) =>
+				previous.kind === "text" || previous.kind === "markdown"
+					? { kind: previous.kind, path: previous.path, file }
+					: previous,
+			);
+			setDraft(file.content);
+		} catch (error) {
+			setEditError(errorMessage(error).message);
+		}
+	};
+
+	const keepMyChanges = (): void => {
+		if (conflictSha === null) return;
+		if (conflictSha === "unknown") {
+			setEditError("无法读取磁盘上的当前版本，请重新加载");
+			return;
+		}
+		setFileState((previous) =>
+			previous.kind === "text" || previous.kind === "markdown"
+				? { kind: previous.kind, path: previous.path, file: { ...previous.file, sha256: conflictSha } }
+				: previous,
+		);
+		setConflictSha(null);
+		setSavedNotice("已保留本地修改；再次保存会覆盖磁盘版本");
 	};
 
 	const captureSelection = (): void => {
@@ -225,6 +409,9 @@ export function WorkspacePanel({
 	};
 
 	const refresh = async () => {
+		if (editing && dirty && !window.confirm("放弃未保存的修改？")) return;
+		if (editing) clearEditing(true);
+		setSavedNotice(null);
 		setRefreshing(true);
 		setTrees({});
 		setTreeErrors({});
@@ -292,6 +479,40 @@ export function WorkspacePanel({
 		});
 
 	const renderViewer = (): ReactNode => {
+		if (editing && (fileState.kind === "text" || fileState.kind === "markdown")) {
+			const lineCount = Math.min(draft.split("\n").length, MAX_RENDER_LINES);
+			return (
+				<div className="st-workspace-editor">
+					<div className="st-workspace-editor-gutter" ref={gutterRef} aria-hidden="true">
+						{Array.from({ length: lineCount }, (_, index) => (
+							<span key={index}>{index + 1}</span>
+						))}
+					</div>
+					<textarea
+						ref={editorRef}
+						className="st-workspace-editor-input"
+						aria-label="编辑文件内容"
+						spellCheck={false}
+						value={draft}
+						onChange={(event) => setDraft(event.target.value)}
+						onScroll={(event) => {
+							if (gutterRef.current) gutterRef.current.scrollTop = event.currentTarget.scrollTop;
+						}}
+						onKeyDown={(event) => {
+							if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+								event.preventDefault();
+								void saveEdit();
+							}
+							if (event.key === "Escape") {
+								event.preventDefault();
+								event.stopPropagation();
+								cancelEdit();
+							}
+						}}
+					/>
+				</div>
+			);
+		}
 		switch (fileState.kind) {
 			case "empty":
 				return <p className="st-workspace-empty">选择一个文件查看内容</p>;
@@ -358,6 +579,10 @@ export function WorkspacePanel({
 	};
 
 	const rootTree = trees[""];
+	const selectMode = (next: "files" | "artifacts" | "trajectory"): void => {
+		if (next !== "files" && editing) clearEditing(true);
+		setMode(next);
+	};
 	return (
 		<aside className="st-workspace-panel" aria-label="Workspace">
 			{embedded ? null : (
@@ -394,7 +619,7 @@ export function WorkspacePanel({
 					role="tab"
 					aria-selected={mode === "files"}
 					className={`st-workspace-tab${mode === "files" ? " is-active" : ""}`}
-					onClick={() => setMode("files")}
+					onClick={() => selectMode("files")}
 				>
 					文件
 				</button>
@@ -403,7 +628,7 @@ export function WorkspacePanel({
 					role="tab"
 					aria-selected={mode === "artifacts"}
 					className={`st-workspace-tab${mode === "artifacts" ? " is-active" : ""}`}
-					onClick={() => setMode("artifacts")}
+					onClick={() => selectMode("artifacts")}
 				>
 					产物
 				</button>
@@ -412,7 +637,7 @@ export function WorkspacePanel({
 					role="tab"
 					aria-selected={mode === "trajectory"}
 					className={`st-workspace-tab${mode === "trajectory" ? " is-active" : ""}`}
-					onClick={() => setMode("trajectory")}
+					onClick={() => selectMode("trajectory")}
 				>
 					轨迹
 				</button>
@@ -434,6 +659,7 @@ export function WorkspacePanel({
 			</div>
 			{mode === "files" ? (
 			<>
+				{editing ? null : (
 				<div className="st-workspace-search" role="search">
 					<input
 						type="search"
@@ -461,8 +687,9 @@ export function WorkspacePanel({
 						</button>
 					</div>
 				</div>
+				)}
 				<div className="st-workspace-body">
-				{searchQuery.trim() !== "" ? (
+				{editing ? null : searchQuery.trim() !== "" ? (
 					<div className="st-workspace-tree" role="list" aria-label="搜索结果">
 						{searching ? <p className="st-workspace-note">搜索中…</p> : null}
 						{searchError ? (
@@ -522,7 +749,36 @@ export function WorkspacePanel({
 						{fileState.kind === "markdown" || fileState.kind === "text" ? (
 							<span className="st-workspace-viewer-size">{formatBytes(fileState.file.size)}</span>
 						) : null}
-						{quoteSelection ? (
+						{editableFile ? (
+							editing ? (
+								<>
+									<span className="st-workspace-edit-state">
+										编辑中（你）{dirty ? " · 未保存" : ""}
+									</span>
+									<button
+										type="button"
+										className="st-link-button"
+										onClick={() => void saveEdit()}
+										disabled={saving || conflictSha !== null}
+									>
+										{saving ? "保存中…" : "保存"}
+									</button>
+									<button type="button" className="st-link-button" onClick={cancelEdit} disabled={saving}>
+										取消
+									</button>
+								</>
+							) : (
+								<button
+									type="button"
+									className="st-link-button st-workspace-edit-toggle"
+									onClick={() => void startEdit()}
+								>
+									编辑
+								</button>
+							)
+						) : null}
+						{savedNotice ? <span className="st-workspace-saved">{savedNotice}</span> : null}
+						{quoteSelection && !editing ? (
 							<button
 								type="button"
 								className="st-link-button st-workspace-quote"
@@ -540,6 +796,30 @@ export function WorkspacePanel({
 						) : null}
 					</header>
 					<div className="st-workspace-viewer-body" onMouseUp={captureSelection}>
+						{conflictSha !== null ? (
+							<div className="st-workspace-conflict" role="alert">
+								<strong>文件已被外部修改</strong>
+								<span>保存被拒绝（409）。重新加载磁盘版本，或保留本地修改后再次保存。</span>
+								<div className="st-workspace-conflict-actions">
+									<button type="button" className="st-link-button" onClick={() => void reloadAfterConflict()}>
+										重新加载
+									</button>
+									<button
+										type="button"
+										className="st-link-button"
+										onClick={keepMyChanges}
+										disabled={conflictSha === "unknown"}
+									>
+										保留我的修改
+									</button>
+								</div>
+							</div>
+						) : null}
+						{editError ? (
+							<div className="st-workspace-edit-error" role="alert">
+								{editError}
+							</div>
+						) : null}
 						{renderViewer()}
 					</div>
 				</section>

@@ -83,6 +83,7 @@ created: 2026-10-25
 | F068 | Workspace 代码语法高亮 | implemented — PR 待开；highlight.js@10.7.3 core + 12 语言按需注册；text viewer 逐行高亮（前 1500 行）；深浅主题 token 配色；行号/截断/定位不变；XSS 转义测试 ；PR #323 merged `a162d8f3c`; reviewed HEAD `8512d2f1b`; 砚砚 approve; CI 5/5; runtime 3005/3014 部署 `a162d8f3c` | 宪宪 | [F068](docs/features/F068-syntax-highlight.md) |
 | F069 | Workspace diff 可视化（side-by-side / unified） | implemented — PR 待开；unified diff 解析（多 hunk/CRLF/行号）；DiffViewer 默认 split + 切 unified；390 自动 unified；产物 code artifact 接入；非 diff 回退纯文本 ；PR #325 merged `6dde874aa`; reviewed HEAD `ad353a3ce`; 砚砚 approve; CI 5/5; runtime 3005/3014 部署 `6dde874aa` | 宪宪 | [F069](docs/features/F069-diff-viewer.md) |
 | F070 | Workspace Workbench — 拖拽/全屏/多页 + VSCode 式文件页 | implemented — 拖拽 320–760 + 双击复位 + localStorage；全屏 + Escape；多 tab + Home 卡片；VSCode 式文件页（面包屑/树/编辑器/行号/高亮）；390 上下分栏；web 206/206 + E2E 19/19；PR #328 merged `f57dda74f`; reviewed HEAD `df266368e`; 砚砚 approve; CI 6/6; runtime 3005 web bundle 部署 `f57dda74f`（daemon 无变更，runningRevision `ea3b60426`） | 宪宪 | [F070](docs/features/F070-workspace-workbench.md) |
+| F071 | Workspace 文件编辑 — 写接口 + 编辑会话 + 冲突/审计 | in-progress — 默认只读 + 30min 编辑会话；`PUT /api/workspace/file` + `baseSha256` 409；路径/symlink/denylist/大小/二进制；审计 span；web 轻量编辑器 + 保存/冲突/过期；AC-E2E B/U 层面 | 宪宪 | [F071](docs/features/F071-workspace-editing.md) |
 
 > F030.5 account/provider catalog design: [plan 0045](docs/plans/0045-f030.5-account-provider-catalog.md)
 > （design only；固定 v1 vendor catalog 不再继续打补丁）。

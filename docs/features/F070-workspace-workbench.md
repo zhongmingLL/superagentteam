@@ -1,0 +1,61 @@
+---
+feature_ids: [superagentteam/F070]
+related_features: [superagentteam/F057, superagentteam/F058, superagentteam/F065, superagentteam/F066, superagentteam/F067, superagentteam/F068, superagentteam/F069]
+title: "F070: Workspace Workbench — 拖拽/全屏/多页 + VSCode 式文件页"
+status: prototype
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+reviewers: []
+created: 2026-12-01
+updated: 2026-12-01
+architecture_cell: "hub-action-surface"
+map_delta: "none"
+source_decision: "operator 2026-11-30：① 右栏不可拖拽改大小、不可全屏；② 文件区点击没有跳转查看，希望做成 VSCode 页面；③ 像 Clowder 那样多页排列，选择一个打开一页。先用 HTML 原型 review，pencil 正式稿待 pen.dev 额度恢复。"
+---
+
+# F070: Workspace Workbench
+
+## Why
+
+F065 的右侧栏是固定宽度的单页三 tab；operator 实际使用中三个痛点：
+
+1. 不能拖拽调整边界宽度，也没有全屏模式；
+2. 文件区缺少「编辑器页」的阅读体验（跳转查看、面包屑、文件 tab、行号、高亮）；
+3. 不能像 Clowder F307 那样多页并存——多个功能（文件/变更/Git/预览/状态/任务）
+   应作为一个工作台页面集合，选择一个打开一页。
+
+## 设计（HTML 原型，待 review）
+
+原型：`docs/prototypes/F070-workspace-workbench/index.html`（单文件可交互）；
+截图：`docs/prototypes/F070-workspace-workbench/screenshots/`。
+
+交互决策：
+
+- **拖拽与全屏**：右栏左边缘拖拽调宽（320–760px），双击复位 420px；
+  tab 条 `⤢` 全屏（Workspace 占满主区，Chat/侧栏让位，Escape 退出）；
+  `◱` 原位专注（收起导航 chrome，原型占位）。
+- **VSCode 式文件页**：面包屑 + 文件树 + 编辑器（文件 tab、行号、语法高亮）；
+  点击树中文件直接在编辑器切换。
+- **多页工作台**：tab 条（可关闭/切换）+ `+` 打开 Home 功能卡片页
+  （文件与代码 / 变更 / Git / 页面预览 / 状态与会话 / 任务），选择一个在右栏
+  打开一页；对应 Clowder F307 的 surface 模型（Home → tab）。
+- 390：工作台全屏、树与编辑器上下分栏。
+
+## 范围（原型阶段）
+
+- 仅 HTML 原型 + 本 doc/BACKLOG 登记；不改产品代码。
+- 原型确认后正式立项实现：F065 右栏布局升级（拖拽/全屏/多 tab）+ 文件页
+  编辑器化；现有 F057/F058/F059/F066/F067/F068/F069 能力作为 surface 内容接入。
+
+## 非目标（原型阶段）
+
+- 正式产品实现、状态持久化、split/sidecar 完整拓扑（F307 级）。
+- pencil 正式设计稿（pen.dev free plan 额度用尽，恢复后补）。
+
+## 验收（原型 review）
+
+- [ ] operator 确认三个交互方向（拖拽+全屏 / 编辑器页 / 多页 Home）。
+- [ ] 确认后拆实现 Phase：布局（拖拽/全屏）→ 多页 tab → 文件页编辑器化。
+
+## AC-E2E（0021）
+
+- 原型阶段：`n/a — HTML 原型，未进入产品实现；实现 PR 按 0021 补 B/U/P`。

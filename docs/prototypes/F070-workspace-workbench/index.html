@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>F070 Workspace Workbench · HTML 原型</title>
+<style>
+  :root {
+    --bg:#f8fafc; --surface:#fff; --surface-2:#f1f5f9; --hairline:#e2e8f0;
+    --ink:#0f172a; --body:#334155; --muted:#64748b; --primary:#2563eb;
+    --primary-soft:#eff6ff; --warm:#b45309; --warm-soft:#fef3c7;
+    --rail-width:420px; --sidebar:264px; --nav:64px;
+    --font: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --mono: "SF Mono", ui-monospace, "Cascadia Code", monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:var(--font); background:var(--bg); color:var(--ink); overflow:hidden; }
+  .prototype-banner { height:36px; display:flex; align-items:center; gap:12px; padding:0 14px;
+    background:var(--warm-soft); color:var(--warm); font-size:11.5px; border-bottom:1px solid #fcd34d; }
+  .prototype-banner b { font-weight:700; }
+  .prototype-banner .spacer { flex:1; }
+  .prototype-banner code { background:#fff7; padding:1px 5px; border-radius:4px; font-family:var(--mono); }
+  .shell { display:grid; grid-template-columns:var(--nav) var(--sidebar) 1fr var(--rail-width); height:calc(100vh - 36px); }
+  .shell.is-full { grid-template-columns:1fr; }
+  .shell.is-full .nav, .shell.is-full .sidebar, .shell.is-full .chat { display:none; }
+  .shell.is-full .rail { border-left:0; }
+  .nav { background:var(--surface); border-right:1px solid var(--hairline); display:flex; flex-direction:column; align-items:center; gap:10px; padding:14px 0; }
+  .logo { width:34px; height:34px; border-radius:10px; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; }
+  .nav-item { width:48px; height:44px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; color:var(--muted); font-size:9px; }
+  .nav-item.active { background:var(--primary-soft); color:var(--primary); }
+  .sidebar { background:var(--surface); border-right:1px solid var(--hairline); padding:14px; display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+  .brand { font-size:9.5px; letter-spacing:1.4px; color:var(--muted); font-weight:600; }
+  .sidebar h2 { margin:0; font-size:20px; }
+  .new-btn { height:36px; border-radius:8px; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; gap:6px; font-size:12px; font-weight:600; }
+  .thread-row { display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:8px; font-size:11.5px; color:var(--body); }
+  .thread-row.active { background:var(--surface-2); color:var(--ink); font-weight:600; }
+  .thread-row .avatar { width:24px; height:24px; border-radius:12px; }
+  .chat { background:var(--surface); display:flex; flex-direction:column; min-width:0; position:relative; }
+  .topbar { height:54px; display:flex; align-items:center; justify-content:space-between; padding:0 16px; border-bottom:1px solid var(--hairline); }
+  .topbar .title { font-size:12.5px; font-weight:600; }
+  .topbar .actions { display:flex; gap:8px; }
+  .icon-btn { width:30px; height:30px; border-radius:7px; border:1px solid var(--hairline); background:var(--surface); color:var(--muted); display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .icon-btn:hover { background:var(--surface-2); color:var(--ink); }
+  .messages { flex:1; padding:20px; display:flex; flex-direction:column; gap:12px; overflow:auto; }
+  .bubble { align-self:flex-end; max-width:70%; background:var(--surface-2); border-radius:10px; padding:10px 12px; font-size:12px; color:var(--body); }
+  .bubble .who { font-size:9.5px; color:var(--muted); font-weight:600; margin-bottom:3px; }
+  .composer { margin:14px; border:1px solid var(--hairline); border-radius:10px; padding:12px 14px; color:var(--muted); font-size:11.5px; background:var(--surface); }
+  .rail { background:var(--surface); border-left:1px solid var(--hairline); display:flex; flex-direction:column; min-width:0; position:relative; }
+  .rail-handle { position:absolute; left:-4px; top:0; bottom:0; width:8px; cursor:col-resize; z-index:5; }
+  .rail-handle:hover::after, body.resizing .rail-handle::after { content:""; position:absolute; left:3px; top:0; bottom:0; width:2px; background:var(--primary); opacity:.6; }
+  .rail-tabs { height:44px; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--hairline); flex:none; }
+  .tab { height:30px; display:flex; align-items:center; gap:6px; padding:0 10px; border-radius:7px; font-size:11.5px; color:var(--body); cursor:pointer; white-space:nowrap; }
+  .tab.active { background:var(--surface-2); color:var(--ink); font-weight:600; }
+  .tab .t-close { color:var(--muted); font-size:12px; padding:0 2px; border-radius:4px; }
+  .tab .t-close:hover { background:#e2e8f0; color:var(--ink); }
+  .tab-add { width:26px; height:26px; border-radius:6px; border:1px solid var(--hairline); background:var(--surface); color:var(--muted); display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:14px; }
+  .tab-add:hover { background:var(--surface-2); color:var(--ink); }
+  .tabs-spacer { flex:1; }
+  .rail-body { flex:1; min-height:0; display:flex; flex-direction:column; }
+  .page { display:none; flex:1; min-height:0; flex-direction:column; }
+  .page.active { display:flex; }
+  .ws-head { height:36px; display:flex; align-items:center; gap:8px; padding:0 10px; border-bottom:1px solid var(--hairline); flex:none; }
+  .ws-head b { font-size:11px; }
+  .ws-head .root { font-size:9.5px; color:var(--muted); font-family:var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ws-head .spacer { flex:1; }
+  .home { padding:16px; overflow:auto; }
+  .home h3 { margin:0 0 4px; font-size:17px; }
+  .home .sub { color:var(--muted); font-size:10.5px; margin-bottom:12px; }
+  .home-search { height:34px; border:1px solid var(--hairline); border-radius:8px; display:flex; align-items:center; padding:0 10px; color:var(--muted); font-size:11px; margin-bottom:16px; background:var(--surface); }
+  .cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .card { border:1px solid var(--hairline); border-radius:10px; padding:12px; cursor:pointer; background:var(--surface); }
+  .card:hover { border-color:var(--primary); background:var(--primary-soft); }
+  .card .ic { font-size:16px; color:var(--primary); margin-bottom:6px; }
+  .card .name { font-size:12px; font-weight:700; }
+  .card .desc { font-size:10px; color:var(--muted); margin-top:3px; }
+  .filepage { display:flex; flex-direction:column; flex:1; min-height:0; }
+  .crumbs { height:28px; display:flex; align-items:center; gap:4px; padding:0 10px; border-bottom:1px solid var(--hairline); font-size:10px; color:var(--muted); flex:none; }
+  .crumbs b { color:var(--ink); }
+  .file-split { flex:1; min-height:0; display:flex; }
+  .tree { width:170px; border-right:1px solid var(--hairline); padding:6px 4px; overflow:auto; flex:none; }
+  .tree-row { height:24px; display:flex; align-items:center; padding:0 6px; border-radius:4px; font-size:10px; color:var(--body); cursor:pointer; white-space:nowrap; }
+  .tree-row:hover { background:var(--surface-2); }
+  .tree-row.sel { background:var(--primary-soft); color:var(--primary); }
+  .editor { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .ed-tabs { height:30px; display:flex; align-items:flex-end; padding:0 6px; border-bottom:1px solid var(--hairline); flex:none; }
+  .ed-tab { height:28px; display:flex; align-items:center; gap:6px; padding:0 10px; font-size:10px; border:1px solid var(--hairline); border-bottom:0; border-top:2px solid var(--primary); border-radius:4px 4px 0 0; background:var(--surface); }
+  .ed-body { flex:1; overflow:auto; padding:10px 10px; font-family:var(--mono); font-size:11px; line-height:1.65; }
+  .ln { display:grid; grid-template-columns:32px 1fr; gap:8px; }
+  .ln .no { color:var(--muted); text-align:right; user-select:none; }
+  .tok-k { color:#cf222e; } .tok-s { color:#0a3069; } .tok-c { color:#6e7781; font-style:italic; } .tok-t { color:#8250df; } .tok-n { color:#0550ae; }
+  .diffmodes { display:flex; gap:2px; }
+  .diffmodes button { border:0; background:transparent; padding:2px 8px; border-radius:5px; color:var(--muted); font-size:10px; cursor:pointer; }
+  .diffmodes button.active { background:var(--surface-2); color:var(--ink); font-weight:600; }
+  .diff { flex:1; overflow:auto; font-family:var(--mono); font-size:10px; }
+  .drow { display:grid; grid-template-columns:40px 40px 16px 1fr; line-height:1.6; }
+  .drow .n { color:var(--muted); text-align:right; padding:0 4px; }
+  .drow.add { background:rgba(34,197,94,.12); } .drow.del { background:rgba(239,68,68,.12); }
+  .drow.hunk { background:var(--surface-2); color:var(--muted); }
+  .simplepage { padding:14px; overflow:auto; color:var(--body); font-size:11.5px; }
+  .simplepage h4 { margin:0 0 10px; color:var(--ink); }
+  .kv { display:flex; justify-content:space-between; padding:8px 10px; border:1px solid var(--hairline); border-radius:8px; margin-bottom:8px; font-size:11px; }
+  .pill { background:var(--surface-2); border-radius:999px; padding:1px 8px; font-size:9.5px; color:var(--muted); }
+  .mobile-back { display:none; }
+  @media (max-width: 900px) {
+    :root { --rail-width:100vw; }
+    .prototype-banner { display:none; }
+    .shell { height:100vh; grid-template-columns:1fr; }
+    .nav, .sidebar, .chat { display:none; }
+    .rail { border-left:0; }
+    .rail-handle { display:none; }
+    .mobile-back { display:flex; }
+    .file-split { flex-direction:column; }
+    .tree { width:100%; height:40%; border-right:0; border-bottom:1px solid var(--hairline); }
+    .ws-head .root { display:none; }
+  }
+  .toast { position:fixed; right:16px; bottom:16px; background:#0f172a; color:#fff; padding:8px 12px; border-radius:8px; font-size:11px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<div class="prototype-banner">
+  <b>F070 · HTML 原型</b>
+  <span>拖拽右栏左边缘改宽度 · 双击边缘复位 · <code>⤢</code> 全屏 · <code>+</code> 打开功能页 · 点击文件树在编辑器打开</span>
+  <span class="spacer"></span>
+  <span style="cursor:pointer" onclick="toggleFull()">全屏切换</span>
+</div>
+<div class="shell" id="shell">
+  <div class="nav">
+    <div class="logo">S</div>
+    <div class="nav-item active">Threads</div>
+    <div class="nav-item">Tasks</div>
+    <div class="nav-item">Settings</div>
+  </div>
+  <div class="sidebar">
+    <div class="brand">SUPERAGENTTEAM</div>
+    <h2>Threads</h2>
+    <div class="new-btn">+ 新对话</div>
+    <div class="thread-row active"><div class="avatar" style="background:#0ea5e9"></div>F037 Thread-first E2E</div>
+    <div class="thread-row"><div class="avatar" style="background:#8b5cf6"></div>queue-测试</div>
+    <div class="thread-row"><div class="avatar" style="background:#f59e0b"></div>a2a-测试</div>
+  </div>
+  <div class="chat">
+    <div class="topbar">
+      <div class="title">F037 Thread-first E2E</div>
+      <div class="actions">
+        <button class="icon-btn" title="打开 Workspace" onclick="toggleFull()">▤</button>
+        <button class="icon-btn">☾</button>
+      </div>
+    </div>
+    <div class="messages">
+      <div class="bubble"><div class="who">operator</div>检查右边工作台的多页设计，文件页要像 VSCode</div>
+      <div class="bubble"><div class="who">operator</div>还要能拖宽度、能全屏</div>
+    </div>
+    <div class="composer">输入消息，Enter 发送，Shift+Enter 换行</div>
+  </div>
+  <div class="rail" id="rail">
+    <div class="rail-handle" id="handle" title="拖拽调整宽度，双击复位"></div>
+    <div class="rail-tabs" id="tabs"></div>
+    <div class="rail-body" id="pages"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SURFACES = {
+  files:    { label: "文件与代码", icon: "</>" },
+  changes:  { label: "变更",       icon: "±"  },
+  git:      { label: "Git",        icon: "⑂"  },
+  preview:  { label: "页面预览",   icon: "▣"  },
+  session:  { label: "状态与会话", icon: "◔"  },
+  tasks:    { label: "任务",       icon: "☰"  },
+};
+const FILES = {
+  "docs/F069-diff-viewer.md": {
+    lang: "md",
+    lines: [
+      '<span class="tok-t"># F069: Workspace diff 可视化</span>',
+      '',
+      '<span class="tok-t">## Why</span>',
+      '产物里的 diff 目前是纯文本着色，没有行号、hunk 结构与并排对比。',
+      '<span class="tok-t">## 用户结果</span>',
+      '- 默认 side-by-side，可切 unified',
+      '- 390 自动折叠为 unified',
+    ],
+  },
+  "docs/F068-syntax-highlight.md": {
+    lang: "md",
+    lines: [
+      '<span class="tok-t"># F068: Workspace 语法高亮</span>',
+      '',
+      'highlight.js core + 12 语言按需注册；逐行高亮。',
+      '<span class="tok-t">## 边界</span>',
+      '- 逐行高亮丢失跨行上下文（v2 记录）',
+    ],
+  },
+  "src/app.ts": {
+    lang: "ts",
+    lines: [
+      '<span class="tok-k">export</span> <span class="tok-k">const</span> x = <span class="tok-n">1</span>;',
+      '<span class="tok-k">export</span> <span class="tok-k">const</span> y = <span class="tok-n">2</span>;',
+      '<span class="tok-c">// workspace 示例文件</span>',
+      '<span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-t">greet</span>(name: <span class="tok-t">string</span>) {',
+      '  <span class="tok-k">return</span> <span class="tok-s">`hello ${name}`</span>;',
+      '}',
+    ],
+  },
+};
+let openTabs = ["files", "changes"];
+let activeTab = "files";
+let selFile = "docs/F069-diff-viewer.md";
+let diffMode = "split";
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 1600);
+}
+function renderTabs() {
+  const el = document.getElementById("tabs");
+  el.innerHTML = "";
+  openTabs.forEach((id) => {
+    const s = SURFACES[id];
+    const tab = document.createElement("div");
+    tab.className = "tab" + (id === activeTab ? " active" : "");
+    tab.innerHTML = `<span>${s.icon}</span><span>${s.label}</span><span class="t-close" data-close="${id}">×</span>`;
+    tab.onclick = (e) => {
+      if (e.target.dataset.close) { closeTab(e.target.dataset.close); return; }
+      activeTab = id; render();
+    };
+    el.appendChild(tab);
+  });
+  const add = document.createElement("div");
+  add.className = "tab-add"; add.textContent = "+"; add.title = "打开功能页";
+  add.onclick = () => { activeTab = "home"; render(); };
+  el.appendChild(add);
+  const spacer = document.createElement("div"); spacer.className = "tabs-spacer"; el.appendChild(spacer);
+  const full = document.createElement("button"); full.className = "icon-btn"; full.title = "全屏"; full.textContent = "⤢";
+  full.onclick = toggleFull; el.appendChild(full);
+  const focus = document.createElement("button"); focus.className = "icon-btn"; focus.title = "专注（收起导航）"; focus.textContent = "◱";
+  focus.onclick = () => toast("专注模式：仅保留当前页内容（原型占位）"); el.appendChild(focus);
+}
+function closeTab(id) {
+  openTabs = openTabs.filter((t) => t !== id);
+  if (activeTab === id) activeTab = openTabs[openTabs.length - 1] || "home";
+  render();
+}
+function openSurface(id) {
+  if (!openTabs.includes(id)) openTabs.push(id);
+  activeTab = id; render();
+}
+function pageShell(inner, head) {
+  return `<div class="ws-head"><b>Workspace</b><span class="root">codeteam · codeteam-work @ dc223e57</span><span class="spacer"></span><span style="color:var(--muted)">↻</span></div>${inner}`;
+}
+function renderHome() {
+  const cards = Object.entries(SURFACES).map(([id, s]) => `
+    <div class="card" onclick="openSurface('${id}')">
+      <div class="ic">${s.icon}</div>
+      <div class="name">${s.label}</div>
+      <div class="desc">${{files:"浏览与打开工作区文件",changes:"看看这次改了什么",git:"分支、提交与仓库状态",preview:"打开当前 worktree 的 Browser",session:"查看会话与运行详情",tasks:"任务与执行进度"}[id]}</div>
+    </div>`).join("");
+  return pageShell(`
+    <div class="home">
+      <h3>你想打开什么？</h3>
+      <div class="sub">选择一个功能，在右栏打开一页；可同时打开多页并在 tab 间切换。</div>
+      <div class="home-search">搜索文件、任务、状态或功能…</div>
+      <div class="cards">${cards}</div>
+    </div>`);
+}
+function renderFiles() {
+  const treeRows = [
+    ["▾ docs", "dir"], ["  F069-diff-viewer.md", "docs/F069-diff-viewer.md"],
+    ["  F068-syntax-highlight.md", "docs/F068-syntax-highlight.md"], ["▸ src", "src/app.ts"],
+    ["▸ packages", "dir"], ["  README.md", "dir"], ["  AGENTS.md", "dir"],
+  ].map(([label, target]) => `<div class="tree-row${target === selFile ? " sel" : ""}" data-file="${target}">${label}</div>`).join("");
+  const f = FILES[selFile];
+  const lines = f.lines.map((line, i) => `<div class="ln"><span class="no">${i + 1}</span><span>${line || " "}</span></div>`).join("");
+  const crumbs = selFile.split("/").map((s, i, a) => i === a.length - 1 ? `<b>${s}</b>` : `${s} / `).join("");
+  const html = pageShell(`
+    <div class="filepage">
+      <div class="crumbs">${crumbs}</div>
+      <div class="file-split">
+        <div class="tree">${treeRows}</div>
+        <div class="editor">
+          <div class="ed-tabs"><div class="ed-tab"><span style="color:var(--primary)">${f.lang === "md" ? "M↓" : "TS"}</span><span>${selFile.split("/").pop()}</span></div></div>
+          <div class="ed-body">${lines}</div>
+        </div>
+      </div>
+    </div>`);
+  return html;
+}
+function renderChanges() {
+  const rows = [
+    ["hunk", "@@ -1,3 +1,4 @@"], ["ctx", "const a = 1;"], ["del", "const b = 2;"], ["add", "const b = 3;"], ["add", "const c = 4;"],
+  ].map(([kind, text]) => {
+    const cls = kind === "add" ? "add" : kind === "del" ? "del" : kind === "hunk" ? "hunk" : "";
+    return `<div class="drow ${cls}"><span class="n">${kind === "add" ? "" : kind === "hunk" ? "" : "1"}</span><span class="n">${kind === "del" ? "" : "1"}</span><span>${kind === "add" ? "+" : kind === "del" ? "-" : " "}</span><span>${text}</span></div>`;
+  }).join("");
+  return pageShell(`
+    <div class="ws-head" style="border-top:1px solid var(--hairline)"><b style="font-size:10.5px">变更</b><span class="root">工作区未提交变更 · 3 files</span><span class="spacer"></span>
+      <div class="diffmodes"><button class="${diffMode === "split" ? "active" : ""}" onclick="setDiff('split')">Side-by-side</button><button class="${diffMode === "unified" ? "active" : ""}" onclick="setDiff('unified')">Unified</button></div>
+    </div>
+    <div class="diff">${rows}</div>`);
+}
+function setDiff(m) { diffMode = m; render(); }
+function renderSimple(id) {
+  const content = {
+    git: `<h4>Git</h4><div class="kv">branch <b>codeteam-work</b></div><div class="kv">HEAD <b>dc223e57</b></div><div class="kv">status <span class="pill">clean</span></div>`,
+    preview: `<h4>页面预览</h4><div class="kv">http://localhost:3005 <span class="pill">preview</span></div><div style="border:1px dashed var(--hairline);border-radius:8px;height:180px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px">iframe · 当前 worktree 页面</div>`,
+    session: `<h4>状态与会话</h4><div class="kv">Agent A <span class="pill">idle</span></div><div class="kv">session #2 <span class="pill">active</span></div><div class="kv">Turn 42 <span class="pill">done</span></div>`,
+    tasks: `<h4>任务</h4><div class="kv">F069 diff 可视化 <span class="pill">done</span></div><div class="kv">F070 工作台改造 <span class="pill">doing</span></div>`,
+  }[id];
+  return pageShell(`<div class="simplepage">${content}</div>`);
+}
+function render() {
+  renderTabs();
+  const pages = document.getElementById("pages");
+  let html = "";
+  if (activeTab === "home") html = renderHome();
+  else if (activeTab === "files") html = renderFiles();
+  else if (activeTab === "changes") html = renderChanges();
+  else html = renderSimple(activeTab);
+  pages.innerHTML = html;
+  pages.querySelectorAll("[data-file]").forEach((row) => {
+    row.onclick = () => { const f = row.dataset.file; if (FILES[f]) { selFile = f; render(); } };
+  });
+}
+function toggleFull() {
+  const shell = document.getElementById("shell");
+  shell.classList.toggle("is-full");
+  toast(shell.classList.contains("is-full") ? "全屏：Workspace 占满主区（Escape 退出）" : "退出全屏");
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.getElementById("shell").classList.contains("is-full")) toggleFull();
+});
+const handle = document.getElementById("handle");
+const shell = document.getElementById("shell");
+let dragging = false;
+handle.addEventListener("mousedown", () => { dragging = true; document.body.classList.add("resizing"); });
+window.addEventListener("mousemove", (e) => {
+  if (!dragging) return;
+  const width = Math.min(760, Math.max(320, window.innerWidth - e.clientX));
+  document.documentElement.style.setProperty("--rail-width", width + "px");
+});
+window.addEventListener("mouseup", () => { dragging = false; document.body.classList.remove("resizing"); });
+handle.addEventListener("dblclick", () => {
+  document.documentElement.style.setProperty("--rail-width", "420px");
+  toast("宽度已复位 420px");
+});
+render();
+</script>
+</body>
+</html>

@@ -58,4 +58,6 @@ F065 的右侧栏是固定宽度的单页三 tab；operator 实际使用中三�
 
 ## AC-E2E（0021）
 
-- 原型阶段：`n/a — HTML 原型，未进入产品实现；实现 PR 按 0021 补 B/U/P`。
+- B: n/a — HTML 原型阶段，未进入产品实现；实现 PR 按 0021 补 B 层证据。
+- U: n/a — 同上；原型截图见 `docs/prototypes/F070-workspace-workbench/screenshots/`。
+- P: n/a — 同上；无 runtime 变更。

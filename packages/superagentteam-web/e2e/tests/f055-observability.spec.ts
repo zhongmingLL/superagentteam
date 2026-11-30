@@ -9,7 +9,8 @@ test("F055 shows live telemetry traces, metrics, and logs for the active thread"
 	await panel.getByRole("tab", { name: "轨迹" }).click();
 	await expect(panel.getByText("superagentteam_post_message")).toBeVisible();
 
-	await rail.getByRole("tab", { name: "Observability" }).click();
+	await rail.getByRole("button", { name: "打开功能页" }).click();
+	await rail.getByRole("button", { name: /Observability/ }).click();
 	const obs = page.locator("section[aria-label='Observability']");
 	await expect(obs.getByText("Trace ring")).toBeVisible();
 	await expect(

@@ -4,7 +4,9 @@ test("F054 lists a sealed session chain and opens its digest and transcript", as
 	await page.goto("/");
 	await page.getByRole("link", { name: /F054 Sessions E2E/ }).click();
 	await page.getByRole("button", { name: "打开 Workspace" }).click();
-	await page.getByRole("tab", { name: "Sessions" }).click();
+	const rail = page.locator("aside[aria-label='Workspace 侧栏']");
+	await rail.getByRole("button", { name: "打开功能页" }).click();
+	await rail.getByRole("button", { name: /状态与会话/ }).click();
 
 	const panel = page.locator("section[aria-label='Sessions']");
 	await expect(panel.getByText("F064 Agent")).toBeVisible();

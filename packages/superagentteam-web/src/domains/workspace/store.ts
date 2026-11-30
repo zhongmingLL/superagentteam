@@ -1,15 +1,53 @@
 import { create } from "zustand";
 
-export type WorkspaceRailSection = "files" | "sessions" | "observability";
+export type WorkspaceSurface =
+	| "home"
+	| "files"
+	| "sessions"
+	| "observability"
+	| "changes"
+	| "git"
+	| "preview"
+	| "tasks";
+
+const DEFAULT_WIDTH = 420;
+const MIN_WIDTH = 320;
+const MAX_WIDTH = 760;
+const WIDTH_KEY = "superagentteam:workspace-width";
+
+function readWidth(): number {
+	try {
+		const raw = Number(window.localStorage.getItem(WIDTH_KEY));
+		if (Number.isFinite(raw) && raw >= MIN_WIDTH && raw <= MAX_WIDTH) return raw;
+	} catch {
+		// Storage can be unavailable in privacy modes.
+	}
+	return DEFAULT_WIDTH;
+}
+
+function writeWidth(width: number): void {
+	try {
+		window.localStorage.setItem(WIDTH_KEY, String(width));
+	} catch {
+		// Ignore storage failures; the in-memory width still works.
+	}
+}
 
 export interface WorkspaceUiState {
 	threadId: string | null;
 	open: boolean;
-	section: WorkspaceRailSection;
+	surfaces: WorkspaceSurface[];
+	activeSurface: WorkspaceSurface;
+	fullscreen: boolean;
+	width: number;
 	pendingOpen: { path: string; line?: number } | null;
 	toggle(threadId: string): void;
-	openFor(threadId: string, section?: WorkspaceRailSection): void;
-	setSection(section: WorkspaceRailSection): void;
+	openFor(threadId: string, surface?: WorkspaceSurface): void;
+	openSurface(surface: WorkspaceSurface): void;
+	closeSurface(surface: WorkspaceSurface): void;
+	setActiveSurface(surface: WorkspaceSurface): void;
+	setFullscreen(fullscreen: boolean): void;
+	setWidth(width: number): void;
 	requestOpen(path: string, line?: number): void;
 	consumePendingOpen(): void;
 	close(): void;
@@ -18,16 +56,49 @@ export interface WorkspaceUiState {
 export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 	threadId: null,
 	open: false,
-	section: "files",
+	surfaces: ["files"],
+	activeSurface: "files",
+	fullscreen: false,
+	width: readWidth(),
 	pendingOpen: null,
 	toggle(threadId) {
 		set((state) => (state.threadId === threadId ? { open: !state.open } : { threadId, open: true }));
 	},
-	openFor(threadId, section) {
-		set((state) => ({ threadId, open: true, section: section ?? state.section }));
+	openFor(threadId, surface = "files") {
+		set((state) => ({
+			threadId,
+			open: true,
+			activeSurface: surface,
+			surfaces:
+				surface !== "home" && !state.surfaces.includes(surface) ? [...state.surfaces, surface] : state.surfaces,
+		}));
 	},
-	setSection(section) {
-		set({ section });
+	openSurface(surface) {
+		set((state) => ({
+			activeSurface: surface,
+			surfaces:
+				surface !== "home" && !state.surfaces.includes(surface) ? [...state.surfaces, surface] : state.surfaces,
+		}));
+	},
+	closeSurface(surface) {
+		set((state) => {
+			const surfaces = state.surfaces.filter((item) => item !== surface);
+			if (state.activeSurface !== surface) return { surfaces };
+			const index = state.surfaces.indexOf(surface);
+			const next = surfaces[index] ?? surfaces[index - 1] ?? "home";
+			return { surfaces, activeSurface: next };
+		});
+	},
+	setActiveSurface(surface) {
+		set({ activeSurface: surface });
+	},
+	setFullscreen(fullscreen) {
+		set({ fullscreen });
+	},
+	setWidth(width) {
+		const next = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(width)));
+		writeWidth(next);
+		set({ width: next });
 	},
 	requestOpen(path, line) {
 		set({ pendingOpen: { path, line } });
@@ -36,6 +107,6 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 		set({ pendingOpen: null });
 	},
 	close() {
-		set({ open: false, pendingOpen: null });
+		set({ open: false, fullscreen: false, pendingOpen: null });
 	},
 }));

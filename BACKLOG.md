@@ -82,7 +82,7 @@ created: 2026-10-25
 | F067 | Workspace 联动 — 路径/行号跳转 + diff 打开文件 + 选中引用 | implemented — PR 待开；消息 inline code 文件引用可点击打开右栏并定位行；diff rich block「在 Workspace 打开」；预览选中引用到 composer；absolute path 仅 projectPath 前缀归一化；web-only ；PR #321 merged `8aaf32494`; reviewed HEAD `1f11af54e`; 砚砚 approve（含 P3 close() 清 pendingOpen）; CI 5/5; runtime 3005/3014 部署 `8aaf32494` | 宪宪 | [F067](docs/features/F067-workspace-links.md) |
 | F068 | Workspace 代码语法高亮 | implemented — PR 待开；highlight.js@10.7.3 core + 12 语言按需注册；text viewer 逐行高亮（前 1500 行）；深浅主题 token 配色；行号/截断/定位不变；XSS 转义测试 ；PR #323 merged `a162d8f3c`; reviewed HEAD `8512d2f1b`; 砚砚 approve; CI 5/5; runtime 3005/3014 部署 `a162d8f3c` | 宪宪 | [F068](docs/features/F068-syntax-highlight.md) |
 | F069 | Workspace diff 可视化（side-by-side / unified） | implemented — PR 待开；unified diff 解析（多 hunk/CRLF/行号）；DiffViewer 默认 split + 切 unified；390 自动 unified；产物 code artifact 接入；非 diff 回退纯文本 ；PR #325 merged `6dde874aa`; reviewed HEAD `ad353a3ce`; 砚砚 approve; CI 5/5; runtime 3005/3014 部署 `6dde874aa` | 宪宪 | [F069](docs/features/F069-diff-viewer.md) |
-| F070 | Workspace Workbench — 拖拽/全屏/多页 + VSCode 式文件页 | prototype — HTML 原型 `docs/prototypes/F070-workspace-workbench/`（拖拽 320–760 + 双击复位、全屏、多 tab + Home 卡片、面包屑/树/编辑器/行号/高亮、390）；待 operator review 后正式立项实现 | 宪宪 | [F070](docs/features/F070-workspace-workbench.md) |
+| F070 | Workspace Workbench — 拖拽/全屏/多页 + VSCode 式文件页 | in-progress — HTML 原型 operator 已确认；实现中 `docs/prototypes/F070-workspace-workbench/`（拖拽 320–760 + 双击复位、全屏、多 tab + Home 卡片、面包屑/树/编辑器/行号/高亮、390）；待 operator review 后正式立项实现 | 宪宪 | [F070](docs/features/F070-workspace-workbench.md) |
 
 > F030.5 account/provider catalog design: [plan 0045](docs/plans/0045-f030.5-account-provider-catalog.md)
 > （design only；固定 v1 vendor catalog 不再继续打补丁）。

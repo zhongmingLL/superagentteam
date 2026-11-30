@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type MouseEvent as ReactMouseEvent } from "react";
 
 import type { AgentView } from "@/domains/agent/api";
 import type { ArtifactsApi } from "@/domains/artifacts/api";
@@ -6,16 +6,30 @@ import type { SessionApi } from "@/domains/session/api";
 import type { TelemetryApi } from "@/domains/telemetry/api";
 import type { TrajectoryApi } from "@/domains/trajectory/api";
 import type { WorkspaceApi } from "@/domains/workspace/api";
-import { useWorkspaceStore, type WorkspaceRailSection } from "@/domains/workspace/store";
+import { useWorkspaceStore, type WorkspaceSurface } from "@/domains/workspace/store";
 import { ObservabilityPanel } from "@/components/observability/ObservabilityPanel";
 import { SessionChainPanel } from "@/components/session/SessionChainPanel";
+import { WorkspaceHome } from "@/components/workspace/WorkspaceHome";
 import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
+import { Icon } from "@/components/ui/Icon";
 
-const SECTIONS: ReadonlyArray<{ id: WorkspaceRailSection; label: string }> = [
-	{ id: "files", label: "文件" },
-	{ id: "sessions", label: "Sessions" },
-	{ id: "observability", label: "Observability" },
-];
+const SURFACE_LABELS: Record<WorkspaceSurface, string> = {
+	home: "工作区",
+	files: "文件与代码",
+	sessions: "Sessions",
+	observability: "Observability",
+	changes: "变更",
+	git: "Git",
+	preview: "页面预览",
+	tasks: "任务",
+};
+
+const PLACEHOLDERS: Partial<Record<WorkspaceSurface, { title: string; note: string }>> = {
+	changes: { title: "变更", note: "工作区未提交变更（待接 git diff API）" },
+	git: { title: "Git", note: "分支、提交与仓库状态（待接入）" },
+	preview: { title: "页面预览", note: "当前 worktree 的页面预览（待接入）" },
+	tasks: { title: "任务", note: "任务与执行进度（待接入）" },
+};
 
 export interface RightRailProps {
 	threadId: string;
@@ -42,36 +56,111 @@ export function RightRail({
 	sessionApi,
 	telemetryApi,
 }: RightRailProps) {
-	const section = useWorkspaceStore((state) => state.section);
-	const setSection = useWorkspaceStore((state) => state.setSection);
+	const surfaces = useWorkspaceStore((state) => state.surfaces);
+	const activeSurface = useWorkspaceStore((state) => state.activeSurface);
+	const fullscreen = useWorkspaceStore((state) => state.fullscreen);
+	const width = useWorkspaceStore((state) => state.width);
+	const openSurface = useWorkspaceStore((state) => state.openSurface);
+	const closeSurface = useWorkspaceStore((state) => state.closeSurface);
+	const setActiveSurface = useWorkspaceStore((state) => state.setActiveSurface);
+	const setFullscreen = useWorkspaceStore((state) => state.setFullscreen);
+	const setWidth = useWorkspaceStore((state) => state.setWidth);
 
 	useEffect(() => {
 		const handler = (event: KeyboardEvent): void => {
-			if (event.key === "Escape" && section !== "sessions") onClose();
+			if (event.key !== "Escape") return;
+			if (fullscreen) setFullscreen(false);
+			else if (activeSurface !== "sessions") onClose();
 		};
 		document.addEventListener("keydown", handler);
 		return () => document.removeEventListener("keydown", handler);
-	}, [onClose, section]);
+	}, [activeSurface, fullscreen, onClose, setFullscreen]);
+
+	const startResize = (event: ReactMouseEvent<HTMLDivElement>): void => {
+		event.preventDefault();
+		const startX = event.clientX;
+		const startWidth = width;
+		const move = (moveEvent: MouseEvent): void => {
+			setWidth(startWidth + (startX - moveEvent.clientX));
+		};
+		const stop = (): void => {
+			window.removeEventListener("mousemove", move);
+			window.removeEventListener("mouseup", stop);
+		};
+		window.addEventListener("mousemove", move);
+		window.addEventListener("mouseup", stop);
+	};
+
+	const placeholder = PLACEHOLDERS[activeSurface];
 
 	return (
-		<aside className="st-right-rail" aria-label="Workspace 侧栏">
+		<aside
+			className={`st-right-rail${fullscreen ? " is-fullscreen" : ""}`}
+			aria-label="Workspace 侧栏"
+			style={fullscreen ? undefined : { width }}
+		>
+			<div
+				className="st-right-rail-resize"
+				role="separator"
+				aria-orientation="vertical"
+				aria-label="调整 Workspace 宽度"
+				onMouseDown={startResize}
+				onDoubleClick={() => setWidth(420)}
+			/>
+			<header className="st-right-rail-head">
+				<strong>Workspace</strong>
+				{rootLabel ? <span className="st-right-rail-root">{rootLabel}</span> : null}
+				<span className="st-right-rail-spacer" />
+				<button
+					type="button"
+					className="st-icon-button"
+					aria-label={fullscreen ? "退出全屏" : "全屏"}
+					onClick={() => setFullscreen(!fullscreen)}
+				>
+					<Icon name="expand" size={15} />
+				</button>
+				<button type="button" className="st-icon-button" aria-label="关闭 Workspace" onClick={onClose}>
+					<Icon name="close" size={16} />
+				</button>
+			</header>
 			<div className="st-right-rail-tabs" role="tablist" aria-label="工作区视图">
-				{SECTIONS.map((item) => (
-					<button
-						key={item.id}
-						type="button"
-						role="tab"
-						aria-selected={section === item.id}
-						className={`st-right-rail-tab${section === item.id ? " is-active" : ""}`}
-						onClick={() => setSection(item.id)}
+				{surfaces.map((surface) => (
+					<div
+						key={surface}
+						className={`st-right-rail-tab${activeSurface === surface ? " is-active" : ""}`}
 					>
-						{item.label}
-					</button>
+						<button
+							type="button"
+							role="tab"
+							aria-selected={activeSurface === surface}
+							onClick={() => setActiveSurface(surface)}
+						>
+							{SURFACE_LABELS[surface]}
+						</button>
+						<button
+							type="button"
+							className="st-right-rail-tab-close"
+							aria-label={`关闭 ${SURFACE_LABELS[surface]}`}
+							onClick={() => closeSurface(surface)}
+						>
+							×
+						</button>
+					</div>
 				))}
+				<button
+					type="button"
+					className="st-right-rail-tab-add"
+					aria-label="打开功能页"
+					onClick={() => setActiveSurface("home")}
+				>
+					+
+				</button>
 			</div>
 			<div className="st-right-rail-body">
-				{section === "files" ? (
+				{activeSurface === "home" ? <WorkspaceHome onOpen={openSurface} /> : null}
+				{activeSurface === "files" ? (
 					<WorkspacePanel
+						embedded
 						threadId={threadId}
 						rootLabel={rootLabel}
 						api={workspaceApi}
@@ -81,11 +170,17 @@ export function RightRail({
 						onClose={onClose}
 					/>
 				) : null}
-				{section === "sessions" ? (
+				{activeSurface === "sessions" ? (
 					<SessionChainPanel threadId={threadId} agents={agents} api={sessionApi} onClose={onClose} />
 				) : null}
-				{section === "observability" ? (
+				{activeSurface === "observability" ? (
 					<ObservabilityPanel threadId={threadId} api={telemetryApi} onClose={onClose} />
+				) : null}
+				{placeholder ? (
+					<section className="st-workspace-placeholder" aria-label={placeholder.title}>
+						<h3>{placeholder.title}</h3>
+						<p>{placeholder.note}</p>
+					</section>
 				) : null}
 			</div>
 		</aside>

@@ -14,6 +14,7 @@ const workspaceApi = {
 	tree: vi.fn(async () => ({ path: "", entries: [], truncated: false })),
 	file: vi.fn(),
 	rawUrl: (threadId: string, path: string) => `/raw?${threadId}&${path}`,
+	search: vi.fn(async () => ({ mode: "content", query: "", results: [], scannedFiles: 0, truncated: false })),
 } as unknown as WorkspaceApi;
 
 const sessionApi = {
@@ -40,56 +41,89 @@ const telemetryApi = {
 	logs: vi.fn(async () => ({ availability: "available" as const, entries: [] })),
 } as unknown as Pick<TelemetryApi, "traces" | "metrics" | "logs" | "health">;
 
-beforeEach(() => {
-	useWorkspaceStore.setState({ threadId: "t1", open: true, section: "files" });
-});
+function resetStore(): void {
+	useWorkspaceStore.setState({
+		threadId: "t1",
+		open: true,
+		surfaces: ["files"],
+		activeSurface: "files",
+		fullscreen: false,
+		width: 420,
+		pendingOpen: null,
+	});
+}
 
-describe("right rail", () => {
-	it("defaults to files and switches sections via tabs", async () => {
-		render(
-			<RightRail
-				threadId="t1"
-				agents={agents}
-				onClose={() => {}}
-				workspaceApi={workspaceApi}
-				sessionApi={sessionApi}
-				telemetryApi={telemetryApi}
-			/>,
-		);
+function renderRail(onClose = vi.fn()) {
+	return render(
+		<RightRail
+			threadId="t1"
+			agents={agents}
+			onClose={onClose}
+			workspaceApi={workspaceApi}
+			sessionApi={sessionApi}
+			telemetryApi={telemetryApi}
+		/>,
+	);
+}
 
-		const tabs = within(screen.getByRole("tablist", { name: "工作区视图" }));
-		expect(tabs.getByRole("tab", { name: "文件" })).toHaveAttribute("aria-selected", "true");
-		expect(screen.getByLabelText("Workspace")).toBeInTheDocument();
+beforeEach(resetStore);
 
-		fireEvent.click(tabs.getByRole("tab", { name: "Sessions" }));
-		expect(tabs.getByRole("tab", { name: "Sessions" })).toHaveAttribute("aria-selected", "true");
-		expect(await screen.findByRole("heading", { name: "Session chain" })).toBeInTheDocument();
-		expect(screen.queryByLabelText("Workspace")).not.toBeInTheDocument();
-
-		fireEvent.click(tabs.getByRole("tab", { name: "Observability" }));
-		expect(await screen.findByRole("heading", { name: "Observability" })).toBeInTheDocument();
-		expect(screen.queryByRole("heading", { name: "Session chain" })).not.toBeInTheDocument();
+describe("F070 workspace workbench rail", () => {
+	it("puts the Workspace header above the tabs and defaults to the files surface", async () => {
+		renderRail();
+		const rail = screen.getByLabelText("Workspace 侧栏");
+		const header = within(rail).getByText("Workspace");
+		expect(header).toBeInTheDocument();
+		expect(screen.getByRole("tab", { name: "文件与代码" })).toHaveAttribute("aria-selected", "true");
+		expect(await screen.findByLabelText("Workspace")).toBeInTheDocument();
 	});
 
-	it("closes on Escape for files and observability sections", async () => {
-		const onClose = vi.fn();
-		render(
-			<RightRail
-				threadId="t1"
-				agents={agents}
-				onClose={onClose}
-				workspaceApi={workspaceApi}
-				sessionApi={sessionApi}
-				telemetryApi={telemetryApi}
-			/>,
-		);
+	it("opens Home cards and surfaces from the + button", async () => {
+		renderRail();
+		fireEvent.click(screen.getByRole("button", { name: "打开功能页" }));
+		expect(screen.getByText("你想打开什么？")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: /状态与会话/ }));
+		expect(screen.getByRole("tab", { name: "Sessions" })).toHaveAttribute("aria-selected", "true");
+		expect(await screen.findByRole("heading", { name: "Session chain" })).toBeInTheDocument();
 
+		fireEvent.click(screen.getByRole("button", { name: "打开功能页" }));
+		fireEvent.click(screen.getByRole("button", { name: /Observability/ }));
+		expect(await screen.findByRole("heading", { name: "Observability" })).toBeInTheDocument();
+	});
+
+	it("closes a surface tab and falls back when the active one closes", async () => {
+		renderRail();
+		fireEvent.click(screen.getByRole("button", { name: "打开功能页" }));
+		fireEvent.click(screen.getByRole("button", { name: /状态与会话/ }));
+		fireEvent.click(screen.getByRole("button", { name: "关闭 Sessions" }));
+		expect(useWorkspaceStore.getState().surfaces).not.toContain("sessions");
+		expect(screen.queryByRole("tab", { name: "Sessions" })).not.toBeInTheDocument();
+	});
+
+	it("resizes with drag and resets with double click", () => {
+		renderRail();
+		const separator = screen.getByRole("separator", { name: "调整 Workspace 宽度" });
+		fireEvent.mouseDown(separator, { clientX: 800 });
+		fireEvent.mouseMove(window, { clientX: 700 });
+		fireEvent.mouseUp(window);
+		expect(useWorkspaceStore.getState().width).toBe(520);
+
+		fireEvent.doubleClick(separator);
+		expect(useWorkspaceStore.getState().width).toBe(420);
+	});
+
+	it("toggles fullscreen and exits with Escape", async () => {
+		renderRail();
+		fireEvent.click(screen.getByRole("button", { name: "全屏" }));
+		expect(screen.getByLabelText("Workspace 侧栏")).toHaveClass("is-fullscreen");
+		fireEvent.keyDown(document, { key: "Escape" });
+		await waitFor(() => expect(screen.getByLabelText("Workspace 侧栏")).not.toHaveClass("is-fullscreen"));
+	});
+
+	it("closes the rail on Escape outside sessions", () => {
+		const onClose = vi.fn();
+		renderRail(onClose);
 		fireEvent.keyDown(document, { key: "Escape" });
 		expect(onClose).toHaveBeenCalledTimes(1);
-
-		useWorkspaceStore.setState({ section: "observability" });
-		await waitFor(() => expect(screen.getByRole("heading", { name: "Observability" })).toBeInTheDocument());
-		fireEvent.keyDown(document, { key: "Escape" });
-		expect(onClose).toHaveBeenCalledTimes(2);
 	});
 });

@@ -58,6 +58,7 @@ export interface WorkspacePanelProps {
 	trajectoryApi?: TrajectoryApi;
 	agentLabel?: (agentId: string) => string;
 	onClose: () => void;
+	embedded?: boolean;
 }
 
 export function WorkspacePanel({
@@ -68,6 +69,7 @@ export function WorkspacePanel({
 	trajectoryApi,
 	agentLabel,
 	onClose,
+	embedded = false,
 }: WorkspacePanelProps) {
 	const [mode, setMode] = useState<"files" | "artifacts" | "trajectory">("files");
 	const [artifactsRefresh, setArtifactsRefresh] = useState(0);
@@ -358,6 +360,7 @@ export function WorkspacePanel({
 	const rootTree = trees[""];
 	return (
 		<aside className="st-workspace-panel" aria-label="Workspace">
+			{embedded ? null : (
 			<header className="st-workspace-header">
 				<div className="st-workspace-title">
 					<strong>Workspace</strong>
@@ -384,6 +387,7 @@ export function WorkspacePanel({
 					</button>
 				</div>
 			</header>
+			)}
 			<div className="st-workspace-tabs" role="tablist" aria-label="Workspace 模式">
 				<button
 					type="button"
@@ -412,9 +416,24 @@ export function WorkspacePanel({
 				>
 					轨迹
 				</button>
+				{embedded ? (
+					<button
+						type="button"
+						className="st-icon-button st-workspace-refresh"
+						aria-label={mode === "files" ? "刷新 Workspace" : mode === "artifacts" ? "刷新产物" : "刷新轨迹"}
+						onClick={() => {
+							if (mode === "files") void refresh();
+							else if (mode === "artifacts") setArtifactsRefresh((current) => current + 1);
+							else setTrajectoryRefresh((current) => current + 1);
+						}}
+						disabled={refreshing}
+					>
+						<Icon name="refresh" size={14} />
+					</button>
+				) : null}
 			</div>
 			{mode === "files" ? (
-			<div className="st-workspace-body">
+			<>
 				<div className="st-workspace-search" role="search">
 					<input
 						type="search"
@@ -442,6 +461,7 @@ export function WorkspacePanel({
 						</button>
 					</div>
 				</div>
+				<div className="st-workspace-body">
 				{searchQuery.trim() !== "" ? (
 					<div className="st-workspace-tree" role="list" aria-label="搜索结果">
 						{searching ? <p className="st-workspace-note">搜索中…</p> : null}
@@ -523,7 +543,8 @@ export function WorkspacePanel({
 						{renderViewer()}
 					</div>
 				</section>
-			</div>
+				</div>
+			</>
 			) : mode === "artifacts" ? (
 				<ArtifactsPane threadId={threadId} api={artifactsApi} refreshSignal={artifactsRefresh} />
 			) : (

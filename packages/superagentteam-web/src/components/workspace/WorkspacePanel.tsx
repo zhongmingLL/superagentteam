@@ -187,6 +187,7 @@ export function WorkspacePanel({
 	treesRef.current = trees;
 	const highlightedLineRef = useRef<HTMLSpanElement | null>(null);
 	const selectedRowRef = useRef<HTMLButtonElement | null>(null);
+	const revealedPathRef = useRef<string | null>(null);
 	const editorRef = useRef<HTMLTextAreaElement | null>(null);
 	const highlightLayerRef = useRef<HTMLPreElement | null>(null);
 	const gutterRef = useRef<HTMLDivElement | null>(null);
@@ -367,8 +368,12 @@ export function WorkspacePanel({
 
 	useEffect(() => {
 		if (activePath === null) return;
-		selectedRowRef.current?.scrollIntoView?.({ block: "nearest" });
-	}, [activePath, expanded]);
+		if (revealedPathRef.current === activePath) return;
+		const row = selectedRowRef.current;
+		if (row === null) return;
+		row.scrollIntoView?.({ block: "nearest" });
+		revealedPathRef.current = activePath;
+	}, [activePath, expanded, trees]);
 
 	const activateTab = (path: string): void => {
 		setActivePath(path);

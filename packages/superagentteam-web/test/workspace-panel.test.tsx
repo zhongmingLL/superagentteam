@@ -187,6 +187,36 @@ describe("F057 WorkspacePanel", () => {
 		expect(editor).toHaveAttribute("wrap", "off");
 	});
 
+	it("scrolls the revealed row into view after its ancestor tree loads", async () => {
+		const api = fakeApi();
+		const scrollIntoView = vi.fn();
+		Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+			configurable: true,
+			value: scrollIntoView,
+		});
+		try {
+			render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+			await screen.findByRole("button", { name: /README\.md/ });
+			useWorkspaceStore.setState({ pendingOpen: null });
+
+			act(() => {
+				useWorkspaceStore.getState().requestOpen("docs/guide.md");
+			});
+
+			await screen.findByRole("button", { name: /guide\.md/ });
+			await waitFor(() => {
+				expect(scrollIntoView).toHaveBeenCalled();
+			});
+			expect(scrollIntoView.mock.calls[0]?.[0]).toEqual({ block: "nearest" });
+			const guideRow = screen
+				.getAllByRole("button", { name: /guide\.md/ })
+				.find((element) => element.classList.contains("st-workspace-row"));
+			expect(guideRow).toHaveClass("is-selected");
+		} finally {
+			Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+		}
+	});
+
 	it("edits a text file and saves with the loaded base sha", async () => {
 		const api = fakeApi();
 		const { container } = render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);

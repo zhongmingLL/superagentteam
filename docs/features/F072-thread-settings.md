@@ -55,6 +55,15 @@ Clowder 那样管理对话：不能置顶、收藏、打标签、软删除后恢
 - **UI 面**：drawer/标签/回收站涉及侧栏交互；需要 1440/390 实机验收。
 - **范围**：P0 不碰 goal/effort/speed，避免引入 provider 能力依赖。
 
+## AC-E2E（0021）
+
+- B: `packages/superagentteam-daemon/test/f072-thread-settings.test.ts`
+  （pin/favorite/labels、软删除/回收站/恢复、CSRF/非法输入/无部分写入）。
+- U: `packages/superagentteam-web/e2e/tests/f072-thread-settings.spec.ts`
+  （设置 drawer → 置顶/收藏 → 新建标签 → 删除 → 回收站恢复）；视觉证据
+  `docs/design/F072/`。
+- P: n/a — 无调度/写路径变更。
+
 ## 实现与验证（本地，待合并）
 
 - migration 009：`threads.pinned_at/favorited_at` + `labels/thread_labels`。

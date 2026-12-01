@@ -13,6 +13,16 @@ export interface ThreadSidebarProps {
 	onClose: () => void;
 }
 
+type SidebarView = "pinned" | "recent" | "project" | "favorites" | "labels";
+
+const SIDEBAR_VIEWS: Array<{ id: SidebarView; label: string; icon: "pin" | "clock" | "folder" | "star" | "tag" }> = [
+	{ id: "pinned", label: "置顶", icon: "pin" },
+	{ id: "recent", label: "最近", icon: "clock" },
+	{ id: "project", label: "项目", icon: "folder" },
+	{ id: "favorites", label: "收藏", icon: "star" },
+	{ id: "labels", label: "标签", icon: "tag" },
+];
+
 export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 	const allThreads = useThreadStore((state) => state.threads);
 	const status = useThreadStore((state) => state.status);
@@ -24,10 +34,25 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 	const labelFilter = useThreadStore((state) => state.labelFilter);
 	const setLabelFilter = useThreadStore((state) => state.setLabelFilter);
 	const loadLabels = useThreadStore((state) => state.loadLabels);
-	const threads = useMemo(
-		() => filterThreads(sortThreads(allThreads), query, labelFilter),
-		[allThreads, query, labelFilter],
-	);
+	const trashed = useThreadStore((state) => state.trashed);
+	const loadTrash = useThreadStore((state) => state.loadTrash);
+	const [view, setView] = useState<SidebarView>("recent");
+	const threads = useMemo(() => {
+		const filtered = filterThreads(sortThreads(allThreads), query, view === "labels" ? labelFilter : null);
+		if (view === "pinned") return filtered.filter((thread) => thread.pinnedAt != null);
+		if (view === "favorites") return filtered.filter((thread) => thread.favoritedAt != null);
+		return filtered;
+	}, [allThreads, labelFilter, query, view]);
+	const projectGroups = useMemo(() => {
+		if (view !== "project") return [];
+		const groups = new Map<string, typeof threads>();
+		for (const thread of threads) {
+			const group = groups.get(thread.projectPath);
+			if (group) group.push(thread);
+			else groups.set(thread.projectPath, [thread]);
+		}
+		return [...groups.entries()];
+	}, [threads, view]);
 	const showDialog = useNewThreadDialog((state) => state.show);
 	const [settingsThreadId, setSettingsThreadId] = useState<string | null>(null);
 	const [trashOpen, setTrashOpen] = useState(false);
@@ -38,6 +63,10 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 	useEffect(() => {
 		void loadLabels();
 	}, [loadLabels]);
+
+	useEffect(() => {
+		void loadTrash();
+	}, [loadTrash]);
 
 	return (
 		<aside className={`st-sidebar${open ? " is-open" : ""}`} aria-label="对话列表">
@@ -83,7 +112,22 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 					title="只搜索当前已加载的对话"
 				/>
 			</div>
-			{labels.length > 0 ? (
+			<div className="st-sidebar-viewbar" role="tablist" aria-label="对话视图">
+				{SIDEBAR_VIEWS.map((item) => (
+					<button
+						key={item.id}
+						type="button"
+						role="tab"
+						aria-selected={view === item.id}
+						className={`st-sidebar-view${view === item.id ? " is-active" : ""}`}
+						onClick={() => setView(item.id)}
+					>
+						<Icon name={item.icon} size={12} />
+						<span>{item.label}</span>
+					</button>
+				))}
+			</div>
+			{view === "labels" && labels.length > 0 ? (
 				<div className="st-label-filter" aria-label="按标签筛选">
 					<button
 						type="button"
@@ -107,12 +151,7 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 			) : null}
 			<div className="st-sidebar-section">
 				<span>THREADS</span>
-				<span className="st-sidebar-section-actions">
-					<span>{threads.length}</span>
-					<button type="button" className="st-link-button" onClick={() => setTrashOpen(true)}>
-						回收站
-					</button>
-				</span>
+				<span>{threads.length}</span>
 			</div>
 			<div className="st-thread-list">
 				{status === "loading" && threads.length === 0 ? <p className="st-sidebar-note">正在加载对话…</p> : null}
@@ -124,16 +163,39 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 						</button>
 					</div>
 				) : null}
-				{status === "ready" && threads.length === 0 && query.trim() === "" ? (
-					<p className="st-sidebar-note">还没有对话。点「新对话」开始。</p>
+				{status === "ready" && threads.length === 0 ? (
+					<p className="st-sidebar-note">
+						{query.trim() !== ""
+							? "没有匹配的对话。"
+							: view === "pinned"
+								? "没有置顶对话。"
+								: view === "favorites"
+									? "没有收藏对话。"
+									: view === "labels"
+										? "没有匹配标签的对话。"
+										: "还没有对话。点「新对话」开始。"}
+					</p>
 				) : null}
-				{status === "ready" && threads.length === 0 && query.trim() !== "" ? (
-					<p className="st-sidebar-note">没有匹配的对话。</p>
-				) : null}
-				{threads.map((thread) => (
-					<ThreadRow key={thread.id} thread={thread} onOpenSettings={setSettingsThreadId} />
-				))}
+				{view === "project"
+					? projectGroups.map(([projectPath, items]) => (
+							<div key={projectPath} className="st-thread-group">
+								<div className="st-thread-group-head" title={projectPath}>
+									{projectPath}
+								</div>
+								{items.map((thread) => (
+									<ThreadRow key={thread.id} thread={thread} onOpenSettings={setSettingsThreadId} />
+								))}
+							</div>
+						))
+					: threads.map((thread) => (
+							<ThreadRow key={thread.id} thread={thread} onOpenSettings={setSettingsThreadId} />
+						))}
 			</div>
+			<button type="button" className="st-sidebar-trash" onClick={() => setTrashOpen(true)}>
+				<Icon name="trash" size={14} />
+				<span>回收站</span>
+				{trashed.length > 0 ? <span className="st-sidebar-trash-count">{trashed.length}</span> : null}
+			</button>
 			<div className="st-sidebar-profile">
 				<span className="st-operator-avatar" aria-hidden="true">
 					O

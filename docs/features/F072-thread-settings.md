@@ -88,3 +88,18 @@ Clowder 那样管理对话：不能置顶、收藏、打标签、软删除后恢
   favorite/unfavorite、创建/删除临时标签，最终状态还原。
 - 截图：`docs/design/F072/f072-settings-1440.png`、
   `f072-settings-390.png`。
+
+## Follow-up（2026-12-02：侧栏 UI 重排）
+
+operator 实机反馈 3 点：
+
+1. **回收站移到底部**：从 THREADS 标题右侧移到 thread 列表最下方的固定 row，
+   显示已删除数量（与 Clowder 一致）。
+2. **搜索下增加视图导航**：置顶 / 最近 / 项目 / 收藏 / 标签；项目视图按
+   `projectPath` 分组，标签视图显示标签 chips。
+3. **行左侧 hover pin 快捷按钮**：默认隐藏，hover/focus 出现；已置顶对话
+   常显；点击直接 pin/unpin，不触发导航；标题旁的 pin 标记移除。
+
+验证：web 233/233、E2E 25/25、`npm run check` 绿；截图
+`docs/design/F072/f072-sidebar-ui-1440.png`、
+`f072-sidebar-ui-390.png`。

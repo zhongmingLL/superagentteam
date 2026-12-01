@@ -117,6 +117,7 @@ describe("thread sidebar", () => {
 			</MemoryRouter>,
 		);
 
+		fireEvent.click(screen.getByRole("tab", { name: "标签" }));
 		fireEvent.click(screen.getByRole("button", { name: /bug/ }));
 		expect(screen.getByText("Alpha")).toBeInTheDocument();
 		expect(screen.queryByText("Beta")).not.toBeInTheDocument();
@@ -139,7 +140,7 @@ describe("thread sidebar", () => {
 			</MemoryRouter>,
 		);
 
-		fireEvent.click(screen.getByRole("button", { name: "回收站" }));
+		fireEvent.click(screen.getByRole("button", { name: /回收站/ }));
 		expect(screen.getByRole("dialog", { name: "回收站" })).toBeInTheDocument();
 		expect(screen.getByText("Trashed")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "恢复" }));
@@ -185,6 +186,55 @@ describe("thread sidebar", () => {
 				tokenBudget: null,
 			}),
 		);
+	});
+
+	it("toggles pin from the row shortcut", async () => {
+		const updateSettings = vi.fn(async (threadId: string, patch: Record<string, unknown>) => ({
+			...thread({ id: threadId }),
+			...(patch.pinned !== undefined ? { pinnedAt: patch.pinned ? 1 : null } : {}),
+		}));
+		useThreadStore.setState({ threads: [thread()], status: "ready", updateSettings });
+		render(
+			<MemoryRouter>
+				<ThreadSidebar open onClose={() => {}} />
+			</MemoryRouter>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "置顶 Alpha" }));
+		await waitFor(() => expect(updateSettings).toHaveBeenCalledWith("thread:1", { pinned: true }));
+	});
+
+	it("filters threads from the sidebar view bar", () => {
+		useThreadStore.setState({
+			threads: [
+				thread({ id: "thread:pinned", title: "Pinned", pinnedAt: 10, projectPath: "/tmp/a" }),
+				thread({ id: "thread:fav", title: "Favorite", favoritedAt: 10, projectPath: "/tmp/b" }),
+				thread({ id: "thread:plain", title: "Plain", projectPath: "/tmp/b" }),
+			],
+			status: "ready",
+		});
+		render(
+			<MemoryRouter>
+				<ThreadSidebar open onClose={() => {}} />
+			</MemoryRouter>,
+		);
+
+		fireEvent.click(screen.getByRole("tab", { name: "置顶" }));
+		expect(screen.getByText("Pinned")).toBeInTheDocument();
+		expect(screen.queryByText("Favorite")).not.toBeInTheDocument();
+		expect(screen.queryByText("Plain")).not.toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("tab", { name: "收藏" }));
+		expect(screen.getByText("Favorite")).toBeInTheDocument();
+		expect(screen.queryByText("Pinned")).not.toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("tab", { name: "项目" }));
+		expect(screen.getAllByText("/tmp/a").length).toBeGreaterThan(0);
+		expect(screen.getAllByText("/tmp/b").length).toBeGreaterThan(0);
+
+		fireEvent.click(screen.getByRole("tab", { name: "标签" }));
+		expect(screen.getByRole("tab", { name: "最近" })).toBeInTheDocument();
+		expect(screen.getByRole("tab", { name: "置顶" })).toBeInTheDocument();
 	});
 
 	it("renames a thread from the row more-actions menu", async () => {

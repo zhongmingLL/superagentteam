@@ -5,6 +5,11 @@ test("F072 manages thread settings, labels, pin and trash restore", async ({ pag
 	const threadLink = page.getByRole("link", { name: /F057 Workspace E2E/ });
 	await expect(threadLink).toBeVisible();
 	const row = page.locator(".st-thread-row-wrap").filter({ hasText: "F057 Workspace E2E" });
+	await expect(page.getByRole("tab", { name: "置顶" })).toBeVisible();
+	await expect(page.getByRole("tab", { name: "最近" })).toBeVisible();
+	await expect(page.getByRole("tab", { name: "项目" })).toBeVisible();
+	await expect(page.getByRole("tab", { name: "收藏" })).toBeVisible();
+	await expect(page.getByRole("tab", { name: "标签" })).toBeVisible();
 
 	await row.hover();
 	await row.getByRole("button", { name: "更多操作" }).click();
@@ -23,6 +28,11 @@ test("F072 manages thread settings, labels, pin and trash restore", async ({ pag
 	await expect(drawer.getByRole("checkbox", { name: "重要" })).toBeChecked();
 	await drawer.getByRole("button", { name: "关闭对话设置" }).click();
 	await expect(row.getByText("重要")).toBeVisible();
+	await row.hover();
+	await row.getByRole("button", { name: "取消置顶 F057 Workspace E2E" }).click();
+	await expect(row.getByRole("button", { name: "置顶 F057 Workspace E2E" })).toBeVisible();
+	await row.getByRole("button", { name: "置顶 F057 Workspace E2E" }).click();
+	await expect(row.getByRole("button", { name: "取消置顶 F057 Workspace E2E" })).toBeVisible();
 
 	await row.hover();
 	await row.getByRole("button", { name: "更多操作" }).click();
@@ -32,7 +42,7 @@ test("F072 manages thread settings, labels, pin and trash restore", async ({ pag
 	await expect(page.getByRole("dialog", { name: "对话设置" })).toHaveCount(0);
 	await expect(page.getByRole("link", { name: /F057 Workspace E2E/ })).toHaveCount(0);
 
-	await page.getByRole("button", { name: "回收站" }).click();
+	await page.getByRole("button", { name: /回收站/ }).click();
 	const trash = page.getByRole("dialog", { name: "回收站" });
 	await expect(trash).toBeVisible();
 	await expect(trash.getByText("F057 Workspace E2E")).toBeVisible();

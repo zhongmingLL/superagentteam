@@ -196,15 +196,6 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 				<span>回收站</span>
 				{trashed.length > 0 ? <span className="st-sidebar-trash-count">{trashed.length}</span> : null}
 			</button>
-			<div className="st-sidebar-profile">
-				<span className="st-operator-avatar" aria-hidden="true">
-					O
-				</span>
-				<div className="st-sidebar-profile-text">
-					<strong>operator</strong>
-					<span>local dev</span>
-				</div>
-			</div>
 			{settingsThread ? (
 				<ThreadSettingsDrawer
 					thread={settingsThread}

@@ -96,6 +96,23 @@ export function ThreadRow({
 	const rowContent = (
 		<>
 			<span className="st-thread-accent" aria-hidden="true" />
+			{editing ? null : (
+				<span className={`st-thread-pin-slot${pinned ? " is-pinned" : ""}`}>
+					<button
+						type="button"
+						className={`st-thread-pin-button${pinned ? " is-pinned" : ""}`}
+						aria-label={`${pinned ? "取消置顶" : "置顶"} ${title}`}
+						aria-pressed={pinned}
+						onClick={(event) => {
+							event.preventDefault();
+							event.stopPropagation();
+							void updateSettings(thread.id, { pinned: !pinned }).catch(() => undefined);
+						}}
+					>
+						<Icon name="pin" size={12} />
+					</button>
+				</span>
+			)}
 			<span className={`st-thread-avatar tone-${toneFor(thread.id)}`} aria-hidden="true">
 				{initialForThread(thread.title)}
 			</span>
@@ -122,7 +139,6 @@ export function ThreadRow({
 					/>
 				) : (
 					<span className="st-thread-title">
-						{pinned ? <Icon name="pin" size={11} className="st-thread-mark" /> : null}
 						{favorited ? <Icon name="star" size={11} className="st-thread-mark" /> : null}
 						<span>{title}</span>
 					</span>

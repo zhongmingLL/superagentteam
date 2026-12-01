@@ -357,6 +357,7 @@ svg {
 }
 
 .st-thread-list {
+	flex: 1;
 	overflow-y: auto;
 	min-height: 0;
 	display: flex;
@@ -6378,4 +6379,118 @@ svg {
 
 .st-thread-settings-inline select.st-input {
 	flex: 1;
+}
+
+/* F072 follow-up: sidebar views, hover pin, bottom trash */
+.st-sidebar-viewbar {
+	display: flex;
+	gap: 2px;
+	overflow-x: auto;
+	padding: 0 2px;
+}
+
+.st-sidebar-view {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 3px;
+	padding: 3px 6px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--st-muted);
+	font: inherit;
+	font-size: 10px;
+	cursor: pointer;
+}
+
+.st-sidebar-view:hover {
+	background: var(--st-surface-1);
+	color: var(--st-ink);
+}
+
+.st-sidebar-view.is-active {
+	background: var(--st-surface-1);
+	color: var(--st-primary);
+	box-shadow: inset 0 -2px 0 var(--st-primary);
+}
+
+.st-thread-group {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.st-thread-group-head {
+	overflow: hidden;
+	padding: 6px 8px 2px;
+	color: var(--st-muted);
+	font-family: var(--st-font-mono);
+	font-size: 9px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-thread-pin-slot {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	opacity: 0;
+	transition: opacity 120ms ease;
+}
+
+.st-thread-row-wrap:hover .st-thread-pin-slot,
+.st-thread-pin-slot:focus-within,
+.st-thread-pin-slot.is-pinned {
+	opacity: 1;
+}
+
+.st-thread-pin-button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 1px;
+	border: 0;
+	border-radius: 3px;
+	background: transparent;
+	color: var(--st-muted);
+	cursor: pointer;
+}
+
+.st-thread-pin-button:hover {
+	background: var(--st-surface-2);
+	color: var(--st-primary);
+}
+
+.st-thread-pin-button.is-pinned {
+	color: var(--st-primary);
+}
+
+.st-sidebar-trash {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	padding: 6px 8px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-sm);
+	background: transparent;
+	color: var(--st-muted);
+	font: inherit;
+	font-size: 10.5px;
+	cursor: pointer;
+}
+
+.st-sidebar-trash:hover {
+	background: var(--st-surface-1);
+	color: var(--st-ink);
+}
+
+.st-sidebar-trash-count {
+	margin-left: auto;
+	color: var(--st-muted);
+	font-size: 9.5px;
 }

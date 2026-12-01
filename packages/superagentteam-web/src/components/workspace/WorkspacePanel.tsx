@@ -130,6 +130,19 @@ function writeTreeWidth(width: number): void {
 	}
 }
 
+function ancestorDirectories(path: string): string[] {
+	const parts = path.split("/");
+	parts.pop();
+	const ancestors: string[] = [];
+	let current = "";
+	for (const part of parts) {
+		if (!part) continue;
+		current = current ? `${current}/${part}` : part;
+		ancestors.push(current);
+	}
+	return ancestors;
+}
+
 export interface WorkspacePanelProps {
 	threadId: string;
 	rootLabel?: string;
@@ -170,7 +183,11 @@ export function WorkspacePanel({
 	const [quoteSelection, setQuoteSelection] = useState<{ text: string; line?: number } | null>(null);
 	const [linkNotice, setLinkNotice] = useState<string | null>(null);
 	const [treeWidth, setTreeWidth] = useState(readTreeWidth);
+	const treesRef = useRef(trees);
+	treesRef.current = trees;
 	const highlightedLineRef = useRef<HTMLSpanElement | null>(null);
+	const selectedRowRef = useRef<HTMLButtonElement | null>(null);
+	const revealedPathRef = useRef<string | null>(null);
 	const editorRef = useRef<HTMLTextAreaElement | null>(null);
 	const highlightLayerRef = useRef<HTMLPreElement | null>(null);
 	const gutterRef = useRef<HTMLDivElement | null>(null);
@@ -269,11 +286,28 @@ export function WorkspacePanel({
 		return () => window.clearTimeout(timer);
 	}, [api, searchMode, searchQuery, threadId]);
 
+	const revealInTree = useCallback(
+		(path: string) => {
+			const directories = ancestorDirectories(path);
+			if (directories.length === 0) return;
+			setExpanded((current) => {
+				const next = new Set(current);
+				for (const directory of directories) next.add(directory);
+				return next;
+			});
+			for (const directory of directories) {
+				if (treesRef.current[directory] === undefined) void loadTree(directory);
+			}
+		},
+		[loadTree],
+	);
+
 	const openTab = useCallback(
 		async (path: string, line?: number): Promise<void> => {
 			setMode("files");
 			setLinkNotice(null);
 			setQuoteSelection(null);
+			revealInTree(path);
 			const existing = tabsRef.current.find((tab) => tab.path === path);
 			if (existing) {
 				setActivePath(path);
@@ -317,7 +351,7 @@ export function WorkspacePanel({
 				updateTab(path, (tab) => ({ ...tab, kind: "error", error: errorMessage(error) }));
 			}
 		},
-		[api, threadId, updateTab],
+		[api, revealInTree, threadId, updateTab],
 	);
 
 	useEffect(() => {
@@ -331,6 +365,15 @@ export function WorkspacePanel({
 		if (activeLine === null) return;
 		highlightedLineRef.current?.scrollIntoView?.({ block: "center" });
 	}, [activeLine, activePath]);
+
+	useEffect(() => {
+		if (activePath === null) return;
+		if (revealedPathRef.current === activePath) return;
+		const row = selectedRowRef.current;
+		if (row === null) return;
+		row.scrollIntoView?.({ block: "nearest" });
+		revealedPathRef.current = activePath;
+	}, [activePath, expanded, trees]);
 
 	const activateTab = (path: string): void => {
 		setActivePath(path);
@@ -615,6 +658,7 @@ export function WorkspacePanel({
 				<button
 					key={entry.path}
 					type="button"
+					ref={activePath === entry.path ? selectedRowRef : undefined}
 					className={`st-workspace-row${activePath === entry.path ? " is-selected" : ""}`}
 					style={{ paddingLeft: 8 + depth * 14 }}
 					onClick={() => void openTab(entry.path)}
@@ -671,6 +715,7 @@ export function WorkspacePanel({
 							className="st-workspace-editor-input"
 							aria-label="编辑文件内容"
 							spellCheck={false}
+							wrap="off"
 							value={tab.draft}
 							onChange={(event) => {
 								const value = event.target.value;

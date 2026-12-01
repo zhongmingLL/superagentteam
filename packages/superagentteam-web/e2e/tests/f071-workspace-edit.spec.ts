@@ -125,3 +125,37 @@ test("F071 editing works at 390", async ({ page }) => {
 	await editor.press("Control+S");
 	await expect(panel.getByText("已保存")).toBeVisible();
 });
+
+test("F071 aligns the caret layer with the highlight layer on indented long lines", async ({ page }) => {
+	await openWorkspace(page);
+	await openFile(page, "src", "indented.ts");
+	const panel = page.locator("aside[aria-label='Workspace']");
+	const input = panel.locator(".st-workspace-editor-input");
+	await expect(input).toBeVisible();
+
+	const metrics = await input.evaluate((element) => {
+		const textarea = element as HTMLTextAreaElement;
+		const highlight = document.querySelector(".st-workspace-editor-highlight") as HTMLElement;
+		const style = (node: Element) => {
+			const computed = getComputedStyle(node);
+			return {
+				fontFamily: computed.fontFamily,
+				fontSize: computed.fontSize,
+				lineHeight: computed.lineHeight,
+				padding: computed.padding,
+				tabSize: computed.tabSize,
+			};
+		};
+		return {
+			wrap: textarea.getAttribute("wrap"),
+			input: style(textarea),
+			highlight: style(highlight),
+			scrollWidth: textarea.scrollWidth,
+			clientWidth: textarea.clientWidth,
+		};
+	});
+
+	expect(metrics.wrap).toBe("off");
+	expect(metrics.input).toEqual(metrics.highlight);
+	expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
+});

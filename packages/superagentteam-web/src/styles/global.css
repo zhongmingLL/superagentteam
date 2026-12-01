@@ -4807,7 +4807,7 @@ svg {
 	align-items: baseline;
 	gap: 6px;
 	min-width: 0;
-	font-size: 12px;
+	font-size: 13px;
 }
 
 .st-workspace-root {
@@ -4816,7 +4816,7 @@ svg {
 	white-space: nowrap;
 	color: var(--st-muted);
 	font-family: var(--st-font-mono);
-	font-size: 9.5px;
+	font-size: 11px;
 }
 
 .st-workspace-header-actions {
@@ -4851,25 +4851,25 @@ svg {
 .st-workspace-search-row input {
 	flex: 1;
 	min-width: 0;
-	height: 28px;
+	height: 30px;
 	padding: 0 8px;
 	border: 1px solid var(--st-hairline-strong);
 	border-radius: var(--st-radius-sm);
 	background: var(--st-surface-1);
 	color: var(--st-ink);
 	font: inherit;
-	font-size: 11px;
+	font-size: 12.5px;
 }
 
 .st-workspace-search-mode {
 	flex: none;
-	height: 28px;
+	height: 30px;
 	padding: 0 8px;
 	border: 1px solid var(--st-hairline-strong);
 	border-radius: var(--st-radius-sm);
 	background: var(--st-surface-1);
 	color: var(--st-muted);
-	font-size: 10px;
+	font-size: 11.5px;
 	cursor: pointer;
 	white-space: nowrap;
 }
@@ -4890,7 +4890,7 @@ svg {
 	border-radius: var(--st-radius-sm);
 	background: transparent;
 	color: var(--st-body);
-	font-size: 10.5px;
+	font-size: 12px;
 	text-align: left;
 	cursor: pointer;
 }
@@ -4906,7 +4906,7 @@ svg {
 	white-space: nowrap;
 	color: var(--st-ink);
 	font-family: var(--st-font-mono);
-	font-size: 9.5px;
+	font-size: 11px;
 }
 
 .st-workspace-search-preview {
@@ -4915,7 +4915,7 @@ svg {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	color: var(--st-muted);
-	font-size: 10px;
+	font-size: 11.5px;
 }
 
 .st-workspace-line.is-highlighted {
@@ -5204,12 +5204,12 @@ svg {
 	gap: 5px;
 	width: 100%;
 	min-width: 0;
-	padding: 3px 6px;
+	padding: 4px 6px;
 	border: 0;
 	border-radius: var(--st-radius-sm);
 	background: transparent;
 	color: var(--st-ink);
-	font-size: 11px;
+	font-size: 13px;
 	text-align: left;
 	cursor: pointer;
 }
@@ -5246,7 +5246,7 @@ svg {
 	margin-left: auto;
 	flex: none;
 	color: var(--st-muted);
-	font-size: 9px;
+	font-size: 10px;
 	font-family: var(--st-font-mono);
 }
 
@@ -5267,7 +5267,7 @@ svg {
 	padding: 6px 10px;
 	border-bottom: 1px solid var(--st-hairline);
 	color: var(--st-muted);
-	font-size: 10px;
+	font-size: 11.5px;
 }
 
 .st-workspace-quote {
@@ -5299,7 +5299,7 @@ svg {
 }
 
 .st-workspace-markdown {
-	font-size: 12px;
+	font-size: 14px;
 }
 
 .st-workspace-code {
@@ -5307,8 +5307,8 @@ svg {
 	padding: 0;
 	background: transparent;
 	font-family: var(--st-font-mono);
-	font-size: 10.5px;
-	line-height: 1.55;
+	font-size: 12.5px;
+	line-height: 1.6;
 	white-space: pre;
 	overflow-x: auto;
 }
@@ -5320,7 +5320,7 @@ svg {
 
 .st-workspace-line-no {
 	flex: none;
-	width: 34px;
+	width: 40px;
 	padding-right: 8px;
 	color: var(--st-muted);
 	text-align: right;
@@ -5348,7 +5348,7 @@ svg {
 .st-workspace-empty {
 	margin: 6px 0;
 	color: var(--st-muted);
-	font-size: 10.5px;
+	font-size: 12.5px;
 }
 
 .st-workspace-error {
@@ -5357,7 +5357,7 @@ svg {
 	gap: 3px;
 	margin: 6px 0;
 	color: var(--st-danger);
-	font-size: 10.5px;
+	font-size: 12.5px;
 }
 
 /* F071: workspace editing */
@@ -5368,14 +5368,14 @@ svg {
 .st-workspace-edit-state {
 	flex: none;
 	color: var(--st-info);
-	font-size: 10px;
+	font-size: 11.5px;
 	white-space: nowrap;
 }
 
 .st-workspace-saved {
 	flex: none;
 	color: var(--st-success);
-	font-size: 10px;
+	font-size: 11.5px;
 	white-space: nowrap;
 }
 
@@ -5390,7 +5390,7 @@ svg {
 	border-radius: var(--st-radius-sm);
 	background: color-mix(in srgb, var(--st-danger) 8%, transparent);
 	color: var(--st-body);
-	font-size: 10.5px;
+	font-size: 12px;
 }
 
 .st-workspace-conflict strong {
@@ -5418,15 +5418,15 @@ svg {
 
 .st-workspace-editor-gutter {
 	flex: none;
-	width: 42px;
+	width: 48px;
 	height: 100%;
 	padding: 8px 6px 8px 0;
 	overflow: hidden;
 	border-right: 1px solid var(--st-hairline);
 	color: var(--st-muted);
 	font-family: var(--st-font-mono);
-	font-size: 10.5px;
-	line-height: 1.55;
+	font-size: 12.5px;
+	line-height: 1.6;
 	text-align: right;
 	user-select: none;
 }
@@ -5451,15 +5451,16 @@ svg {
 	overflow: hidden;
 	white-space: pre;
 	font-family: var(--st-font-mono);
-	font-size: 10.5px;
-	line-height: 1.55;
+	font-size: 12.5px;
+	line-height: 1.6;
+	tab-size: 2;
 	color: var(--st-body);
 	pointer-events: none;
 }
 
 .st-workspace-editor-line {
 	display: block;
-	min-height: 1.55em;
+	min-height: 1.6em;
 }
 
 .st-workspace-editor-line.is-highlighted {
@@ -5479,10 +5480,12 @@ svg {
 	color: transparent;
 	caret-color: var(--st-ink);
 	font-family: var(--st-font-mono);
-	font-size: 10.5px;
-	line-height: 1.55;
+	font-size: 12.5px;
+	line-height: 1.6;
 	tab-size: 2;
 	white-space: pre;
+	overflow-wrap: normal;
+	word-break: normal;
 	overflow: auto;
 }
 
@@ -5515,13 +5518,13 @@ svg {
 }
 
 .st-workspace-file-tab > button[role="tab"] {
-	max-width: 160px;
+	max-width: 180px;
 	overflow: hidden;
-	padding: 4px 6px 4px 10px;
+	padding: 5px 6px 5px 10px;
 	border: 0;
 	background: transparent;
 	color: var(--st-muted);
-	font-size: 10.5px;
+	font-size: 12px;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	cursor: pointer;
@@ -5537,7 +5540,7 @@ svg {
 	border-radius: 4px;
 	background: transparent;
 	color: var(--st-muted);
-	font-size: 11px;
+	font-size: 12px;
 	cursor: pointer;
 }
 
@@ -5548,13 +5551,13 @@ svg {
 
 .st-workspace-file-tab-close.is-dirty {
 	color: var(--st-primary);
-	font-size: 10px;
+	font-size: 11px;
 }
 
 .st-workspace-row-dirty {
 	margin-left: 2px;
 	color: var(--st-primary);
-	font-size: 9px;
+	font-size: 10px;
 }
 
 .st-workspace-dialog-backdrop {

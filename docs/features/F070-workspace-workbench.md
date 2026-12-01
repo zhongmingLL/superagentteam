@@ -174,3 +174,22 @@ dirty 关闭保存、390）；F070 E2E 增加树宽拖拽/复位断言；`npm ru
   未写盘。
 - 截图：`docs/design/F070/f070-followup2-tabs-1440.png`、
   `f070-followup2-close-dialog-1440.png`。
+
+## Follow-up #3（2026-12-01：树展开联动 + 字号/编辑光标）
+
+operator 实机反馈两项（web-only）：
+
+1. **消息内文件路径打开后左侧树未展开**：`openTab` 现在自动展开目标文件的全部
+   祖先目录并按需加载对应 `tree`；选中行 `scrollIntoView({ block: "nearest" })`
+   保证在可视区内。深层链接（如 `docs/guide.md:1`）与树内点击同一路径行为一致。
+2. **文件页字号偏小 + 内联编辑光标错位**：
+   - Markdown 预览字号对齐消息正文（14px；移除旧的 12px 覆盖）；文件树行
+     11→13px，代码/编辑器 10.5→12.5px，tab/搜索/状态文案同步上调。
+   - textarea 增加 `wrap="off"`，高亮层补 `tab-size: 2`，与 `white-space: pre`
+     的 `<pre>` 层保持同一字体、字号、行高与 padding；长缩进行不再软换行，
+     caret 与高亮文本对齐。
+
+验证：web 222/222（44 files）；E2E 23/23（新增 F071 光标层一致性断言；
+F067 增加深层链接自动展开断言）；`npm run check` 绿。
+视觉：`docs/design/F070/f070-followup3-tree-reveal-1440.png`、
+`f070-followup3-caret-1440.png`、`f070-followup3-caret-390.png`。

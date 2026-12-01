@@ -26,6 +26,21 @@ export interface Thread {
 	favoritedAt?: number | null;
 	/** F072: assigned label ids. */
 	labels?: string[];
+	/** F073: preferred cats for implicit routing (no explicit @ mention). */
+	preferredCats?: string[];
+	/** F073: local-only thread goal injected into agent context. */
+	goal?: ThreadGoal;
+}
+
+export type ThreadGoalStatus = "active" | "paused" | "blocked" | "complete";
+
+/** F073: local-only thread goal (no Codex native sync). */
+export interface ThreadGoal {
+	objective: string;
+	status: ThreadGoalStatus;
+	tokenBudget?: number | null;
+	revision: number;
+	updatedAt: number;
 }
 
 /** F072: user-owned thread label (name + color). */

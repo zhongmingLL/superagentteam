@@ -1,4 +1,4 @@
-import type { Thread } from "@superagentteam/shared/types";
+import type { Thread, ThreadGoal, ThreadGoalStatus } from "@superagentteam/shared/types";
 
 import { api } from "@/lib/api";
 import type { ApiClient } from "@/lib/api/client.ts";
@@ -19,6 +19,13 @@ export interface ThreadSettingsPatch {
 	pinned?: boolean;
 	favorited?: boolean;
 	labels?: string[];
+	preferredCats?: string[];
+}
+
+export interface ThreadGoalInput {
+	objective: string;
+	status: ThreadGoalStatus;
+	tokenBudget?: number | null;
 }
 
 export interface ThreadLabelView {
@@ -40,6 +47,9 @@ export interface ThreadApi {
 	listLabels(): Promise<{ labels: ThreadLabelView[] }>;
 	createLabel(input: { name: string; color: string }): Promise<ThreadLabelView>;
 	deleteLabel(labelId: string): Promise<{ labelId: string; deleted: boolean }>;
+	getGoal(threadId: string): Promise<{ goal: ThreadGoal | null }>;
+	setGoal(threadId: string, input: ThreadGoalInput): Promise<{ goal: ThreadGoal }>;
+	clearGoal(threadId: string): Promise<{ goal: null }>;
 }
 
 export function createThreadApi(client: Pick<ApiClient, "request" | "get" | "post" | "delete">): ThreadApi {
@@ -70,6 +80,17 @@ export function createThreadApi(client: Pick<ApiClient, "request" | "get" | "pos
 		createLabel: (input) => client.post<ThreadLabelView>("/api/labels", input),
 		deleteLabel: (labelId) =>
 			client.delete<{ labelId: string; deleted: boolean }>(`/api/labels/${encodeURIComponent(labelId)}`),
+		getGoal: (threadId) =>
+			client.get<{ goal: ThreadGoal | null }>(`/api/threads/${encodeURIComponent(threadId)}/goal`),
+		setGoal: (threadId, input) =>
+			client.request<{ goal: ThreadGoal }>(`/api/threads/${encodeURIComponent(threadId)}/goal`, {
+				method: "PUT",
+				body: JSON.stringify(input),
+			}),
+		clearGoal: (threadId) =>
+			client.request<{ goal: null }>(`/api/threads/${encodeURIComponent(threadId)}/goal`, {
+				method: "DELETE",
+			}),
 	};
 }
 

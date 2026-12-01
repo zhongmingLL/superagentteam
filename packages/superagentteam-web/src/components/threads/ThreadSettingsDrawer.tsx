@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
+import type { ThreadGoalStatus } from "@superagentteam/shared/types";
+import { useAgentStore } from "@/domains/agent/store";
 import type { ThreadLabelView, ThreadView } from "@/domains/thread/api";
 import { useThreadStore } from "@/domains/thread/store";
 import { Icon } from "@/components/ui/Icon";
+
+const GOAL_STATUS_LABELS: Record<ThreadGoalStatus, string> = {
+	active: "进行中",
+	paused: "已暂停",
+	blocked: "受阻",
+	complete: "已完成",
+};
 
 export interface ThreadSettingsDrawerProps {
 	thread: ThreadView;
@@ -16,6 +25,11 @@ export function ThreadSettingsDrawer({ thread, labels, onClose }: ThreadSettings
 	const deleteThread = useThreadStore((state) => state.deleteThread);
 	const createLabel = useThreadStore((state) => state.createLabel);
 	const deleteLabel = useThreadStore((state) => state.deleteLabel);
+	const saveGoal = useThreadStore((state) => state.saveGoal);
+	const clearGoal = useThreadStore((state) => state.clearGoal);
+	const agents = useAgentStore((state) => state.agents);
+	const agentStatus = useAgentStore((state) => state.status);
+	const loadAgents = useAgentStore((state) => state.load);
 	const [title, setTitle] = useState(thread.title ?? "");
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | undefined>();
@@ -23,10 +37,26 @@ export function ThreadSettingsDrawer({ thread, labels, onClose }: ThreadSettings
 	const [newLabelColor, setNewLabelColor] = useState("#2563eb");
 	const [labelError, setLabelError] = useState<string | undefined>();
 	const [confirmDelete, setConfirmDelete] = useState(false);
+	const [goalObjective, setGoalObjective] = useState(thread.goal?.objective ?? "");
+	const [goalStatus, setGoalStatus] = useState<ThreadGoalStatus>(thread.goal?.status ?? "active");
+	const [goalBudget, setGoalBudget] = useState(
+		thread.goal?.tokenBudget == null ? "" : String(thread.goal.tokenBudget),
+	);
+	const [goalError, setGoalError] = useState<string | undefined>();
 
 	useEffect(() => {
 		setTitle(thread.title ?? "");
 	}, [thread.id, thread.title]);
+
+	useEffect(() => {
+		if (agentStatus === "idle") void loadAgents();
+	}, [agentStatus, loadAgents]);
+
+	useEffect(() => {
+		setGoalObjective(thread.goal?.objective ?? "");
+		setGoalStatus(thread.goal?.status ?? "active");
+		setGoalBudget(thread.goal?.tokenBudget == null ? "" : String(thread.goal.tokenBudget));
+	}, [thread.id, thread.goal?.revision, thread.goal?.objective, thread.goal?.status, thread.goal?.tokenBudget]);
 
 	const assigned = new Set(thread.labels ?? []);
 	const pinned = (thread.pinnedAt ?? null) !== null;
@@ -79,6 +109,46 @@ export function ThreadSettingsDrawer({ thread, labels, onClose }: ThreadSettings
 		setLabelError(undefined);
 		const ok = await deleteLabel(labelId);
 		if (!ok) setLabelError("删除标签失败");
+	};
+
+	const preferred = new Set(thread.preferredCats ?? []);
+
+	const togglePreferred = (agentId: string): void => {
+		const next = new Set(preferred);
+		if (next.has(agentId)) next.delete(agentId);
+		else next.add(agentId);
+		void run({ preferredCats: [...next] });
+	};
+
+	const submitGoal = async (): Promise<void> => {
+		const objective = goalObjective.trim();
+		if (objective === "") {
+			setGoalError("请先写下这个对话想达成的结果");
+			return;
+		}
+		const budgetText = goalBudget.trim();
+		const tokenBudget = budgetText === "" ? null : Number(budgetText);
+		if (tokenBudget !== null && (!Number.isSafeInteger(tokenBudget) || tokenBudget <= 0)) {
+			setGoalError("Token 预算需要是正整数");
+			return;
+		}
+		setGoalError(undefined);
+		try {
+			await saveGoal(thread.id, { objective, status: goalStatus, tokenBudget });
+		} catch (caught) {
+			setGoalError(caught instanceof Error ? caught.message : "保存目标失败");
+		}
+	};
+
+	const clearCurrentGoal = async (): Promise<void> => {
+		setGoalError(undefined);
+		const ok = await clearGoal(thread.id);
+		if (!ok) setGoalError("清除目标失败");
+		else {
+			setGoalObjective("");
+			setGoalStatus("active");
+			setGoalBudget("");
+		}
 	};
 
 	const drawer = (
@@ -150,6 +220,27 @@ export function ThreadSettingsDrawer({ thread, labels, onClose }: ThreadSettings
 				</section>
 
 				<section className="st-thread-settings-section">
+					<h3>默认猫猫</h3>
+					<p className="st-thread-settings-note">没有显式 @ 时优先接球；可多选，按保存顺序尝试。</p>
+					<div className="st-label-list">
+						{agents
+							.filter((agent) => agent.enabled || preferred.has(agent.id))
+							.map((agent) => (
+								<label key={agent.id} className="st-label-check">
+									<input
+										type="checkbox"
+										checked={preferred.has(agent.id)}
+										onChange={() => togglePreferred(agent.id)}
+										disabled={saving}
+									/>
+									<span>{agent.displayName}</span>
+								</label>
+							))}
+					</div>
+					{agents.length === 0 ? <p className="st-thread-settings-note">还没有可用的猫猫</p> : null}
+				</section>
+
+				<section className="st-thread-settings-section">
 					<h3>标签</h3>
 					{labels.length === 0 ? <p className="st-thread-settings-note">还没有标签</p> : null}
 					<div className="st-label-list">
@@ -205,6 +296,65 @@ export function ThreadSettingsDrawer({ thread, labels, onClose }: ThreadSettings
 					{labelError ? (
 						<p className="st-error" role="alert">
 							{labelError}
+						</p>
+					) : null}
+				</section>
+
+				<section className="st-thread-settings-section">
+					<h3>对话目标</h3>
+					<textarea
+						className="st-input st-goal-textarea"
+						aria-label="对话目标"
+						rows={3}
+						maxLength={4000}
+						placeholder="例如：完成可审查、可恢复的 Phase C 纵切片"
+						value={goalObjective}
+						onChange={(event) => setGoalObjective(event.target.value)}
+					/>
+					<div className="st-thread-settings-inline">
+						<select
+							className="st-input"
+							aria-label="目标状态"
+							value={goalStatus}
+							onChange={(event) => setGoalStatus(event.target.value as ThreadGoalStatus)}
+						>
+							{Object.entries(GOAL_STATUS_LABELS).map(([value, label]) => (
+								<option key={value} value={value}>
+									{label}
+								</option>
+							))}
+						</select>
+						<input
+							className="st-input"
+							aria-label="Token 预算（可选）"
+							inputMode="numeric"
+							placeholder="Token 预算（可选）"
+							value={goalBudget}
+							onChange={(event) => setGoalBudget(event.target.value)}
+						/>
+					</div>
+					{thread.goal ? (
+						<p className="st-thread-settings-note">
+							当前 revision {thread.goal.revision} · {GOAL_STATUS_LABELS[thread.goal.status]}
+						</p>
+					) : null}
+					<div className="st-thread-settings-inline">
+						<button type="button" className="st-button" onClick={() => void submitGoal()}>
+							保存目标
+						</button>
+						{thread.goal ? (
+							<button
+								type="button"
+								className="st-button st-button-secondary"
+								onClick={() => void clearCurrentGoal()}
+							>
+								清除目标
+							</button>
+						) : null}
+					</div>
+					{goalError ? (
+						<p className="st-error" role="alert">
+							{goalError}
 						</p>
 					) : null}
 				</section>

@@ -18,6 +18,7 @@ import type { ThreadStore } from "../../threads/store.ts";
 export type RoutingReason =
 	| "current_message_mentions"
 	| "explicit_targets"
+	| "thread_preferred"
 	| "previous_user_mentions"
 	| "recent_replier"
 	| "thread_participant"
@@ -81,14 +82,19 @@ export class OperatorMessageIngress {
 	}
 
 	/**
-	 * 0007 §3.0 step 3: implicit target chain — (1) last user message's
-	 * targetAgentIds, (2) most recent successfully-responding agent, (3) first
-	 * thread participant, (4) registry defaultAgentId, (5) no_target.
+	 * 0007 §3.0 step 3: implicit target chain — (0) thread preferredCats,
+	 * (1) last user message's targetAgentIds, (2) most recent successfully-
+	 * responding agent, (3) first thread participant, (4) registry
+	 * defaultAgentId, (5) no_target.
 	 * Each candidate is checked for CURRENT routability (enabled + account);
 	 * an invalid candidate falls through to the next step instead of being
 	 * admitted to fail at dispatch (round-2).
 	 */
 	resolveImplicitTargets(threadId: string): { agentId: string; reason: RoutingReason } | null {
+		// (0) F073 thread-level preferred cats: first routable one wins.
+		for (const preferred of this.threads.get(threadId)?.preferredCats ?? []) {
+			if (this.routable(preferred)) return { agentId: preferred, reason: "thread_preferred" };
+		}
 		// (1) last user message with explicit targets
 		const recent = this.messages.getByThread(threadId, 50);
 		for (let i = recent.length - 1; i >= 0; i -= 1) {

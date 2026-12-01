@@ -184,6 +184,7 @@ export function buildThreadPrompt(input: BuildThreadPromptInput): string {
 		`You are @${selfAgentId}.`,
 		"",
 		...rosterLines,
+		...(thread.goal?.objective ? ["## Thread goal", `Status: ${thread.goal.status}`, thread.goal.objective, ""] : []),
 		"## Recent messages",
 	].join("\n");
 	const lines: string[] = [];

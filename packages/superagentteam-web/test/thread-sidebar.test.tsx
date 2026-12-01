@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ThreadSidebar } from "@/components/threads/ThreadSidebar";
+import { useAgentStore } from "@/domains/agent/store";
 import type { ThreadView } from "@/domains/thread/api";
 import { useNewThreadDialog } from "@/domains/thread/dialog-store";
 import { useThreadStore } from "@/domains/thread/store";
@@ -24,6 +25,7 @@ function thread(overrides: Partial<ThreadView> = {}): ThreadView {
 }
 
 afterEach(() => {
+	useAgentStore.setState({ agents: [], status: "ready", error: undefined });
 	useThreadStore.setState({
 		threads: [],
 		status: "ready",
@@ -142,6 +144,47 @@ describe("thread sidebar", () => {
 		expect(screen.getByText("Trashed")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "恢复" }));
 		await waitFor(() => expect(restoreThread).toHaveBeenCalledWith("thread:trash"));
+	});
+
+	it("sets preferred cats and saves a local goal from thread settings", async () => {
+		const updateSettings = vi.fn(async (threadId: string, patch: Record<string, unknown>) => ({
+			...thread({ id: threadId }),
+			...patch,
+		}));
+		const saveGoal = vi.fn(async (_threadId: string, input: { objective: string; status: "active" }) => ({
+			objective: input.objective,
+			status: input.status,
+			tokenBudget: null,
+			revision: 1,
+			updatedAt: 1,
+		}));
+		useAgentStore.setState({
+			agents: [{ id: "a1", displayName: "Agent A", enabled: true }],
+			status: "ready",
+		});
+		useThreadStore.setState({ threads: [thread()], status: "ready", updateSettings, saveGoal });
+		render(
+			<MemoryRouter>
+				<ThreadSidebar open onClose={() => {}} />
+			</MemoryRouter>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
+		fireEvent.click(screen.getByRole("menuitem", { name: "对话设置" }));
+		fireEvent.click(screen.getByRole("checkbox", { name: "Agent A" }));
+		await waitFor(() => expect(updateSettings).toHaveBeenCalledWith("thread:1", { preferredCats: ["a1"] }));
+
+		fireEvent.change(screen.getByRole("textbox", { name: "对话目标" }), {
+			target: { value: "ship the slice" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "保存目标" }));
+		await waitFor(() =>
+			expect(saveGoal).toHaveBeenCalledWith("thread:1", {
+				objective: "ship the slice",
+				status: "active",
+				tokenBudget: null,
+			}),
+		);
 	});
 
 	it("renames a thread from the row more-actions menu", async () => {

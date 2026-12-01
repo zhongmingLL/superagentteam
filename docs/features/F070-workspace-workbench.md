@@ -193,3 +193,19 @@ operator 实机反馈两项（web-only）：
 F067 增加深层链接自动展开断言）；`npm run check` 绿。
 视觉：`docs/design/F070/f070-followup3-tree-reveal-1440.png`、
 `f070-followup3-caret-1440.png`、`f070-followup3-caret-390.png`。
+
+### 合入与部署（follow-up #3）
+
+- PR #337 merged `ab347d821`；reviewed HEAD `77be9ecab`（初审 `863ecac8c`，
+  P3 delta 复审 `77be9ecab`，空提交 `f09e228f9` 连续性继承）；砚砚 approve；
+  CI 6/6。
+- CI 首轮红在 F061 E2E trigger guard（PR body 缺 `E2E-U` 证明行）；补 body 后
+  以空提交触发新的 synchronize 事件，guard 与全量检查重跑通过。
+- runtime worktree ff-only 到 `ab347d821`；web 生产构建；重启后 health
+  `runningRevision=ab347d821`，入口返回 200。
+- 实机验收（a2a-测试 thread）：点击消息内
+  `packages/superagentteam-shared/src/types/message.ts:46` 后，
+  `packages → superagentteam-shared → src → types` 逐级展开，`message.ts`
+  选中高亮，树自动滚到 `scrollTop 1578`；编辑器 computed 字号 12.5px、
+  line-height 20px、`wrap=off`。
+- 截图：`docs/design/F070/f070-followup3-live-evidence.png`。

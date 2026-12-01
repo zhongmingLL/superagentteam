@@ -82,7 +82,7 @@ export class OperatorMessageIngress {
 	}
 
 	/**
-	 * 0007 §3.0 step 3: implicit target chain — (0) thread preferredCats,
+	 * 0007 §3.0 step 3: implicit target chain — (0) thread preferredAgents,
 	 * (1) last user message's targetAgentIds, (2) most recent successfully-
 	 * responding agent, (3) first thread participant, (4) registry
 	 * defaultAgentId, (5) no_target.
@@ -91,8 +91,8 @@ export class OperatorMessageIngress {
 	 * admitted to fail at dispatch (round-2).
 	 */
 	resolveImplicitTargets(threadId: string): { agentId: string; reason: RoutingReason } | null {
-		// (0) F073 thread-level preferred cats: first routable one wins.
-		for (const preferred of this.threads.get(threadId)?.preferredCats ?? []) {
+		// (0) F073 thread-level preferred agents: first routable one wins.
+		for (const preferred of this.threads.get(threadId)?.preferredAgents ?? []) {
 			if (this.routable(preferred)) return { agentId: preferred, reason: "thread_preferred" };
 		}
 		// (1) last user message with explicit targets

@@ -19,7 +19,7 @@ export interface ThreadSettingsPatch {
 	pinned?: boolean;
 	favorited?: boolean;
 	labels?: string[];
-	preferredCats?: string[];
+	preferredAgents?: string[];
 }
 
 export interface ThreadGoalInput {

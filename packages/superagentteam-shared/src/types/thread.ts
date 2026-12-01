@@ -26,8 +26,8 @@ export interface Thread {
 	favoritedAt?: number | null;
 	/** F072: assigned label ids. */
 	labels?: string[];
-	/** F073: preferred cats for implicit routing (no explicit @ mention). */
-	preferredCats?: string[];
+	/** F073: preferred agents for implicit routing (no explicit @ mention). */
+	preferredAgents?: string[];
 	/** F073: local-only thread goal injected into agent context. */
 	goal?: ThreadGoal;
 }

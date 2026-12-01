@@ -9,8 +9,8 @@ related_features: [superagentteam/F073]
 
 # F073 实施计划
 
-1. migration 010 + shared Thread 类型（preferredCats / goal）。
-2. ThreadStore 读写 + resolveImplicitTargets 插入 preferredCats 层。
+1. migration 010/011 + shared Thread 类型（preferredAgents / goal）。
+2. ThreadStore 读写 + resolveImplicitTargets 插入 preferredAgents 层。
 3. Goal API（GET/PUT/DELETE）+ owner/CSRF/校验。
 4. Prompt 注入（buildThreadPrompt + 单测）。
 5. Web：thread api/store、设置 drawer 两段 UI、agent 列表加载。

@@ -98,7 +98,7 @@ describe("F073 thread routing and goal", () => {
 		return ((await response.json()) as { id: string }).id;
 	}
 
-	it("routes implicit messages to preferred cats before the fallback chain", async () => {
+	it("routes implicit messages to preferred agents before the fallback chain", async () => {
 		const base = await start();
 		const auth = await login(base);
 		const threadId = await createThread(base, auth);
@@ -106,16 +106,16 @@ describe("F073 thread routing and goal", () => {
 		const patch = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}`, {
 			method: "PATCH",
 			headers: headers(auth),
-			body: JSON.stringify({ preferredCats: ["a2"] }),
+			body: JSON.stringify({ preferredAgents: ["a2"] }),
 		});
 		expect(patch.status).toBe(200);
-		expect(((await patch.json()) as { preferredCats: string[] }).preferredCats).toEqual(["a2"]);
+		expect(((await patch.json()) as { preferredAgents: string[] }).preferredAgents).toEqual(["a2"]);
 
 		const resolved = daemon!.a2aControlPlane!.runtime.ingress.resolveTargets(threadId, "hello without mentions");
 		expect(resolved).toEqual({ kind: "ok", targetAgentIds: ["a2"], reason: "thread_preferred" });
 	});
 
-	it("rejects unknown preferred cats and invalid goals", async () => {
+	it("rejects unknown preferred agents and invalid goals", async () => {
 		const base = await start();
 		const auth = await login(base);
 		const threadId = await createThread(base, auth);
@@ -123,7 +123,7 @@ describe("F073 thread routing and goal", () => {
 		const unknownAgent = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}`, {
 			method: "PATCH",
 			headers: headers(auth),
-			body: JSON.stringify({ preferredCats: ["missing"] }),
+			body: JSON.stringify({ preferredAgents: ["missing"] }),
 		});
 		expect(unknownAgent.status).toBe(422);
 		expect(((await unknownAgent.json()) as { error: string }).error).toBe("agent_not_found");

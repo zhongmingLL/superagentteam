@@ -64,7 +64,7 @@ describe("F018 greenfield migration harness", () => {
 
 	it("applies pending migrations and is idempotent on re-run", () => {
 		const { db } = makeDb();
-		expect(db.migrateUp()).toBe(10);
+		expect(db.migrateUp()).toBe(11);
 		expect(db.migrateUp()).toBe(0);
 		expect(db.appliedVersions().map((row) => row.name)).toEqual([
 			"core",
@@ -77,12 +77,26 @@ describe("F018 greenfield migration harness", () => {
 			"session-artifacts",
 			"thread-settings",
 			"thread-routing-goal",
+			"preferred-agents-naming",
 		]);
 	});
 
 	it("rolls back the newest migration and re-applies it", () => {
 		const { db } = makeDb();
 		db.migrateUp();
+		expect(db.migrateDown()).toBe(true);
+		expect(db.appliedVersions().map((row) => row.name)).toEqual([
+			"core",
+			"messages",
+			"invocation-queue",
+			"auth-session-worker-draft",
+			"multi-mention",
+			"thread-read-state",
+			"rich-blocks",
+			"session-artifacts",
+			"thread-settings",
+			"thread-routing-goal",
+		]);
 		expect(db.migrateDown()).toBe(true);
 		expect(db.appliedVersions().map((row) => row.name)).toEqual([
 			"core",
@@ -156,7 +170,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).not.toContain("threads");
 		expect(tables).not.toContain("multi_mention_requests");
 		expect(tables).not.toContain("thread_read_state");
-		expect(db.migrateUp()).toBe(10);
+		expect(db.migrateUp()).toBe(11);
 	});
 
 	it("adds rich_blocks_json to response_drafts with an empty-array default", () => {
@@ -193,6 +207,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).toContain("multi_mention_requests");
 		expect(tables).toContain("multi_mention_responses");
 		expect(tables).toContain("multi_mention_callbacks");
+		expect(db.migrateDown()).toBe(true); // preferred-agents-naming
 		expect(db.migrateDown()).toBe(true); // thread-routing-goal
 		expect(db.migrateDown()).toBe(true); // thread-settings
 		expect(db.migrateDown()).toBe(true); // session-artifacts

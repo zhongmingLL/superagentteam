@@ -28,7 +28,7 @@ export interface ThreadView {
 	pinnedAt?: number | null;
 	favoritedAt?: number | null;
 	labels?: string[];
-	preferredCats?: string[];
+	preferredAgents?: string[];
 	goal?: ThreadGoal;
 	unreadCount: number;
 }
@@ -58,7 +58,7 @@ function toView(thread: Thread, unreadCount = 0): ThreadView {
 		pinnedAt: thread.pinnedAt ?? null,
 		favoritedAt: thread.favoritedAt ?? null,
 		labels: thread.labels ?? [],
-		preferredCats: thread.preferredCats ?? [],
+		preferredAgents: thread.preferredAgents ?? [],
 		...(thread.goal ? { goal: thread.goal } : {}),
 		unreadCount,
 	};
@@ -293,13 +293,13 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		const hasPinned = input.pinned !== undefined;
 		const hasFavorited = input.favorited !== undefined;
 		const hasLabels = input.labels !== undefined;
-		const hasPreferredCats = input.preferredCats !== undefined;
-		if (!hasTitle && !hasPinned && !hasFavorited && !hasLabels && !hasPreferredCats) {
+		const hasPreferredAgents = input.preferredAgents !== undefined;
+		if (!hasTitle && !hasPinned && !hasFavorited && !hasLabels && !hasPreferredAgents) {
 			return fail(
 				response,
 				400,
 				"invalid_input",
-				"at least one of title/pinned/favorited/labels/preferredCats is required",
+				"at least one of title/pinned/favorited/labels/preferredAgents is required",
 			);
 		}
 		if (hasTitle && (typeof input.title !== "string" || input.title.trim() === "")) {
@@ -327,17 +327,17 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 				}
 			}
 		}
-		let preferredCats: string[] | undefined;
-		if (hasPreferredCats) {
-			if (!Array.isArray(input.preferredCats) || input.preferredCats.length > 10) {
-				return fail(response, 400, "invalid_input", "preferredCats must be an array of at most 10 agent ids");
+		let preferredAgents: string[] | undefined;
+		if (hasPreferredAgents) {
+			if (!Array.isArray(input.preferredAgents) || input.preferredAgents.length > 10) {
+				return fail(response, 400, "invalid_input", "preferredAgents must be an array of at most 10 agent ids");
 			}
-			const rawCats = input.preferredCats;
-			if (!rawCats.every((agentId) => typeof agentId === "string" && agentId.trim() !== "")) {
-				return fail(response, 400, "invalid_input", "preferredCats must contain non-empty string ids");
+			const rawAgents = input.preferredAgents;
+			if (!rawAgents.every((agentId) => typeof agentId === "string" && agentId.trim() !== "")) {
+				return fail(response, 400, "invalid_input", "preferredAgents must contain non-empty string ids");
 			}
-			preferredCats = [...new Set(rawCats.map((agentId) => agentId.trim()))];
-			for (const agentId of preferredCats) {
+			preferredAgents = [...new Set(rawAgents.map((agentId) => agentId.trim()))];
+			for (const agentId of preferredAgents) {
 				if (!options.runtime.registry.agents.get(agentId)) {
 					return fail(response, 422, "agent_not_found", `agent ${agentId} not found`);
 				}
@@ -349,7 +349,7 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		if (hasPinned) threads.setPinned(threadId, input.pinned as boolean, now);
 		if (hasFavorited) threads.setFavorited(threadId, input.favorited as boolean, now);
 		if (labels !== undefined) threads.setThreadLabels(threadId, labels);
-		if (preferredCats !== undefined) threads.setPreferredCats(threadId, preferredCats, now);
+		if (preferredAgents !== undefined) threads.setPreferredAgents(threadId, preferredAgents, now);
 
 		const updated = threads.get(threadId);
 		if (!updated) return fail(response, 404, "thread_not_found", `thread ${threadId} not found`);

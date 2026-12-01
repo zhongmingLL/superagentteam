@@ -34,7 +34,7 @@ Clowder 那样管理对话：不能置顶、收藏、打标签、软删除后恢
 ## 非目标（P0）
 
 - 项目路径修改（影响 worker cwd，另立 feature）。
-- 对话目标（goal）、思考/速度档位、默认猫猫、threadMetadata。
+- 对话目标（goal）、思考/速度档位、默认 agent（F073 已实现）、threadMetadata。
 - 导出图片、回放剧场、整理 Group、批量操作。
 - 永久硬删除。
 

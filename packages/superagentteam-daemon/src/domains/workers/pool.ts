@@ -145,7 +145,8 @@ export class WorkerPool {
 				worker.poolKey.projectPath === poolKey.projectPath &&
 				worker.poolKey.accountRef === poolKey.accountRef &&
 				worker.poolKey.provider === poolKey.provider &&
-				worker.poolKey.model === poolKey.model;
+				worker.poolKey.model === poolKey.model &&
+				worker.poolKey.thinkingLevel === poolKey.thinkingLevel;
 			if (worker && sameKey) {
 				const connection = this.liveConnections.get(existing.workerId);
 				if (connection && this.credentialTokens.get(existing.workerId) === credentialToken) {

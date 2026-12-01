@@ -29,7 +29,7 @@ import type { RpcEvent } from "../src/pi-worker/rpc-client.ts";
 
 const dirs: string[] = [];
 
-function agentConfig(): AgentConfig {
+function agentConfig(thinkingLevel?: AgentConfig["thinkingLevel"]): AgentConfig {
 	return {
 		id: "a1",
 		mentionPatterns: ["@a1"],
@@ -41,6 +41,7 @@ function agentConfig(): AgentConfig {
 		strengths: [],
 		accountRef: "main",
 		defaultModel: "m1",
+		...(thinkingLevel ? { thinkingLevel } : {}),
 		sessionChain: true,
 		enabled: true,
 	};
@@ -124,7 +125,7 @@ class MockSpawnPort implements WorkerSpawnPort {
 	}
 }
 
-function makeWorld() {
+function makeWorld(thinkingLevel?: AgentConfig["thinkingLevel"]) {
 	const dir = mkdtempSync(join(tmpdir(), "f018-r2b-"));
 	dirs.push(dir);
 	const db = new F018Database({ path: join(dir, "f018.db") });
@@ -133,7 +134,7 @@ function makeWorld() {
 			"INSERT INTO threads (id, project_path, title, created_by, last_active_at, created_at, updated_at) VALUES ('t1', '/p', 'R2B Thread', 'u1', 1, 1, 1)",
 		)
 		.run();
-	const catalog: AgentCatalog = { version: 1, agents: [agentConfig()] };
+	const catalog: AgentCatalog = { version: 1, agents: [agentConfig(thinkingLevel)] };
 	const registry: AgentRegistry = buildRegistry(catalog, [ACCOUNT]);
 	const threads = new ThreadStore(db.db);
 	const messages = new MessageStore(db.db);
@@ -670,5 +671,27 @@ describe("RunAgentTurn (0010 §6.1.1 steps 2-8)", () => {
 		expect(responseMessage?.lifecycle).toMatchObject({ kind: "response", status: "canceled" });
 		expect(w.queue.listQueued("t1")).toHaveLength(0);
 		expect(w.spawnPort.lastConnection?.finishes).toContain("operator-canceled");
+	});
+
+	it("F074: agent thinkingLevel flows through the queue into the worker pool key", async () => {
+		const w = makeWorld("high");
+		const submitted = w.ingress.submit({ threadId: "t1", userId: "u1", body: "think hard @a1", now: 10 });
+		w.spawnPort.scriptFor = [
+			{
+				type: "message_end",
+				message: {
+					role: "assistant",
+					content: [{ type: "text", text: "done" }],
+					usage: { inputTokens: 1, outputTokens: 1 },
+				},
+			},
+			{ type: "agent_settled", aborted: false },
+		];
+		const result = await w.processor.drain("t1", "u1");
+		expect(result.processed).toBe(1);
+		const invocationId = `inv:t1:${submitted.message.id}`;
+		const attempt = w.attempts.getLatest(invocationId, "a1")!;
+		const worker = w.workerStore.get(attempt.workerId!)!;
+		expect(worker.poolKey.thinkingLevel).toBe("high");
 	});
 });

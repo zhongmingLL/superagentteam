@@ -9,6 +9,7 @@ import { sessionArtifactsMigration } from "./008-session-artifacts.ts";
 import { threadSettingsMigration } from "./009-thread-settings.ts";
 import { threadRoutingGoalMigration } from "./010-thread-routing-goal.ts";
 import { preferredAgentsNamingMigration } from "./011-preferred-agents-naming.ts";
+import { agentThinkingLevelMigration } from "./012-agent-thinking-level.ts";
 
 /**
  * F018 migration unit. 0005 §4.2 defines the v1 table set; migrations are
@@ -33,6 +34,7 @@ export const F018_MIGRATIONS: readonly ControlMigration[] = [
 	threadSettingsMigration,
 	threadRoutingGoalMigration,
 	preferredAgentsNamingMigration,
+	agentThinkingLevelMigration,
 ];
 
 export function assertF018MigrationSet(migrations: readonly ControlMigration[]): void {

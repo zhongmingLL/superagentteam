@@ -42,8 +42,64 @@ function resetStore(): void {
 }
 
 afterEach(resetStore);
+afterEach(() => {
+	window.localStorage.clear();
+});
 
 describe("settings page", () => {
+	it("resizes the settings sidebar and resets on double click", () => {
+		const { container } = render(
+			<MemoryRouter>
+				<SettingsPage initialTab="agents" />
+			</MemoryRouter>,
+		);
+		const page = container.querySelector(".st-settings-page") as HTMLElement;
+		const separator = screen.getByRole("separator", { name: "调整 Settings 栏宽度" });
+		expect(page.style.getPropertyValue("--st-settings-nav-width")).toBe("280px");
+
+		fireEvent.mouseDown(separator, { clientX: 280 });
+		fireEvent.mouseMove(window, { clientX: 330 });
+		fireEvent.mouseUp(window);
+		expect(page.style.getPropertyValue("--st-settings-nav-width")).toBe("330px");
+
+		fireEvent.doubleClick(separator);
+		expect(page.style.getPropertyValue("--st-settings-nav-width")).toBe("280px");
+	});
+
+	it("saves a thinking level from the agent editor", async () => {
+		const createdAgent = {
+			id: "thinker-1",
+			displayName: "Thinker",
+			enabled: true,
+			status: "idle" as const,
+			accountRef: "main",
+			defaultModel: "kimi-for-coding",
+			mentionPatterns: ["@thinker"],
+			roleId: "worker",
+			roleDescription: "",
+			thinkingLevel: "max" as const,
+		};
+		const create = vi.fn(async () => createdAgent);
+		useAgentStore.setState({ agents: [], accounts: [ACCOUNT], accountsStatus: "ready", create });
+		render(
+			<MemoryRouter>
+				<SettingsPage initialTab="agents" />
+			</MemoryRouter>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "新建 Agent" }));
+		fireEvent.change(screen.getByLabelText("显示名"), { target: { value: "Thinker" } });
+		fireEvent.change(screen.getByLabelText("呼叫别名"), { target: { value: "@thinker" } });
+		fireEvent.click(screen.getByRole("button", { name: "添加" }));
+		fireEvent.click(screen.getByRole("button", { name: "Account 与模型" }));
+		fireEvent.change(screen.getByLabelText(/思考强度/), { target: { value: "max" } });
+		fireEvent.click(screen.getByRole("button", { name: "创建" }));
+
+		await waitFor(() =>
+			expect(create).toHaveBeenCalledWith(expect.objectContaining({ thinkingLevel: "max" })),
+		);
+	});
+
 	it("lists agents and opens the page editor", () => {
 		useAgentStore.setState({
 			agents: [

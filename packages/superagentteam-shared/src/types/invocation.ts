@@ -240,7 +240,13 @@ export interface AgentSession {
 /** 0007 §4.6: ephemeral worker; capacity=1 per pi v1. */
 export interface Worker {
 	id: string;
-	poolKey: { projectPath: string; accountRef: string; provider: string; model: string };
+	poolKey: {
+		projectPath: string;
+		accountRef: string;
+		provider: string;
+		model: string;
+		thinkingLevel?: string;
+	};
 	state: "starting" | "online" | "draining" | "stale" | "retired";
 	pid: number | null;
 	heartbeatAt: number;

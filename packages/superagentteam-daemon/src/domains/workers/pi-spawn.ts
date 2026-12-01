@@ -73,6 +73,49 @@ export function freshPiSessionId(session: AgentSession, now: number): string {
 	return `sat-${base}-${now.toString(36)}`;
 }
 
+export interface PiWorkerArgsInput {
+	workerId: string;
+	poolKey: WorkerPoolKey;
+	session: AgentSession;
+	now: number;
+	sessionDir: string;
+	extensionPath?: string;
+	richMessagingSkillPath?: string;
+	offline?: boolean;
+}
+
+export function buildPiWorkerArgs(input: PiWorkerArgsInput): string[] {
+	const sessionFile =
+		input.session.piSessionFile && input.session.piSessionFile.length > 0 ? input.session.piSessionFile : null;
+	const args = [
+		"--mode",
+		"rpc",
+		"--no-extensions",
+		"--extension",
+		input.extensionPath ?? resolveA2AExtensionPath(),
+		"--no-context-files",
+		"--no-skills",
+		...(input.richMessagingSkillPath ? ["--skill", input.richMessagingSkillPath] : []),
+		"--no-prompt-templates",
+		"--no-themes",
+		"--no-mcp",
+		"--approve",
+		"--provider",
+		input.poolKey.provider,
+		"--model",
+		input.poolKey.model,
+		...(input.poolKey.thinkingLevel ? ["--thinking", input.poolKey.thinkingLevel] : []),
+		"--session-dir",
+		input.sessionDir,
+		"--name",
+		`superagentteam ${input.workerId}`,
+	];
+	if (input.offline !== false) args.push("--offline");
+	if (sessionFile) args.push("--session", sessionFile);
+	else args.push("--session-id", freshPiSessionId(input.session, input.now));
+	return args;
+}
+
 /** R5-b: resolve the v1 A2A extension (not the legacy task-first extension). */
 export function resolveA2AExtensionPath(): string {
 	const dir = dirname(fileURLToPath(import.meta.url));
@@ -125,37 +168,16 @@ export class PiWorkerSpawnPort implements WorkerSpawnPort {
 			if (existsSync(source)) copyFileSync(source, join(agentDir, file));
 		}
 		prepareWorkerAgentDir(agentDir, account, apiKey);
-		const args = [
-			"--mode",
-			"rpc",
-			"--no-extensions",
-			"--extension",
-			this.options.extensionPath ?? resolveA2AExtensionPath(),
-			"--no-context-files",
-			"--no-skills",
-			...(this.options.richMessagingSkillPath ? ["--skill", this.options.richMessagingSkillPath] : []),
-			"--no-prompt-templates",
-			"--no-themes",
-			"--no-mcp",
-			"--approve",
-			"--provider",
-			input.poolKey.provider,
-			"--model",
-			input.poolKey.model,
-			"--session-dir",
-			this.options.sessionDir,
-			// Tool policy note (0007 §2 R2): pi-side tool allowlisting is the
-			// pi execution layer's job; A2A pi-extension tools are gated by
-			// InvocationCredential.allowedTools. No --tools restriction here.
-			"--name",
-			`superagentteam ${input.workerId}`,
-		];
-		if (this.options.offline !== false) args.push("--offline");
-		if (sessionFile) {
-			args.push("--session", sessionFile);
-		} else {
-			args.push("--session-id", freshPiSessionId(input.session, input.now));
-		}
+		const args = buildPiWorkerArgs({
+			workerId: input.workerId,
+			poolKey: input.poolKey,
+			session: input.session,
+			now: input.now,
+			sessionDir: this.options.sessionDir,
+			extensionPath: this.options.extensionPath,
+			richMessagingSkillPath: this.options.richMessagingSkillPath,
+			offline: this.options.offline,
+		});
 		const connection = new RpcConnection({
 			cliPath: this.options.cliPath,
 			nodePath: this.options.nodePath,

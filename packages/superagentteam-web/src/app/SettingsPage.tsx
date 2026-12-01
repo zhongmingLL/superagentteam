@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type CSSProperties, type MouseEvent as ReactMouseEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { AccountsModal } from "@/components/agent/AccountsModal";
@@ -10,6 +10,33 @@ import { useAgentStore } from "@/domains/agent/store";
 import { initialForName, toneFor } from "@/lib/identity";
 
 type SettingsTab = "accounts" | "agents";
+
+const SETTINGS_NAV_WIDTH_KEY = "superagentteam:settings-nav-width";
+const SETTINGS_NAV_DEFAULT = 280;
+const SETTINGS_NAV_MIN = 240;
+const SETTINGS_NAV_MAX = 360;
+
+function clampSettingsNavWidth(width: number): number {
+	return Math.min(SETTINGS_NAV_MAX, Math.max(SETTINGS_NAV_MIN, Math.round(width)));
+}
+
+function readSettingsNavWidth(): number {
+	try {
+		const raw = Number(window.localStorage.getItem(SETTINGS_NAV_WIDTH_KEY));
+		if (Number.isFinite(raw) && raw >= SETTINGS_NAV_MIN && raw <= SETTINGS_NAV_MAX) return raw;
+	} catch {
+		// Storage can be unavailable in privacy modes.
+	}
+	return SETTINGS_NAV_DEFAULT;
+}
+
+function writeSettingsNavWidth(width: number): void {
+	try {
+		window.localStorage.setItem(SETTINGS_NAV_WIDTH_KEY, String(width));
+	} catch {
+		// Ignore storage failures; the in-memory width still works.
+	}
+}
 
 export interface SettingsPageProps {
 	initialTab?: SettingsTab;
@@ -80,6 +107,7 @@ function AgentsSettingsPanel({ onOpenAccounts }: { onOpenAccounts: () => void })
 							<strong>{agent.displayName}</strong>
 							<span>
 								{agent.id} · {agent.accountRef ?? "未绑定 account"} · {agent.defaultModel ?? "未选 model"}
+								{agent.thinkingLevel ? ` · thinking:${agent.thinkingLevel}` : ""}
 							</span>
 						</div>
 						<span className="st-settings-agent-state">{agentStatusLabel(agent.status)}</span>
@@ -102,6 +130,7 @@ function AgentsSettingsPanel({ onOpenAccounts }: { onOpenAccounts: () => void })
 
 export function SettingsPage({ initialTab = "accounts" }: SettingsPageProps) {
 	const [tab, setTab] = useState<SettingsTab>(initialTab);
+	const [navWidth, setNavWidth] = useState(readSettingsNavWidth);
 	const load = useAgentStore((state) => state.load);
 	const loadAccounts = useAgentStore((state) => state.loadAccounts);
 	const agents = useAgentStore((state) => state.agents);
@@ -114,8 +143,30 @@ export function SettingsPage({ initialTab = "accounts" }: SettingsPageProps) {
 		if (accountsStatus === "idle") void loadAccounts();
 	}, [agentsStatus, accountsStatus, load, loadAccounts]);
 
+	const startNavResize = (event: ReactMouseEvent<HTMLDivElement>): void => {
+		event.preventDefault();
+		const startX = event.clientX;
+		const startWidth = navWidth;
+		const move = (moveEvent: MouseEvent): void => {
+			const next = clampSettingsNavWidth(startWidth + moveEvent.clientX - startX);
+			writeSettingsNavWidth(next);
+			setNavWidth(next);
+		};
+		const stop = (): void => {
+			window.removeEventListener("mousemove", move);
+			window.removeEventListener("mouseup", stop);
+		};
+		window.addEventListener("mousemove", move);
+		window.addEventListener("mouseup", stop);
+	};
+
+	const resetNavWidth = (): void => {
+		writeSettingsNavWidth(SETTINGS_NAV_DEFAULT);
+		setNavWidth(SETTINGS_NAV_DEFAULT);
+	};
+
 	return (
-		<div className="st-settings-page">
+		<div className="st-settings-page" style={{ "--st-settings-nav-width": `${navWidth}px` } as CSSProperties}>
 			<aside className="st-settings-nav" aria-label="Settings navigation">
 				<div className="st-settings-brand">
 					<Link className="st-settings-back" to="/">
@@ -154,6 +205,13 @@ export function SettingsPage({ initialTab = "accounts" }: SettingsPageProps) {
 					</span>
 					<span className="st-settings-count">{agents.length}</span>
 				</button>
+				<div
+					className="st-settings-nav-resize"
+					role="separator"
+					aria-label="调整 Settings 栏宽度"
+					onMouseDown={startNavResize}
+					onDoubleClick={resetNavWidth}
+				/>
 			</aside>
 			<section className="st-settings-content">
 				{tab === "accounts" ? (

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { AgentThinkingLevel } from "@superagentteam/shared/types";
 
 import type {
 	AccountView,
@@ -7,6 +8,16 @@ import type {
 	UpdateAgentInput,
 } from "@/domains/agent/api";
 import { initialForName } from "@/lib/identity";
+
+const THINKING_LEVEL_OPTIONS: Array<{ value: AgentThinkingLevel; label: string }> = [
+	{ value: "off", label: "关闭" },
+	{ value: "minimal", label: "最小" },
+	{ value: "low", label: "低" },
+	{ value: "medium", label: "中" },
+	{ value: "high", label: "高" },
+	{ value: "xhigh", label: "极高" },
+	{ value: "max", label: "最大" },
+];
 
 export interface AgentEditorModalProps {
 	open: boolean;
@@ -60,6 +71,7 @@ export function AgentEditorModal({
 	const [mentionDraft, setMentionDraft] = useState("");
 	const [accountRef, setAccountRef] = useState("");
 	const [defaultModel, setDefaultModel] = useState("");
+	const [thinkingLevel, setThinkingLevel] = useState<AgentThinkingLevel | "">("");
 	const [roleId, setRoleId] = useState("worker");
 	const [roleDescription, setRoleDescription] = useState("");
 	const [enabled, setEnabled] = useState(true);
@@ -85,6 +97,7 @@ export function AgentEditorModal({
 			setMentionDraft("");
 			setAccountRef(agent.accountRef ?? accounts[0]?.ref ?? "");
 			setDefaultModel(agent.defaultModel ?? "");
+			setThinkingLevel(agent.thinkingLevel ?? "");
 			setRoleId(agent.roleId ?? "worker");
 			setRoleDescription(agent.roleDescription ?? "");
 			setEnabled(agent.enabled);
@@ -98,6 +111,7 @@ export function AgentEditorModal({
 			setMentionDraft("");
 			setAccountRef(accounts[0]?.ref ?? "");
 			setDefaultModel(accounts[0]?.models[0] ?? "");
+			setThinkingLevel("");
 			setRoleId("worker");
 			setRoleDescription("");
 			setEnabled(true);
@@ -151,6 +165,7 @@ export function AgentEditorModal({
 					mentionPatterns: patterns,
 					accountRef,
 					defaultModel,
+					thinkingLevel: thinkingLevel === "" ? null : thinkingLevel,
 					roleId: roleId.trim() || "worker",
 					roleDescription: roleDescription.trim(),
 					enabled,
@@ -163,6 +178,7 @@ export function AgentEditorModal({
 					mentionPatterns: patterns,
 					accountRef,
 					defaultModel,
+					...(thinkingLevel !== "" ? { thinkingLevel } : {}),
 					roleId: roleId.trim() || "worker",
 					...(roleDescription.trim() !== "" ? { roleDescription: roleDescription.trim() } : {}),
 					enabled,
@@ -280,6 +296,22 @@ export function AgentEditorModal({
 									</option>
 								))}
 							</select>
+						</label>
+						<label className="st-field">
+							<span>思考强度</span>
+							<select
+								value={thinkingLevel}
+								onChange={(event) => setThinkingLevel(event.target.value as AgentThinkingLevel | "")}
+								disabled={saving}
+							>
+								<option value="">跟随默认</option>
+								{THINKING_LEVEL_OPTIONS.map((option) => (
+									<option value={option.value} key={option.value}>
+										{option.label}（{option.value}）
+									</option>
+								))}
+							</select>
+							<p className="st-field-note">传给 pi `--thinking`；仅对支持 reasoning 的模型生效。</p>
 						</label>
 						{accountsError ? <p className="st-error">{accountsError}</p> : null}
 							{accounts.length === 0 && accountsStatus === "ready" ? (

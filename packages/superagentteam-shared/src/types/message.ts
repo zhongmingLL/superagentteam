@@ -204,9 +204,13 @@ export interface AgentConfig {
 	accountRef: string;
 	/** Must be a member of the referenced AccountConfig.models. */
 	defaultModel: string;
+	/** F074: pi thinking level forwarded as `--thinking`; absent = provider default. */
+	thinkingLevel?: AgentThinkingLevel;
 	sessionChain: boolean;
 	enabled: boolean;
 }
+
+export type AgentThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
 export interface AccountConfig {
 	ref: string;

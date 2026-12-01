@@ -150,6 +150,7 @@ export class RunAgentTurn implements TurnRunner {
 			accountRef: prepared.agentConfig.accountRef,
 			provider: prepared.provider,
 			model: prepared.model,
+			...(prepared.thinkingLevel ? { thinkingLevel: prepared.thinkingLevel } : {}),
 		};
 		// P2-3 (review): ensure → bindPiSession live INSIDE the guarded region —
 		// a failure between acquiring the worker and the try block must not

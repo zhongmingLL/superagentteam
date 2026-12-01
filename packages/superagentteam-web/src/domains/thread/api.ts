@@ -14,17 +14,38 @@ export interface CreateThreadInput {
 	idempotencyKey: string;
 }
 
+export interface ThreadSettingsPatch {
+	title?: string;
+	pinned?: boolean;
+	favorited?: boolean;
+	labels?: string[];
+}
+
+export interface ThreadLabelView {
+	id: string;
+	name: string;
+	color: string;
+	createdAt: number;
+}
+
 export interface ThreadApi {
-	list(): Promise<{ threads: ThreadView[] }>;
+	list(options?: { deleted?: boolean }): Promise<{ threads: ThreadView[] }>;
 	get(threadId: string): Promise<ThreadView>;
 	create(input: CreateThreadInput): Promise<ThreadView>;
 	markRead(threadId: string, messageId?: string): Promise<{ threadId: string; unreadCount: number }>;
 	rename(threadId: string, title: string): Promise<ThreadView>;
+	updateSettings(threadId: string, patch: ThreadSettingsPatch): Promise<ThreadView>;
+	delete(threadId: string): Promise<{ threadId: string; deletedAt: number }>;
+	restore(threadId: string): Promise<ThreadView>;
+	listLabels(): Promise<{ labels: ThreadLabelView[] }>;
+	createLabel(input: { name: string; color: string }): Promise<ThreadLabelView>;
+	deleteLabel(labelId: string): Promise<{ labelId: string; deleted: boolean }>;
 }
 
-export function createThreadApi(client: Pick<ApiClient, "request" | "get" | "post">): ThreadApi {
+export function createThreadApi(client: Pick<ApiClient, "request" | "get" | "post" | "delete">): ThreadApi {
 	return {
-		list: () => client.get<{ threads: ThreadView[] }>("/api/threads"),
+		list: (options = {}) =>
+			client.get<{ threads: ThreadView[] }>(`/api/threads${options.deleted ? "?deleted=true" : ""}`),
 		get: (threadId) => client.get<ThreadView>(`/api/threads/${encodeURIComponent(threadId)}`),
 		create: (input) => client.post<ThreadView>("/api/threads", input),
 		markRead: (threadId, messageId) =>
@@ -37,6 +58,18 @@ export function createThreadApi(client: Pick<ApiClient, "request" | "get" | "pos
 				method: "PATCH",
 				body: JSON.stringify({ title }),
 			}),
+		updateSettings: (threadId, patch) =>
+			client.request<ThreadView>(`/api/threads/${encodeURIComponent(threadId)}`, {
+				method: "PATCH",
+				body: JSON.stringify(patch),
+			}),
+		delete: (threadId) =>
+			client.delete<{ threadId: string; deletedAt: number }>(`/api/threads/${encodeURIComponent(threadId)}`),
+		restore: (threadId) => client.post<ThreadView>(`/api/threads/${encodeURIComponent(threadId)}/restore`, {}),
+		listLabels: () => client.get<{ labels: ThreadLabelView[] }>("/api/labels"),
+		createLabel: (input) => client.post<ThreadLabelView>("/api/labels", input),
+		deleteLabel: (labelId) =>
+			client.delete<{ labelId: string; deleted: boolean }>(`/api/labels/${encodeURIComponent(labelId)}`),
 	};
 }
 

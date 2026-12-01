@@ -8,9 +8,18 @@ import { initialForThread, toneFor } from "@/lib/identity";
 import { formatRelative } from "@/lib/time";
 import { Icon } from "@/components/ui/Icon";
 
-export function ThreadRow({ thread }: { thread: ThreadView }) {
+export function ThreadRow({
+	thread,
+	onOpenSettings,
+}: {
+	thread: ThreadView;
+	onOpenSettings: (threadId: string) => void;
+}) {
 	const live = useA2AStore((state) => state.threadId === thread.id && state.live.length > 0);
 	const rename = useThreadStore((state) => state.rename);
+	const updateSettings = useThreadStore((state) => state.updateSettings);
+	const deleteThread = useThreadStore((state) => state.deleteThread);
+	const labels = useThreadStore((state) => state.labels);
 	const location = useLocation();
 	const title = thread.title ?? "未命名对话";
 	const href = `/thread/${encodeURIComponent(thread.id)}`;
@@ -20,8 +29,12 @@ export function ThreadRow({ thread }: { thread: ThreadView }) {
 	const [draft, setDraft] = useState(title);
 	const [saving, setSaving] = useState(false);
 	const [renameError, setRenameError] = useState<string | undefined>();
+	const [confirmingDelete, setConfirmingDelete] = useState(false);
 	const actionsRef = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
+	const pinned = (thread.pinnedAt ?? null) !== null;
+	const favorited = (thread.favoritedAt ?? null) !== null;
+	const threadLabels = labels.filter((label) => thread.labels?.includes(label.id));
 
 	useEffect(() => {
 		if (editing) inputRef.current?.focus();
@@ -108,11 +121,25 @@ export function ThreadRow({ thread }: { thread: ThreadView }) {
 						maxLength={200}
 					/>
 				) : (
-					<span className="st-thread-title">{title}</span>
+					<span className="st-thread-title">
+						{pinned ? <Icon name="pin" size={11} className="st-thread-mark" /> : null}
+						{favorited ? <Icon name="star" size={11} className="st-thread-mark" /> : null}
+						<span>{title}</span>
+					</span>
 				)}
 				<span className="st-thread-project" title={thread.projectPath}>
 					{thread.projectPath}
 				</span>
+				{threadLabels.length > 0 ? (
+					<span className="st-thread-labels">
+						{threadLabels.map((label) => (
+							<span key={label.id} className="st-thread-label" title={label.name}>
+								<span className="st-label-dot" style={{ background: label.color }} />
+								<span>{label.name}</span>
+							</span>
+						))}
+					</span>
+				) : null}
 				{editing && renameError ? (
 					<span className="st-thread-rename-error" role="alert">
 						{renameError}
@@ -167,10 +194,77 @@ export function ThreadRow({ thread }: { thread: ThreadView }) {
 					</button>
 					{menuOpen ? (
 						<div className="st-thread-menu" role="menu" aria-label="对话操作">
+							<button
+								type="button"
+								role="menuitem"
+								className="st-thread-menu-item"
+								onClick={() => {
+									setMenuOpen(false);
+									onOpenSettings(thread.id);
+								}}
+							>
+								<Icon name="settings" size={13} />
+								<span>对话设置</span>
+							</button>
+							<button
+								type="button"
+								role="menuitem"
+								className="st-thread-menu-item"
+								onClick={() => {
+									setMenuOpen(false);
+									void updateSettings(thread.id, { pinned: !pinned }).catch(() => undefined);
+								}}
+							>
+								<Icon name="pin" size={13} />
+								<span>{pinned ? "取消置顶" : "置顶对话"}</span>
+							</button>
+							<button
+								type="button"
+								role="menuitem"
+								className="st-thread-menu-item"
+								onClick={() => {
+									setMenuOpen(false);
+									void updateSettings(thread.id, { favorited: !favorited }).catch(() => undefined);
+								}}
+							>
+								<Icon name="star" size={13} />
+								<span>{favorited ? "取消收藏" : "收藏对话"}</span>
+							</button>
 							<button type="button" role="menuitem" className="st-thread-menu-item" onClick={startRename}>
 								<Icon name="edit" size={13} />
 								<span>重命名对话</span>
 							</button>
+							{confirmingDelete ? (
+								<div className="st-thread-menu-confirm">
+									<span>删除后可在回收站恢复</span>
+									<div>
+										<button
+											type="button"
+											className="st-thread-menu-danger"
+											onClick={() => {
+												setConfirmingDelete(false);
+												setMenuOpen(false);
+												void deleteThread(thread.id);
+											}}
+										>
+											确认删除
+										</button>
+										<button type="button" onClick={() => setConfirmingDelete(false)}>
+											取消
+										</button>
+									</div>
+								</div>
+							) : (
+								<button
+									type="button"
+									role="menuitem"
+									className="st-thread-menu-item is-danger"
+									onClick={() => setConfirmingDelete(true)}
+								>
+									<Icon name="trash" size={13} />
+									<span>删除对话</span>
+								</button>
+							)}
 						</div>
 					) : null}
 				</div>

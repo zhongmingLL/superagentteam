@@ -11,6 +11,7 @@ import { type ArtifactRoutes, createArtifactRoutes } from "./routes/artifacts.ts
 import type { ApiRouteContext } from "./routes/context.ts";
 import { createEventRoutes, type EventRoutes } from "./routes/events.ts";
 import { createInvocationRoutes, type InvocationRoutes } from "./routes/invocations.ts";
+import { createLabelRoutes, type LabelRoutes } from "./routes/labels.ts";
 import { createLegacyRoutes, type LegacyRoutes } from "./routes/legacy.ts";
 import { createLiveRoutes, type LiveRoutes } from "./routes/live.ts";
 import { createMessageActionRoutes, type MessageActionRoutes } from "./routes/message-actions.ts";
@@ -92,6 +93,9 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 	const nonces = new Map<string, number>();
 	const threadRoutes = options.a2a
 		? createThreadRoutes({ runtime: options.a2a.runtime, clock, changeBus: options.changeBus })
+		: null;
+	const labelRoutes: LabelRoutes | null = options.a2a
+		? createLabelRoutes({ runtime: options.a2a.runtime, clock, changeBus: options.changeBus })
 		: null;
 	const messageRoutes: MessageRoutes | null = options.a2a
 		? createMessageRoutes({ runtime: options.a2a.runtime, clock, changeBus: options.changeBus })
@@ -268,6 +272,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (eventRoutes?.handle(request, response, url, context)) return true;
 			if (invocationRoutes?.handle(request, response, url, context)) return true;
 			if (threadRoutes && (await threadRoutes.handle(request, response, url, context))) return true;
+			if (labelRoutes && (await labelRoutes.handle(request, response, url, context))) return true;
 			if (queueRoutes && (await queueRoutes.handle(request, response, url, context))) return true;
 			if (sessionRoutes && (await sessionRoutes.handle(request, response, url, context))) return true;
 			if (telemetryRoutes && (await telemetryRoutes.handle(request, response, url, context))) return true;
@@ -281,6 +286,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (legacyRoutes?.handle(request, response, url, context)) return true;
 			if (
 				!threadRoutes ||
+				!labelRoutes ||
 				!messageRoutes ||
 				!messageActionRoutes ||
 				!workspaceRoutes ||

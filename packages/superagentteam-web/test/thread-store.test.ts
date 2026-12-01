@@ -151,4 +151,89 @@ describe("thread store", () => {
 		expect(store.getState().threads[0]?.title).toBe("Beta");
 		expect(store.getState().detail?.title).toBe("Beta");
 	});
+
+	it("updates settings, sorts pinned first and keeps detail in sync", async () => {
+		const api = {
+			list: vi.fn(async () => ({
+				threads: [thread(), thread({ id: "thread:2", title: "Beta", lastActiveAt: 5 })],
+			})),
+			get: vi.fn(),
+			create: vi.fn(),
+			markRead: vi.fn(),
+			rename: vi.fn(),
+			updateSettings: vi.fn(async (threadId: string, patch: Record<string, unknown>) => ({
+				...thread({ id: threadId }),
+				...(patch.pinned !== undefined ? { pinnedAt: patch.pinned ? 10 : null } : {}),
+				...(patch.favorited !== undefined ? { favoritedAt: patch.favorited ? 10 : null } : {}),
+				...(patch.labels !== undefined ? { labels: patch.labels as string[] } : {}),
+			})),
+		};
+		const store = createThreadStore({ api });
+		await store.getState().load();
+		store.setState({ detail: thread(), detailStatus: "ready" });
+
+		await store.getState().updateSettings("thread:1", { pinned: true, favorited: true, labels: ["label:1"] });
+
+		expect(api.updateSettings).toHaveBeenCalledWith("thread:1", {
+			pinned: true,
+			favorited: true,
+			labels: ["label:1"],
+		});
+		expect(store.getState().threads[0]?.id).toBe("thread:1");
+		expect(store.getState().threads[0]?.labels).toEqual(["label:1"]);
+		expect(store.getState().detail?.pinnedAt).toBe(10);
+	});
+
+	it("soft deletes a thread, loads trash and restores it", async () => {
+		const trashed = thread({ id: "thread:1", deletedAt: 42 });
+		const api = {
+			list: vi.fn(async ({ deleted }: { deleted?: boolean } = {}) => ({
+				threads: deleted ? [trashed] : [thread()],
+			})),
+			get: vi.fn(),
+			create: vi.fn(),
+			markRead: vi.fn(),
+			rename: vi.fn(),
+			delete: vi.fn(async () => ({ threadId: "thread:1", deletedAt: 42 })),
+			restore: vi.fn(async () => thread()),
+		};
+		const store = createThreadStore({ api });
+		await store.getState().load();
+
+		expect(await store.getState().deleteThread("thread:1")).toBe(true);
+		expect(store.getState().threads).toEqual([]);
+		expect(store.getState().trashed.map((item) => item.id)).toEqual(["thread:1"]);
+		expect(api.list).toHaveBeenCalledWith({ deleted: true });
+
+		expect(await store.getState().restoreThread("thread:1")).toBe(true);
+		expect(store.getState().threads.map((item) => item.id)).toEqual(["thread:1"]);
+		expect(store.getState().trashed).toEqual([]);
+	});
+
+	it("creates and deletes labels and strips them from threads", async () => {
+		const api = {
+			list: vi.fn(async () => ({ threads: [thread({ labels: ["label:1"] })] })),
+			get: vi.fn(),
+			create: vi.fn(),
+			markRead: vi.fn(),
+			rename: vi.fn(),
+			listLabels: vi.fn(async () => ({ labels: [] })),
+			createLabel: vi.fn(async (input: { name: string; color: string }) => ({
+				id: "label:1",
+				name: input.name,
+				color: input.color,
+				createdAt: 1,
+			})),
+			deleteLabel: vi.fn(async () => ({ labelId: "label:1", deleted: true })),
+		};
+		const store = createThreadStore({ api });
+		await store.getState().load();
+		await store.getState().loadLabels();
+		await store.getState().createLabel("bug", "#ff0000");
+
+		expect(store.getState().labels).toHaveLength(1);
+		expect(await store.getState().deleteLabel("label:1")).toBe(true);
+		expect(store.getState().labels).toEqual([]);
+		expect(store.getState().threads[0]?.labels).toEqual([]);
+	});
 });

@@ -101,7 +101,6 @@ describe("F016c-M1 S5 legacy surface shells", () => {
 			["/api/approval-hub/pending", { items: [], count: 0 }],
 			["/api/approval-hub/settled", { items: [], count: 0 }],
 			[`/api/tasks?threadId=${encodeURIComponent(threadId)}&kind=work`, { tasks: [] }],
-			["/api/labels", { labels: [] }],
 			["/api/config/cat-order", { catOrder: [] }],
 			["/api/config/thread-attention", { aliases: {}, open: {}, groups: [] }],
 			["/api/governance/health", { status: "ok" }],
@@ -159,7 +158,6 @@ describe("F016c-M1 S5 legacy surface shells", () => {
 			["PATCH", "/api/messages/msg%3Ax/block-state"],
 			["DELETE", "/api/messages/msg%3Ax"],
 			["POST", `/api/threads/${encodeURIComponent(threadId)}/queue/steer`],
-			["POST", "/api/labels"],
 			["POST", "/api/workspace/open"],
 		];
 		for (const [method, path] of writes) {

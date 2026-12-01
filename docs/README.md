@@ -128,6 +128,7 @@ updated: 2026-11-24
 | [`features/F069-diff-viewer.md`](features/F069-diff-viewer.md) | F069：Workspace diff 可视化（side-by-side / unified） |
 | [`features/F070-workspace-workbench.md`](features/F070-workspace-workbench.md) | F070：Workspace Workbench（拖拽/全屏/多页 + VSCode 式文件页） |
 | [`features/F071-workspace-editing.md`](features/F071-workspace-editing.md) | F071：Workspace 文件编辑（写接口 + 编辑会话 + 冲突/审计） |
+| [`features/F072-thread-settings.md`](features/F072-thread-settings.md) | F072：Thread 设置 P0（设置面板 / 置顶收藏 / 软删除回收站 / 标签） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

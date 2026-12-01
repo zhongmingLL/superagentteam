@@ -1,9 +1,10 @@
 import type { DatabaseSync } from "node:sqlite";
 
-import type { Thread, ThreadParticipant } from "@superagentteam/shared/types";
+import type { Thread, ThreadLabel, ThreadParticipant } from "@superagentteam/shared/types";
 
 // F018 R1-a ThreadStore (0009). Written fresh against the v1 schema; legacy
 // task-first thread code is frozen and was not used as a skeleton.
+// F072: thread settings (pin/favorite/labels) extend this store.
 
 export interface CreateThreadInput {
 	id: string;
@@ -18,6 +19,7 @@ export interface ListThreadsFilter {
 	/** Owner scope; v1 single-user still filters explicitly. */
 	createdBy: string;
 	includeDeleted?: boolean;
+	deletedOnly?: boolean;
 	limit?: number;
 }
 
@@ -42,9 +44,19 @@ interface ThreadRow {
 	created_at: number;
 	updated_at: number;
 	deleted_at: number | null;
+	pinned_at: number | null;
+	favorited_at: number | null;
 }
 
-function mapThread(row: ThreadRow, participants: string[]): Thread {
+interface LabelRow {
+	id: string;
+	created_by: string;
+	name: string;
+	color: string;
+	created_at: number;
+}
+
+function mapThread(row: ThreadRow, participants: string[], labels: string[] = []): Thread {
 	return {
 		id: row.id,
 		projectPath: row.project_path,
@@ -55,7 +67,19 @@ function mapThread(row: ThreadRow, participants: string[]): Thread {
 		lastActiveAt: row.last_active_at,
 		createdAt: row.created_at,
 		updatedAt: row.updated_at,
+		pinnedAt: row.pinned_at,
+		favoritedAt: row.favorited_at,
+		labels,
 		deletedAt: row.deleted_at,
+	};
+}
+
+function mapLabel(row: LabelRow): ThreadLabel {
+	return {
+		id: row.id,
+		name: row.name,
+		color: row.color,
+		createdAt: row.created_at,
 	};
 }
 
@@ -89,7 +113,7 @@ export class ThreadStore {
 	get(id: string): Thread | null {
 		const row = this.db.prepare("SELECT * FROM threads WHERE id = ?").get(id) as ThreadRow | undefined;
 		if (!row) return null;
-		return mapThread(row, this.listParticipants(id));
+		return mapThread(row, this.listParticipants(id), this.listThreadLabels(id));
 	}
 
 	list(filter: ListThreadsFilter): Thread[] {
@@ -103,12 +127,20 @@ export class ThreadStore {
 						"SELECT * FROM threads WHERE created_by = ? AND deleted_at IS NULL ORDER BY last_active_at DESC LIMIT ?",
 					)
 					.all(filter.createdBy, limit)) as unknown as ThreadRow[];
-		return rows.map((row) => mapThread(row, this.listParticipants(row.id)));
+		return rows.map((row) => mapThread(row, this.listParticipants(row.id), this.listThreadLabels(row.id)));
 	}
 
 	/** Operator-facing list with derived unread counts in one query. */
 	listWithReadState(filter: ListThreadsFilter): ThreadListItem[] {
 		const limit = filter.limit ?? 50;
+		const scope = filter.deletedOnly
+			? "t.deleted_at IS NOT NULL"
+			: filter.includeDeleted
+				? "1 = 1"
+				: "t.deleted_at IS NULL";
+		const order = filter.deletedOnly
+			? "t.deleted_at DESC"
+			: "t.pinned_at IS NOT NULL DESC, t.pinned_at DESC, t.last_active_at DESC";
 		const rows = this.db
 			.prepare(
 				`SELECT t.*, COALESCE(rs.last_read_seq, 0) AS last_read_seq,
@@ -117,14 +149,14 @@ export class ThreadStore {
 					   AND m.deleted_at IS NULL AND m.author_kind != 'user') AS unread_count
 				 FROM threads t
 				 LEFT JOIN thread_read_state rs ON rs.thread_id = t.id AND rs.user_id = ?
-				 WHERE t.created_by = ? AND t.deleted_at IS NULL
-				 ORDER BY t.last_active_at DESC LIMIT ?`,
+				 WHERE t.created_by = ? AND ${scope}
+				 ORDER BY ${order} LIMIT ?`,
 			)
 			.all(filter.createdBy, filter.createdBy, limit) as unknown as Array<
 			ThreadRow & { last_read_seq: number; unread_count: number }
 		>;
 		return rows.map((row) => ({
-			thread: mapThread(row, this.listParticipants(row.id)),
+			thread: mapThread(row, this.listParticipants(row.id), this.listThreadLabels(row.id)),
 			lastReadSeq: row.last_read_seq,
 			unreadCount: row.unread_count,
 		}));
@@ -187,6 +219,63 @@ export class ThreadStore {
 		return (
 			this.db.prepare("UPDATE threads SET deleted_at = NULL, updated_at = ? WHERE id = ?").run(now, id).changes > 0
 		);
+	}
+
+	/** F072: pin/unpin; pinned threads sort before normal threads. */
+	setPinned(id: string, pinned: boolean, now: number): boolean {
+		return (
+			this.db
+				.prepare("UPDATE threads SET pinned_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
+				.run(pinned ? now : null, now, id).changes > 0
+		);
+	}
+
+	/** F072: favorite/unfavorite without affecting pin or ordering. */
+	setFavorited(id: string, favorited: boolean, now: number): boolean {
+		return (
+			this.db
+				.prepare("UPDATE threads SET favorited_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
+				.run(favorited ? now : null, now, id).changes > 0
+		);
+	}
+
+	/** F072: replace all labels assigned to a thread. */
+	setThreadLabels(threadId: string, labelIds: readonly string[]): void {
+		this.db.prepare("DELETE FROM thread_labels WHERE thread_id = ?").run(threadId);
+		const insert = this.db.prepare("INSERT OR IGNORE INTO thread_labels (thread_id, label_id) VALUES (?, ?)");
+		for (const labelId of labelIds) insert.run(threadId, labelId);
+	}
+
+	listThreadLabels(threadId: string): string[] {
+		const rows = this.db
+			.prepare("SELECT label_id FROM thread_labels WHERE thread_id = ? ORDER BY label_id")
+			.all(threadId) as Array<{ label_id: string }>;
+		return rows.map((row) => row.label_id);
+	}
+
+	createLabel(input: { id: string; createdBy: string; name: string; color: string; now: number }): ThreadLabel {
+		this.db
+			.prepare("INSERT INTO labels (id, created_by, name, color, created_at) VALUES (?, ?, ?, ?, ?)")
+			.run(input.id, input.createdBy, input.name, input.color, input.now);
+		return mapLabel(this.db.prepare("SELECT * FROM labels WHERE id = ?").get(input.id) as unknown as LabelRow);
+	}
+
+	listLabels(createdBy: string): ThreadLabel[] {
+		const rows = this.db
+			.prepare("SELECT * FROM labels WHERE created_by = ? ORDER BY created_at, name")
+			.all(createdBy) as unknown as LabelRow[];
+		return rows.map(mapLabel);
+	}
+
+	getLabel(id: string, createdBy: string): ThreadLabel | null {
+		const row = this.db.prepare("SELECT * FROM labels WHERE id = ? AND created_by = ?").get(id, createdBy) as
+			| LabelRow
+			| undefined;
+		return row ? mapLabel(row) : null;
+	}
+
+	deleteLabel(id: string, createdBy: string): boolean {
+		return this.db.prepare("DELETE FROM labels WHERE id = ? AND created_by = ?").run(id, createdBy).changes > 0;
 	}
 
 	/** Updates last_active_at only; updated_at tracks config changes (0009 §2.3). */

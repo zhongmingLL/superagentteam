@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 
-import type { AccountConfig, AgentConfig } from "@superagentteam/shared/types";
+import type { AccountConfig, AgentConfig, AgentThinkingLevel } from "@superagentteam/shared/types";
 
 import { ACCOUNT_PROVIDERS, findAccountProvider } from "../../domains/accounts/providers.ts";
 import { AccountError, AccountStore, type AccountView } from "../../domains/accounts/store.ts";
@@ -24,6 +24,8 @@ import type { ApiRouteContext } from "./context.ts";
 
 export type AgentStatus = "idle" | "thinking" | "working" | "error" | "offline";
 
+const THINKING_LEVELS: ReadonlySet<string> = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+
 export interface AgentView {
 	id: string;
 	displayName: string;
@@ -33,6 +35,7 @@ export interface AgentView {
 	status?: AgentStatus;
 	accountRef: string;
 	defaultModel: string;
+	thinkingLevel?: AgentThinkingLevel;
 	mentionPatterns: string[];
 	roleId: string;
 	roleDescription: string;
@@ -73,6 +76,7 @@ function toView(agent: AgentConfig, activeAgents: ReadonlySet<string>): AgentVie
 		status,
 		accountRef: agent.accountRef,
 		defaultModel: agent.defaultModel,
+		...(agent.thinkingLevel ? { thinkingLevel: agent.thinkingLevel } : {}),
 		mentionPatterns: [...agent.mentionPatterns],
 		roleId: agent.roleId,
 		roleDescription: agent.roleDescription,
@@ -110,6 +114,14 @@ function parseUpdateInput(body: Record<string, unknown>): ParsedUpdate | ParsedC
 		const roleDescription = readOptionalString(body, "roleDescription", 4096);
 		if (roleDescription === null) return { ok: false, message: "roleDescription must be a string (<=4096 chars)" };
 		input.roleDescription = roleDescription ?? "";
+	}
+	if (body.thinkingLevel !== undefined) {
+		if (body.thinkingLevel === null) input.thinkingLevel = null;
+		else if (typeof body.thinkingLevel === "string" && THINKING_LEVELS.has(body.thinkingLevel)) {
+			input.thinkingLevel = body.thinkingLevel as AgentThinkingLevel;
+		} else {
+			return { ok: false, message: "thinkingLevel must be off/minimal/low/medium/high/xhigh/max or null" };
+		}
 	}
 	if (body.contextWindow !== undefined) {
 		const value = body.contextWindow;
@@ -218,6 +230,13 @@ function parseCreateInput(body: Record<string, unknown>): ParsedCreate | ParsedC
 	if (!accountRef) return { ok: false, message: "accountRef is required" };
 	const defaultModel = readRequiredString(body, "defaultModel", 200);
 	if (!defaultModel) return { ok: false, message: "defaultModel is required" };
+	const thinkingLevelRaw = body.thinkingLevel;
+	if (
+		thinkingLevelRaw !== undefined &&
+		(typeof thinkingLevelRaw !== "string" || !THINKING_LEVELS.has(thinkingLevelRaw))
+	) {
+		return { ok: false, message: "thinkingLevel must be off/minimal/low/medium/high/xhigh/max" };
+	}
 	const roleId = readRequiredString(body, "roleId", 100) ?? "worker";
 
 	const roleDescription = readOptionalString(body, "roleDescription", 4096);
@@ -249,6 +268,7 @@ function parseCreateInput(body: Record<string, unknown>): ParsedCreate | ParsedC
 			mentionPatterns,
 			accountRef,
 			defaultModel,
+			...(thinkingLevelRaw !== undefined ? { thinkingLevel: thinkingLevelRaw as AgentThinkingLevel } : {}),
 			roleId,
 			...(roleDescription !== undefined ? { roleDescription } : {}),
 			...(enabledRaw !== undefined ? { enabled: enabledRaw as boolean } : {}),

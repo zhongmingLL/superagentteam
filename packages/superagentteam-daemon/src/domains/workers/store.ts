@@ -11,6 +11,7 @@ export interface WorkerPoolKey {
 	accountRef: string;
 	provider: string;
 	model: string;
+	thinkingLevel?: string;
 }
 
 export const MAX_LIVE_WORKERS = 8;
@@ -21,6 +22,7 @@ interface WorkerRow {
 	account_ref: string;
 	provider: string;
 	model: string;
+	thinking_level: string | null;
 	state: "starting" | "online" | "draining" | "stale" | "retired";
 	pid: number | null;
 	heartbeat_at: number;
@@ -40,6 +42,7 @@ function mapWorker(row: WorkerRow): Worker {
 			accountRef: row.account_ref,
 			provider: row.provider,
 			model: row.model,
+			...(row.thinking_level ? { thinkingLevel: row.thinking_level } : {}),
 		},
 		state: row.state,
 		pid: row.pid,
@@ -124,14 +127,15 @@ export class WorkerStore {
 				existing.project_path === input.poolKey.projectPath &&
 				existing.account_ref === input.poolKey.accountRef &&
 				existing.provider === input.poolKey.provider &&
-				existing.model === input.poolKey.model;
+				existing.model === input.poolKey.model &&
+				(existing.thinking_level ?? undefined) === input.poolKey.thinkingLevel;
 			if (!sameKey) throw new Error("worker_pool_key_conflict");
 			return mapWorker(existing);
 		}
 		this.db
 			.prepare(
-				`INSERT INTO workers (id, project_path, account_ref, provider, model, state, heartbeat_at, lease_expires_at, created_at, updated_at)
-				 VALUES (?, ?, ?, ?, ?, 'starting', ?, ?, ?, ?)`,
+				`INSERT INTO workers (id, project_path, account_ref, provider, model, thinking_level, state, heartbeat_at, lease_expires_at, created_at, updated_at)
+				 VALUES (?, ?, ?, ?, ?, ?, 'starting', ?, ?, ?, ?)`,
 			)
 			.run(
 				input.workerId,
@@ -139,6 +143,7 @@ export class WorkerStore {
 				input.poolKey.accountRef,
 				input.poolKey.provider,
 				input.poolKey.model,
+				input.poolKey.thinkingLevel ?? null,
 				input.now,
 				input.now + input.leaseTtlMs,
 				input.now,

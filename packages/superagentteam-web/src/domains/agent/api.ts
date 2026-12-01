@@ -1,6 +1,7 @@
+import type { AgentThinkingLevel } from "@superagentteam/shared/types";
+import type { AccountView } from "@/domains/account/api";
 import { api } from "@/lib/api";
 import type { ApiClient } from "@/lib/api/client.ts";
-import type { AccountView } from "@/domains/account/api";
 
 export type AgentStatus = "idle" | "thinking" | "working" | "error" | "offline";
 
@@ -13,6 +14,7 @@ export interface AgentView {
 	status?: AgentStatus;
 	accountRef?: string;
 	defaultModel?: string;
+	thinkingLevel?: AgentThinkingLevel;
 	mentionPatterns?: string[];
 	roleId?: string;
 	roleDescription?: string;
@@ -26,6 +28,7 @@ export interface CreateAgentInput {
 	mentionPatterns: string[];
 	accountRef: string;
 	defaultModel: string;
+	thinkingLevel?: AgentThinkingLevel;
 	roleId: string;
 	roleDescription?: string;
 	enabled?: boolean;
@@ -38,6 +41,7 @@ export interface UpdateAgentInput {
 	mentionPatterns?: string[];
 	accountRef?: string;
 	defaultModel?: string;
+	thinkingLevel?: AgentThinkingLevel | null;
 	roleId?: string;
 	roleDescription?: string;
 	enabled?: boolean;

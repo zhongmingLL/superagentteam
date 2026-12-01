@@ -93,6 +93,7 @@ type PreflightTarget =
 			agentConfig: AgentConfig;
 			provider: string;
 			model: string;
+			thinkingLevel?: string;
 			attemptNumber: number;
 			agentSessionId: string;
 	  }
@@ -329,6 +330,7 @@ export class QueueProcessor {
 				agentConfig: config,
 				provider: account.provider,
 				model: config.defaultModel,
+				thinkingLevel: config.thinkingLevel,
 				attemptNumber: 0, // filled by Phase A against the parent record
 				agentSessionId: session.id,
 			});
@@ -587,6 +589,7 @@ export class QueueProcessor {
 					agentConfig: target.agentConfig,
 					provider: target.provider,
 					model: target.model,
+					thinkingLevel: target.thinkingLevel,
 					attemptId: prepared.attemptId,
 					turnExecutionId: prepared.turnExecutionId,
 					agentSessionId: target.agentSessionId,

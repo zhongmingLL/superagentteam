@@ -1,7 +1,7 @@
 import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from "node:fs";
 import { dirname } from "node:path";
 
-import type { AccountConfig, AgentCatalog, AgentConfig } from "@superagentteam/shared/types";
+import type { AccountConfig, AgentCatalog, AgentConfig, AgentThinkingLevel } from "@superagentteam/shared/types";
 
 import { CatalogError, type CatalogPaths, validateCatalog } from "./registry.ts";
 
@@ -16,6 +16,7 @@ export interface CreateAgentInput {
 	mentionPatterns: readonly string[];
 	accountRef: string;
 	defaultModel: string;
+	thinkingLevel?: AgentThinkingLevel;
 	roleId: string;
 	roleDescription?: string;
 	enabled?: boolean;
@@ -29,6 +30,7 @@ export interface UpdateAgentInput {
 	mentionPatterns?: readonly string[];
 	accountRef?: string;
 	defaultModel?: string;
+	thinkingLevel?: AgentThinkingLevel | null;
 	roleId?: string;
 	roleDescription?: string;
 	contextWindow?: number;
@@ -74,6 +76,7 @@ export function toAgentConfig(input: CreateAgentInput): AgentConfig {
 		strengths: [],
 		accountRef: input.accountRef.trim(),
 		defaultModel: input.defaultModel.trim(),
+		...(input.thinkingLevel ? { thinkingLevel: input.thinkingLevel } : {}),
 		sessionChain: true,
 		enabled: input.enabled ?? true,
 		...(input.avatar ? { avatar: input.avatar } : {}),
@@ -100,11 +103,15 @@ export function updateAgent(catalog: AgentCatalog, id: string, input: UpdateAgen
 		...(input.mentionPatterns !== undefined ? { mentionPatterns: [...input.mentionPatterns] } : {}),
 		...(input.accountRef !== undefined ? { accountRef: input.accountRef.trim() } : {}),
 		...(input.defaultModel !== undefined ? { defaultModel: input.defaultModel.trim() } : {}),
+		...(input.thinkingLevel !== undefined && input.thinkingLevel !== null
+			? { thinkingLevel: input.thinkingLevel }
+			: {}),
 		...(input.roleId !== undefined ? { roleId: input.roleId.trim() } : {}),
 		...(input.roleDescription !== undefined ? { roleDescription: input.roleDescription.trim() } : {}),
 		...(input.contextWindow !== undefined ? { contextWindow: input.contextWindow } : {}),
 		...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
 	};
+	if (input.thinkingLevel === null) delete next.thinkingLevel;
 	if (input.avatar === null) delete next.avatar;
 	else if (input.avatar !== undefined) next.avatar = input.avatar.trim();
 	if (input.color === null) delete next.color;

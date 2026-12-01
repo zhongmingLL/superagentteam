@@ -3893,24 +3893,52 @@ svg {
 }
 .st-settings-page {
 	display: grid;
-	grid-template-columns: 220px minmax(0, 1fr);
-	gap: 18px;
+	grid-template-columns: var(--st-settings-nav-width, 280px) minmax(0, 1fr);
+	gap: 0;
 	height: 100%;
-	padding: 20px 24px;
-	overflow: auto;
+	padding: 0;
+	overflow: hidden;
 }
 
 .st-settings-nav {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
 	min-width: 0;
-	padding-right: 18px;
+	overflow: auto;
+	padding: 14px 18px 12px 12px;
 	border-right: 1px solid var(--st-hairline);
 }
 
 .st-settings-brand {
-	padding: 4px 8px 14px;
+	padding: 2px 4px 14px;
+}
+
+.st-settings-nav-resize {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	right: 0;
+	z-index: 2;
+	width: 7px;
+	cursor: col-resize;
+}
+
+.st-settings-nav-resize::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 3px;
+	width: 1px;
+	background: var(--st-hairline);
+}
+
+.st-settings-nav-resize:hover::after {
+	width: 2px;
+	background: var(--st-primary);
+	opacity: 0.5;
 }
 
 .st-settings-back {
@@ -3996,7 +4024,7 @@ svg {
 }
 
 .st-settings-tab-label {
-	font-size: 12px;
+	font-size: 12.5px;
 	font-weight: 600;
 }
 
@@ -4004,7 +4032,7 @@ svg {
 	overflow: hidden;
 	color: var(--st-muted);
 	font-family: var(--st-font-body);
-	font-size: 9px;
+	font-size: 10px;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -4013,11 +4041,14 @@ svg {
 	margin-left: auto;
 	color: var(--st-muted);
 	font-family: var(--st-font-mono);
-	font-size: 9px;
+	font-size: 10px;
 }
 
 .st-settings-content {
 	min-width: 0;
+	height: 100%;
+	overflow: auto;
+	padding: 16px 24px 20px 18px;
 }
 
 .st-settings-panel-wrap {
@@ -4115,6 +4146,12 @@ svg {
 	.st-settings-page {
 		grid-template-columns: 1fr;
 		padding: 14px;
+		gap: 12px;
+		height: auto;
+		min-height: 100%;
+		align-content: start;
+		grid-auto-rows: max-content;
+		overflow: auto;
 	}
 
 	.st-settings-nav {
@@ -4123,6 +4160,17 @@ svg {
 		padding: 0 0 10px;
 		border-right: 0;
 		border-bottom: 1px solid var(--st-hairline);
+		overflow: visible;
+	}
+
+	.st-settings-nav-resize {
+		display: none;
+	}
+
+	.st-settings-content {
+		height: auto;
+		overflow: visible;
+		padding: 0;
 	}
 
 	.st-settings-brand {
@@ -6454,4 +6502,69 @@ svg {
 	margin-left: auto;
 	color: var(--st-muted);
 	font-size: 9.5px;
+}
+
+/* F074: unify Settings typography and row rhythm */
+.st-settings-content .st-settings-section-head h2,
+.st-settings-content .st-accounts-head h2 {
+	margin: 0;
+	font-size: 16px;
+	line-height: 1.3;
+}
+
+.st-settings-content .st-settings-section-head p,
+.st-settings-content .st-accounts-sub {
+	margin-top: 4px;
+	font-size: 11px;
+	line-height: 1.5;
+}
+
+.st-settings-content .st-account-title strong,
+.st-settings-content .st-settings-agent-main strong {
+	font-size: 12.5px;
+	line-height: 1.4;
+}
+
+.st-settings-content .st-account-ref,
+.st-settings-content .st-account-meta,
+.st-settings-content .st-account-summary,
+.st-settings-content .st-settings-agent-main span,
+.st-settings-content .st-settings-agent-state,
+.st-settings-content .st-account-bound {
+	font-size: 10.5px;
+	line-height: 1.45;
+}
+
+.st-settings-content .st-account-model {
+	font-size: 9.5px;
+}
+
+.st-settings-content .st-account-row,
+.st-settings-content .st-settings-agent-row {
+	align-items: center;
+	padding: 10px 12px;
+}
+
+.st-settings-content .st-settings-agent-row {
+	background: var(--st-surface-1);
+}
+
+.st-settings-content .st-account-avatar,
+.st-settings-content .st-settings-avatar {
+	width: 36px;
+	height: 36px;
+	border-radius: 9px;
+	font-size: 12px;
+}
+
+.st-settings-content .st-account-main {
+	gap: 3px;
+}
+
+.st-settings-content .st-field {
+	font-size: 11px;
+}
+
+.st-settings-content .st-field input {
+	height: 34px;
 }

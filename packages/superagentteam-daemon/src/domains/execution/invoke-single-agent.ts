@@ -32,6 +32,7 @@ export interface PreparedDispatch {
 	agentConfig: AgentConfig;
 	provider: string;
 	model: string;
+	thinkingLevel?: string;
 	attemptId: string;
 	turnExecutionId: string;
 	agentSessionId: string;

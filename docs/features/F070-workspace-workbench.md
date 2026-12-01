@@ -161,3 +161,16 @@ operator 三项交互升级（web-only）：
 验证：web 220/220（44 files）；E2E 22/22（F071 三项：内联编辑+多 tab+409、
 dirty 关闭保存、390）；F070 E2E 增加树宽拖拽/复位断言；`npm run check` 绿。
 视觉：`docs/design/F071/f071-edit-1440.png`、`f071-edit-390.png` 已更新。
+
+### 合入与部署（follow-up #2）
+
+- PR #334 merged `e509f3136`；reviewed HEAD `8b7f354c3`（初审 `6205e6c23`，
+  base-only 连续性继承）；砚砚 approve；CI 6/6。
+- runtime worktree ff-only 到 `e509f3136`；`npm install` 激活 cross-spawn 7.1.0
+  supply-chain hotfix；`build:offline` + web 生产 build；按 runbook 重启后
+  health `runningRevision=e509f3136`、3005 200。
+- 实机验收：树宽拖拽 170→240、双击复位 170；README + AGENTS 双 tab；内容区
+  直接编辑，dirty 时 tab ×→●；关闭弹「保存并关闭 / 不保存 / 取消」，选择不保存
+  未写盘。
+- 截图：`docs/design/F070/f070-followup2-tabs-1440.png`、
+  `f070-followup2-close-dialog-1440.png`。

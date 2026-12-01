@@ -41,7 +41,7 @@ describe("thread row live presence", () => {
 		});
 		render(
 			<MemoryRouter>
-				<ThreadRow thread={thread} />
+				<ThreadRow thread={thread} onOpenSettings={() => {}} />
 			</MemoryRouter>,
 		);
 
@@ -52,7 +52,7 @@ describe("thread row live presence", () => {
 		useA2AStore.setState({ threadId: "thread:2", live: [] });
 		render(
 			<MemoryRouter>
-				<ThreadRow thread={thread} />
+				<ThreadRow thread={thread} onOpenSettings={() => {}} />
 			</MemoryRouter>,
 		);
 

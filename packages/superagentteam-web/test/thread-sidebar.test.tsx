@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -29,8 +29,14 @@ afterEach(() => {
 		status: "ready",
 		error: undefined,
 		query: "",
+		trashed: [],
+		trashStatus: "ready",
+		labels: [],
+		labelFilter: null,
 		load: vi.fn(async () => {}),
 		refresh: vi.fn(async () => true),
+		loadTrash: vi.fn(async () => {}),
+		loadLabels: vi.fn(async () => {}),
 		create: vi.fn(),
 		rename: vi.fn(async (threadId: string, title: string) => ({ ...thread({ id: threadId }), title })),
 	});
@@ -68,6 +74,74 @@ describe("thread sidebar", () => {
 		);
 
 		expect(screen.getByLabelText("3 条未读")).toHaveTextContent("3");
+	});
+
+	it("opens thread settings and updates pin and favorite", async () => {
+		const updateSettings = vi.fn(async (threadId: string, patch: Record<string, unknown>) => ({
+			...thread({ id: threadId }),
+			...patch,
+		}));
+		useThreadStore.setState({ threads: [thread()], status: "ready", updateSettings });
+		render(
+			<MemoryRouter>
+				<ThreadSidebar open onClose={() => {}} />
+			</MemoryRouter>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
+		fireEvent.click(screen.getByRole("menuitem", { name: "对话设置" }));
+		const dialog = screen.getByRole("dialog", { name: "对话设置" });
+		expect(within(dialog).getByText("/tmp/project-a")).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "置顶对话" }));
+		await waitFor(() => expect(updateSettings).toHaveBeenCalledWith("thread:1", { pinned: true }));
+		fireEvent.click(screen.getByRole("button", { name: "收藏对话" }));
+		await waitFor(() => expect(updateSettings).toHaveBeenCalledWith("thread:1", { favorited: true }));
+	});
+
+	it("filters threads by label chip", () => {
+		useThreadStore.setState({
+			threads: [
+				thread({ id: "thread:1", title: "Alpha", labels: ["label:bug"] }),
+				thread({ id: "thread:2", title: "Beta", labels: [] }),
+			],
+			status: "ready",
+			labels: [{ id: "label:bug", name: "bug", color: "#ff0000", createdAt: 1 }],
+			labelFilter: null,
+		});
+		render(
+			<MemoryRouter>
+				<ThreadSidebar open onClose={() => {}} />
+			</MemoryRouter>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: /bug/ }));
+		expect(screen.getByText("Alpha")).toBeInTheDocument();
+		expect(screen.queryByText("Beta")).not.toBeInTheDocument();
+	});
+
+	it("lists trashed threads and restores one", async () => {
+		const restoreThread = vi.fn(async () => true);
+		const loadTrash = vi.fn(async () => {});
+		useThreadStore.setState({
+			threads: [],
+			status: "ready",
+			trashed: [thread({ id: "thread:trash", title: "Trashed", deletedAt: 42 })],
+			trashStatus: "ready",
+			loadTrash,
+			restoreThread,
+		});
+		render(
+			<MemoryRouter>
+				<ThreadSidebar open onClose={() => {}} />
+			</MemoryRouter>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "回收站" }));
+		expect(screen.getByRole("dialog", { name: "回收站" })).toBeInTheDocument();
+		expect(screen.getByText("Trashed")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "恢复" }));
+		await waitFor(() => expect(restoreThread).toHaveBeenCalledWith("thread:trash"));
 	});
 
 	it("renames a thread from the row more-actions menu", async () => {

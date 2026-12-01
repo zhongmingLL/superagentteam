@@ -20,6 +20,20 @@ export interface Thread {
 	updatedAt: number;
 	/** Soft delete only (0009 §2.1); null = active. */
 	deletedAt?: number | null;
+	/** F072: pin timestamp; null/undefined = not pinned. */
+	pinnedAt?: number | null;
+	/** F072: favorite timestamp; null/undefined = not favorited. */
+	favoritedAt?: number | null;
+	/** F072: assigned label ids. */
+	labels?: string[];
+}
+
+/** F072: user-owned thread label (name + color). */
+export interface ThreadLabel {
+	id: string;
+	name: string;
+	color: string;
+	createdAt: number;
 }
 
 /** Row shape for the thread_participants table (join order preserved). */

@@ -1,0 +1,78 @@
+---
+feature_ids: [superagentteam/F072]
+related_features: [superagentteam/F018, superagentteam/F057]
+title: "F072: Thread 设置 P0 — 设置面板 / 置顶收藏 / 软删除回收站 / 标签"
+status: in-progress
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+reviewers: []
+created: 2026-12-01
+updated: 2026-12-01
+architecture_cell: "thread-navigation"
+map_delta: "add: threads.pinned_at, threads.favorited_at, labels, thread_labels"
+source_decision: "operator 2026-12-01：按 Clowder thread 设置分析先做 P0（设置面板 + 置顶/收藏 + 软删除/回收站 + 标签 + 重命名/路径展示）。"
+---
+
+# F072: Thread 设置 P0
+
+## Why
+
+SAT 当前 thread 只有创建、列表、详情、重命名、已读/未读；operator 无法像
+Clowder 那样管理对话：不能置顶、收藏、打标签、软删除后恢复，也没有一个集中
+的对话设置入口。F072 P0 补齐日常 thread 管理的最小闭环。
+
+## 范围（P0）
+
+1. **Thread 设置面板**：从对话行菜单打开右侧 drawer；展示项目路径（只读）、
+   对话名编辑、置顶/收藏开关、标签管理、删除入口。
+2. **置顶 / 收藏**：持久化 `pinned_at` / `favorited_at`；侧栏置顶对话排在最前，
+   收藏与置顶有可见标记。
+3. **标签**：用户级标签 CRUD（名称 + 颜色）；thread 可多选标签；侧栏显示标签
+   chips 并可按标签过滤。
+4. **软删除 / 回收站**：删除只写 `deleted_at`；回收站列出已删除对话并可恢复。
+5. **重命名 / 项目路径展示**：复用现有重命名；设置面板展示只读 projectPath。
+
+## 非目标（P0）
+
+- 项目路径修改（影响 worker cwd，另立 feature）。
+- 对话目标（goal）、思考/速度档位、默认猫猫、threadMetadata。
+- 导出图片、回放剧场、整理 Group、批量操作。
+- 永久硬删除。
+
+## 验收标准
+
+- [ ] AC1：行菜单「对话设置」打开 drawer，展示 projectPath 且可改标题。
+- [ ] AC2：置顶/收藏即时生效并持久化；刷新后仍在；置顶排在最前。
+- [ ] AC3：可创建/删除标签、给 thread 绑定/解绑；侧栏显示标签 chips，
+      点击标签只显示绑定了该标签的对话。
+- [ ] AC4：删除对话后从正常列表消失、进入回收站；恢复后回到正常列表。
+- [ ] AC5：所有写操作校验 CSRF 与 owner；跨用户访问返回 403/404。
+- [ ] AC6：daemon API 测试 + web store/组件测试 + E2E 覆盖上述路径。
+
+## 风险
+
+- **数据面**：新增 migration（threads 两列 + 两张表），必须可重复启动、
+  不影响已有数据；用隔离 data dir 验证。
+- **UI 面**：drawer/标签/回收站涉及侧栏交互；需要 1440/390 实机验收。
+- **范围**：P0 不碰 goal/effort/speed，避免引入 provider 能力依赖。
+
+## AC-E2E（0021）
+
+- B: `packages/superagentteam-daemon/test/f072-thread-settings.test.ts`
+  （pin/favorite/labels、软删除/回收站/恢复、CSRF/非法输入/无部分写入）。
+- U: `packages/superagentteam-web/e2e/tests/f072-thread-settings.spec.ts`
+  （设置 drawer → 置顶/收藏 → 新建标签 → 删除 → 回收站恢复）；视觉证据
+  `docs/design/F072/`。
+- P: n/a — 无调度/写路径变更。
+
+## 实现与验证（本地，待合并）
+
+- migration 009：`threads.pinned_at/favorited_at` + `labels/thread_labels`。
+- API：`PATCH /api/threads/:id` 扩展 title/pinned/favorited/labels；
+  `DELETE /api/threads/:id` 软删除；`POST /api/threads/:id/restore`；
+  `GET /api/threads?deleted=true` 回收站；`GET/POST /api/labels`、
+  `DELETE /api/labels/:id`（owner 隔离 + CSRF）。
+- Web：对话设置 drawer（portal 到 body，390 可用）、行菜单置顶/收藏/删除、
+  标签 chips + 侧栏筛选、回收站恢复；置顶对话排在列表最前。
+- 验证：daemon 632/632、web 229/229、E2E 24/24、`npm run check` 绿。
+- 截图：`docs/design/F072/f072-settings-1440.png`、
+  `f072-settings-390.png`。

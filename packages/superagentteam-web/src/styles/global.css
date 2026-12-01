@@ -5994,3 +5994,374 @@ svg {
 	color: var(--st-muted);
 	font-size: 9px;
 }
+
+/* F072: thread settings, labels, trash */
+.st-thread-title {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+}
+
+.st-thread-title > span:last-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-thread-mark {
+	flex: none;
+	color: var(--st-primary);
+}
+
+.st-thread-labels {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px;
+	min-width: 0;
+}
+
+.st-thread-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	max-width: 110px;
+	overflow: hidden;
+	padding: 0 4px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 999px;
+	color: var(--st-muted);
+	font-size: 8.5px;
+	line-height: 14px;
+	white-space: nowrap;
+}
+
+.st-thread-label > span:last-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.st-label-dot {
+	width: 7px;
+	height: 7px;
+	flex: none;
+	border-radius: 50%;
+	background: var(--st-primary);
+}
+
+.st-label-filter {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding: 0 2px;
+}
+
+.st-label-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 7px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--st-muted);
+	font: inherit;
+	font-size: 9.5px;
+	cursor: pointer;
+}
+
+.st-label-chip:hover {
+	background: var(--st-surface-1);
+	color: var(--st-ink);
+}
+
+.st-label-chip.is-active {
+	border-color: var(--st-primary);
+	background: var(--st-primary-soft, #eff6ff);
+	color: var(--st-primary);
+}
+
+.st-sidebar-section-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.st-sidebar-section-actions .st-link-button {
+	font-size: 9px;
+}
+
+.st-thread-menu-item.is-danger {
+	color: var(--st-danger);
+}
+
+.st-thread-menu-confirm {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 2px 0;
+	padding: 6px 9px;
+	border-top: 1px solid var(--st-hairline);
+	color: var(--st-muted);
+	font-size: 9.5px;
+}
+
+.st-thread-menu-confirm > div {
+	display: flex;
+	gap: 8px;
+}
+
+.st-thread-menu-confirm button {
+	border: 0;
+	background: transparent;
+	color: var(--st-ink);
+	font: inherit;
+	font-size: 10px;
+	cursor: pointer;
+}
+
+.st-thread-menu-confirm .st-thread-menu-danger {
+	color: var(--st-danger);
+}
+
+.st-thread-settings {
+	position: fixed;
+	top: 12px;
+	right: 12px;
+	bottom: 12px;
+	z-index: 90;
+	width: min(360px, calc(100vw - 24px));
+	display: flex;
+	flex-direction: column;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-1);
+	box-shadow: var(--st-shadow-soft);
+}
+
+.st-thread-settings-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 12px 14px;
+	border-bottom: 1px solid var(--st-hairline);
+}
+
+.st-thread-settings-head > div {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.st-thread-settings-head strong {
+	font-size: 13px;
+}
+
+.st-thread-settings-head span {
+	overflow: hidden;
+	color: var(--st-muted);
+	font-size: 10.5px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-thread-settings-body {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	padding: 4px 14px 16px;
+}
+
+.st-thread-settings-section {
+	padding: 10px 0;
+	border-bottom: 1px solid var(--st-hairline);
+}
+
+.st-thread-settings-section:last-child {
+	border-bottom: 0;
+}
+
+.st-thread-settings-section h3 {
+	margin: 0 0 6px;
+	color: var(--st-muted);
+	font-size: 10px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.st-thread-settings-path {
+	margin: 0;
+	overflow-wrap: anywhere;
+	color: var(--st-body);
+	font-family: var(--st-font-mono);
+	font-size: 10.5px;
+}
+
+.st-thread-settings-inline {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.st-thread-settings-note {
+	margin: 0 0 6px;
+	color: var(--st-muted);
+	font-size: 10.5px;
+}
+
+.st-input {
+	flex: 1;
+	min-width: 0;
+	height: 28px;
+	padding: 0 8px;
+	border: 1px solid var(--st-hairline-strong);
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-1);
+	color: var(--st-ink);
+	font: inherit;
+	font-size: 11.5px;
+}
+
+.st-thread-settings-toggles {
+	display: flex;
+	gap: 6px;
+}
+
+.st-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 5px 9px;
+	border: 1px solid var(--st-hairline-strong);
+	border-radius: var(--st-radius-sm);
+	background: transparent;
+	color: var(--st-body);
+	font: inherit;
+	font-size: 10.5px;
+	cursor: pointer;
+}
+
+.st-toggle.is-on {
+	border-color: var(--st-primary);
+	background: var(--st-primary-soft, #eff6ff);
+	color: var(--st-primary);
+}
+
+.st-label-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin-bottom: 6px;
+}
+
+.st-label-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	padding: 3px 4px;
+	border-radius: var(--st-radius-sm);
+}
+
+.st-label-row:hover {
+	background: var(--st-surface-2);
+}
+
+.st-label-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.st-label-delete {
+	opacity: 0;
+}
+
+.st-label-row:hover .st-label-delete,
+.st-label-delete:focus-visible {
+	opacity: 1;
+}
+
+.st-label-color {
+	width: 28px;
+	height: 28px;
+	flex: none;
+	padding: 0;
+	border: 1px solid var(--st-hairline-strong);
+	border-radius: var(--st-radius-sm);
+	background: transparent;
+	cursor: pointer;
+}
+
+.st-thread-settings-danger {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	color: var(--st-danger);
+	font-size: 10.5px;
+}
+
+.st-button-danger {
+	background: var(--st-danger);
+	color: #fff;
+}
+
+.st-button-danger:hover {
+	background: var(--st-danger);
+	filter: brightness(0.95);
+}
+
+.st-trash-dialog {
+	width: min(520px, calc(100vw - 32px));
+	max-height: min(70vh, 560px);
+	display: flex;
+	flex-direction: column;
+}
+
+.st-trash-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.st-trash-list {
+	flex: 1;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	overflow: auto;
+	list-style: none;
+}
+
+.st-trash-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 8px 2px;
+	border-bottom: 1px solid var(--st-hairline);
+}
+
+.st-trash-body {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.st-trash-body strong {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-trash-body span {
+	overflow: hidden;
+	color: var(--st-muted);
+	font-size: 9.5px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

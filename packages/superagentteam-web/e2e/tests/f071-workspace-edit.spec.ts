@@ -5,7 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 const designDir = fileURLToPath(new URL("../../../../docs/design/F071/", import.meta.url));
 
-async function openWorkspaceFile(page: Page, fileName: string): Promise<void> {
+async function openWorkspace(page: Page): Promise<void> {
 	await page.goto("/");
 	const threadLink = page.getByRole("link", { name: /F057 Workspace E2E/ });
 	await expect(threadLink).toBeVisible();
@@ -13,11 +13,16 @@ async function openWorkspaceFile(page: Page, fileName: string): Promise<void> {
 	if (href === null) throw new Error("F057 workspace thread link has no href");
 	await page.goto(href);
 	await page.getByRole("button", { name: "打开 Workspace" }).click();
-	const panel = page.locator("aside[aria-label='Workspace']");
 	await page.locator(".st-workspace-home-card").filter({ hasText: "文件与代码" }).click();
-	await expect(panel.getByRole("button", { name: /README\.md/ })).toBeVisible();
-	await panel.getByRole("button", { name: "src" }).click();
-	await panel.getByRole("button", { name: new RegExp(fileName.replace(".", "\\.")) }).click();
+}
+
+async function openFile(page: Page, directory: string, fileName: string): Promise<void> {
+	const panel = page.locator("aside[aria-label='Workspace']");
+	const fileButton = panel.getByRole("button", { name: new RegExp(fileName.replace(".", "\\.")) });
+	if ((await fileButton.count()) === 0) {
+		await panel.getByRole("button", { name: new RegExp(`^${directory}$`) }).click();
+	}
+	await fileButton.click();
 }
 
 async function externalWrite(page: Page, fileName: string, content: string): Promise<number> {
@@ -53,45 +58,70 @@ async function externalWrite(page: Page, fileName: string, content: string): Pro
 	);
 }
 
-test("F071 edits, saves, reloads, and surfaces a 409 conflict", async ({ page }) => {
+test("F071 edits inline, keeps multiple tabs, saves and handles a 409", async ({ page }) => {
 	mkdirSync(designDir, { recursive: true });
 	await page.setViewportSize({ width: 1440, height: 900 });
-	await openWorkspaceFile(page, "app.ts");
+	await openWorkspace(page);
+	await openFile(page, "src", "app.ts");
 	const panel = page.locator("aside[aria-label='Workspace']");
-	await expect(panel.locator(".st-workspace-line-text").first()).toContainText("export const x = 1;");
-
-	await panel.getByRole("button", { name: "编辑" }).click();
 	const editor = panel.getByRole("textbox", { name: "编辑文件内容" });
+	await expect(editor).toBeVisible();
 	await expect(editor).toHaveValue("export const x = 1;\nexport const y = 2;");
+	await expect(panel.getByRole("button", { name: "编辑" })).toHaveCount(0);
+
 	await editor.fill("export const x = 99;\nexport const y = 2;");
+	await expect(panel.getByRole("button", { name: "关闭 app.ts（未保存）" })).toContainText("●");
 	await page.screenshot({ path: join(designDir, "f071-edit-1440.png") });
-	await panel.getByRole("button", { name: "保存" }).click();
+	await editor.press("Control+S");
 	await expect(panel.getByText("已保存")).toBeVisible();
+	await expect(panel.getByRole("button", { name: "关闭 app.ts" })).toContainText("×");
 	await expect(panel.locator(".st-workspace-line-text").first()).toContainText("export const x = 99;");
 
-	await openWorkspaceFile(page, "app.ts");
-	await expect(panel.locator(".st-workspace-line-text").first()).toContainText("export const x = 99;");
+	await panel.getByRole("button", { name: /README\.md/ }).click();
+	await expect(panel.getByRole("tab", { name: "app.ts" })).toBeVisible();
+	await expect(panel.getByRole("tab", { name: "README.md" })).toBeVisible();
+	await panel.getByRole("tab", { name: "app.ts" }).click();
+	await expect(editor).toHaveValue("export const x = 99;\nexport const y = 2;");
+	await panel.getByRole("button", { name: "关闭 README.md" }).click();
+	await expect(panel.getByRole("tab", { name: "README.md" })).toHaveCount(0);
 
-	await panel.getByRole("button", { name: "编辑" }).click();
-	await expect(panel.getByRole("textbox", { name: "编辑文件内容" })).toBeVisible();
 	expect(await externalWrite(page, "src/app.ts", "export const external = true;\n")).toBe(200);
-	await panel.getByRole("textbox", { name: "编辑文件内容" }).fill("export const local = true;\n");
-	await panel.getByRole("button", { name: "保存" }).click();
+	await editor.fill("export const local = true;\n");
+	await editor.press("Control+S");
 	await expect(panel.getByText("文件已被外部修改")).toBeVisible();
 	await panel.getByRole("button", { name: "重新加载" }).click();
-	await expect(panel.getByRole("textbox", { name: "编辑文件内容" })).toHaveValue("export const external = true;\n");
+	await expect(editor).toHaveValue("export const external = true;\n");
+});
+
+test("F071 prompts before closing a dirty tab and can save it", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await openWorkspace(page);
+	await openFile(page, "src", "app.ts");
+	const panel = page.locator("aside[aria-label='Workspace']");
+	const editor = panel.getByRole("textbox", { name: "编辑文件内容" });
+	await editor.fill("export const closePrompt = true;\n");
+	await panel.getByRole("button", { name: "关闭 app.ts（未保存）" }).click();
+	await expect(panel.getByRole("dialog", { name: "未保存的修改" })).toBeVisible();
+	await panel.getByRole("button", { name: "取消" }).click();
+	await expect(editor).toHaveValue("export const closePrompt = true;\n");
+
+	await panel.getByRole("button", { name: "关闭 app.ts（未保存）" }).click();
+	await panel.getByRole("button", { name: "保存并关闭" }).click();
+	await expect(panel.getByRole("tab", { name: "app.ts" })).toHaveCount(0);
+	await openFile(page, "src", "app.ts");
+	await expect(panel.getByRole("textbox", { name: "编辑文件内容" })).toHaveValue("export const closePrompt = true;\n");
 });
 
 test("F071 editing works at 390", async ({ page }) => {
 	mkdirSync(designDir, { recursive: true });
 	await page.setViewportSize({ width: 390, height: 844 });
-	await openWorkspaceFile(page, "app.ts");
+	await openWorkspace(page);
+	await openFile(page, "src", "app.ts");
 	const panel = page.locator("aside[aria-label='Workspace']");
-	await panel.getByRole("button", { name: "编辑" }).click();
 	const editor = panel.getByRole("textbox", { name: "编辑文件内容" });
 	await expect(editor).toBeVisible();
 	await editor.fill("export const mobile = true;\n");
 	await page.screenshot({ path: join(designDir, "f071-edit-390.png") });
-	await panel.getByRole("button", { name: "保存" }).click();
+	await editor.press("Control+S");
 	await expect(panel.getByText("已保存")).toBeVisible();
 });

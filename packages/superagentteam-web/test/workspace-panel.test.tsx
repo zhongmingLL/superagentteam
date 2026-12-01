@@ -120,6 +120,7 @@ describe("F057 WorkspacePanel", () => {
 		const api = fakeApi();
 		const { container } = render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
 		fireEvent.click(await screen.findByRole("button", { name: /README\.md/ }));
+		fireEvent.click(await screen.findByRole("button", { name: "预览" }));
 		expect(await screen.findByRole("heading", { name: "Hello" })).toBeInTheDocument();
 		expect(api.file).toHaveBeenCalledWith("thread:1", "README.md");
 
@@ -166,7 +167,6 @@ describe("F057 WorkspacePanel", () => {
 		fireEvent.click(await screen.findByRole("button", { name: /app\.ts/ }));
 		await waitFor(() => expect(container.querySelectorAll(".st-workspace-line-text")).toHaveLength(2));
 
-		fireEvent.click(screen.getByRole("button", { name: "编辑" }));
 		const editor = await screen.findByRole("textbox", { name: "编辑文件内容" });
 		expect(editor).toHaveValue("export const x = 1;\nexport const y = 2;");
 		fireEvent.change(editor, { target: { value: "export const x = 42;" } });
@@ -186,6 +186,73 @@ describe("F057 WorkspacePanel", () => {
 		await waitFor(() => expect(container.textContent).toContain("export const x = 42;"));
 	});
 
+	it("keeps multiple files open in tabs and closes a clean tab", async () => {
+		const api = fakeApi();
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		fireEvent.click(await screen.findByRole("button", { name: /README\.md/ }));
+		fireEvent.click(screen.getByRole("button", { name: "src" }));
+		fireEvent.click(await screen.findByRole("button", { name: /app\.ts/ }));
+		expect(await screen.findByRole("tab", { name: "README.md" })).toBeInTheDocument();
+		expect(screen.getByRole("tab", { name: "app.ts" })).toHaveAttribute("aria-selected", "true");
+		expect(screen.getByRole("textbox", { name: "编辑文件内容" })).toHaveValue(
+			"export const x = 1;\nexport const y = 2;",
+		);
+
+		fireEvent.click(screen.getByRole("tab", { name: "README.md" }));
+		expect(screen.getByRole("textbox", { name: "编辑文件内容" })).toHaveValue("# Hello\n\nWorld");
+		fireEvent.click(screen.getByRole("button", { name: "关闭 app.ts" }));
+		expect(screen.queryByRole("tab", { name: "app.ts" })).not.toBeInTheDocument();
+		expect(screen.getByRole("tab", { name: "README.md" })).toBeInTheDocument();
+	});
+
+	it("shows a dirty dot and prompts before closing an edited tab", async () => {
+		const api = fakeApi();
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		fireEvent.click(await screen.findByRole("button", { name: "src" }));
+		fireEvent.click(await screen.findByRole("button", { name: /app\.ts/ }));
+		const editor = await screen.findByRole("textbox", { name: "编辑文件内容" });
+		fireEvent.change(editor, { target: { value: "export const changed = true;" } });
+		const close = screen.getByRole("button", { name: "关闭 app.ts（未保存）" });
+		expect(close).toHaveTextContent("●");
+		fireEvent.click(close);
+		expect(screen.getByRole("dialog", { name: "未保存的修改" })).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "取消" }));
+		expect(screen.getByRole("textbox", { name: "编辑文件内容" })).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "关闭 app.ts（未保存）" }));
+		fireEvent.click(screen.getByRole("button", { name: "不保存" }));
+		expect(screen.queryByRole("tab", { name: "app.ts" })).not.toBeInTheDocument();
+		expect(screen.getByText(/打开一个文件开始编辑/)).toBeInTheDocument();
+	});
+
+	it("saves and closes from the unsaved dialog", async () => {
+		const api = fakeApi();
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		fireEvent.click(await screen.findByRole("button", { name: "src" }));
+		fireEvent.click(await screen.findByRole("button", { name: /app\.ts/ }));
+		const editor = await screen.findByRole("textbox", { name: "编辑文件内容" });
+		fireEvent.change(editor, { target: { value: "export const saved = true;" } });
+		fireEvent.click(screen.getByRole("button", { name: "关闭 app.ts（未保存）" }));
+		fireEvent.click(screen.getByRole("button", { name: "保存并关闭" }));
+		await waitFor(() => expect(api.write).toHaveBeenCalled());
+		await waitFor(() => expect(screen.queryByRole("tab", { name: "app.ts" })).not.toBeInTheDocument());
+	});
+
+	it("resizes the file tree with the separator and resets on double click", () => {
+		const api = fakeApi();
+		const { container } = render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		const body = container.querySelector(".st-workspace-body") as HTMLElement;
+		const separator = screen.getByRole("separator", { name: "调整文件树宽度" });
+		fireEvent.doubleClick(separator);
+		expect(body.style.getPropertyValue("--st-tree-width")).toBe("170px");
+		fireEvent.mouseDown(separator, { clientX: 200 });
+		fireEvent.mouseMove(window, { clientX: 260 });
+		fireEvent.mouseUp(window);
+		expect(body.style.getPropertyValue("--st-tree-width")).toBe("230px");
+		fireEvent.doubleClick(separator);
+		expect(body.style.getPropertyValue("--st-tree-width")).toBe("170px");
+	});
+
 	it("supports Ctrl+S and shows a conflict with reload", async () => {
 		const api = fakeApi();
 		vi.mocked(api.write).mockRejectedValueOnce(
@@ -193,8 +260,6 @@ describe("F057 WorkspacePanel", () => {
 		);
 		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
 		fireEvent.click(await screen.findByRole("button", { name: /README\.md/ }));
-		await screen.findByRole("heading", { name: "Hello" });
-		fireEvent.click(screen.getByRole("button", { name: "编辑" }));
 		const editor = await screen.findByRole("textbox", { name: "编辑文件内容" });
 		fireEvent.change(editor, { target: { value: "# Mine" } });
 		fireEvent.keyDown(editor, { key: "s", ctrlKey: true });
@@ -210,14 +275,12 @@ describe("F057 WorkspacePanel", () => {
 		vi.mocked(api.write).mockRejectedValueOnce(new ApiError(401, "edit_session_invalid", "expired", {}));
 		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
 		fireEvent.click(await screen.findByRole("button", { name: /README\.md/ }));
-		await screen.findByRole("heading", { name: "Hello" });
-		fireEvent.click(screen.getByRole("button", { name: "编辑" }));
 		const editor = await screen.findByRole("textbox", { name: "编辑文件内容" });
 		fireEvent.change(editor, { target: { value: "# Mine" } });
 		fireEvent.click(screen.getByRole("button", { name: "保存" }));
 
-		expect(await screen.findByText("编辑会话已过期，请重新进入编辑")).toBeInTheDocument();
-		expect(screen.queryByRole("textbox", { name: "编辑文件内容" })).not.toBeInTheDocument();
+		expect(await screen.findByText("编辑会话已过期，按 Ctrl/Cmd+S 重试并重新签发")).toBeInTheDocument();
+		expect(screen.getByRole("textbox", { name: "编辑文件内容" })).toBeInTheDocument();
 	});
 
 	it("does not offer editing for images", async () => {
@@ -301,7 +364,8 @@ describe("F057 WorkspacePanel", () => {
 		expect(api.search).toHaveBeenCalledWith("thread:1", "hello", "content");
 
 		fireEvent.click(screen.getByRole("button", { name: /README\.md:1/ }));
-		expect(await screen.findByText("Hello", { exact: false })).toBeInTheDocument();
+		fireEvent.click(await screen.findByRole("button", { name: "预览" }));
+		expect(await screen.findByRole("heading", { name: "Hello" })).toBeInTheDocument();
 	});
 
 	it("switches to filename search mode", async () => {
@@ -325,12 +389,14 @@ describe("F057 WorkspacePanel", () => {
 		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
 		fireEvent.click(await screen.findByRole("button", { name: "docs" }));
 		fireEvent.click(await screen.findByRole("button", { name: /links\.md/ }));
+		fireEvent.click(await screen.findByRole("button", { name: "预览" }));
 		const guide = await screen.findByRole("link", { name: "Guide" });
 		fireEvent.click(guide);
 		await waitFor(() => expect(api.file).toHaveBeenCalledWith("thread:1", "docs/guide.md"));
+		fireEvent.click(await screen.findByRole("button", { name: "预览" }));
 		expect(await screen.findByRole("heading", { name: "Guide" })).toBeInTheDocument();
 
-		fireEvent.click(await screen.findByRole("button", { name: /links\.md/ }));
+		fireEvent.click(await screen.findByRole("tab", { name: "links.md" }));
 		fireEvent.click(await screen.findByRole("link", { name: "Escape" }));
 		expect(await screen.findByRole("status")).toHaveTextContent("链接目标不在当前工作区内");
 		expect(api.file).not.toHaveBeenCalledWith("thread:1", "../../etc/passwd");
@@ -338,7 +404,7 @@ describe("F057 WorkspacePanel", () => {
 		fireEvent.click(await screen.findByRole("link", { name: "App line" }));
 		await waitFor(() => expect(api.file).toHaveBeenCalledWith("thread:1", "src/app.ts"));
 		await waitFor(() =>
-			expect(document.querySelector(".st-workspace-line.is-highlighted")?.textContent).toContain(
+			expect(document.querySelector(".st-workspace-editor-line.is-highlighted")?.textContent).toContain(
 				"export const y = 2;",
 			),
 		);
@@ -354,7 +420,7 @@ describe("F057 WorkspacePanel", () => {
 			const api = fakeApi();
 			render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
 			await waitFor(() => {
-				const highlighted = document.querySelector(".st-workspace-line.is-highlighted");
+				const highlighted = document.querySelector(".st-workspace-editor-line.is-highlighted");
 				expect(highlighted?.textContent).toContain("export const y = 2;");
 			});
 			expect(useWorkspaceStore.getState().pendingOpen).toBeNull();

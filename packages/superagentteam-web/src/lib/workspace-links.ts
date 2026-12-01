@@ -1,5 +1,10 @@
 const EXTERNAL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
+export function isExternalWorkspaceLink(href: string): boolean {
+	const raw = href.trim();
+	return raw.startsWith("//") || EXTERNAL_SCHEME.test(raw);
+}
+
 /**
  * Resolve a Markdown link inside a workspace file to a workspace-relative path.
  *
@@ -10,7 +15,7 @@ const EXTERNAL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 export function resolveWorkspaceLink(currentPath: string, href: string): string | null {
 	const raw = href.trim();
 	if (raw === "" || raw.startsWith("#")) return null;
-	if (raw.startsWith("//") || EXTERNAL_SCHEME.test(raw)) return null;
+	if (isExternalWorkspaceLink(raw)) return null;
 	const pathPart = raw.split("#")[0]?.split("?")[0] ?? "";
 	if (pathPart === "") return null;
 	let decoded: string;

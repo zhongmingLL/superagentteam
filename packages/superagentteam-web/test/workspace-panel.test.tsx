@@ -76,7 +76,7 @@ function fakeApi(): WorkspaceApi {
 					size: 40,
 					sha256: "e".repeat(64),
 					mime: "text/markdown",
-					content: "[Guide](guide.md)\n\n[Escape](../../etc/passwd)",
+					content: "[Guide](guide.md)\n\n[Escape](../../etc/passwd)\n\n[App line](../src/app.ts:2)",
 				};
 			}
 			throw new ApiError(403, "path_denied", "path denied", {});
@@ -334,6 +334,14 @@ describe("F057 WorkspacePanel", () => {
 		fireEvent.click(await screen.findByRole("link", { name: "Escape" }));
 		expect(await screen.findByRole("status")).toHaveTextContent("链接目标不在当前工作区内");
 		expect(api.file).not.toHaveBeenCalledWith("thread:1", "../../etc/passwd");
+
+		fireEvent.click(await screen.findByRole("link", { name: "App line" }));
+		await waitFor(() => expect(api.file).toHaveBeenCalledWith("thread:1", "src/app.ts"));
+		await waitFor(() =>
+			expect(document.querySelector(".st-workspace-line.is-highlighted")?.textContent).toContain(
+				"export const y = 2;",
+			),
+		);
 	});
 
 	it("opens a pending workspace file request from another surface", async () => {

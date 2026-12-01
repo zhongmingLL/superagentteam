@@ -125,3 +125,9 @@ operator 实机反馈 4 项，均已修复（web-only）：
 
 验证：web 215/215（44 files），新增 `workspace-links.test.ts` 与面板链接测试；
 E2E 21/21，F057 增加相对链接打开与树/viewer 双向滚动断言；`npm run check` 绿。
+
+Review 修复（2026-12-01）：Markdown 链接 handler 改为 ref + 稳定 callback，避免
+每次 WorkspacePanel 渲染重建 `MarkdownContent` components 导致 ReactMarkdown 全量
+重解析（拖拽/搜索输入同族卡顿）；markdown `path:line` 路由到 `openFile(path,line)`；
+external-link 判定收敛到 `workspace-links.ts` 单一实现。P3-3（重开回 Home 丢失上次
+页面）保持当前语义，不记录为 bug。

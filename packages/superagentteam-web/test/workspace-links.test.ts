@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveWorkspaceLink } from "@/lib/workspace-links";
+import { isExternalWorkspaceLink, resolveWorkspaceLink } from "@/lib/workspace-links";
 
 describe("workspace markdown links", () => {
 	it("resolves root-relative and nested relative links", () => {
@@ -21,5 +21,14 @@ describe("workspace markdown links", () => {
 		expect(resolveWorkspaceLink("README.md", "#section")).toBeNull();
 		expect(resolveWorkspaceLink("README.md", "../../etc/passwd")).toBeNull();
 		expect(resolveWorkspaceLink("docs/guide.md", "../../../etc/passwd")).toBeNull();
+	});
+
+	it("shares the external-link predicate without misclassifying workspace paths", () => {
+		expect(isExternalWorkspaceLink("https://example.com/x.md")).toBe(true);
+		expect(isExternalWorkspaceLink("mailto:a@example.com")).toBe(true);
+		expect(isExternalWorkspaceLink("//cdn.example.com/x.md")).toBe(true);
+		expect(isExternalWorkspaceLink("docs/guide.md")).toBe(false);
+		expect(isExternalWorkspaceLink("docs/guide.md:12")).toBe(false);
+		expect(isExternalWorkspaceLink("#section")).toBe(false);
 	});
 });

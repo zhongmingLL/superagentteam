@@ -236,4 +236,33 @@ describe("thread store", () => {
 		expect(store.getState().labels).toEqual([]);
 		expect(store.getState().threads[0]?.labels).toEqual([]);
 	});
+
+	it("saves and clears the local thread goal", async () => {
+		const api = {
+			list: vi.fn(async () => ({ threads: [thread()] })),
+			get: vi.fn(),
+			create: vi.fn(),
+			markRead: vi.fn(),
+			rename: vi.fn(),
+			setGoal: vi.fn(async (_threadId: string, input: { objective: string; status: "active" }) => ({
+				goal: {
+					objective: input.objective,
+					status: input.status,
+					tokenBudget: null,
+					revision: 1,
+					updatedAt: 1,
+				},
+			})),
+			clearGoal: vi.fn(async () => ({ goal: null as null })),
+		};
+		const store = createThreadStore({ api });
+		await store.getState().load();
+
+		await store.getState().saveGoal("thread:1", { objective: "ship the slice", status: "active" });
+		expect(store.getState().threads[0]?.goal?.objective).toBe("ship the slice");
+		expect(store.getState().threads[0]?.goal?.revision).toBe(1);
+
+		expect(await store.getState().clearGoal("thread:1")).toBe(true);
+		expect(store.getState().threads[0]?.goal).toBeUndefined();
+	});
 });

@@ -60,6 +60,7 @@ export interface A2ARuntimeDeps {
 }
 
 export interface A2ARuntime {
+	registry: AgentRegistry;
 	threads: ThreadStore;
 	messages: MessageStore;
 	readState: AgentReadStateStore;
@@ -298,6 +299,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		},
 	};
 	return {
+		registry: deps.registry,
 		threads,
 		messages,
 		readState,

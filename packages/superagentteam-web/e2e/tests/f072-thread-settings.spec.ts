@@ -20,7 +20,7 @@ test("F072 manages thread settings, labels, pin and trash restore", async ({ pag
 
 	await drawer.getByRole("textbox", { name: "新标签名称" }).fill("重要");
 	await drawer.getByRole("button", { name: "新建" }).click();
-	await expect(drawer.getByRole("checkbox")).toBeChecked();
+	await expect(drawer.getByRole("checkbox", { name: "重要" })).toBeChecked();
 	await drawer.getByRole("button", { name: "关闭对话设置" }).click();
 	await expect(row.getByText("重要")).toBeVisible();
 

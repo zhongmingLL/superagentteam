@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isAbsolute } from "node:path";
-import type { Thread, ThreadTitleSource } from "@superagentteam/shared/types";
+import type { Thread, ThreadGoal, ThreadTitleSource } from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
@@ -28,6 +28,8 @@ export interface ThreadView {
 	pinnedAt?: number | null;
 	favoritedAt?: number | null;
 	labels?: string[];
+	preferredCats?: string[];
+	goal?: ThreadGoal;
 	unreadCount: number;
 }
 
@@ -56,6 +58,8 @@ function toView(thread: Thread, unreadCount = 0): ThreadView {
 		pinnedAt: thread.pinnedAt ?? null,
 		favoritedAt: thread.favoritedAt ?? null,
 		labels: thread.labels ?? [],
+		preferredCats: thread.preferredCats ?? [],
+		...(thread.goal ? { goal: thread.goal } : {}),
 		unreadCount,
 	};
 }
@@ -289,8 +293,14 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		const hasPinned = input.pinned !== undefined;
 		const hasFavorited = input.favorited !== undefined;
 		const hasLabels = input.labels !== undefined;
-		if (!hasTitle && !hasPinned && !hasFavorited && !hasLabels) {
-			return fail(response, 400, "invalid_input", "at least one of title/pinned/favorited/labels is required");
+		const hasPreferredCats = input.preferredCats !== undefined;
+		if (!hasTitle && !hasPinned && !hasFavorited && !hasLabels && !hasPreferredCats) {
+			return fail(
+				response,
+				400,
+				"invalid_input",
+				"at least one of title/pinned/favorited/labels/preferredCats is required",
+			);
 		}
 		if (hasTitle && (typeof input.title !== "string" || input.title.trim() === "")) {
 			return fail(response, 400, "invalid_input", "title must be a non-empty string");
@@ -317,12 +327,29 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 				}
 			}
 		}
+		let preferredCats: string[] | undefined;
+		if (hasPreferredCats) {
+			if (!Array.isArray(input.preferredCats) || input.preferredCats.length > 10) {
+				return fail(response, 400, "invalid_input", "preferredCats must be an array of at most 10 agent ids");
+			}
+			const rawCats = input.preferredCats;
+			if (!rawCats.every((agentId) => typeof agentId === "string" && agentId.trim() !== "")) {
+				return fail(response, 400, "invalid_input", "preferredCats must contain non-empty string ids");
+			}
+			preferredCats = [...new Set(rawCats.map((agentId) => agentId.trim()))];
+			for (const agentId of preferredCats) {
+				if (!options.runtime.registry.agents.get(agentId)) {
+					return fail(response, 422, "agent_not_found", `agent ${agentId} not found`);
+				}
+			}
+		}
 
 		const now = clock();
 		if (hasTitle) threads.updateTitle(threadId, (input.title as string).trim(), "user", now);
 		if (hasPinned) threads.setPinned(threadId, input.pinned as boolean, now);
 		if (hasFavorited) threads.setFavorited(threadId, input.favorited as boolean, now);
 		if (labels !== undefined) threads.setThreadLabels(threadId, labels);
+		if (preferredCats !== undefined) threads.setPreferredCats(threadId, preferredCats, now);
 
 		const updated = threads.get(threadId);
 		if (!updated) return fail(response, 404, "thread_not_found", `thread ${threadId} not found`);
@@ -392,6 +419,103 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		return true;
 	}
 
+	function resolveOwnedThread(
+		response: ServerResponse,
+		context: ApiRouteContext,
+		rawThreadId: string,
+	): { threadId: string; thread: Thread } | true {
+		let threadId: string;
+		try {
+			threadId = decodeURIComponent(rawThreadId);
+		} catch {
+			return fail(response, 400, "invalid_input", "thread id is not valid URL encoding");
+		}
+		const thread = threads.get(threadId);
+		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) {
+			return fail(response, 404, "thread_not_found", `thread ${threadId} not found`);
+		}
+		if (thread.createdBy !== context.session.userId) {
+			return fail(response, 403, "forbidden", `thread ${threadId} belongs to another user`);
+		}
+		return { threadId, thread };
+	}
+
+	function readGoal(response: ServerResponse, context: ApiRouteContext, rawThreadId: string): true {
+		const resolved = resolveOwnedThread(response, context, rawThreadId);
+		if (resolved === true) return true;
+		sendJson(response, 200, { goal: resolved.thread.goal ?? null });
+		return true;
+	}
+
+	async function updateGoal(
+		request: IncomingMessage,
+		response: ServerResponse,
+		context: ApiRouteContext,
+		rawThreadId: string,
+	): Promise<true> {
+		const csrf = request.headers["x-csrf-token"];
+		const csrfToken = Array.isArray(csrf) ? csrf[0] : csrf;
+		if (!requireCsrf(context.session, csrfToken)) return fail(response, 403, "csrf_failed", "invalid CSRF token");
+		const resolved = resolveOwnedThread(response, context, rawThreadId);
+		if (resolved === true) return true;
+		let body: unknown;
+		try {
+			body = await readJsonBody(request);
+		} catch (error) {
+			if (error instanceof HttpError) return fail(response, error.status, error.code, error.message);
+			throw error;
+		}
+		if (body === undefined || typeof body !== "object" || body === null || Array.isArray(body)) {
+			return fail(response, 400, "invalid_input", "request body must be a JSON object");
+		}
+		const input = body as Record<string, unknown>;
+		if (typeof input.objective !== "string" || input.objective.trim() === "" || input.objective.length > 4000) {
+			return fail(response, 400, "invalid_input", "objective must be a non-empty string of at most 4000 characters");
+		}
+		const status = input.status;
+		if (status !== "active" && status !== "paused" && status !== "blocked" && status !== "complete") {
+			return fail(response, 400, "invalid_input", "status must be active/paused/blocked/complete");
+		}
+		let tokenBudget: number | null = null;
+		if (input.tokenBudget !== undefined && input.tokenBudget !== null) {
+			if (!Number.isSafeInteger(input.tokenBudget) || (input.tokenBudget as number) <= 0) {
+				return fail(response, 400, "invalid_input", "tokenBudget must be a positive integer or null");
+			}
+			tokenBudget = input.tokenBudget as number;
+		}
+		const updated = threads.setGoal(
+			resolved.threadId,
+			{
+				objective: input.objective.trim(),
+				status,
+				tokenBudget,
+			},
+			clock(),
+		);
+		if (!updated) return fail(response, 404, "thread_not_found", `thread ${resolved.threadId} not found`);
+		options.changeBus?.publish(resolved.threadId, ["thread"]);
+		sendJson(response, 200, { goal: updated.goal ?? null });
+		return true;
+	}
+
+	function clearGoal(
+		request: IncomingMessage,
+		response: ServerResponse,
+		context: ApiRouteContext,
+		rawThreadId: string,
+	): true {
+		const csrf = request.headers["x-csrf-token"];
+		const csrfToken = Array.isArray(csrf) ? csrf[0] : csrf;
+		if (!requireCsrf(context.session, csrfToken)) return fail(response, 403, "csrf_failed", "invalid CSRF token");
+		const resolved = resolveOwnedThread(response, context, rawThreadId);
+		if (resolved === true) return true;
+		const updated = threads.clearGoal(resolved.threadId, clock());
+		if (!updated) return fail(response, 404, "thread_not_found", `thread ${resolved.threadId} not found`);
+		options.changeBus?.publish(resolved.threadId, ["thread"]);
+		sendJson(response, 200, { goal: null });
+		return true;
+	}
+
 	async function handle(
 		request: IncomingMessage,
 		response: ServerResponse,
@@ -426,6 +550,12 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		if (segments.length === 2 && segments[1] === "restore") {
 			if (request.method !== "POST") return false;
 			return restoreThread(request, response, context, segments[0]!);
+		}
+		if (segments.length === 2 && segments[1] === "goal") {
+			if (request.method === "GET") return readGoal(response, context, segments[0]!);
+			if (request.method === "PUT") return updateGoal(request, response, context, segments[0]!);
+			if (request.method === "DELETE") return clearGoal(request, response, context, segments[0]!);
+			return false;
 		}
 		if (segments.length !== 1) return false;
 		if (request.method === "PATCH") return updateThreadSettings(request, response, context, segments[0]!);

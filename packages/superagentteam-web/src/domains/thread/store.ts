@@ -1,8 +1,10 @@
+import type { ThreadGoal } from "@superagentteam/shared/types";
 import { create } from "zustand";
 import { ApiError } from "@/lib/api/client.ts";
 import {
 	type CreateThreadInput,
 	type ThreadApi,
+	type ThreadGoalInput,
 	type ThreadLabelView,
 	type ThreadSettingsPatch,
 	type ThreadView,
@@ -37,13 +39,29 @@ export interface ThreadState {
 	restoreThread(threadId: string): Promise<boolean>;
 	createLabel(name: string, color: string): Promise<ThreadLabelView>;
 	deleteLabel(labelId: string): Promise<boolean>;
+	loadGoal(threadId: string): Promise<ThreadGoal | null>;
+	saveGoal(threadId: string, input: ThreadGoalInput): Promise<ThreadGoal>;
+	clearGoal(threadId: string): Promise<boolean>;
 	setLabelFilter(labelId: string | null): void;
 	setQuery(query: string): void;
 }
 
 export interface ThreadStoreDeps {
 	api: Pick<ThreadApi, "list" | "get" | "create" | "markRead" | "rename"> &
-		Partial<Pick<ThreadApi, "updateSettings" | "delete" | "restore" | "listLabels" | "createLabel" | "deleteLabel">>;
+		Partial<
+			Pick<
+				ThreadApi,
+				| "updateSettings"
+				| "delete"
+				| "restore"
+				| "listLabels"
+				| "createLabel"
+				| "deleteLabel"
+				| "getGoal"
+				| "setGoal"
+				| "clearGoal"
+			>
+		>;
 }
 
 export function sortThreads(threads: ThreadView[]): ThreadView[] {
@@ -277,6 +295,43 @@ export function createThreadStore(deps: ThreadStoreDeps) {
 									},
 								}
 							: {}),
+					}));
+					return true;
+				} catch {
+					return false;
+				}
+			},
+			async loadGoal(threadId) {
+				if (!deps.api.getGoal) return null;
+				const body = await deps.api.getGoal(threadId);
+				set((state) => ({
+					threads: state.threads.map((thread) =>
+						thread.id === threadId ? { ...thread, goal: body.goal ?? undefined } : thread,
+					),
+					...(state.detail?.id === threadId ? { detail: { ...state.detail, goal: body.goal ?? undefined } } : {}),
+				}));
+				return body.goal;
+			},
+			async saveGoal(threadId, input) {
+				if (!deps.api.setGoal) throw new Error("thread goal api unavailable");
+				const body = await deps.api.setGoal(threadId, input);
+				set((state) => ({
+					threads: state.threads.map((thread) =>
+						thread.id === threadId ? { ...thread, goal: body.goal } : thread,
+					),
+					...(state.detail?.id === threadId ? { detail: { ...state.detail, goal: body.goal } } : {}),
+				}));
+				return body.goal;
+			},
+			async clearGoal(threadId) {
+				if (!deps.api.clearGoal) return false;
+				try {
+					await deps.api.clearGoal(threadId);
+					set((state) => ({
+						threads: state.threads.map((thread) =>
+							thread.id === threadId ? { ...thread, goal: undefined } : thread,
+						),
+						...(state.detail?.id === threadId ? { detail: { ...state.detail, goal: undefined } } : {}),
 					}));
 					return true;
 				} catch {

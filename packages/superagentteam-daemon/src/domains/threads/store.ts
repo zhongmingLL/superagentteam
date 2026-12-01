@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 
-import type { Thread, ThreadLabel, ThreadParticipant } from "@superagentteam/shared/types";
+import type { Thread, ThreadGoal, ThreadLabel, ThreadParticipant } from "@superagentteam/shared/types";
 
 // F018 R1-a ThreadStore (0009). Written fresh against the v1 schema; legacy
 // task-first thread code is frozen and was not used as a skeleton.
@@ -46,6 +46,8 @@ interface ThreadRow {
 	deleted_at: number | null;
 	pinned_at: number | null;
 	favorited_at: number | null;
+	preferred_cats_json: string;
+	goal_json: string | null;
 }
 
 interface LabelRow {
@@ -56,7 +58,47 @@ interface LabelRow {
 	created_at: number;
 }
 
+function parsePreferredCats(raw: string): string[] {
+	try {
+		const value = JSON.parse(raw) as unknown;
+		return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+	} catch {
+		return [];
+	}
+}
+
+function parseGoal(raw: string | null): ThreadGoal | undefined {
+	if (raw === null) return undefined;
+	try {
+		const value = JSON.parse(raw) as Partial<ThreadGoal>;
+		if (
+			typeof value.objective === "string" &&
+			value.objective !== "" &&
+			(value.status === "active" ||
+				value.status === "paused" ||
+				value.status === "blocked" ||
+				value.status === "complete") &&
+			typeof value.revision === "number" &&
+			typeof value.updatedAt === "number"
+		) {
+			return {
+				objective: value.objective,
+				status: value.status,
+				...(value.tokenBudget === null || typeof value.tokenBudget === "number"
+					? { tokenBudget: value.tokenBudget }
+					: {}),
+				revision: value.revision,
+				updatedAt: value.updatedAt,
+			};
+		}
+	} catch {
+		// Malformed legacy value: treat as no goal.
+	}
+	return undefined;
+}
+
 function mapThread(row: ThreadRow, participants: string[], labels: string[] = []): Thread {
+	const goal = parseGoal(row.goal_json);
 	return {
 		id: row.id,
 		projectPath: row.project_path,
@@ -70,6 +112,8 @@ function mapThread(row: ThreadRow, participants: string[], labels: string[] = []
 		pinnedAt: row.pinned_at,
 		favoritedAt: row.favorited_at,
 		labels,
+		preferredCats: parsePreferredCats(row.preferred_cats_json),
+		...(goal ? { goal } : {}),
 		deletedAt: row.deleted_at,
 	};
 }
@@ -276,6 +320,46 @@ export class ThreadStore {
 
 	deleteLabel(id: string, createdBy: string): boolean {
 		return this.db.prepare("DELETE FROM labels WHERE id = ? AND created_by = ?").run(id, createdBy).changes > 0;
+	}
+
+	/** F073: replace preferred cats used by implicit routing. */
+	setPreferredCats(id: string, agentIds: readonly string[], now: number): boolean {
+		return (
+			this.db
+				.prepare("UPDATE threads SET preferred_cats_json = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
+				.run(JSON.stringify([...new Set(agentIds)]), now, id).changes > 0
+		);
+	}
+
+	/** F073: set/replace the local-only goal; revision increments per write. */
+	setGoal(
+		id: string,
+		input: { objective: string; status: ThreadGoal["status"]; tokenBudget?: number | null },
+		now: number,
+	): Thread | null {
+		const current = this.get(id);
+		if (!current || (current.deletedAt !== null && current.deletedAt !== undefined)) return null;
+		const goal: ThreadGoal = {
+			objective: input.objective,
+			status: input.status,
+			tokenBudget: input.tokenBudget ?? null,
+			revision: (current.goal?.revision ?? 0) + 1,
+			updatedAt: now,
+		};
+		const changed =
+			this.db
+				.prepare("UPDATE threads SET goal_json = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
+				.run(JSON.stringify(goal), now, id).changes > 0;
+		return changed ? this.get(id) : null;
+	}
+
+	/** F073: clear the local-only goal. */
+	clearGoal(id: string, now: number): Thread | null {
+		const changed =
+			this.db
+				.prepare("UPDATE threads SET goal_json = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
+				.run(now, id).changes > 0;
+		return changed ? this.get(id) : null;
 	}
 
 	/** Updates last_active_at only; updated_at tracks config changes (0009 §2.3). */

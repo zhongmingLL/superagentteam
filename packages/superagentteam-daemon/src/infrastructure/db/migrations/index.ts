@@ -7,6 +7,7 @@ import { threadReadStateMigration } from "./006-thread-read-state.ts";
 import { richBlockMigration } from "./007-rich-blocks.ts";
 import { sessionArtifactsMigration } from "./008-session-artifacts.ts";
 import { threadSettingsMigration } from "./009-thread-settings.ts";
+import { threadRoutingGoalMigration } from "./010-thread-routing-goal.ts";
 
 /**
  * F018 migration unit. 0005 §4.2 defines the v1 table set; migrations are
@@ -29,6 +30,7 @@ export const F018_MIGRATIONS: readonly ControlMigration[] = [
 	richBlockMigration,
 	sessionArtifactsMigration,
 	threadSettingsMigration,
+	threadRoutingGoalMigration,
 ];
 
 export function assertF018MigrationSet(migrations: readonly ControlMigration[]): void {

@@ -1,0 +1,74 @@
+---
+feature_ids: [superagentteam/F073]
+related_features: [superagentteam/F072, superagentteam/F018]
+title: "F073: Thread P1 — 默认猫猫路由 + local-only 对话目标"
+status: in-progress
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+reviewers: []
+created: 2026-12-01
+updated: 2026-12-01
+architecture_cell: "thread-navigation"
+map_delta: "add: threads.preferred_cats_json, threads.goal_json"
+source_decision: "operator 2026-12-01：P0 后继续 P1（默认猫猫 + local goal）。"
+---
+
+# F073: Thread P1 — 默认猫猫 + local goal
+
+## Why
+
+P0 补齐了 thread 管理；P1 让 thread 具备两项运行时语义：
+
+1. **默认猫猫**：没有显式 @ 时，thread 可以指定优先接球的 agent，
+   而不是每次都按「最近回复者/第一个 participant」兜底。
+2. **对话目标**：thread 上持久化一个 objective（+ 状态/预算），
+   跨 compaction/session 保留，并注入 agent 上下文。
+
+## 范围
+
+- `threads.preferred_cats_json` + `threads.goal_json`（migration 010）。
+- 隐式路由链新增 preferredCats 优先层（在 recent replier/participant 之前）。
+- 设置 drawer 新增：
+  - 默认猫猫多选（来自 agent catalog）
+  - 对话目标：objective / status / tokenBudget，保存与清除
+- `buildThreadPrompt` 注入 goal（仅当存在）。
+- API：PATCH thread 支持 `preferredCats`；新增 `GET/PUT/DELETE /api/threads/:id/goal`。
+
+## 非目标
+
+- Codex App Server native goal 双向同步（SAT 无此依赖）。
+- token budget 强约束/自动中断；只保存与展示。
+- threadMetadata（worktrees/PRs/issues/features/notes）留给后续。
+
+## 验收标准
+
+- [x] AC1：设置默认猫猫后，无 @ 的用户消息优先路由到该猫（可路由时）；
+      全部不可路由则回落到现有链。
+- [x] AC2：默认猫猫持久化，刷新后仍在；设置 drawer 可多选/清除。
+- [x] AC3：goal 持久化 objective/status/tokenBudget/revision；drawer 可保存/清除；
+      刷新后仍在。
+- [x] AC4：goal 存在时注入 agent prompt；清除后不再注入；不跨 thread 泄漏。
+- [x] AC5：CSRF + owner 校验；非法 agent/status/budget 返回 4xx。
+- [x] AC6：daemon 路由/API/prompt 测试 + web store/UI 测试 + E2E。
+
+## AC-E2E（0021）
+
+- B: `packages/superagentteam-daemon/test/f073-thread-routing-goal.test.ts`
+  （preferredCats 路由、goal API、prompt 注入）。
+- U: `packages/superagentteam-web/e2e/tests/f073-thread-routing-goal.spec.ts`
+  （设置默认猫猫、保存 goal、刷新后仍在、清除）。
+- P: n/a — 无调度队列/写路径变更（仅路由候选顺序与 prompt 内容）。
+
+## 实现与验证（本地，待合并）
+
+- migration 010：`threads.preferred_cats_json`（JSON array CHECK）+
+  `threads.goal_json`（JSON object CHECK）。
+- 路由：`resolveImplicitTargets` 在 recent replier/participant 之前插入
+  preferredCats 层（`reason=thread_preferred`）。
+- Goal：`GET/PUT/DELETE /api/threads/:id/goal`，owner/CSRF/400/422 校验；
+  本地 revision 递增，无 Codex native sync。
+- Prompt：`buildThreadPrompt` 在 goal 存在时注入 `## Thread goal`（status+objective）。
+- Web：设置 drawer 新增「默认猫猫」多选与「对话目标」编辑/清除；store 同步
+  threads/detail。
+- 验证：daemon 636/636、web 231/231、E2E 25/25、`npm run check` 绿。
+- 截图：`docs/design/F073/f073-settings-1440.png`、
+  `f073-settings-390.png`。

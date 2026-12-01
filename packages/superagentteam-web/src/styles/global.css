@@ -6365,3 +6365,17 @@ svg {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+
+.st-goal-textarea {
+	flex: none;
+	width: 100%;
+	height: auto;
+	min-height: 64px;
+	padding: 6px 8px;
+	line-height: 1.5;
+	resize: vertical;
+}
+
+.st-thread-settings-inline select.st-input {
+	flex: 1;
+}

@@ -8,14 +8,20 @@ export function shouldFoldMarkdown(content: string): boolean {
 	return content.trimEnd().split("\n").length > TEXT_FOLD_THRESHOLD;
 }
 
-export function CollapsibleMarkdown({ content }: { content: string }) {
+export function CollapsibleMarkdown({
+	content,
+	onLinkClick,
+}: {
+	content: string;
+	onLinkClick?: (href: string) => boolean;
+}) {
 	const fold = shouldFoldMarkdown(content);
 	const [expanded, setExpanded] = useState(false);
-	if (!fold) return <MarkdownContent content={content} />;
+	if (!fold) return <MarkdownContent content={content} onLinkClick={onLinkClick} />;
 	return (
 		<div>
 			<div className={`st-markdown-clip${expanded ? "" : " is-collapsed"}`}>
-				<MarkdownContent content={content} />
+				<MarkdownContent content={content} onLinkClick={onLinkClick} />
 			</div>
 			<button
 				type="button"

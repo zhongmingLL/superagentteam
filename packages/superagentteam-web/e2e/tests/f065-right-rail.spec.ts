@@ -9,6 +9,8 @@ test("F065 opens the workspace right rail, opens surfaces from Home, and closes 
 	await expect(rail).toBeVisible();
 
 	const tabs = rail.getByRole("tablist", { name: "工作区视图" });
+	await expect(rail.getByText("你想打开什么？")).toBeVisible();
+	await rail.locator(".st-workspace-home-card").filter({ hasText: "文件与代码" }).click();
 	await expect(tabs.getByRole("tab", { name: "文件与代码" })).toHaveAttribute("aria-selected", "true");
 	await expect(rail.locator("aside[aria-label='Workspace']")).toBeVisible();
 

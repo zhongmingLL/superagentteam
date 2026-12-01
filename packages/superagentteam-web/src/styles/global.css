@@ -4678,6 +4678,7 @@ svg {
 	min-height: 0;
 	display: flex;
 	flex-direction: column;
+	overflow: hidden;
 }
 
 .st-workspace-home {
@@ -4755,6 +4756,9 @@ svg {
 	max-width: none;
 	margin-left: 0;
 	border-left: 0;
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: hidden;
 }
 
 .st-rail-panel {
@@ -4832,13 +4836,21 @@ svg {
 .st-workspace-search {
 	flex: none;
 	display: flex;
-	flex-direction: column;
-	gap: 4px;
 	padding: 6px 8px;
 	border-bottom: 1px solid var(--st-hairline);
 }
 
-.st-workspace-search input {
+.st-workspace-search-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	width: 100%;
+	min-width: 0;
+}
+
+.st-workspace-search-row input {
+	flex: 1;
+	min-width: 0;
 	height: 28px;
 	padding: 0 8px;
 	border: 1px solid var(--st-hairline-strong);
@@ -4849,25 +4861,22 @@ svg {
 	font-size: 11px;
 }
 
-.st-workspace-search-modes {
-	display: flex;
-	gap: 2px;
-}
-
-.st-workspace-search-modes button {
-	padding: 2px 8px;
-	border: 0;
-	border-radius: 5px;
-	background: transparent;
+.st-workspace-search-mode {
+	flex: none;
+	height: 28px;
+	padding: 0 8px;
+	border: 1px solid var(--st-hairline-strong);
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-1);
 	color: var(--st-muted);
 	font-size: 10px;
 	cursor: pointer;
+	white-space: nowrap;
 }
 
-.st-workspace-search-modes button.is-active {
+.st-workspace-search-mode:hover {
 	background: var(--st-surface-2);
 	color: var(--st-ink);
-	font-weight: 600;
 }
 
 .st-workspace-search-result {

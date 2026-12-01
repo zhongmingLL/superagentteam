@@ -23,7 +23,10 @@ const ROOT_TREE: WorkspaceTreeView = {
 const DOCS_TREE: WorkspaceTreeView = {
 	path: "docs",
 	truncated: false,
-	entries: [{ name: "guide.md", path: "docs/guide.md", type: "file", size: 10 }],
+	entries: [
+		{ name: "guide.md", path: "docs/guide.md", type: "file", size: 10 },
+		{ name: "links.md", path: "docs/links.md", type: "file", size: 20 },
+	],
 };
 
 const SRC_TREE: WorkspaceTreeView = {
@@ -56,6 +59,24 @@ function fakeApi(): WorkspaceApi {
 					sha256: "b".repeat(64),
 					mime: "text/typescript",
 					content: "export const x = 1;\nexport const y = 2;",
+				};
+			}
+			if (path === "docs/guide.md") {
+				return {
+					path,
+					size: 18,
+					sha256: "d".repeat(64),
+					mime: "text/markdown",
+					content: "# Guide\n\nGuide body.",
+				};
+			}
+			if (path === "docs/links.md") {
+				return {
+					path,
+					size: 40,
+					sha256: "e".repeat(64),
+					mime: "text/markdown",
+					content: "[Guide](guide.md)\n\n[Escape](../../etc/passwd)\n\n[App line](../src/app.ts:2)",
 				};
 			}
 			throw new ApiError(403, "path_denied", "path denied", {});
@@ -288,12 +309,39 @@ describe("F057 WorkspacePanel", () => {
 		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
 		await screen.findByRole("button", { name: /README\.md/ });
 
-		fireEvent.click(screen.getByRole("button", { name: "文件名" }));
+		const mode = screen.getByRole("button", { name: "切换搜索模式" });
+		expect(mode).toHaveTextContent("内容");
+		fireEvent.click(mode);
+		expect(mode).toHaveTextContent("文件名");
 		fireEvent.change(screen.getByRole("searchbox", { name: "搜索 Workspace" }), {
 			target: { value: "app" },
 		});
 		expect(await screen.findByRole("button", { name: /src\/app\.ts/ })).toBeInTheDocument();
 		expect(api.search).toHaveBeenCalledWith("thread:1", "app", "filename");
+	});
+
+	it("opens relative markdown links inside the workspace and blocks escapes", async () => {
+		const api = fakeApi();
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		fireEvent.click(await screen.findByRole("button", { name: "docs" }));
+		fireEvent.click(await screen.findByRole("button", { name: /links\.md/ }));
+		const guide = await screen.findByRole("link", { name: "Guide" });
+		fireEvent.click(guide);
+		await waitFor(() => expect(api.file).toHaveBeenCalledWith("thread:1", "docs/guide.md"));
+		expect(await screen.findByRole("heading", { name: "Guide" })).toBeInTheDocument();
+
+		fireEvent.click(await screen.findByRole("button", { name: /links\.md/ }));
+		fireEvent.click(await screen.findByRole("link", { name: "Escape" }));
+		expect(await screen.findByRole("status")).toHaveTextContent("链接目标不在当前工作区内");
+		expect(api.file).not.toHaveBeenCalledWith("thread:1", "../../etc/passwd");
+
+		fireEvent.click(await screen.findByRole("link", { name: "App line" }));
+		await waitFor(() => expect(api.file).toHaveBeenCalledWith("thread:1", "src/app.ts"));
+		await waitFor(() =>
+			expect(document.querySelector(".st-workspace-line.is-highlighted")?.textContent).toContain(
+				"export const y = 2;",
+			),
+		);
 	});
 
 	it("opens a pending workspace file request from another surface", async () => {

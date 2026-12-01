@@ -45,8 +45,8 @@ function resetStore(): void {
 	useWorkspaceStore.setState({
 		threadId: "t1",
 		open: true,
-		surfaces: ["files"],
-		activeSurface: "files",
+		surfaces: [],
+		activeSurface: "home",
 		fullscreen: false,
 		width: 420,
 		pendingOpen: null,
@@ -69,11 +69,14 @@ function renderRail(onClose = vi.fn()) {
 beforeEach(resetStore);
 
 describe("F070 workspace workbench rail", () => {
-	it("puts the Workspace header above the tabs and defaults to the files surface", async () => {
+	it("opens on Home navigation before a surface is chosen", async () => {
 		renderRail();
 		const rail = screen.getByLabelText("Workspace 侧栏");
 		const header = within(rail).getByText("Workspace");
 		expect(header).toBeInTheDocument();
+		expect(screen.getByText("你想打开什么？")).toBeInTheDocument();
+		expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: /文件与代码/ }));
 		expect(screen.getByRole("tab", { name: "文件与代码" })).toHaveAttribute("aria-selected", "true");
 		expect(await screen.findByLabelText("Workspace")).toBeInTheDocument();
 	});

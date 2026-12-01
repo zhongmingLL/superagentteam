@@ -14,6 +14,7 @@ async function openWorkspaceFile(page: Page, fileName: string): Promise<void> {
 	await page.goto(href);
 	await page.getByRole("button", { name: "打开 Workspace" }).click();
 	const panel = page.locator("aside[aria-label='Workspace']");
+	await page.locator(".st-workspace-home-card").filter({ hasText: "文件与代码" }).click();
 	await expect(panel.getByRole("button", { name: /README\.md/ })).toBeVisible();
 	await panel.getByRole("button", { name: "src" }).click();
 	await panel.getByRole("button", { name: new RegExp(fileName.replace(".", "\\.")) }).click();

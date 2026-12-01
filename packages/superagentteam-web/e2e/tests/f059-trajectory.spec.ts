@@ -5,6 +5,7 @@ test("F059 shows the canonical invocation timeline and jumps to the source messa
 	await page.getByRole("link", { name: /F059 Trajectory E2E/ }).click();
 	await page.getByRole("button", { name: "打开 Workspace" }).click();
 	const panel = page.locator("aside[aria-label='Workspace']");
+	await page.locator(".st-workspace-home-card").filter({ hasText: "文件与代码" }).click();
 	await panel.getByRole("tab", { name: "轨迹" }).click();
 
 	await expect(panel.getByRole("button", { name: /F064 Agent/ })).toBeVisible();

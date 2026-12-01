@@ -105,3 +105,29 @@ F065 的右侧栏是固定宽度的单页三 tab；operator 实际使用中三�
   `runningRevision` 仍为 `ea3b60426`。
 - 两个 non-blocking nano 记 v2：拖拽中每像素 localStorage 写（改为 drag end 写
   一次）；resize handle 无键盘 resize（a11y）。
+
+## Follow-up（2026-12-01：Workspace UX bugs）
+
+operator 实机反馈 4 项，均已修复（web-only）：
+
+1. **打开 Workspace 先进导航 Home**：store 初始 `surfaces=[]`、`activeSurface=home`；
+   点击 Workspace 按钮打开时回到 Home 卡片列表。F067 直接文件跳转仍走
+   `openFor(threadId,"files")`，直接打开文件页。
+2. **文件树/内容区滚动**：根因是嵌入右栏的 `.st-workspace-panel` 仍 `flex:none`，
+   被内容撑到 8973px（父容器仅 564px），内部 `overflow:auto` 永不触发。修复为
+   `flex:1; min-height:0; overflow:hidden`，并给 `.st-right-rail-body` 加
+   `overflow:hidden`；树与 viewer 各自滚动。
+3. **搜索模式移到搜索框右侧**：参考 Clowder 的 All/File/Aa 循环按钮，改为输入框
+   右侧单按钮循环「内容 / 文件名」，placeholder 随模式变化。
+4. **Markdown 相对链接**：`workspace-links.ts` 把相对/根相对链接解析到工作区路径，
+   点击后在同一 viewer 打开（支持 `../`、query/hash、percent decode）；外部链接、
+   anchor 保持默认；越界路径阻止跳转并提示。修复 `docs/README.md` 等链接跳首页。
+
+验证：web 215/215（44 files），新增 `workspace-links.test.ts` 与面板链接测试；
+E2E 21/21，F057 增加相对链接打开与树/viewer 双向滚动断言；`npm run check` 绿。
+
+Review 修复（2026-12-01）：Markdown 链接 handler 改为 ref + 稳定 callback，避免
+每次 WorkspacePanel 渲染重建 `MarkdownContent` components 导致 ReactMarkdown 全量
+重解析（拖拽/搜索输入同族卡顿）；markdown `path:line` 路由到 `openFile(path,line)`；
+external-link 判定收敛到 `workspace-links.ts` 单一实现。P3-3（重开回 Home 丢失上次
+页面）保持当前语义，不记录为 bug。

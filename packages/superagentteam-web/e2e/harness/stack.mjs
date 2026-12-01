@@ -79,10 +79,19 @@ function seedMessages(threadId, createdBy, bodies) {
 function seedWorkspaceFixture(dir) {
 	mkdirSync(join(dir, "docs"), { recursive: true });
 	mkdirSync(join(dir, "src"), { recursive: true });
+	mkdirSync(join(dir, "many"), { recursive: true });
 	mkdirSync(join(dir, "node_modules"), { recursive: true });
 	mkdirSync(join(dir, ".git"), { recursive: true });
 	writeFileSync(join(dir, "README.md"), "# Workspace Hello\n\nMarkdown from F057 fixture.\n");
 	writeFileSync(join(dir, "docs", "guide.md"), "# Guide\n\nGuide body.\n");
+	writeFileSync(join(dir, "docs", "links.md"), "[Guide](guide.md)\n");
+	writeFileSync(
+		join(dir, "docs", "long.md"),
+		`# Long\n\n${Array.from({ length: 200 }, (_, index) => `line ${index + 1}`).join("\n")}\n`,
+	);
+	for (let index = 1; index <= 60; index += 1) {
+		writeFileSync(join(dir, "many", `file-${String(index).padStart(2, "0")}.md`), `# File ${index}\n`);
+	}
 	writeFileSync(join(dir, "src", "app.ts"), "export const x = 1;\nexport const y = 2;");
 	writeFileSync(
 		join(dir, "image.png"),

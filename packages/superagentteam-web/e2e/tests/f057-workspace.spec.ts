@@ -5,6 +5,8 @@ test("F057 browses workspace markdown, code, image, and guards denied paths", as
 	await page.getByRole("link", { name: /F057 Workspace E2E/ }).click();
 	await page.getByRole("button", { name: "打开 Workspace" }).click();
 	const panel = page.locator("aside[aria-label='Workspace']");
+	await expect(page.getByText("你想打开什么？")).toBeVisible();
+	await page.locator(".st-workspace-home-card").filter({ hasText: "文件与代码" }).click();
 
 	await expect(panel.getByRole("button", { name: /README\.md/ })).toBeVisible();
 	await expect(panel.getByRole("button", { name: "docs" })).toBeVisible();
@@ -29,4 +31,26 @@ test("F057 browses workspace markdown, code, image, and guards denied paths", as
 
 	await panel.getByRole("button", { name: /big\.txt/ }).click();
 	await expect(panel.getByRole("alert")).toContainText(/file_too_large|path_denied/);
+
+	await panel.getByRole("button", { name: /links\.md/ }).click();
+	await panel.getByRole("link", { name: "Guide" }).click();
+	await expect(panel.getByRole("heading", { name: "Guide" })).toBeVisible();
+	expect(new URL(page.url()).pathname).toMatch(/^\/thread\//);
+
+	await panel.getByRole("button", { name: /long\.md/ }).click();
+	const viewerScroll = await panel.locator(".st-workspace-viewer-body").evaluate((element) => {
+		element.scrollTop = 120;
+		return { clientHeight: element.clientHeight, scrollHeight: element.scrollHeight, scrollTop: element.scrollTop };
+	});
+	expect(viewerScroll.scrollHeight).toBeGreaterThan(viewerScroll.clientHeight);
+	expect(viewerScroll.scrollTop).toBeGreaterThan(0);
+
+	await panel.getByRole("button", { name: "many" }).click();
+	await expect(panel.getByRole("button", { name: /file-60\.md/ })).toBeVisible();
+	const treeScroll = await panel.locator(".st-workspace-tree").evaluate((element) => {
+		element.scrollTop = 80;
+		return { clientHeight: element.clientHeight, scrollHeight: element.scrollHeight, scrollTop: element.scrollTop };
+	});
+	expect(treeScroll.scrollHeight).toBeGreaterThan(treeScroll.clientHeight);
+	expect(treeScroll.scrollTop).toBeGreaterThan(0);
 });

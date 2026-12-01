@@ -1,4 +1,4 @@
-import { Children, memo, type ReactNode } from "react";
+import { Children, memo, useMemo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
@@ -33,7 +33,7 @@ function highlightMentions(children: ReactNode): ReactNode {
 	});
 }
 
-const components: Components = {
+const baseComponents: Components = {
 	p: ({ children }) => <p>{highlightMentions(children)}</p>,
 	strong: ({ children }) => <strong>{highlightMentions(children)}</strong>,
 	em: ({ children }) => <em>{highlightMentions(children)}</em>,
@@ -96,7 +96,31 @@ const components: Components = {
 
 const REMARK_PLUGINS = [remarkGfm, remarkBreaks];
 
-export const MarkdownContent = memo(function MarkdownContent({ content }: { content: string }) {
+export interface MarkdownContentProps {
+	content: string;
+	/** Return true when the link was handled and default navigation should be prevented. */
+	onLinkClick?: (href: string) => boolean;
+}
+
+export const MarkdownContent = memo(function MarkdownContent({ content, onLinkClick }: MarkdownContentProps) {
+	const components = useMemo<Components>(() => {
+		if (!onLinkClick) return baseComponents;
+		return {
+			...baseComponents,
+			a: ({ href, children }) => (
+				<a
+					href={href}
+					target={href?.startsWith("http") ? "_blank" : undefined}
+					rel={href?.startsWith("http") ? "noreferrer noopener" : undefined}
+					onClick={(event) => {
+						if (href !== undefined && onLinkClick(href)) event.preventDefault();
+					}}
+				>
+					{highlightMentions(children)}
+				</a>
+			),
+		};
+	}, [onLinkClick]);
 	return (
 		<div className="st-message-content">
 			<ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={components}>

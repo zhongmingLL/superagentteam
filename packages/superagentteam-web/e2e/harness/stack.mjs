@@ -94,6 +94,10 @@ function seedWorkspaceFixture(dir) {
 	}
 	writeFileSync(join(dir, "src", "app.ts"), "export const x = 1;\nexport const y = 2;");
 	writeFileSync(
+		join(dir, "src", "indented.ts"),
+		`export function indented() {\n    const value = "${"x".repeat(160)}";\n    return value;\n}\n`,
+	);
+	writeFileSync(
 		join(dir, "image.png"),
 		Buffer.from(
 			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nU8AAAAASUVORK5CYII=",
@@ -517,7 +521,11 @@ async function main() {
 		"--title",
 		"F057 Workspace E2E",
 	]);
-	seedMessages(workspaceThread.id, workspaceThread.createdBy, ["Workspace fixture thread", "打开 `README.md:1` 看看"]);
+	seedMessages(workspaceThread.id, workspaceThread.createdBy, [
+		"Workspace fixture thread",
+		"打开 `README.md:1` 看看",
+		"再打开 `docs/guide.md:1` 看看",
+	]);
 	const artifactsThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F058 Artifacts E2E"]);
 	seedArtifactsThread(artifactsThread);
 	const trajectoryThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F059 Trajectory E2E"]);

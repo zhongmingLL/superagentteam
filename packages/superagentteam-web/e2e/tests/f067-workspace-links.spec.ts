@@ -11,4 +11,8 @@ test("F067 opens a workspace file from an inline file reference", async ({ page 
 	const panel = page.locator("aside[aria-label='Workspace']");
 	await panel.getByRole("button", { name: "预览" }).click();
 	await expect(panel.getByRole("heading", { name: "Workspace Hello" })).toBeVisible();
+
+	await page.getByRole("button", { name: "docs/guide.md:1" }).click();
+	await expect(panel.getByRole("button", { name: "docs" })).toHaveAttribute("aria-expanded", "true");
+	await expect(panel.locator(".st-workspace-row.is-selected")).toContainText("guide.md");
 });

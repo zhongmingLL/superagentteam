@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
@@ -116,6 +116,25 @@ describe("F057 WorkspacePanel", () => {
 		expect(api.tree).toHaveBeenCalledWith("thread:1", "docs", 1);
 	});
 
+	it("reveals a file opened from a message and expands its ancestor directories", async () => {
+		const api = fakeApi();
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		await screen.findByRole("button", { name: /README\.md/ });
+		useWorkspaceStore.setState({ pendingOpen: null });
+
+		act(() => {
+			useWorkspaceStore.getState().requestOpen("docs/guide.md");
+		});
+
+		expect(await screen.findByRole("button", { name: /guide\.md/ })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "docs" })).toHaveAttribute("aria-expanded", "true");
+		const guideRow = screen
+			.getAllByRole("button", { name: /guide\.md/ })
+			.find((element) => element.classList.contains("st-workspace-row"));
+		expect(guideRow).toHaveClass("is-selected");
+		expect(api.tree).toHaveBeenCalledWith("thread:1", "docs", 1);
+	});
+
 	it("renders markdown files and code files with line numbers", async () => {
 		const api = fakeApi();
 		const { container } = render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
@@ -158,6 +177,14 @@ describe("F057 WorkspacePanel", () => {
 		await screen.findByRole("button", { name: /README\.md/ });
 		fireEvent.click(screen.getByRole("button", { name: "刷新 Workspace" }));
 		await waitFor(() => expect(api.tree).toHaveBeenCalledTimes(2));
+	});
+
+	it("disables soft wrap in the editor so the caret matches the highlight layer", async () => {
+		const api = fakeApi();
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+		fireEvent.click(await screen.findByRole("button", { name: /README\.md/ }));
+		const editor = await screen.findByRole("textbox", { name: "编辑文件内容" });
+		expect(editor).toHaveAttribute("wrap", "off");
 	});
 
 	it("edits a text file and saves with the loaded base sha", async () => {

@@ -56,13 +56,18 @@ export interface WorkspaceUiState {
 export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 	threadId: null,
 	open: false,
-	surfaces: ["files"],
-	activeSurface: "files",
+	surfaces: [],
+	activeSurface: "home",
 	fullscreen: false,
 	width: readWidth(),
 	pendingOpen: null,
 	toggle(threadId) {
-		set((state) => (state.threadId === threadId ? { open: !state.open } : { threadId, open: true }));
+		set((state) => {
+			if (state.threadId === threadId) {
+				return state.open ? { open: false } : { open: true, activeSurface: "home" };
+			}
+			return { threadId, open: true, activeSurface: "home", surfaces: [] };
+		});
 	},
 	openFor(threadId, surface = "files") {
 		set((state) => ({
@@ -70,7 +75,13 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 			open: true,
 			activeSurface: surface,
 			surfaces:
-				surface !== "home" && !state.surfaces.includes(surface) ? [...state.surfaces, surface] : state.surfaces,
+				state.threadId !== threadId
+					? surface === "home"
+						? []
+						: [surface]
+					: surface !== "home" && !state.surfaces.includes(surface)
+						? [...state.surfaces, surface]
+						: state.surfaces,
 		}));
 	},
 	openSurface(surface) {

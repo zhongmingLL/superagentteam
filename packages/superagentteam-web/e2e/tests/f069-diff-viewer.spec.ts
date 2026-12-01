@@ -5,6 +5,7 @@ test("F069 renders a diff artifact side-by-side and switches to unified", async 
 	await page.getByRole("link", { name: /F058 Artifacts E2E/ }).click();
 	await page.getByRole("button", { name: "打开 Workspace" }).click();
 	const panel = page.locator("aside[aria-label='Workspace']");
+	await page.locator(".st-workspace-home-card").filter({ hasText: "文件与代码" }).click();
 	await panel.getByRole("tab", { name: "产物" }).click();
 	await panel.getByRole("button", { name: /src\/app\.ts/ }).click();
 

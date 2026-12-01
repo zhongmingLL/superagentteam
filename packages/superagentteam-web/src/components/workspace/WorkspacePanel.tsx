@@ -16,6 +16,7 @@ import {
 	type WorkspaceTreeView,
 } from "@/domains/workspace/api";
 import { ApiError } from "@/lib/api/client.ts";
+import { resolveWorkspaceLink } from "@/lib/workspace-links";
 import { requestQuoteToComposer } from "@/lib/workspace-events";
 import { highlightSourceLine, languageForPath, MAX_HIGHLIGHT_LINES } from "@/lib/syntax-highlight";
 import { useWorkspaceStore } from "@/domains/workspace/store";
@@ -127,6 +128,7 @@ export function WorkspacePanel({
 	const [editError, setEditError] = useState<string | undefined>();
 	const [conflictSha, setConflictSha] = useState<string | null>(null);
 	const [savedNotice, setSavedNotice] = useState<string | null>(null);
+	const [linkNotice, setLinkNotice] = useState<string | null>(null);
 	const highlightedLineRef = useRef<HTMLSpanElement | null>(null);
 	const editorRef = useRef<HTMLTextAreaElement | null>(null);
 	const gutterRef = useRef<HTMLDivElement | null>(null);
@@ -286,9 +288,23 @@ export function WorkspacePanel({
 		if (editing && dirty && !window.confirm("放弃未保存的修改？")) return;
 		if (editing) clearEditing(true);
 		setSavedNotice(null);
+		setLinkNotice(null);
 		setSelectedPath(path);
 		setHighlightLine(line ?? null);
 		void loadFile(path);
+	};
+
+	const handleMarkdownLink = (href: string): boolean => {
+		const raw = href.trim();
+		if (raw === "" || raw.startsWith("#")) return false;
+		if (raw.startsWith("//") || /^[a-z][a-z0-9+.-]*:/i.test(raw)) return false;
+		const target = resolveWorkspaceLink(currentFile?.path ?? selectedPath ?? "", href);
+		if (target === null) {
+			setLinkNotice("链接目标不在当前工作区内，已阻止跳转");
+			return true;
+		}
+		openFile(target);
+		return true;
 	};
 
 	const startEdit = async (): Promise<void> => {
@@ -532,7 +548,7 @@ export function WorkspacePanel({
 			case "markdown":
 				return (
 					<div className="st-workspace-markdown">
-						<MessageContent content={fileState.file.content} />
+						<MessageContent content={fileState.file.content} onLinkClick={handleMarkdownLink} />
 					</div>
 				);
 			case "text": {
@@ -661,29 +677,22 @@ export function WorkspacePanel({
 			<>
 				{editing ? null : (
 				<div className="st-workspace-search" role="search">
-					<input
-						type="search"
-						value={searchQuery}
-						placeholder="搜索文件内容或文件名"
-						aria-label="搜索 Workspace"
-						onChange={(event) => setSearchQuery(event.target.value)}
-					/>
-					<div className="st-workspace-search-modes">
+					<div className="st-workspace-search-row">
+						<input
+							type="search"
+							value={searchQuery}
+							placeholder={searchMode === "content" ? "搜索文件内容" : "搜索文件名或路径"}
+							aria-label="搜索 Workspace"
+							onChange={(event) => setSearchQuery(event.target.value)}
+						/>
 						<button
 							type="button"
-							className={searchMode === "content" ? "is-active" : ""}
-							aria-pressed={searchMode === "content"}
-							onClick={() => setSearchMode("content")}
+							className="st-workspace-search-mode"
+							aria-label="切换搜索模式"
+							title={`当前：${searchMode === "content" ? "内容" : "文件名"}；点击切换`}
+							onClick={() => setSearchMode((mode) => (mode === "content" ? "filename" : "content"))}
 						>
-							内容
-						</button>
-						<button
-							type="button"
-							className={searchMode === "filename" ? "is-active" : ""}
-							aria-pressed={searchMode === "filename"}
-							onClick={() => setSearchMode("filename")}
-						>
-							文件名
+							{searchMode === "content" ? "内容" : "文件名"}
 						</button>
 					</div>
 				</div>
@@ -818,6 +827,11 @@ export function WorkspacePanel({
 						{editError ? (
 							<div className="st-workspace-edit-error" role="alert">
 								{editError}
+							</div>
+						) : null}
+						{linkNotice ? (
+							<div className="st-workspace-note" role="status">
+								{linkNotice}
 							</div>
 						) : null}
 						{renderViewer()}

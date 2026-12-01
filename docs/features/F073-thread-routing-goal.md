@@ -2,11 +2,11 @@
 feature_ids: [superagentteam/F073]
 related_features: [superagentteam/F072, superagentteam/F018]
 title: "F073: Thread P1 — 默认猫猫路由 + local-only 对话目标"
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: []
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 architecture_cell: "thread-navigation"
 map_delta: "add: threads.preferred_cats_json, threads.goal_json"
 source_decision: "operator 2026-12-01：P0 后继续 P1（默认猫猫 + local goal）。"
@@ -70,5 +70,17 @@ P0 补齐了 thread 管理；P1 让 thread 具备两项运行时语义：
 - Web：设置 drawer 新增「默认猫猫」多选与「对话目标」编辑/清除；store 同步
   threads/detail。
 - 验证：daemon 636/636、web 231/231、E2E 25/25、`npm run check` 绿。
+- 截图：`docs/design/F073/f073-settings-1440.png`、
+  `f073-settings-390.png`。
+
+## 合入与部署
+
+- PR #340 merged `cfe9bc073`；reviewed HEAD `e31c84157`；砚砚 approve
+  （preferred-first 语义 / JSON 容错 / prompt 注入 / goal 写链 / drawer
+  失败处理五重点）；CI 6/6。
+- runtime worktree ff-only 到 `cfe9bc073`；daemon+web 重建并重启；migration
+  010 应用（10/10）；3005 200。
+- 实机可逆验收（a2a-测试 thread）：默认猫猫 Agent A 勾选/取消；保存 goal
+  后显示 revision 1，清除后 goal 为空；最终状态还原。
 - 截图：`docs/design/F073/f073-settings-1440.png`、
   `f073-settings-390.png`。

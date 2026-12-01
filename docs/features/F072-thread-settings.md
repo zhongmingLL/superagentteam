@@ -99,6 +99,7 @@ operator 实机反馈 3 点：
    `projectPath` 分组，标签视图显示标签 chips。
 3. **行左侧 hover pin 快捷按钮**：默认隐藏，hover/focus 出现；已置顶对话
    常显；点击直接 pin/unpin，不触发导航；标题旁的 pin 标记移除。
+4. **移除底部 operator/local dev 档案条**：侧栏底部只保留回收站入口。
 
 验证：web 233/233、E2E 25/25、`npm run check` 绿；截图
 `docs/design/F072/f072-sidebar-ui-1440.png`、

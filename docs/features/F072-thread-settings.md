@@ -2,11 +2,11 @@
 feature_ids: [superagentteam/F072]
 related_features: [superagentteam/F018, superagentteam/F057]
 title: "F072: Thread 设置 P0 — 设置面板 / 置顶收藏 / 软删除回收站 / 标签"
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: []
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 architecture_cell: "thread-navigation"
 map_delta: "add: threads.pinned_at, threads.favorited_at, labels, thread_labels"
 source_decision: "operator 2026-12-01：按 Clowder thread 设置分析先做 P0（设置面板 + 置顶/收藏 + 软删除/回收站 + 标签 + 重命名/路径展示）。"
@@ -74,5 +74,17 @@ Clowder 那样管理对话：不能置顶、收藏、打标签、软删除后恢
 - Web：对话设置 drawer（portal 到 body，390 可用）、行菜单置顶/收藏/删除、
   标签 chips + 侧栏筛选、回收站恢复；置顶对话排在列表最前。
 - 验证：daemon 632/632、web 229/229、E2E 24/24、`npm run check` 绿。
+- 截图：`docs/design/F072/f072-settings-1440.png`、
+  `f072-settings-390.png`。
+
+## 合入与部署
+
+- PR #339 merged `d7bd90dbd`；reviewed HEAD `f79219b40`；砚砚 approve
+  （migration 009 / PATCH 边界 / 软删除链 / Web 级联 / 测试真实性五重点）；
+  CI 6/6。
+- runtime worktree ff-only 到 `d7bd90dbd`；daemon+web 重建并重启；migration
+  009 应用（9/9）；3005 200。
+- 实机可逆验收（a2a-测试 thread）：设置 drawer 打开、pin/unpin、
+  favorite/unfavorite、创建/删除临时标签，最终状态还原。
 - 截图：`docs/design/F072/f072-settings-1440.png`、
   `f072-settings-390.png`。

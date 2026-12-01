@@ -46,6 +46,7 @@ test("F057 browses workspace markdown, code, image, and guards denied paths", as
 	expect(viewerScroll.scrollTop).toBeGreaterThan(0);
 
 	await panel.getByRole("button", { name: "many" }).click();
+	await expect(panel.getByRole("button", { name: /file-60\.md/ })).toBeVisible();
 	const treeScroll = await panel.locator(".st-workspace-tree").evaluate((element) => {
 		element.scrollTop = 80;
 		return { clientHeight: element.clientHeight, scrollHeight: element.scrollHeight, scrollTop: element.scrollTop };

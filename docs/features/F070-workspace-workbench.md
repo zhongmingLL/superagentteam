@@ -131,3 +131,16 @@ Review 修复（2026-12-01）：Markdown 链接 handler 改为 ref + 稳定 call
 重解析（拖拽/搜索输入同族卡顿）；markdown `path:line` 路由到 `openFile(path,line)`；
 external-link 判定收敛到 `workspace-links.ts` 单一实现。P3-3（重开回 Home 丢失上次
 页面）保持当前语义，不记录为 bug。
+
+### 合入与部署（follow-up）
+
+- PR #332 merged `3ba14cdb2`；reviewed HEAD `0134e4b8c`；砚砚 approve（P2/P3
+  修复 + test-only 连续性核验）；CI 6/6。
+- runtime worktree ff-only 到 `3ba14cdb2`；web 生产 build 热更新 3005；daemon
+  无变更未重启，`runningRevision` 仍为 `44b099f62`；3005 返回 200。
+- 实机验收：Workspace 首屏为 Home 卡片；面板高度 564px = rail body（不再被内容
+  撑开）；树 `scrollHeight 3423 > clientHeight 482`、viewer `15822 > 452` 且
+  scrollTop 可生效；搜索模式切到「文件名」且 placeholder 同步；
+  `SUPERAGENTTEAM.md → docs/README.md` 在 viewer 内打开，URL 保持 `/thread/`。
+- 截图：`docs/design/F070/f070-followup-home-1440.png`、
+  `f070-followup-file-1440.png`、`f070-followup-home-390.png`。

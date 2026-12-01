@@ -2,9 +2,9 @@
 feature_ids: [superagentteam/F074]
 related_features: [superagentteam/F072, superagentteam/F073]
 title: "F074: Settings UX 统一 + Agent 思考强度"
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
-reviewers: []
+reviewers: ["砚砚 (Maine Coon/GLM-5.3-Flash)"]
 created: 2026-12-02
 updated: 2026-12-02
 architecture_cell: "identity-session"
@@ -50,12 +50,12 @@ Settings 页当前存在三类体验/能力缺口：
 
 ## 验收标准
 
-- [ ] AC1：Settings 左栏默认 280px、可拖 240–360、复位 280、刷新保持；品牌位置与 thread 侧栏一致。
-- [ ] AC2：Accounts/Agents 标题、正文、meta、输入字号/行高/对齐统一；1440/390 无溢出。
-- [ ] AC3：Agent 新建/编辑可选择思考强度并持久化；列表/详情可见。
-- [ ] AC4：Agent 思考强度随 invocation 传入 worker，worker 启动参数含 `--thinking`；不同 level 不复用同一 worker。
-- [ ] AC5：daemon/web 测试 + E2E 覆盖设置、持久化、worker 参数。
-- [ ] AC6：`npm run check` 绿。
+- [x] AC1：Settings 左栏默认 280px、可拖 240–360、复位 280、刷新保持；品牌位置与 thread 侧栏一致。
+- [x] AC2：Accounts/Agents 标题、正文、meta、输入字号/行高/对齐统一；1440/390 无溢出。
+- [x] AC3：Agent 新建/编辑可选择思考强度并持久化；列表/详情可见。
+- [x] AC4：Agent 思考强度随 invocation 传入 worker，worker 启动参数含 `--thinking`；不同 level 不复用同一 worker。
+- [x] AC5：daemon/web 测试 + E2E 覆盖设置、持久化、worker 参数。
+- [x] AC6：`npm run check` 绿。
 
 ## AC-E2E（0021）
 
@@ -94,3 +94,8 @@ Settings 页当前存在三类体验/能力缺口：
   ts-imports、entry-graphs、tsc、check:web、browser-smoke）。
 - 实机截图：`docs/design/F074/f074-settings-1440.png`、
   `docs/design/F074/f074-agent-thinking-1440.png`、`docs/design/F074/f074-settings-390.png`。
+- PR [#345](https://github.com/zhongmingLL/superagentteam/pull/345)：reviewed HEAD
+  `e3ad2ab50`，砚砚 approve，CI 6/6；merge commit `5f09c5f0e`。
+- Runtime 部署 `5f09c5f0e`：`f018_schema_migrations` 12 条（含 `agent-thinking-level`），
+  `workers.thinking_level` 存在，3005=200；实机只读验收 Settings 280px + 拖动柄 +
+  `思考强度` 8 选项（跟随默认 + 7 档）。

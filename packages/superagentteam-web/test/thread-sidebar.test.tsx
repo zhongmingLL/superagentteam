@@ -146,7 +146,7 @@ describe("thread sidebar", () => {
 		await waitFor(() => expect(restoreThread).toHaveBeenCalledWith("thread:trash"));
 	});
 
-	it("sets preferred cats and saves a local goal from thread settings", async () => {
+	it("sets preferred agents and saves a local goal from thread settings", async () => {
 		const updateSettings = vi.fn(async (threadId: string, patch: Record<string, unknown>) => ({
 			...thread({ id: threadId }),
 			...patch,
@@ -172,7 +172,7 @@ describe("thread sidebar", () => {
 		fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
 		fireEvent.click(screen.getByRole("menuitem", { name: "对话设置" }));
 		fireEvent.click(screen.getByRole("checkbox", { name: "Agent A" }));
-		await waitFor(() => expect(updateSettings).toHaveBeenCalledWith("thread:1", { preferredCats: ["a1"] }));
+		await waitFor(() => expect(updateSettings).toHaveBeenCalledWith("thread:1", { preferredAgents: ["a1"] }));
 
 		fireEvent.change(screen.getByRole("textbox", { name: "对话目标" }), {
 			target: { value: "ship the slice" },

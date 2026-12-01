@@ -46,7 +46,7 @@ interface ThreadRow {
 	deleted_at: number | null;
 	pinned_at: number | null;
 	favorited_at: number | null;
-	preferred_cats_json: string;
+	preferred_agents_json: string;
 	goal_json: string | null;
 }
 
@@ -58,7 +58,7 @@ interface LabelRow {
 	created_at: number;
 }
 
-function parsePreferredCats(raw: string): string[] {
+function parsePreferredAgents(raw: string): string[] {
 	try {
 		const value = JSON.parse(raw) as unknown;
 		return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
@@ -112,7 +112,7 @@ function mapThread(row: ThreadRow, participants: string[], labels: string[] = []
 		pinnedAt: row.pinned_at,
 		favoritedAt: row.favorited_at,
 		labels,
-		preferredCats: parsePreferredCats(row.preferred_cats_json),
+		preferredAgents: parsePreferredAgents(row.preferred_agents_json),
 		...(goal ? { goal } : {}),
 		deletedAt: row.deleted_at,
 	};
@@ -322,11 +322,11 @@ export class ThreadStore {
 		return this.db.prepare("DELETE FROM labels WHERE id = ? AND created_by = ?").run(id, createdBy).changes > 0;
 	}
 
-	/** F073: replace preferred cats used by implicit routing. */
-	setPreferredCats(id: string, agentIds: readonly string[], now: number): boolean {
+	/** F073: replace preferred agents used by implicit routing. */
+	setPreferredAgents(id: string, agentIds: readonly string[], now: number): boolean {
 		return (
 			this.db
-				.prepare("UPDATE threads SET preferred_cats_json = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
+				.prepare("UPDATE threads SET preferred_agents_json = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
 				.run(JSON.stringify([...new Set(agentIds)]), now, id).changes > 0
 		);
 	}

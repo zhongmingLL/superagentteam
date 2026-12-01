@@ -111,13 +111,13 @@ export function ThreadSettingsDrawer({ thread, labels, onClose }: ThreadSettings
 		if (!ok) setLabelError("删除标签失败");
 	};
 
-	const preferred = new Set(thread.preferredCats ?? []);
+	const preferred = new Set(thread.preferredAgents ?? []);
 
 	const togglePreferred = (agentId: string): void => {
 		const next = new Set(preferred);
 		if (next.has(agentId)) next.delete(agentId);
 		else next.add(agentId);
-		void run({ preferredCats: [...next] });
+		void run({ preferredAgents: [...next] });
 	};
 
 	const submitGoal = async (): Promise<void> => {
@@ -220,8 +220,8 @@ export function ThreadSettingsDrawer({ thread, labels, onClose }: ThreadSettings
 				</section>
 
 				<section className="st-thread-settings-section">
-					<h3>默认猫猫</h3>
-					<p className="st-thread-settings-note">没有显式 @ 时优先接球；可多选，按保存顺序尝试。</p>
+					<h3>默认 agent</h3>
+					<p className="st-thread-settings-note">没有显式 @ 时优先接手；可多选，按保存顺序尝试。</p>
 					<div className="st-label-list">
 						{agents
 							.filter((agent) => agent.enabled || preferred.has(agent.id))
@@ -237,7 +237,7 @@ export function ThreadSettingsDrawer({ thread, labels, onClose }: ThreadSettings
 								</label>
 							))}
 					</div>
-					{agents.length === 0 ? <p className="st-thread-settings-note">还没有可用的猫猫</p> : null}
+					{agents.length === 0 ? <p className="st-thread-settings-note">还没有可用的 agent</p> : null}
 				</section>
 
 				<section className="st-thread-settings-section">

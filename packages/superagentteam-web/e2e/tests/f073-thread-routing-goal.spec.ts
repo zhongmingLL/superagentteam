@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("F073 saves a preferred cat and a local goal, then clears them", async ({ page }) => {
+test("F073 saves a preferred agent and a local goal, then clears them", async ({ page }) => {
 	await page.goto("/");
 	await expect(page.getByRole("link", { name: /F057 Workspace E2E/ })).toBeVisible();
 	const row = page.locator(".st-thread-row-wrap").filter({ hasText: "F057 Workspace E2E" });

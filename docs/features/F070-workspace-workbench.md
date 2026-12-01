@@ -144,3 +144,20 @@ external-link 判定收敛到 `workspace-links.ts` 单一实现。P3-3（重开�
   `SUPERAGENTTEAM.md → docs/README.md` 在 viewer 内打开，URL 保持 `/thread/`。
 - 截图：`docs/design/F070/f070-followup-home-1440.png`、
   `f070-followup-file-1440.png`、`f070-followup-home-390.png`。
+
+## Follow-up #2（2026-12-01：VSCode 式文件页）
+
+operator 三项交互升级（web-only）：
+
+1. **文件树宽度可拖拽**：树右侧 separator 140–360px 拖拽，双击复位 170，
+   localStorage 持久化；390 下隐藏 separator、保持 40% 上下分栏。
+2. **多文件 tab**：打开新文件不再覆盖当前文件；tab 可切换/关闭；关闭 active
+   tab 回退相邻 tab；无 tab 时显示“打开一个文件开始编辑”。
+3. **内联编辑**：文件内容区默认即可编辑（不再有「编辑」按钮）；透明 textarea
+   覆盖在语法高亮层上，保留 F068 高亮与行号；Markdown 默认源码编辑 + 预览切换；
+   Ctrl/Cmd+S 保存；dirty 时 tab 的 × 变实心 ●，关闭时弹「保存并关闭 / 不保存 /
+   取消」；编辑会话在首次保存时惰性签发。
+
+验证：web 220/220（44 files）；E2E 22/22（F071 三项：内联编辑+多 tab+409、
+dirty 关闭保存、390）；F070 E2E 增加树宽拖拽/复位断言；`npm run check` 绿。
+视觉：`docs/design/F071/f071-edit-1440.png`、`f071-edit-390.png` 已更新。

@@ -15,15 +15,17 @@ test("F057 browses workspace markdown, code, image, and guards denied paths", as
 	await expect(panel.getByRole("button", { name: /\.git/ })).toHaveCount(0);
 
 	await panel.getByRole("button", { name: /README\.md/ }).click();
+	await panel.getByRole("button", { name: "预览" }).click();
 	await expect(panel.getByRole("heading", { name: "Workspace Hello" })).toBeVisible();
 
 	await panel.getByRole("button", { name: "docs" }).click();
 	await panel.getByRole("button", { name: /guide\.md/ }).click();
+	await panel.getByRole("button", { name: "预览" }).click();
 	await expect(panel.getByRole("heading", { name: "Guide" })).toBeVisible();
 
 	await panel.getByRole("button", { name: "src" }).click();
 	await panel.getByRole("button", { name: /app\.ts/ }).click();
-	await expect(panel.getByText("export const x = 1;")).toBeVisible();
+	await expect(panel.locator(".st-workspace-line-text").first()).toContainText("export const x = 1;");
 	await expect(panel.locator(".st-workspace-line-no")).toHaveCount(2);
 
 	await panel.getByRole("button", { name: /image\.png/ }).click();
@@ -33,12 +35,13 @@ test("F057 browses workspace markdown, code, image, and guards denied paths", as
 	await expect(panel.getByRole("alert")).toContainText(/file_too_large|path_denied/);
 
 	await panel.getByRole("button", { name: /links\.md/ }).click();
+	await panel.getByRole("button", { name: "预览" }).click();
 	await panel.getByRole("link", { name: "Guide" }).click();
 	await expect(panel.getByRole("heading", { name: "Guide" })).toBeVisible();
 	expect(new URL(page.url()).pathname).toMatch(/^\/thread\//);
 
 	await panel.getByRole("button", { name: /long\.md/ }).click();
-	const viewerScroll = await panel.locator(".st-workspace-viewer-body").evaluate((element) => {
+	const viewerScroll = await panel.locator(".st-workspace-editor-input").evaluate((element) => {
 		element.scrollTop = 120;
 		return { clientHeight: element.clientHeight, scrollHeight: element.scrollHeight, scrollTop: element.scrollTop };
 	});

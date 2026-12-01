@@ -29,6 +29,19 @@ test("F070 resizes, resets, goes fullscreen, opens Home surfaces and closes tabs
 	await rail.locator(".st-workspace-home-card").filter({ hasText: "文件与代码" }).click();
 	await expect(rail.getByRole("tab", { name: "文件与代码" })).toHaveAttribute("aria-selected", "true");
 
+	const panel = rail.locator("aside[aria-label='Workspace']");
+	const tree = panel.locator(".st-workspace-tree");
+	const initialTreeWidth = (await tree.boundingBox())!.width;
+	const treeSeparator = panel.getByRole("separator", { name: "调整文件树宽度" });
+	const treeBox = (await treeSeparator.boundingBox())!;
+	await page.mouse.move(treeBox.x + treeBox.width / 2, treeBox.y + 100);
+	await page.mouse.down();
+	await page.mouse.move(treeBox.x + 80, treeBox.y + 100, { steps: 4 });
+	await page.mouse.up();
+	await expect.poll(async () => (await tree.boundingBox())!.width).toBeGreaterThan(initialTreeWidth + 40);
+	await treeSeparator.dblclick();
+	await expect.poll(async () => Math.round((await tree.boundingBox())!.width)).toBe(170);
+
 	await rail.getByRole("button", { name: "打开功能页" }).click();
 	await rail.getByRole("button", { name: /状态与会话/ }).click();
 	await expect(rail.getByRole("tab", { name: "Sessions" })).toBeVisible();

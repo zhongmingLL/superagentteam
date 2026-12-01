@@ -26,7 +26,8 @@ Workspace 从「查看面板」升级为可编辑工作台。
 
 ## 用户结果
 
-- 文件页默认只读；点击「编辑」签发 30 分钟编辑会话后进入编辑态。
+- 文件页内容区直接可编辑；首次保存时惰性签发 30 分钟编辑会话（F070 follow-up #2
+  起不再需要「编辑」按钮）。
 - 文本白名单文件可编辑（ts/tsx/js/jsx/json/md/css/html/yaml/yml/toml/sh/
   py/txt + 常见 dotfile）；Markdown 保存后回到渲染预览。
 - `Ctrl/Cmd+S` 或「保存」提交；成功返回新 `sha256`/大小，dirty 指示清除。
@@ -80,8 +81,8 @@ PUT    /api/workspace/file          { threadId, path, content, baseSha256, editS
 - daemon：`api/routes/workspace.ts` 增加 POST/DELETE edit-session、PUT file；
   `domains/workspace/files.ts` 增加写路径解析、可编辑策略、CAS 写入与串行化。
 - web：`domains/workspace/api.ts` 增加 editSession/write/revoke；
-  `WorkspacePanel` 增加编辑 toggle、轻量编辑器（textarea + 行号 + 快捷键）、
-  dirty/保存/冲突/过期状态；保存后刷新预览。
+  `WorkspacePanel` 提供内联编辑器（透明 textarea + 高亮层 + 行号 + 快捷键）、
+  多文件 tab、dirty/保存/冲突/过期状态；保存后刷新内容。
 - 测试：daemon HTTP/域单测、web 组件单测、隔离栈 E2E、1440/390 截图。
 
 ## 实现

@@ -11,6 +11,7 @@ test("F066 searches workspace content and filenames, then opens the matched file
 	await search.fill("Hello");
 	await expect(panel.getByRole("button", { name: /^README\.md:1/ })).toBeVisible();
 	await panel.getByRole("button", { name: /^README\.md:1/ }).click();
+	await panel.getByRole("button", { name: "预览" }).click();
 	await expect(panel.getByRole("heading", { name: "Workspace Hello" })).toBeVisible();
 
 	await panel.getByRole("button", { name: "切换搜索模式" }).click();

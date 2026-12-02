@@ -2,9 +2,9 @@
 feature_ids: [superagentteam/F075]
 related_features: [superagentteam/F037, superagentteam/F044, superagentteam/F046, superagentteam/F048]
 title: "F075: A2A post_message parity — tool-time successor admission + reply semantics"
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
-reviewers: []
+reviewers: ["砚砚 (Maine Coon/GLM-5.3-Flash)"]
 created: 2026-12-02
 updated: 2026-12-02
 architecture_cell: "dispatch"
@@ -114,3 +114,16 @@ T2。F075 只恢复 tool-level admission；route-level successor 的 T2 约束�
 - `f025-tool-schema` + `f018-r2-session-history`：工具描述与 thread prompt 的
   final-response 语义有机械断言。
 - `NODE_ENV=development npm run check`：绿（含 `check:doc-index`、`tsc`、web typecheck）。
+
+## 收口记录（2026-12-02）
+
+- PR [#347](https://github.com/zhongmingLL/superagentteam/pull/347) merged `e4de801fd`。
+  review 链：`16c990ea24` 代码 approve → `065186e5b3` docs-only 边界校准 →
+  `d9648ffb5` base 回灌；砚砚 approve，CI 6/6。
+- 依赖阻塞由独立 hotfix PR [#348](https://github.com/zhongmingLL/superagentteam/pull/348)
+  解除：`ws` 8.23.1 + `minimatch` 11.0.9，merged `803614979`；`npm ci` 干净安装、
+  `npm audit`（prod）零 unaccepted advisories。
+- Runtime 部署 `e4de801fd`：干净 `npm ci` + `build:offline` 后启动；3005=200，
+  daemon/web health 正常，runtime `ws 8.23.1` / `minimatch 11.0.9`。
+- 行为验证以 `f044-route-fullstack-e2e.test.ts` 的 F075 用例为准：A 延迟时 B 在 A
+  response terminal 前收到 provider 请求；红/绿证据见上。

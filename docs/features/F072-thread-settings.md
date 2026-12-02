@@ -117,3 +117,7 @@ operator 实机反馈删除入口仍是 inline 两段式，不像 Clowder。改�
 
 验证：web 44 files / 238 passed；`f072-thread-settings.spec.ts` 覆盖取消/确认；
 `npm run check` 绿。
+- PR [#355](https://github.com/zhongmingLL/superagentteam/pull/355) merged `9900dde3`；
+  墨墨 approve @ `d706071bf`，CI 6/6。
+- runtime 3005 部署 `9900dde3`（bootSequence 132）；实机打开「queue-测试」删除弹窗并取消，
+  弹窗关闭、thread 未删。

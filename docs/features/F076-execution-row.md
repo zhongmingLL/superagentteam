@@ -102,6 +102,7 @@ operator 2026-12-03 实机反馈：当前 Hub 把「运行中」和「排队」�
   entry-graphs / web typecheck / browser-smoke）。
 - 视觉证据：`docs/design/F076/f076-execution-row-1440.png`（折叠行 + 展开面板 + 排队/steer/
   清空）、`docs/design/F076/f076-execution-row-390.png`（390 折叠）、
-  `docs/design/F076/f076-execution-row-390-expanded.png`（390 展开）。
+  `docs/design/F076/f076-execution-row-390-expanded.png`（390 展开 + sidebar 打开，
+  panel z-index 10 低于 sidebar 20）。
 - 真实入口：E2E harness `http://localhost:3007` → `F053 Queue Steer E2E`；操作：展开 →
   停止单条 → 打开/取消 steer → 停止后续处理 → 清空排队 → 390 收起。

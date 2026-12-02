@@ -143,8 +143,24 @@ test("F076 renders the Clowder execution row, expands, stops and steers", async 
 
 	await page.setViewportSize({ width: 390, height: 844 });
 	await expect(row).toBeVisible();
+	await page.getByRole("button", { name: "打开侧栏" }).click();
+	await expect(page.locator(".st-sidebar")).toBeVisible();
+	const layers = await page.evaluate(() => {
+		const panel = document.querySelector('[data-testid="execution-row-panel"]');
+		const sidebar = document.querySelector(".st-sidebar");
+		return {
+			panel: panel instanceof HTMLElement ? getComputedStyle(panel).zIndex : "",
+			sidebar: sidebar instanceof HTMLElement ? getComputedStyle(sidebar).zIndex : "",
+		};
+	});
+	expect(Number(layers.panel)).toBeLessThan(Number(layers.sidebar));
 	await page.screenshot({ path: resolve(shotDir, "f076-execution-row-390-expanded.png") });
-	await page.getByRole("button", { name: "收起运行与排队" }).click();
+	await page.getByRole("button", { name: "收起侧栏" }).click();
+	await expect(page.locator(".st-sidebar")).not.toHaveClass(/is-open/);
+	await expect(page.getByRole("button", { name: "打开侧栏" })).toBeVisible();
+	await page.waitForTimeout(250);
+	const collapsePanel = page.getByRole("button", { name: "收起运行与排队" });
+	if ((await collapsePanel.count()) > 0 && (await collapsePanel.isVisible())) await collapsePanel.click();
 	await page.screenshot({ path: resolve(shotDir, "f076-execution-row-390.png") });
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 	expect(overflow).toBeLessThanOrEqual(1);

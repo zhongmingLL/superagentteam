@@ -150,7 +150,9 @@ export function ExecutionRow({
 	const single = live.length === 1 ? live[0]! : null;
 	const singleName = single ? agentDisplayName(agents, single.agentId) : "";
 	const singlePending = single ? pendingStops.has(single.agentId) : false;
-	const queueTail = queued.length > 0 ? ` · 排队 ${queued.length}` : "";
+	const queuedCount = queued.length;
+	const queueLabel = queuedCount > 0 ? `排队 ${queuedCount}` : `执行中 ${queue.length}`;
+	const queueTail = queuedCount > 0 ? ` · 排队 ${queuedCount}` : "";
 	const singleClock = single ? formatClock(now - single.startedAt) : "";
 	const statusText = singlePending
 		? `正在停止 ${singleClock}`
@@ -158,7 +160,7 @@ export function ExecutionRow({
 			? `${singleName} 处理中 ${singleClock}${queueTail}`
 			: live.length > 1
 				? `${live.length} 项运行中${queueTail}`
-				: `排队 ${queue.length}`;
+				: queueLabel;
 	const waitInfo = deriveWaitInfo(live, queued, now);
 
 	const stopAgent = async (agentId: string) => {
@@ -248,7 +250,7 @@ export function ExecutionRow({
 									className="st-exec-section-title"
 									title={cap === undefined ? undefined : `每个对话：消息最多 ${cap} 条、agent 唤醒最多 ${cap} 条`}
 								>
-									排队 {queue.length}
+									{queueLabel}
 								</span>
 								{onClearQueue && queued.length > 0 ? (
 									<button

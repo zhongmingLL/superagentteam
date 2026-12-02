@@ -2774,7 +2774,7 @@ svg {
 	left: 0;
 	right: 0;
 	bottom: 100%;
-	z-index: 20;
+	z-index: 10;
 	max-height: 50vh;
 	overflow-y: auto;
 	padding: 4px 0 8px;
@@ -3014,7 +3014,6 @@ svg {
 
 	.st-exec-panel {
 		max-height: 55vh;
-		z-index: 10;
 	}
 }
 

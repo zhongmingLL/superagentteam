@@ -104,7 +104,7 @@ describe("execution row", () => {
 			/>,
 		);
 
-		expect(screen.getByText("排队 1")).toBeInTheDocument();
+		expect(screen.getByText("执行中 1")).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: /停止 Agent/ })).not.toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "展开运行与排队" }));
 		expect(screen.getByLabelText("消息队列")).toBeInTheDocument();

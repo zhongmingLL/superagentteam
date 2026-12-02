@@ -40,6 +40,7 @@ afterEach(() => {
 		loadTrash: vi.fn(async () => {}),
 		loadLabels: vi.fn(async () => {}),
 		create: vi.fn(),
+		deleteThread: vi.fn(async () => true),
 		rename: vi.fn(async (threadId: string, title: string) => ({ ...thread({ id: threadId }), title })),
 	});
 });
@@ -99,6 +100,52 @@ describe("thread sidebar", () => {
 		await waitFor(() => expect(updateSettings).toHaveBeenCalledWith("thread:1", { pinned: true }));
 		fireEvent.click(screen.getByRole("button", { name: "收藏对话" }));
 		await waitFor(() => expect(updateSettings).toHaveBeenCalledWith("thread:1", { favorited: true }));
+	});
+
+	it("asks for confirmation before deleting a thread from the row menu", async () => {
+		const deleteThread = vi.fn(async () => true);
+		useThreadStore.setState({ threads: [thread()], status: "ready", deleteThread });
+		render(
+			<MemoryRouter>
+				<ThreadSidebar open onClose={() => {}} />
+			</MemoryRouter>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
+		fireEvent.click(screen.getByRole("menuitem", { name: "删除对话" }));
+
+		const dialog = screen.getByRole("dialog", { name: "确认删除对话" });
+		expect(within(dialog).getByText("即将删除「Alpha」")).toBeInTheDocument();
+		expect(within(dialog).getByText("对话将移入回收站，之后可以从回收站恢复。")).toBeInTheDocument();
+		expect(deleteThread).not.toHaveBeenCalled();
+
+		fireEvent.click(within(dialog).getByRole("button", { name: "取消" }));
+		expect(screen.queryByRole("dialog", { name: "确认删除对话" })).not.toBeInTheDocument();
+		expect(deleteThread).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
+		fireEvent.click(screen.getByRole("menuitem", { name: "删除对话" }));
+		fireEvent.click(
+			within(screen.getByRole("dialog", { name: "确认删除对话" })).getByRole("button", {
+				name: "移入回收站",
+			}),
+		);
+		await waitFor(() => expect(deleteThread).toHaveBeenCalledWith("thread:1"));
+	});
+
+	it("opens the same delete confirmation from thread settings", () => {
+		useThreadStore.setState({ threads: [thread()], status: "ready" });
+		render(
+			<MemoryRouter>
+				<ThreadSidebar open onClose={() => {}} />
+			</MemoryRouter>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "更多操作" }));
+		fireEvent.click(screen.getByRole("menuitem", { name: "对话设置" }));
+		const settings = screen.getByRole("dialog", { name: "对话设置" });
+		fireEvent.click(within(settings).getByRole("button", { name: "删除对话" }));
+		expect(screen.getByRole("dialog", { name: "确认删除对话" })).toBeInTheDocument();
 	});
 
 	it("filters threads by label chip", () => {

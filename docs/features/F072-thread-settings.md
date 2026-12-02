@@ -44,7 +44,7 @@ Clowder 那样管理对话：不能置顶、收藏、打标签、软删除后恢
 - [ ] AC2：置顶/收藏即时生效并持久化；刷新后仍在；置顶排在最前。
 - [ ] AC3：可创建/删除标签、给 thread 绑定/解绑；侧栏显示标签 chips，
       点击标签只显示绑定了该标签的对话。
-- [ ] AC4：删除对话后从正常列表消失、进入回收站；恢复后回到正常列表。
+- [x] AC4：删除对话前弹出 Clowder 风格确认 dialog；取消不发 DELETE；确认后从正常列表消失、进入回收站；恢复后回到正常列表。
 - [ ] AC5：所有写操作校验 CSRF 与 owner；跨用户访问返回 403/404。
 - [ ] AC6：daemon API 测试 + web store/组件测试 + E2E 覆盖上述路径。
 
@@ -104,3 +104,16 @@ operator 实机反馈 3 点：
 验证：web 233/233、E2E 25/25、`npm run check` 绿；截图
 `docs/design/F072/f072-sidebar-ui-1440.png`、
 `f072-sidebar-ui-390.png`。
+
+## Follow-up（2026-12-02：删除确认弹窗）
+
+operator 实机反馈删除入口仍是 inline 两段式，不像 Clowder。改为共享
+`DeleteThreadDialog`：
+
+- 行菜单「删除对话」和设置 drawer 的删除按钮都打开同一个 modal；标题
+  「确认删除对话」、对话名、回收站说明、取消 / 移入回收站。
+- 取消、Esc、点击遮罩都不发 DELETE；确认后才软删除；失败在 dialog 内显示错误。
+- 打开时 focus 取消按钮；`aria-modal` / `aria-labelledby`；dialog z-index 高于设置 drawer。
+
+验证：web 44 files / 238 passed；`f072-thread-settings.spec.ts` 覆盖取消/确认；
+`npm run check` 绿。

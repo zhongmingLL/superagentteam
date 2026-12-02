@@ -7,6 +7,7 @@ import { useThreadStore } from "@/domains/thread/store";
 import { initialForThread, toneFor } from "@/lib/identity";
 import { formatRelative } from "@/lib/time";
 import { Icon } from "@/components/ui/Icon";
+import { DeleteThreadDialog } from "./DeleteThreadDialog";
 
 export function ThreadRow({
 	thread,
@@ -18,7 +19,6 @@ export function ThreadRow({
 	const live = useA2AStore((state) => state.threadId === thread.id && state.live.length > 0);
 	const rename = useThreadStore((state) => state.rename);
 	const updateSettings = useThreadStore((state) => state.updateSettings);
-	const deleteThread = useThreadStore((state) => state.deleteThread);
 	const labels = useThreadStore((state) => state.labels);
 	const location = useLocation();
 	const title = thread.title ?? "未命名对话";
@@ -29,7 +29,7 @@ export function ThreadRow({
 	const [draft, setDraft] = useState(title);
 	const [saving, setSaving] = useState(false);
 	const [renameError, setRenameError] = useState<string | undefined>();
-	const [confirmingDelete, setConfirmingDelete] = useState(false);
+	const [deleteOpen, setDeleteOpen] = useState(false);
 	const actionsRef = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const pinned = (thread.pinnedAt ?? null) !== null;
@@ -250,41 +250,27 @@ export function ThreadRow({
 								<Icon name="edit" size={13} />
 								<span>重命名对话</span>
 							</button>
-							{confirmingDelete ? (
-								<div className="st-thread-menu-confirm">
-									<span>删除后可在回收站恢复</span>
-									<div>
-										<button
-											type="button"
-											className="st-thread-menu-danger"
-											onClick={() => {
-												setConfirmingDelete(false);
-												setMenuOpen(false);
-												void deleteThread(thread.id);
-											}}
-										>
-											确认删除
-										</button>
-										<button type="button" onClick={() => setConfirmingDelete(false)}>
-											取消
-										</button>
-									</div>
-								</div>
-							) : (
-								<button
-									type="button"
-									role="menuitem"
-									className="st-thread-menu-item is-danger"
-									onClick={() => setConfirmingDelete(true)}
-								>
-									<Icon name="trash" size={13} />
-									<span>删除对话</span>
-								</button>
-							)}
+							<button
+								type="button"
+								role="menuitem"
+								className="st-thread-menu-item is-danger"
+								onClick={() => {
+									setMenuOpen(false);
+									setDeleteOpen(true);
+								}}
+							>
+								<Icon name="trash" size={13} />
+								<span>删除对话</span>
+							</button>
 						</div>
 					) : null}
 				</div>
 			)}
+			<DeleteThreadDialog
+				target={deleteOpen ? { id: thread.id, title: thread.title } : null}
+				onCancel={() => setDeleteOpen(false)}
+				onDeleted={() => setDeleteOpen(false)}
+			/>
 		</div>
 	);
 }

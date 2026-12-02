@@ -38,7 +38,15 @@ test("F072 manages thread settings, labels, pin and trash restore", async ({ pag
 	await row.getByRole("button", { name: "更多操作" }).click();
 	await page.getByRole("menuitem", { name: "对话设置" }).click();
 	await drawer.getByRole("button", { name: "删除对话" }).click();
-	await drawer.getByRole("button", { name: "确认删除" }).click();
+	const confirmDelete = page.getByRole("dialog", { name: "确认删除对话" });
+	await expect(confirmDelete).toBeVisible();
+	await expect(confirmDelete.getByText("F057 Workspace E2E")).toBeVisible();
+	await expect(confirmDelete.getByText("对话将移入回收站，之后可以从回收站恢复。")).toBeVisible();
+	await confirmDelete.getByRole("button", { name: "取消" }).click();
+	await expect(confirmDelete).toHaveCount(0);
+	await expect(page.getByRole("link", { name: /F057 Workspace E2E/ })).toBeVisible();
+	await drawer.getByRole("button", { name: "删除对话" }).click();
+	await page.getByRole("dialog", { name: "确认删除对话" }).getByRole("button", { name: "移入回收站" }).click();
 	await expect(page.getByRole("dialog", { name: "对话设置" })).toHaveCount(0);
 	await expect(page.getByRole("link", { name: /F057 Workspace E2E/ })).toHaveCount(0);
 

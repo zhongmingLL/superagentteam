@@ -1,7 +1,7 @@
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from "node:fs";
 import { dirname } from "node:path";
 
-import type { AccountConfig } from "@superagentteam/shared/types";
+import type { AccountConfig, AccountProtocol } from "@superagentteam/shared/types";
 
 import { findAccountProvider } from "./providers.ts";
 
@@ -11,6 +11,7 @@ export type AccountErrorCode =
 	| "credential_required"
 	| "invalid_ref"
 	| "invalid_provider"
+	| "invalid_protocol"
 	| "unsupported_provider_auth"
 	| "invalid_models"
 	| "invalid_api_url"
@@ -39,6 +40,7 @@ export interface AccountView {
 	displayName?: string;
 	provider: string;
 	providerLabel: string;
+	protocol?: AccountProtocol;
 	apiUrl?: string;
 	models: string[];
 	credential: AccountCredentialView;
@@ -49,6 +51,7 @@ export interface AccountCreateInput {
 	ref: string;
 	displayName?: string;
 	provider: string;
+	protocol?: AccountProtocol;
 	apiUrl?: string;
 	models: string[];
 	apiKey?: string;
@@ -58,6 +61,7 @@ export interface AccountCreateInput {
 export interface AccountUpdateInput {
 	displayName?: string | null;
 	provider?: string;
+	protocol?: AccountProtocol | null;
 	apiUrl?: string | null;
 	models?: string[];
 	apiKey?: string;
@@ -72,6 +76,12 @@ type CredentialFile = Record<string, StoredCredential>;
 
 const REF_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const ENV_PATTERN = /^[A-Z_][A-Za-z0-9_]*$/;
+const ACCOUNT_PROTOCOLS: readonly AccountProtocol[] = [
+	"openai-completions",
+	"openai-responses",
+	"anthropic-messages",
+	"google-generative-ai",
+];
 
 export interface AccountStoreOptions {
 	accountsPath: string;
@@ -127,7 +137,46 @@ function normalizeApiUrl(value: unknown): string | undefined {
 	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
 		throw new AccountError("invalid_api_url", "apiUrl must use http or https");
 	}
+	const pathname = parsed.pathname.toLowerCase();
+	if (
+		pathname.endsWith("/chat/completions") ||
+		pathname.endsWith("/responses") ||
+		pathname.endsWith("/v1/messages") ||
+		pathname.endsWith("/messages")
+	) {
+		throw new AccountError(
+			"invalid_api_url",
+			"apiUrl must stop at the API root; remove /chat/completions, /responses, or /v1/messages",
+		);
+	}
 	return trimmed;
+}
+
+function normalizeProtocol(value: unknown): AccountProtocol | undefined {
+	if (value === undefined || value === null || value === "") return undefined;
+	if (typeof value !== "string" || !ACCOUNT_PROTOCOLS.includes(value as AccountProtocol)) {
+		throw new AccountError("invalid_protocol", `protocol must be one of: ${ACCOUNT_PROTOCOLS.join(", ")}`);
+	}
+	return value as AccountProtocol;
+}
+
+function validateProtocol(
+	providerId: string,
+	providerApi: string | undefined,
+	protocol: AccountProtocol | undefined,
+	apiUrl: string | undefined,
+): void {
+	if (!protocol) return;
+	if (!providerApi) {
+		if (!apiUrl) throw new AccountError("invalid_protocol", `protocol "${protocol}" requires apiUrl`);
+		return;
+	}
+	if (protocol !== providerApi && !apiUrl) {
+		throw new AccountError(
+			"invalid_protocol",
+			`protocol "${protocol}" requires apiUrl; provider "${providerId}" defaults to "${providerApi}"`,
+		);
+	}
 }
 
 function normalizeRef(value: unknown): string {
@@ -243,6 +292,8 @@ export class AccountStore {
 		const provider = normalizeProvider(input.provider);
 		const models = normalizeModels(input.models);
 		const apiUrl = normalizeApiUrl(input.apiUrl);
+		const protocol = normalizeProtocol(input.protocol);
+		validateProtocol(provider, findAccountProvider(provider)?.api, protocol, apiUrl);
 		const displayName = normalizeDisplayName(input.displayName);
 		let apiKeyRef: string;
 		if (input.apiKey !== undefined) {
@@ -259,6 +310,7 @@ export class AccountStore {
 		const account: AccountConfig = {
 			ref,
 			provider,
+			...(protocol ? { protocol } : {}),
 			apiKeyRef,
 			models,
 			...(displayName ? { displayName } : {}),
@@ -277,6 +329,8 @@ export class AccountStore {
 		const provider = input.provider === undefined ? current.provider : normalizeProvider(input.provider);
 		const models = input.models === undefined ? [...current.models] : normalizeModels(input.models);
 		const apiUrl = input.apiUrl === undefined ? current.apiUrl : (normalizeApiUrl(input.apiUrl) ?? undefined);
+		const protocol = input.protocol === undefined ? current.protocol : normalizeProtocol(input.protocol);
+		validateProtocol(provider, findAccountProvider(provider)?.api, protocol, apiUrl);
 		const displayName =
 			input.displayName === undefined
 				? current.displayName
@@ -301,6 +355,7 @@ export class AccountStore {
 		const next: AccountConfig = {
 			ref: normalizedRef,
 			provider,
+			...(protocol ? { protocol } : {}),
 			apiKeyRef,
 			models,
 			...(displayName ? { displayName } : {}),

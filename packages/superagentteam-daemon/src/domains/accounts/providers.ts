@@ -3,7 +3,7 @@
 import { GENERATED_ACCOUNT_PROVIDERS } from "./provider-catalog.generated.ts";
 import type { AccountProvider } from "./provider-types.ts";
 
-export type { AccountProvider } from "./provider-types.ts";
+export type { AccountModelDetail, AccountProvider } from "./provider-types.ts";
 
 export const ACCOUNT_PROVIDERS = GENERATED_ACCOUNT_PROVIDERS;
 

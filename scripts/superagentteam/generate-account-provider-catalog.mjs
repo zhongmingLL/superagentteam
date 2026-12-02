@@ -76,8 +76,22 @@ for (const provider of builtinProviders()) {
 			? "composite"
 			: "simple-env";
 	const envNames = envMap[provider.id] !== undefined ? [envMap[provider.id]] : (SPECIAL_ENV_NAMES[provider.id] ?? []);
-	const builtinModels = getBuiltinModels(provider.id).map((model) => model.id);
-	const models = builtinModels.length > 0 ? builtinModels : provider.getModels().map((model) => model.id);
+	const builtinModelObjects = getBuiltinModels(provider.id);
+	const modelObjects = builtinModelObjects.length > 0 ? builtinModelObjects : provider.getModels();
+	const models = modelObjects.map((model) => model.id);
+	const modelDetails = modelObjects.slice(0, 5).map((model) => ({
+		id: model.id,
+		...(model.name ? { name: model.name } : {}),
+		api: model.api,
+		...(model.reasoning !== undefined ? { reasoning: model.reasoning } : {}),
+		...(model.thinkingLevelMap ? { thinkingLevelMap: model.thinkingLevelMap } : {}),
+		...(model.input ? { input: model.input } : {}),
+		...(model.inputLimits ? { inputLimits: model.inputLimits } : {}),
+		...(model.cost ? { cost: model.cost } : {}),
+		...(model.contextWindow !== undefined ? { contextWindow: model.contextWindow } : {}),
+		...(model.maxTokens !== undefined ? { maxTokens: model.maxTokens } : {}),
+		...(model.compat ? { compat: model.compat } : {}),
+	}));
 	providers.push({
 		id: provider.id,
 		label: LABEL_OVERRIDES[provider.id] ?? provider.name,
@@ -85,9 +99,10 @@ for (const provider of builtinProviders()) {
 		envNames,
 		supportsBaseUrl: authKind === "simple-env",
 		suggestedModels: models.slice(0, 5),
+		modelDetails,
 		authKind,
 		selectable: authKind === "simple-env",
-		...(provider.getModels()[0]?.api !== undefined ? { api: provider.getModels()[0].api } : {}),
+		...(modelObjects[0]?.api !== undefined ? { api: modelObjects[0].api } : {}),
 	});
 }
 

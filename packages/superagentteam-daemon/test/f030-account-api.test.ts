@@ -171,6 +171,37 @@ describe("F030 account API", () => {
 		expect(accounts.map((account) => account.ref)).toContain(body.account.ref);
 	});
 
+	it("persists and clears an explicit account protocol", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const created = await send(base, auth, "POST", "/api/accounts", {
+			ref: "glm-responses",
+			provider: "zai",
+			protocol: "openai-responses",
+			apiUrl: "https://api.z.ai/api/v1",
+			models: ["glm-5.2"],
+			apiKey: "sk-glm",
+		});
+		expect(created.status).toBe(201);
+		expect((await created.json()) as { account: { protocol?: string } }).toMatchObject({
+			account: { protocol: "openai-responses" },
+		});
+
+		const cleared = await send(base, auth, "PATCH", "/api/accounts/glm-responses", { protocol: null });
+		expect(cleared.status).toBe(200);
+		const clearedBody = (await cleared.json()) as { account: { protocol?: string } };
+		expect(clearedBody.account.protocol).toBeUndefined();
+
+		const invalid = await send(base, auth, "POST", "/api/accounts", {
+			ref: "bad-protocol",
+			provider: "zai",
+			protocol: "bogus",
+			models: ["glm-5.2"],
+			apiKey: "sk-glm",
+		});
+		expect(invalid.status).toBe(422);
+	});
+
 	it("requires CSRF and validates provider/model input", async () => {
 		const base = await start();
 		const auth = await login(base);

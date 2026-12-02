@@ -162,6 +162,7 @@ describe("settings page", () => {
 					envName: "ZAI_API_KEY",
 					supportsBaseUrl: true,
 					suggestedModels: ["glm-5.2", "glm-4.7"],
+					api: "openai-completions",
 				},
 			],
 		});
@@ -176,6 +177,49 @@ describe("settings page", () => {
 		const suggestion = await screen.findByRole("button", { name: "+ glm-5.2" });
 		fireEvent.click(suggestion);
 		expect(screen.getByText("glm-5.2")).toBeInTheDocument();
+	});
+
+	it("creates an account with an explicit protocol and base URL", async () => {
+		const create = vi.mocked(accountApi.create);
+		create.mockClear();
+		vi.mocked(accountApi.providers).mockResolvedValueOnce({
+			providers: [
+				{
+					id: "zai",
+					label: "Z.AI / 智谱 GLM",
+					envName: "ZAI_API_KEY",
+					supportsBaseUrl: true,
+					suggestedModels: ["glm-5.2"],
+					api: "openai-completions",
+				},
+			],
+		});
+		render(
+			<MemoryRouter>
+				<SettingsPage initialTab="accounts" />
+			</MemoryRouter>,
+		);
+		const start = await screen.findByRole("button", { name: "新建账号" });
+		await waitFor(() => expect(start).toBeEnabled());
+		fireEvent.click(start);
+
+		fireEvent.change(screen.getByRole("combobox", { name: /协议/ }), { target: { value: "openai-responses" } });
+		fireEvent.change(screen.getByLabelText(/Base URL/), {
+			target: { value: "https://api.z.ai/api/v1" },
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "+ glm-5.2" }));
+		fireEvent.change(screen.getByPlaceholderText("sk-…"), { target: { value: "sk-glm" } });
+		fireEvent.click(screen.getByRole("button", { name: "创建账号" }));
+
+		await waitFor(() =>
+			expect(create).toHaveBeenCalledWith(
+				expect.objectContaining({
+					provider: "zai",
+					protocol: "openai-responses",
+					apiUrl: "https://api.z.ai/api/v1",
+				}),
+			),
+		);
 	});
 
 	it("groups special-auth providers after the selectable ones", async () => {
@@ -207,7 +251,7 @@ describe("settings page", () => {
 		const create = await screen.findByRole("button", { name: "新建账号" });
 		await waitFor(() => expect(create).toBeEnabled());
 		fireEvent.click(create);
-		const select = (await screen.findByRole("combobox")) as HTMLSelectElement;
+		const select = (await screen.findByRole("combobox", { name: /Provider/ })) as HTMLSelectElement;
 		const values = Array.from(select.options).map((option) => option.value);
 		expect(values.indexOf("zai")).toBeLessThan(values.indexOf("amazon-bedrock"));
 		const bedrock = Array.from(select.options).find((option) => option.value === "amazon-bedrock");

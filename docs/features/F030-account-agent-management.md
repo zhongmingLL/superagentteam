@@ -148,7 +148,8 @@ F025 的真实 provider E2E 通过 `/home/ming/.env` 提供 key，是临时方�
   - `/api/anthropic` → `anthropic-messages`
 - 验证：daemon 104 files / 649 passed / 5 skipped；web 44 files / 236 passed；
   `npm run check` 绿；新增 `f030.5-account-protocol.test.ts` 覆盖协议持久化、
-  `models.json` api/元数据、baseUrl 后缀拒绝。
+  `models.json` api/元数据、baseUrl 后缀拒绝。PR [#352](https://github.com/zhongmingLL/superagentteam/pull/352)
+  （review/CI 进行中）。
 - 边界：未用真实 GLM key 跑 door 2/3；`openai-responses` 的 z.ai compat 仍需真实 turn
   验证。`modelAliases` / `envVars` / per-model 手填元数据未在本轮实现。
 

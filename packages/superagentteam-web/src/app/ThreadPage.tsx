@@ -4,8 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Composer } from "@/components/chat/Composer";
 import { MessageList } from "@/components/chat/MessageList";
 import type { RichBlockResponseInput } from "@/components/chat/RichBlocks";
-import { LivePill } from "@/components/a2a/LivePill";
-import { QueueStrip } from "@/components/a2a/QueueStrip";
+import { ExecutionRow } from "@/components/a2a/ExecutionRow";
 import { RightRail } from "@/components/layout/RightRail";
 import { useA2AStore } from "@/domains/a2a/store";
 import { useAgentStore } from "@/domains/agent/store";
@@ -59,6 +58,8 @@ export function ThreadPage() {
 	const retryInvocation = useA2AStore((state) => state.retryInvocation);
 	const cancelAgent = useA2AStore((state) => state.cancelAgent);
 	const steerQueue = useA2AStore((state) => state.steerQueue);
+	const removeQueueEntry = useA2AStore((state) => state.removeQueueEntry);
+	const clearQueue = useA2AStore((state) => state.clearQueue);
 	const resetA2A = useA2AStore((state) => state.reset);
 	const agents = useAgentStore((state) => state.agents);
 	const liveExecutions = useExecutionStore((state) => state.turns);
@@ -74,7 +75,6 @@ export function ThreadPage() {
 	);
 	const openedThreadRef = useRef<string | null>(null);
 	const lastMarkedRef = useRef<{ threadId: string; messageId: string } | null>(null);
-	const [stopError, setStopError] = useState<string | undefined>();
 	const workspaceOpen = useWorkspaceStore((state) => state.threadId === threadId && state.open);
 	const closeWorkspace = useWorkspaceStore((state) => state.close);
 
@@ -313,37 +313,33 @@ export function ThreadPage() {
 					</button>
 				</p>
 			) : null}
-			<QueueStrip
+			<ExecutionRow
+				live={a2aMatches ? a2aLive : []}
 				queue={a2aMatches ? a2aQueue : []}
 				agents={agents}
-				live={a2aMatches ? a2aLive : []}
-				onSteer={a2aMatches ? steerQueue : undefined}
+				onStopAgent={a2aMatches && !deleted ? cancelAgent : undefined}
+				onSteer={a2aMatches && !deleted ? steerQueue : undefined}
+				onRemoveEntry={a2aMatches && !deleted ? removeQueueEntry : undefined}
+				onClearQueue={a2aMatches && !deleted ? clearQueue : undefined}
 				cap={a2aCap}
 			/>
-			{a2aMatches && a2aLive.length > 0 ? (
-				<div className="st-thread-status-row">
-					<LivePill
-						live={a2aLive}
-						agents={agents}
-						onStop={(agentId) => {
-							setStopError(undefined);
-							void cancelAgent(agentId).catch((error: unknown) => {
-								setStopError(error instanceof Error ? error.message : "停止失败");
-							});
-						}}
-					/>
-				</div>
-			) : null}
-			{stopError ? (
-				<p className="st-a2a-degraded" role="alert">
-					{stopError}
-				</p>
-			) : null}
 			<div className="st-composer-wrap">
 				<Composer
 					key={threadId}
 					threadId={threadId}
 					agents={agents}
+					liveAgentIds={a2aMatches && !deleted ? [...new Set(a2aLive.map((item) => item.agentId))] : []}
+					onStopAll={async () => {
+						const errors: string[] = [];
+						for (const agentId of new Set(a2aLive.map((item) => item.agentId))) {
+							try {
+								await cancelAgent(agentId);
+							} catch (error) {
+								errors.push(error instanceof Error ? error.message : "停止失败");
+							}
+						}
+						if (errors.length > 0) throw new Error(errors[0]);
+					}}
 					onSend={async (content, idempotencyKey, targetAgentIds) => {
 						if (targetAgentIds) await send(content, idempotencyKey, targetAgentIds);
 						else await send(content, idempotencyKey);

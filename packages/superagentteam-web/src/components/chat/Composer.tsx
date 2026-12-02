@@ -8,6 +8,8 @@ export interface ComposerProps {
 	threadId: string;
 	onSend: (content: string, idempotencyKey: string, targetAgentIds?: string[]) => Promise<void>;
 	agents?: AgentView[];
+	liveAgentIds?: string[];
+	onStopAll?: () => Promise<void>;
 	disabled?: boolean;
 	disabledReason?: string;
 }
@@ -33,9 +35,18 @@ function writeDraft(threadId: string, content: string): void {
 	}
 }
 
-export function Composer({ threadId, onSend, agents = [], disabled = false, disabledReason }: ComposerProps) {
+export function Composer({
+	threadId,
+	onSend,
+	agents = [],
+	liveAgentIds = [],
+	onStopAll,
+	disabled = false,
+	disabledReason,
+}: ComposerProps) {
 	const [content, setContent] = useState(() => readDraft(threadId));
 	const [sending, setSending] = useState(false);
+	const [stopping, setStopping] = useState(false);
 	const [error, setError] = useState<string | undefined>();
 	const [targetAgentId, setTargetAgentId] = useState("");
 	const idempotencyKey = useRef<string | null>(null);
@@ -43,6 +54,7 @@ export function Composer({ threadId, onSend, agents = [], disabled = false, disa
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
 	const enabledAgents = agents.filter((agent) => agent.enabled);
 	const selectedTarget = enabledAgents.some((agent) => agent.id === targetAgentId) ? targetAgentId : "";
+	const hasLive = liveAgentIds.length > 0 && onStopAll !== undefined;
 
 	useEffect(() => {
 		writeDraft(threadId, content);
@@ -87,6 +99,19 @@ export function Composer({ threadId, onSend, agents = [], disabled = false, disa
 			setError(caught instanceof Error ? `发送失败：${caught.message}。草稿已保留，可重试。` : "发送失败，草稿已保留。");
 		} finally {
 			setSending(false);
+		}
+	};
+
+	const stopAll = async (): Promise<void> => {
+		if (!onStopAll || stopping) return;
+		setStopping(true);
+		setError(undefined);
+		try {
+			await onStopAll();
+		} catch (caught) {
+			setError(caught instanceof Error ? `停止失败：${caught.message}` : "停止失败，请重试。");
+		} finally {
+			setStopping(false);
 		}
 	};
 	const insertMention = (): void => {
@@ -167,6 +192,20 @@ export function Composer({ threadId, onSend, agents = [], disabled = false, disa
 					</div>
 					<div className="st-composer-actions">
 						<span className="st-composer-hint">Enter 发送 · Shift+Enter 换行</span>
+						{hasLive ? (
+							<button
+								type="button"
+								className="st-stop-button"
+								onClick={() => void stopAll()}
+								disabled={stopping}
+								title={stopping ? "正在停止" : "停止当前对话全部回复"}
+								aria-label="停止生成"
+							>
+								<svg viewBox="0 0 20 20" aria-hidden="true">
+									<rect x="5" y="5" width="10" height="10" rx="1.5" fill="currentColor" />
+								</svg>
+							</button>
+						) : null}
 						<button
 							type="button"
 							className="st-send-button"

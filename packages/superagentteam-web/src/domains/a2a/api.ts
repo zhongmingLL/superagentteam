@@ -1,4 +1,4 @@
-import type { StoredToolEvent } from "@superagentteam/shared/types";
+import type { MessageSender, StoredToolEvent } from "@superagentteam/shared/types";
 import { api } from "@/lib/api";
 import type { ApiClient } from "@/lib/api/client.ts";
 
@@ -12,6 +12,8 @@ export interface QueueEntryView {
 	claimedBy: string | null;
 	enqueuedAt: number;
 	updatedAt: number;
+	contentPreview: string;
+	from: MessageSender;
 }
 
 export type LiveChildStatus = "running" | "completed" | "failed" | "interrupted" | "canceled";
@@ -73,6 +75,12 @@ export interface SteerQueueReceipt {
 	reason?: string;
 }
 
+export interface QueueMutationReceipt {
+	status: "deleted" | "cleared";
+	queueEntryId?: string;
+	cleared?: number;
+}
+
 export interface A2AApi {
 	queue(threadId: string): Promise<QueueSnapshot>;
 	live(threadId: string): Promise<LiveSnapshot>;
@@ -84,9 +92,11 @@ export interface A2AApi {
 		targetAgentId: string,
 		mode: SteerMode,
 	): Promise<SteerQueueReceipt>;
+	removeQueueEntry(threadId: string, queueEntryId: string): Promise<QueueMutationReceipt>;
+	clearQueue(threadId: string): Promise<QueueMutationReceipt>;
 }
 
-export function createA2AApi(client: Pick<ApiClient, "get" | "post">): A2AApi {
+export function createA2AApi(client: Pick<ApiClient, "get" | "post" | "delete">): A2AApi {
 	return {
 		queue: (threadId) => client.get<QueueSnapshot>(`/api/threads/${encodeURIComponent(threadId)}/queue`),
 		live: (threadId) => client.get<LiveSnapshot>(`/api/threads/${encodeURIComponent(threadId)}/live`),
@@ -105,6 +115,12 @@ export function createA2AApi(client: Pick<ApiClient, "get" | "post">): A2AApi {
 				`/api/threads/${encodeURIComponent(threadId)}/queue/${encodeURIComponent(queueEntryId)}/steer`,
 				{ targetAgentId, mode },
 			),
+		removeQueueEntry: (threadId, queueEntryId) =>
+			client.delete<QueueMutationReceipt>(
+				`/api/threads/${encodeURIComponent(threadId)}/queue/${encodeURIComponent(queueEntryId)}`,
+			),
+		clearQueue: (threadId) =>
+			client.delete<QueueMutationReceipt>(`/api/threads/${encodeURIComponent(threadId)}/queue`),
 	};
 }
 

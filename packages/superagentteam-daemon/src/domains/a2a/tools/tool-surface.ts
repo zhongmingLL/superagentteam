@@ -12,6 +12,13 @@ export const A2A_V1_TOOL_NAMES = [
 
 export type A2A_V1ToolName = (typeof A2A_V1_TOOL_NAMES)[number];
 
+/** Shared model guidance for the A2A tool surface. */
+export const A2A_PROMPT_GUIDELINES = [
+	"A2A targets are typed {kind:'agent', id}; text @ does not route.",
+	"Your ordinary final answer is committed to this thread automatically. Do NOT call superagentteam_post_message just to publish your final answer; use it only for a separate mid-turn update or to wake another agent.",
+	"Use superagentteam_thread_context to read a bounded window before replying.",
+] as const;
+
 export interface A2A_V1ToolSpec {
 	readonly name: A2A_V1ToolName;
 	readonly description: string;
@@ -32,7 +39,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_post_message",
 		description:
-			"Write a message to the current thread. Optional targets wake one agent; empty targets are message-only. Text @ does not route.",
+			"Write a separate durable message to the current thread or wake one agent. Your ordinary final response is already committed as the thread reply — do NOT call this just to publish your final answer. Use for a proactive mid-turn update or to wake one agent; empty targets are message-only. Text @ does not route.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -46,7 +53,8 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	},
 	{
 		name: "superagentteam_cross_post_message",
-		description: "Write a message to another thread and optionally wake one agent there. Text @ does not route.",
+		description:
+			"Write a separate durable message to another thread and optionally wake one agent there. Use for cross-thread notifications, not to publish your final reply in the current thread. Text @ does not route.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,

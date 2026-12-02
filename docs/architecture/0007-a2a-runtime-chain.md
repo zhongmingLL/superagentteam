@@ -61,7 +61,7 @@ related_features: [codeteam/F018, codeteam/F017]
 > **As-built note（2026-11-27，F044a/F044b）**：route 层与 Phase B/T2 ownership
 > 已按本文恢复。Phase B 在 `invoke-single-agent`（`RunAgentTurn` 调用），T1 在
 > `RunAgentTurn`/`TurnExecutionLifecycle`，T2 在 route，T3 在 `QueueProcessor`。
-> F046b（successor admission）、F047（API/DDL/命名）、F048（并发/recovery）已收口；
+> F046b（successor admission；F075 已恢复 tool-time admission）、F047（API/DDL/命名）、F048（并发/recovery）已收口；
 > F051 已完成目录迁移。§0.1 是当前 as-built 快照；0019 是详细 as-built。
 >
 > **Alignment plan（2026-11-27 operator direction）**：
@@ -117,8 +117,9 @@ OperatorMessageIngress（domains/a2a/ingress/router.ts）
 - `RouteResponseCommitter.commit` 的输入是
   `{ turnExecutionId, responseText?, thinking? }`，不是整个 `AgentTurnResult`；
   route 在 T2 失败时写 `route_t2_commit_failed` 日志并留给 T4。
-- A2A successor admission 已由 F046b 统一：post/cross_post tool-time 只写 message +
-  caller credential `pendingSuccessor`；queue entry 在 caller T2/T4 flush。
+- A2A successor admission（F075，2026-12-02）：post/cross_post 在 tool-time 同一事务写
+  message + queue entry，tool result 立即返回 `queueEntryId`；queue drain 不等待 caller
+  turn。T2/T4 只 flush 升级前遗留的 `pendingSuccessor` claim（F046b 兼容路径）。
 - 多 target operator message 恒走 `routeParallel`；`routeSerial` 用于单 target
   operator/A2A hop 与显式 serial 测试路径。
 - `turn_executions`/`invocation_attempts` 等 schema 命名仍按 0019/0013；F047 处理
@@ -865,7 +866,7 @@ conflict 才 reject；E11 走 `a2a_depth_exceeded` / `loop_guard`。
 | Phase A dispatch（全部 claimed targets） | parent + `markRunning` + 每个 target attempt `queued→starting(agentSessionId)` |
 | Phase B dispatch（每 target） | `advanceLifecycleInputDispatch(dispatched)` + processing R + TurnExecution + credential + draft + `retireTargets` |
 | T1 child terminal | TurnExecution `transitionTerminal` + `projectChildTerminal` + attempt `settlement='response_pending'` + credential terminalize + `recordTurnTerminal`/ack |
-| T2 response commit | `commitLifecycleResponseTerminal` + `advanceLifecycleInputDispatch(settled)` + attempt `settled` + `clearResponsePending` + delete draft + A2A successor |
+| T2 response commit | `commitLifecycleResponseTerminal` + `advanceLifecycleInputDispatch(settled)` + attempt `settled` + `clearResponsePending` + delete draft + legacy A2A pending-successor flush |
 | T3 parent aggregate | collector + `applyTerminalAggregate` + queue/retry + tracker slot release |
 | delivery failure | `commitLifecyclePreAdmissionFailure` + source dispatchRefs settle |
 | soft delete | `softDelete`（可选 thread event） |
@@ -2387,18 +2388,18 @@ interface InvocationCredential {
 
 | 工具 | model-facing input | result | queue |
 |---|---|---|---|
-| `post_message` | `targets`（0 或 1 agent）, `bodyMd`, `replyTo?` | `{ message, queueEntryId: string | null, replayed }` | targets=1：tool 时只写 message + pending successor；T2 提交后 admission 1 queue（tool result 在 T2 前 `queueEntryId=null`）；targets=0：仅 message，无 queue |
-| `cross_post_message` | `threadId`, `targets`（0 或 1 agent）, `bodyMd`, `replyTo?` | `{ message, queueEntryId: string | null, sourceThreadId, targetThreadId, replayed }` | tool 时只写 target thread message + pending successor；T2 后 admission 1 queue（targets=1）；targets=0 仅 message |
+| `post_message` | `targets`（0 或 1 agent）, `bodyMd`, `replyTo?` | `{ message, queueEntryId: string, replayed }` | targets=1：tool-time 同一事务写 message + 1 queue，立即返回 `queueEntryId`；targets=0：仅 message，无 queue |
+| `cross_post_message` | `threadId`, `targets`（0 或 1 agent）, `bodyMd`, `replyTo?` | `{ message, queueEntryId: string, sourceThreadId, targetThreadId, replayed }` | tool-time 同一事务写 target thread message + 1 queue（targets=1）；targets=0 仅 message |
 | `multi_mention` | `targets`（2-3 agents）, `question`, `context?`, `callbackTo`, `timeoutMinutes?` | `{ requestId, status, message, queueEntryId, targetAgentIds, callbackTo, replayed }` | 1 source message + 1 queue + 1 parent + N children；terminal 后 1 aggregate system message + 1 callback queue/parent/child |
 | `thread_context` | `threadId?`, `anchor?`, `before?`, `after?`, `limit?`, `cursor?` | `{ threadId, messages, hasMore, nextCursor? }` | 不入队 |
 
 - `piExtToolCallId` **不在 model-facing input**；pi extension 从 `toolCallId + toolName`
   派生后注入 control envelope。handler 收不到它 → `invalid_input`（transport 错误）。
-- **successor admission（F046b）**：`post_message`/`cross_post_message` 的 targets 非空时，
-  tool handler 在 caller credential 的 `toolCallClaims` 里写 `pendingSuccessor`；
-  不创建 queue/parent。`RouteResponseCommitter` 在 T2 事务内（R terminal 后）读取
-  pending claims，enqueue queue entry 并回写 `queueEntryId`；T4 对已 terminal R 的
-  settling tail 也执行同一 flush。T2 失败时 R 保持 processing，由 T4 重试。
+- **successor admission（F075）**：`post_message`/`cross_post_message` 的 targets 非空时，
+  tool handler 在同一事务内创建 message + queue entry，并把 `queueEntryId` 写入 caller
+  credential 的 `toolCallClaims`；tool result 立即返回该 id。QueueProcessor 的 drain
+  不等待 caller turn，target 可以与 caller 并发执行。F046b 的 `pendingSuccessor` 只在
+  升级前遗留 claim 上存在，T2/T4 仍执行兼容 flush。
 - handler 接口：`handle(toolName, input, { piExtToolCallId, credentialId, turnExecutionId })`；
   后三者来自 control envelope/credential，不来自 model input。
 - `bodyMd` 非空、上限 32 KiB；`question` / `context` 各上限 5 KiB。
@@ -2857,7 +2858,7 @@ credential claim 必须在同一 `ControlTransaction` 提交。`queue_admissions
 | 阶段 | owner | 唯一职责 | 不做什么 |
 |---|---|---|---|
 | T1 child terminal | `invoke-single-agent` + `TurnExecutionLifecycle` | `TurnExecution.transitionTerminal`；credential terminalize；`projectChildTerminal`；`settlement='response_pending'`；`recordTurnTerminal`/ack | 不提交 R、不删 draft、不写 parent aggregate |
-| T2 response commit | `routeSerial/Parallel` + `RouteResponseCommitter` | R terminal；settle inputs；delete draft；attempt `settled`；clear pending；A2A successor | 不写 child terminal、不写 credential、不写 parent aggregate |
+| T2 response commit | `routeSerial/Parallel` + `RouteResponseCommitter` | R terminal；settle inputs；delete draft；attempt `settled`；clear pending；legacy A2A pending-successor flush | 不写 child terminal、不写 credential、不写 parent aggregate |
 | T3 parent aggregate | `QueueProcessor` + `PerAgentTerminalDispositionCollector` | parent status/successfulAgentIds/terminalReason；queue entry terminal/retry；tracker slot release | 不写 child、不写 credential、不提交正常 R |
 | T4 recovery | `ResponseRecoveryService` | `response_pending` / abandoned / `response_missing` 的 R 重放；draft settlement | 不改写已完成 child/credential；不重新聚合 parent |
 
@@ -4097,14 +4098,13 @@ parent partial_failed: successful=[A], failed=[B]
 - `response_missing` 是独立 recovery reason：typed system message +
   `terminalReason='response_missing'`；不改写 child/attempt 的 delivery_state，不写
   prestart `delivery_failure`，也不依赖 legacy audit。
-- `post_message` 在 targets 非空时 tool-time 创建新 message + caller credential
-  `pendingSuccessor`；queue entry + parent 在 caller T2/T4 admission。targets 为空
-  时只创建 message（message-only write），无论是否设置 `mentionsUser`，都不创建
-  queue/parent。child
-  `a2aParentTurnExecutionId`/`a2aDepth` 正确。
-- `post_message`/`cross_post_message` 的 targets 非空时，queue entry 只在该 caller
-  child 的 response durable commit（T2）后 admission；tool 返回的 `queueEntryId` 在
-  T2 前为 null。caller 在 T2 前失败/取消时 pending successor 不投递。
+- `post_message` 在 targets 非空时 tool-time 创建新 message + queue entry（同一事务），
+  立即返回 `queueEntryId`；parent/child 在后续 drain 中创建。targets 为空时只创建
+  message（message-only write），无论是否设置 `mentionsUser`，都不创建 queue/parent。
+  child `a2aParentTurnExecutionId`/`a2aDepth` 正确。
+- `post_message`/`cross_post_message` 的 targets 非空时，successor 不等待 caller 的
+  T2；caller turn 失败/取消不会撤回已 admitted 的消息与 queue entry。F046b 的
+  `pendingSuccessor` 仅是升级兼容路径，由 T2/T4 flush。
 - `cross_post_message` 跨 thread 同 user；target thread 必须 active/not deleted；
   targets 非空时还必须有 projectPath；message 写 `extra.crossPost`；不同 user/deleted/
   缺 projectPath（仅 targets 非空）都 typed reject。

@@ -47,6 +47,8 @@ export interface A2ARuntimeDeps {
 	registry: AgentRegistry;
 	spawn: WorkerSpawnPort;
 	onStreamEvent?: (event: AgentStreamEvent, threadId: string) => void;
+	/** F075: immediate queue kick after a targeted A2A tool admission. */
+	onQueueAdmitted?: (threadId: string) => void;
 	changeBus?: ChangeBus;
 	/** Structured A2A lifecycle log; daemon wires this to the JSONL store. */
 	log?: A2ALog;
@@ -147,6 +149,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		credentials,
 		loopGuard,
 		changeBus: deps.changeBus,
+		onQueueAdmitted: deps.onQueueAdmitted,
 		clock,
 	});
 	const threadContext = new ThreadContextService({ threads, messages });

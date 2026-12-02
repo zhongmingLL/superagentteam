@@ -17,7 +17,7 @@ describe("F050 parity guard", () => {
 		const doc = read("docs/architecture/0007-a2a-runtime-chain.md");
 		for (const marker of [
 			"Trigger snapshot（F045）",
-			"successor admission（F046b）",
+			"successor admission（F075）",
 			"superagentteam_create_rich_block",
 			"multi_mention_auto_delivery",
 			"MessageDispatchSummary",
@@ -31,9 +31,9 @@ describe("F050 parity guard", () => {
 		expect(doc).toContain("UNIQUE (thread_id, source_record_id)");
 	});
 
-	it("0019 records the final as-built decisions and F046b flush", () => {
+	it("0019 records the final as-built decisions and F075 admission", () => {
 		const doc = read("docs/architecture/0019-a2a-runtime-chain-as-built.md");
-		for (const marker of ["intentional merge", "statusView", "pending successor", "F046"]) {
+		for (const marker of ["intentional merge", "statusView", "pendingSuccessor", "F075"]) {
 			expect(doc).toContain(marker);
 		}
 	});

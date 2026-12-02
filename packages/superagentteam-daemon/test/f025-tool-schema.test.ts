@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { A2A_V1_TOOL_SPECS } from "../src/domains/a2a/tools/tool-surface.ts";
+import { A2A_PROMPT_GUIDELINES, A2A_V1_TOOL_SPECS } from "../src/domains/a2a/tools/tool-surface.ts";
 
 type JSONSchemaNode = Record<string, unknown>;
 
@@ -34,5 +34,16 @@ describe("F025 A2A v1 tool schema provider compatibility", () => {
 		};
 		expect(schema.properties.triggerType.type).toBe("string");
 		expect(schema.properties.triggerType.enum).toContain("high-impact");
+	});
+
+	it("tells the model that its ordinary final response is already a thread message", () => {
+		const post = A2A_V1_TOOL_SPECS.find((spec) => spec.name === "superagentteam_post_message")!;
+		expect(post.description).toContain("ordinary final response is already committed");
+		expect(post.description).toContain("do NOT call this just to publish your final answer");
+		expect(
+			A2A_PROMPT_GUIDELINES.some(
+				(line) => line.includes("ordinary final answer") && line.includes("committed to this thread automatically"),
+			),
+		).toBe(true);
 	});
 });

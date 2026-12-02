@@ -130,6 +130,8 @@ export interface A2AToolServiceDeps {
 	credentials: InvocationCredentialStore;
 	loopGuard: LoopGuardService;
 	changeBus?: ChangeBus;
+	/** F075: kick the daemon drain immediately after a targeted tool admission. */
+	onQueueAdmitted?: (threadId: string) => void;
 	clock?: () => number;
 }
 
@@ -214,6 +216,7 @@ export class A2AToolService {
 	postMessage(ctx: A2AToolContext, input: PostMessageInput): PostMessageResult {
 		const admitted = this.admit(ctx, input, ctx.threadId, false);
 		this.deps.changeBus?.publish(admitted.targetThreadId, ["messages", "queue", "thread"]);
+		if (admitted.queueEntryId) this.deps.onQueueAdmitted?.(admitted.targetThreadId);
 		return {
 			message: admitted.message,
 			queueEntryId: admitted.queueEntryId,
@@ -225,6 +228,7 @@ export class A2AToolService {
 	crossPostMessage(ctx: A2AToolContext, input: CrossPostMessageInput): CrossPostMessageResult {
 		const admitted = this.admit(ctx, input, input.threadId, true);
 		this.deps.changeBus?.publish(admitted.targetThreadId, ["messages", "queue", "thread"]);
+		if (admitted.queueEntryId) this.deps.onQueueAdmitted?.(admitted.targetThreadId);
 		return {
 			message: admitted.message,
 			queueEntryId: admitted.queueEntryId,
@@ -357,7 +361,7 @@ export class A2AToolService {
 
 		const messageId = `msg:${targetThreadId}:${now}:${randomUUID().slice(0, 8)}`;
 		let message: StoredMessage | null = null;
-		const queueEntryId: string | null = null;
+		let queueEntryId: string | null = null;
 		try {
 			runInTransaction(this.deps.db, () => {
 				message = this.deps.messages.append({
@@ -380,17 +384,26 @@ export class A2AToolService {
 							: undefined,
 					now,
 				});
-				// F046b: a post/cross_post successor is NOT admitted at tool time.
-				// The claim carries the pending successor; T2 (or T4) flushes it
-				// after the caller's response is durable.
-				const pendingSuccessor =
-					targets.length > 0
-						? {
+				// F075: restore Clowder parity — the successor queue entry is
+				// admitted at tool time, not after the caller's T2. The target can
+				// start while the caller turn is still running. Legacy F046b
+				// `pendingSuccessor` claims (from pre-F075 credentials) are still
+				// flushed by T2/T4.
+				if (targets.length > 0) {
+					let enqueued: ReturnType<QueueLedgerStore["enqueue"]>;
+					try {
+						enqueued = this.deps.queue.enqueue(
+							{
 								threadId: targetThreadId,
-								targets,
-								owner: { kind: "system" as const, service: crossPost ? "cross_post" : "a2a" },
-								from: { kind: "agent" as const, agentId: ctx.callerAgentId },
+								sourceRecordId: messageId,
+								messageId,
+								attempt: 1,
+								owner: { kind: "system", service: crossPost ? "cross_post" : "a2a" },
+								kind: "message_wake",
+								from: { kind: "agent", agentId: ctx.callerAgentId },
 								content: input.bodyMd,
+								targets,
+								priority: "normal",
 								execution: {
 									a2aParentTurnExecutionId: ctx.callerTurnExecutionId,
 									a2aTriggerMessageId: messageId,
@@ -399,16 +412,23 @@ export class A2AToolService {
 									multiMentionCallbackDepth: ctx.multiMentionCallbackDepth ?? null,
 								},
 								piExtToolCallId: ctx.piExtToolCallId,
-							}
-						: undefined;
+							},
+							now,
+						);
+					} catch (error) {
+						if (error instanceof Error && error.message === "queue_full") fail("queue_full");
+						throw error;
+					}
+					if (enqueued.outcome !== "enqueued") fail("queue_admission_conflict");
+					queueEntryId = enqueued.entry!.queueEntryId;
+				}
 				const reserved = this.deps.credentials.reserveToolCallClaim(
 					ctx.callerTurnExecutionId,
 					{
 						piExtToolCallId: ctx.piExtToolCallId,
 						intentHash,
 						messageId,
-						queueEntryId: null,
-						...(pendingSuccessor ? { pendingSuccessor } : {}),
+						queueEntryId,
 					},
 					now,
 				);

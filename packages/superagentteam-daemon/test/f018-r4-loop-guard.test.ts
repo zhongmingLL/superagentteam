@@ -309,10 +309,10 @@ describe("F018 R4-b loop guard", () => {
 		);
 		expect(result.warnPingPong).toBe(true);
 		expect(w.messages.getByThread("t1", 50)).toHaveLength(messagesBefore + 1);
-		// F046b: the successor is pending until T2; the warn is a typed return
-		// value and must not become a durable queue note or system message.
-		expect(result.queueEntryId).toBeNull();
-		expect(w.queue.listQueued("t1")).toHaveLength(0);
+		// F075: the successor is admitted at tool time; the warn is a typed
+		// return value and must not become a durable queue note or system message.
+		expect(result.queueEntryId).toBeTruthy();
+		expect(w.queue.listQueued("t1")).toHaveLength(1);
 		expect(w.messages.getByThread("t1", 50).some((message) => message.content.includes("loop_guard"))).toBe(false);
 	});
 

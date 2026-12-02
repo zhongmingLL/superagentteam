@@ -2958,6 +2958,20 @@ svg {
 	box-shadow: 0 24px 64px -32px rgba(15, 23, 42, 0.5);
 }
 
+.st-delete-thread-backdrop {
+	z-index: 100;
+}
+
+.st-thread-delete-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.st-thread-delete-copy p {
+	margin: 0;
+}
+
 .st-dialog.is-wide {
 	width: min(680px, 100%);
 	max-height: min(760px, calc(100vh - 32px));

@@ -6,6 +6,7 @@ import { useAgentStore } from "@/domains/agent/store";
 import type { ThreadLabelView, ThreadView } from "@/domains/thread/api";
 import { useThreadStore } from "@/domains/thread/store";
 import { Icon } from "@/components/ui/Icon";
+import { DeleteThreadDialog } from "./DeleteThreadDialog";
 
 const GOAL_STATUS_LABELS: Record<ThreadGoalStatus, string> = {
 	active: "进行中",
@@ -22,7 +23,6 @@ export interface ThreadSettingsDrawerProps {
 
 export function ThreadSettingsDrawer({ thread, labels, onClose }: ThreadSettingsDrawerProps) {
 	const updateSettings = useThreadStore((state) => state.updateSettings);
-	const deleteThread = useThreadStore((state) => state.deleteThread);
 	const createLabel = useThreadStore((state) => state.createLabel);
 	const deleteLabel = useThreadStore((state) => state.deleteLabel);
 	const saveGoal = useThreadStore((state) => state.saveGoal);
@@ -36,7 +36,7 @@ export function ThreadSettingsDrawer({ thread, labels, onClose }: ThreadSettings
 	const [newLabelName, setNewLabelName] = useState("");
 	const [newLabelColor, setNewLabelColor] = useState("#2563eb");
 	const [labelError, setLabelError] = useState<string | undefined>();
-	const [confirmDelete, setConfirmDelete] = useState(false);
+	const [deleteOpen, setDeleteOpen] = useState(false);
 	const [goalObjective, setGoalObjective] = useState(thread.goal?.objective ?? "");
 	const [goalStatus, setGoalStatus] = useState<ThreadGoalStatus>(thread.goal?.status ?? "active");
 	const [goalBudget, setGoalBudget] = useState(
@@ -361,32 +361,10 @@ export function ThreadSettingsDrawer({ thread, labels, onClose }: ThreadSettings
 
 				<section className="st-thread-settings-section">
 					<h3>删除</h3>
-					{confirmDelete ? (
-						<div className="st-thread-settings-danger">
-							<span>删除后可在回收站恢复。</span>
-							<div className="st-thread-settings-inline">
-								<button
-									type="button"
-									className="st-button st-button-danger"
-									onClick={() => {
-										void deleteThread(thread.id).then((ok) => {
-											if (ok) onClose();
-										});
-									}}
-								>
-									确认删除
-								</button>
-								<button type="button" className="st-button st-button-secondary" onClick={() => setConfirmDelete(false)}>
-									取消
-								</button>
-							</div>
-						</div>
-					) : (
-						<button type="button" className="st-button st-button-secondary" onClick={() => setConfirmDelete(true)}>
-							<Icon name="trash" size={14} />
-							<span>删除对话</span>
-						</button>
-					)}
+					<button type="button" className="st-button st-button-secondary" onClick={() => setDeleteOpen(true)}>
+						<Icon name="trash" size={14} />
+						<span>删除对话</span>
+					</button>
 				</section>
 				{error ? (
 					<p className="st-error" role="alert">
@@ -396,5 +374,25 @@ export function ThreadSettingsDrawer({ thread, labels, onClose }: ThreadSettings
 			</div>
 		</aside>
 	);
-	return typeof document === "undefined" ? drawer : createPortal(drawer, document.body);
+	const dialog = (
+		<DeleteThreadDialog
+			target={deleteOpen ? { id: thread.id, title: thread.title } : null}
+			onCancel={() => setDeleteOpen(false)}
+			onDeleted={() => {
+				setDeleteOpen(false);
+				onClose();
+			}}
+		/>
+	);
+	return typeof document === "undefined" ? (
+		<>
+			{drawer}
+			{dialog}
+		</>
+	) : (
+		<>
+			{createPortal(drawer, document.body)}
+			{dialog}
+		</>
+	);
 }

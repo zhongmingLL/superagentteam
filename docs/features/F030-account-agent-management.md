@@ -149,10 +149,11 @@ F025 的真实 provider E2E 通过 `/home/ming/.env` 提供 key，是临时方�
   - `/api/coding/paas/v4` → `openai-completions`
   - `/api/v1` → `openai-responses`
   - `/api/anthropic` → `anthropic-messages`
-- 验证：daemon 104 files / 649 passed / 5 skipped；web 44 files / 236 passed；
+- 验证：daemon 104 files / 650 passed / 5 skipped；web 44 files / 236 passed；
   `npm run check` 绿；新增 `f030.5-account-protocol.test.ts` 覆盖协议持久化、
   `models.json` api/元数据、baseUrl 后缀拒绝。PR [#352](https://github.com/zhongmingLL/superagentteam/pull/352)
-  （review/CI 进行中）。
+  merged `d6ef6a2b`；compact follow-up PR [#353](https://github.com/zhongmingLL/superagentteam/pull/353)
+  merged `01b717cb`（砚砚 approve，CI 6/6）。
 - 边界：未用真实 GLM key 跑 door 2/3；`openai-responses` 的 z.ai compat 仍需真实 turn
   验证。`modelAliases` / `envVars` / per-model 手填元数据未在本轮实现。
 

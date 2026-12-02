@@ -297,6 +297,93 @@ describe("F016c-M1 S4 queue and live API", () => {
 		expect(missing.status).toBe(404);
 	});
 
+	it("exposes queue sender/content and deletes only queued entries", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const threadId = await createThread(base, auth, "thread-queue-delete");
+		await postMessage(base, auth, threadId, "queue-delete-1");
+		const runtime = daemon!.a2aControlPlane!.runtime;
+
+		const queue = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/queue`, {
+			headers: { cookie: auth.cookie },
+		});
+		expect(queue.status).toBe(200);
+		const queueBody = (await queue.json()) as {
+			queue: Array<{ queueEntryId: string; contentPreview: string; from: { kind: string } }>;
+		};
+		expect(queueBody.queue[0]).toMatchObject({
+			contentPreview: "hello",
+			from: { kind: "user" },
+		});
+		const entryId = queueBody.queue[0]!.queueEntryId;
+		const entryUrl = `${base}/api/threads/${encodeURIComponent(threadId)}/queue/${encodeURIComponent(entryId)}`;
+
+		const noCsrf = await fetch(entryUrl, { method: "DELETE", headers: { cookie: auth.cookie } });
+		expect(noCsrf.status).toBe(403);
+
+		const missing = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/queue/queue%3Amissing`, {
+			method: "DELETE",
+			headers: writeHeaders(auth),
+		});
+		expect(missing.status).toBe(404);
+
+		const claim = runtime.queue.claim(threadId, entryId, {
+			claimId: "claim:delete-test",
+			owner: "test-owner",
+			targetKeys: ["agent:a1"],
+			ttlMs: 60_000,
+		});
+		expect(claim.outcome).toBe("claimed");
+		const claimed = await fetch(entryUrl, { method: "DELETE", headers: writeHeaders(auth) });
+		expect(claimed.status).toBe(409);
+		expect(((await claimed.json()) as { error: string }).error).toBe("entry_processing");
+		runtime.queue.releaseClaim(threadId, entryId, "claim:delete-test");
+
+		const deleted = await fetch(entryUrl, { method: "DELETE", headers: writeHeaders(auth) });
+		expect(deleted.status).toBe(200);
+		expect(await deleted.json()).toMatchObject({ status: "deleted", queueEntryId: entryId });
+		const afterDelete = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/queue`, {
+			headers: { cookie: auth.cookie },
+		});
+		expect(((await afterDelete.json()) as { queue: unknown[] }).queue).toEqual([]);
+	});
+
+	it("clears queued entries without deleting a claimed one", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const threadId = await createThread(base, auth, "thread-queue-clear");
+		await postMessage(base, auth, threadId, "queue-clear-1");
+		await postMessage(base, auth, threadId, "queue-clear-2");
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		const queue = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/queue`, {
+			headers: { cookie: auth.cookie },
+		});
+		const queueBody = (await queue.json()) as { queue: Array<{ queueEntryId: string }> };
+		expect(queueBody.queue).toHaveLength(2);
+		const claimedId = queueBody.queue[0]!.queueEntryId;
+		expect(
+			runtime.queue.claim(threadId, claimedId, {
+				claimId: "claim:clear-test",
+				owner: "test-owner",
+				targetKeys: ["agent:a1"],
+				ttlMs: 60_000,
+			}).outcome,
+		).toBe("claimed");
+
+		const cleared = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/queue`, {
+			method: "DELETE",
+			headers: writeHeaders(auth),
+		});
+		expect(cleared.status).toBe(200);
+		expect(await cleared.json()).toMatchObject({ status: "cleared", cleared: 1 });
+
+		const afterClear = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/queue`, {
+			headers: { cookie: auth.cookie },
+		});
+		const afterBody = (await afterClear.json()) as { queue: Array<{ queueEntryId: string; status: string }> };
+		expect(afterBody.queue).toEqual([expect.objectContaining({ queueEntryId: claimedId, status: "claimed" })]);
+	});
+
 	it("drops tracker evidence and filters terminal responses", async () => {
 		const base = await start();
 		const auth = await login(base);

@@ -15,6 +15,8 @@ function queueEntry(overrides: Partial<QueueEntryView> = {}): QueueEntryView {
 		claimedBy: null,
 		enqueuedAt: 1,
 		updatedAt: 1,
+		contentPreview: "hello",
+		from: { kind: "user", userId: "u1" },
 		...overrides,
 	};
 }
@@ -48,6 +50,8 @@ describe("a2a store", () => {
 			retryInvocation: vi.fn(),
 			cancelAgent: vi.fn(),
 			steerQueue: vi.fn(),
+			removeQueueEntry: vi.fn(),
+			clearQueue: vi.fn(),
 		};
 		const store = createA2AStore({ api });
 
@@ -74,6 +78,8 @@ describe("a2a store", () => {
 			retryInvocation: vi.fn(),
 			cancelAgent: vi.fn(),
 			steerQueue: vi.fn(),
+			removeQueueEntry: vi.fn(),
+			clearQueue: vi.fn(),
 		};
 		const store = createA2AStore({ api });
 		await store.getState().load("thread:1");
@@ -105,6 +111,8 @@ describe("a2a store", () => {
 			retryInvocation: vi.fn(),
 			cancelAgent: vi.fn(),
 			steerQueue: vi.fn(),
+			removeQueueEntry: vi.fn(),
+			clearQueue: vi.fn(),
 		};
 		const store = createA2AStore({ api });
 
@@ -130,6 +138,8 @@ describe("a2a store", () => {
 			retryInvocation: vi.fn(async () => ({ status: "retrying" as const, retriedAgentIds: ["a1"] })),
 			cancelAgent: vi.fn(),
 			steerQueue: vi.fn(),
+			removeQueueEntry: vi.fn(),
+			clearQueue: vi.fn(),
 		};
 		const store = createA2AStore({ api });
 		await store.getState().load("thread:1");
@@ -153,6 +163,8 @@ describe("a2a store", () => {
 			retryInvocation: vi.fn(async () => Promise.reject(new ApiError(409, "not_retryable", "not retryable", {}))),
 			cancelAgent: vi.fn(),
 			steerQueue: vi.fn(),
+			removeQueueEntry: vi.fn(),
+			clearQueue: vi.fn(),
 		};
 		const store = createA2AStore({ api });
 		await store.getState().load("thread:1");
@@ -173,6 +185,8 @@ describe("a2a store", () => {
 			retryInvocation: vi.fn(),
 			cancelAgent: vi.fn(async () => ({ status: "canceling" as const, agentId: "a1" })),
 			steerQueue: vi.fn(),
+			removeQueueEntry: vi.fn(),
+			clearQueue: vi.fn(),
 		};
 		const store = createA2AStore({ api });
 		await store.getState().load("thread:1");

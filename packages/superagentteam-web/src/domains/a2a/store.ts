@@ -25,11 +25,16 @@ export interface A2AState {
 	retryInvocation(invocationId: string): Promise<void>;
 	cancelAgent(agentId: string): Promise<void>;
 	steerQueue(queueEntryId: string, targetAgentId: string, mode: SteerMode): Promise<void>;
+	removeQueueEntry(queueEntryId: string): Promise<void>;
+	clearQueue(): Promise<void>;
 	reset(): void;
 }
 
 export interface A2AStoreDeps {
-	api: Pick<A2AApi, "queue" | "live" | "retryInvocation" | "cancelAgent" | "steerQueue">;
+	api: Pick<
+		A2AApi,
+		"queue" | "live" | "retryInvocation" | "cancelAgent" | "steerQueue" | "removeQueueEntry" | "clearQueue"
+	>;
 }
 
 function messageOf(error: unknown, fallback: string): string {
@@ -134,6 +139,30 @@ export function createA2AStore(deps: A2AStoreDeps) {
 					}
 					throw error;
 				}
+				await fetchSnapshot(threadId);
+			},
+
+			async removeQueueEntry(queueEntryId) {
+				const threadId = get().threadId;
+				if (!threadId) throw new Error("没有打开的对话");
+				try {
+					await deps.api.removeQueueEntry(threadId, queueEntryId);
+				} catch (error) {
+					if (error instanceof ApiError) {
+						if (error.code === "entry_processing" || error.code === "entry_not_found") {
+							await fetchSnapshot(threadId);
+							throw new Error("队列已变化，请按最新队列重试");
+						}
+					}
+					throw error;
+				}
+				await fetchSnapshot(threadId);
+			},
+
+			async clearQueue() {
+				const threadId = get().threadId;
+				if (!threadId) throw new Error("没有打开的对话");
+				await deps.api.clearQueue(threadId);
 				await fetchSnapshot(threadId);
 			},
 

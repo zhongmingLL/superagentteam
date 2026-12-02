@@ -551,6 +551,26 @@ export class QueueLedgerStore {
 		return { outcome: "deleted" };
 	}
 
+	/** Operator-facing removal: only a still-queued entry may be withdrawn. */
+	deleteQueuedEntry(threadId: string, queueEntryId: string): { outcome: "deleted" | "not_found" | "state_changed" } {
+		const changes = this.db
+			.prepare("DELETE FROM invocation_queue WHERE thread_id = ? AND queue_entry_id = ? AND status = 'queued'")
+			.run(threadId, queueEntryId).changes;
+		if (changes > 0) return { outcome: "deleted" };
+		const row = this.db
+			.prepare("SELECT status FROM invocation_queue WHERE thread_id = ? AND queue_entry_id = ?")
+			.get(threadId, queueEntryId) as { status: string } | undefined;
+		return row ? { outcome: "state_changed" } : { outcome: "not_found" };
+	}
+
+	/** Operator-facing queue clear: queued entries only; claimed work is untouched. */
+	clearQueued(threadId: string): number {
+		return Number(
+			this.db.prepare("DELETE FROM invocation_queue WHERE thread_id = ? AND status = 'queued'").run(threadId)
+				.changes,
+		);
+	}
+
 	/** Ingress replay support: live entry by admission identity. */
 	getBySource(threadId: string, sourceRecordId: string, attempt = 1): QueueEntry | null {
 		const row = this.db

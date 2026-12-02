@@ -2631,6 +2631,392 @@ svg {
 	margin: 0;
 }
 
+.st-exec-row-wrap {
+	position: relative;
+	flex: none;
+	width: calc(100% - 95px);
+	margin-left: 40px;
+	padding: 0 0 8px;
+}
+
+.st-exec-row {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	height: 36px;
+	padding: 0 9px;
+	border: 1px solid color-mix(in srgb, var(--st-primary) 26%, transparent);
+	border-radius: var(--st-radius-lg);
+	background: color-mix(in srgb, var(--st-primary) 8%, var(--st-surface-1));
+	color: var(--st-primary-active);
+	font-size: 11px;
+}
+
+.st-exec-avatars {
+	display: inline-flex;
+	align-items: center;
+	flex: none;
+}
+
+.st-exec-avatar-stack.is-overlap {
+	margin-left: -5px;
+}
+
+.st-exec-avatar {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	border: 2px solid var(--st-surface-1);
+	border-radius: 50%;
+	background-color: var(--st-primary);
+	background-size: cover;
+	background-position: center;
+	color: #ffffff;
+	font-weight: 600;
+	line-height: 1;
+}
+
+.st-exec-avatar.is-operator {
+	background-color: var(--st-surface-3);
+	color: var(--st-body);
+}
+
+.st-exec-dot {
+	width: 7px;
+	height: 7px;
+	flex: none;
+	border-radius: 50%;
+	background: var(--st-primary);
+}
+
+.st-exec-dot.is-idle {
+	background: var(--st-muted);
+}
+
+.st-exec-text {
+	min-width: 0;
+	flex: 1;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-weight: 500;
+	color: var(--st-primary-active);
+}
+
+.st-exec-row-actions {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	flex: none;
+	margin-left: auto;
+}
+
+.st-exec-stop {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 24px;
+	padding: 0 8px;
+	border: 1px solid var(--st-hairline-strong);
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-1);
+	color: var(--st-body);
+	font-size: 10px;
+	cursor: pointer;
+}
+
+.st-exec-stop:hover {
+	border-color: color-mix(in srgb, var(--st-danger) 45%, var(--st-hairline-strong));
+	color: var(--st-danger);
+}
+
+.st-exec-stop:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}
+
+.st-exec-stop-icon {
+	width: 11px;
+	height: 11px;
+}
+
+.st-exec-toggle {
+	width: 24px;
+	height: 24px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	border-radius: var(--st-radius-sm);
+	background: transparent;
+	color: var(--st-muted);
+	cursor: pointer;
+}
+
+.st-exec-toggle:hover {
+	background: color-mix(in srgb, var(--st-primary) 12%, transparent);
+	color: var(--st-ink);
+}
+
+.st-exec-chevron {
+	width: 14px;
+	height: 14px;
+	transition: transform 0.15s ease;
+}
+
+.st-exec-chevron.is-open {
+	transform: rotate(180deg);
+}
+
+.st-exec-panel {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 100%;
+	z-index: 10;
+	max-height: 50vh;
+	overflow-y: auto;
+	padding: 4px 0 8px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-lg);
+	background: var(--st-surface-1);
+	box-shadow: var(--st-shadow-soft);
+}
+
+.st-exec-section-title {
+	padding: 6px 12px 3px;
+	color: var(--st-muted);
+	font-size: 10px;
+	font-weight: 600;
+}
+
+.st-exec-section-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.st-exec-section-head .st-exec-section-title {
+	flex: 1;
+}
+
+.st-exec-clear {
+	margin-right: 12px;
+	padding: 2px 0;
+	border: 0;
+	background: transparent;
+	color: var(--st-muted);
+	font-size: 10px;
+	cursor: pointer;
+}
+
+.st-exec-clear:hover {
+	color: var(--st-danger);
+}
+
+.st-exec-clear:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}
+
+.st-exec-wait {
+	padding: 0 12px 4px;
+	color: var(--st-muted);
+	font-size: 10px;
+}
+
+.st-exec-run-list,
+.st-exec-queue-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.st-exec-run {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 5px 12px;
+	font-size: 10.5px;
+}
+
+.st-exec-run-name {
+	font-weight: 600;
+	color: var(--st-ink);
+}
+
+.st-exec-run-kind {
+	color: var(--st-muted);
+}
+
+.st-exec-run-time {
+	margin-left: auto;
+	color: var(--st-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.st-exec-run-stop {
+	padding: 2px 4px;
+	border: 0;
+	background: transparent;
+	color: var(--st-muted);
+	font-size: 10px;
+	cursor: pointer;
+}
+
+.st-exec-run-stop:hover {
+	color: var(--st-danger);
+}
+
+.st-exec-run-stop:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}
+
+.st-exec-queue-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 7px;
+	padding: 6px 12px;
+	border-top: 1px solid color-mix(in srgb, var(--st-primary) 10%, transparent);
+}
+
+.st-exec-queue-row.is-claimed {
+	background: color-mix(in srgb, var(--st-primary) 4%, transparent);
+}
+
+.st-exec-queue-index {
+	width: 16px;
+	flex: none;
+	padding-top: 1px;
+	color: var(--st-muted);
+	font-family: var(--st-font-mono);
+	font-size: 9px;
+	text-align: center;
+}
+
+.st-exec-queue-main {
+	flex: 1;
+	min-width: 0;
+}
+
+.st-exec-queue-content {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	color: var(--st-ink);
+	font-size: 11px;
+	word-break: break-word;
+}
+
+.st-exec-queue-meta {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px 6px;
+	margin-top: 3px;
+	color: var(--st-muted);
+	font-size: 9.5px;
+}
+
+.st-exec-queue-meta .st-exec-avatar {
+	border-width: 1px;
+}
+
+.st-exec-queue-sender {
+	color: var(--st-body);
+	font-weight: 500;
+}
+
+.st-exec-queue-arrow {
+	color: var(--st-muted);
+}
+
+.st-exec-queue-target {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	white-space: nowrap;
+}
+
+.st-exec-queue-state {
+	padding: 0 6px;
+	border-radius: 999px;
+	background: var(--st-surface-2);
+	color: var(--st-muted);
+	font-size: 8.5px;
+}
+
+.st-exec-queue-state.is-claimed {
+	background: var(--st-primary-soft);
+	color: var(--st-primary-active);
+}
+
+.st-exec-queue-actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex: none;
+}
+
+.st-exec-queue-steer {
+	height: 22px;
+	padding: 0 8px;
+	border: 1px solid var(--st-hairline-strong);
+	border-radius: 999px;
+	background: var(--st-surface-1);
+	color: var(--st-primary);
+	font-size: 9.5px;
+	cursor: pointer;
+}
+
+.st-exec-queue-steer:hover {
+	border-color: var(--st-primary);
+	background: var(--st-primary-soft);
+}
+
+.st-exec-queue-remove {
+	width: 22px;
+	height: 22px;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--st-muted);
+	font-size: 14px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.st-exec-queue-remove:hover {
+	background: var(--st-surface-2);
+	color: var(--st-danger);
+}
+
+.st-exec-queue-remove:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}
+
+.st-exec-error {
+	margin: 4px 12px;
+	color: var(--st-danger);
+	font-size: 10px;
+}
+
+@media (max-width: 900px) {
+	.st-exec-row-wrap {
+		width: auto;
+		margin-left: 0;
+		margin-right: 0;
+	}
+
+	.st-exec-panel {
+		max-height: 55vh;
+	}
+}
+
 .st-composer {
 	flex: none;
 	display: flex;
@@ -2785,6 +3171,39 @@ svg {
 .st-send-button:focus-visible {
 	outline: 2px solid var(--st-focus);
 	outline-offset: 2px;
+}
+
+.st-stop-button {
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: var(--st-danger);
+	color: #ffffff;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+}
+
+.st-stop-button:hover {
+	filter: brightness(0.92);
+}
+
+.st-stop-button:disabled {
+	opacity: 0.55;
+	cursor: wait;
+}
+
+.st-stop-button:focus-visible {
+	outline: 2px solid var(--st-focus);
+	outline-offset: 2px;
+}
+
+.st-stop-button svg {
+	width: 14px;
+	height: 14px;
 }
 
 .st-composer-hint {

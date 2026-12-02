@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import type { QueueEntry } from "@superagentteam/shared/types";
+import type { MessageSender, QueueEntry } from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import { getThreadLiveInvocations, type LiveInvocationView } from "../../domains/invocation/read-models/live.ts";
@@ -12,6 +12,7 @@ import type { ApiRouteContext } from "./context.ts";
 
 const QUEUE_PATH = /^\/api\/threads\/([^/]+)\/queue$/;
 const QUEUE_STEER_PATH = /^\/api\/threads\/([^/]+)\/queue\/([^/]+)\/steer$/;
+const QUEUE_ENTRY_PATH = /^\/api\/threads\/([^/]+)\/queue\/([^/]+)$/;
 
 export interface QueueEntryView {
 	queueEntryId: string;
@@ -23,6 +24,8 @@ export interface QueueEntryView {
 	claimedBy: string | null;
 	enqueuedAt: number;
 	updatedAt: number;
+	contentPreview: string;
+	from: MessageSender;
 }
 
 export interface QueueRoutes {
@@ -45,6 +48,8 @@ function toView(entry: QueueEntry): QueueEntryView {
 		claimedBy: entry.claim?.owner ?? null,
 		enqueuedAt: entry.enqueuedAt,
 		updatedAt: entry.updatedAt,
+		contentPreview: entry.payload.content.slice(0, 500),
+		from: entry.from,
 	};
 }
 
@@ -83,6 +88,52 @@ export function createQueueRoutes(options: QueueRoutesOptions): QueueRoutes {
 			return false;
 		}
 		return true;
+	}
+
+	function csrfOf(request: IncomingMessage): string | undefined {
+		const csrf = request.headers["x-csrf-token"];
+		return Array.isArray(csrf) ? csrf[0] : csrf;
+	}
+
+	async function removeEntry(
+		request: IncomingMessage,
+		response: ServerResponse,
+		threadId: string,
+		queueEntryId: string,
+		context: ApiRouteContext,
+	): Promise<void> {
+		if (!requireCsrf(context.session, csrfOf(request))) {
+			sendError(response, 403, "csrf_failed", "invalid CSRF token");
+			return;
+		}
+		if (!authorizedThread(threadId, context, response)) return;
+		const result = runtime.queue.deleteQueuedEntry(threadId, queueEntryId);
+		if (result.outcome === "not_found") {
+			sendError(response, 404, "entry_not_found", `queue entry ${queueEntryId} not found`);
+			return;
+		}
+		if (result.outcome === "state_changed") {
+			sendError(response, 409, "entry_processing", `queue entry ${queueEntryId} is no longer queued`);
+			return;
+		}
+		options.changeBus?.publish(threadId, ["queue"]);
+		sendJson(response, 200, { status: "deleted", queueEntryId });
+	}
+
+	async function clearQueue(
+		request: IncomingMessage,
+		response: ServerResponse,
+		threadId: string,
+		context: ApiRouteContext,
+	): Promise<void> {
+		if (!requireCsrf(context.session, csrfOf(request))) {
+			sendError(response, 403, "csrf_failed", "invalid CSRF token");
+			return;
+		}
+		if (!authorizedThread(threadId, context, response)) return;
+		const cleared = runtime.queue.clearQueued(threadId);
+		if (cleared > 0) options.changeBus?.publish(threadId, ["queue"]);
+		sendJson(response, 200, { status: "cleared", cleared });
 	}
 
 	async function steer(
@@ -158,6 +209,30 @@ export function createQueueRoutes(options: QueueRoutesOptions): QueueRoutes {
 		url: URL,
 		context: ApiRouteContext,
 	): Promise<boolean> {
+		if (request.method === "DELETE") {
+			const entryMatch = QUEUE_ENTRY_PATH.exec(url.pathname);
+			if (entryMatch) {
+				const threadId = decode(entryMatch[1]!);
+				const queueEntryId = decode(entryMatch[2]!);
+				if (!threadId || !queueEntryId) {
+					sendError(response, 400, "invalid_input", "thread/queue id is not valid URL encoding");
+					return true;
+				}
+				await removeEntry(request, response, threadId, queueEntryId, context);
+				return true;
+			}
+			const queueMatch = QUEUE_PATH.exec(url.pathname);
+			if (queueMatch) {
+				const threadId = decode(queueMatch[1]!);
+				if (!threadId) {
+					sendError(response, 400, "invalid_input", "thread id is not valid URL encoding");
+					return true;
+				}
+				await clearQueue(request, response, threadId, context);
+				return true;
+			}
+			return false;
+		}
 		if (request.method === "POST") {
 			const match = QUEUE_STEER_PATH.exec(url.pathname);
 			if (!match) return false;

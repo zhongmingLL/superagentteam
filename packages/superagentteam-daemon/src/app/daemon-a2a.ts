@@ -156,6 +156,9 @@ export class A2ADaemonControlPlane {
 				processStartedAt: options.processStartedAt ?? this.clock(),
 				promptTimeoutMs: options.promptTimeoutMs,
 				onStreamEvent: options.onStreamEvent,
+				onQueueAdmitted: () => {
+					void this.requestDrain();
+				},
 				changeBus: options.changeBus,
 				telemetry: options.telemetry,
 				...(options.log ? { log: options.log } : {}),

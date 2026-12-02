@@ -623,7 +623,7 @@ describe("F044 route ownership full-stack E2E v2", () => {
 		expect(runtime.queue.listQueued(thread.id)).toHaveLength(0);
 	}, 60_000);
 
-	it("F046b: a post_message successor is admitted only after the caller's T2 commit", async () => {
+	it("F075: a post_message successor starts while the caller turn is still running", async () => {
 		let runtimeForCheck: A2ARuntime | null = null;
 		let aInvocationForCheck = "";
 		let aCompletedWhenBRequested: boolean | null = null;
@@ -645,6 +645,7 @@ describe("F044 route ownership full-stack E2E v2", () => {
 					: null;
 				aCompletedWhenBRequested =
 					aResponse?.lifecycle?.kind === "response" && aResponse.lifecycle.status === "completed";
+				await sleep(500);
 				return textResponse("B_DEFERRED_DONE");
 			}
 			return errorResponse("unexpected model", 400);
@@ -662,13 +663,12 @@ describe("F044 route ownership full-stack E2E v2", () => {
 				.find((candidate) => candidate.content === "DEFERRED_SUCCESSOR_BODY");
 			return message ?? null;
 		}, 15_000);
-		// The tool message is durable, but no successor queue entry exists until
-		// the caller's R reaches terminal state in T2.
-		expect(
-			[...runtime.queue.listQueued(thread.id), ...runtime.queue.listActive(thread.id)].some(
-				(entry) => entry.payload.sourceRecordId === successorMessage.id,
-			),
-		).toBe(false);
+		// The successor is admitted in the same transaction as the tool message;
+		// it must not wait for the caller's response to become durable.
+		const successorQueue = [...runtime.queue.listQueued(thread.id), ...runtime.queue.listActive(thread.id)].find(
+			(entry) => entry.payload.sourceRecordId === successorMessage.id,
+		);
+		expect(successorQueue).toBeTruthy();
 
 		const aAttempt = runtime.attempts.getLatest(aInvocation, "a1")!;
 		const aResponseId = aAttempt.responseMessageId!;
@@ -678,7 +678,8 @@ describe("F044 route ownership full-stack E2E v2", () => {
 				.filter((candidate) => candidate.content === "B_DEFERRED_DONE");
 			return bMessages.length === 0 ? null : true;
 		}, 20_000);
-		expect(aCompletedWhenBRequested).toBe(true);
+		expect(aCompletedWhenBRequested).toBe(false);
+		await waitFor(() => (runtime.records.get(aInvocation)?.status === "completed" ? true : null), 20_000);
 		expect(runtime.records.get(aInvocation)?.status).toBe("completed");
 		expect(runtime.messages.get(aResponseId)?.lifecycle).toMatchObject({
 			kind: "response",

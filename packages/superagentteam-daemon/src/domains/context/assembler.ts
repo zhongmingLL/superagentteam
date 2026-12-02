@@ -182,6 +182,7 @@ export function buildThreadPrompt(input: BuildThreadPromptInput): string {
 		`Project: ${thread.projectPath}`,
 		`Participants: ${participants.map((id) => `@${id}`).join(", ")}`,
 		`You are @${selfAgentId}.`,
+		"Your ordinary final response is committed to this thread automatically; use superagentteam_post_message only for a separate proactive message or to wake another agent.",
 		"",
 		...rosterLines,
 		...(thread.goal?.objective ? ["## Thread goal", `Status: ${thread.goal.status}`, thread.goal.objective, ""] : []),

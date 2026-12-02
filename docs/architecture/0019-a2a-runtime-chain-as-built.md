@@ -11,7 +11,7 @@ evidence_baseline: "code af82e157; runtime 3005/3014 deployed 2026-11-28; isolat
 
 # SuperAgentTeam A2A runtime chain — as-built
 
-> **F050 final as-built（2026-11-28）**：F044–F048 + F046b 已合入；本文件是当前
+> **F050 final as-built（2026-11-28，F075 update 2026-12-02）**：F044–F048 + F075 已合入；本文件是当前
 > 实现真相。0007 仍是 target-design/history，二者冲突时以本文件为准并在 0050 覆盖表
 > 记录处置。
 
@@ -161,8 +161,10 @@ OperatorMessageIngress（domains/a2a/ingress/router.ts）
 - `A2A_V1_TOOL_NAMES`：`post_message`、`cross_post_message`、`multi_mention`、
   `thread_context`；另有独立 rich-block producer tool
   `superagentteam_create_rich_block`（F031，同一 control socket）。
-- `A2AToolService.postMessage`：targets=1 时 tool-time 只写 message + caller credential
-  的 `pendingSuccessor`；queue entry 在 caller T2/T4 flush（F046b）；targets=0 仅 message。
+- `A2AToolService.postMessage`：targets=1 时 tool-time 同一事务写 message + queue entry，
+  立即返回 `queueEntryId`（F075）；targets=0 仅 message。旧 F046b `pendingSuccessor`
+  claim 仅作为 explicit tool 路径的升级兼容由 T2/T4 flush。route-level A2A successor
+  （final-response mentions/route outcome）仍由 T2 在 response durable commit 后 admission。
 - `MultiMentionOrchestrator`：request + source message + queue entry（同一事务）；
   callback aggregate 通过 `multi_mention_callbacks` 交付。
 - F043：multi-mention 提问追加“回答自动汇总，不需要 post_message”；target 向 initiator
@@ -286,9 +288,11 @@ OperatorMessageIngress（domains/a2a/ingress/router.ts）
   runner 内 Phase B → provider → T1 → route T2 → T3 聚合。F043 起 target 并发；
   context 固定在 queue source（`upToSeq`）；A2A hop 用 `includeSourceMessageId`
   保底源消息（cursor 已越过源 seq 时仍可见，不 rewind ack），同批 sibling 不互相看见回答。
-- **A2A hop**：`post_message` → 新 message + caller claim 的 pending successor；
-  caller T2 提交后 flush 新 queue entry（targets 非空）→ 新 parent → 新 child；
-  `a2aDepth + 1`，上限 15。T4 对已 terminal R 补 flush。
+- **A2A hop**：`post_message` → 新 message + 新 queue entry（tool-time，targets 非空）
+  → 新 parent → 新 child；target 可与 caller turn 并发，不等待 caller T2。
+  route-level successor（final-response mentions/route outcome）仍由 T2 在 response
+  durable commit 后 admission。`a2aDepth + 1`，上限 15。旧 F046b pending successor
+  由 T4 补 explicit tool 路径兼容 flush。
 - **multi_mention**：1 source message + 1 queue entry + 1 parent + N child；目标回答
   自动汇总；terminal 后 aggregate system message + callback delivery 给 initiator。
 - **retry**：同 parent / 同 queue entry，`invocation_attempts` 追加 `attempt+1`；

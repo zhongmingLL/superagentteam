@@ -102,8 +102,10 @@ single-target serial / priorResponses / T2 failure 留给 T4）；daemon full su
 
 后续切片已收口（2026-11-28）：
 
-- AC-3：A2A successor admission 已由 F046b 统一到 response durable commit 后
-  （PR #256 merged `2443b1836`）；tool-time 提前 admission 的旧路径已删除。
+- AC-3：route-level A2A successor 仍在 response durable commit 后 admission
+  （0007/0050 invariant 5）。F046b 把这条规则套到了 explicit `post_message`/
+  `cross_post_message` tool；F075（2026-12-02）恢复 explicit tool 的 tool-time
+  admission，route/T2 owner 不变；遗留 `pendingSuccessor` 仅做兼容 flush。
 - 0019 as-built 已更新到 F044b 状态；F047（PR #254 merged `0dc8dcf7a`）已统一
   API/DDL/命名表述。F044 AC-1–AC-6 与 AC-E2E 全部有证据，engineering 完成；
   剩余 operator gate 属 F050 AC-4b/AC-5，不在本 feature。
@@ -160,9 +162,10 @@ target，也保留 worklist、context、T2、A2A successor、cleanup。
 - [x] AC-2（A2/A3/A4）：Phase B/T1 在 `runAgentTurn`/`invokeSingleAgent`；T2 只由
   route/`RouteResponseCommitter` 写；`runAgentTurn` 不再写 R terminal/draft delete。
   F044a 完成 T2 owner + result 契约；F044b 完成 Phase B 搬迁与 invoke-single-agent。
-- [x] AC-3（A6/B8）：A2A successor 只在 response durable commit 后 admission（F046b）；
-  `RouteResponseCommitter.commit({turnExecutionId, responseText?})` 契约已对齐；
-  successor admission 由 F046 接线。
+- [x] AC-3（A6/B8）：route-level A2A successor 仍在 response durable commit 后 admission；
+  explicit post/cross tool 为 tool-time admission（F075 修正 F046b 的规则混用）；
+  `RouteResponseCommitter.commit({turnExecutionId, responseText?})` 契约不变；
+  F046b 遗留 pending claim 仅做 explicit tool 路径兼容 flush。
 - [x] AC-4（A5/E3/E4）：`invoke-single-agent` 已实现（Phase B owner），余下差异
   （非 generator、无独立 mergeStreams、commit 输入形状）在 0019/0007 §0.1 明确映射；
   §9.1/§9.3.1 验收按恢复后的 route 重写。

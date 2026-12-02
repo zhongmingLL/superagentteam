@@ -174,6 +174,12 @@ test runtime 跑真实端到端链路；**Clowder 是 golden**，按 Clowder 参
   admission 仍待补。
 - F046b successor admission（2026-11-28）：post/cross 的 queue entry 延迟到 caller T2；
   fullstack 证明 tool message 先落库、T2 前无 B queue entry、B 请求时 A R=completed。
+- **F075 correction（2026-12-02）**：operator A2A 实测发现 explicit `post_message`
+  的 successor 等 A turn 结束（52s），且 agent 误以为必须用 post_message 发布最终回复。
+  根因是 F046b 把 route-level A2A successor 的 durable-commit 规则套到了 explicit tool
+  路径；F075 恢复 explicit tool 的 tool-time admission + 立即 drain，route-level 的
+  T2 约束不变，并在 tool 描述/thread prompt 明确“普通 final response 自动提交”。详见
+  [`F075`](F075-a2a-post-message-parity.md)。
 - U5–U7 真实 Hub 重跑（2026-11-28 @ `2443b1836`，隔离 3007/3016 + 真实 Kimi）：
   rich block/toolEvents/thinking、Settings 创建 account+agent（secret 不回显）、
   390/1440 光暗无横向滚动、键盘发送；截图见 `docs/design/F037/*-2026-11-28.png`。

@@ -103,7 +103,7 @@ PR/quality-gate 检查，并在隔离环境跑完整 live 验收。
 - **Parity 行为证据（已有套件，同 HEAD 重跑）**：
   - `f044-route-fullstack-e2e.test.ts` **12/12**：R1 parallel barrier、R2 delivered
     failure/retry、R3 cancel、R4 cross_post、R7 Phase B faults、F048 独立 entry/保序/
-    抢占、F046 multi_mention、F046b successor T2。
+    抢占、F046 multi_mention、F075 tool-time successor admission。
   - `f045-context-history-live.e2e.test.ts` 2/2（真实 Kimi）；`f048-queue-concurrency-live.e2e.test.ts`
     1/1（真实 Kimi 长 turn + 独立 entry）；`f046-multi-mention-live.e2e.test.ts` 1/1
     （B/C 真实 Kimi aggregate+callback）；`f047-schema-parity.test.ts` 1/1。

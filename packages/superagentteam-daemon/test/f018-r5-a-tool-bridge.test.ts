@@ -170,10 +170,11 @@ describe("F018 R5-a A2A control bridge", () => {
 		expect(first.ok).toBe(true);
 		const result = first.result as { message: { content: string }; queueEntryId: string; replayed: boolean };
 		expect(result.message.content).toBe("hello from the worker");
-		expect(result.queueEntryId).toBeNull();
+		expect(result.queueEntryId).toBeTruthy();
 		expect(result.replayed).toBe(false);
 
 		const replay = await call(w.socketPath, request);
+		expect((replay.result as { queueEntryId: string }).queueEntryId).toBe(result.queueEntryId);
 		expect((replay.result as { replayed: boolean }).replayed).toBe(true);
 	});
 

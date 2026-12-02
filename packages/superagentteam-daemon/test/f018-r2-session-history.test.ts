@@ -621,6 +621,8 @@ describe("buildThreadPrompt (0020 R2)", () => {
 		expect(prompt).toContain("a2");
 		expect(prompt).toContain("hello team");
 		expect(prompt).toContain("hi from a2");
+		expect(prompt).toContain("Your ordinary final response is committed to this thread automatically");
+		expect(prompt).toContain("superagentteam_post_message");
 		expect(prompt).not.toContain("# Task");
 	});
 

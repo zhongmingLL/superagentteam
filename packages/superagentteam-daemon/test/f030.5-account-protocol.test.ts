@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AccountConfig } from "@superagentteam/shared/types";
@@ -97,6 +97,16 @@ describe("F030.5b/c account protocol", () => {
 			maxTokens: 131072,
 			reasoning: true,
 		});
+	});
+
+	it("does not rewrite built-in models when the explicit protocol matches the provider default", () => {
+		const agentDir = join(mkdtempSync(join(tmpdir(), "f030-5-worker-")), "worker-default");
+		prepareWorkerAgentDir(
+			agentDir,
+			account({ provider: "zai", protocol: "openai-completions", models: ["glm-5.2"] }),
+			"sk-glm",
+		);
+		expect(existsSync(join(agentDir, "models.json"))).toBe(false);
 	});
 
 	it("persists protocol, validates it, and clears it with null", () => {

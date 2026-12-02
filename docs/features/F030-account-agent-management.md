@@ -142,6 +142,9 @@ F025 的真实 provider E2E 通过 `/home/ming/.env` 提供 key，是临时方�
   provider catalog 带入推荐模型元数据（contextWindow / maxTokens / reasoning /
   input / cost / thinkingLevelMap）；跨协议不携带源 api 的 `compat`。未设置 protocol
   时保持原来的 `baseUrl`-only 行为，避免覆盖 built-in model 元数据。
+- 推荐模型元数据拆到独立的 `provider-model-details.generated.ts`（每模型一行，
+  只保留 runtime 需要的字段）；`provider-catalog.generated.ts` 维持 755 行，
+  不再把 6000+ 行数据塞进 provider catalog。
 - GLM 三个门牌的目标配置：
   - `/api/coding/paas/v4` → `openai-completions`
   - `/api/v1` → `openai-responses`

@@ -1,3 +1,5 @@
+import type { AccountProtocol } from "@superagentteam/shared/types";
+
 import { api } from "@/lib/api";
 import type { ApiClient } from "@/lib/api/client.ts";
 
@@ -25,6 +27,7 @@ export interface AccountView {
 	displayName?: string;
 	provider: string;
 	providerLabel: string;
+	protocol?: AccountProtocol;
 	apiUrl?: string;
 	models: string[];
 	credential: AccountCredentialView;
@@ -35,7 +38,8 @@ export interface AccountInput {
 	ref?: string;
 	displayName?: string;
 	provider: string;
-	apiUrl?: string;
+	protocol?: AccountProtocol | null;
+	apiUrl?: string | null;
 	models: string[];
 	apiKey?: string;
 	envName?: string;

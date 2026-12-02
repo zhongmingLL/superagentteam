@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AccountConfig, AgentSession } from "@superagentteam/shared/types";
 import { RpcConnection } from "../../pi-worker/rpc-client.ts";
+import { type AccountModelDetail, type AccountProvider, findAccountProvider } from "../accounts/providers.ts";
 import type { AccountStore } from "../accounts/store.ts";
 import type { SpawnedWorker, WorkerSpawnPort } from "./pool.ts";
 import type { WorkerPoolKey } from "./store.ts";
@@ -39,6 +40,46 @@ function writePrivateJson(path: string, data: unknown): void {
 	writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
 }
 
+function findModelDetail(
+	provider: AccountProvider | undefined,
+	modelId: string,
+	protocol: string,
+): AccountModelDetail | undefined {
+	const details = provider?.modelDetails ?? [];
+	return (
+		details.find((detail) => detail.id === modelId && detail.api === protocol) ??
+		details.find((detail) => detail.id === modelId && detail.api === provider?.api) ??
+		details.find((detail) => detail.id === modelId)
+	);
+}
+
+function modelJsonEntry(
+	account: AccountConfig,
+	provider: AccountProvider | undefined,
+	modelId: string,
+): Record<string, unknown> {
+	const detail = findModelDetail(provider, modelId, account.protocol ?? "");
+	const entry: Record<string, unknown> = { id: modelId };
+	if (account.protocol) entry.api = account.protocol;
+	if (!detail) return entry;
+	if (detail.name) entry.name = detail.name;
+	for (const key of [
+		"reasoning",
+		"thinkingLevelMap",
+		"input",
+		"inputLimits",
+		"cost",
+		"contextWindow",
+		"maxTokens",
+	] as const) {
+		const value = detail[key];
+		if (value !== undefined) entry[key] = value;
+	}
+	// Compat is wire-API specific; only carry it when we keep the catalog API.
+	if (detail.api === account.protocol && detail.compat) entry.compat = detail.compat;
+	return entry;
+}
+
 /**
  * F030: every worker gets its own PI_CODING_AGENT_DIR so two accounts can use
  * different keys/base URLs without racing on a shared auth.json/models.json.
@@ -60,9 +101,17 @@ export function prepareWorkerAgentDir(
 			[account.provider]: { type: "api_key", key: apiKey },
 		});
 	}
-	if (account.apiUrl) {
+	if (account.apiUrl || account.protocol) {
+		const provider = findAccountProvider(account.provider);
+		const providerConfig = account.protocol
+			? {
+					...(account.apiUrl ? { baseUrl: account.apiUrl } : {}),
+					api: account.protocol,
+					models: account.models.map((modelId) => modelJsonEntry(account, provider, modelId)),
+				}
+			: { baseUrl: account.apiUrl };
 		writePrivateJson(join(agentDir, "models.json"), {
-			providers: { [account.provider]: { baseUrl: account.apiUrl } },
+			providers: { [account.provider]: providerConfig },
 		});
 	}
 }

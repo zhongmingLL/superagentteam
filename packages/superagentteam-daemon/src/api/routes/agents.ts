@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 
-import type { AccountConfig, AgentConfig, AgentThinkingLevel } from "@superagentteam/shared/types";
+import type { AccountConfig, AccountProtocol, AgentConfig, AgentThinkingLevel } from "@superagentteam/shared/types";
 
 import { ACCOUNT_PROVIDERS, findAccountProvider } from "../../domains/accounts/providers.ts";
 import { AccountError, AccountStore, type AccountView } from "../../domains/accounts/store.ts";
@@ -339,6 +339,7 @@ export function createAgentRoutes(options: AgentRoutesOptions): AgentRoutes {
 			...(account.displayName ? { displayName: account.displayName } : {}),
 			provider: account.provider,
 			providerLabel: provider?.label ?? account.provider,
+			...(account.protocol ? { protocol: account.protocol } : {}),
 			...(account.apiUrl ? { apiUrl: account.apiUrl } : {}),
 			models: [...account.models],
 			credential: store.credentialKind(account),
@@ -451,6 +452,7 @@ export function createAgentRoutes(options: AgentRoutesOptions): AgentRoutes {
 						ref,
 						...(displayName !== undefined ? { displayName } : {}),
 						provider,
+						...(typeof body.protocol === "string" ? { protocol: body.protocol as AccountProtocol } : {}),
 						...(typeof body.apiUrl === "string" ? { apiUrl: body.apiUrl } : {}),
 						models,
 						...(typeof body.apiKey === "string" ? { apiKey: body.apiKey } : {}),
@@ -501,6 +503,8 @@ export function createAgentRoutes(options: AgentRoutesOptions): AgentRoutes {
 					...(typeof body.displayName === "string" ? { displayName: body.displayName } : {}),
 					...(body.displayName === null ? { displayName: null } : {}),
 					...(typeof body.provider === "string" ? { provider: body.provider } : {}),
+					...(typeof body.protocol === "string" ? { protocol: body.protocol as AccountProtocol } : {}),
+					...(body.protocol === null ? { protocol: null } : {}),
 					...(typeof body.apiUrl === "string" ? { apiUrl: body.apiUrl } : {}),
 					...(body.apiUrl === null ? { apiUrl: null } : {}),
 					...(models !== undefined ? { models } : {}),

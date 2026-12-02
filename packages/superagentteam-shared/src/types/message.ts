@@ -212,11 +212,16 @@ export interface AgentConfig {
 
 export type AgentThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
+/** Wire protocol used by an account endpoint. Mirrors pi's model `api` ids. */
+export type AccountProtocol = "openai-completions" | "openai-responses" | "anthropic-messages" | "google-generative-ai";
+
 export interface AccountConfig {
 	ref: string;
 	/** Human-readable account label shown in Hub. */
 	displayName?: string;
 	provider: string;
+	/** Explicit wire protocol; omitted means the provider's catalog default. */
+	protocol?: AccountProtocol;
 	apiUrl?: string;
 	/** env/secret ref; never a raw key. */
 	apiKeyRef: string;

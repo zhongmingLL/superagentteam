@@ -7,7 +7,7 @@ owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: []
 vision_guard: 墨墨 (Qwen 3.8 Flash)
 created: 2026-11-24
-updated: 2026-11-26
+updated: 2026-12-02
 source_decision: "operator 2026-11-24: .env 是临时方案；正式方案参考 Clowder 的 account 配置页与 agent 创建页，两个需求合并做"
 ---
 
@@ -129,6 +129,29 @@ F025 的真实 provider E2E 通过 `/home/ming/.env` 提供 key，是临时方�
   可选 provider + disabled optgroup，选中 `zai` 显示 5 个 GLM chips。
   合入前一并修复：envMap bare-key 解析回退（20 个 provider 含 `zai` 的 env hint）
   与 provider 下拉分组（墨墨 P3）。
+
+### F030.5b/c — Account protocol + endpoint metadata（2026-12-02）
+
+- `AccountConfig` 增加显式 `protocol`：`openai-completions` / `openai-responses` /
+  `anthropic-messages` / `google-generative-ai`；缺省仍按 provider catalog 的 `api`
+  推导，旧 accounts.json 无需迁移。
+- Settings → Accounts 新增「协议 / API 类型」选择；Provider 仍负责凭据、标签与模型建议，
+  协议与 Provider 解耦。Base URL 只填到 API 根路径，store 拒绝
+  `/chat/completions`、`/responses`、`/v1/messages` 后缀。
+- Worker `models.json`：显式 protocol 时写 `api + baseUrl + models`，并从生成的
+  provider catalog 带入推荐模型元数据（contextWindow / maxTokens / reasoning /
+  input / cost / thinkingLevelMap）；跨协议不携带源 api 的 `compat`。未设置 protocol
+  时保持原来的 `baseUrl`-only 行为，避免覆盖 built-in model 元数据。
+- GLM 三个门牌的目标配置：
+  - `/api/coding/paas/v4` → `openai-completions`
+  - `/api/v1` → `openai-responses`
+  - `/api/anthropic` → `anthropic-messages`
+- 验证：daemon 104 files / 649 passed / 5 skipped；web 44 files / 236 passed；
+  `npm run check` 绿；新增 `f030.5-account-protocol.test.ts` 覆盖协议持久化、
+  `models.json` api/元数据、baseUrl 后缀拒绝。PR [#352](https://github.com/zhongmingLL/superagentteam/pull/352)
+  （review/CI 进行中）。
+- 边界：未用真实 GLM key 跑 door 2/3；`openai-responses` 的 z.ai compat 仍需真实 turn
+  验证。`modelAliases` / `envVars` / per-model 手填元数据未在本轮实现。
 
 ## 风险与回滚
 

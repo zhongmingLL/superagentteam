@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { AccountProtocol } from "@superagentteam/shared/types";
 
 import {
 	type AccountProviderView,
@@ -18,10 +19,19 @@ export interface AccountsModalProps {
 type FormMode = "create" | "edit";
 type CredentialMode = "stored" | "env";
 
+const PROTOCOL_OPTIONS: ReadonlyArray<{ value: AccountProtocol; label: string }> = [
+	{ value: "openai-completions", label: "OpenAI Chat Completions" },
+	{ value: "openai-responses", label: "OpenAI Responses" },
+	{ value: "anthropic-messages", label: "Anthropic Messages" },
+	{ value: "google-generative-ai", label: "Google Generative AI" },
+];
+const ENDPOINT_SUFFIX = /\/(?:chat\/completions|responses|v1\/messages|messages)$/i;
+
 interface FormState {
 	ref: string;
 	displayName: string;
 	provider: string;
+	protocol: AccountProtocol | "";
 	models: string[];
 	modelDraft: string;
 	apiUrl: string;
@@ -35,6 +45,7 @@ function emptyForm(provider?: AccountProviderView): FormState {
 		ref: "",
 		displayName: "",
 		provider: provider?.id ?? "",
+		protocol: "",
 		models: [],
 		modelDraft: "",
 		apiUrl: "",
@@ -49,6 +60,7 @@ function formFromAccount(account: AccountView): FormState {
 		ref: account.ref,
 		displayName: account.displayName ?? "",
 		provider: account.provider,
+		protocol: account.protocol ?? "",
 		models: [...account.models],
 		modelDraft: "",
 		apiUrl: account.apiUrl ?? "",
@@ -62,6 +74,11 @@ function credentialLabel(account: AccountView): string {
 	if (account.credential.kind === "stored") return "已存 API Key";
 	if (account.credential.kind === "env") return `环境变量 ${account.credential.envName ?? ""}`;
 	return "未配置凭据";
+}
+
+function protocolLabel(protocol: AccountProtocol | undefined): string | undefined {
+	if (!protocol) return undefined;
+	return PROTOCOL_OPTIONS.find((option) => option.value === protocol)?.label ?? protocol;
 }
 
 export function AccountsModal({ open, onClose, onChanged, variant = "dialog" }: AccountsModalProps) {
@@ -137,8 +154,17 @@ export function AccountsModal({ open, onClose, onChanged, variant = "dialog" }: 
 	async function save(): Promise<void> {
 		if (saving) return;
 		const models = form.models;
+		const apiUrl = form.apiUrl.trim();
 		if (form.provider === "") {
 			setError("请选择 provider");
+			return;
+		}
+		if (apiUrl !== "" && ENDPOINT_SUFFIX.test(apiUrl)) {
+			setError("Base URL 只填到 API 根路径，不要带 /chat/completions、/responses 或 /v1/messages。");
+			return;
+		}
+		if (form.protocol !== "" && form.protocol !== provider?.api && apiUrl === "") {
+			setError("选择与 provider 默认不同的协议时，必须填写 Base URL。");
 			return;
 		}
 		if (models.length === 0) {
@@ -160,7 +186,13 @@ export function AccountsModal({ open, onClose, onChanged, variant = "dialog" }: 
 				...(mode === "create" ? { ref: form.ref.trim() } : {}),
 				...(form.displayName.trim() !== "" ? { displayName: form.displayName.trim() } : {}),
 				provider: form.provider,
-				...(form.apiUrl.trim() !== "" ? { apiUrl: form.apiUrl.trim() } : {}),
+				...(form.protocol !== "" && mode === "create" ? { protocol: form.protocol } : {}),
+				...(mode === "edit" ? { protocol: form.protocol === "" ? null : form.protocol } : {}),
+				...(mode === "edit"
+					? { apiUrl: apiUrl === "" ? null : apiUrl }
+					: apiUrl !== ""
+						? { apiUrl }
+						: {}),
 				models,
 				...(form.credentialMode === "stored" && form.apiKey.trim() !== ""
 					? { apiKey: form.apiKey.trim() }
@@ -261,6 +293,7 @@ export function AccountsModal({ open, onClose, onChanged, variant = "dialog" }: 
 									</div>
 									<div className="st-account-meta">
 										{account.providerLabel} · {credentialLabel(account)}
+										{account.protocol ? ` · ${protocolLabel(account.protocol)}` : ""}
 										{account.apiUrl ? ` · ${account.apiUrl}` : ""}
 									</div>
 									<div className="st-account-models">
@@ -344,6 +377,26 @@ export function AccountsModal({ open, onClose, onChanged, variant = "dialog" }: 
 								) : null}
 							</label>
 							<label className="st-field">
+								<span>协议 / API 类型</span>
+								<select
+									value={form.protocol}
+									onChange={(event) => patch({ protocol: event.target.value as AccountProtocol | "" })}
+									disabled={saving}
+								>
+									<option value="">
+										跟随 Provider 默认{provider?.api ? `（${provider.api}）` : ""}
+									</option>
+									{PROTOCOL_OPTIONS.map((option) => (
+										<option value={option.value} key={option.value}>
+											{option.label}
+										</option>
+									))}
+								</select>
+								<span className="st-field-note">
+									自定义端点选具体协议；OpenAI Responses 与 Anthropic Messages 不是同一个门牌。
+								</span>
+							</label>
+							<label className="st-field">
 								<span>Base URL（可选）</span>
 								<input
 									value={form.apiUrl}
@@ -352,6 +405,9 @@ export function AccountsModal({ open, onClose, onChanged, variant = "dialog" }: 
 									placeholder="https://api.example.com/v1"
 									autoComplete="off"
 								/>
+								<span className="st-field-note">
+									只填到 API 根路径，不要带 /chat/completions、/responses 或 /v1/messages。
+								</span>
 							</label>
 						</div>
 						<div className="st-field">

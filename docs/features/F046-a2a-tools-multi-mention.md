@@ -106,10 +106,12 @@ F043 又加了 auto-delivery 拒绝和 prompt 提示。F046 把这些工具面/�
   F8 `statusView` 映射与 callback `queueEntryId` ON DELETE SET NULL 语义。
 ### F046b successor admission（2026-11-28）
 
-> **F075 correction（2026-12-02）**：operator 实测发现 successor 等 caller T2 才入队，
-> 造成 A 运行中 @B 时 B 排队 52s，与 Clowder 的 tool-time enqueue + 独立 drain 不一致。
-> F075 已恢复 tool-time admission（message + queue 同事务，立即返回 `queueEntryId`）；
-> 本节保留为历史，`pendingSuccessor` 仅作为升级前遗留 claim 的 T2/T4 兼容 flush。
+> **F075 correction（2026-12-02）**：operator 实测发现 explicit `post_message`
+> successor 等 caller T2 才入队，造成 A 运行中 @B 时 B 排队 52s。根因是 F046b 把
+> **route-level** A2A successor 的 durable-commit 规则（0007/0050 invariant 5，仍然
+> 成立）套到了 **explicit tool** 路径；Clowder 的 explicit tool 是 tool-time enqueue +
+> 独立 drain。F075 只恢复 explicit tool 的 tool-time admission；本节保留为历史，
+> `pendingSuccessor` 仅作为 explicit tool 升级前遗留 claim 的 T2/T4 兼容 flush。
 
 - `post_message`/`cross_post_message` targets 非空时，tool handler 只写 message +
   caller credential 的 `pendingSuccessor`；`queueEntryId=null`，不建 queue/parent。

@@ -163,7 +163,8 @@ OperatorMessageIngress（domains/a2a/ingress/router.ts）
   `superagentteam_create_rich_block`（F031，同一 control socket）。
 - `A2AToolService.postMessage`：targets=1 时 tool-time 同一事务写 message + queue entry，
   立即返回 `queueEntryId`（F075）；targets=0 仅 message。旧 F046b `pendingSuccessor`
-  claim 仅作为升级兼容由 T2/T4 flush。
+  claim 仅作为 explicit tool 路径的升级兼容由 T2/T4 flush。route-level A2A successor
+  （final-response mentions/route outcome）仍由 T2 在 response durable commit 后 admission。
 - `MultiMentionOrchestrator`：request + source message + queue entry（同一事务）；
   callback aggregate 通过 `multi_mention_callbacks` 交付。
 - F043：multi-mention 提问追加“回答自动汇总，不需要 post_message”；target 向 initiator
@@ -289,7 +290,9 @@ OperatorMessageIngress（domains/a2a/ingress/router.ts）
   保底源消息（cursor 已越过源 seq 时仍可见，不 rewind ack），同批 sibling 不互相看见回答。
 - **A2A hop**：`post_message` → 新 message + 新 queue entry（tool-time，targets 非空）
   → 新 parent → 新 child；target 可与 caller turn 并发，不等待 caller T2。
-  `a2aDepth + 1`，上限 15。旧 F046b pending successor 由 T4 补兼容 flush。
+  route-level successor（final-response mentions/route outcome）仍由 T2 在 response
+  durable commit 后 admission。`a2aDepth + 1`，上限 15。旧 F046b pending successor
+  由 T4 补 explicit tool 路径兼容 flush。
 - **multi_mention**：1 source message + 1 queue entry + 1 parent + N child；目标回答
   自动汇总；terminal 后 aggregate system message + callback delivery 给 initiator。
 - **retry**：同 parent / 同 queue entry，`invocation_attempts` 追加 `attempt+1`；

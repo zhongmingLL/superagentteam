@@ -26,9 +26,17 @@ operator 在 F037 的 A2A 实测中发现两处与 Clowder 的偏移：
    出现在 thread；实际普通 final response 会由 route/T2 自动提交。工具描述缺少
    “最终回复已经自动成为消息”的明确说明。
 
-根因：F046b 为解决 F044 AC-3 的 durable-commit 顺序要求，把 successor admission
-移到了 caller T2/T4；这牺牲了 Clowder 的并发唤醒语义。F075 恢复 tool-time admission，
-并保留旧 `pendingSuccessor` claim 的 T2/T4 flush 作为升级兼容。
+根因：Clowder 有两条不同的 A2A successor 路径，F046b 把它们混用了：
+
+- **route-level successor**（final-response 的 mentions/route outcome）：在 response
+  durable commit 之后 admission（Clowder `route-serial.ts` / `commitCompletedRouteResponse`
+  的 `admitWake`）。这是 0007/0050 之前纠正的约束，**仍然成立**。
+- **explicit `post_message`/`cross_post_message` tool**：在 tool-time 直接
+  `enqueueA2ATargets` + `requestDrain`，target 可以与 caller 并发（Clowder
+  `callback-a2a-trigger.ts` / `InvocationQueue.onAdmitted`）。
+
+F046b 把 route-level 的 durable-commit 规则套到了 explicit tool 路径，导致 B 等 A 的
+T2。F075 只恢复 tool-level admission；route-level successor 的 T2 约束不变。
 
 ## 范围
 
@@ -42,6 +50,8 @@ operator 在 F037 的 A2A 实测中发现两处与 Clowder 的偏移：
 ## 非目标
 
 - 不改变 `routeSerial` / `routeParallel` 的 invocation 内语义。
+- 不改变 route-level A2A successor（final-response mentions/route outcome）在 response
+  durable commit 后 admission 的约束；本 feature 只修 explicit post/cross tool 路径。
 - 不改变 multi_mention 的 fan-out/aggregate/callback 语义。
 - 不引入新的 UI 或 thread 元数据。
 
@@ -66,18 +76,21 @@ operator 在 F037 的 A2A 实测中发现两处与 Clowder 的偏移：
 
 ## 调研结论（Clowder vs SAT）
 
-- Clowder 的 `enqueueA2ATargets` 在 `post_message` tool handler 内直接
-  `enqueueExistingMessageDurable`，`InvocationQueue.onAdmitted` 立即
+- **explicit tool 路径**：Clowder 的 `enqueueA2ATargets` 在 `post_message` tool handler
+  内直接 `enqueueExistingMessageDurable`，`InvocationQueue.onAdmitted` 立即
   `queueProcessor.requestDrain(threadId)`。
 - Clowder `QueueProcessor.runDrain` 的注释明确：一个 drain 只拥有一个 source entry，
   durable handoff callback 触发下一次 drain；“without waiting for providers to finish
   their work”。因此 B 的 target slot 空闲时可以在 A turn 运行中启动。
-- SAT 的 F046b 为满足 F044 AC-3 的 durable-commit 顺序解释，把 successor queue entry
-  延迟到 caller T2/T4；这与 Clowder 的 tool-time admission 不同，直接造成 A 运行中
-  @B 时 B 等 A turn 结束（实测 52s）。
+- **route-level 路径**：Clowder `route-serial.ts` 明确 “A2A successors are admitted only
+  after the current response is durably completed”，由 `commitCompletedRouteResponse`
+  的 `admitWake` 在 response commit 后执行。这个约束与 explicit tool 路径不是同一层。
+- SAT v1 不解析 final-response 正文 `@`，因此没有 route-level successor 的生产路径；
+  F046b 把 route-level 的 T2 规则套到 explicit tool 路径，直接造成 A 运行中 @B 时
+  B 等 A turn 结束（实测 52s）。
 - 结论：**不是 `routeSerial` 本身的问题**；`routeSerial` 只负责单 invocation 内的
-  target 顺序。偏移点是 successor admission 时机。F075 恢复 tool-time admission，
-  route/T2/T3/T4 owner 不变。
+  target 顺序。偏移点是 explicit tool successor 的 admission 时机。F075 恢复
+  tool-time admission，route/T2/T3/T4 owner 与 route-level durable-commit 约束不变。
 
 ## 实现
 
@@ -88,7 +101,7 @@ operator 在 F037 的 A2A 实测中发现两处与 Clowder 的偏移：
 - `A2A_V1_TOOL_SPECS.post_message` / `cross_post_message` 描述与
   `A2A_PROMPT_GUIDELINES`、`buildThreadPrompt` 明确 final response 自动提交。
 - F046b `pendingSuccessor` 保留为 legacy 兼容：新写入不再产生；旧 claim 仍由 T2/T4
-  flush。
+  flush（与 route-level durable-commit 语义不冲突）。
 
 ## 验证
 

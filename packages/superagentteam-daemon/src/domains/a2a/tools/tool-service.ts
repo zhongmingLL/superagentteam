@@ -384,9 +384,10 @@ export class A2AToolService {
 							: undefined,
 					now,
 				});
-				// F075: restore Clowder parity — the successor queue entry is
-				// admitted at tool time, not after the caller's T2. The target can
-				// start while the caller turn is still running. Legacy F046b
+				// F075: explicit post/cross tool successors are admitted at tool
+				// time (Clowder parity), so the target can start while the caller
+				// turn is still running. Route-level successors (final-response
+				// mentions/route outcome) still commit at T2. Legacy F046b
 				// `pendingSuccessor` claims (from pre-F075 credentials) are still
 				// flushed by T2/T4.
 				if (targets.length > 0) {

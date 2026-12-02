@@ -8,6 +8,7 @@ import { createConsoleToken } from "../src/api/console-link.ts";
 import type { A2ARuntime } from "../src/app/a2a-runtime.ts";
 import { initOperatorCredential } from "../src/domains/access/operator.ts";
 import { type DaemonHandle, startDaemon } from "../src/index.ts";
+import { F018Database } from "../src/infrastructure/db/database.ts";
 import {
 	errorResponse,
 	lastMessageHasToolResult,
@@ -689,6 +690,117 @@ describe("F044 route ownership full-stack E2E v2", () => {
 		expect(claims).toHaveLength(1);
 		expect(claims[0]!.claim.queueEntryId).toBeTruthy();
 		expect(claims[0]!.claim.pendingSuccessor).toBeUndefined();
+	}, 60_000);
+
+	it("F037 A2A matrix: post_message with empty targets is message-only (no queue/parent)", async () => {
+		provider = await startMockAnthropic((request) => {
+			if (request.model === "a-model") {
+				if (lastMessageHasToolResult(request.body)) return textResponse("A_MESSAGE_ONLY_DONE");
+				return toolCallResponse("superagentteam_post_message", {
+					targets: [],
+					bodyMd: "NOTE_ONLY_FROM_A",
+				});
+			}
+			return errorResponse("unexpected model", 400);
+		});
+		const { base, headers, thread } = await startStack();
+		await submit(base, headers, thread.id, "message-only check @a1", "a2a-message-only");
+		const messages = await waitFor(async () => {
+			const rows = await listMessages(base, headers, thread.id);
+			return rows.some((message) => message.content === "NOTE_ONLY_FROM_A") &&
+				rows.some((message) => message.content === "A_MESSAGE_ONLY_DONE")
+				? rows
+				: null;
+		}, 30_000);
+		const note = messages.find((message) => message.content === "NOTE_ONLY_FROM_A")!;
+		const stored = daemon!.a2aControlPlane!.runtime.messages.get(note.id)!;
+		expect(stored.lifecycle).toMatchObject({ kind: "input", dispatchRefs: [] });
+		expect(stored.extra?.targetAgentIds).toBeUndefined();
+		const db = new F018Database({ path: join(dataDir, "f018.db") });
+		try {
+			expect(
+				(
+					db.db
+						.prepare("SELECT COUNT(*) AS n FROM invocation_queue WHERE thread_id = ? AND source_record_id = ?")
+						.get(thread.id, note.id) as { n: number }
+				).n,
+			).toBe(0);
+			expect(
+				(
+					db.db
+						.prepare("SELECT COUNT(*) AS n FROM invocation_records WHERE thread_id = ? AND source_record_id = ?")
+						.get(thread.id, note.id) as { n: number }
+				).n,
+			).toBe(0);
+		} finally {
+			db.close();
+		}
+	}, 60_000);
+
+	it("F037 A2A matrix: cross_post_message with empty targets writes to the target thread without a queue", async () => {
+		let targetThreadId = "";
+		provider = await startMockAnthropic((request) => {
+			if (request.model === "a-model") {
+				if (lastMessageHasToolResult(request.body)) return textResponse("A_CROSS_ONLY_DONE");
+				return toolCallResponse("superagentteam_cross_post_message", {
+					threadId: targetThreadId,
+					targets: [],
+					bodyMd: "CROSS_NOTE_ONLY",
+				});
+			}
+			return errorResponse("unexpected model", 400);
+		});
+		const { base, headers, thread } = await startStack();
+		const target = await createThread(base, headers, projectDir, "F037 A2A Cross Target");
+		targetThreadId = target.id;
+		await submit(base, headers, thread.id, "cross message-only @a1", "a2a-cross-only");
+		const note = await waitFor(async () => {
+			const rows = await listMessages(base, headers, target.id);
+			return rows.find((message) => message.content === "CROSS_NOTE_ONLY") ?? null;
+		}, 30_000);
+		const stored = daemon!.a2aControlPlane!.runtime.messages.get(note.id)!;
+		expect(stored.extra?.crossPost?.sourceThreadId).toBe(thread.id);
+		const db = new F018Database({ path: join(dataDir, "f018.db") });
+		try {
+			expect(
+				(
+					db.db.prepare("SELECT COUNT(*) AS n FROM invocation_queue WHERE thread_id = ?").get(target.id) as {
+						n: number;
+					}
+				).n,
+			).toBe(0);
+			expect(
+				(
+					db.db.prepare("SELECT COUNT(*) AS n FROM invocation_records WHERE thread_id = ?").get(target.id) as {
+						n: number;
+					}
+				).n,
+			).toBe(0);
+		} finally {
+			db.close();
+		}
+	}, 60_000);
+
+	it("F037 A2A matrix: thread_context returns a bounded window to the caller", async () => {
+		provider = await startMockAnthropic((request) => {
+			if (request.model === "a-model") {
+				if (lastMessageHasToolResult(request.body)) return textResponse("THREAD_CONTEXT_DONE");
+				return toolCallResponse("superagentteam_thread_context", { limit: 1 });
+			}
+			return errorResponse("unexpected model", 400);
+		});
+		const { base, headers, thread } = await startStack();
+		await submit(base, headers, thread.id, "thread context check @a1", "a2a-thread-context");
+		await waitFor(async () => {
+			const rows = await listMessages(base, headers, thread.id);
+			return rows.some((message) => message.content === "THREAD_CONTEXT_DONE") ? true : null;
+		}, 30_000);
+		const trace = daemon!.observability.traces.query({ threadId: thread.id, limit: 200 });
+		expect(
+			trace.spans.some(
+				(span) => span.name === "superagentteam.tool" && span.attributes["tool.name"] === "thread_context",
+			),
+		).toBe(true);
 	}, 60_000);
 
 	async function assertPhaseBFault(

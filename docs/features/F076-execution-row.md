@@ -8,7 +8,7 @@ created: 2026-12-03
 
 # F076: Execution row — Clowder 新版运行 / 停止 / 排队 / steer UI
 
-> Status: in-progress | Owner: 宪宪
+> Status: implemented | Owner: 宪宪
 
 ## Why
 
@@ -106,3 +106,14 @@ operator 2026-12-03 实机反馈：当前 Hub 把「运行中」和「排队」�
   panel z-index 10 低于 sidebar 20）。
 - 真实入口：E2E harness `http://localhost:3007` → `F053 Queue Steer E2E`；操作：展开 →
   停止单条 → 打开/取消 steer → 停止后续处理 → 清空排队 → 390 收起。
+- 交付：PR #357 merged `9481ab92b`；reviewed HEAD `ab4a9f106`，墨墨 approve；CI 6/6
+  （build-check-test / e2e-browser / mcp-conformance / supply-chain / changes /
+  check-contributor）。
+- Runtime：3005 runtime 更新到 `9481ab92b`，`runtime status --check-write` health/write path
+  均 ok；在真实 3005 bundle 上用浏览器路由 fixture 验证折叠行、展开「在跑/排队」、停止、
+  steer、清空（未改 runtime 数据）。
+
+## Timeline
+
+- 2026-12-03: PR #357 merged `9481ab92b`; 墨墨 approve @ `ab4a9f106`; CI 6/6; runtime 3005
+  deployed `9481ab92b` and live UI verified.

@@ -355,6 +355,175 @@ function seedLiveThread(thread) {
 	db.close();
 }
 
+function seedA2AThread(thread, sourceThread) {
+	const db = openDb();
+	const base = Date.now() - 40_000;
+	const id = (seq) => `msg:${thread.id}:${seq}`;
+	const sourceId = `msg:${sourceThread.id}:1`;
+	insertMessage(db, {
+		threadId: sourceThread.id,
+		seq: 1,
+		authorId: sourceThread.createdBy,
+		body: "A2A source thread: cross-post 从这里发出。",
+		createdAt: base - 5_000,
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 1,
+		authorId: thread.createdBy,
+		body: "跑一遍 A2A 矩阵：post_message / cross_post_message / multi_mention / thread_context。",
+		createdAt: base,
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 2,
+		authorKind: "agent",
+		authorId: "a2a-agent-a",
+		body: "POST_FROM_A：我已把进度同步给 B。",
+		createdAt: base + 1_000,
+		lifecycle: {
+			kind: "input",
+			dispatchRefs: [
+				{
+					target: { kind: "agent", id: "a2a-agent-b" },
+					phase: "settled",
+					attempt: 1,
+					queueEntryId: "queue:a2a:post",
+					responseMessageId: id(3),
+					turnExecutionId: "turn:a2a:b",
+				},
+			],
+		},
+		extra: { targetAgentIds: ["a2a-agent-b"] },
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 3,
+		authorKind: "agent",
+		authorId: "a2a-agent-b",
+		body: "B_REPLY：收到 post_message，开始处理。",
+		createdAt: base + 2_000,
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 4,
+		authorKind: "agent",
+		authorId: "a2a-agent-a",
+		body: "CROSS_FROM_SOURCE：跨 thread 同步给 C。",
+		createdAt: base + 3_000,
+		lifecycle: {
+			kind: "input",
+			dispatchRefs: [
+				{
+					target: { kind: "agent", id: "a2a-agent-c" },
+					phase: "settled",
+					attempt: 1,
+					queueEntryId: "queue:a2a:cross",
+					responseMessageId: id(5),
+					turnExecutionId: "turn:a2a:c",
+				},
+			],
+		},
+		extra: {
+			crossPost: { sourceThreadId: sourceThread.id, sourceTriggerMessageId: sourceId },
+			targetAgentIds: ["a2a-agent-c"],
+		},
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 5,
+		authorKind: "agent",
+		authorId: "a2a-agent-c",
+		body: "C_REPLY：跨 thread 消息已收到。",
+		createdAt: base + 4_000,
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 6,
+		authorKind: "system",
+		authorId: "multi_mention",
+		body: [
+			"Question: 请给出两个独立方案",
+			"",
+			"- a2a-agent-b [received]: 方案 B：先做控制面。",
+			"- a2a-agent-c [received]: 方案 C：先做 UI。",
+		].join("\n"),
+		createdAt: base + 5_000,
+		extra: {
+			multiMention: {
+				requestId: "mm:a2a",
+				status: "done",
+				callbackTo: "a2a-agent-a",
+				targetAgentIds: ["a2a-agent-b", "a2a-agent-c"],
+				responses: [
+					{
+						targetAgentId: "a2a-agent-b",
+						status: "received",
+						responseState: "terminal",
+						responseMessageId: id(3),
+						reason: null,
+					},
+					{
+						targetAgentId: "a2a-agent-c",
+						status: "received",
+						responseState: "terminal",
+						responseMessageId: id(5),
+						reason: null,
+					},
+				],
+				allFailed: false,
+			},
+		},
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 7,
+		authorKind: "agent",
+		authorId: "a2a-agent-a",
+		body: "A2A_MATRIX_DONE：四条工具调用已完成。",
+		createdAt: base + 6_000,
+		toolEvents: [
+			{
+				toolCallId: "tool:a2a:ctx",
+				name: "superagentteam_thread_context",
+				status: "completed",
+				at: base + 500,
+				endedAt: base + 520,
+			},
+			{
+				toolCallId: "tool:a2a:post",
+				name: "superagentteam_post_message",
+				status: "completed",
+				at: base + 1_000,
+				endedAt: base + 1_020,
+			},
+			{
+				toolCallId: "tool:a2a:cross",
+				name: "superagentteam_cross_post_message",
+				status: "completed",
+				at: base + 3_000,
+				endedAt: base + 3_020,
+			},
+			{
+				toolCallId: "tool:a2a:mm",
+				name: "superagentteam_multi_mention",
+				status: "completed",
+				at: base + 5_000,
+				endedAt: base + 5_020,
+			},
+		],
+	});
+	for (const agentId of ["a2a-agent-a", "a2a-agent-b", "a2a-agent-c"]) {
+		db.prepare("INSERT OR IGNORE INTO thread_participants (thread_id, agent_id, joined_at) VALUES (?, ?, ?)").run(
+			thread.id,
+			agentId,
+			base,
+		);
+	}
+	updateThreadActivity(db, thread.id, base + 6_000);
+	db.close();
+}
+
 function startMockEventServer() {
 	sseServer = createServer((request, response) => {
 		const url = new URL(request.url ?? "/", "http://127.0.0.1");
@@ -473,6 +642,20 @@ async function main() {
 						sessionChain: true,
 						enabled: true,
 					},
+					...["a", "b", "c"].map((suffix) => ({
+						id: `a2a-agent-${suffix}`,
+						mentionPatterns: [`@a2a-${suffix}`],
+						displayName: `A2A Agent ${suffix.toUpperCase()}`,
+						contextWindow: 128_000,
+						roleId: "worker",
+						roleDescription: "F037 A2A browser E2E fixture agent",
+						restrictions: [],
+						strengths: [],
+						accountRef: "f064-fixture",
+						defaultModel: "gpt-4.1-mini",
+						sessionChain: true,
+						enabled: true,
+					})),
 				],
 			},
 			null,
@@ -545,6 +728,9 @@ async function main() {
 	seedQueueThread(queueThread);
 	const liveThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F060 Live Stream E2E"]);
 	seedLiveThread(liveThread);
+	const a2aSourceThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F037 A2A Source E2E"]);
+	const a2aThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F037 A2A Matrix E2E"]);
+	seedA2AThread(a2aThread, a2aSourceThread);
 	startMockEventServer();
 
 	const env = {

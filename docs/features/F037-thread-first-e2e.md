@@ -150,6 +150,9 @@ test runtime 跑真实端到端链路；**Clowder 是 golden**，按 Clowder 参
   current-request 标记列为 F018 prompt 语义 follow-up，不在 F037 改契约。
 - 执行记录与矩阵：`docs/reports/2026-11-26-f037-thread-first-e2e.md`。
 - 详细测试报告（29 个用例 + 16 张截图）：`docs/reports/2026-11-26-f037-thread-first-e2e-detailed.md`。
+- A2A E2E matrix（2026-12-02）：`docs/reports/2026-12-02-f037-a2a-e2e-matrix.md`
+  —— 4 个 A2A 工具 × 正例/负例 × daemon fullstack/browser；9 files / 65 tests +
+  4 张截图；P3 视觉 finding BUG-F037-007。
 - 非作者 review：墨墨 approve `e7b27af5b`（实质代码 `93997c049`），独立复核
   daemon 507 / web 109 / `npm run check` / CI 5/5。
 - PR #211 landed `2db3f3b79135ea13bfd9692c06b31ab5af1c3c5a`；F037 实现与 E2E

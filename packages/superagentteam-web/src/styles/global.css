@@ -3401,6 +3401,8 @@ svg {
 	align-items: center;
 	gap: 5px;
 	cursor: pointer;
+	white-space: nowrap;
+	flex: none;
 }
 
 .st-send-button:hover {
@@ -3455,6 +3457,25 @@ svg {
 	color: var(--st-muted);
 	font-size: 9px;
 	white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+	.st-composer-hint {
+		display: none;
+	}
+
+	.st-composer-target label {
+		display: none;
+	}
+
+	.st-composer-target select {
+		max-width: 104px;
+	}
+
+	.st-composer-tools,
+	.st-composer-actions {
+		gap: 4px;
+	}
 }
 
 .st-agent-popover {

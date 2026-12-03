@@ -80,3 +80,4 @@ operator 2026-12-03 要求输入框对齐 Clowder 的交互：
   - Daemon：`domains/attachments/store.ts`（magic bytes/数量/总大小/路径安全）、`POST /api/messages` 附件保存与失败回滚、`GET /api/attachments/:id` owner 校验读取。
   - Prompt：`buildThreadPrompt` 改为 displayName + agent id + mention handles，并明确 leading `@` 是寻址语法；触发消息图片经 `TurnContext.images` → pi RPC `prompt.images`。
   - 验证：daemon 673 passed/5 skipped；web 243 passed；`npm run check`；web typecheck/build；`f079-composer` Playwright 3/3（@ 选择、加号图片预览/移除、发送图片并渲染）。
+  - 视觉：`docs/design/F079/` 记录 isolated 3007 stack 的 1440/390 @ 选择器、加号菜单、图片预览和消息图片；390 下修正 composer toolbar 换行。

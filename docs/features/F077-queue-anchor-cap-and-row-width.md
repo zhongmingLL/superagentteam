@@ -8,7 +8,7 @@ created: 2026-12-03
 
 # F077: Failed queue anchors must not block admission + execution row width
 
-> Status: in-progress | Owner: 宪宪
+> Status: implemented | Owner: 宪宪
 
 ## Why
 
@@ -68,6 +68,9 @@ operator 2026-12-03 实机反馈两个问题：
 
 - 已在 runtime 遗留的 failed anchor 是否需要一次性清理？本版先让它们 inert；
   如需清理另走 data migration/operator 授权。
+- P3-1（砚砚 review 备注，不阻塞）：`listQueuedThreadIds` 的相关子查询在全表扫描时
+  可补 `invocation_records(thread_id, source_record_id)` 复合索引；当前 queue cap=5、
+  表规模小，记 v2。
 
 ## Evidence
 
@@ -80,3 +83,13 @@ operator 2026-12-03 实机反馈两个问题：
 - Runtime DB 只读核对：`queue-测试` 仍有 4 条历史 failed anchor，按新查询
   `pending=0 / visible=0`，cap 不再被占用；anchor 行未删除，显式 retry 仍可用。
 - 截图：`docs/design/F076/f076-execution-row-390.png` 已重拍为与输入框同宽。
+- 交付：PR #359 merged `f021c03f5`；reviewed HEAD `75a90d77b`，砚砚 approve；CI 5/5
+  （build-check-test / e2e-browser / mcp-conformance / supply-chain / changes）。
+- Runtime：3005 部署 `f021c03f5`；`runtime status --check-write` health/write path ok；
+  `GET /api/threads/thread:a776.../queue` 返回 `queue: []`，4 条历史 failed anchor
+  仍在 DB 但已不计 pending/cap，显式 retry 仍可用。
+
+## Timeline
+
+- 2026-12-03: PR #359 merged `f021c03f5`; 砚砚 approve @ `75a90d77b`; CI 5/5; runtime 3005
+  deployed and queue API verified empty after failed anchors became inert.

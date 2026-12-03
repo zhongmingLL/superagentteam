@@ -37,7 +37,11 @@ export type IconName =
 	| "star"
 	| "trash"
 	| "clock"
-	| "tag";
+	| "tag"
+	| "reply"
+	| "branch"
+	| "select"
+	| "copy";
 
 const paths: Record<IconName, ReactNode> = {
 	threads: (
@@ -262,6 +266,35 @@ const paths: Record<IconName, ReactNode> = {
 		<>
 			<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" />
 			<circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+		</>
+	),
+	reply: (
+		<>
+			<path d="M9 17H7a4 4 0 0 1-4-4 4 4 0 0 1 4-4h11" />
+			<path d="m14 5 6 4-6 4" />
+		</>
+	),
+	branch: (
+		<>
+			<circle cx="6" cy="5" r="2" />
+			<circle cx="18" cy="6" r="2" />
+			<circle cx="18" cy="18" r="2" />
+			<path d="M6 7v7a4 4 0 0 0 4 4h6" />
+			<path d="M8 7a5 5 0 0 0 5 5h3" />
+		</>
+	),
+	select: (
+		<>
+			<rect x="3" y="4" width="6" height="6" rx="1" />
+			<path d="m4.5 7 1.25 1.25L8 6" />
+			<rect x="3" y="14" width="6" height="6" rx="1" />
+			<path d="M13 7h8M13 17h8" />
+		</>
+	),
+	copy: (
+		<>
+			<rect x="9" y="9" width="12" height="12" rx="2" />
+			<path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
 		</>
 	),
 };

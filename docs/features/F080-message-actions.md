@@ -1,0 +1,83 @@
+---
+title: "F080: Message actions — select / reply / branch / delete / more"
+doc_kind: feature
+status: in-progress
+created: 2026-12-04
+updated: 2026-12-04
+owner: 宪宪
+topics: [message, actions, reply, branch, delete, selection]
+---
+
+# F080: Message actions
+
+## 背景
+
+operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowder Hub mobile）：
+消息操作底部面板含图标：多选消息、引用回复、从这里分支、删除、更多。
+
+参考实现（本地只读）：`/home/ming/agent/clowder-ai/packages/web/src/components/MessageActions.tsx`、
+`message-v2/message-actions-copy.ts`、`message-v2/MessageActionsDock.tsx`。
+
+## 用户结果
+
+- 每条普通消息可通过 hover/focus/移动端“…”打开「消息操作」面板。
+- 多选：进入选择模式，勾选消息，批量复制或删除。
+- 引用回复：引用目标消息，composer 显示引用条，发送后消息带 `replyTo`，历史中显示被引用内容。
+- 从这里分支：以当前 thread 到该消息为止的历史创建新 thread，并导航到分支。
+- 删除：确认后软删除消息；只允许 thread owner；有 active queue source / processing response 时拒绝。
+- 更多：复制消息 ID、复制消息文本。
+
+## 验收标准
+
+- AC-1：消息操作面板可打开/关闭；移动端为底部 sheet，桌面端为浮动面板；Esc/backdrop 关闭。
+- AC-2：多选模式有勾选框、计数、复制、删除、取消；复制拼接选中消息文本；删除后列表更新。
+- AC-3：引用回复写入 `replyTo`；composer 可清除引用；发送后 `MessageView.replyTo` 可解析并显示引用块；被引用消息删除时显示占位。
+- AC-4：分支 API 复制源 thread 到目标消息为止的消息（文本 + 附件），新 thread 归当前 operator；重复请求幂等；前端创建后刷新并导航。
+- AC-5：删除 API 软删除并广播；active queue source 或 processing response 返回 409；无权限 403；重复删除幂等/404。
+- AC-6：更多菜单复制消息 ID/文本；兼容无 clipboard 的环境（隐藏或 fallback）。
+- AC-7：web/daemon 定向测试、typecheck/build、CI 全绿；3005 真机完成操作面板、引用回复、删除、分支验收；独立 review 覆盖最终 HEAD。
+
+## 设计
+
+- Daemon：
+  - `QueueLedgerStore.hasActiveSource(threadId, sourceRecordId)` 用于删除保护。
+  - `DELETE /api/messages/:id`：owner + active-source/processing 检查 + `softDelete`。
+  - `POST /api/threads/:id/branch {messageId, idempotencyKey, title?}`：创建新 thread、复制 participants、复制到目标 seq 的消息；附件按新 thread 重新落盘；`replyTo` 重映射；最多 2000 条。
+- Web：
+  - `MessageList` 增加 action trigger + sheet + selection mode；`MessageActions` 组件管理动作、确认删除、复制反馈。
+  - `Composer` 增加 reply 引用条并发送 `replyTo`；`chat/store` 增加 `replyTo` 状态与 `deleteMessage`。
+  - `ThreadPage` 提供 delete/branch/reply 回调；branch 成功后 `refresh` threads 并导航。
+
+## 非目标
+
+- 不做消息编辑（Clowder `edit (branch from here)` 的编辑前文本；本版 branch 直接复制原文）。
+- 不做转发到其他 thread、消息内标注、完整文本选择引用、永久删除。
+- 朗读（TTS）本轮不做，记 v2；不接服务端或浏览器语音。
+- 不做跨 thread 批量移动。
+
+## 风险与验证
+
+- 数据：删除为软删除；分支复制消息/附件但保留源 thread 不变；分支最多 2000 条历史。
+- 安全：delete/branch 都要求 thread owner；删除保护 active queue source/processing response；附件复制仍走 owner 校验的 store。
+- 契约：新增 DELETE message 与 POST thread branch 路由；`MessageView.replyTo` 现有字段开始使用。
+- 验证：daemon delete/branch store+API tests；web action sheet/reply/selection tests；f080 Playwright；3005 live。
+
+## AC-E2E
+
+- B: packages/superagentteam-daemon/test/f080-message-actions.test.ts
+- U: packages/superagentteam-web/test/message-actions.test.tsx
+- P: n/a — 合入后 3005 实机验收，证据回填 docs/design/F080/
+
+## 实施记录
+
+- 2026-12-04：范围确认——朗读按 operator 指示暂不做，记 v2；本轮交付多选、引用回复、分支、删除、更多。
+- Daemon：
+  - `QueueLedgerStore.hasActiveSource` + `DELETE /api/messages/:id` 软删除；processing response / queued-claimed source 返回 409。
+  - `POST /api/threads/:id/branch` 复制到目标消息为止的历史（最多 2000 条），复制 participants、replyTo 映射和附件；processing placeholder 跳过；幂等。
+- Web：
+  - 消息 meta 行的 `⋯` 打开消息操作；移动端底部 sheet、桌面居中面板；Esc/backdrop 关闭。
+  - 多选模式：勾选、计数、复制、二次确认删除；引用回复写入 composer 引用条并发送 `replyTo`；消息气泡显示引用块。
+  - 分支成功后刷新 thread 列表并导航；删除成功后本地移除并刷新。
+  - 更多：复制消息 ID / 文本（clipboard + fallback）。
+- 验证：daemon 677 passed / 5 skipped；web 248 passed；`npm run check`；f080 Playwright 3/3（操作面板、引用回复、分支、多选删除）。
+- 视觉：`docs/design/F080/`（isolated 3007：1440 操作面板/引用条/多选，390 底部 sheet）。

@@ -17,6 +17,12 @@ export interface PendingUserMessage {
 	content: string;
 }
 
+export interface ReplyTarget {
+	messageId: string;
+	content: string;
+	senderLabel: string;
+}
+
 export interface ChatState {
 	threadId: string | null;
 	messages: MessageView[];
@@ -27,6 +33,7 @@ export interface ChatState {
 	followingLatest: boolean;
 	offlineSnapshot: boolean;
 	pendingUserMessages: PendingUserMessage[];
+	replyTo: ReplyTarget | null;
 	sending: boolean;
 	loadLatest(threadId: string): Promise<boolean>;
 	refresh(): Promise<boolean>;
@@ -37,7 +44,10 @@ export interface ChatState {
 		idempotencyKey: string,
 		targetAgentIds?: string[],
 		attachments?: MessageAttachmentInput[],
+		replyTo?: string,
 	): Promise<SendMessageReceipt>;
+	setReplyTo(replyTo: ReplyTarget | null): void;
+	deleteMessage(messageId: string): Promise<void>;
 	respondToRichBlock(
 		messageId: string,
 		blockId: string,
@@ -49,7 +59,7 @@ export interface ChatState {
 }
 
 export interface ChatStoreDeps {
-	api: Pick<MessageApi, "list" | "send" | "respondToRichBlock">;
+	api: Pick<MessageApi, "list" | "send" | "respondToRichBlock"> & Partial<Pick<MessageApi, "delete">>;
 	offline?: ChatOfflineStore;
 }
 
@@ -87,6 +97,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 			offlineSnapshot: false,
 			pendingUserMessages: [] as PendingUserMessage[],
 			sending: false,
+			replyTo: null,
 		});
 
 		const trimCache = (): void => {
@@ -184,6 +195,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 			offlineSnapshot: false,
 			pendingUserMessages: [],
 			sending: false,
+			replyTo: null,
 
 			async loadLatest(threadId) {
 				sessionActive = true;
@@ -203,6 +215,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 							offlineSnapshot: false,
 							pendingUserMessages: [],
 							sending: false,
+							replyTo: null,
 						});
 						if (cached.followingLatest) void fetchLatest(threadId);
 						return true;
@@ -218,6 +231,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 						offlineSnapshot: false,
 						pendingUserMessages: [],
 						sending: false,
+						replyTo: null,
 					});
 					let snapshot: OfflineMessagesSnapshot | null = null;
 					try {
@@ -289,7 +303,22 @@ export function createChatStore(deps: ChatStoreDeps) {
 				return fetchLatest(threadId);
 			},
 
-			async send(content, idempotencyKey, targetAgentIds, attachments) {
+			setReplyTo(replyTo) {
+				set({ replyTo });
+			},
+
+			async deleteMessage(messageId) {
+				const threadId = get().threadId;
+				if (!deps.api.delete) throw new Error("删除消息不可用");
+				await deps.api.delete(messageId);
+				set((state) => ({
+					messages: state.messages.filter((message) => message.id !== messageId),
+					...(state.replyTo?.messageId === messageId ? { replyTo: null } : {}),
+				}));
+				if (threadId) void get().refresh();
+			},
+
+			async send(content, idempotencyKey, targetAgentIds, attachments, replyTo) {
 				const threadId = get().threadId;
 				if (!threadId) throw new Error("没有打开的对话");
 				if (get().sending) throw new Error("正在发送上一条消息");
@@ -301,6 +330,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 						idempotencyKey,
 						...(targetAgentIds && targetAgentIds.length > 0 ? { targets: targetAgentIds } : {}),
 						...(attachments && attachments.length > 0 ? { attachments } : {}),
+						...(replyTo !== undefined ? { replyTo } : {}),
 					});
 					if (get().threadId !== threadId) {
 						set({ sending: false });
@@ -309,6 +339,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 					const now = Date.now();
 					set((state) => ({
 						sending: false,
+						replyTo: null,
 						messages: [
 							...state.messages.filter((message) => message.id !== receipt.userMessageId),
 							{

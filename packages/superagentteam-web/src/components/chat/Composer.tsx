@@ -10,6 +10,7 @@ import {
 } from "@superagentteam/shared/types";
 
 import type { AgentView } from "@/domains/agent/api";
+import type { ReplyTarget } from "@/domains/chat/store";
 import { Icon } from "@/components/ui/Icon";
 import { onQuoteToComposer } from "@/lib/workspace-events";
 
@@ -20,10 +21,13 @@ export interface ComposerProps {
 		idempotencyKey: string,
 		targetAgentIds?: string[],
 		attachments?: MessageAttachmentInput[],
+		replyTo?: string,
 	) => Promise<void>;
 	agents?: AgentView[];
 	liveAgentIds?: string[];
 	onStopAll?: () => Promise<void>;
+	replyTo?: ReplyTarget | null;
+	onClearReply?: () => void;
 	disabled?: boolean;
 	disabledReason?: string;
 }
@@ -107,6 +111,8 @@ export function Composer({
 	agents = [],
 	liveAgentIds = [],
 	onStopAll,
+	replyTo = null,
+	onClearReply,
 	disabled = false,
 	disabledReason,
 }: ComposerProps) {
@@ -279,19 +285,23 @@ export function Composer({
 							dataBase64: attachment.dataBase64,
 						}))
 					: [];
-			if (inputs.length === 0) {
-				if (selectedTarget === "") await onSend(text, idempotencyKey.current);
-				else await onSend(text, idempotencyKey.current, [selectedTarget]);
-			} else if (selectedTarget === "") {
-				await onSend(text, idempotencyKey.current, undefined, inputs);
+			const replyToId = replyTo?.messageId;
+			const targets = selectedTarget === "" ? undefined : [selectedTarget];
+			const attachmentInput = inputs.length > 0 ? inputs : undefined;
+			if (replyToId === undefined) {
+				if (targets === undefined && attachmentInput === undefined) await onSend(text, idempotencyKey.current);
+				else if (attachmentInput === undefined) await onSend(text, idempotencyKey.current, targets);
+				else if (targets === undefined) await onSend(text, idempotencyKey.current, undefined, attachmentInput);
+				else await onSend(text, idempotencyKey.current, targets, attachmentInput);
 			} else {
-				await onSend(text, idempotencyKey.current, [selectedTarget], inputs);
+				await onSend(text, idempotencyKey.current, targets, attachmentInput, replyToId);
 			}
 			idempotencyKey.current = null;
 			keyedContent.current = null;
 			setContent("");
 			setAttachments([]);
 			setAttachmentError(undefined);
+			onClearReply?.();
 			writeDraft(threadId, "");
 		} catch (caught) {
 			setError(caught instanceof Error ? `发送失败：${caught.message}。草稿已保留，可重试。` : "发送失败，草稿已保留。");
@@ -331,6 +341,17 @@ export function Composer({
 				</p>
 			) : null}
 			<div className="st-composer-box">
+				{replyTo ? (
+					<div className="st-composer-reply">
+						<div className="st-composer-reply-copy">
+							<strong>引用 {replyTo.senderLabel}</strong>
+							<span>{replyTo.content.replace(/\s+/g, " ").slice(0, 120) || "（无文字内容）"}</span>
+						</div>
+						<button type="button" aria-label="取消引用" onClick={onClearReply} disabled={sending}>
+							<Icon name="close" size={12} />
+						</button>
+					</div>
+				) : null}
 				{mention ? (
 					<div
 						className="st-mention-menu"

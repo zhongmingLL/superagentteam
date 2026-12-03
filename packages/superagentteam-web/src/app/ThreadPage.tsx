@@ -8,6 +8,7 @@ import { ExecutionRow } from "@/components/a2a/ExecutionRow";
 import { RightRail } from "@/components/layout/RightRail";
 import { useA2AStore } from "@/domains/a2a/store";
 import { useAgentStore } from "@/domains/agent/store";
+import type { MessageView } from "@/domains/chat/api";
 import { useChatStore } from "@/domains/chat/store";
 import type { ChangeTopic } from "@/domains/events/client";
 import { useExecutionStore } from "@/domains/events/execution-store";
@@ -44,6 +45,9 @@ export function ThreadPage() {
 	const resumeLatest = useChatStore((state) => state.resumeLatest);
 	const refresh = useChatStore((state) => state.refresh);
 	const send = useChatStore((state) => state.send);
+	const deleteMessage = useChatStore((state) => state.deleteMessage);
+	const replyTo = useChatStore((state) => state.replyTo);
+	const setReplyTo = useChatStore((state) => state.setReplyTo);
 	const respondToRichBlock = useChatStore((state) => state.respondToRichBlock);
 	const reset = useChatStore((state) => state.reset);
 	const a2aThreadId = useA2AStore((state) => state.threadId);
@@ -66,6 +70,7 @@ export function ThreadPage() {
 	const resolvedThread = detail?.id === threadId ? detail : listThread;
 	const markRead = useThreadStore((state) => state.markRead);
 	const refreshThreads = useThreadStore((state) => state.refresh);
+	const branchThread = useThreadStore((state) => state.branch);
 	const chatMatches = chatThreadId === threadId;
 	const a2aMatches = a2aThreadId === threadId;
 	const deleted = resolvedThread?.deletedAt !== null && resolvedThread?.deletedAt !== undefined;
@@ -77,6 +82,7 @@ export function ThreadPage() {
 	const lastMarkedRef = useRef<{ threadId: string; messageId: string } | null>(null);
 	const workspaceOpen = useWorkspaceStore((state) => state.threadId === threadId && state.open);
 	const closeWorkspace = useWorkspaceStore((state) => state.close);
+	const [actionError, setActionError] = useState<string | undefined>();
 
 	useEffect(() => {
 		if (!threadId) return;
@@ -107,6 +113,52 @@ export function ThreadPage() {
 	const handleRetryInvocation = useCallback(
 		(invocationId: string) => retryInvocation(invocationId),
 		[retryInvocation],
+	);
+	const actionSenderLabel = useCallback(
+		(message: MessageView) =>
+			message.from.kind === "user"
+				? "operator"
+				: message.from.kind === "agent"
+					? agentLabel(message.from.agentId)
+					: message.from.service,
+		[agentLabel],
+	);
+	const handleReplyMessage = useCallback(
+		(message: MessageView) => {
+			setActionError(undefined);
+			setReplyTo({
+				messageId: message.id,
+				content: message.content,
+				senderLabel: actionSenderLabel(message),
+			});
+			requestAnimationFrame(() => {
+				document.querySelector<HTMLTextAreaElement>(".st-composer textarea")?.focus();
+			});
+		},
+		[actionSenderLabel, setReplyTo],
+	);
+	const handleBranchMessage = useCallback(
+		async (message: MessageView) => {
+			if (!threadId) return;
+			setActionError(undefined);
+			try {
+				const branched = await branchThread(threadId, {
+					messageId: message.id,
+					idempotencyKey: crypto.randomUUID(),
+				});
+				await refreshThreads();
+				navigate(`/thread/${encodeURIComponent(branched.id)}`);
+			} catch (error) {
+				setActionError(error instanceof Error ? `分支失败：${error.message}` : "分支失败");
+			}
+		},
+		[branchThread, navigate, refreshThreads, threadId],
+	);
+	const handleDeleteMessage = useCallback(
+		async (message: MessageView) => {
+			await deleteMessage(message.id);
+		},
+		[deleteMessage],
 	);
 	const handleRichBlockRespond = useCallback(
 		async (messageId: string, blockId: string, input: RichBlockResponseInput) => {
@@ -279,6 +331,14 @@ export function ThreadPage() {
 			>
 			<div className="st-thread-main-column">
 			{deleted ? <p className="st-thread-deleted">这个对话已删除，历史只读。</p> : null}
+			{actionError ? (
+				<p className="st-error st-action-error" role="alert">
+					{actionError}
+					<button type="button" className="st-link-button" onClick={() => setActionError(undefined)}>
+						关闭
+					</button>
+				</p>
+			) : null}
 			{realtimeStatus === "fallback" ? (
 				<p className="st-realtime-note" role="status">
 					实时更新不可用，正在使用轮询。
@@ -304,6 +364,9 @@ export function ThreadPage() {
 				threadLabel={threadLabel}
 				onOpenThread={handleOpenThread}
 				onRichBlockRespond={deleted ? undefined : handleRichBlockRespond}
+				onReplyMessage={deleted ? undefined : handleReplyMessage}
+				onBranchMessage={deleted ? undefined : (message) => void handleBranchMessage(message)}
+				onDeleteMessage={deleted ? undefined : handleDeleteMessage}
 			/>
 			{a2aMatches && (a2aStatus === "error" || a2aError !== undefined) ? (
 				<p className="st-a2a-degraded" role="status">
@@ -340,13 +403,23 @@ export function ThreadPage() {
 						}
 						if (errors.length > 0) throw new Error(errors[0]);
 					}}
-					onSend={async (content, idempotencyKey, targetAgentIds, attachments) => {
-						if (targetAgentIds && attachments) await send(content, idempotencyKey, targetAgentIds, attachments);
+					onSend={async (content, idempotencyKey, targetAgentIds, attachments, replyTargetId) => {
+						if (replyTargetId !== undefined) {
+							if (targetAgentIds && attachments)
+								await send(content, idempotencyKey, targetAgentIds, attachments, replyTargetId);
+							else if (targetAgentIds)
+								await send(content, idempotencyKey, targetAgentIds, undefined, replyTargetId);
+							else if (attachments)
+								await send(content, idempotencyKey, undefined, attachments, replyTargetId);
+							else await send(content, idempotencyKey, undefined, undefined, replyTargetId);
+						} else if (targetAgentIds && attachments) await send(content, idempotencyKey, targetAgentIds, attachments);
 						else if (targetAgentIds) await send(content, idempotencyKey, targetAgentIds);
 						else if (attachments) await send(content, idempotencyKey, undefined, attachments);
 						else await send(content, idempotencyKey);
 						await refreshA2A();
 					}}
+					replyTo={replyTo}
+					onClearReply={() => setReplyTo(null)}
 					disabled={deleted}
 					disabledReason="这个对话已删除，不能再发送消息。"
 				/>

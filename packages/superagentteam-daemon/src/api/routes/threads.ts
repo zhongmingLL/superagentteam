@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isAbsolute } from "node:path";
-import type { Thread, ThreadGoal, ThreadTitleSource } from "@superagentteam/shared/types";
+import type { StoredMessage, Thread, ThreadGoal, ThreadTitleSource } from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
@@ -516,6 +516,142 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		return true;
 	}
 
+	async function branchThread(
+		request: IncomingMessage,
+		response: ServerResponse,
+		context: ApiRouteContext,
+		rawThreadId: string,
+	): Promise<true> {
+		const csrf = request.headers["x-csrf-token"];
+		const csrfToken = Array.isArray(csrf) ? csrf[0] : csrf;
+		if (!requireCsrf(context.session, csrfToken)) return fail(response, 403, "csrf_failed", "invalid CSRF token");
+		const resolved = resolveOwnedThread(response, context, rawThreadId);
+		if (resolved === true) return true;
+
+		let body: unknown;
+		try {
+			body = await readJsonBody(request);
+		} catch (error) {
+			if (error instanceof HttpError) return fail(response, error.status, error.code, error.message);
+			throw error;
+		}
+		if (body === undefined || typeof body !== "object" || body === null || Array.isArray(body)) {
+			return fail(response, 400, "invalid_input", "request body must be a JSON object");
+		}
+		const input = body as Record<string, unknown>;
+		if (typeof input.messageId !== "string" || input.messageId.trim() === "") {
+			return fail(response, 400, "invalid_input", "messageId is required");
+		}
+		if (typeof input.idempotencyKey !== "string" || input.idempotencyKey.trim() === "") {
+			return fail(response, 400, "invalid_input", "idempotencyKey is required");
+		}
+		const title =
+			input.title === undefined
+				? null
+				: typeof input.title === "string" && input.title.trim() !== ""
+					? input.title.trim()
+					: null;
+		if (input.title !== undefined && title === null) {
+			return fail(response, 400, "invalid_input", "title must be a non-empty string when provided");
+		}
+
+		const sourceMessage = options.runtime.messages.get(input.messageId);
+		if (!sourceMessage || sourceMessage.threadId !== resolved.threadId) {
+			return fail(response, 404, "message_not_found", `message ${input.messageId} not found in this thread`);
+		}
+		if (sourceMessage.lifecycle?.kind === "response" && sourceMessage.lifecycle.status === "processing") {
+			return fail(response, 409, "message_busy", "processing responses cannot be used as a branch point");
+		}
+
+		const branchId = `thread:${createHash("sha256")
+			.update(
+				`${context.session.userId}\0branch\0${resolved.threadId}\0${sourceMessage.id}\0${input.idempotencyKey}`,
+			)
+			.digest("hex")
+			.slice(0, 32)}`;
+		const existing = threads.get(branchId);
+		if (existing) {
+			if (existing.createdBy !== context.session.userId) {
+				return fail(response, 409, "idempotency_conflict", "branch id belongs to another user");
+			}
+			options.changeBus?.publish(existing.id, ["thread"]);
+			sendJson(response, 200, toView(existing, threads.unreadCount(context.session.userId, existing.id)));
+			return true;
+		}
+
+		const rows: StoredMessage[] = [];
+		let beforeSeq = sourceMessage.seq + 1;
+		while (rows.length < 2000) {
+			const page = options.runtime.messages.getByThreadBefore(resolved.threadId, beforeSeq, 200);
+			if (page.length === 0) break;
+			rows.unshift(...page);
+			beforeSeq = page[0]!.seq;
+			if (beforeSeq <= 1) break;
+		}
+
+		const now = clock();
+		const branch = threads.create({
+			id: branchId,
+			projectPath: resolved.thread.projectPath,
+			title: title ?? `${resolved.thread.title ?? "对话"} · 分支`,
+			titleSource: title === null ? "system" : "user",
+			createdBy: context.session.userId,
+			now,
+		});
+		for (const participant of resolved.thread.participants) {
+			threads.addParticipant(branchId, participant, now);
+		}
+
+		const copiedRows = rows.filter(
+			(row) => !(row.lifecycle?.kind === "response" && row.lifecycle.status === "processing"),
+		);
+		const idMap = new Map(
+			copiedRows.map((row) => [
+				row.id,
+				`msg:branch:${createHash("sha256").update(`${branchId}\0${row.id}`).digest("hex").slice(0, 32)}`,
+			]),
+		);
+		let index = 0;
+		for (const row of copiedRows) {
+			const copiedAttachments = [];
+			if (options.runtime.attachments && row.extra?.attachments) {
+				for (const attachment of row.extra.attachments) {
+					const stored = options.runtime.attachments.read(resolved.threadId, attachment.id);
+					if (!stored) continue;
+					try {
+						const [copied] = options.runtime.attachments.save(branchId, context.session.userId, [
+							{
+								fileName: stored.meta.fileName,
+								mimeType: stored.meta.mimeType,
+								dataBase64: stored.bytes.toString("base64"),
+							},
+						]);
+						if (copied) copiedAttachments.push(copied);
+					} catch {
+						// Best-effort branch copy; keep the text even if an attachment cannot be copied.
+					}
+				}
+			}
+			const replyTo = row.replyTo === undefined ? undefined : idMap.get(row.replyTo);
+			options.runtime.messages.append({
+				id: idMap.get(row.id)!,
+				threadId: branchId,
+				from: row.from,
+				content: row.content,
+				...(replyTo ? { replyTo } : {}),
+				...(copiedAttachments.length > 0 ? { extra: { attachments: copiedAttachments } } : {}),
+				now: now + index,
+			});
+			index += 1;
+		}
+		threads.touchLastActive(branchId, now + index);
+		options.changeBus?.publish(branchId, ["thread", "messages"]);
+		const created = threads.get(branchId);
+		if (!created) return fail(response, 500, "branch_create_failed", "branch thread disappeared after creation");
+		sendJson(response, 201, toView(created, threads.unreadCount(context.session.userId, branchId)));
+		return true;
+	}
+
 	async function handle(
 		request: IncomingMessage,
 		response: ServerResponse,
@@ -556,6 +692,10 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 			if (request.method === "PUT") return updateGoal(request, response, context, segments[0]!);
 			if (request.method === "DELETE") return clearGoal(request, response, context, segments[0]!);
 			return false;
+		}
+		if (segments.length === 2 && segments[1] === "branch") {
+			if (request.method !== "POST") return false;
+			return branchThread(request, response, context, segments[0]!);
 		}
 		if (segments.length !== 1) return false;
 		if (request.method === "PATCH") return updateThreadSettings(request, response, context, segments[0]!);

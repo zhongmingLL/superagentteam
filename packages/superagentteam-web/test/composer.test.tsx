@@ -198,4 +198,31 @@ describe("composer", () => {
 		expect(screen.queryByAltText("shot.png")).not.toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "发送" })).toBeDisabled();
 	});
+
+	it("shows, clears, and sends a reply reference", async () => {
+		const onSend = vi.fn(async () => {});
+		const onClearReply = vi.fn();
+		const { rerender } = render(
+			<Composer threadId="thread:1" onSend={onSend} replyTo={null} onClearReply={onClearReply} />,
+		);
+		expect(screen.queryByText(/引用 Agent A/)).not.toBeInTheDocument();
+
+		rerender(
+			<Composer
+				threadId="thread:1"
+				onSend={onSend}
+				replyTo={{ messageId: "msg:quoted", content: "quoted", senderLabel: "Agent A" }}
+				onClearReply={onClearReply}
+			/>,
+		);
+		expect(screen.getByText(/引用 Agent A/)).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "取消引用" }));
+		expect(onClearReply).toHaveBeenCalled();
+
+		fireEvent.change(screen.getByLabelText("消息内容"), { target: { value: "answer" } });
+		fireEvent.keyDown(screen.getByLabelText("消息内容"), { key: "Enter" });
+		await waitFor(() =>
+			expect(onSend).toHaveBeenCalledWith("answer", expect.any(String), undefined, undefined, "msg:quoted"),
+		);
+	});
 });

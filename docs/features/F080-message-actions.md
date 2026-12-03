@@ -1,7 +1,7 @@
 ---
 title: "F080: Message actions — select / reply / branch / delete / more"
 doc_kind: feature
-status: in-progress
+status: implemented
 created: 2026-12-04
 updated: 2026-12-04
 owner: 宪宪
@@ -68,7 +68,7 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
 
 - B: packages/superagentteam-daemon/test/f080-message-actions.test.ts
 - U: packages/superagentteam-web/test/message-actions.test.tsx
-- P: n/a — 合入后 3005 实机验收，证据回填 docs/design/F080/
+- P: docs/design/F080/f080-live-3005-branch-actions-1440.png
 
 ## 实施记录
 
@@ -83,3 +83,30 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
   - 更多：复制消息 ID / 文本（clipboard + fallback）。
 - 验证：daemon 677 passed / 5 skipped；web 248 passed；`npm run check`；f080 Playwright 3/3（操作面板、引用回复、分支、多选删除）。
 - 视觉：`docs/design/F080/`（isolated 3007：1440 操作面板/引用条/多选，390 底部 sheet）。
+
+## 验收证据
+
+- 交付：PR #369 merged `0145c611b5d7ba2fb8945eea542cb5949b642acf`；reviewed HEAD
+  `2bc16d0b2b46564af0f01ebe63146272330136c2`；砚砚 approve；CI 5/5
+  （e2e-browser 首轮命中 F079 断言竞态，修复后全绿）。
+- Post-close：PR #370 merged `b3b9a721ecaa26e219f2374d41e249558eb84e68`；修复空文本
+  agent response 在操作面板/引用块中被误标为「图片消息」的 fallback；砚砚 approve。
+- Runtime：3005/3014 部署 `b3b9a721e`，bootSequence 150；health 双绿、write path ok。
+- 实机（3005）：
+  - `F080 实机验收` thread（`thread:f4ded21c-af06-47ca-b2b9-17f8d647a169`）发送
+    `@agentA 只回复：收到`，Agent A 回复「收到，引用回复测试已看到。我在线，可以继续验收测试。」
+  - 引用回复写入 `replyTo` 并显示引用块；
+  - 从第一条消息创建 `F080 实机验收 · 分支`，历史消息复制成功；
+  - 在分支 thread 删除复制消息后剩余消息数 = 0；
+  - 操作面板 1440/390、引用条、多选栏均实拍。
+- 截图：`docs/design/F080/f080-live-3005-actions-1440.png`、
+  `f080-live-3005-reply-composer-1440.png`、`f080-live-3005-reply-quote-1440.png`、
+  `f080-live-3005-branch-1440.png`、`f080-live-3005-branch-actions-1440.png`、
+  `f080-live-3005-after-delete-1440.png`、`f080-live-3005-actions-390.png`。
+
+## v2（deferred）
+
+- 朗读（TTS）按 operator 指示暂不做。
+- 删除消息的附件文件与 retired queue row orphan 清理。
+- 分支复制只保留正文/作者/replyTo/附件，rich blocks/toolEvents 不复制；最多 2000 条。
+- 消息操作目前只挂在普通消息行；cross-post / private A2A / multi-mention 特殊卡片未接入。

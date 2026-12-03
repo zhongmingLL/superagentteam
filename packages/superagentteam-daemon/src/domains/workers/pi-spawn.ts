@@ -1,4 +1,13 @@
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+	copyFileSync,
+	type Dirent,
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AccountConfig, AgentSession } from "@superagentteam/shared/types";
@@ -31,9 +40,49 @@ export interface PiSpawnOptions {
 	clock?: () => number;
 }
 
-function safeWorkerDirName(workerId: string): string {
+export function safeWorkerDirName(workerId: string): string {
 	const safe = workerId.replace(/[^A-Za-z0-9._-]/g, "-");
 	return safe.length > 0 ? safe : "worker";
+}
+
+/**
+ * F018 post-close: worker agent dirs are per-spawn transient config
+ * (auth.json/models.json/models-store.json). They are NOT session state; the
+ * pi session file lives in AgentSession.piSessionFile. Sweep only orphan
+ * directories, never root files or live worker dirs.
+ */
+export function sweepOrphanWorkerDirs(input: {
+	workerAgentDir: string;
+	liveWorkerIds: Iterable<string>;
+	minAgeMs?: number;
+	now?: number;
+}): number {
+	if (!existsSync(input.workerAgentDir)) return 0;
+	const live = new Set([...input.liveWorkerIds].map(safeWorkerDirName));
+	const now = input.now ?? Date.now();
+	const minAgeMs = input.minAgeMs ?? 60 * 60 * 1000;
+	let entries: Dirent[];
+	try {
+		entries = readdirSync(input.workerAgentDir, { withFileTypes: true });
+	} catch {
+		return 0;
+	}
+	let removed = 0;
+	for (const entry of entries) {
+		if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+		if (live.has(entry.name)) continue;
+		const path = join(input.workerAgentDir, entry.name);
+		try {
+			const stat = lstatSync(path);
+			if (!stat.isDirectory() || stat.isSymbolicLink()) continue;
+			if (now - stat.mtimeMs < minAgeMs) continue;
+			rmSync(path, { recursive: true, force: true });
+			removed += 1;
+		} catch {
+			// Best-effort: a concurrent release may already have removed it.
+		}
+	}
+	return removed;
 }
 
 function writePrivateJson(path: string, data: unknown): void {
@@ -242,7 +291,17 @@ export class PiWorkerSpawnPort implements WorkerSpawnPort {
 			};
 		} catch (error) {
 			await connection.finish("spawn-failed").catch(() => {});
+			this.dispose(input.workerId);
 			throw error;
+		}
+	}
+
+	/** F018 post-close: remove the per-spawn transient agent dir. */
+	dispose(workerId: string): void {
+		try {
+			rmSync(join(this.options.workerAgentDir, safeWorkerDirName(workerId)), { recursive: true, force: true });
+		} catch {
+			// Best-effort; the startup/reaper sweep owns retries.
 		}
 	}
 }

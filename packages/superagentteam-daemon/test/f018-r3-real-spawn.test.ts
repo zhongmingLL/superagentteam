@@ -1,10 +1,16 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentSession } from "@superagentteam/shared/types";
 import { afterEach, describe, expect, it } from "vitest";
 import { AccountStore } from "../src/domains/accounts/store.ts";
-import { freshPiSessionId, PiWorkerSpawnPort, resolveRichMessagingSkillPath } from "../src/domains/workers/pi-spawn.ts";
+import {
+	freshPiSessionId,
+	PiWorkerSpawnPort,
+	resolveRichMessagingSkillPath,
+	safeWorkerDirName,
+	sweepOrphanWorkerDirs,
+} from "../src/domains/workers/pi-spawn.ts";
 
 // F018 R3-d: real child-process spawn contract. This is not a mock spawn port:
 // PiWorkerSpawnPort launches a Node process over stdio and speaks the pi RPC
@@ -215,5 +221,53 @@ describe("freshPiSessionId", () => {
 		expect(id).toMatch(/^sat-sess-t1-a1-0-[a-z0-9]+$/);
 		expect(id).not.toContain(":");
 		expect(id).toMatch(/^[A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9]$/);
+	});
+});
+
+describe("worker agent dir cleanup", () => {
+	it("dispose removes only the per-worker dir", () => {
+		const dir = mkdtempSync(join(tmpdir(), "f018-cleanup-"));
+		dirs.push(dir);
+		const workerAgentDir = join(dir, "agent");
+		const workerDir = join(workerAgentDir, safeWorkerDirName("worker-1"));
+		mkdirSync(workerDir, { recursive: true });
+		writeFileSync(join(workerDir, "auth.json"), "{}");
+		writeFileSync(join(workerAgentDir, "models.json"), "{}");
+		const port = new PiWorkerSpawnPort({
+			cliPath: join(dir, "stub-cli.cjs"),
+			sessionDir: join(dir, "sessions"),
+			workerAgentDir,
+		});
+		port.dispose("worker-1");
+		expect(existsSync(workerDir)).toBe(false);
+		expect(existsSync(join(workerAgentDir, "models.json"))).toBe(true);
+	});
+
+	it("sweeps old orphan dirs but keeps live, young and root files", () => {
+		const dir = mkdtempSync(join(tmpdir(), "f018-sweep-"));
+		dirs.push(dir);
+		const workerAgentDir = join(dir, "agent");
+		mkdirSync(workerAgentDir, { recursive: true });
+		const live = join(workerAgentDir, safeWorkerDirName("live-1"));
+		const oldOrphan = join(workerAgentDir, safeWorkerDirName("old-1"));
+		const youngOrphan = join(workerAgentDir, safeWorkerDirName("young-1"));
+		mkdirSync(live);
+		mkdirSync(oldOrphan);
+		mkdirSync(youngOrphan);
+		const rootFile = join(workerAgentDir, "models.json");
+		writeFileSync(rootFile, "{}");
+		const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+		utimesSync(oldOrphan, old, old);
+		const removed = sweepOrphanWorkerDirs({
+			workerAgentDir,
+			liveWorkerIds: ["live-1"],
+			minAgeMs: 60 * 60 * 1000,
+			now: Date.now(),
+		});
+		expect(removed).toBe(1);
+		expect(existsSync(live)).toBe(true);
+		expect(existsSync(oldOrphan)).toBe(false);
+		expect(existsSync(youngOrphan)).toBe(true);
+		expect(existsSync(rootFile)).toBe(true);
 	});
 });

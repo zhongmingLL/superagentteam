@@ -37,6 +37,8 @@ export interface WorkerSpawnPort {
 		/** Child-TurnExecution capability token for the A2A control channel. */
 		credentialToken: string;
 	}): Promise<SpawnedWorker>;
+	/** F018 post-close: best-effort removal of the per-spawn transient agent dir. */
+	dispose?(workerId: string): void;
 }
 
 export interface WorkerHandle {
@@ -176,6 +178,7 @@ export class WorkerPool {
 					await connection.finish("token-rotation").catch(() => {});
 					this.workers.release(existing.workerId, now);
 					this.bindings.unbind(session.id, existing.generation);
+					this.spawnPort.dispose?.(existing.workerId);
 				}
 			}
 		}
@@ -223,6 +226,7 @@ export class WorkerPool {
 		await handle.connection.finish("turn-complete").catch(() => {});
 		this.workers.release(handle.workerId, now);
 		this.bindings.unbind(handle.agentSessionId, handle.generation);
+		this.spawnPort.dispose?.(handle.workerId);
 	}
 
 	snapshotMetrics(): Readonly<WorkerPoolMetrics> {
@@ -236,6 +240,7 @@ export class WorkerPool {
 			this.credentialTokens.delete(workerId);
 			await connection.finish(reason).catch(() => {});
 			this.workers.release(workerId, now);
+			this.spawnPort.dispose?.(workerId);
 		}
 		this.liveConnections.clear();
 		this.acquiredAt.clear();

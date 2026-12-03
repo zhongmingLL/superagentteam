@@ -118,3 +118,27 @@ Clowder AI 已有成熟方案可借鉴：
   初始执行行折叠 → queue 快照出现后自动展开（在跑 2 / 排队 1 / 处理这条）→
   点击 composer 后仍保持展开；未改 runtime 数据。
   截图：`docs/design/F078/f078-live-3005-auto-expand-1440.png`。
+
+## Post-close fix (2026-12-03): manual retry keeps the latest failure visible
+
+operator 复测：404 → `invalid_config`，手动重试 6 次；线程侧在 retry 窗口出现
+“空消息占位”，容易被误读为“没反应”。
+
+根因：`requestRetry` 把同一 invocation + agent 的所有 failed response 都标
+`retryFragment`，包括最新可见失败；新 attempt 尚未产出 response 时，聊天列表
+没有失败标记。
+
+修复：
+
+- `requestRetry` 不再在 admission 时折叠失败 response。
+- 新的 terminal failure（pre-handoff converge 或 T2 commit）到来时，
+  `foldOlderFailedResponses` 只折叠旧失败，保留当前失败可见。
+- T2 completed 成功时折叠旧失败，只保留成功气泡。
+- 自动重试的中间 attempt 仍由 `retryFragment` 折叠。
+
+验证：
+
+- `f018-r2a-dispatch.test.ts` 覆盖「手动重试后始终保留一个可见失败」以及
+  「新 terminal failure 折叠旧失败」。
+- `f044-route-fullstack-e2e.test.ts` 覆盖成功重试后旧失败折叠为 fragment。
+- Web 侧沿用 `retryFragment` 过滤，不需要新增 UI 组件。

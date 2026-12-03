@@ -3,6 +3,7 @@ import type { InvocationAttempt, ProviderFailureDiagnostics, TurnExecution } fro
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
 import type { MultiMentionStore } from "../../a2a/multi-mention/store.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
+import { foldOlderFailedResponses } from "../../messages/fold-failed-responses.ts";
 import type { AgentReadStateStore, MessageStore } from "../../messages/store.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
 import type { AgentSessionStore } from "../../sessions/store.ts";
@@ -185,6 +186,9 @@ export class RouteResponseCommitter {
 					// settling tail (refs + draft + pending) so a crash between
 					// terminalize and tail completes here (round-1 P2).
 					result = { outcome: "already_terminal", responseMessageId: attempt.responseMessageId! };
+					if (response.lifecycle.status === "completed" || response.lifecycle.status === "failed") {
+						this.foldOlderFailed(attempt, response.id, now);
+					}
 					this.settlingTail(attempt, now);
 					return;
 				}
@@ -219,6 +223,9 @@ export class RouteResponseCommitter {
 					},
 					now,
 				);
+				if (status === "completed" || status === "failed") {
+					this.foldOlderFailed(attempt, response.id, now);
+				}
 			}
 			this.settlingTail(attempt, now);
 		});
@@ -234,6 +241,17 @@ export class RouteResponseCommitter {
 		if (attempt.responseMessageId) {
 			this.deps.multiMention?.markResponseTerminalByMessage(attempt.responseMessageId);
 		}
+	}
+
+	/** F078 post-close fix: one visible failed bubble per invocation + agent. */
+	private foldOlderFailed(attempt: InvocationAttempt, keepMessageId: string, now: number): void {
+		foldOlderFailedResponses(this.deps.messages, {
+			threadId: attempt.threadId,
+			invocationId: attempt.parentInvocationId,
+			agentId: attempt.targetAgentId,
+			keepMessageId,
+			now,
+		});
 	}
 
 	/**

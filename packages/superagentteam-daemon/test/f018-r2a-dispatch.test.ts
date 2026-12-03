@@ -863,17 +863,76 @@ describe("QueueProcessor (0007 §3.2)", () => {
 		const invocationId = `inv:t1:${submitted.message.id}`;
 		expect(processor.requestRetry(invocationId).outcome).toBe("admitted");
 		expect(w.queue.listQueued("t1")).toHaveLength(1);
+		const failedResponses = w.messages
+			.getByThread("t1", 50)
+			.filter((message) => message.lifecycle?.kind === "response" && message.lifecycle.status === "failed");
 		expect(
-			w.messages
-				.getByThread("t1", 50)
-				.filter((message) => message.lifecycle?.kind === "response" && message.lifecycle.status === "failed")
-				.every((message) => message.lifecycle?.kind === "response" && message.lifecycle.retryFragment === true),
-		).toBe(true);
+			failedResponses.filter(
+				(message) => message.lifecycle?.kind === "response" && message.lifecycle.retryFragment === true,
+			),
+		).toHaveLength(3);
+		const visibleFailures = failedResponses.filter(
+			(message) => message.lifecycle?.kind === "response" && message.lifecycle.retryFragment !== true,
+		);
+		expect(visibleFailures).toHaveLength(1);
+		expect(
+			visibleFailures[0]?.lifecycle?.kind === "response"
+				? visibleFailures[0].lifecycle.diagnostics?.attempt
+				: undefined,
+		).toBe(4);
 		fail = false;
 		await processor.drain("t1", "u1");
 		const attempt = w.attempts.getLatest(invocationId, "a1");
 		expect(attempt?.attempt).toBe(5);
 		expect(attempt?.deliveryState).toBe("appended");
+	});
+
+	it("F078 post-close: manual retry keeps only the latest terminal failure visible", async () => {
+		const w = makeWorld();
+		const submitted = w.ingress.submit({ threadId: "t1", userId: "u1", body: "go @a1", now: 10 });
+		let now = 1000;
+		const processor = new QueueProcessor({
+			db: w.db,
+			registry: w.registry,
+			queue: w.queue,
+			records: w.records,
+			turns: w.turns,
+			attempts: w.attempts,
+			sessions: w.sessions,
+			credentials: w.credentials,
+			drafts: w.drafts,
+			messages: w.messages,
+			threads: w.threads,
+			tracker: w.tracker,
+			router: dispatchRouter(w.invoker, async () => {
+				throw new Error('403: {"code":"model_access_denied","message":"No permission to access model"}');
+			}),
+			clock: () => now,
+		});
+		await processor.drain("t1", "u1");
+		const invocationId = `inv:t1:${submitted.message.id}`;
+		const firstFailed = w.messages
+			.getByThread("t1", 50)
+			.filter((message) => message.lifecycle?.kind === "response" && message.lifecycle.status === "failed");
+		expect(firstFailed).toHaveLength(1);
+		expect(
+			firstFailed[0]?.lifecycle?.kind === "response" ? firstFailed[0].lifecycle.retryFragment : undefined,
+		).toBeUndefined();
+
+		expect(processor.requestRetry(invocationId).outcome).toBe("admitted");
+		now += 600_000;
+		await processor.drain("t1", "u1");
+		const failedResponses = w.messages
+			.getByThread("t1", 50)
+			.filter((message) => message.lifecycle?.kind === "response" && message.lifecycle.status === "failed");
+		expect(failedResponses).toHaveLength(2);
+		const visible = failedResponses.filter(
+			(message) => message.lifecycle?.kind === "response" && message.lifecycle.retryFragment !== true,
+		);
+		expect(visible).toHaveLength(1);
+		expect(visible[0]?.lifecycle?.kind === "response" ? visible[0].lifecycle.diagnostics?.attempt : undefined).toBe(
+			2,
+		);
 	});
 
 	it("F034: canceling a running target terminalizes canceled and does not requeue", async () => {

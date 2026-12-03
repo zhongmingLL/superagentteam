@@ -327,6 +327,13 @@ describe("F044 route ownership full-stack E2E v2", () => {
 		await waitFor(() => (runtime.records.get(invocationId)?.status === "completed" ? true : null), 10_000);
 		expect(runtime.records.get(invocationId)?.status).toBe("completed");
 		expect(runtime.queue.listQueued(thread.id)).toHaveLength(0);
+		const failedResponses = runtime.messages
+			.getByThread(thread.id, 50)
+			.filter((message) => message.lifecycle?.kind === "response" && message.lifecycle.status === "failed");
+		expect(failedResponses).toHaveLength(1);
+		expect(
+			failedResponses[0]?.lifecycle?.kind === "response" ? failedResponses[0].lifecycle.retryFragment : undefined,
+		).toBe(true);
 		const failures = runtime.messages
 			.getByThread(thread.id, 50)
 			.filter((message) => message.lifecycle?.kind === "delivery_failure");

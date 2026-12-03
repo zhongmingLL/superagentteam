@@ -54,6 +54,8 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
 - 不做转发到其他 thread、消息内标注、完整文本选择引用、永久删除。
 - 朗读（TTS）本轮不做，记 v2；不接服务端或浏览器语音。
 - 不做跨 thread 批量移动。
+- 分支复制只保留正文、作者、replyTo、附件；rich blocks/toolEvents 不复制。
+- 删除为软删除；附件文件与已 retired 队列行的 orphan 清理记 v2。
 
 ## 风险与验证
 

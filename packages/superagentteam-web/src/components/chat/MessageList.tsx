@@ -272,7 +272,7 @@ function ReplyQuote({
 	if (!message.replyTo) return null;
 	const quoted = messagesById.get(message.replyTo);
 	if (!quoted) {
-		return <div className="st-message-reply is-missing">原消息已删除</div>;
+		return <div className="st-message-reply is-missing">原消息不可见</div>;
 	}
 	const sender =
 		quoted.from.kind === "user"

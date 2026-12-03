@@ -134,7 +134,7 @@ export function MessageActions({
 					</div>
 				) : moreOpen ? (
 					<div className="st-message-action-more">
-						<button type="button" onClick={() => void copy(message.id, "消息 ID ")}>
+						<button type="button" onClick={() => void copy(message.id, "消息 ID")}>
 							<Icon name="copy" size={16} />
 							<span>复制消息 ID</span>
 						</button>

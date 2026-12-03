@@ -125,6 +125,6 @@ describe("message actions", () => {
 				onResumeLatest={() => {}}
 			/>,
 		);
-		expect(screen.getByText("原消息已删除")).toBeInTheDocument();
+		expect(screen.getByText("原消息不可见")).toBeInTheDocument();
 	});
 });

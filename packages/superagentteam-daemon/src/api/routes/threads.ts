@@ -590,7 +590,7 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		}
 
 		const now = clock();
-		const branch = threads.create({
+		threads.create({
 			id: branchId,
 			projectPath: resolved.thread.projectPath,
 			title: title ?? `${resolved.thread.title ?? "对话"} · 分支`,

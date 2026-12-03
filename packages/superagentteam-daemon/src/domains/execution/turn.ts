@@ -263,6 +263,7 @@ export class RunAgentTurn implements TurnRunner {
 				const promptResult = await handle.connection.promptAndWait(context.prompt, {
 					timeoutMs: this.deps.promptTimeoutMs ?? 300_000,
 					signal: prepared.signal,
+					...(context.images && context.images.length > 0 ? { images: context.images } : {}),
 					onAccepted: () => {
 						runInTransaction(this.deps.db, () => {
 							this.deps.attempts.markPromptDelivered(prepared.attemptId, {

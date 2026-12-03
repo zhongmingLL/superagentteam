@@ -111,7 +111,7 @@ owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 | `memory` | evidence index / recall / session digest / cue | F102, F152, F209, F221, F227, F231, F255, F260, F263, F271, F276, F282, F287, F321 | W6 | **R1** | 只取代码证据相关；个人记忆 drop |
 | `observability` | OTel / telemetry / invocation trajectory | F153, F299, F150, F130 | W6/W7 | **R1** | 复用 raw telemetry；轨迹 UI 可选 |
 | `routing-context` | live routing context / availability / preferences | F293 | W3/W5 | **R1** | role/provider routing；不替代 dispatch |
-| `thread-chat-surface` | thread chat runtime / composer / timeline | F229 | W7 | **R1** | M0 前端；C→A |
+| `thread-chat-surface` | thread chat runtime / composer / timeline | F229 | W7 | **R1** | M0 前端；C→A；F079 composer @ 选择器 + 图片输入已按 R1 适配（见 `thread-chat-surface.md`） |
 | `thread-navigation` | thread labels / pins / sidebar / filters | F057, F095, F187, F277, F297 | W7 | **R1** | M0 thread 导航 |
 
 > P1-active 依据：与 code agent 相关，但不阻塞 W0–W4。`code-intelligence` / `github-signals` / `memory` / `observability` / `routing-context` / `mcp-surface-governance` 属扩展基础设施或代码能力；`hub-action-surface` / `thread-chat-surface` / `thread-navigation` 属 operator surface；`human-disposition-feedback` 属 SOP 扩展。

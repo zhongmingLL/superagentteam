@@ -1,0 +1,76 @@
+---
+title: "F079: Composer @ mention picker + image attachments"
+doc_kind: feature
+status: in-progress
+created: 2026-12-03
+updated: 2026-12-03
+owner: 宪宪
+topics: [composer, mention, attachment, image]
+---
+
+# F079: Composer @ mention picker + image attachments
+
+## 背景
+
+operator 2026-12-03 要求输入框对齐 Clowder 的交互：
+
+1. 直接输入 `@` 时系统检测并弹出成员选择器，选中后插入可路由的 mention。
+2. `@` 是寻址语法，不属于猫猫名字；agent prompt 不能把 `@id` 当成自己的名字。
+3. 输入框增加 `+` 按钮；参考 Clowder 的 composer 菜单，至少支持选择图片并随消息发送。
+
+参考截图（Clowder Hub composer，本地只读参考）：
+`/home/ming/agent/clowder-ai/packages/web/src/components/ChatInput.tsx`、
+`chat-input-options.ts`、`ChatInputMenus.tsx`。
+
+## 用户结果
+
+- 在输入框输入 `@` 后出现成员列表；可继续输入过滤，↑/↓ 选择，Enter/Tab 或点击插入；Esc 关闭。
+- 选中的成员插入其首个 `mentionPattern`（单层 `@`，不出现 `@@name`），并保留可继续输入的文本。
+- agent 在 thread prompt 中看到的是“名字 + agent id + mention handles”，明确 `@` 只是寻址语法。
+- `+` 按钮打开输入选项菜单；选择图片后出现缩略图，可删除；发送后消息内展示图片。
+- 图片写入 daemon 数据目录并以 thread 归属校验后提供读取；agent 本轮通过 pi RPC `images` 真正看到图片内容。
+
+## 验收标准
+
+- AC-1：`@` 触发/过滤/键盘选择/点击选择/Esc 关闭全部可用；插入只含一个 `@` 前缀。
+- AC-2：mention 路由仍由 daemon `parseOperatorMentions` 解析；`buildThreadPrompt` 不再输出 `You are @<agentId>` 或 `Participants: @id`。
+- AC-3：`+` 菜单可选图片（PNG/JPEG/WebP/GIF，单张 ≤ 8MB，最多 4 张，总计 ≤ 16MB），支持预览、移除；也支持从剪贴板粘贴图片。
+- AC-4：消息发送携带图片元数据；daemon 校验 magic bytes、大小、数量，保存到 `<dataDir>/attachments/`，消息历史返回附件元数据，图片按 thread owner 鉴权读取。
+- AC-5：触发本轮消息的图片以 base64 `ImageContent` 传给 pi worker；无图片时行为不变。
+- AC-6：web/daemon 定向测试、typecheck/build 通过；3005 实机完成 @ 选择、图片上传/发送/展示验收；独立 review 覆盖最终 HEAD。
+
+## 设计
+
+- Shared：新增 `MessageAttachment` / `MessageAttachmentInput` 和附件限制常量；`StoredMessage.extra.attachments` 保存消息附件元数据（不新增 DB migration）。
+- Daemon：
+  - `domains/attachments/store.ts`：magic-byte 校验、文件名清洗、thread 哈希目录、manifest + 文件读写、删除回滚。
+  - `POST /api/messages` 接受 `attachments[]`（JSON base64）；先保存附件，再 ingress，失败回滚文件；允许“仅图片”消息。
+  - `GET /api/attachments/:id?threadId=`：session + thread owner 校验后返回图片字节。
+  - `HistoryAssembler` 读取触发消息的附件，放入 `TurnContext.images`；`RunAgentTurn` 传给 pi RPC `prompt` 的 `images`。
+- Web：
+  - `Composer` 新增 mention 状态机、成员 listbox、`+` 菜单、图片选择/粘贴/预览/移除。
+  - `chat/api` / `chat/store` / `ThreadPage` 传递 `attachments`。
+  - `MessageList` 渲染消息图片附件。
+
+## 非目标
+
+- 非图片任意文件、PDF、音频、视频上传。
+- whisper / 引用对话 / 发送策略菜单（Clowder 截图中的其他 composer 选项）。
+- 历史图片在每次后续 turn 重发；会话恢复后只保留文字引用，首轮图片内容进入 pi session。
+- warm worker 复用（F018 独立设计）。
+
+## 风险与验证
+
+- 数据：附件目录与 manifest 写入；失败回滚；不触碰既有 DB schema。
+- 安全：仅图片 magic bytes；文件名不参与路径；大小/数量上限；GET 必须 thread owner；无 public 目录。
+- 契约：`/api/messages` 可选字段、`extra.attachments`、`AgentTurnInput.context.images`；旧调用不传时保持原行为。
+- 验证：daemon 附件/assembler/RPC 测试 + web composer/message tests + typecheck/build；真实 3005 图片与 @ 选择截图。
+
+## 实施记录
+
+- 2026-12-03：立项并开始实现。
+- 2026-12-03：实现完成，进入验证：
+  - Composer：`@` listbox（过滤/↑↓/Enter/Tab/点击/Esc）、单层 `@pattern` 插入；`+` 菜单“上传图片/提到成员”；图片选择/粘贴/预览/移除。
+  - Daemon：`domains/attachments/store.ts`（magic bytes/数量/总大小/路径安全）、`POST /api/messages` 附件保存与失败回滚、`GET /api/attachments/:id` owner 校验读取。
+  - Prompt：`buildThreadPrompt` 改为 displayName + agent id + mention handles，并明确 leading `@` 是寻址语法；触发消息图片经 `TurnContext.images` → pi RPC `prompt.images`。
+  - 验证：daemon 673 passed/5 skipped；web 243 passed；`npm run check`；web typecheck/build；`f079-composer` Playwright 3/3（@ 选择、加号图片预览/移除、发送图片并渲染）。

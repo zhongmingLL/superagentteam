@@ -8,6 +8,7 @@ import { verifyConsoleToken } from "./console-link.ts";
 import { sendError, sendJson } from "./http.ts";
 import { type AgentRoutes, createAgentRoutes } from "./routes/agents.ts";
 import { type ArtifactRoutes, createArtifactRoutes } from "./routes/artifacts.ts";
+import { type AttachmentRoutes, createAttachmentRoutes } from "./routes/attachments.ts";
 import type { ApiRouteContext } from "./routes/context.ts";
 import { createEventRoutes, type EventRoutes } from "./routes/events.ts";
 import { createInvocationRoutes, type InvocationRoutes } from "./routes/invocations.ts";
@@ -108,6 +109,9 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 		: null;
 	const artifactRoutes: ArtifactRoutes | null = options.a2a
 		? createArtifactRoutes({ runtime: options.a2a.runtime })
+		: null;
+	const attachmentRoutes: AttachmentRoutes | null = options.a2a
+		? createAttachmentRoutes({ runtime: options.a2a.runtime })
 		: null;
 	const trajectoryRoutes: TrajectoryRoutes | null = options.a2a
 		? createTrajectoryRoutes({ runtime: options.a2a.runtime })
@@ -280,6 +284,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (messageRoutes && (await messageRoutes.handle(request, response, url, context))) return true;
 			if (messageActionRoutes && (await messageActionRoutes.handle(request, response, url, context))) return true;
 			if (workspaceRoutes && (await workspaceRoutes.handle(request, response, url, context))) return true;
+			if (attachmentRoutes?.handle(request, response, url, context)) return true;
 			if (artifactRoutes?.handle(request, response, url, context)) return true;
 			if (trajectoryRoutes?.handle(request, response, url, context)) return true;
 			if (agentRoutes && (await agentRoutes.handle(request, response, url, context))) return true;
@@ -290,6 +295,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 				!messageRoutes ||
 				!messageActionRoutes ||
 				!workspaceRoutes ||
+				!attachmentRoutes ||
 				!artifactRoutes ||
 				!trajectoryRoutes ||
 				!queueRoutes ||

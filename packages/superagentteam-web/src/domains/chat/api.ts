@@ -1,4 +1,6 @@
 import type {
+	MessageAttachment,
+	MessageAttachmentInput,
 	MessageContent,
 	MessageFrom,
 	MessageLifecycle,
@@ -42,6 +44,7 @@ export interface MessageView {
 			allFailed?: boolean;
 		};
 		targetAgentIds?: string[];
+		attachments?: MessageAttachment[];
 	} & Record<string, unknown>;
 }
 
@@ -61,6 +64,7 @@ export interface SendMessageInput {
 	content: string;
 	idempotencyKey: string;
 	targets?: string[];
+	attachments?: MessageAttachmentInput[];
 }
 
 export interface SendMessageReceipt {

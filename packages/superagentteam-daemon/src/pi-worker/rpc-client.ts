@@ -168,7 +168,12 @@ export class RpcConnection {
 
 	async promptAndWait(
 		message: string,
-		options: { timeoutMs: number; signal?: AbortSignal; onAccepted?: () => void },
+		options: {
+			timeoutMs: number;
+			signal?: AbortSignal;
+			onAccepted?: () => void;
+			images?: Array<{ data: string; mimeType: string }>;
+		},
 	): Promise<{ aborted: boolean }> {
 		if (this.prompting) throw new Error("RPC connection is already prompting");
 		this.prompting = true;
@@ -223,7 +228,22 @@ export class RpcConnection {
 			}
 		}
 		try {
-			const response = await this.request({ type: "prompt", message }, 30_000);
+			const response = await this.request(
+				{
+					type: "prompt",
+					message,
+					...(options.images && options.images.length > 0
+						? {
+								images: options.images.map((image) => ({
+									type: "image",
+									data: image.data,
+									mimeType: image.mimeType,
+								})),
+							}
+						: {}),
+				},
+				30_000,
+			);
 			if (!response.success) {
 				finish(new RpcRequestError("prompt", response.error ?? "prompt rejected"));
 				return settled;

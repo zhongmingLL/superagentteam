@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { QueueEntry, RichMessageExtra, StoredMessage } from "@superagentteam/shared/types";
+import type { QueueEntry, StoredMessage } from "@superagentteam/shared/types";
 import { canonicalJson } from "../../../infrastructure/canonical-json.ts";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
 import type { ChangeBus } from "../../../infrastructure/events/bus.ts";
@@ -46,7 +46,7 @@ export interface SubmitOperatorMessageInput {
 	/** CLI `--to` / caller-supplied agent ids; bypasses body/implicit routing. */
 	targetAgentIds?: string[];
 	replyTo?: string;
-	extra?: { rich?: RichMessageExtra };
+	extra?: StoredMessage["extra"];
 	now: number;
 }
 

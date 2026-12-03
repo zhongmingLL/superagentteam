@@ -340,8 +340,10 @@ export function ThreadPage() {
 						}
 						if (errors.length > 0) throw new Error(errors[0]);
 					}}
-					onSend={async (content, idempotencyKey, targetAgentIds) => {
-						if (targetAgentIds) await send(content, idempotencyKey, targetAgentIds);
+					onSend={async (content, idempotencyKey, targetAgentIds, attachments) => {
+						if (targetAgentIds && attachments) await send(content, idempotencyKey, targetAgentIds, attachments);
+						else if (targetAgentIds) await send(content, idempotencyKey, targetAgentIds);
+						else if (attachments) await send(content, idempotencyKey, undefined, attachments);
 						else await send(content, idempotencyKey);
 						await refreshA2A();
 					}}

@@ -158,6 +158,12 @@ function renderSender(message: StoredMessage): string {
 	return `system:${message.from.service}`;
 }
 
+function renderAttachmentRefs(message: StoredMessage): string {
+	const attachments = message.extra?.attachments;
+	if (!attachments || attachments.length === 0) return "";
+	return ` [images: ${attachments.map((attachment) => attachment.fileName).join(", ")}]`;
+}
+
 /**
  * 0020 R2: buildThreadPrompt — thread/participants/recent messages for the
  * agent's prompt. Contract: no task-first scaffolding ("# Task" heading);
@@ -166,6 +172,9 @@ function renderSender(message: StoredMessage): string {
  */
 export function buildThreadPrompt(input: BuildThreadPromptInput): string {
 	const { thread, participants, rows, selfAgentId, knownAgents, maxChars } = input;
+	const self = knownAgents?.find((agent) => agent.id === selfAgentId);
+	const displayNameOf = (agentId: string): string =>
+		knownAgents?.find((agent) => agent.id === agentId)?.displayName ?? agentId;
 	const rosterLines =
 		knownAgents && knownAgents.length > 0
 			? [
@@ -180,8 +189,15 @@ export function buildThreadPrompt(input: BuildThreadPromptInput): string {
 	const header = [
 		`# Thread: ${thread.title ?? thread.id}`,
 		`Project: ${thread.projectPath}`,
-		`Participants: ${participants.map((id) => `@${id}`).join(", ")}`,
-		`You are @${selfAgentId}.`,
+		`Participants: ${participants
+			.map((id) => {
+				const name = displayNameOf(id);
+				return name === id ? id : `${name} (agent id ${id})`;
+			})
+			.join(", ")}`,
+		self
+			? `You are ${self.displayName} (agent id ${self.id}); your @-mention handles: ${self.mentionPatterns.join(", ")}. A leading @ is addressing syntax, not part of your name.`
+			: `You are agent ${selfAgentId}. A leading @ in messages is addressing syntax, not part of your name.`,
 		"Your ordinary final response is committed to this thread automatically; use superagentteam_post_message only for a separate proactive message or to wake another agent.",
 		"",
 		...rosterLines,
@@ -192,7 +208,7 @@ export function buildThreadPrompt(input: BuildThreadPromptInput): string {
 	let used = header.length;
 	let truncated = false;
 	for (const message of rows) {
-		const line = `[seq ${message.seq}] ${renderSender(message)}: ${message.content}`;
+		const line = `[seq ${message.seq}] ${renderSender(message)}: ${message.content}${renderAttachmentRefs(message)}`;
 		if (maxChars !== undefined && used + line.length > maxChars) {
 			truncated = true;
 			break;

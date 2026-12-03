@@ -226,6 +226,35 @@ function multiMentionStatusLabel(status: string): string {
 	return status;
 }
 
+function attachmentUrl(threadId: string, attachmentId: string): string {
+	return `/api/attachments/${encodeURIComponent(attachmentId)}?threadId=${encodeURIComponent(threadId)}`;
+}
+
+function MessageAttachments({ message }: { message: MessageView }) {
+	const attachments = message.extra?.attachments;
+	if (!attachments || attachments.length === 0) return null;
+	return (
+		<div className="st-message-attachments" data-testid="message-attachments">
+			{attachments.map((attachment) => {
+				const url = attachmentUrl(message.threadId, attachment.id);
+				return (
+					<a
+						key={attachment.id}
+						className="st-message-attachment"
+						href={url}
+						target="_blank"
+						rel="noreferrer"
+						title={`${attachment.fileName} · ${attachment.mimeType}`}
+					>
+						<img src={url} alt={attachment.fileName} loading="lazy" />
+						<span>{attachment.fileName}</span>
+					</a>
+				);
+			})}
+		</div>
+	);
+}
+
 function MultiMentionCard({
 	message,
 	messagesById,
@@ -467,6 +496,7 @@ const MessageRow = memo(function MessageRow({
 				) : liveText ? (
 					<MessageContent content={liveText} />
 				) : null}
+				<MessageAttachments message={message} />
 				<RichBlocks extra={message.extra?.rich} messageId={message.id} onRespond={onRichBlockRespond} />
 				{processing ? <p className="st-message-processing">正在回复…</p> : null}
 				{terminal ? <p className={`st-message-terminal is-${terminal.status}`}>{terminalLabel}</p> : null}

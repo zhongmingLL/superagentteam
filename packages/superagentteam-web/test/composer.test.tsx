@@ -9,6 +9,18 @@ afterEach(() => {
 	window.sessionStorage.clear();
 });
 
+function agent(id: string, displayName: string, mentionPatterns: string[], roleDescription = "角色描述"): AgentView {
+	return { id, displayName, mentionPatterns, roleDescription, enabled: true, status: "idle" };
+}
+
+function pngFile(name = "shot.png"): File {
+	return new File(
+		[new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01])],
+		name,
+		{ type: "image/png" },
+	);
+}
+
 describe("composer", () => {
 	it("inserts a quoted workspace selection on demand", () => {
 		render(<Composer threadId="thread:1" onSend={vi.fn(async () => {})} />);
@@ -103,5 +115,87 @@ describe("composer", () => {
 		fireEvent.keyDown(screen.getByLabelText("消息内容"), { key: "Enter" });
 
 		await waitFor(() => expect(onSend).toHaveBeenCalledWith("hello", expect.any(String), ["a1"]));
+	});
+
+	it("opens the mention picker on @ and inserts one @-prefixed handle", () => {
+		render(
+			<Composer
+				threadId="thread:1"
+				onSend={vi.fn(async () => {})}
+				agents={[agent("a1", "Agent A1", ["@a1"], "代码审查"), agent("a2", "Agent A2", ["@a2"])]}
+			/>,
+		);
+		const input = screen.getByLabelText("消息内容");
+		fireEvent.change(input, { target: { value: "@", selectionStart: 1 } });
+
+		expect(screen.getByRole("listbox", { name: "选择要提到的成员" })).toBeInTheDocument();
+		expect(screen.getByText("代码审查")).toBeInTheDocument();
+		fireEvent.click(screen.getByTestId("mention-option-a1"));
+
+		expect(input).toHaveValue("@a1 ");
+		expect(screen.queryByRole("listbox", { name: "选择要提到的成员" })).not.toBeInTheDocument();
+	});
+
+	it("filters mentions and selects with the keyboard", () => {
+		render(
+			<Composer
+				threadId="thread:1"
+				onSend={vi.fn(async () => {})}
+				agents={[agent("a1", "Agent A1", ["@a1"]), agent("a2", "Agent A2", ["@a2"])]}
+			/>,
+		);
+		const input = screen.getByLabelText("消息内容");
+		fireEvent.change(input, { target: { value: "@A2", selectionStart: 3 } });
+		expect(screen.queryByTestId("mention-option-a1")).not.toBeInTheDocument();
+
+		fireEvent.keyDown(input, { key: "Enter" });
+		expect(input).toHaveValue("@a2 ");
+	});
+
+	it("opens the mention picker after CJK punctuation", () => {
+		render(
+			<Composer
+				threadId="thread:1"
+				onSend={vi.fn(async () => {})}
+				agents={[agent("a1", "Agent A1", ["@a1"])]}
+			/>,
+		);
+		const input = screen.getByLabelText("消息内容");
+		fireEvent.change(input, { target: { value: "你好，@", selectionStart: 4 } });
+		expect(screen.getByRole("listbox", { name: "选择要提到的成员" })).toBeInTheDocument();
+	});
+
+	it("supports image attachments from the plus menu and sends them", async () => {
+		const onSend = vi.fn(async () => {});
+		render(<Composer threadId="thread:1" onSend={onSend} />);
+
+		fireEvent.click(screen.getByRole("button", { name: "更多输入选项" }));
+		expect(screen.getByRole("menu", { name: "更多输入选项" })).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("menuitem", { name: /上传图片/ }));
+		const fileInput = screen.getByTestId("composer-file-input");
+		fireEvent.change(fileInput, { target: { files: [pngFile()] } });
+
+		expect(await screen.findByAltText("shot.png")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "发送" }));
+
+		await waitFor(() =>
+			expect(onSend).toHaveBeenCalledWith(
+				"",
+				expect.any(String),
+				undefined,
+				[expect.objectContaining({ fileName: "shot.png", mimeType: "image/png" })],
+			),
+		);
+	});
+
+	it("removes a pending image before sending", async () => {
+		render(<Composer threadId="thread:1" onSend={vi.fn(async () => {})} />);
+		const fileInput = screen.getByTestId("composer-file-input");
+		fireEvent.change(fileInput, { target: { files: [pngFile()] } });
+		expect(await screen.findByAltText("shot.png")).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "移除 shot.png" }));
+		expect(screen.queryByAltText("shot.png")).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "发送" })).toBeDisabled();
 	});
 });

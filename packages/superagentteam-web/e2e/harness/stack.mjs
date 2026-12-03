@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -318,6 +319,43 @@ function seedQueueThread(thread) {
 		createdAt,
 	});
 	updateThreadActivity(db, thread.id, createdAt);
+	db.close();
+}
+
+function seedAttachmentThread(thread) {
+	const db = openDb();
+	const bytes = Buffer.from(
+		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nU8AAAAASUVORK5CYII=",
+		"base64",
+	);
+	const attachmentId = `att_${createHash("sha256").update(bytes).digest("hex").slice(0, 32)}`;
+	const dir = join(dataDir, "attachments", createHash("sha256").update(thread.id).digest("hex").slice(0, 32));
+	mkdirSync(dir, { recursive: true, mode: 0o700 });
+	writeFileSync(join(dir, `${attachmentId}.bin`), bytes, { mode: 0o600 });
+	writeFileSync(
+		join(dir, `${attachmentId}.json`),
+		JSON.stringify({
+			id: attachmentId,
+			threadId: thread.id,
+			ownerUserId: thread.createdBy,
+			fileName: "fixture.png",
+			mimeType: "image/png",
+			size: bytes.length,
+			createdAt: Date.now(),
+		}),
+		{ mode: 0o600 },
+	);
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 1,
+		authorId: thread.createdBy,
+		body: "看看这张图",
+		createdAt: Date.now() - 10_000,
+		extra: {
+			attachments: [{ id: attachmentId, fileName: "fixture.png", mimeType: "image/png", size: bytes.length }],
+		},
+	});
+	updateThreadActivity(db, thread.id, Date.now());
 	db.close();
 }
 
@@ -726,6 +764,8 @@ async function main() {
 	seedSessionThread(sessionThread);
 	const queueThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F053 Queue Steer E2E"]);
 	seedQueueThread(queueThread);
+	const composerThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F079 Composer E2E"]);
+	seedAttachmentThread(composerThread);
 	const liveThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F060 Live Stream E2E"]);
 	seedLiveThread(liveThread);
 	const a2aSourceThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F037 A2A Source E2E"]);

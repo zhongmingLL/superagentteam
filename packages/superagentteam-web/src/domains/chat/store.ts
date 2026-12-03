@@ -1,3 +1,4 @@
+import type { MessageAttachmentInput } from "@superagentteam/shared/types";
 import { create } from "zustand";
 
 import {
@@ -31,7 +32,12 @@ export interface ChatState {
 	refresh(): Promise<boolean>;
 	loadOlder(): Promise<boolean>;
 	resumeLatest(): Promise<boolean>;
-	send(content: string, idempotencyKey: string, targetAgentIds?: string[]): Promise<SendMessageReceipt>;
+	send(
+		content: string,
+		idempotencyKey: string,
+		targetAgentIds?: string[],
+		attachments?: MessageAttachmentInput[],
+	): Promise<SendMessageReceipt>;
 	respondToRichBlock(
 		messageId: string,
 		blockId: string,
@@ -283,7 +289,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 				return fetchLatest(threadId);
 			},
 
-			async send(content, idempotencyKey, targetAgentIds) {
+			async send(content, idempotencyKey, targetAgentIds, attachments) {
 				const threadId = get().threadId;
 				if (!threadId) throw new Error("没有打开的对话");
 				if (get().sending) throw new Error("正在发送上一条消息");
@@ -294,6 +300,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 						content,
 						idempotencyKey,
 						...(targetAgentIds && targetAgentIds.length > 0 ? { targets: targetAgentIds } : {}),
+						...(attachments && attachments.length > 0 ? { attachments } : {}),
 					});
 					if (get().threadId !== threadId) {
 						set({ sending: false });

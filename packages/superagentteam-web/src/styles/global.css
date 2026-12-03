@@ -3006,12 +3006,6 @@ svg {
 }
 
 @media (max-width: 900px) {
-	.st-exec-row-wrap {
-		width: auto;
-		margin-left: 0;
-		margin-right: 0;
-	}
-
 	.st-exec-panel {
 		max-height: 55vh;
 	}

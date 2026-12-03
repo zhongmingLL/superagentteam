@@ -88,6 +88,30 @@ describe("QueueLedgerStore (0007 §3.1/§4.1)", () => {
 		).toBe("enqueued");
 	});
 
+	it("failed/partial_failed retry anchors do not consume the pending cap", () => {
+		const { db, queue } = makeQueue();
+		const anchors: string[] = [];
+		for (let i = 1; i <= QUEUE_CAP_PER_KIND; i++) {
+			const result = queue.enqueue(baseInput({ sourceRecordId: `s${i}` }), 100 + i);
+			expect(result.outcome).toBe("enqueued");
+			if (result.outcome === "enqueued") anchors.push(result.entry.queueEntryId);
+		}
+		const insertRecord = db.db.prepare(
+			`INSERT INTO invocation_records
+			 (invocation_id, thread_id, user_id, source_record_id, target_agent_ids_json, status,
+			  successful_agent_ids_json, usage_by_agent_json, retry_count, created_at, started_at, ended_at)
+			 VALUES (?, 't1', 'u1', ?, '["a1"]', ?, ?, '{}', 0, 1, 1, 1)`,
+		);
+		insertRecord.run("inv:s1", "s1", "failed", "[]");
+		insertRecord.run("inv:s2", "s2", "partial_failed", '["a1"]');
+
+		expect(queue.countQueued("t1", "conversation_input")).toBe(3);
+		expect(queue.listQueued("t1").map((entry) => entry.payload.sourceRecordId)).toEqual(["s3", "s4", "s5"]);
+		expect(queue.get("t1", anchors[0]!)).not.toBeNull();
+		expect(queue.get("t1", anchors[1]!)).not.toBeNull();
+		expect(queue.enqueue(baseInput({ sourceRecordId: "s6" }), 200).outcome).toBe("enqueued");
+	});
+
 	it("claim is CAS: queued→claimed once, second claim state_changed; not-found for unknown", () => {
 		const { queue } = makeQueue();
 		const eq = queue.enqueue(baseInput(), 100);

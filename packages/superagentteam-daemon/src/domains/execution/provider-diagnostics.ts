@@ -166,9 +166,10 @@ export function sanitizeProviderExcerpt(raw: unknown): string | undefined {
 	if (!text) return undefined;
 	text = text
 		.replace(/sk-[A-Za-z0-9_-]{16,}/g, "[redacted-key]")
+		.replace(/(authorization\s*[:=]\s*)(?:(?:bearer|basic|digest|negotiate)\s+)?[^\s"',}]+/gi, "$1[redacted]")
 		.replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [redacted]")
 		.replace(
-			/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|secret)\s*[:=]\s*["']?)[^"'\s,}]+/gi,
+			/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|secret|credentials?)\s*[:=]\s*["']?)[^"'\s,}]+/gi,
 			"$1[redacted]",
 		)
 		.replace(/([?&](?:api[_-]?key|key|token|access_token|password|secret)=)[^&\s"']+/gi, "$1[redacted]")

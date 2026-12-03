@@ -54,10 +54,11 @@ describe("F078 provider diagnostics", () => {
 
 	it("sanitizes keys, bearer tokens, URL queries and home paths", () => {
 		const excerpt = sanitizeProviderExcerpt(
-			"Authorization: Bearer abc.def.ghi api_key=secret-value https://api.example.com/v1?token=top-secret /home/ming/project",
+			"Authorization: Basic dXNlcjpwYXNz credential=credential-value api_key=secret-value https://api.example.com/v1?token=top-secret /home/ming/project",
 		);
 		expect(excerpt).toBeDefined();
-		expect(excerpt).not.toContain("abc.def.ghi");
+		expect(excerpt).not.toContain("dXNlcjpwYXNz");
+		expect(excerpt).not.toContain("credential-value");
 		expect(excerpt).not.toContain("secret-value");
 		expect(excerpt).not.toContain("top-secret");
 		expect(excerpt).not.toContain("/home/ming");

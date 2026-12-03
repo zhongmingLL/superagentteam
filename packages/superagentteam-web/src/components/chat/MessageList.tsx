@@ -283,7 +283,7 @@ function ReplyQuote({
 	return (
 		<div className="st-message-reply" data-testid="message-reply-quote">
 			<strong>{sender}</strong>
-			<span>{quoted.content.replace(/\s+/g, " ").slice(0, 140) || "（图片消息）"}</span>
+			<span>{quoted.content.replace(/\s+/g, " ").slice(0, 140) || "（无文字内容）"}</span>
 		</div>
 	);
 }

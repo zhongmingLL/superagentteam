@@ -115,6 +115,15 @@ test("F076 renders the Clowder execution row, expands, stops and steers", async 
 	await expect(row).toBeVisible();
 	await expect(row).toContainText("2 项运行中 · 排队 1");
 	await expect(page.getByRole("button", { name: "停止生成" })).toBeVisible();
+	const assertRowAlignedWithComposer = async () => {
+		const rowBox = await row.boundingBox();
+		const composerBox = await page.locator(".st-composer-box").boundingBox();
+		expect(rowBox).not.toBeNull();
+		expect(composerBox).not.toBeNull();
+		expect(Math.abs(rowBox!.x - composerBox!.x)).toBeLessThanOrEqual(1);
+		expect(Math.abs(rowBox!.width - composerBox!.width)).toBeLessThanOrEqual(1);
+	};
+	await assertRowAlignedWithComposer();
 
 	await page.getByRole("button", { name: "展开运行与排队" }).click();
 	const panel = page.getByTestId("execution-row-panel");
@@ -143,6 +152,7 @@ test("F076 renders the Clowder execution row, expands, stops and steers", async 
 
 	await page.setViewportSize({ width: 390, height: 844 });
 	await expect(row).toBeVisible();
+	await assertRowAlignedWithComposer();
 	await page.getByRole("button", { name: "打开侧栏" }).click();
 	await expect(page.locator(".st-sidebar")).toBeVisible();
 	const layers = await page.evaluate(() => {

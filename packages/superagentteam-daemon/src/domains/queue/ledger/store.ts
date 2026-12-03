@@ -194,6 +194,15 @@ export type WithdrawResult =
 /** Per-thread cap, counted separately per kind (0007 §3.1). */
 export const QUEUE_CAP_PER_KIND = 5;
 
+// A failed/partial_failed parent keeps its queue row as the explicit-retry
+// anchor. It is not pending work: it must not be drained or consume the cap.
+const RETRY_ANCHOR_FILTER = `NOT EXISTS (
+	SELECT 1 FROM invocation_records AS r
+	WHERE r.thread_id = invocation_queue.thread_id
+		AND r.source_record_id = invocation_queue.source_record_id
+		AND r.status IN ('failed', 'partial_failed')
+)`;
+
 export class QueueLedgerStore {
 	private readonly db: DatabaseSync;
 
@@ -324,6 +333,7 @@ export class QueueLedgerStore {
 			.prepare(
 				`SELECT * FROM invocation_queue WHERE thread_id = ? AND status = 'queued'
 				 AND json_array_length(targets_json) > 0
+				 AND ${RETRY_ANCHOR_FILTER}
 				 ORDER BY CASE priority WHEN 'urgent' THEN 0 ELSE 1 END, position, enqueued_at, queue_entry_id`,
 			)
 			.all(threadId) as unknown as QueueRow[];
@@ -336,6 +346,7 @@ export class QueueLedgerStore {
 			.prepare(
 				`SELECT DISTINCT thread_id FROM invocation_queue
 				 WHERE status = 'queued' AND json_array_length(targets_json) > 0
+				 AND ${RETRY_ANCHOR_FILTER}
 				 ORDER BY thread_id`,
 			)
 			.all() as Array<{ thread_id: string }>;
@@ -354,7 +365,10 @@ export class QueueLedgerStore {
 
 	listActive(threadId: string): QueueEntry[] {
 		const rows = this.db
-			.prepare("SELECT * FROM invocation_queue WHERE thread_id = ? AND status = 'claimed'")
+			.prepare(
+				`SELECT * FROM invocation_queue WHERE thread_id = ? AND status = 'claimed'
+				 AND ${RETRY_ANCHOR_FILTER}`,
+			)
 			.all(threadId) as unknown as QueueRow[];
 		return rows.map(mapEntry);
 	}
@@ -362,7 +376,9 @@ export class QueueLedgerStore {
 	countQueued(threadId: string, kind: QueueEntryKind): number {
 		const row = this.db
 			.prepare(
-				"SELECT COUNT(*) AS n FROM invocation_queue WHERE thread_id = ? AND kind = ? AND status IN ('queued', 'claimed')",
+				`SELECT COUNT(*) AS n FROM invocation_queue
+				 WHERE thread_id = ? AND kind = ? AND status IN ('queued', 'claimed')
+				 AND ${RETRY_ANCHOR_FILTER}`,
 			)
 			.get(threadId, kind) as { n: number };
 		return row.n;

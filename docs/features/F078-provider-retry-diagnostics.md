@@ -113,8 +113,9 @@ Clowder AI 已有成熟方案可借鉴：
   final HEAD `3c0a2ad8d` 获 delta approve（`local-review:...approved`）。
 - Delivery：PR #361 merged `beac26dda9a4d56747e115a2c2a5dbaf63112882`；CI 5/5
   （build-check-test / e2e-browser / mcp-conformance / supply-chain / changes）。
-- Runtime：3005 已部署 `beac26dda`；`runtime status --check-write` health/write path ok，
-  `/health.runningRevision=beac26dda`。真实 3005 bundle + 拦截 A2A 快照复验：
+- Runtime：3005 首版部署 `beac26dda`；post-close fix 后已更新到 `f7009149`。
+  `runtime status --check-write` health/write path ok，`/health.runningRevision=f7009149`。
+  真实 3005 bundle + 拦截 A2A 快照复验：
   初始执行行折叠 → queue 快照出现后自动展开（在跑 2 / 排队 1 / 处理这条）→
   点击 composer 后仍保持展开；未改 runtime 数据。
   截图：`docs/design/F078/f078-live-3005-auto-expand-1440.png`。
@@ -142,3 +143,9 @@ operator 复测：404 → `invalid_config`，手动重试 6 次；线程侧在 r
   「新 terminal failure 折叠旧失败」。
 - `f044-route-fullstack-e2e.test.ts` 覆盖成功重试后旧失败折叠为 fragment。
 - Web 侧沿用 `retryFragment` 过滤，不需要新增 UI 组件。
+
+交付：
+
+- PR #363 merged `f700914964dfda866eb1a5c5e19d255d760ec4a2`；final HEAD
+  `1efaef24b536c13b4a65d6ad207b8c7392f1df65`；砚砚 approve；CI 5/5。
+- runtime 3005 已重启到 `f7009149`，health/write path ok。

@@ -8,7 +8,7 @@ created: 2026-12-03
 
 # F078: Provider failure retry policy + error diagnostics
 
-> Status: in-progress | Owner: 宪宪
+> Status: implemented | Owner: 宪宪
 
 ## Why
 
@@ -108,4 +108,13 @@ Clowder AI 已有成熟方案可借鉴：
   daemon-layout / runtime-ports / account-provider-catalog / ts-imports /
   legacy-boundary / entry-graphs / install-lock / tsc / web typecheck /
   browser-smoke）。
-- Runtime：待 PR merge 后部署 3005；上线后按 `queue-测试` 复验新排队自动展开。
+- Review：砚砚对 `e25ad4331` 给出 approve（无 blocking finding），P3
+  `Authorization: Basic` / `credential` 脱敏已在 `3c0a2ad8d` 修复并加回归测试；
+  final HEAD `3c0a2ad8d` 获 delta approve（`local-review:...approved`）。
+- Delivery：PR #361 merged `beac26dda9a4d56747e115a2c2a5dbaf63112882`；CI 5/5
+  （build-check-test / e2e-browser / mcp-conformance / supply-chain / changes）。
+- Runtime：3005 已部署 `beac26dda`；`runtime status --check-write` health/write path ok，
+  `/health.runningRevision=beac26dda`。真实 3005 bundle + 拦截 A2A 快照复验：
+  初始执行行折叠 → queue 快照出现后自动展开（在跑 2 / 排队 1 / 处理这条）→
+  点击 composer 后仍保持展开；未改 runtime 数据。
+  截图：`docs/design/F078/f078-live-3005-auto-expand-1440.png`。

@@ -66,6 +66,12 @@ operator 2026-12-03 要求输入框对齐 Clowder 的交互：
 - 契约：`/api/messages` 可选字段、`extra.attachments`、`AgentTurnInput.context.images`；旧调用不传时保持原行为。
 - 验证：daemon 附件/assembler/RPC 测试 + web composer/message tests + typecheck/build；真实 3005 图片与 @ 选择截图。
 
+## AC-E2E
+
+- B: packages/superagentteam-daemon/test/f079-composer-attachments.test.ts
+- U: packages/superagentteam-web/test/composer.test.tsx
+- P: n/a — 合入后 3005 实机验收，证据回填 docs/design/F079/
+
 ## 实施记录
 
 - 2026-12-03：立项并开始实现。

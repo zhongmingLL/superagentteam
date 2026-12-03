@@ -164,6 +164,12 @@ function renderAttachmentRefs(message: StoredMessage): string {
 	return ` [images: ${attachments.map((attachment) => attachment.fileName).join(", ")}]`;
 }
 
+function promptText(value: string): string {
+	// Agent metadata is operator-controlled but may be pasted text; keep one
+	// prompt line per roster/self declaration instead of allowing newline injection.
+	return value.replace(/[\r\n]+/g, " ");
+}
+
 /**
  * 0020 R2: buildThreadPrompt — thread/participants/recent messages for the
  * agent's prompt. Contract: no task-first scaffolding ("# Task" heading);
@@ -192,12 +198,12 @@ export function buildThreadPrompt(input: BuildThreadPromptInput): string {
 		`Participants: ${participants
 			.map((id) => {
 				const name = displayNameOf(id);
-				return name === id ? id : `${name} (agent id ${id})`;
+				return name === id ? promptText(id) : `${promptText(name)} (agent id ${promptText(id)})`;
 			})
 			.join(", ")}`,
 		self
-			? `You are ${self.displayName} (agent id ${self.id}); your @-mention handles: ${self.mentionPatterns.join(", ")}. A leading @ is addressing syntax, not part of your name.`
-			: `You are agent ${selfAgentId}. A leading @ in messages is addressing syntax, not part of your name.`,
+			? `You are ${promptText(self.displayName)} (agent id ${promptText(self.id)}); your @-mention handles: ${self.mentionPatterns.join(", ")}. A leading @ is addressing syntax, not part of your name.`
+			: `You are agent ${promptText(selfAgentId)}. A leading @ in messages is addressing syntax, not part of your name.`,
 		"Your ordinary final response is committed to this thread automatically; use superagentteam_post_message only for a separate proactive message or to wake another agent.",
 		"",
 		...rosterLines,

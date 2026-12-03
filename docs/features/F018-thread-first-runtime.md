@@ -236,5 +236,10 @@ review/merge-gate 推进；R0 不写产品代码。
 - 验证：`f018-r2b-worker-stream` 覆盖 pool release/token 轮换调用 dispose；
   `f018-r3-real-spawn` 覆盖 dispose 与 orphan sweep；F044 fullstack 在真实
   pi worker + mock provider 完成后断言 `worker-agent` 无子目录；daemon 664/5。
+- 交付：PR #365 merged `308e6a9b63608aeeaa6cee43e3b45b1ad5813f55`；reviewed HEAD
+  `ad753f14e32860f2c1b947419aed54fa64a62a8b`；砚砚 approve；CI 5/5。
+- Runtime：3005 已到 `308e6a9b`；启动 sweep 清理 1300 个 worker dirs
+  （16MB → 196KB），0 live workers；`pi-sessions` 18 files / 2.2MB 保留；
+  `workers` 1316 retired rows 仅 DB 行，不影响唤醒。
 
 [宪宪/deepseek-flash🐾]

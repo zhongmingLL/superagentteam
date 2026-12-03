@@ -20,6 +20,8 @@ const DEFAULT_MESSAGE_LIMIT = 50;
 const MAX_MESSAGE_LIMIT = 200;
 /** Base64 expands by 4/3; the store still enforces the decoded 16MB total. */
 const MAX_MESSAGE_BODY_BYTES = 24 * 1024 * 1024;
+/** Preserve the pre-F079 64KB text limit now that the JSON body also carries images. */
+const MAX_MESSAGE_TEXT_BYTES = 64 * 1024;
 
 export interface MessageView {
 	id: string;
@@ -230,6 +232,9 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 		}
 		if (typeof content !== "string" || (content.trim() === "" && attachmentInputs.length === 0)) {
 			return fail(response, 400, "invalid_input", "content is required unless images are attached");
+		}
+		if (typeof content === "string" && Buffer.byteLength(content, "utf8") > MAX_MESSAGE_TEXT_BYTES) {
+			return fail(response, 413, "payload_too_large", "message text is too large");
 		}
 		const targets = readTargets(input);
 		if (targets === null)

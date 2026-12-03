@@ -365,4 +365,21 @@ describe("message attachment API (F079)", () => {
 		const body = (await list.json()) as { messages: unknown[] };
 		expect(body.messages).toHaveLength(0);
 	});
+
+	it("keeps the 64KB message text limit while allowing image bodies", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const threadId = await createThread(base, auth);
+		const post = await fetch(`${base}/api/messages`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({
+				threadId,
+				content: "x".repeat(70 * 1024),
+				idempotencyKey: "msg-too-long",
+				targets: ["a1"],
+			}),
+		});
+		expect(post.status).toBe(413);
+	});
 });

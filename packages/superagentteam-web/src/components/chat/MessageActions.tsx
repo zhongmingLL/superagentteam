@@ -104,7 +104,7 @@ export function MessageActions({
 		}
 	};
 
-	const preview = message.content.replace(/\s+/g, " ").slice(0, 120) || "（图片消息）";
+	const preview = message.content.replace(/\s+/g, " ").slice(0, 120) || "（无文字内容）";
 
 	return createPortal(
 		<div className="st-message-action-backdrop" role="presentation">

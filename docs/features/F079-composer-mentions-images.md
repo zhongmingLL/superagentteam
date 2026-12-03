@@ -1,7 +1,7 @@
 ---
 title: "F079: Composer @ mention picker + image attachments"
 doc_kind: feature
-status: in-progress
+status: implemented
 created: 2026-12-03
 updated: 2026-12-03
 owner: 宪宪
@@ -70,7 +70,7 @@ operator 2026-12-03 要求输入框对齐 Clowder 的交互：
 
 - B: packages/superagentteam-daemon/test/f079-composer-attachments.test.ts
 - U: packages/superagentteam-web/test/composer.test.tsx
-- P: n/a — 合入后 3005 实机验收，证据回填 docs/design/F079/
+- P: docs/design/F079/f079-live-3005-reply-1440.png
 
 ## 实施记录
 
@@ -81,3 +81,23 @@ operator 2026-12-03 要求输入框对齐 Clowder 的交互：
   - Prompt：`buildThreadPrompt` 改为 displayName + agent id + mention handles，并明确 leading `@` 是寻址语法；触发消息图片经 `TurnContext.images` → pi RPC `prompt.images`。
   - 验证：daemon 673 passed/5 skipped；web 243 passed；`npm run check`；web typecheck/build；`f079-composer` Playwright 3/3（@ 选择、加号图片预览/移除、发送图片并渲染）。
   - 视觉：`docs/design/F079/` 记录 isolated 3007 stack 的 1440/390 @ 选择器、加号菜单、图片预览和消息图片；390 下修正 composer toolbar 换行。
+
+## 验收证据
+
+- 交付：PR #367 merged `7ef1e26b6f3fa574ff6da34c9b39bb1d6b782fbf`；reviewed HEAD
+  `47dd9e2c14b992417498d2f94adf572554df375b`；砚砚 approve；CI 5/5（e2e-browser
+  首轮 F072 thread-settings hover 抖动，单独本地复跑通过后 rerun 绿；F079 3/3）。
+- Runtime：3005/3014 部署 `7ef1e26b6`，bootSequence 144；health 双绿、write path ok。
+- 实机验收（3005）：新 thread `F079 实机验收`（`thread:f56c1ba7-f958-43ec-8f10-b808673f1593`）：
+  输入 `@` 选中 Agent A（插入 `@agentA `），上传 `live-gradient.png` 并发送；Agent A
+  回复准确描述了渐变色（顶部紫/蓝紫、左中红→橙红、右下绿、底部青绿），证明图片
+  真正进入 provider 输入而非只做 UI 缩略图。
+- 截图：`docs/design/F079/f079-live-3005-composer-1440.png`（composer 图片预览 +
+  mention）、`f079-live-3005-reply-1440.png`（消息图片 + Agent A 回复）、
+  `f079-live-3005-mention-picker-390.png`、`f079-live-3005-message-390.png`。
+
+## v2（review P3 deferred）
+
+- P3-1：`buildThreadPrompt` 同一行的 `self.mentionPatterns.join(", ")` 未做 CR/LF 归一；
+  与 displayName 同属“粘贴文本”威胁模型，后续一行补齐 `map(promptText)`。
+- P3-2：为 `promptText` 行注入防护补一条 `displayName` 含 `\n` 的回归断言。

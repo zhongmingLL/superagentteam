@@ -46,6 +46,6 @@ test("F079 sends an image and renders it in the thread", async ({ page }) => {
 	await expect(page.getByAltText("sent.png")).toBeVisible();
 	await page.getByRole("button", { name: "发送" }).click();
 
-	await expect(page.getByAltText("sent.png")).toBeVisible();
+	await expect(page.getByTestId("message-attachments").getByAltText("sent.png")).toBeVisible();
 	await expect(page.getByLabel("消息内容")).toHaveValue("");
 });

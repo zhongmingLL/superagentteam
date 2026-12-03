@@ -595,6 +595,16 @@ export class QueueLedgerStore {
 		return row ? mapEntry(row) : null;
 	}
 
+	/** F080: deletion guard — a source with queued/claimed work must not vanish. */
+	hasActiveSource(threadId: string, sourceRecordId: string): boolean {
+		const row = this.db
+			.prepare(
+				"SELECT 1 AS active FROM invocation_queue WHERE thread_id = ? AND source_record_id = ? AND status IN ('queued', 'claimed') LIMIT 1",
+			)
+			.get(threadId, sourceRecordId) as { active: number } | undefined;
+		return row !== undefined;
+	}
+
 	withdrawTargets(threadId: string, queueEntryId: string, input: WithdrawInput): WithdrawResult {
 		const now = input.now ?? Date.now();
 		const row = this.db

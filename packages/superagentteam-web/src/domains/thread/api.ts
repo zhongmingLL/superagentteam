@@ -39,6 +39,7 @@ export interface ThreadApi {
 	list(options?: { deleted?: boolean }): Promise<{ threads: ThreadView[] }>;
 	get(threadId: string): Promise<ThreadView>;
 	create(input: CreateThreadInput): Promise<ThreadView>;
+	branch(threadId: string, input: { messageId: string; idempotencyKey: string; title?: string }): Promise<ThreadView>;
 	markRead(threadId: string, messageId?: string): Promise<{ threadId: string; unreadCount: number }>;
 	rename(threadId: string, title: string): Promise<ThreadView>;
 	updateSettings(threadId: string, patch: ThreadSettingsPatch): Promise<ThreadView>;
@@ -58,6 +59,8 @@ export function createThreadApi(client: Pick<ApiClient, "request" | "get" | "pos
 			client.get<{ threads: ThreadView[] }>(`/api/threads${options.deleted ? "?deleted=true" : ""}`),
 		get: (threadId) => client.get<ThreadView>(`/api/threads/${encodeURIComponent(threadId)}`),
 		create: (input) => client.post<ThreadView>("/api/threads", input),
+		branch: (threadId, input) =>
+			client.post<ThreadView>(`/api/threads/${encodeURIComponent(threadId)}/branch`, input),
 		markRead: (threadId, messageId) =>
 			client.post<{ threadId: string; unreadCount: number }>(
 				`/api/threads/${encodeURIComponent(threadId)}/read`,

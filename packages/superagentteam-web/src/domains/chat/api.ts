@@ -65,6 +65,7 @@ export interface SendMessageInput {
 	idempotencyKey: string;
 	targets?: string[];
 	attachments?: MessageAttachmentInput[];
+	replyTo?: string;
 }
 
 export interface SendMessageReceipt {
@@ -96,10 +97,11 @@ export interface RespondToRichBlockReceipt {
 export interface MessageApi {
 	list(threadId: string, options?: ListMessagesOptions): Promise<MessageWindow>;
 	send(input: SendMessageInput): Promise<SendMessageReceipt>;
+	delete(messageId: string): Promise<{ messageId: string; deletedAt: number }>;
 	respondToRichBlock(input: RespondToRichBlockInput): Promise<RespondToRichBlockReceipt>;
 }
 
-export function createMessageApi(client: Pick<ApiClient, "get" | "post">): MessageApi {
+export function createMessageApi(client: Pick<ApiClient, "get" | "post" | "request">): MessageApi {
 	return {
 		list(threadId, options = {}) {
 			const query = new URLSearchParams({ threadId });
@@ -109,6 +111,12 @@ export function createMessageApi(client: Pick<ApiClient, "get" | "post">): Messa
 		},
 		send(input) {
 			return client.post<SendMessageReceipt>("/api/messages", input);
+		},
+		delete(messageId) {
+			return client.request<{ messageId: string; deletedAt: number }>(
+				`/api/messages/${encodeURIComponent(messageId)}`,
+				{ method: "DELETE" },
+			);
 		},
 		respondToRichBlock(input) {
 			const { messageId, blockId, ...body } = input;

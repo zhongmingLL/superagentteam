@@ -766,6 +766,15 @@ async function main() {
 	seedQueueThread(queueThread);
 	const composerThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F079 Composer E2E"]);
 	seedAttachmentThread(composerThread);
+	const actionsThread = jsonCli([
+		"thread",
+		"create",
+		"--project-path",
+		repoRoot,
+		"--title",
+		"F080 Message Actions E2E",
+	]);
+	seedMessages(actionsThread.id, actionsThread.createdBy, ["第一条消息", "第二条消息", "第三条消息"]);
 	const liveThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F060 Live Stream E2E"]);
 	seedLiveThread(liveThread);
 	const a2aSourceThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F037 A2A Source E2E"]);

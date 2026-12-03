@@ -32,6 +32,7 @@ export interface ThreadState {
 	loadLabels(): Promise<void>;
 	loadDetail(threadId: string): Promise<boolean>;
 	create(input: CreateThreadInput): Promise<ThreadView>;
+	branch(threadId: string, input: { messageId: string; idempotencyKey: string; title?: string }): Promise<ThreadView>;
 	markRead(threadId: string, messageId?: string): Promise<boolean>;
 	rename(threadId: string, title: string): Promise<ThreadView>;
 	updateSettings(threadId: string, patch: ThreadSettingsPatch): Promise<ThreadView>;
@@ -52,6 +53,7 @@ export interface ThreadStoreDeps {
 			Pick<
 				ThreadApi,
 				| "updateSettings"
+				| "branch"
 				| "delete"
 				| "restore"
 				| "listLabels"
@@ -154,6 +156,15 @@ export function createThreadStore(deps: ThreadStoreDeps) {
 			},
 			async create(input) {
 				const thread = await deps.api.create(input);
+				listSeq += 1;
+				set((state) => ({
+					threads: sortThreads([thread, ...state.threads.filter((item) => item.id !== thread.id)]),
+				}));
+				return thread;
+			},
+			async branch(threadId, input) {
+				if (!deps.api.branch) throw new Error("分支不可用");
+				const thread = await deps.api.branch(threadId, input);
 				listSeq += 1;
 				set((state) => ({
 					threads: sortThreads([thread, ...state.threads.filter((item) => item.id !== thread.id)]),

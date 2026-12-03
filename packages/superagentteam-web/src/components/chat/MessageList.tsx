@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { LiveInvocationView } from "@/domains/a2a/api";
 import type { MessageView } from "@/domains/chat/api";
@@ -7,8 +7,10 @@ import type { ThreadView } from "@/domains/thread/api";
 import { initialForName, toneFor } from "@/lib/identity";
 import { formatElapsed, formatRelative } from "@/lib/time";
 import { MessageExecutionRecord } from "./MessageExecutionRecord";
+import { MessageActions } from "./MessageActions";
 import { MessageContent } from "./MessageContent";
 import { RichBlocks, type RichBlockRespondHandler } from "./RichBlocks";
+import { Icon } from "@/components/ui/Icon";
 
 export interface PendingUserMessageView {
 	messageId: string;
@@ -80,6 +82,9 @@ export interface MessageListProps {
 	onRetryInvocation?: (invocationId: string) => Promise<void>;
 	onResumeLatest: () => void;
 	onRichBlockRespond?: RichBlockRespondHandler;
+	onReplyMessage?: (message: MessageView) => void;
+	onBranchMessage?: (message: MessageView) => void;
+	onDeleteMessage?: (message: MessageView) => Promise<void>;
 }
 
 function senderLabel(message: MessageView, agentLabel?: (agentId: string) => string): string {
@@ -255,6 +260,34 @@ function MessageAttachments({ message }: { message: MessageView }) {
 	);
 }
 
+function ReplyQuote({
+	message,
+	messagesById,
+	agentLabel,
+}: {
+	message: MessageView;
+	messagesById: ReadonlyMap<string, MessageView>;
+	agentLabel?: (agentId: string) => string;
+}) {
+	if (!message.replyTo) return null;
+	const quoted = messagesById.get(message.replyTo);
+	if (!quoted) {
+		return <div className="st-message-reply is-missing">原消息不可见</div>;
+	}
+	const sender =
+		quoted.from.kind === "user"
+			? "operator"
+			: quoted.from.kind === "agent"
+				? (agentLabel?.(quoted.from.agentId) ?? quoted.from.agentId)
+				: quoted.from.service;
+	return (
+		<div className="st-message-reply" data-testid="message-reply-quote">
+			<strong>{sender}</strong>
+			<span>{quoted.content.replace(/\s+/g, " ").slice(0, 140) || "（图片消息）"}</span>
+		</div>
+	);
+}
+
 function MultiMentionCard({
 	message,
 	messagesById,
@@ -335,6 +368,10 @@ const MessageRow = memo(function MessageRow({
 	onOpenThread,
 	live,
 	onRichBlockRespond,
+	selectionMode = false,
+	selected = false,
+	onToggleSelection,
+	onOpenActions,
 }: {
 	message: MessageView;
 	messagesById: ReadonlyMap<string, MessageView>;
@@ -345,6 +382,10 @@ const MessageRow = memo(function MessageRow({
 	onOpenThread?: (threadId: string) => void;
 	live?: LiveExecutionState;
 	onRichBlockRespond?: RichBlockRespondHandler;
+	selectionMode?: boolean;
+	selected?: boolean;
+	onToggleSelection?: (messageId: string) => void;
+	onOpenActions?: (message: MessageView) => void;
 }) {
 	const sender = message.from.kind;
 	const processing = isProcessing(message);
@@ -472,6 +513,17 @@ const MessageRow = memo(function MessageRow({
 		<div className="st-message-meta">
 			<span className="st-message-sender">{senderName}</span>
 			<time dateTime={new Date(message.timestamp).toISOString()}>{formatRelative(message.timestamp)}</time>
+			{!selectionMode && onOpenActions ? (
+				<button
+					type="button"
+					className="st-message-actions-trigger"
+					aria-label="打开消息操作"
+					title="打开消息操作"
+					onClick={() => onOpenActions(message)}
+				>
+					<Icon name="more" size={15} />
+				</button>
+			) : null}
 		</div>
 	);
 	const body = (
@@ -483,6 +535,7 @@ const MessageRow = memo(function MessageRow({
 					</div>
 				) : null}
 				<DispatchTargets message={message} agentLabel={agentLabel} />
+				<ReplyQuote message={message} messagesById={messagesById} agentLabel={agentLabel} />
 				{agentId !== null && (message.thinking || (message.toolEvents?.length ?? 0) > 0 || live) ? (
 					<MessageExecutionRecord
 						thinking={message.thinking}
@@ -545,9 +598,21 @@ const MessageRow = memo(function MessageRow({
 	);
 	return (
 		<article
-			className={`st-message is-${sender}${sender === "agent" ? " is-nameplate" : ""}`}
+			className={`st-message is-${sender}${sender === "agent" ? " is-nameplate" : ""}${selectionMode ? " is-selection" : ""}${selected ? " is-selected" : ""}`}
 			data-message-id={message.id}
 		>
+			{selectionMode ? (
+				<button
+					type="button"
+					className="st-message-select"
+					role="checkbox"
+					aria-checked={selected}
+					aria-label={selected ? "取消选择这条消息" : "选择这条消息"}
+					onClick={() => onToggleSelection?.(message.id)}
+				>
+					{selected ? <Icon name="check" size={14} /> : null}
+				</button>
+			) : null}
 			{agentId !== null ? (
 				<span className={`st-message-avatar tone-${toneFor(agentId)}`} aria-hidden="true">
 					{initialForName(senderName)}
@@ -586,15 +651,32 @@ export function MessageList({
 	onRetryInvocation,
 	onResumeLatest,
 	onRichBlockRespond,
+	onReplyMessage,
+	onBranchMessage,
+	onDeleteMessage,
 }: MessageListProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const positionedThread = useRef<string | null>(null);
 	const threadIdRef = useRef(thread.id);
 	const pinnedRef = useRef(true);
 	const [pinned, setPinned] = useState(true);
+	const [actionMessage, setActionMessage] = useState<MessageView | null>(null);
+	const [selectionMode, setSelectionMode] = useState(false);
+	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+	const [selectionFeedback, setSelectionFeedback] = useState<string | null>(null);
+	const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
+	const [bulkDeleting, setBulkDeleting] = useState(false);
 	const scrollKey = `superagentteam:scroll:${thread.id}`;
 	threadIdRef.current = thread.id;
 	const visibleMessages = useMemo(() => messages.filter((message) => !isRetryFragment(message)), [messages]);
+
+	useEffect(() => {
+		setActionMessage(null);
+		setSelectionMode(false);
+		setSelectedIds(new Set());
+		setSelectionFeedback(null);
+		setBulkDeleteConfirm(false);
+	}, [thread.id]);
 
 	useEffect(() => {
 		const element = scrollRef.current;
@@ -662,6 +744,71 @@ export function MessageList({
 		[liveInvocations],
 	);
 	const messagesById = useMemo(() => new Map(messages.map((message) => [message.id, message])), [messages]);
+	const toggleSelection = useCallback((messageId: string): void => {
+		setSelectedIds((current) => {
+			const next = new Set(current);
+			if (next.has(messageId)) next.delete(messageId);
+			else next.add(messageId);
+			return next;
+		});
+	}, []);
+	const openActions = useCallback(
+		(message: MessageView) => {
+			if (selectionMode) toggleSelection(message.id);
+			else setActionMessage(message);
+		},
+		[selectionMode, toggleSelection],
+	);
+	const enterSelection = (message: MessageView): void => {
+		setSelectionMode(true);
+		setSelectedIds(new Set([message.id]));
+		setSelectionFeedback(null);
+	};
+	const exitSelection = (): void => {
+		setSelectionMode(false);
+		setSelectedIds(new Set());
+		setSelectionFeedback(null);
+		setBulkDeleteConfirm(false);
+	};
+	const copySelected = async (): Promise<void> => {
+		const selected = visibleMessages.filter((message) => selectedIds.has(message.id));
+		const text = selected
+			.map((message) => `${senderLabel(message, agentLabel)}: ${message.content}`)
+			.join("\n\n");
+		try {
+			if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+			else {
+				const area = document.createElement("textarea");
+				area.value = text;
+				area.setAttribute("readonly", "");
+				area.style.position = "fixed";
+				area.style.opacity = "0";
+				document.body.appendChild(area);
+				area.select();
+				const copied = document.execCommand("copy");
+				area.remove();
+				if (!copied) throw new Error("clipboard unavailable");
+			}
+			setSelectionFeedback(`已复制 ${selected.length} 条消息`);
+		} catch {
+			setSelectionFeedback("复制失败");
+		}
+	};
+	const deleteSelected = async (): Promise<void> => {
+		if (!onDeleteMessage || bulkDeleting) return;
+		const selected = visibleMessages.filter((message) => selectedIds.has(message.id));
+		setBulkDeleting(true);
+		setSelectionFeedback(null);
+		try {
+			for (const message of selected) await onDeleteMessage(message);
+			exitSelection();
+		} catch (error) {
+			setSelectionFeedback(error instanceof Error ? error.message : "删除失败");
+		} finally {
+			setBulkDeleting(false);
+			setBulkDeleteConfirm(false);
+		}
+	};
 	const scrollToLatest = (): void => {
 		if (!followingLatest) onResumeLatest();
 		pinnedRef.current = true;
@@ -674,6 +821,41 @@ export function MessageList({
 	};
 	return (
 		<div className="st-message-shell">
+		{selectionMode ? (
+			<div className="st-selection-bar" data-testid="message-selection-bar">
+				<strong>已选 {selectedIds.size} 条</strong>
+				{selectionFeedback ? <span>{selectionFeedback}</span> : null}
+				<div className="st-selection-actions">
+					{bulkDeleteConfirm ? (
+						<>
+							<button type="button" onClick={() => setBulkDeleteConfirm(false)} disabled={bulkDeleting}>
+								取消
+							</button>
+							<button type="button" className="is-danger" onClick={() => void deleteSelected()} disabled={bulkDeleting}>
+								{bulkDeleting ? "删除中…" : "确认删除"}
+							</button>
+						</>
+					) : (
+						<>
+							<button type="button" onClick={() => void copySelected()} disabled={selectedIds.size === 0}>
+								复制
+							</button>
+							<button
+								type="button"
+								className="is-danger"
+								onClick={() => setBulkDeleteConfirm(true)}
+								disabled={selectedIds.size === 0 || !onDeleteMessage}
+							>
+								删除
+							</button>
+							<button type="button" onClick={exitSelection}>
+								取消
+							</button>
+						</>
+					)}
+				</div>
+			</div>
+		) : null}
 		{offlineSnapshot ? (
 			<p className="st-offline-note" role="status">
 				本地快照
@@ -733,6 +915,10 @@ export function MessageList({
 					threadLabel={threadLabel}
 					onOpenThread={onOpenThread}
 					onRichBlockRespond={onRichBlockRespond}
+					selectionMode={selectionMode}
+					selected={selectedIds.has(message.id)}
+					onToggleSelection={toggleSelection}
+					onOpenActions={openActions}
 					live={
 						message.lifecycle?.kind === "response" && message.lifecycle.status === "processing"
 							? liveExecutions[message.lifecycle.turnExecutionId]
@@ -786,6 +972,20 @@ export function MessageList({
 				↓ 到最新
 			</button>
 		) : null}
+		<MessageActions
+			message={actionMessage}
+			senderLabel={actionMessage ? senderLabel(actionMessage, agentLabel) : ""}
+			onClose={() => setActionMessage(null)}
+			onReply={(message) => onReplyMessage?.(message)}
+			onBranch={(message) => onBranchMessage?.(message)}
+			onDelete={
+				onDeleteMessage ??
+				(async () => {
+					throw new Error("当前环境不支持删除消息");
+				})
+			}
+			onSelect={enterSelection}
+		/>
 		</div>
 	);
 }

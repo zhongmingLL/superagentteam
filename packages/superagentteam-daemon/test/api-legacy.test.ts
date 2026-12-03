@@ -156,7 +156,6 @@ describe("F016c-M1 S5 legacy surface shells", () => {
 			["POST", "/api/backlog/items"],
 			["POST", "/api/approvals/item-1/approve"],
 			["PATCH", "/api/messages/msg%3Ax/block-state"],
-			["DELETE", "/api/messages/msg%3Ax"],
 			["POST", `/api/threads/${encodeURIComponent(threadId)}/queue/steer`],
 			["POST", "/api/workspace/open"],
 		];
@@ -171,6 +170,12 @@ describe("F016c-M1 S5 legacy surface shells", () => {
 			expect(body.error).toBe("not_implemented");
 			expect(body.disabled).toBe(true);
 		}
+
+		const deleteMessage = await fetch(`${base}/api/messages/msg%3Ax`, {
+			method: "DELETE",
+			headers: writeHeaders(auth),
+		});
+		expect(deleteMessage.status).toBe(404);
 
 		const foreignWrite = await fetch(`${base}/api/threads/thread%3Aforeign/queue/steer`, {
 			method: "POST",

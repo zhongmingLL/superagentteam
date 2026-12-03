@@ -16,6 +16,7 @@ import { requireCsrf } from "../session.ts";
 import type { ApiRouteContext } from "./context.ts";
 
 const MESSAGES_PATH = "/api/messages";
+const MESSAGE_PATH = /^\/api\/messages\/([^/]+)$/;
 const DEFAULT_MESSAGE_LIMIT = 50;
 const MAX_MESSAGE_LIMIT = 200;
 /** Base64 expands by 4/3; the store still enforces the decoded 16MB total. */
@@ -154,7 +155,7 @@ function readRichExtra(value: unknown): { rich?: RichMessageExtra } | null {
 
 export function createMessageRoutes(options: MessageRoutesOptions): MessageRoutes {
 	const clock = options.clock ?? Date.now;
-	const { threads, messages, attachments, ingress, telemetry } = options.runtime;
+	const { threads, messages, attachments, queue, ingress, telemetry } = options.runtime;
 
 	async function listMessages(response: ServerResponse, url: URL, context: ApiRouteContext): Promise<true> {
 		const threadId = url.searchParams.get("threadId");
@@ -381,12 +382,59 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 		}
 	}
 
+	async function deleteMessage(
+		request: IncomingMessage,
+		response: ServerResponse,
+		url: URL,
+		context: ApiRouteContext,
+	): Promise<boolean> {
+		const match = MESSAGE_PATH.exec(url.pathname);
+		if (!match) return false;
+		const csrf = request.headers["x-csrf-token"];
+		const csrfToken = Array.isArray(csrf) ? csrf[0] : csrf;
+		if (!requireCsrf(context.session, csrfToken)) return fail(response, 403, "csrf_failed", "invalid CSRF token");
+
+		let messageId: string;
+		try {
+			messageId = decodeURIComponent(match[1]!);
+		} catch {
+			return fail(response, 400, "invalid_input", "message id is not valid URL encoding");
+		}
+		const message = messages.get(messageId, { includeDeleted: true });
+		if (!message || message.deletedAt !== undefined) {
+			return fail(response, 404, "message_not_found", `message ${messageId} not found`);
+		}
+		const thread = threads.get(message.threadId);
+		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) {
+			return fail(response, 404, "thread_not_found", `thread ${message.threadId} not found`);
+		}
+		if (thread.createdBy !== context.session.userId) {
+			return fail(response, 403, "forbidden", "message belongs to another user's thread");
+		}
+		if (message.lifecycle?.kind === "response" && message.lifecycle.status === "processing") {
+			return fail(response, 409, "message_busy", "processing responses cannot be deleted");
+		}
+		if (queue.hasActiveSource(message.threadId, message.id)) {
+			return fail(response, 409, "message_busy", "messages with queued or claimed work cannot be deleted");
+		}
+		const now = clock();
+		if (!messages.softDelete(message.id, context.session.userId, now)) {
+			return fail(response, 404, "message_not_found", `message ${messageId} not found`);
+		}
+		options.changeBus?.publish(message.threadId, ["messages", "queue", "thread"]);
+		sendJson(response, 200, { messageId: message.id, deletedAt: now });
+		return true;
+	}
+
 	async function handle(
 		request: IncomingMessage,
 		response: ServerResponse,
 		url: URL,
 		context: ApiRouteContext,
 	): Promise<boolean> {
+		if (request.method === "DELETE" && MESSAGE_PATH.test(url.pathname)) {
+			return deleteMessage(request, response, url, context);
+		}
 		if (url.pathname !== MESSAGES_PATH) return false;
 		if (request.method === "GET") return listMessages(response, url, context);
 		if (request.method === "POST") return appendMessage(request, response, context);

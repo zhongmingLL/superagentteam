@@ -100,10 +100,25 @@ function terminalStatus(message: MessageView): { label: string; status: string }
 	return null;
 }
 
+function isRetryFragment(message: MessageView): boolean {
+	return message.lifecycle?.kind === "response" && message.lifecycle.retryFragment === true;
+}
+
 function retryableInvocationId(message: MessageView): string | null {
 	if (message.lifecycle?.kind !== "response") return null;
 	if (message.lifecycle.status !== "failed" && message.lifecycle.status !== "interrupted") return null;
 	return message.lifecycle.parentInvocationId;
+}
+
+/** F078: retries append a new dispatch ref for the same target; the latest
+ * attempt wins, otherwise a failed first attempt hides a later success. */
+function latestDispatchPhaseByTarget(message: MessageView): Map<string, "dispatched" | "settled"> {
+	const refs = message.lifecycle?.kind === "input" ? message.lifecycle.dispatchRefs : [];
+	const phases = new Map<string, "dispatched" | "settled">();
+	for (const ref of refs) {
+		if (ref.target.kind === "agent") phases.set(ref.target.id, ref.phase);
+	}
+	return phases;
 }
 
 function DispatchTargets({
@@ -119,8 +134,8 @@ function DispatchTargets({
 		...refs.map((ref) => ref.target.id),
 	].filter((targetId, index, all) => all.indexOf(targetId) === index);
 	if (message.from.kind !== "agent" || targets.length === 0) return null;
-	const phases = targets.map((targetId) => refs.find((ref) => ref.target.id === targetId)?.phase);
-	const settled = phases.filter((phase) => phase === "settled").length;
+	const phases = latestDispatchPhaseByTarget(message);
+	const settled = targets.filter((targetId) => phases.get(targetId) === "settled").length;
 	const stateLabel = settled === targets.length ? "已回复" : settled > 0 ? "部分已回复" : "已送达";
 	return (
 		<div className="st-message-dispatch" data-testid="message-dispatch-targets">
@@ -159,10 +174,8 @@ function crossPostRecipients(message: MessageView): string[] {
 }
 
 function privateA2ADeliveryState(message: MessageView, recipients: readonly string[]): string {
-	const refs = message.lifecycle?.kind === "input" ? message.lifecycle.dispatchRefs : [];
-	const settled = recipients.filter(
-		(targetId) => refs.find((ref) => ref.target.id === targetId)?.phase === "settled",
-	).length;
+	const phases = latestDispatchPhaseByTarget(message);
+	const settled = recipients.filter((targetId) => phases.get(targetId) === "settled").length;
 	if (settled === recipients.length) return "已回复";
 	return settled > 0 ? "部分已回复" : "已送达";
 }
@@ -307,6 +320,11 @@ const MessageRow = memo(function MessageRow({
 	const sender = message.from.kind;
 	const processing = isProcessing(message);
 	const terminal = terminalStatus(message);
+	const diagnostics = message.lifecycle?.kind === "response" ? message.lifecycle.diagnostics : undefined;
+	const terminalLabel =
+		terminal?.status === "failed" && diagnostics && diagnostics.autoRetries > 0
+			? `回复失败 · 已自动重试 ${diagnostics.autoRetries} 次`
+			: terminal?.label;
 	const invocationId = retryableInvocationId(message);
 	const [retrying, setRetrying] = useState(false);
 	const [retryState, setRetryState] = useState<"idle" | "queued" | "error">("idle");
@@ -451,7 +469,30 @@ const MessageRow = memo(function MessageRow({
 				) : null}
 				<RichBlocks extra={message.extra?.rich} messageId={message.id} onRespond={onRichBlockRespond} />
 				{processing ? <p className="st-message-processing">正在回复…</p> : null}
-				{terminal ? <p className={`st-message-terminal is-${terminal.status}`}>{terminal.label}</p> : null}
+				{terminal ? <p className={`st-message-terminal is-${terminal.status}`}>{terminalLabel}</p> : null}
+				{terminal?.status === "failed" && diagnostics ? (
+					<details className="st-message-error-details" data-testid="message-error-details">
+						<summary>查看错误详情</summary>
+						<div className="st-message-error-body">
+							<p className="st-message-error-summary">{diagnostics.summary}</p>
+							<p className="st-message-error-hint">{diagnostics.hint}</p>
+							<p className="st-message-error-meta">
+								<span className="st-message-error-code">{diagnostics.reasonCode}</span>
+								<span>尝试 {diagnostics.attempt} 次</span>
+								<span>
+									{diagnostics.retryable
+										? diagnostics.autoRetries >= diagnostics.maxAutoRetries
+											? "自动重试已用完，可手动重试"
+											: "可手动重试"
+										: "不会自动重试"}
+								</span>
+							</p>
+							{diagnostics.safeExcerpt ? (
+								<pre className="st-message-error-excerpt">{diagnostics.safeExcerpt}</pre>
+							) : null}
+						</div>
+					</details>
+				) : null}
 				{terminal && invocationId && onRetryInvocation && !liveParentIds.has(invocationId) ? (
 					<div className="st-message-actions">
 						{retryState === "queued" ? (
@@ -523,10 +564,11 @@ export function MessageList({
 	const [pinned, setPinned] = useState(true);
 	const scrollKey = `superagentteam:scroll:${thread.id}`;
 	threadIdRef.current = thread.id;
+	const visibleMessages = useMemo(() => messages.filter((message) => !isRetryFragment(message)), [messages]);
 
 	useEffect(() => {
 		const element = scrollRef.current;
-		if (!element || messages.length === 0) return;
+		if (!element || visibleMessages.length === 0) return;
 		if (positionedThread.current !== thread.id) {
 			positionedThread.current = thread.id;
 			const saved = readSavedScrollPosition(scrollKey);
@@ -547,7 +589,7 @@ export function MessageList({
 			scrollElementToBottom(element);
 			saveScrollPosition(scrollKey, element);
 		}
-	}, [messages.length, pendingUserMessages.length, pinned, scrollKey, thread.id]);
+	}, [visibleMessages.length, pendingUserMessages.length, pinned, scrollKey, thread.id]);
 
 	useEffect(() => {
 		const element = scrollRef.current;
@@ -634,8 +676,8 @@ export function MessageList({
 					</button>
 				</div>
 			) : null}
-			{status === "loading" && messages.length === 0 ? <p className="st-page-note">正在加载消息…</p> : null}
-			{status === "error" && messages.length === 0 ? (
+			{status === "loading" && visibleMessages.length === 0 ? <p className="st-page-note">正在加载消息…</p> : null}
+			{status === "error" && visibleMessages.length === 0 ? (
 				<div className="st-empty-panel">
 					<h1>消息加载失败</h1>
 					<p>{error ?? "daemon 暂时没有响应。"}</p>
@@ -644,13 +686,13 @@ export function MessageList({
 					</button>
 				</div>
 			) : null}
-			{status === "ready" && messages.length === 0 && pendingUserMessages.length === 0 ? (
+			{status === "ready" && visibleMessages.length === 0 && pendingUserMessages.length === 0 ? (
 				<div className="st-thread-empty">
 					<p>这个对话还没有消息。</p>
 					<p className="st-thread-empty-hint">在下面发第一条消息。</p>
 				</div>
 			) : null}
-			{messages.map((message) => (
+			{visibleMessages.map((message) => (
 				<MessageRow
 					key={message.id}
 					message={message}

@@ -290,6 +290,21 @@ describe("F044 route ownership full-stack E2E v2", () => {
 		expect(first.terminalReason).toContain("provider_error");
 		expect(first.settlement).toBe("settled");
 		expect(runtime.queue.listQueued(thread.id)).toHaveLength(0);
+		const failedResponse = runtime.messages.get(first.responseMessageId!);
+		expect(failedResponse?.lifecycle).toMatchObject({
+			kind: "response",
+			status: "failed",
+			diagnostics: {
+				reasonCode: "server_overloaded",
+				retryable: true,
+				attempt: 1,
+				autoRetries: 0,
+				maxAutoRetries: 3,
+			},
+		});
+		const failedDiagnostics =
+			failedResponse?.lifecycle?.kind === "response" ? failedResponse.lifecycle.diagnostics : undefined;
+		expect(failedDiagnostics?.safeExcerpt).toContain("transient provider");
 
 		const failedParent = await waitFor(
 			() => (runtime.records.get(invocationId)?.status === "failed" ? true : null),

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { AgentConfig, AgentSession, QueueEntry, QueueTarget } from "@superagentteam/shared/types";
+import type { AgentConfig, AgentSession, QueueEntry, QueueTarget, StoredMessage } from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../../observability/runtime-telemetry.ts";
 import type { SpanContext } from "../../../observability/tracer.ts";
@@ -10,6 +10,7 @@ import type { AgentRouter, RouteError } from "../../a2a/routing/route.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
 import { PhaseBError, type PreparedDispatch, recordPrestartFailure } from "../../execution/invoke-single-agent.ts";
+import { buildProviderFailureDiagnostics, MAX_PROVIDER_AUTO_RETRIES } from "../../execution/provider-diagnostics.ts";
 import { aggregateParent } from "../../invocation/aggregate/aggregate.ts";
 import type { InvocationAttemptStore, InvocationRecordStore, TurnExecutionStore } from "../../invocation/index.ts";
 import type { MessageStore } from "../../messages/store.ts";
@@ -111,8 +112,10 @@ function invalidSessionReason(error: unknown): InvalidTargetReason | null {
 	return INVALID_SESSION_REASONS.has(message) ? (message as InvalidTargetReason) : null;
 }
 
-/** Automatic provider retries allowed per manual retry epoch. */
-export const MAX_PROVIDER_ATTEMPTS = 5;
+/** Automatic provider retries allowed per manual retry epoch (1 + 3 attempts). */
+export const MAX_PROVIDER_RETRIES = MAX_PROVIDER_AUTO_RETRIES;
+/** Total attempts in one automatic-retry epoch (kept for callers/tests). */
+export const MAX_PROVIDER_ATTEMPTS = MAX_PROVIDER_RETRIES + 1;
 
 /** Bounded exponential backoff ledger for pre-handoff failures (base 10s, cap 1h; R2-d tunes). */
 export class RetryDeferrals {
@@ -648,7 +651,15 @@ export class QueueProcessor {
 					}
 					continue;
 				}
-				this.convergeProviderFailure(entry, claimId, invocationId, prepared, convergenceFailed, routed?.signal);
+				this.convergeProviderFailure(
+					entry,
+					claimId,
+					invocationId,
+					prepared,
+					convergenceFailed,
+					failure.error,
+					routed?.signal,
+				);
 			}
 		} finally {
 			// T3 slot release (§3.2 step 8): per-target ownership-fenced complete
@@ -733,6 +744,7 @@ export class QueueProcessor {
 		invocationId: string,
 		prepared: { agentId: string; attemptId: string; turnExecutionId: string },
 		convergenceFailed: string[],
+		error: unknown,
 		turnSignal?: AbortSignal,
 	): void {
 		const nowP = this.now();
@@ -742,17 +754,30 @@ export class QueueProcessor {
 		// controller would misclassify a preempted turn as a provider failure.
 		const canceled = turnSignal?.aborted === true;
 		const attempt = this.deps.attempts.get(prepared.attemptId);
+		const attemptNumber = attempt?.attempt ?? 1;
 		const retryKey = this.providerRetryKey(invocationId, prepared.agentId);
 		const retryStart = this.providerRetryStart.get(retryKey) ?? 1;
-		const retryBudget = retryStart + MAX_PROVIDER_ATTEMPTS - 1;
-		const retryExhausted = !canceled && (attempt?.attempt ?? 1) >= retryBudget;
-		if (retryExhausted || canceled) this.providerRetryStart.delete(retryKey);
+		const retryBudget = retryStart + MAX_PROVIDER_RETRIES;
+		const retryExhausted = !canceled && attemptNumber >= retryBudget;
+		const diagnostics = canceled
+			? null
+			: buildProviderFailureDiagnostics({
+					raw: error,
+					attempt: attemptNumber,
+					autoRetries: Math.max(0, attemptNumber - retryStart),
+					maxAutoRetries: MAX_PROVIDER_AUTO_RETRIES,
+				});
+		const retryable = diagnostics?.retryable === true;
+		const willRetry = !canceled && retryable && !retryExhausted;
+		if (retryExhausted || canceled || !retryable) this.providerRetryStart.delete(retryKey);
 		const terminalStatus: "canceled" | "failed" = canceled ? "canceled" : "failed";
 		const terminalReason = canceled
 			? "operator_canceled"
 			: retryExhausted
 				? "provider_retry_exhausted"
-				: "provider_phase_failed";
+				: retryable
+					? "provider_phase_failed"
+					: `provider_error:${diagnostics?.reasonCode ?? "provider_error"}`;
 		try {
 			runInTransaction(this.deps.db, () => {
 				const terminal = this.deps.turns.transitionTerminal(prepared.turnExecutionId, {
@@ -787,20 +812,17 @@ export class QueueProcessor {
 				if (response?.lifecycle?.kind === "response") {
 					this.deps.messages.updateLifecycle(
 						responseMessageId,
-						{ ...response.lifecycle, status: terminalStatus, endedAt: nowP },
+						{
+							...response.lifecycle,
+							status: terminalStatus,
+							endedAt: nowP,
+							...(diagnostics ? { diagnostics } : {}),
+							...(willRetry ? { retryFragment: true } : {}),
+						},
 						nowP,
 					);
 				}
-				if (retryExhausted) {
-					this.deps.messages.append({
-						id: `retry-exhausted:${prepared.attemptId}`,
-						threadId: entry.threadId,
-						from: { kind: "system", service: "queue" },
-						content: `自动重试 ${MAX_PROVIDER_ATTEMPTS} 次仍失败，已停止自动重试；可在失败消息上手动重试。`,
-						now: nowP,
-					});
-				}
-				if (!canceled && !retryExhausted) {
+				if (willRetry) {
 					const restored = this.deps.queue.restoreTargets(entry.threadId, entry.queueEntryId, claimId, {
 						targets: [{ kind: "agent", id: prepared.agentId }],
 						now: nowP,
@@ -814,7 +836,7 @@ export class QueueProcessor {
 			convergenceFailed.push(prepared.agentId);
 			void convergenceError;
 		} finally {
-			if (!canceled && !retryExhausted) this.deferrals.defer(entry.threadId, prepared.agentId, nowP);
+			if (willRetry) this.deferrals.defer(entry.threadId, prepared.agentId, nowP);
 		}
 	}
 
@@ -871,6 +893,19 @@ export class QueueProcessor {
 				const latest = this.deps.attempts.getLatest(invocationId, agentId);
 				this.providerRetryStart.set(this.providerRetryKey(invocationId, agentId), (latest?.attempt ?? 0) + 1);
 				this.deferrals.reset(this.deps.records.get(invocationId)!.threadId, agentId);
+				for (const message of this.deps.messages.getByThread(parent.threadId, 200)) {
+					const lifecycle = message.lifecycle;
+					if (
+						lifecycle?.kind === "response" &&
+						lifecycle.parentInvocationId === invocationId &&
+						lifecycle.target.kind === "agent" &&
+						lifecycle.target.id === agentId &&
+						lifecycle.status === "failed" &&
+						lifecycle.retryFragment !== true
+					) {
+						this.deps.messages.updateLifecycle(message.id, { ...lifecycle, retryFragment: true }, now);
+					}
+				}
 			}
 		});
 		return { outcome: "admitted", retriedAgents: retryable };
@@ -1007,7 +1042,7 @@ export class QueueProcessor {
 						reason:
 							child.status === "canceled"
 								? `canceled:${child.terminalReason ?? child.status}`
-								: (child.terminalReason ?? child.status),
+								: (this.multiMentionFailureReason(responseMessage) ?? child.terminalReason ?? child.status),
 						now,
 					});
 				}
@@ -1028,11 +1063,20 @@ export class QueueProcessor {
 					reason:
 						latest.deliveryState === "canceled"
 							? `canceled:${latest.terminalReason ?? latest.deliveryState}`
-							: (latest.terminalReason ?? latest.deliveryState),
+							: (this.multiMentionFailureReason(responseMessage) ??
+								latest.terminalReason ??
+								latest.deliveryState),
 					now,
 				});
 			}
 		}
 		this.deps.multiMentionOrchestrator?.finalizeIfReady(requestId, now);
+	}
+
+	/** F078: multi_mention summaries use sanitized diagnostics, not raw provider text. */
+	private multiMentionFailureReason(message: StoredMessage | null): string | null {
+		const diagnostics = message?.lifecycle?.kind === "response" ? message.lifecycle.diagnostics : undefined;
+		if (!diagnostics) return null;
+		return `${diagnostics.reasonCode}: ${diagnostics.safeExcerpt ?? diagnostics.summary}`;
 	}
 }

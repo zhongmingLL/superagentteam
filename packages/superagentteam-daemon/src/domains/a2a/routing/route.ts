@@ -1,3 +1,4 @@
+import type { ProviderFailureDiagnostics } from "@superagentteam/shared/types";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../../observability/runtime-telemetry.ts";
 import type { A2ALog } from "../../../shared/a2a-log.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
@@ -34,6 +35,8 @@ export interface AgentTurnResult {
 	status: "completed" | "failed" | "interrupted" | "canceled";
 	/** Fallback body; the durable draft is canonical when present. */
 	responseText: string;
+	/** F078: provider failure diagnostics persisted on the failed response lifecycle. */
+	diagnostics?: ProviderFailureDiagnostics;
 }
 
 export interface AgentTurnInput {

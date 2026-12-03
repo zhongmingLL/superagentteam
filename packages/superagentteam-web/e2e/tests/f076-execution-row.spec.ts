@@ -64,6 +64,7 @@ test("F076 renders the Clowder execution row, expands, stops and steers", async 
 		await route.fulfill({
 			status: 200,
 			contentType: "application/json",
+			headers: { "cache-control": "no-store" },
 			body: JSON.stringify({
 				threadId,
 				cap: { perKind: 20 },
@@ -80,6 +81,7 @@ test("F076 renders the Clowder execution row, expands, stops and steers", async 
 		await route.fulfill({
 			status: 200,
 			contentType: "application/json",
+			headers: { "cache-control": "no-store" },
 			body: JSON.stringify({
 				threadId,
 				invocations: [
@@ -125,8 +127,10 @@ test("F076 renders the Clowder execution row, expands, stops and steers", async 
 	};
 	await assertRowAlignedWithComposer();
 
-	await page.getByRole("button", { name: "展开运行与排队" }).click();
 	const panel = page.getByTestId("execution-row-panel");
+	if (!(await panel.isVisible())) {
+		await page.getByRole("button", { name: "展开运行与排队" }).click();
+	}
 	await expect(panel).toBeVisible();
 	await expect(panel.getByText("在跑 2")).toBeVisible();
 	await expect(panel.getByText("排队 1")).toBeVisible();
@@ -174,4 +178,85 @@ test("F076 renders the Clowder execution row, expands, stops and steers", async 
 	await page.screenshot({ path: resolve(shotDir, "f076-execution-row-390.png") });
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 	expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("F078 auto-expands when a queue entry appears and ignores composer clicks", async ({ page }) => {
+	let queueVisible = false;
+	const now = Date.now();
+	const entry = {
+		queueEntryId: "queue:f078",
+		sourceRecordId: "msg:f078",
+		status: "queued",
+		priority: "normal",
+		position: 0,
+		targetAgentIds: ["a2a-agent-a"],
+		claimedBy: null,
+		enqueuedAt: now - 10_000,
+		updatedAt: now - 10_000,
+		contentPreview: "新排队消息",
+		from: { kind: "user", userId: "operator" },
+	};
+
+	await page.route(/\/api\/threads\/[^/]+\/queue$/, async (route) => {
+		const threadId = new URL(route.request().url()).pathname.match(/^\/api\/threads\/([^/]+)\/queue$/)?.[1] ?? "";
+		const entries = queueVisible ? [entry] : [];
+		await route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			headers: { "cache-control": "no-store" },
+			body: JSON.stringify({
+				threadId,
+				cap: { perKind: 20 },
+				queue: entries,
+				entries,
+				activeInvocations: [],
+			}),
+		});
+	});
+
+	await page.route(/\/api\/threads\/[^/]+\/live$/, async (route) => {
+		const threadId = new URL(route.request().url()).pathname.match(/^\/api\/threads\/([^/]+)\/live$/)?.[1] ?? "";
+		await route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			headers: { "cache-control": "no-store" },
+			body: JSON.stringify({
+				threadId,
+				invocations: [
+					{
+						agentId: "a2a-agent-a",
+						turnExecutionId: "turn:f078:a",
+						parentInvocationId: "inv:f078:a",
+						startedAt: now - 30_000,
+						childStatus: "running",
+						responseStatus: "processing",
+						evidenceRank: "record+tracker",
+					},
+					{
+						agentId: "a2a-agent-b",
+						turnExecutionId: "turn:f078:b",
+						parentInvocationId: "inv:f078:b",
+						startedAt: now - 20_000,
+						childStatus: "running",
+						responseStatus: "processing",
+						evidenceRank: "record+tracker",
+					},
+				],
+				drafts: [],
+			}),
+		});
+	});
+
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/");
+	await page.getByRole("link", { name: /F053 Queue Steer E2E/ }).click();
+	await expect(page.getByTestId("execution-row")).toContainText("2 项运行中");
+	await expect(page.getByTestId("execution-row-panel")).toBeHidden();
+
+	queueVisible = true;
+	await expect(page.getByTestId("execution-row-panel")).toBeVisible({ timeout: 10_000 });
+	await expect(page.getByTestId("execution-row-panel")).toContainText("新排队消息");
+
+	await page.locator(".st-composer-box").click();
+	await expect(page.getByTestId("execution-row-panel")).toBeVisible();
 });

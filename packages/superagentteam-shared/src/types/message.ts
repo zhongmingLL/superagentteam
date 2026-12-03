@@ -1,6 +1,8 @@
 // F018 v1 shared contract types — StoredMessage (0007 §3.1) and AgentConfig
 // family (0008). Dual-generation rule applies (see types/index.ts header).
 
+import type { ProviderFailureDiagnostics } from "./provider-diagnostics.ts";
+
 // ---------------------------------------------------------------- 0007 §3.1
 
 export type MessageSender =
@@ -127,6 +129,10 @@ export type MessageLifecycle =
 			status: "processing" | "completed" | "failed" | "interrupted" | "canceled";
 			startedAt: number;
 			endedAt?: number;
+			/** F078: provider failure classification + safe excerpt, set on terminal failure. */
+			diagnostics?: ProviderFailureDiagnostics;
+			/** F078: intermediate automatic-retry attempt; hidden from the chat list. */
+			retryFragment?: boolean;
 	  }
 	| {
 			kind: "delivery_failure";

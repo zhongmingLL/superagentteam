@@ -119,8 +119,15 @@ export function ExecutionRow({
 	const rootRef = useRef<HTMLDivElement>(null);
 
 	const queued = useMemo(() => queue.filter((entry) => entry.status === "queued"), [queue]);
+	const queuedCount = queued.length;
 	const panelToggle = live.length > 1 || queue.length > 0;
 	const panelOpen = open && panelToggle;
+	const previousQueuedCount = useRef(queuedCount);
+
+	useEffect(() => {
+		if (queuedCount > previousQueuedCount.current) setOpen(true);
+		previousQueuedCount.current = queuedCount;
+	}, [queuedCount]);
 
 	useEffect(() => {
 		if (live.length === 0) return;
@@ -135,6 +142,8 @@ export function ExecutionRow({
 			if (event.key === "Escape") setOpen(false);
 		};
 		const onPointer = (event: PointerEvent) => {
+			const target = event.target;
+			if (target instanceof Element && target.closest(".st-composer-wrap")) return;
 			if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
 		};
 		document.addEventListener("keydown", onKey);
@@ -150,7 +159,6 @@ export function ExecutionRow({
 	const single = live.length === 1 ? live[0]! : null;
 	const singleName = single ? agentDisplayName(agents, single.agentId) : "";
 	const singlePending = single ? pendingStops.has(single.agentId) : false;
-	const queuedCount = queued.length;
 	const queueLabel = queuedCount > 0 ? `排队 ${queuedCount}` : `执行中 ${queue.length}`;
 	const queueTail = queuedCount > 0 ? ` · 排队 ${queuedCount}` : "";
 	const singleClock = single ? formatClock(now - single.startedAt) : "";

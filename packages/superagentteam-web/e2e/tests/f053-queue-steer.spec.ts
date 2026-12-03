@@ -35,8 +35,11 @@ test("F053 renders the steer dialog for a queued message snapshot", async ({ pag
 	await page.goto("/");
 	await page.getByRole("link", { name: /F053 Queue Steer E2E/ }).click();
 
-	await expect(page.getByText("排队 1")).toBeVisible();
-	await page.getByRole("button", { name: "展开运行与排队" }).click();
+	await expect(page.getByTestId("execution-row")).toContainText("排队 1");
+	const panel = page.getByTestId("execution-row-panel");
+	if (!(await panel.isVisible())) {
+		await page.getByRole("button", { name: "展开运行与排队" }).click();
+	}
 	await expect(page.getByLabel("消息队列")).toBeVisible();
 	await page.getByRole("button", { name: "处理这条排队消息" }).click();
 

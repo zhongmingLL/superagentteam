@@ -723,7 +723,7 @@ describe("QueueProcessor (0007 §3.2)", () => {
 		expect(w.records.get(`inv:t1:${second.message.id}`)).toBeNull();
 	});
 
-	it("F034: stops automatic provider retries after 5 attempts", async () => {
+	it("F078: stops automatic provider retries after 3 retries (4 attempts)", async () => {
 		const w = makeWorld();
 		const submitted = w.ingress.submit({ threadId: "t1", userId: "u1", body: "go @a1", now: 10 });
 		let now = 1000;
@@ -747,24 +747,93 @@ describe("QueueProcessor (0007 §3.2)", () => {
 			}),
 			clock: () => now,
 		});
-		for (let index = 0; index < 5; index += 1) {
+		for (let index = 0; index < 6; index += 1) {
 			await processor.drain("t1", "u1");
 			now += 600_000;
 		}
 		const invocationId = `inv:t1:${submitted.message.id}`;
 		const attempt = w.attempts.getLatest(invocationId, "a1");
-		expect(calls).toBe(5);
-		expect(attempt?.attempt).toBe(5);
+		expect(calls).toBe(4);
+		expect(attempt?.attempt).toBe(4);
 		expect(attempt?.deliveryState).toBe("failed");
 		expect(attempt?.terminalReason).toBe("provider_retry_exhausted");
 		expect(w.queue.listQueued("t1")).toHaveLength(0);
 		expect(w.records.get(invocationId)?.status).toBe("failed");
+		const responses = w.messages.getByThread("t1", 50).filter((message) => message.lifecycle?.kind === "response");
+		expect(responses).toHaveLength(4);
+		expect(
+			responses.filter(
+				(message) => message.lifecycle?.kind === "response" && message.lifecycle.retryFragment === true,
+			),
+		).toHaveLength(3);
+		const final = responses.find(
+			(message) => message.lifecycle?.kind === "response" && message.lifecycle.retryFragment !== true,
+		);
+		expect(final?.lifecycle).toMatchObject({
+			kind: "response",
+			status: "failed",
+			diagnostics: {
+				reasonCode: "provider_error",
+				retryable: true,
+				attempt: 4,
+				autoRetries: 3,
+				maxAutoRetries: 3,
+			},
+		});
 		expect(w.messages.getByThread("t1", 50).some((message) => message.content.includes("自动重试 5 次仍失败"))).toBe(
-			true,
+			false,
 		);
 	});
 
-	it("F034: manual retry opens a fresh 5-attempt budget", async () => {
+	it("F078: non-retryable provider errors stop immediately", async () => {
+		const w = makeWorld();
+		const submitted = w.ingress.submit({ threadId: "t1", userId: "u1", body: "go @a1", now: 10 });
+		let now = 1000;
+		let calls = 0;
+		const processor = new QueueProcessor({
+			db: w.db,
+			registry: w.registry,
+			queue: w.queue,
+			records: w.records,
+			turns: w.turns,
+			attempts: w.attempts,
+			sessions: w.sessions,
+			credentials: w.credentials,
+			drafts: w.drafts,
+			messages: w.messages,
+			threads: w.threads,
+			tracker: w.tracker,
+			router: dispatchRouter(w.invoker, async () => {
+				calls += 1;
+				throw new Error('403: {"code":"model_access_denied","message":"No permission to access model"}');
+			}),
+			clock: () => now,
+		});
+		await processor.drain("t1", "u1");
+		now += 600_000;
+		await processor.drain("t1", "u1");
+		const invocationId = `inv:t1:${submitted.message.id}`;
+		const attempt = w.attempts.getLatest(invocationId, "a1");
+		expect(calls).toBe(1);
+		expect(attempt?.attempt).toBe(1);
+		expect(attempt?.terminalReason).toBe("provider_error:model_access_denied");
+		expect(w.queue.listQueued("t1")).toHaveLength(0);
+		expect(w.records.get(invocationId)?.status).toBe("failed");
+		const response = w.messages.getByThread("t1", 50).find((message) => message.lifecycle?.kind === "response");
+		expect(response?.lifecycle).toMatchObject({
+			kind: "response",
+			status: "failed",
+			diagnostics: {
+				reasonCode: "model_access_denied",
+				retryable: false,
+				attempt: 1,
+				autoRetries: 0,
+			},
+		});
+		expect(response?.lifecycle?.kind === "response" ? response.lifecycle.retryFragment : undefined).toBeUndefined();
+	});
+
+	it("F078: manual retry opens a fresh automatic-retry budget", async () => {
 		const w = makeWorld();
 		const submitted = w.ingress.submit({ threadId: "t1", userId: "u1", body: "go @a1", now: 10 });
 		let now = 1000;
@@ -787,17 +856,23 @@ describe("QueueProcessor (0007 §3.2)", () => {
 			}),
 			clock: () => now,
 		});
-		for (let index = 0; index < 5; index += 1) {
+		for (let index = 0; index < 4; index += 1) {
 			await processor.drain("t1", "u1");
 			now += 600_000;
 		}
 		const invocationId = `inv:t1:${submitted.message.id}`;
 		expect(processor.requestRetry(invocationId).outcome).toBe("admitted");
 		expect(w.queue.listQueued("t1")).toHaveLength(1);
+		expect(
+			w.messages
+				.getByThread("t1", 50)
+				.filter((message) => message.lifecycle?.kind === "response" && message.lifecycle.status === "failed")
+				.every((message) => message.lifecycle?.kind === "response" && message.lifecycle.retryFragment === true),
+		).toBe(true);
 		fail = false;
 		await processor.drain("t1", "u1");
 		const attempt = w.attempts.getLatest(invocationId, "a1");
-		expect(attempt?.attempt).toBe(6);
+		expect(attempt?.attempt).toBe(5);
 		expect(attempt?.deliveryState).toBe("appended");
 	});
 

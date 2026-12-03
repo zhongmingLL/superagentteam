@@ -13,6 +13,7 @@ export * from "./artifact.ts";
 export * from "./invocation.ts";
 export * from "./message.ts";
 export * from "./multi-mention.ts";
+export * from "./provider-diagnostics.ts";
 export * from "./session.ts";
 export * from "./thread.ts";
 export * from "./thread-context.ts";

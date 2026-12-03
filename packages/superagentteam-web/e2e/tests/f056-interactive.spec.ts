@@ -10,7 +10,7 @@ test("F056 submits an interactive choice as a user message and locks the block",
 	await expect(block.getByRole("button", { name: /方案 A/ })).toHaveAttribute("aria-pressed", "true");
 	await block.getByRole("button", { name: "确认选择" }).click();
 
-	await expect(page.getByText(/我选了：方案 A/)).toBeVisible();
+	await expect(page.getByRole("paragraph").filter({ hasText: /我选了：方案 A/ })).toBeVisible();
 	await expect(block.getByRole("button", { name: /方案 A/ })).toBeDisabled();
 	await expect(block.getByText("已提交选择")).toBeVisible();
 });

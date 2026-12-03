@@ -113,6 +113,58 @@ describe("execution row", () => {
 		expect(screen.queryByRole("button", { name: "清空排队" })).not.toBeInTheDocument();
 	});
 
+	it("auto-expands when a new queue entry appears while two agents are running", async () => {
+		const { rerender } = render(
+			<ExecutionRow
+				live={[live(), live({ agentId: "a2", turnExecutionId: "turn:2", startedAt: 1_000 })]}
+				queue={[]}
+				agents={agents}
+			/>,
+		);
+		expect(screen.queryByTestId("execution-row-panel")).not.toBeInTheDocument();
+
+		rerender(
+			<ExecutionRow
+				live={[live(), live({ agentId: "a2", turnExecutionId: "turn:2", startedAt: 1_000 })]}
+				queue={[queueEntry()]}
+				agents={agents}
+			/>,
+		);
+
+		expect(await screen.findByTestId("execution-row-panel")).toBeInTheDocument();
+		expect(screen.getByText("测试下")).toBeInTheDocument();
+	});
+
+	it("keeps the panel open while clicking the composer", async () => {
+		const composer = document.createElement("div");
+		composer.className = "st-composer-wrap";
+		document.body.appendChild(composer);
+		try {
+			const { rerender } = render(
+				<ExecutionRow
+					live={[live(), live({ agentId: "a2", turnExecutionId: "turn:2", startedAt: 1_000 })]}
+					queue={[]}
+					agents={agents}
+				/>,
+			);
+			rerender(
+				<ExecutionRow
+					live={[live(), live({ agentId: "a2", turnExecutionId: "turn:2", startedAt: 1_000 })]}
+					queue={[queueEntry()]}
+					agents={agents}
+				/>,
+			);
+			expect(await screen.findByTestId("execution-row-panel")).toBeInTheDocument();
+			fireEvent.pointerDown(composer);
+			expect(screen.getByTestId("execution-row-panel")).toBeInTheDocument();
+
+			fireEvent.pointerDown(document.body);
+			expect(screen.queryByTestId("execution-row-panel")).not.toBeInTheDocument();
+		} finally {
+			composer.remove();
+		}
+	});
+
 	it("shows a pending stop state and keeps stop errors visible", async () => {
 		let resolveStop: () => void = () => {};
 		const onStop = vi.fn(
@@ -136,7 +188,7 @@ describe("execution row", () => {
 				onStopAgent={vi.fn(async () => Promise.reject(new Error("停止失败")))} 
 			/>,
 		);
-		fireEvent.click(screen.getByRole("button", { name: "停止 Agent A1" }));
+		fireEvent.click(screen.getAllByRole("button", { name: "停止 Agent A1" })[0]!);
 		expect(await screen.findByRole("alert")).toHaveTextContent("停止失败");
 	});
 

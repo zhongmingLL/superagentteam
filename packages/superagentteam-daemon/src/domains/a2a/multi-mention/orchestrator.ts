@@ -658,7 +658,7 @@ export class MultiMentionOrchestrator {
 					reason:
 						child.status === "canceled"
 							? `canceled:${child.terminalReason ?? child.status}`
-							: (child.terminalReason ?? child.status),
+							: (this.failureReasonFor(latest.responseMessageId) ?? child.terminalReason ?? child.status),
 					now,
 				});
 			} else if (
@@ -677,7 +677,9 @@ export class MultiMentionOrchestrator {
 					reason:
 						latest.deliveryState === "canceled"
 							? `canceled:${latest.terminalReason ?? latest.deliveryState}`
-							: (latest.terminalReason ?? latest.deliveryState),
+							: (this.failureReasonFor(latest.responseMessageId) ??
+								latest.terminalReason ??
+								latest.deliveryState),
 					now,
 				});
 			}
@@ -689,5 +691,14 @@ export class MultiMentionOrchestrator {
 		const message = this.deps.messages.get(responseMessageId, { includeDeleted: true });
 		if (!message || message.lifecycle?.kind !== "response") return "missing";
 		return message.lifecycle.status === "processing" ? "pending" : "terminal";
+	}
+
+	/** F078: prefer the sanitized diagnostics over the raw provider terminalReason. */
+	private failureReasonFor(responseMessageId: string | null): string | null {
+		if (!responseMessageId) return null;
+		const message = this.deps.messages.get(responseMessageId, { includeDeleted: true });
+		const diagnostics = message?.lifecycle?.kind === "response" ? message.lifecycle.diagnostics : undefined;
+		if (!diagnostics) return null;
+		return `${diagnostics.reasonCode}: ${diagnostics.safeExcerpt ?? diagnostics.summary}`;
 	}
 }

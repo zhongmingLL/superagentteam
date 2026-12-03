@@ -2435,6 +2435,66 @@ svg {
 	color: var(--st-danger);
 }
 
+.st-message-error-details {
+	margin-top: 4px;
+	color: var(--st-body);
+	font-size: 10.5px;
+}
+
+.st-message-error-details summary {
+	width: fit-content;
+	cursor: pointer;
+	color: var(--st-primary-active);
+	user-select: none;
+}
+
+.st-message-error-body {
+	margin-top: 5px;
+	padding: 8px 10px;
+	border: 1px solid color-mix(in srgb, var(--st-danger) 24%, transparent);
+	border-radius: var(--st-radius-sm);
+	background: color-mix(in srgb, var(--st-danger) 6%, var(--st-surface-1));
+}
+
+.st-message-error-body p {
+	margin: 0 0 4px;
+}
+
+.st-message-error-summary {
+	font-weight: 600;
+	color: var(--st-ink);
+}
+
+.st-message-error-hint {
+	color: var(--st-muted);
+}
+
+.st-message-error-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	color: var(--st-muted);
+}
+
+.st-message-error-code {
+	padding: 0 5px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--st-danger) 12%, transparent);
+	color: var(--st-danger);
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.st-message-error-excerpt {
+	max-height: 130px;
+	margin: 4px 0 0;
+	overflow: auto;
+	white-space: pre-wrap;
+	word-break: break-word;
+	color: var(--st-body);
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 10px;
+}
+
 .st-message-actions {
 	display: flex;
 	align-items: center;

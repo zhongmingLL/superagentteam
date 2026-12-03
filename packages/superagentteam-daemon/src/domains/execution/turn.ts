@@ -17,6 +17,7 @@ import type { ThreadStore } from "../threads/store.ts";
 import type { WorkerPool } from "../workers/pool.ts";
 import type { WorkerPoolKey } from "../workers/store.ts";
 import type { InvokeSingleAgent } from "./invoke-single-agent.ts";
+import { buildProviderFailureDiagnostics, MAX_PROVIDER_AUTO_RETRIES } from "./provider-diagnostics.ts";
 
 // F018 R2-b runAgentTurn (0007 §3.5 / 0010 §6.1.1 steps 2-8): the real
 // TurnRunner. The route owns context assembly (batch-barrier snapshot + prompt)
@@ -290,11 +291,17 @@ export class RunAgentTurn implements TurnRunner {
 				//   terminalizes the chain and restores the target to replay.
 				const fresh = this.deps.attempts.get(prepared.attemptId);
 				if (fresh?.promptDeliveredAt) {
+					const diagnostics = buildProviderFailureDiagnostics({
+						raw: summary.errorMessage,
+						attempt: fresh.attempt,
+						autoRetries: Math.max(0, fresh.attempt - 1),
+						maxAutoRetries: MAX_PROVIDER_AUTO_RETRIES,
+					});
 					const t1f = lifecycle.invokeTerminal({
 						turnExecutionId: prepared.turnExecutionId,
 						status: "failed",
 						endedAt: this.clock(),
-						terminalReason: `provider_error: ${summary.errorMessage}`,
+						terminalReason: `provider_error:${diagnostics.reasonCode}`,
 						userVisibleOutput: false,
 					});
 					if (t1f.outcome === "not_found" || t1f.outcome === "terminal_conflict") {
@@ -306,6 +313,7 @@ export class RunAgentTurn implements TurnRunner {
 						responseMessageId: phaseB.responseMessageId,
 						status: "failed",
 						responseText: summary.content,
+						diagnostics,
 					});
 				}
 				throw new Error(`turn_provider_error: ${summary.errorMessage}`);

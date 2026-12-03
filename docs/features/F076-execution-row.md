@@ -114,3 +114,12 @@ operator 2026-12-03 实机反馈：当前 Hub 把「运行中」和「排队」�
 
 - 2026-12-03: PR #357 merged `9481ab92b`; 墨墨 approve @ `ab4a9f106`; CI 6/6; runtime 3005
   deployed and live UI verified.
+
+## Post-close fix (F078, 2026-12-03)
+
+- operator 反馈 `queue-测试` 中 A/B 都在跑时看不到排队信息、无法操作。Runtime 账本
+  还原：A 的第二条消息在 A/B 同时运行时排队约 60s（`msg:8798f0d9…`，
+  `enqueued 1796259741` → `claimed 1796259801`），随后 A 空闲即被 claim。
+- 修复：新排队出现时执行行自动展开；点击 `.st-composer-wrap` 不再触发外部点击关闭；
+  实时连接下 A2A 状态轮询从 30s 收紧到 5s 兜底。回归见 F078 的
+  `execution-row.test.tsx` 两个新用例。

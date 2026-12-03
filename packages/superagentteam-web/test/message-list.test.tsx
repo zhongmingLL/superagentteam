@@ -397,6 +397,65 @@ describe("message list", () => {
 		expect(screen.getByText("回复失败")).toBeInTheDocument();
 	});
 
+	it("folds automatic retry fragments and shows diagnostics on the final failure", () => {
+		const diagnostics = {
+			reasonCode: "auth_failed" as const,
+			summary: "模型鉴权失败",
+			hint: "检查账户 API Key 和权限；修好后点“重试”。这类错误不会自动重试。",
+			safeExcerpt: "401 Unauthorized: invalid api key",
+			retryable: false,
+			attempt: 4,
+			autoRetries: 3,
+			maxAutoRetries: 3,
+		};
+		renderList({
+			messages: [
+				message({
+					id: "msg:retry-fragment",
+					type: "assistant",
+					from: { kind: "agent", agentId: "a1" },
+					content: "",
+					lifecycle: {
+						kind: "response",
+						parentInvocationId: "inv:1",
+						turnExecutionId: "turn:1",
+						target: { kind: "agent", id: "a1" },
+						status: "failed",
+						startedAt: 1,
+						endedAt: 2,
+						retryFragment: true,
+						diagnostics: { ...diagnostics, attempt: 1, autoRetries: 0, retryable: true },
+					},
+				}),
+				message({
+					id: "msg:final-failure",
+					type: "assistant",
+					from: { kind: "agent", agentId: "a1" },
+					content: "",
+					lifecycle: {
+						kind: "response",
+						parentInvocationId: "inv:1",
+						turnExecutionId: "turn:4",
+						target: { kind: "agent", id: "a1" },
+						status: "failed",
+						startedAt: 3,
+						endedAt: 4,
+						diagnostics,
+					},
+				}),
+			],
+		});
+
+		expect(screen.getAllByText("回复失败 · 已自动重试 3 次")).toHaveLength(1);
+		expect(screen.queryByText("尝试 1 次")).not.toBeInTheDocument();
+		expect(screen.getByText("查看错误详情")).toBeInTheDocument();
+		fireEvent.click(screen.getByText("查看错误详情"));
+		expect(screen.getByText("模型鉴权失败")).toBeInTheDocument();
+		expect(screen.getByText("auth_failed")).toBeInTheDocument();
+		expect(screen.getByText("401 Unauthorized: invalid api key")).toBeInTheDocument();
+		expect(screen.getByText("不会自动重试")).toBeInTheDocument();
+	});
+
 	it("retries a failed response through the invocation id", async () => {
 		const onRetryInvocation = vi.fn(async () => {});
 		renderList({
@@ -616,6 +675,43 @@ describe("message list", () => {
 		expect(a2a.className).toContain("is-agent-column");
 		expect(a2a.querySelector(".st-a2a-private-kind")).toHaveTextContent("post_message");
 		expect(container.querySelector('[data-testid="message-dispatch-targets"]')).toBeNull();
+	});
+
+	it("uses the latest dispatch attempt for private A2A delivery state", () => {
+		renderList({
+			messages: [
+				message({
+					id: "msg:a2a-retry",
+					type: "assistant",
+					from: { kind: "agent", agentId: "a1" },
+					content: "Agent B: retry answer",
+					extra: { targetAgentIds: ["a2"] },
+					lifecycle: {
+						kind: "input",
+						dispatchRefs: [
+							{
+								target: { kind: "agent", id: "a2" },
+								queueEntryId: "q:1",
+								attempt: 1,
+								phase: "dispatched",
+								at: 1,
+							},
+							{
+								target: { kind: "agent", id: "a2" },
+								queueEntryId: "q:1",
+								attempt: 2,
+								phase: "settled",
+								at: 2,
+							},
+						],
+					},
+				}),
+			],
+			agentLabel: (agentId) => (agentId === "a2" ? "Agent B" : agentId),
+		});
+		const a2a = screen.getByTestId("message-a2a-private");
+		expect(a2a).toHaveTextContent("已回复");
+		expect(a2a).not.toHaveTextContent("已送达");
 	});
 
 	it("keeps multi-mention responses visible alongside the summary card", () => {

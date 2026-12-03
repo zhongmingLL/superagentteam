@@ -200,7 +200,7 @@ export function ThreadPage() {
 		if (useA2AStore.getState().threadId !== threadId) return true;
 		return refreshA2A();
 	}, [threadId, detailStatus, detail?.deletedAt, refreshA2A]);
-	usePolling(pollA2A, { intervalMs: realtimeLive ? 30_000 : 2_000, runImmediately: false });
+	usePolling(pollA2A, { intervalMs: realtimeLive ? 5_000 : 2_000, runImmediately: false });
 
 	if (!threadId) {
 		return (

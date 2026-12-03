@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { InvocationAttempt, TurnExecution } from "@superagentteam/shared/types";
+import type { InvocationAttempt, ProviderFailureDiagnostics, TurnExecution } from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
 import type { MultiMentionStore } from "../../a2a/multi-mention/store.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
@@ -145,6 +145,8 @@ export interface CommitResponseInput {
 	/** Fallback body; the durable draft is canonical when present. */
 	responseText?: string;
 	thinking?: string | null;
+	/** F078: provider failure diagnostics for the failed response bubble. */
+	diagnostics?: ProviderFailureDiagnostics;
 }
 
 export type T2Outcome =
@@ -213,6 +215,7 @@ export class RouteResponseCommitter {
 						...response.lifecycle,
 						status,
 						endedAt: now,
+						...(input.diagnostics ? { diagnostics: input.diagnostics } : {}),
 					},
 					now,
 				);

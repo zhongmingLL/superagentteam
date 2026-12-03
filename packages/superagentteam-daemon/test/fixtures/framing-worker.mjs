@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 const mode = process.env.FRAMING_MODE ?? "split";
@@ -16,6 +17,18 @@ rl.on("line", (line) => {
 	}
 	if (mode === "partial-oversize") {
 		process.stdout.write("x".repeat(Number(process.env.FRAMING_BYTES ?? 4096)));
+		return;
+	}
+	if (mode === "capture-prompt" && command.type === "prompt") {
+		process.stdout.write(
+			`${JSON.stringify({ id: command.id, type: "response", command: "prompt", success: true, data: { disposition: "queued" } })}\n`,
+		);
+		if (process.env.PROMPT_CAPTURE_FILE) {
+			writeFileSync(process.env.PROMPT_CAPTURE_FILE, `${JSON.stringify(command)}\n`);
+			process.stdout.write(`${JSON.stringify({ type: "agent_settled", aborted: false })}\n`);
+		} else {
+			process.stdout.write(`${JSON.stringify({ type: "agent_settled", aborted: false })}\n`);
+		}
 		return;
 	}
 	const payload = `${JSON.stringify({

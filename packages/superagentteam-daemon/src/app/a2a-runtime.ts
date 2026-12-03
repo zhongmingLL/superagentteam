@@ -9,6 +9,7 @@ import { A2AControlServer } from "../domains/a2a/tools/control.ts";
 import { ThreadContextService } from "../domains/a2a/tools/thread-context.ts";
 import { A2AToolService } from "../domains/a2a/tools/tool-service.ts";
 import type { AgentRegistry } from "../domains/agents/registry.ts";
+import { AttachmentStore } from "../domains/attachments/store.ts";
 import { HistoryAssembler } from "../domains/context/assembler.ts";
 import { InvocationCredentialStore } from "../domains/credentials/store.ts";
 import { InvokeSingleAgent } from "../domains/execution/invoke-single-agent.ts";
@@ -46,6 +47,8 @@ export interface A2ARuntimeDeps {
 	db: DatabaseSync;
 	registry: AgentRegistry;
 	spawn: WorkerSpawnPort;
+	/** F079: root for message image attachment storage; absent disables attachments. */
+	dataDir?: string;
 	onStreamEvent?: (event: AgentStreamEvent, threadId: string) => void;
 	/** F075: immediate queue kick after a targeted A2A tool admission. */
 	onQueueAdmitted?: (threadId: string) => void;
@@ -65,6 +68,8 @@ export interface A2ARuntime {
 	registry: AgentRegistry;
 	threads: ThreadStore;
 	messages: MessageStore;
+	/** F079: image attachment store; null in test runtimes without a data dir. */
+	attachments: AttachmentStore | null;
 	readState: AgentReadStateStore;
 	sessions: AgentSessionStore;
 	sessionArtifacts: SessionArtifactStore;
@@ -103,6 +108,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 	const db = deps.db;
 	const threads = new ThreadStore(db);
 	const messages = new MessageStore(db);
+	const attachments = deps.dataDir ? new AttachmentStore({ dataDir: deps.dataDir, clock }) : null;
 	const readState = new AgentReadStateStore(db);
 	const sessions = new AgentSessionStore(db);
 	const sessionArtifacts = new SessionArtifactStore(db);
@@ -234,6 +240,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 			registry: deps.registry,
 			threads,
 			messages,
+			attachments,
 			...(deps.log ? { log: deps.log } : {}),
 		}),
 		runner: runAgentTurn,
@@ -305,6 +312,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		registry: deps.registry,
 		threads,
 		messages,
+		attachments,
 		readState,
 		sessions,
 		sessionArtifacts,

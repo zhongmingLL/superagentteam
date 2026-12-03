@@ -1,6 +1,7 @@
 // F018 v1 shared contract types — StoredMessage (0007 §3.1) and AgentConfig
 // family (0008). Dual-generation rule applies (see types/index.ts header).
 
+import type { MessageAttachment } from "./attachment.ts";
 import type { ProviderFailureDiagnostics } from "./provider-diagnostics.ts";
 
 // ---------------------------------------------------------------- 0007 §3.1
@@ -188,6 +189,8 @@ export interface StoredMessage {
 		rich?: RichMessageExtra;
 		crossPost?: { sourceThreadId: string; sourceTriggerMessageId?: string };
 		multiMention?: MultiMentionExtra;
+		/** F079: operator-uploaded images for this message. */
+		attachments?: MessageAttachment[];
 	};
 }
 

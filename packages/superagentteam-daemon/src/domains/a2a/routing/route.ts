@@ -2,6 +2,7 @@ import type { ProviderFailureDiagnostics } from "@superagentteam/shared/types";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../../observability/runtime-telemetry.ts";
 import type { A2ALog } from "../../../shared/a2a-log.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
+import type { AttachmentStore } from "../../attachments/store.ts";
 import type { HistoryWindow } from "../../context/assembler.ts";
 import { buildThreadPrompt, type HistoryAssembler } from "../../context/assembler.ts";
 import type { PreparedDispatch } from "../../execution/invoke-single-agent.ts";
@@ -21,6 +22,8 @@ export interface TurnContext {
 	window: HistoryWindow;
 	/** Prompt built from that same snapshot. */
 	prompt: string;
+	/** F079: images from the triggering message, passed to the pi RPC prompt. */
+	images?: Array<{ data: string; mimeType: string }>;
 }
 
 export interface PriorResponse {
@@ -236,6 +239,8 @@ export interface ContextAssemblerDeps {
 	registry: AgentRegistry;
 	threads: ThreadStore;
 	messages: MessageStore;
+	/** F079: reader for images attached to the triggering message. */
+	attachments?: AttachmentStore | null;
 	log?: A2ALog;
 }
 
@@ -272,6 +277,14 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 		});
 		const prompt =
 			priorResponses.length === 0 ? basePrompt : `${basePrompt}\n${renderPriorResponses(priorResponses)}`;
+		const images: NonNullable<TurnContext["images"]> = [];
+		if (deps.attachments && sourceMessage?.extra?.attachments) {
+			for (const attachment of sourceMessage.extra.attachments) {
+				const stored = deps.attachments.read(prepared.threadId, attachment.id);
+				if (!stored) continue;
+				images.push({ data: stored.bytes.toString("base64"), mimeType: stored.meta.mimeType });
+			}
+		}
 		deps.log?.("info", "route_context_assembled", {
 			thread_id: prepared.threadId,
 			invocation_id: prepared.parentInvocationId,
@@ -281,14 +294,14 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			row_count: window.rows.length,
 			...(prepared.sourceMessageId !== null ? { source_record_id: prepared.sourceMessageId } : {}),
 		});
-		return { window, prompt };
+		return { window, prompt, ...(images.length > 0 ? { images } : {}) };
 	};
 }
 
 function renderPriorResponses(priorResponses: readonly PriorResponse[]): string {
 	return [
 		"## Responses from earlier agents in this route",
-		...priorResponses.map((prior) => `- @${prior.agentId}: ${prior.content}`),
+		...priorResponses.map((prior) => `- ${prior.agentId}: ${prior.content}`),
 		"",
 	].join("\n");
 }

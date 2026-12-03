@@ -97,6 +97,22 @@ describe("message list", () => {
 		expect(record.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
+	it("renders image attachments through the owner-checked attachment URL", () => {
+		renderList({
+			messages: [
+				message({
+					content: "",
+					extra: {
+						attachments: [{ id: "att_123", fileName: "shot.png", mimeType: "image/png", size: 12 }],
+					},
+				}),
+			],
+		});
+		const image = screen.getByAltText("shot.png");
+		expect(image).toHaveAttribute("src", "/api/attachments/att_123?threadId=thread%3A1");
+		expect(screen.getByText("shot.png")).toBeInTheDocument();
+	});
+
 	it("renders message text without interpreting HTML", () => {
 		const { container } = renderList({
 			messages: [message({ content: '<script>alert("x")</script>' })],

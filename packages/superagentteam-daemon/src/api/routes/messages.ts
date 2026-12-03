@@ -1,9 +1,15 @@
 import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import type { RichMessageExtra, StoredMessage } from "@superagentteam/shared/types";
+import type {
+	MessageAttachment,
+	MessageAttachmentInput,
+	RichMessageExtra,
+	StoredMessage,
+} from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
+import { AttachmentError } from "../../domains/attachments/store.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
 import { HttpError, readJsonBody, sendError, sendJson } from "../http.ts";
 import { requireCsrf } from "../session.ts";
@@ -12,6 +18,10 @@ import type { ApiRouteContext } from "./context.ts";
 const MESSAGES_PATH = "/api/messages";
 const DEFAULT_MESSAGE_LIMIT = 50;
 const MAX_MESSAGE_LIMIT = 200;
+/** Base64 expands by 4/3; the store still enforces the decoded 16MB total. */
+const MAX_MESSAGE_BODY_BYTES = 24 * 1024 * 1024;
+/** Preserve the pre-F079 64KB text limit now that the JSON body also carries images. */
+const MAX_MESSAGE_TEXT_BYTES = 64 * 1024;
 
 export interface MessageView {
 	id: string;
@@ -101,6 +111,29 @@ function readTargets(body: Record<string, unknown>): string[] | null {
 	return targets;
 }
 
+function readAttachmentInputs(value: unknown): MessageAttachmentInput[] | null {
+	if (value === undefined) return [];
+	if (!Array.isArray(value)) return null;
+	const attachments: MessageAttachmentInput[] = [];
+	for (const raw of value) {
+		if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+		const record = raw as Record<string, unknown>;
+		if (
+			typeof record.fileName !== "string" ||
+			typeof record.mimeType !== "string" ||
+			typeof record.dataBase64 !== "string"
+		) {
+			return null;
+		}
+		attachments.push({
+			fileName: record.fileName,
+			mimeType: record.mimeType,
+			dataBase64: record.dataBase64,
+		});
+	}
+	return attachments;
+}
+
 function readRichExtra(value: unknown): { rich?: RichMessageExtra } | null {
 	if (value === undefined) return {};
 	if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
@@ -121,7 +154,7 @@ function readRichExtra(value: unknown): { rich?: RichMessageExtra } | null {
 
 export function createMessageRoutes(options: MessageRoutesOptions): MessageRoutes {
 	const clock = options.clock ?? Date.now;
-	const { threads, messages, ingress, telemetry } = options.runtime;
+	const { threads, messages, attachments, ingress, telemetry } = options.runtime;
 
 	async function listMessages(response: ServerResponse, url: URL, context: ApiRouteContext): Promise<true> {
 		const threadId = url.searchParams.get("threadId");
@@ -169,7 +202,7 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 
 		let body: unknown;
 		try {
-			body = await readJsonBody(request);
+			body = await readJsonBody(request, MAX_MESSAGE_BODY_BYTES);
 		} catch (error) {
 			if (error instanceof HttpError) return fail(response, error.status, error.code, error.message);
 			throw error;
@@ -183,9 +216,6 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 			return fail(response, 400, "invalid_input", "threadId is required");
 		}
 		const content = input.content;
-		if (typeof content !== "string" || content.trim() === "") {
-			return fail(response, 400, "invalid_input", "content is required");
-		}
 		const idempotencyKey = input.idempotencyKey;
 		if (typeof idempotencyKey !== "string" || idempotencyKey.trim() === "") {
 			return fail(response, 400, "invalid_input", "idempotencyKey is required");
@@ -195,6 +225,16 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 		}
 		if (Array.isArray(input.contextAttachments) && input.contextAttachments.length > 0) {
 			return fail(response, 422, "unsupported_input", "contextAttachments are not supported in M1");
+		}
+		const attachmentInputs = readAttachmentInputs(input.attachments);
+		if (attachmentInputs === null) {
+			return fail(response, 400, "invalid_input", "attachments must be an array of {fileName,mimeType,dataBase64}");
+		}
+		if (typeof content !== "string" || (content.trim() === "" && attachmentInputs.length === 0)) {
+			return fail(response, 400, "invalid_input", "content is required unless images are attached");
+		}
+		if (typeof content === "string" && Buffer.byteLength(content, "utf8") > MAX_MESSAGE_TEXT_BYTES) {
+			return fail(response, 413, "payload_too_large", "message text is too large");
 		}
 		const targets = readTargets(input);
 		if (targets === null)
@@ -224,6 +264,24 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 			replyTo = input.replyTo;
 		}
 
+		let savedAttachments: MessageAttachment[] = [];
+		if (attachmentInputs.length > 0) {
+			if (!attachments)
+				return fail(response, 501, "attachments_unavailable", "image attachments are not configured");
+			try {
+				savedAttachments = attachments.save(threadId, context.session.userId, attachmentInputs);
+			} catch (error) {
+				if (!(error instanceof AttachmentError)) throw error;
+				const status =
+					error.code === "attachment_too_large" || error.code === "attachment_total_too_large"
+						? 413
+						: error.code === "attachment_write_failed"
+							? 500
+							: 422;
+				return fail(response, status, error.code, error.message);
+			}
+		}
+
 		const messageId = `msg:${createHash("sha256")
 			.update(`${threadId}\0${context.session.userId}\0${idempotencyKey}`)
 			.digest("hex")
@@ -235,6 +293,10 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 			"message.id": messageId,
 		});
 		try {
+			const messageExtra = {
+				...extra,
+				...(savedAttachments.length > 0 ? { attachments: savedAttachments } : {}),
+			};
 			const result = ingress.submit({
 				threadId,
 				userId: context.session.userId,
@@ -242,7 +304,7 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 				messageId,
 				targetAgentIds: targets.length > 0 ? targets : undefined,
 				replyTo,
-				extra,
+				extra: messageExtra,
 				now: clock(),
 			});
 			span?.setAttribute("target.count", result.targetAgentIds.length);
@@ -259,6 +321,13 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 			});
 			return true;
 		} catch (error) {
+			if (attachments && savedAttachments.length > 0) {
+				const existing = messages.get(messageId, { includeDeleted: true });
+				const referenced = new Set((existing?.extra?.attachments ?? []).map((attachment) => attachment.id));
+				for (const attachment of savedAttachments) {
+					if (!referenced.has(attachment.id)) attachments.remove(threadId, attachment.id);
+				}
+			}
 			const text = error instanceof Error ? error.message : String(error);
 			if (text.startsWith("ingress_replay_entry_missing")) {
 				const existing = messages.get(messageId, { includeDeleted: true });

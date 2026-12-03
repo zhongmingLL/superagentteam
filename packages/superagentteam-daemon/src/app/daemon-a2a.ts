@@ -154,6 +154,7 @@ export class A2ADaemonControlPlane {
 				db: this.database.db,
 				registry: this.registry,
 				spawn,
+				dataDir: options.dataDir,
 				controlSocketPath: this.controlSocket,
 				clock: this.clock,
 				processStartedAt: options.processStartedAt ?? this.clock(),

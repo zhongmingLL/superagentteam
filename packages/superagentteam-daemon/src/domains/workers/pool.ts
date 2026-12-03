@@ -12,7 +12,13 @@ export interface WorkerRpcConnection {
 	onEvent(listener: (event: RpcEvent) => void): () => void;
 	promptAndWait(
 		message: string,
-		options: { timeoutMs: number; signal?: AbortSignal; onAccepted?: () => void },
+		options: {
+			timeoutMs: number;
+			signal?: AbortSignal;
+			onAccepted?: () => void;
+			/** F079: base64 images delivered with this prompt. */
+			images?: Array<{ data: string; mimeType: string }>;
+		},
 	): Promise<{ aborted: boolean }>;
 	/** F053: optional live-turn steering; absent connections cannot guide. */
 	steer?(message: string): Promise<{ disposition: string }>;

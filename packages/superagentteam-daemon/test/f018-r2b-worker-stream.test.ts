@@ -97,6 +97,7 @@ class ScriptedConnection implements WorkerRpcConnection {
 
 class MockSpawnPort implements WorkerSpawnPort {
 	spawns = 0;
+	disposed: string[] = [];
 	lastConnection: ScriptedConnection | null = null;
 	/** Pre-programmed event script handed to every spawned connection. */
 	scriptFor: RpcEvent[] = [];
@@ -122,6 +123,10 @@ class MockSpawnPort implements WorkerSpawnPort {
 			piSessionFile: `/tmp/sess-${this.spawns}.json`,
 			spawnMs: 37,
 		};
+	}
+
+	dispose(workerId: string): void {
+		this.disposed.push(workerId);
 	}
 }
 
@@ -276,6 +281,7 @@ describe("WorkerPool (0007 §3.5.2)", () => {
 		await w.pool.release(first, "turn-complete");
 		expect(w.workerStore.get(first.workerId)?.state).toBe("retired");
 		expect(w.bindingStore.getBySession(session.id)).toBeNull();
+		expect(w.spawnPort.disposed).toContain(first.workerId);
 
 		const third = await w.pool.ensure(key, session, "test-token");
 		expect(w.spawnPort.spawns).toBe(2);
@@ -331,6 +337,7 @@ describe("WorkerPool (0007 §3.5.2)", () => {
 		expect(second.workerId).not.toBe(first.workerId);
 		expect(w.workerStore.get(first.workerId)?.state).toBe("retired");
 		expect(w.bindingStore.getBySession(session.id)?.workerId).toBe(second.workerId);
+		expect(w.spawnPort.disposed).toContain(first.workerId);
 		await w.pool.release(second, "turn-complete");
 	});
 });

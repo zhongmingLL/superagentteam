@@ -7,7 +7,7 @@ owner: "砚砚 (GLM 5.3 Flash)"
 reviewers: [烁烁 (Kimi K3), 砚砚 (GLM 5.3 Flash), 墨墨 (Qwen 3.8 Flash)]
 vision_guard: 墨墨 (Qwen 3.8 Flash)
 created: 2026-11-04
-updated: 2026-11-21
+updated: 2026-12-03
 source_plan: "docs/plans/0020-f018-thread-first-runtime.md"
 source_architecture: "docs/architecture/0005-thread-first-runtime.md"
 source_decision: "operator 2026-11-04 C: v1 = pure A2A runtime; a2a_send/handoff_* retired; code delivery frozen; 2026-11-14 BBBA: mentionPatterns body match / multi_mention callback child / completed dedupe accepted risk / allFailed derived; 2026-11-18: F018 development ownership handed to 砚砚"
@@ -220,5 +220,21 @@ R5 交付与收口证据：`docs/reports/2026-11-21-f018-r5-final.md`（E1–E22
 
 `spec`。R0 文档已落；R1 待开工。实现必须另开隔离 worktree，按 TDD/quality-gate/
 review/merge-gate 推进；R0 不写产品代码。
+
+## Post-close fix (2026-12-03): worker agent dir cleanup
+
+- 问题：每次 spawn 创建 `worker-agent/<workerId>/`（`auth.json` / `models.json` /
+  `models-store.json`）；`WorkerPool.release` 只把 worker row 置 retired、unbind，
+  不删除目录。runtime 实测 1300 个目录 / 16MB、1316 个 retired worker row；
+  旧 `auth.json` 还保留 API key。
+- 修复：`WorkerSpawnPort.dispose` 在 release / closeAll / token 轮换 / spawn 失败时
+  删除该 worker 的临时 agent dir；daemon 启动与周期 reaper 清扫 orphan dirs
+  （不在 `starting/online/draining` 的 worker，且超过 1h）。
+- 边界：只删 `worker-agent` 直接子目录；不删根 `auth.json`/`models.json`、不删
+  `pi-sessions/` 或 `AgentSession.piSessionFile`。会话连续性仍在 session file，
+  删除 worker dir 不影响下次唤醒。
+- 验证：`f018-r2b-worker-stream` 覆盖 pool release/token 轮换调用 dispose；
+  `f018-r3-real-spawn` 覆盖 dispose 与 orphan sweep；F044 fullstack 在真实
+  pi worker + mock provider 完成后断言 `worker-agent` 无子目录；daemon 664/5。
 
 [宪宪/deepseek-flash🐾]

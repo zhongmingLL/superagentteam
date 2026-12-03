@@ -10,6 +10,7 @@ import {
 	PiWorkerSpawnPort,
 	resolveA2AExtensionPath,
 	resolveRichMessagingSkillPath,
+	sweepOrphanWorkerDirs,
 } from "../domains/workers/pi-spawn.ts";
 import type { WorkerSpawnPort } from "../domains/workers/pool.ts";
 import { F018Database } from "../infrastructure/db/database.ts";
@@ -87,6 +88,7 @@ export class A2ADaemonControlPlane {
 	private readonly changeBus?: ChangeBus;
 	private readonly pollIntervalMs: number;
 	private readonly sweepIntervalMs: number;
+	private readonly workerAgentDir: string;
 	private started = false;
 	private closing = false;
 	private closed = false;
@@ -107,6 +109,7 @@ export class A2ADaemonControlPlane {
 		this.changeBus = options.changeBus;
 		this.pollIntervalMs = Math.max(options.pollIntervalMs ?? 250, 25);
 		this.sweepIntervalMs = Math.max(options.sweepIntervalMs ?? 30_000, 1_000);
+		this.workerAgentDir = options.workerAgentDir ?? join(options.dataDir, "worker-agent");
 		this.ownsDatabase = options.database === undefined;
 		this.database = options.database ?? new F018Database({ path: join(options.dataDir, "f018.db") });
 		try {
@@ -138,7 +141,7 @@ export class A2ADaemonControlPlane {
 				new PiWorkerSpawnPort({
 					cliPath: options.cliPath ?? resolvePiCliPath(),
 					sessionDir: options.sessionDir ?? join(options.dataDir, "pi-sessions"),
-					workerAgentDir: options.workerAgentDir ?? join(options.dataDir, "worker-agent"),
+					workerAgentDir: this.workerAgentDir,
 					extensionPath: options.extensionPath ?? resolveA2AExtensionPath(),
 					controlSocketPath: this.controlSocket,
 					richMessagingSkillPath: resolveRichMessagingSkillPath() ?? undefined,
@@ -180,6 +183,7 @@ export class A2ADaemonControlPlane {
 			const recovery = this.runtime.startup.recover(this.clock());
 			this.recoveredInterruptedRuns = recovery.childrenInterrupted;
 			this.started = true;
+			this.sweepWorkerDirs();
 			this.drainTimer = setInterval(() => {
 				void this.tick().catch((error) => this.recordLoopError(error));
 			}, this.pollIntervalMs);
@@ -290,6 +294,7 @@ export class A2ADaemonControlPlane {
 		if (this.sweeping) return this.sweeping;
 		this.sweeping = (async () => {
 			await this.runtime.reaper.runOnce(this.clock());
+			this.sweepWorkerDirs();
 			this.lastSweepAt = this.clock();
 			if (this.runtime.queue.countQueuedAll() > 0) this.requestDrain();
 		})();
@@ -302,5 +307,18 @@ export class A2ADaemonControlPlane {
 
 	private recordLoopError(error: unknown): void {
 		this.lastError = error instanceof Error ? error.message : String(error);
+	}
+
+	/** F018 post-close: remove retired/orphan worker agent dirs, never live ones. */
+	private sweepWorkerDirs(): number {
+		const liveWorkerIds = this.runtime.workerStore
+			.listSnapshot()
+			.filter((worker) => worker.state === "starting" || worker.state === "online" || worker.state === "draining")
+			.map((worker) => worker.id);
+		return sweepOrphanWorkerDirs({
+			workerAgentDir: this.workerAgentDir,
+			liveWorkerIds,
+			now: this.clock(),
+		});
 	}
 }

@@ -13,6 +13,7 @@ import { PhaseBError, type PreparedDispatch, recordPrestartFailure } from "../..
 import { buildProviderFailureDiagnostics, MAX_PROVIDER_AUTO_RETRIES } from "../../execution/provider-diagnostics.ts";
 import { aggregateParent } from "../../invocation/aggregate/aggregate.ts";
 import type { InvocationAttemptStore, InvocationRecordStore, TurnExecutionStore } from "../../invocation/index.ts";
+import { foldOlderFailedResponses } from "../../messages/fold-failed-responses.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import type { AgentSessionStore } from "../../sessions/store.ts";
 import type { ResponseDraftStore } from "../../streaming/store.ts";
@@ -821,6 +822,15 @@ export class QueueProcessor {
 						},
 						nowP,
 					);
+					if (!willRetry && !canceled) {
+						foldOlderFailedResponses(this.deps.messages, {
+							threadId: entry.threadId,
+							invocationId,
+							agentId: prepared.agentId,
+							keepMessageId: responseMessageId,
+							now: nowP,
+						});
+					}
 				}
 				if (willRetry) {
 					const restored = this.deps.queue.restoreTargets(entry.threadId, entry.queueEntryId, claimId, {
@@ -893,19 +903,6 @@ export class QueueProcessor {
 				const latest = this.deps.attempts.getLatest(invocationId, agentId);
 				this.providerRetryStart.set(this.providerRetryKey(invocationId, agentId), (latest?.attempt ?? 0) + 1);
 				this.deferrals.reset(this.deps.records.get(invocationId)!.threadId, agentId);
-				for (const message of this.deps.messages.getByThread(parent.threadId, 200)) {
-					const lifecycle = message.lifecycle;
-					if (
-						lifecycle?.kind === "response" &&
-						lifecycle.parentInvocationId === invocationId &&
-						lifecycle.target.kind === "agent" &&
-						lifecycle.target.id === agentId &&
-						lifecycle.status === "failed" &&
-						lifecycle.retryFragment !== true
-					) {
-						this.deps.messages.updateLifecycle(message.id, { ...lifecycle, retryFragment: true }, now);
-					}
-				}
 			}
 		});
 		return { outcome: "admitted", retriedAgents: retryable };

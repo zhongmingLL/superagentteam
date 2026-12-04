@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { MessageList } from "@/components/chat/MessageList";
@@ -68,22 +68,71 @@ describe("message actions", () => {
 		renderList({ onReplyMessage, onBranchMessage });
 
 		fireEvent.click(screen.getByRole("button", { name: "打开消息操作" }));
-		expect(screen.getByRole("dialog", { name: "消息操作" })).toBeInTheDocument();
+		const dialog = screen.getByRole("dialog", { name: "消息操作" });
+		expect(dialog).toBeInTheDocument();
 		expect(screen.queryByText("朗读")).not.toBeInTheDocument();
 
-		fireEvent.click(screen.getByRole("button", { name: "引用回复" }));
+		fireEvent.click(within(dialog).getByRole("button", { name: "引用回复" }));
 		expect(onReplyMessage).toHaveBeenCalledWith(expect.objectContaining({ id: "msg:1" }));
 
 		fireEvent.click(screen.getByRole("button", { name: "打开消息操作" }));
-		fireEvent.click(screen.getByRole("button", { name: "从这里分支" }));
+		fireEvent.click(within(screen.getByRole("dialog", { name: "消息操作" })).getByRole("button", { name: "从这里分支" }));
 		expect(onBranchMessage).toHaveBeenCalledWith(expect.objectContaining({ id: "msg:1" }));
+	});
+
+	it("renders six direct hover actions with text tooltips", () => {
+		const onReplyMessage = vi.fn();
+		const onBranchMessage = vi.fn();
+		const onDeleteMessage = vi.fn(async () => {});
+		renderList({ onReplyMessage, onBranchMessage, onDeleteMessage });
+
+		const toolbar = screen.getByTestId("message-hover-actions");
+		const buttons = within(toolbar).getAllByRole("button");
+		expect(buttons).toHaveLength(6);
+		expect(buttons.map((button) => button.getAttribute("data-tooltip"))).toEqual([
+			"复制消息 ID",
+			"复制消息文本",
+			"引用回复",
+			"多选消息",
+			"从这里分支",
+			"删除",
+		]);
+
+		fireEvent.click(within(toolbar).getByRole("button", { name: "引用回复" }));
+		expect(onReplyMessage).toHaveBeenCalledWith(expect.objectContaining({ id: "msg:1" }));
+		fireEvent.click(within(toolbar).getByRole("button", { name: "从这里分支" }));
+		expect(onBranchMessage).toHaveBeenCalledWith(expect.objectContaining({ id: "msg:1" }));
+	});
+
+	it("copies message text and confirms deletion in a dialog", async () => {
+		const writeText = vi.fn(async () => {});
+		Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+		const onDeleteMessage = vi.fn(async () => {});
+		renderList({ onDeleteMessage });
+
+		const toolbar = screen.getByTestId("message-hover-actions");
+		fireEvent.click(within(toolbar).getByRole("button", { name: "复制消息文本" }));
+		await waitFor(() => expect(writeText).toHaveBeenCalledWith("hello"));
+		expect(within(toolbar).getByRole("status")).toHaveTextContent("消息文本已复制");
+
+		fireEvent.click(within(toolbar).getByRole("button", { name: "删除" }));
+		const dialog = screen.getByRole("dialog", { name: "删除消息" });
+		expect(dialog).toHaveTextContent("删除这条消息？");
+		fireEvent.keyDown(document, { key: "Escape" });
+		await waitFor(() => expect(screen.queryByRole("dialog", { name: "删除消息" })).not.toBeInTheDocument());
+
+		fireEvent.click(within(toolbar).getByRole("button", { name: "删除" }));
+		const reopened = screen.getByRole("dialog", { name: "删除消息" });
+		fireEvent.click(within(reopened).getByRole("button", { name: "删除" }));
+		await waitFor(() => expect(onDeleteMessage).toHaveBeenCalledWith(expect.objectContaining({ id: "msg:1" })));
+		await waitFor(() => expect(screen.queryByRole("dialog", { name: "删除消息" })).not.toBeInTheDocument());
 	});
 
 	it("confirms and deletes a message", async () => {
 		const onDeleteMessage = vi.fn(async () => {});
 		renderList({ onDeleteMessage });
 		fireEvent.click(screen.getByRole("button", { name: "打开消息操作" }));
-		fireEvent.click(screen.getByRole("button", { name: "删除" }));
+		fireEvent.click(within(screen.getByRole("dialog", { name: "消息操作" })).getByRole("button", { name: "删除" }));
 		expect(screen.getByText("确认删除这条消息？")).toBeInTheDocument();
 		const confirm = screen.getByRole("dialog", { name: "消息操作" }).querySelector(".st-message-action-confirm button.is-danger");
 		expect(confirm).not.toBeNull();
@@ -96,7 +145,7 @@ describe("message actions", () => {
 		const onDeleteMessage = vi.fn(async () => {});
 		renderList({ onDeleteMessage });
 		fireEvent.click(screen.getByRole("button", { name: "打开消息操作" }));
-		fireEvent.click(screen.getByRole("button", { name: "多选消息" }));
+		fireEvent.click(within(screen.getByRole("dialog", { name: "消息操作" })).getByRole("button", { name: "多选消息" }));
 		expect(screen.getByTestId("message-selection-bar")).toHaveTextContent("已选 1 条");
 		expect(screen.getByRole("checkbox", { name: "取消选择这条消息" })).toBeInTheDocument();
 

@@ -8053,15 +8053,15 @@ svg {
 }
 
 .st-message-action-grid {
-	display: flex;
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 8px;
-	overflow-x: auto;
+	max-height: 240px;
+	overflow-y: auto;
 	padding-bottom: 4px;
-	scroll-snap-type: x proximity;
 }
 
 .st-message-action-grid > button {
-	flex: 0 0 92px;
 	min-height: 76px;
 	padding: 10px 6px;
 	border: 1px solid var(--st-hairline);
@@ -8075,7 +8075,6 @@ svg {
 	gap: 6px;
 	font-size: 10.5px;
 	cursor: pointer;
-	scroll-snap-align: start;
 }
 
 .st-message-action-grid > button:hover {

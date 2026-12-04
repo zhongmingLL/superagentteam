@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
 
 async function openActionsThread(page: import("@playwright/test").Page): Promise<void> {
 	await page.goto("/");
@@ -134,4 +134,35 @@ test("F080 keeps the hover toolbar inside the viewport near the top", async ({ p
 	expect(toolbarBox).not.toBeNull();
 	expect(scrollBox).not.toBeNull();
 	expect(toolbarBox!.y).toBeGreaterThanOrEqual(scrollBox!.y);
+});
+
+test("F080 mobile sheet shows six actions three per row", async ({ browser }) => {
+	const origin = `http://localhost:${process.env.SUPERAGENTTEAM_E2E_WEB_PORT ?? "3007"}`;
+	const context = await browser.newContext({ ...devices["iPhone 13"] });
+	const page = await context.newPage();
+	await page.goto(`${origin}/`);
+	const href = await page
+		.getByRole("link", { name: /F080 Message Actions E2E/ })
+		.filter({ hasNotText: "· 分支" })
+		.first()
+		.getAttribute("href");
+	if (!href) throw new Error("F080 thread link missing");
+	await page.goto(`${origin}${href}`);
+	await page.locator("[data-message-id]").first().waitFor();
+	await page.locator("[data-message-id]").first().getByRole("button", { name: "打开消息操作" }).click();
+
+	const buttons = page.getByTestId("message-action-grid").getByRole("button");
+	await expect(buttons).toHaveCount(6);
+	const positions = await buttons.evaluateAll((elements) =>
+		elements.map((element) => {
+			const rect = element.getBoundingClientRect();
+			return { x: rect.x, y: rect.y };
+		}),
+	);
+	expect(positions[0].y).toBeCloseTo(positions[1].y, 0);
+	expect(positions[1].y).toBeCloseTo(positions[2].y, 0);
+	expect(positions[3].y).toBeGreaterThan(positions[0].y + 20);
+	expect(positions[3].y).toBeCloseTo(positions[4].y, 0);
+	expect(positions[4].y).toBeCloseTo(positions[5].y, 0);
+	await context.close();
 });

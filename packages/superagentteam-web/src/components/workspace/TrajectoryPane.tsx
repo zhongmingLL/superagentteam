@@ -29,6 +29,16 @@ const TERMINAL_LABEL: Record<InvocationTrajectory["status"], string> = {
 	canceled: "取消",
 };
 
+const TERMINAL_REASON_LABEL: Record<string, string> = {
+	done: "正常结束",
+	canceled: "已取消",
+	interrupted: "已中断",
+	timeout: "超时",
+	target_invalid: "目标 Agent 不可用",
+	tracker_start_failed: "启动执行失败",
+	phase_b_failed: "启动阶段失败",
+};
+
 const STEP_ROLE: Record<Exclude<TrajectoryStepKind, "input">, { label: string; icon: IconName }> = {
 	dispatch: { label: "派发", icon: "send" },
 	turn_started: { label: "开始", icon: "activity" },
@@ -58,6 +68,11 @@ function errorMessage(error: unknown): string {
 function stateLabel(status: string | undefined): string | undefined {
 	if (status === undefined) return undefined;
 	return STATUS_LABEL[status as InvocationTrajectory["status"]] ?? status;
+}
+
+function reasonLabel(reason: string): string {
+	if (reason.startsWith("canceled:")) return "已取消";
+	return TERMINAL_REASON_LABEL[reason] ?? reason;
 }
 
 function shortInvocationId(invocationId: string): string {
@@ -468,7 +483,7 @@ function TrajectoryStepCard({
 					: step.kind === "response"
 						? step.preview
 						: step.kind === "turn_terminal" && step.reason
-							? `结束原因：${step.reason}`
+							? `结束原因：${reasonLabel(step.reason)}`
 							: undefined;
 	return (
 		<li className={`st-trajectory-item is-${step.kind}`}>

@@ -22,7 +22,7 @@ async function openRowActions(page: import("@playwright/test").Page, text: strin
 test("F080 opens message actions, replies with a quote, and renders it", async ({ page }) => {
 	await openActionsThread(page);
 	await openRowActions(page, "第一条消息");
-	const row = messageRow(page, "第一条消息");
+	const row = messageRow(page, "第一条消息").first();
 	await expect(row.getByTestId("message-hover-actions")).toBeVisible();
 	await row.getByRole("button", { name: "引用回复" }).click();
 
@@ -72,4 +72,17 @@ test("F080 deletes a single message from the hover toolbar with a confirmation d
 	await row.getByRole("button", { name: "删除" }).click();
 	await page.getByRole("dialog", { name: "删除消息" }).getByRole("button", { name: "删除" }).click();
 	await expect(messageRow(page, "第二条消息")).toHaveCount(0);
+});
+
+test("F080 flips the hover toolbar inside the viewport near the top", async ({ page }) => {
+	await openActionsThread(page);
+	await page.locator(".st-message-scroll").evaluate((element) => {
+		element.scrollTop = 0;
+	});
+	const row = messageRow(page, "第一条消息").first();
+	await row.hover();
+
+	const toolbar = row.getByTestId("message-hover-actions");
+	await expect(toolbar).toBeVisible();
+	await expect(toolbar).toHaveAttribute("data-placement", "below");
 });

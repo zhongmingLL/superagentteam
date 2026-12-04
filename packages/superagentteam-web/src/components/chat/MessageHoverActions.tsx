@@ -36,8 +36,10 @@ export function MessageHoverActions({ message, onReply, onBranch, onDelete, onSe
 	const [deleting, setDeleting] = useState(false);
 	const [feedback, setFeedback] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const [placement, setPlacement] = useState<"above" | "below">("above");
 	const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const cancelRef = useRef<HTMLButtonElement>(null);
+	const rootRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
 		return () => {
@@ -67,6 +69,53 @@ export function MessageHoverActions({ message, onReply, onBranch, onDelete, onSe
 			clearTimeout(focusTimer);
 		};
 	}, [confirmDelete]);
+
+	useEffect(() => {
+		const root = rootRef.current;
+		if (!root) return;
+		const message = root.closest<HTMLElement>(".st-message");
+		const scroll = root.closest<HTMLElement>(".st-message-scroll");
+		if (!message) return;
+
+		const update = (): void => {
+			const messageTop = message.getBoundingClientRect().top;
+			const boundaryTop = scroll?.getBoundingClientRect().top ?? 0;
+			const next = messageTop - boundaryTop < 24 ? "below" : "above";
+			setPlacement((current) => (current === next ? current : next));
+		};
+		const enter = (): void => {
+			update();
+			scroll?.addEventListener("scroll", update, { passive: true });
+		};
+		const leave = (): void => {
+			scroll?.removeEventListener("scroll", update);
+		};
+		const focus = (): void => {
+			update();
+			scroll?.addEventListener("scroll", update, { passive: true });
+		};
+		const blur = (): void => {
+			scroll?.removeEventListener("scroll", update);
+		};
+
+		const initialFrame = requestAnimationFrame(update);
+		message.addEventListener("pointerenter", enter);
+		message.addEventListener("pointermove", update, { passive: true });
+		message.addEventListener("pointerleave", leave);
+		message.addEventListener("focusin", focus);
+		message.addEventListener("focusout", blur);
+		window.addEventListener("resize", update);
+		return () => {
+			message.removeEventListener("pointerenter", enter);
+			message.removeEventListener("pointermove", update);
+			message.removeEventListener("pointerleave", leave);
+			message.removeEventListener("focusin", focus);
+			message.removeEventListener("focusout", blur);
+			window.removeEventListener("resize", update);
+			scroll?.removeEventListener("scroll", update);
+			cancelAnimationFrame(initialFrame);
+		};
+	}, []);
 
 	const flash = (text: string): void => {
 		setError(null);
@@ -126,8 +175,10 @@ export function MessageHoverActions({ message, onReply, onBranch, onDelete, onSe
 	return (
 		<>
 			<div
-				className="st-message-hover-actions"
+				ref={rootRef}
+				className={`st-message-hover-actions${placement === "below" ? " is-below" : ""}`}
 				data-testid="message-hover-actions"
+				data-placement={placement}
 				role="toolbar"
 				aria-label="消息操作"
 			>

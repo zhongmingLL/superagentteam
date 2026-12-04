@@ -1252,6 +1252,10 @@ svg {
 	transform: translateY(0);
 }
 
+.st-message-hover-actions.is-below {
+	top: 4px;
+}
+
 .st-message-hover-buttons {
 	display: flex;
 	align-items: center;

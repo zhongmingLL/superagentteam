@@ -1233,10 +1233,10 @@ svg {
 	display: flex;
 	align-items: center;
 	padding: 3px;
-	border: 1px solid transparent;
+	border: 1px solid var(--st-hairline-strong);
 	border-radius: 9px;
 	background: transparent;
-	box-shadow: none;
+	box-shadow: 0 6px 18px -16px rgba(15, 23, 42, 0.45);
 	opacity: 0;
 	pointer-events: none;
 	transform: translateY(calc(-50% + 3px - 10px));

@@ -24,7 +24,14 @@ test("F080 opens message actions, replies with a quote, and renders it", async (
 	await openActionsThread(page);
 	await openRowActions(page, "第一条消息");
 	const row = messageRow(page, "第一条消息").first();
-	await expect(row.getByTestId("message-hover-actions")).toBeVisible();
+	const toolbar = row.getByTestId("message-hover-actions");
+	await expect(toolbar).toBeVisible();
+	const chrome = await toolbar.evaluate((element) => {
+		const style = getComputedStyle(element);
+		return { border: style.borderTopWidth, background: style.backgroundColor };
+	});
+	expect(chrome.border).not.toBe("0px");
+	expect(chrome.background).toBe("rgba(0, 0, 0, 0)");
 	await row.getByRole("button", { name: "引用回复" }).click();
 
 	await expect(page.locator(".st-composer-reply")).toContainText("引用 operator");

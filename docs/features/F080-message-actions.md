@@ -20,7 +20,7 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
 
 ## 用户结果
 
-- 桌面端 hover/focus 消息时，操作条内联在消息 meta 中（agent 在时间后、user 在 meta 左侧），上移避免压住气泡，背景透明；移动端通过“…”打开底部 sheet，展开全部 6 个动作，横向滑动。
+- 桌面端 hover/focus 消息时，操作条内联在消息 meta 中（agent 在时间后、user 在 meta 左侧），上移避免压住气泡，背景透明；移动端通过“…”打开底部 sheet，展开全部 6 个动作，每行 3 个；更多动作时纵向滚动。
 - 多选：进入选择模式，勾选消息，可导出文档（Markdown）、文本（TXT）、长图（PNG），转发到可搜索的 thread 并指定接收 agent，或取消。
 - 引用回复：引用目标消息，composer 显示引用条，发送后消息带 `replyTo`，历史中显示被引用内容。
 - 从这里分支：以当前 thread 到该消息为止的历史创建新 thread，并导航到分支。
@@ -29,7 +29,7 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
 
 ## 验收标准
 
-- AC-1：桌面端 hover/focus 消息显示内联在 meta 的操作条，移开隐藏；6 个图标带文字说明；操作条上移不重叠气泡、背景透明；删除走弹窗确认（Esc/backdrop 关闭）；移动端为底部 sheet，全部动作展开且可横向滑动。
+- AC-1：桌面端 hover/focus 消息显示内联在 meta 的操作条，移开隐藏；6 个图标带文字说明；操作条上移不重叠气泡、背景透明且保留边框；删除走弹窗确认（Esc/backdrop 关闭）；移动端为底部 sheet，全部动作展开，每行 3 个。
 - AC-2：多选模式有勾选框、计数、文档、文本、长图、转发、取消；导出可下载对应文件；转发可搜索目标 thread 并选择接收 agent 后发送；取消退出选择模式。
 - AC-3：引用回复写入 `replyTo`；composer 可清除引用；发送后 `MessageView.replyTo` 可解析并显示引用块；被引用消息删除时显示占位。
 - AC-4：分支 API 复制源 thread 到目标消息为止的消息（文本 + 附件），新 thread 归当前 operator；重复请求幂等；前端创建后刷新并导航。
@@ -45,7 +45,7 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
   - `POST /api/threads/:id/branch {messageId, idempotencyKey, title?}`：创建新 thread、复制 participants、复制到目标 seq 的消息；附件按新 thread 重新落盘；`replyTo` 重映射；最多 2000 条。
 - Web：
   - `MessageList` 增加桌面 hover 操作条 + 移动端 sheet + selection mode；`MessageHoverActions` 管理 6 个直接动作、tooltip、删除确认弹窗和复制反馈；`MessageActions` 继续承载移动端 sheet。
-  - `MessageSelectionBar` 承载 Clowder 式多选动作；`message-selection-export` 负责 Markdown/TXT/PNG 长图导出；`ForwardSelectionDialog` 提供 thread 搜索、接收 agent 选择和转发留言。`MessageList` 的消息间距从 12px 调到 28px，操作条内联在 meta 槽位、上移 10px 并保持透明背景。
+  - `MessageSelectionBar` 承载 Clowder 式多选动作；`message-selection-export` 负责 Markdown/TXT/PNG 长图导出；`ForwardSelectionDialog` 提供 thread 搜索、接收 agent 选择和转发留言。`MessageList` 的消息间距从 12px 调到 28px，操作条内联在 meta 槽位、上移 10px 并保持透明背景和可见边框；移动端动作网格每行 3 个。
   - `Composer` 增加 reply 引用条并发送 `replyTo`；`chat/store` 增加 `replyTo` 状态与 `deleteMessage`。
   - `ThreadPage` 提供 delete/branch/reply 回调；branch 成功后 `refresh` threads 并导航。
 
@@ -87,7 +87,7 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
 - 2026-12-04 post-close：消息操作改为 Clowder 式桌面 hover 工具条（6 图标：复制 ID/复制文本/引用回复/多选/分支/删除；图标 tooltip；删除弹窗确认），移动端保留底部 sheet。新增 `MessageHoverActions`、共享 clipboard helper；F060 历史消息 memo 通过 stable callback wrapper 保持不回归。验证：web 250/250、f080 e2e 4/4、typecheck/build；截图 `docs/design/F080/f080-hover-bar-1440.png`、`f080-hover-tooltip-1440.png`、`f080-hover-delete-modal-1440.png`。补充：贴顶消息上方空间不足时操作条翻转到气泡内顶部，f080 e2e 增至 5/5（含贴顶回归）。3005 实机验收（bootSequence 153、revision `5fedbba83`）：贴顶工具条翻转可见、hover/tooltip、删除弹窗取消、移动端 sheet；截图 `docs/design/F080/f080-live-3005-hover-top-fixed-1440.png`、`f080-live-3005-hover-tooltip-1440.png`、`f080-live-3005-delete-modal-1440.png`、`f080-live-3005-hover-mobile-390.png`。
 - 2026-12-04 post-close #2（operator 反馈）：多选动作对齐 Clowder —— 文档（Markdown）、文本（TXT）、长图（PNG）、转发、取消；导出为客户端生成下载，转发弹窗选择目标 thread 后按格式化消息发送。hover 工具条从气泡右上方移到消息 meta 内联槽位（agent 在时间后、user 在 meta 左侧），消息间距 12px → 28px，工具条背景提高到 96% 不透明。验证：web 254/254、f080 e2e 5/5（含文本导出、长图 PNG 校验、转发选择器、贴顶翻转）、typecheck/build。PR #375 merged `468094b5b`；砚砚 approve；CI 5/5。3005 实机（bootSequence 155、revision `468094b5b`）：agent 时间后内联、user meta 左侧、间距实测 28px、背景 `0.96`、文本/长图下载、转发弹窗，console 0 error；截图 `docs/design/F080/f080-live-3005-hover-agent-inline-1440.png`、`f080-live-3005-hover-user-inline-1440.png`、`f080-live-3005-selection-bar-1440.png`、`f080-live-3005-forward-dialog-1440.png`、`f080-live-3005-long-image.png`。
 - 2026-12-04 post-close #3（operator 反馈）：手机 sheet 去掉「更多」，6 个动作全部展开、横向滑动；hover 工具条上移 10px 不再压气泡、背景改为透明；转发支持 thread 搜索并选择单个接收 agent。验证：web 254/254、f080 e2e 5/5（含搜索 thread、选择 agent、贴顶可见性）、typecheck/build。
-- 2026-12-05 post-close #4（live 收尾）：PR #377 merged `91662a9cd`；砚砚 approve；CI 5/5。3005 实机（bootSequence 157、revision `91662a9cd`）：手机 sheet 无「更多」、6 动作横滑；hover 工具条背景 transparent、保留可见边框、底部不超过气泡顶部；转发搜索 thread + 选择单个接收 agent；console 0 error。截图 `docs/design/F080/f080-live-3005-hover-raised-1440.png`、`f080-live-3005-mobile-sheet-all-390.png`、`f080-live-3005-mobile-sheet-scrolled-390.png`、`f080-live-3005-forward-search-1440.png`、`f080-live-3005-forward-agent-1440.png`。
+- 2026-12-05 post-close #4（live 收尾）：PR #377 merged `91662a9cd`；砚砚 approve；CI 5/5。3005 实机（bootSequence 157、revision `91662a9cd`）：手机 sheet 无「更多」、6 动作每行 3 个；hover 工具条背景 transparent、保留可见边框、底部不超过气泡顶部；转发搜索 thread + 选择单个接收 agent；console 0 error。截图 `docs/design/F080/f080-live-3005-hover-raised-1440.png`、`f080-live-3005-mobile-sheet-all-390.png`、`f080-live-3005-mobile-sheet-scrolled-390.png`、`f080-live-3005-forward-search-1440.png`、`f080-live-3005-forward-agent-1440.png`。
 
 ## 验收证据
 

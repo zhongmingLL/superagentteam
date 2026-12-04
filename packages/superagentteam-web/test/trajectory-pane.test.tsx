@@ -88,7 +88,7 @@ describe("F081 TrajectoryPane", () => {
 
 		const firstCard = await screen.findByRole("button", { name: /Agent a1/ });
 		expect(firstCard).toBeInTheDocument();
-		expect(firstCard).toHaveTextContent("调用 1 次工具，不到 1 秒后完成");
+		expect(firstCard).toHaveTextContent("Agent a1 · 调用 1 次工具，不到 1 秒后完成");
 		expect(screen.getAllByText("已完成").length).toBeGreaterThan(0);
 		expect(screen.getAllByText("失败").length).toBeGreaterThan(0);
 		expect(screen.getAllByText("已完成").length).toBeGreaterThan(0);

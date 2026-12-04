@@ -2,9 +2,9 @@
 feature_ids: [superagentteam/F081]
 related_features: [superagentteam/F059, superagentteam/F065, superagentteam/F070, superagentteam/F080]
 title: "F081: Trajectory UX v2 — 独立 Workspace 入口 + 消息气泡轨迹 + 能看懂的调用"
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
-reviewers: []
+reviewers: ["砚砚 (Maine Coon/GLM 5.3 Flash)"]
 created: 2026-12-05
 updated: 2026-12-05
 architecture_cell: "hub-action-surface + observability"
@@ -39,24 +39,24 @@ invocation；列表先讲清「哪只猫、多久、几次工具、回复了什�
 
 ## 验收标准
 
-- [ ] AC-1：Workspace 首页卡片新增「轨迹」；`WorkspaceSurface` 支持独立 `trajectory`；
+- [x] AC-1：Workspace 首页卡片新增「轨迹」；`WorkspaceSurface` 支持独立 `trajectory`；
       「文件与代码」面板只保留「文件 / 产物」，不再出现轨迹 tab。
-- [ ] AC-2：消息 hover 工具条与手机底部操作面板在可归属消息上显示「轨迹」；点击后
+- [x] AC-2：消息 hover 工具条与手机底部操作面板在可归属消息上显示「轨迹」；点击后
       Workspace 打开轨迹 surface，并选中该消息对应 invocation（input/userMessageId 或
       step.messageId 匹配）；无归属时显示可理解的提示，不静默失败。
-- [ ] AC-3：轨迹列表为单列卡片：中文状态、agent 名称、相对时间、耗时、工具次数、
+- [x] AC-3：轨迹列表为单列卡片：中文状态、agent 名称、相对时间、耗时、工具次数、
       回复次数、首条回复/输入预览、短 invocation id；空/加载/错误/截断状态完整。
-- [ ] AC-4：轨迹详情有可读摘要与语义时间线；工具显示名称/状态/耗时；回复与触发消息
+- [x] AC-4：轨迹详情有可读摘要与语义时间线；工具显示名称/状态/耗时；回复与触发消息
       可跳回；支持返回列表与刷新。
-- [ ] AC-5：1440 与 390 布局可用；手机端轨迹为全宽覆盖，不横向滚动。
-- [ ] AC-6：web 定向测试、typecheck/build、E2E 全绿；3005 实机完成 Workspace 入口、
+- [x] AC-5：1440 与 390 布局可用；手机端轨迹为全宽覆盖，不横向滚动。
+- [x] AC-6：web 定向测试、typecheck/build、E2E 全绿；3005 实机完成 Workspace 入口、
       消息入口与一个真实 invocation 的详情验收；独立 review 覆盖最终 HEAD。
 
 ## AC-E2E
 
 - B: docs/reports/2026-12-05-f081-trajectory-ux.md
 - U: docs/reports/2026-12-05-f081-trajectory-ux.md (browser spec `packages/superagentteam-web/e2e/tests/f081-trajectory-ux.spec.ts`)
-- P: docs/design/F081/f081-live-3005-trajectory-list-1440.png, f081-live-3005-trajectory-detail-1440.png, f081-live-3005-trajectory-390.png
+- P: docs/design/F081/f081-live-3005-trajectory-list-1440.png, docs/design/F081/f081-live-3005-trajectory-detail-1440.png, docs/design/F081/f081-live-3005-trajectory-detail-390.png
 
 ## 范围
 
@@ -101,3 +101,19 @@ invocation；列表先讲清「哪只猫、多久、几次工具、回复了什�
 - MessageList：hover 与手机面板的轨迹动作回调。
 - E2E：Workspace 卡片 → 列表 → 详情；消息 hover → 轨迹 focus。
 - 3005 实机截图与独立 review。
+
+## 实施与证据（2026-12-05）
+
+- PR #382 merged `6b17c7198`；reviewed HEAD `9b4949f66` + delta `cb081d836`；
+  砚砚 approve；CI 5/5。
+- Follow-up PR #383 merged `e5844611`；reviewed HEAD `d262c6532`；砚砚 approve；
+  CI 5/5；修复长 invocation id 共享 `inv:thread:` 前缀导致短 id 全部相同的问题，
+  并补 iPhone 13 手机操作面板轨迹入口 E2E。
+- web 46 files / 258 tests；F081 E2E 3/3；全量浏览器 E2E **41/41**；typecheck、
+  build、doc-index green。
+- runtime 3005/3014 已部署 `e5844611`（daemonBootId `a6489970-c14e-4856-b7e0-b5a38ee6b432`），
+  health 双绿、write path ok。
+- 实机 thread「F080 实机验收」`thread:f4ded21c-af06-47ca-b2b9-17f8d647a169`：
+  消息 hover 与手机 action sheet 均能打开 owning invocation；「文件与代码」不再有轨迹 tab；
+  列表/详情 1440、手机 action sheet/详情/列表 390 已实拍。
+- 截图：`docs/design/F081/f081-live-3005-*.png`。

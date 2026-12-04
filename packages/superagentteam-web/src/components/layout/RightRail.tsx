@@ -11,6 +11,7 @@ import { ObservabilityPanel } from "@/components/observability/ObservabilityPane
 import { SessionChainPanel } from "@/components/session/SessionChainPanel";
 import { WorkspaceHome } from "@/components/workspace/WorkspaceHome";
 import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
+import { TrajectoryPane } from "@/components/workspace/TrajectoryPane";
 import { Icon } from "@/components/ui/Icon";
 
 const SURFACE_LABELS: Record<WorkspaceSurface, string> = {
@@ -18,6 +19,7 @@ const SURFACE_LABELS: Record<WorkspaceSurface, string> = {
 	files: "文件与代码",
 	sessions: "Sessions",
 	observability: "Observability",
+	trajectory: "轨迹",
 	changes: "变更",
 	git: "Git",
 	preview: "页面预览",
@@ -62,6 +64,7 @@ export function RightRail({
 	const width = useWorkspaceStore((state) => state.width);
 	const openSurface = useWorkspaceStore((state) => state.openSurface);
 	const closeSurface = useWorkspaceStore((state) => state.closeSurface);
+	const trajectoryFocus = useWorkspaceStore((state) => state.trajectoryFocus);
 	const setActiveSurface = useWorkspaceStore((state) => state.setActiveSurface);
 	const setFullscreen = useWorkspaceStore((state) => state.setFullscreen);
 	const setWidth = useWorkspaceStore((state) => state.setWidth);
@@ -165,8 +168,15 @@ export function RightRail({
 						rootLabel={rootLabel}
 						api={workspaceApi}
 						artifactsApi={artifactsApi}
-						trajectoryApi={trajectoryApi}
+						onClose={onClose}
+					/>
+				) : null}
+				{activeSurface === "trajectory" ? (
+					<TrajectoryPane
+						threadId={threadId}
+						api={trajectoryApi}
 						agentLabel={agentLabel}
+						focus={trajectoryFocus?.threadId === threadId ? trajectoryFocus : null}
 						onClose={onClose}
 					/>
 				) : null}

@@ -11,14 +11,17 @@ export interface MessageHoverActionsProps {
 	onBranch(message: MessageView): void;
 	onDelete(message: MessageView): Promise<void>;
 	onSelect(message: MessageView): void;
+	onTrajectory?(message: MessageView): void;
 }
 
 interface ActionItem {
-	key: "copy-id" | "copy-text" | "reply" | "select" | "branch" | "delete";
+	key: "trajectory" | "copy-id" | "copy-text" | "reply" | "select" | "branch" | "delete";
 	label: string;
 	icon: IconName;
 	danger?: boolean;
 }
+
+const TRAJECTORY_ACTION: ActionItem = { key: "trajectory", label: "查看这轮轨迹", icon: "trajectory" };
 
 const ACTIONS: readonly ActionItem[] = [
 	{ key: "copy-id", label: "复制消息 ID", icon: "copy" },
@@ -31,7 +34,14 @@ const ACTIONS: readonly ActionItem[] = [
 
 const FALLBACK_PREVIEW = "（无文字内容）";
 
-export function MessageHoverActions({ message, onReply, onBranch, onDelete, onSelect }: MessageHoverActionsProps) {
+export function MessageHoverActions({
+	message,
+	onReply,
+	onBranch,
+	onDelete,
+	onSelect,
+	onTrajectory,
+}: MessageHoverActionsProps) {
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const [deleting, setDeleting] = useState(false);
 	const [feedback, setFeedback] = useState<string | null>(null);
@@ -151,6 +161,9 @@ export function MessageHoverActions({ message, onReply, onBranch, onDelete, onSe
 
 	const run = (key: ActionItem["key"]): void => {
 		switch (key) {
+			case "trajectory":
+				onTrajectory?.(message);
+				return;
 			case "copy-id":
 				void copy(message.id, "消息 ID");
 				return;
@@ -171,6 +184,7 @@ export function MessageHoverActions({ message, onReply, onBranch, onDelete, onSe
 				return;
 		}
 	};
+	const actions = onTrajectory ? [TRAJECTORY_ACTION, ...ACTIONS] : ACTIONS;
 
 	return (
 		<>
@@ -183,7 +197,7 @@ export function MessageHoverActions({ message, onReply, onBranch, onDelete, onSe
 				aria-label="消息操作"
 			>
 				<div className="st-message-hover-buttons">
-					{ACTIONS.map((action) => (
+					{actions.map((action) => (
 						<button
 							key={action.key}
 							type="button"

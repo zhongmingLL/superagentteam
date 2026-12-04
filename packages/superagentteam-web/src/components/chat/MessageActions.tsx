@@ -13,6 +13,7 @@ export interface MessageActionsProps {
 	onBranch(message: MessageView): void;
 	onDelete(message: MessageView): Promise<void>;
 	onSelect(message: MessageView): void;
+	onTrajectory?(message: MessageView): void;
 }
 
 export function MessageActions({
@@ -23,6 +24,7 @@ export function MessageActions({
 	onBranch,
 	onDelete,
 	onSelect,
+	onTrajectory,
 }: MessageActionsProps) {
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const [feedback, setFeedback] = useState<string | null>(null);
@@ -110,6 +112,18 @@ export function MessageActions({
 					</div>
 				) : (
 					<div className="st-message-action-grid" data-testid="message-action-grid">
+						{onTrajectory ? (
+							<button
+								type="button"
+								onClick={() => {
+									onTrajectory(message);
+									onClose();
+								}}
+							>
+								<Icon name="trajectory" size={19} />
+								<span>轨迹</span>
+							</button>
+						) : null}
 						<button type="button" onClick={() => void copy(message.id, "消息 ID")}>
 							<Icon name="copy" size={19} />
 							<span>复制消息 ID</span>

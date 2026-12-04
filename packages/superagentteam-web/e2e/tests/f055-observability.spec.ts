@@ -5,10 +5,9 @@ test("F055 shows live telemetry traces, metrics, and logs for the active thread"
 	await page.getByRole("link", { name: /F059 Trajectory E2E/ }).click();
 	await page.getByRole("button", { name: "打开 Workspace" }).click();
 	const rail = page.locator("aside[aria-label='Workspace 侧栏']");
-	const panel = page.locator("aside[aria-label='Workspace']");
-	await page.locator(".st-workspace-home-card").filter({ hasText: "文件与代码" }).click();
-	await panel.getByRole("tab", { name: "轨迹" }).click();
-	await expect(panel.getByText("superagentteam_post_message")).toBeVisible();
+	await page.locator(".st-workspace-home-card").filter({ hasText: /^轨迹/ }).click();
+	await rail.getByRole("button", { name: /F064 Agent/ }).click();
+	await expect(rail.getByText("superagentteam_post_message")).toBeVisible();
 
 	await rail.getByRole("button", { name: "打开功能页" }).click();
 	await rail.getByRole("button", { name: /Observability/ }).click();

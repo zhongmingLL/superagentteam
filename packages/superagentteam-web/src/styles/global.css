@@ -8148,3 +8148,433 @@ svg {
 .st-message-action-error {
 	color: var(--st-danger);
 }
+
+/* F081: standalone trajectory surface — readable invocation cards + semantic timeline */
+.st-trajectory-pane {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	background: var(--st-canvas);
+}
+
+.st-trajectory-head {
+	flex: none;
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 12px 12px 9px;
+	border-bottom: 1px solid var(--st-hairline);
+	background: var(--st-surface-1);
+}
+
+.st-trajectory-head-main {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.st-trajectory-head-main strong {
+	color: var(--st-ink);
+	font-size: 15px;
+}
+
+.st-trajectory-head-main span {
+	color: var(--st-muted);
+	font-size: 10.5px;
+}
+
+.st-trajectory-notice {
+	margin: 8px 12px 0;
+	padding: 8px 10px;
+	border: 1px solid color-mix(in srgb, var(--st-warning) 45%, var(--st-hairline));
+	border-radius: var(--st-radius-sm);
+	background: color-mix(in srgb, var(--st-warning) 9%, var(--st-surface-1));
+	color: var(--st-body);
+	font-size: 11px;
+	line-height: 1.45;
+}
+
+.st-trajectory-error {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+	margin: 12px;
+	padding: 10px;
+	border: 1px solid var(--st-danger);
+	border-radius: var(--st-radius-sm);
+	background: color-mix(in srgb, var(--st-danger) 8%, transparent);
+	color: var(--st-danger);
+	font-size: 11.5px;
+}
+
+.st-trajectory-error p {
+	margin: 0;
+}
+
+.st-trajectory-list {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	padding: 10px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	border-bottom: 0;
+}
+
+.st-trajectory-card {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+	width: 100%;
+	min-width: 0;
+	padding: 10px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-lg);
+	background: var(--st-surface-1);
+	color: var(--st-ink);
+	text-align: left;
+	cursor: pointer;
+	box-shadow: var(--st-shadow-soft);
+}
+
+.st-trajectory-card:hover,
+.st-trajectory-card:focus-visible {
+	border-color: var(--st-primary);
+	outline: none;
+}
+
+.st-trajectory-card-top {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.st-trajectory-card-agents {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--st-ink);
+	font-size: 12px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-trajectory-card-top time {
+	flex: none;
+	margin-left: auto;
+	color: var(--st-muted);
+	font-size: 9.5px;
+}
+
+.st-trajectory-card-summary {
+	color: var(--st-body);
+	font-size: 11.5px;
+	line-height: 1.45;
+}
+
+.st-trajectory-card-preview {
+	display: -webkit-box;
+	overflow: hidden;
+	color: var(--st-muted);
+	font-size: 11px;
+	line-height: 1.5;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.st-trajectory-card-preview > span {
+	display: inline-block;
+	margin-right: 5px;
+	padding: 0 5px;
+	border-radius: 4px;
+	background: var(--st-surface-2);
+	color: var(--st-body);
+	font-size: 9px;
+	font-weight: 600;
+}
+
+.st-trajectory-card-foot {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	color: var(--st-muted);
+	font-size: 9.5px;
+}
+
+.st-trajectory-card-foot code {
+	font-family: var(--st-font-mono);
+}
+
+.st-trajectory-detail {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 12px;
+}
+
+.st-trajectory-detail-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.st-trajectory-detail-title {
+	margin: 0;
+	color: var(--st-ink);
+	font-size: 16px;
+}
+
+.st-trajectory-summary {
+	margin: 0;
+	color: var(--st-body);
+	font-size: 11.5px;
+	line-height: 1.5;
+}
+
+.st-trajectory-metrics {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 6px;
+}
+
+.st-trajectory-metric {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	padding: 7px 8px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-1);
+}
+
+.st-trajectory-metric span {
+	color: var(--st-muted);
+	font-size: 9px;
+}
+
+.st-trajectory-metric strong {
+	overflow: hidden;
+	color: var(--st-ink);
+	font-size: 11.5px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-trajectory-input-card {
+	padding: 10px;
+	border: 1px solid color-mix(in srgb, var(--st-info) 38%, var(--st-hairline));
+	border-radius: var(--st-radius-lg);
+	background: color-mix(in srgb, var(--st-info) 7%, var(--st-surface-1));
+}
+
+.st-trajectory-input-label {
+	color: var(--st-info);
+	font-size: 9.5px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+}
+
+.st-trajectory-input-card p {
+	margin: 4px 0 6px;
+	color: var(--st-body);
+	font-size: 11.5px;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.st-trajectory-timeline {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.st-trajectory-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+.st-trajectory-item-icon {
+	flex: none;
+	width: 22px;
+	height: 22px;
+	margin-top: 2px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: 1px solid var(--st-hairline);
+	border-radius: 50%;
+	background: var(--st-surface-1);
+	color: var(--st-muted);
+}
+
+.st-trajectory-item.is-dispatch .st-trajectory-item-icon {
+	border-color: color-mix(in srgb, var(--st-info) 45%, var(--st-hairline));
+	color: var(--st-info);
+}
+
+.st-trajectory-item.is-turn_started .st-trajectory-item-icon,
+.st-trajectory-item.is-response .st-trajectory-item-icon {
+	border-color: color-mix(in srgb, var(--st-primary) 45%, var(--st-hairline));
+	color: var(--st-primary);
+}
+
+.st-trajectory-item.is-prompt_accepted .st-trajectory-item-icon,
+.st-trajectory-item.is-turn_terminal .st-trajectory-item-icon {
+	border-color: color-mix(in srgb, var(--st-success) 45%, var(--st-hairline));
+	color: var(--st-success);
+}
+
+.st-trajectory-item.is-tool .st-trajectory-item-icon {
+	border-color: color-mix(in srgb, var(--st-warning) 45%, var(--st-hairline));
+	color: var(--st-warning);
+}
+
+.st-trajectory-item-card {
+	flex: 1;
+	min-width: 0;
+	padding: 8px 10px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-1);
+}
+
+.st-trajectory-item-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 5px;
+}
+
+.st-trajectory-role {
+	padding: 0 5px;
+	border-radius: 4px;
+	background: var(--st-surface-2);
+	color: var(--st-body);
+	font-size: 9px;
+	font-weight: 700;
+}
+
+.st-trajectory-item-head strong {
+	color: var(--st-ink);
+	font-size: 11.5px;
+}
+
+.st-trajectory-item-head time {
+	flex: none;
+	margin-left: auto;
+	color: var(--st-muted);
+	font-size: 9px;
+}
+
+.st-trajectory-item-body {
+	margin: 5px 0 0;
+	color: var(--st-body);
+	font-size: 11.5px;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.st-trajectory-item-body:first-letter {
+	text-transform: none;
+}
+
+.st-trajectory-item-meta {
+	margin: 4px 0 0;
+	color: var(--st-muted);
+	font-size: 9.5px;
+	overflow-wrap: anywhere;
+}
+
+.st-trajectory-id-row {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+	padding-top: 6px;
+	border-top: 1px dashed var(--st-hairline);
+}
+
+.st-trajectory-id-row code {
+	color: var(--st-muted);
+	font-family: var(--st-font-mono);
+	font-size: 9.5px;
+	overflow-wrap: anywhere;
+}
+
+.st-trajectory-note {
+	margin: 0;
+	padding: 6px 12px 10px;
+	color: var(--st-muted);
+	font-size: 9.5px;
+}
+
+.st-trajectory-status {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	padding: 1px 7px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 999px;
+	background: var(--st-surface-2);
+	color: var(--st-muted);
+	font-size: 9.5px;
+	font-weight: 600;
+	line-height: 1.5;
+	white-space: nowrap;
+}
+
+.st-trajectory-status.is-completed {
+	border-color: color-mix(in srgb, var(--st-success) 45%, var(--st-hairline));
+	background: color-mix(in srgb, var(--st-success) 10%, transparent);
+	color: var(--st-success);
+}
+
+.st-trajectory-status.is-running {
+	border-color: color-mix(in srgb, var(--st-info) 45%, var(--st-hairline));
+	background: color-mix(in srgb, var(--st-info) 10%, transparent);
+	color: var(--st-info);
+}
+
+.st-trajectory-status.is-queued {
+	border-color: color-mix(in srgb, var(--st-warning) 45%, var(--st-hairline));
+	background: color-mix(in srgb, var(--st-warning) 10%, transparent);
+	color: var(--st-warning);
+}
+
+.st-trajectory-status.is-failed,
+.st-trajectory-status.is-partial_failed,
+.st-trajectory-status.is-canceled,
+.st-trajectory-status.is-interrupted {
+	border-color: color-mix(in srgb, var(--st-danger) 45%, var(--st-hairline));
+	background: color-mix(in srgb, var(--st-danger) 10%, transparent);
+	color: var(--st-danger);
+}
+
+@media (max-width: 600px) {
+	.st-trajectory-metrics {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.st-trajectory-detail {
+		padding: 10px;
+	}
+}

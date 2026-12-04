@@ -82,6 +82,7 @@ export function ThreadPage() {
 	const lastMarkedRef = useRef<{ threadId: string; messageId: string } | null>(null);
 	const workspaceOpen = useWorkspaceStore((state) => state.threadId === threadId && state.open);
 	const closeWorkspace = useWorkspaceStore((state) => state.close);
+	const openTrajectory = useWorkspaceStore((state) => state.openTrajectory);
 	const [actionError, setActionError] = useState<string | undefined>();
 
 	useEffect(() => {
@@ -113,6 +114,13 @@ export function ThreadPage() {
 	const handleRetryInvocation = useCallback(
 		(invocationId: string) => retryInvocation(invocationId),
 		[retryInvocation],
+	);
+	const handleTrajectoryMessage = useCallback(
+		(message: MessageView) => {
+			if (!threadId) return;
+			openTrajectory(threadId, { messageId: message.id });
+		},
+		[openTrajectory, threadId],
 	);
 	const actionSenderLabel = useCallback(
 		(message: MessageView) =>
@@ -367,6 +375,7 @@ export function ThreadPage() {
 				onReplyMessage={deleted ? undefined : handleReplyMessage}
 				onBranchMessage={deleted ? undefined : (message) => void handleBranchMessage(message)}
 				onDeleteMessage={deleted ? undefined : handleDeleteMessage}
+				onTrajectoryMessage={deleted ? undefined : handleTrajectoryMessage}
 			/>
 			{a2aMatches && (a2aStatus === "error" || a2aError !== undefined) ? (
 				<p className="st-a2a-degraded" role="status">

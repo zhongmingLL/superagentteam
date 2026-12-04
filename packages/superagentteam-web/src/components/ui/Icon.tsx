@@ -41,7 +41,8 @@ export type IconName =
 	| "reply"
 	| "branch"
 	| "select"
-	| "copy";
+	| "copy"
+	| "trajectory";
 
 const paths: Record<IconName, ReactNode> = {
 	threads: (
@@ -295,6 +296,13 @@ const paths: Record<IconName, ReactNode> = {
 		<>
 			<rect x="9" y="9" width="12" height="12" rx="2" />
 			<path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+		</>
+	),
+	trajectory: (
+		<>
+			<path d="M5 6v8a4 4 0 0 0 4 4h8" />
+			<rect x="2" y="2" width="6" height="6" rx="1" />
+			<rect x="16" y="16" width="6" height="6" rx="1" />
 		</>
 	),
 };

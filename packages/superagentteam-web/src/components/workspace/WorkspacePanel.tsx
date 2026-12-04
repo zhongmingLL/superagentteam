@@ -3,9 +3,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { MessageContent } from "@/components/chat/MessageContent";
 import { Icon } from "@/components/ui/Icon";
 import { ArtifactsPane } from "@/components/workspace/ArtifactsPane";
-import { TrajectoryPane } from "@/components/workspace/TrajectoryPane";
 import type { ArtifactsApi } from "@/domains/artifacts/api";
-import type { TrajectoryApi } from "@/domains/trajectory/api";
 import {
 	workspaceApi,
 	type WorkspaceEntryView,
@@ -148,8 +146,6 @@ export interface WorkspacePanelProps {
 	rootLabel?: string;
 	api?: WorkspaceApi;
 	artifactsApi?: ArtifactsApi;
-	trajectoryApi?: TrajectoryApi;
-	agentLabel?: (agentId: string) => string;
 	onClose: () => void;
 	embedded?: boolean;
 }
@@ -159,14 +155,11 @@ export function WorkspacePanel({
 	rootLabel,
 	api = workspaceApi,
 	artifactsApi,
-	trajectoryApi,
-	agentLabel,
 	onClose,
 	embedded = false,
 }: WorkspacePanelProps) {
-	const [mode, setMode] = useState<"files" | "artifacts" | "trajectory">("files");
+	const [mode, setMode] = useState<"files" | "artifacts">("files");
 	const [artifactsRefresh, setArtifactsRefresh] = useState(0);
-	const [trajectoryRefresh, setTrajectoryRefresh] = useState(0);
 	const [trees, setTrees] = useState<Record<string, WorkspaceTreeView>>({});
 	const [treeLoading, setTreeLoading] = useState<ReadonlySet<string>>(() => new Set());
 	const [treeErrors, setTreeErrors] = useState<Record<string, string>>({});
@@ -781,7 +774,7 @@ export function WorkspacePanel({
 	};
 
 	const rootTree = trees[""];
-	const selectMode = (next: "files" | "artifacts" | "trajectory"): void => {
+	const selectMode = (next: "files" | "artifacts"): void => {
 		setMode(next);
 	};
 	const bodyStyle = { "--st-tree-width": `${treeWidth}px` } as CSSProperties;
@@ -799,13 +792,10 @@ export function WorkspacePanel({
 					<button
 						type="button"
 						className="st-icon-button"
-						aria-label={
-							mode === "files" ? "刷新 Workspace" : mode === "artifacts" ? "刷新产物" : "刷新轨迹"
-						}
+						aria-label={mode === "files" ? "刷新 Workspace" : "刷新产物"}
 						onClick={() => {
 							if (mode === "files") void refresh();
-							else if (mode === "artifacts") setArtifactsRefresh((current) => current + 1);
-							else setTrajectoryRefresh((current) => current + 1);
+							else setArtifactsRefresh((current) => current + 1);
 						}}
 						disabled={refreshing}
 					>
@@ -836,24 +826,14 @@ export function WorkspacePanel({
 				>
 					产物
 				</button>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={mode === "trajectory"}
-					className={`st-workspace-tab${mode === "trajectory" ? " is-active" : ""}`}
-					onClick={() => selectMode("trajectory")}
-				>
-					轨迹
-				</button>
 				{embedded ? (
 					<button
 						type="button"
 						className="st-icon-button st-workspace-refresh"
-						aria-label={mode === "files" ? "刷新 Workspace" : mode === "artifacts" ? "刷新产物" : "刷新轨迹"}
+						aria-label={mode === "files" ? "刷新 Workspace" : "刷新产物"}
 						onClick={() => {
 							if (mode === "files") void refresh();
-							else if (mode === "artifacts") setArtifactsRefresh((current) => current + 1);
-							else setTrajectoryRefresh((current) => current + 1);
+							else setArtifactsRefresh((current) => current + 1);
 						}}
 						disabled={refreshing}
 					>
@@ -1067,15 +1047,8 @@ export function WorkspacePanel({
 				</section>
 				</div>
 			</>
-			) : mode === "artifacts" ? (
-				<ArtifactsPane threadId={threadId} api={artifactsApi} refreshSignal={artifactsRefresh} />
 			) : (
-				<TrajectoryPane
-					threadId={threadId}
-					api={trajectoryApi}
-					agentLabel={agentLabel}
-					refreshSignal={trajectoryRefresh}
-				/>
+				<ArtifactsPane threadId={threadId} api={artifactsApi} refreshSignal={artifactsRefresh} />
 			)}
 			{closingTab ? (
 				<div className="st-workspace-dialog-backdrop">

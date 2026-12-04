@@ -33,6 +33,7 @@ describe("workspace UI store", () => {
 
 	it("opens a direct file link without showing Home first", () => {
 		const store = useWorkspaceStore;
+		store.setState({ trajectoryFocus: null });
 		store.getState().openFor("thread:3", "files");
 		expect(store.getState()).toMatchObject({
 			threadId: "thread:3",
@@ -40,5 +41,38 @@ describe("workspace UI store", () => {
 			activeSurface: "files",
 			surfaces: ["files"],
 		});
+	});
+
+	it("opens the trajectory surface with a message focus", () => {
+		const store = useWorkspaceStore;
+		store.setState({ threadId: "thread:4", open: false, surfaces: [], activeSurface: "home", trajectoryFocus: null });
+
+		store.getState().openTrajectory("thread:4", { messageId: "msg:9" });
+		expect(store.getState()).toMatchObject({
+			threadId: "thread:4",
+			open: true,
+			activeSurface: "trajectory",
+			surfaces: ["trajectory"],
+			trajectoryFocus: { threadId: "thread:4", messageId: "msg:9", nonce: 1 },
+		});
+
+		store.getState().openTrajectory("thread:4", { invocationId: "inv:2" });
+		expect(store.getState().surfaces).toEqual(["trajectory"]);
+		expect(store.getState().trajectoryFocus).toMatchObject({
+			threadId: "thread:4",
+			invocationId: "inv:2",
+			nonce: 2,
+		});
+
+		store.getState().openTrajectory("thread:5", { messageId: "msg:10" });
+		expect(store.getState()).toMatchObject({
+			threadId: "thread:5",
+			surfaces: ["trajectory"],
+			activeSurface: "trajectory",
+		});
+		expect(store.getState().trajectoryFocus).toMatchObject({ threadId: "thread:5", messageId: "msg:10" });
+
+		store.getState().close();
+		expect(store.getState().trajectoryFocus).toBeNull();
 	});
 });

@@ -76,8 +76,11 @@ function reasonLabel(reason: string): string {
 }
 
 function shortInvocationId(invocationId: string): string {
-	const compact = invocationId.replace(/[^a-zA-Z0-9]/g, "");
-	return compact.length > 10 ? compact.slice(0, 8) : compact;
+	const segments = invocationId.split(":").filter(Boolean);
+	const tail = segments.length > 1 ? segments[segments.length - 1]! : invocationId;
+	const compact = tail.replace(/[^a-zA-Z0-9]/g, "");
+	if (compact === "") return invocationId.slice(0, 8);
+	return compact.length > 10 ? compact.slice(-8) : compact;
 }
 
 function toolCount(invocation: InvocationTrajectory): number {
@@ -124,10 +127,10 @@ function summarizeInvocation(
 	const terminal = TERMINAL_LABEL[invocation.status];
 	const line =
 		invocation.status === "running"
-			? `${agents} 正在处理${tools > 0 ? `，已调用 ${tools} 次工具` : ""}`
+			? `${agents} · 正在处理${tools > 0 ? `，已调用 ${tools} 次工具` : ""}`
 			: invocation.status === "queued"
-				? `${agents} 正在排队`
-				: `${agents} ${tools > 0 ? `调用 ${tools} 次工具，` : ""}${duration ? `${duration}后` : ""}${terminal}`;
+				? `${agents} · 正在排队`
+				: `${agents} · ${tools > 0 ? `调用 ${tools} 次工具，` : ""}${duration ? `${duration}后` : ""}${terminal}`;
 	const responsePreview = firstResponsePreview(invocation);
 	const inputPreview = firstInputPreview(invocation);
 	const previewLabel: InvocationSummary["previewLabel"] = responsePreview

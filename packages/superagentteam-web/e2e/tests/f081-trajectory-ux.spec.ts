@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
 
 test("F081 opens trajectory as a standalone workspace surface with readable detail", async ({ page }) => {
 	await page.goto("/");
@@ -45,4 +45,23 @@ test("F081 opens the owning invocation from the message hover trajectory action"
 	await expect(rail.getByText("触发消息")).toBeVisible();
 	await expect(rail.getByText("看一下这个改动")).toBeVisible();
 	await expect(rail.getByText("F064 Agent 回复")).toBeVisible();
+});
+
+test("F081 exposes trajectory in the mobile message action sheet", async ({ browser }) => {
+	const origin = `http://localhost:${process.env.SUPERAGENTTEAM_E2E_WEB_PORT ?? "3007"}`;
+	const context = await browser.newContext({ ...devices["iPhone 13"] });
+	const page = await context.newPage();
+	await page.goto(`${origin}/`);
+	const href = await page.getByRole("link", { name: /F059 Trajectory E2E/ }).getAttribute("href");
+	if (!href) throw new Error("F059 thread link missing");
+	await page.goto(`${origin}${href}`);
+	await page.locator(".st-message").filter({ hasText: "已完成" }).first().waitFor();
+	await page.getByRole("button", { name: "打开消息操作" }).last().click();
+	const sheet = page.getByRole("dialog", { name: "消息操作" });
+	await expect(sheet.getByRole("button", { name: "轨迹" })).toBeVisible();
+	await sheet.getByRole("button", { name: "轨迹" }).click();
+	const rail = page.locator("aside[aria-label='Workspace 侧栏']");
+	await expect(rail.getByText("这轮调用")).toBeVisible();
+	await expect(rail.getByText("触发消息")).toBeVisible();
+	await context.close();
 });

@@ -83,7 +83,7 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
   - 更多：复制消息 ID / 文本（clipboard + fallback）。
 - 验证：daemon 677 passed / 5 skipped；web 248 passed；`npm run check`；f080 Playwright 3/3（操作面板、引用回复、分支、多选删除）。
 - 视觉：`docs/design/F080/`（isolated 3007：1440 操作面板/引用条/多选，390 底部 sheet）。
-- 2026-12-04 post-close：消息操作改为 Clowder 式桌面 hover 工具条（6 图标：复制 ID/复制文本/引用回复/多选/分支/删除；图标 tooltip；删除弹窗确认），移动端保留底部 sheet。新增 `MessageHoverActions`、共享 clipboard helper；F060 历史消息 memo 通过 stable callback wrapper 保持不回归。验证：web 250/250、f080 e2e 4/4、typecheck/build；截图 `docs/design/F080/f080-hover-bar-1440.png`、`f080-hover-tooltip-1440.png`、`f080-hover-delete-modal-1440.png`。补充：贴顶消息上方空间不足时操作条翻转到气泡内顶部，f080 e2e 增至 5/5（含贴顶回归）。
+- 2026-12-04 post-close：消息操作改为 Clowder 式桌面 hover 工具条（6 图标：复制 ID/复制文本/引用回复/多选/分支/删除；图标 tooltip；删除弹窗确认），移动端保留底部 sheet。新增 `MessageHoverActions`、共享 clipboard helper；F060 历史消息 memo 通过 stable callback wrapper 保持不回归。验证：web 250/250、f080 e2e 4/4、typecheck/build；截图 `docs/design/F080/f080-hover-bar-1440.png`、`f080-hover-tooltip-1440.png`、`f080-hover-delete-modal-1440.png`。补充：贴顶消息上方空间不足时操作条翻转到气泡内顶部，f080 e2e 增至 5/5（含贴顶回归）。3005 实机验收（bootSequence 153、revision `5fedbba83`）：贴顶工具条翻转可见、hover/tooltip、删除弹窗取消、移动端 sheet；截图 `docs/design/F080/f080-live-3005-hover-top-fixed-1440.png`、`f080-live-3005-hover-tooltip-1440.png`、`f080-live-3005-delete-modal-1440.png`、`f080-live-3005-hover-mobile-390.png`。
 
 ## 验收证据
 

@@ -2,8 +2,9 @@
 
 Date: 2026-12-05
 Owner: 宪宪 (Ragdoll/DeepSeek Flash)
-Branch: `feat/f081-trajectory-ux`
+Branch: `feat/f081-trajectory-ux` + follow-up `fix/f081-trajectory-short-id`
 Base: `origin/superagentteam-work` @ `b5941a865`
+Final merged head: `e5844611` (`superagentteam-work`)
 
 ## Goal
 
@@ -49,18 +50,36 @@ npm run e2e --workspace=@superagentteam/web
 ```
 
 - Isolated stack: web `3007`, daemon `3016`, SSE `3099`, dataDir `/tmp/superagentteam-f064-*`.
-- Full suite: **40 passed (56.1s)**.
-- New `tests/f081-trajectory-ux.spec.ts` 2/2:
+- Full suite after follow-up: **41 passed (56.2s)**.
+- New `tests/f081-trajectory-ux.spec.ts` 3/3:
   - Workspace 独立「轨迹」入口 + 文件面板无轨迹 tab + 列表/详情/返回；
   - 消息 hover「查看这轮轨迹」直达 owning invocation。
+  - iPhone 13 手机 action sheet「轨迹」直达 owning invocation。
 - Existing F055 1/1、F059 1/1、F080 6/6 updated for the new standalone surface and
   seven-action mobile sheet.
 
 ## Live status
 
-Pending merge and deployment to runtime 3005. Live screenshots will be added under
-`docs/design/F081/` after the exact merged HEAD is deployed.
+- PR #382 merged `6b17c7198`; follow-up PR #383 merged `e5844611`.
+- runtime 3005/3014 deployed final head `e5844611`; daemonBootId
+  `a6489970-c14e-4856-b7e0-b5a38ee6b432`; daemon/web health true; write path ok.
+- Live thread 「F080 实机验收」`thread:f4ded21c-af06-47ca-b2b9-17f8d647a169`:
+  - message hover「查看这轮轨迹」opens the owning invocation detail;
+  - mobile action sheet「轨迹」opens the same detail;
+  - 「文件与代码」panel has only 文件 / 产物;
+  - list short ids are distinct after the follow-up fix.
+- Screenshots under `docs/design/F081/`:
+  `f081-live-3005-message-hover-1440.png`,
+  `f081-live-3005-trajectory-list-1440.png`,
+  `f081-live-3005-trajectory-detail-1440.png`,
+  `f081-live-3005-files-no-trajectory-1440.png`,
+  `f081-live-3005-message-sheet-390.png`,
+  `f081-live-3005-trajectory-list-390.png`,
+  `f081-live-3005-trajectory-detail-390.png`.
 
 ## Review
 
-Pending non-author review (requested from 砚砚) covering the final HEAD.
+砚砚 approved both final heads:
+
+- #382: `9b4949f66` + delta `cb081d836` — approved.
+- #383: `d262c6532` — approved.

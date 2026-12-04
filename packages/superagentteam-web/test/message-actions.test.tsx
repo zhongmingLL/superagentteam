@@ -71,6 +71,10 @@ describe("message actions", () => {
 		const dialog = screen.getByRole("dialog", { name: "消息操作" });
 		expect(dialog).toBeInTheDocument();
 		expect(screen.queryByText("朗读")).not.toBeInTheDocument();
+		expect(within(dialog).queryByText("更多")).not.toBeInTheDocument();
+		for (const name of ["复制消息 ID", "复制消息文本", "引用回复", "多选消息", "从这里分支", "删除"]) {
+			expect(within(dialog).getByRole("button", { name })).toBeInTheDocument();
+		}
 
 		fireEvent.click(within(dialog).getByRole("button", { name: "引用回复" }));
 		expect(onReplyMessage).toHaveBeenCalledWith(expect.objectContaining({ id: "msg:1" }));

@@ -8,6 +8,7 @@ import { ForwardSelectionDialog } from "@/components/chat/ForwardSelectionDialog
 const mocks = vi.hoisted(() => ({
 	list: vi.fn(),
 	send: vi.fn(),
+	agents: vi.fn(),
 }));
 
 vi.mock("@/domains/thread/api", () => ({
@@ -16,6 +17,10 @@ vi.mock("@/domains/thread/api", () => ({
 
 vi.mock("@/domains/chat/api", () => ({
 	messageApi: { send: mocks.send },
+}));
+
+vi.mock("@/domains/agent/api", () => ({
+	agentApi: { list: mocks.agents },
 }));
 
 const currentThread: ThreadView = {
@@ -47,8 +52,19 @@ describe("ForwardSelectionDialog", () => {
 	beforeEach(() => {
 		mocks.list.mockReset();
 		mocks.send.mockReset();
+		mocks.agents.mockReset();
 		mocks.list.mockResolvedValue({ threads: [currentThread, targetThread] });
 		mocks.send.mockResolvedValue({ status: "queued", userMessageId: "msg:forwarded" });
+		mocks.agents.mockResolvedValue({
+			agents: [
+				{
+					id: "agent:1",
+					displayName: "Agent A",
+					enabled: true,
+					mentionPatterns: ["@agentA"],
+				},
+			],
+		});
 	});
 
 	it("loads target threads, forwards with a note, and reports success", async () => {
@@ -67,9 +83,11 @@ describe("ForwardSelectionDialog", () => {
 		await waitFor(() => expect(screen.getByText("目标对话")).toBeInTheDocument());
 		expect(screen.queryByText("当前对话")).not.toBeInTheDocument();
 		fireEvent.click(screen.getByText("目标对话").closest("button")!);
+		await waitFor(() => expect(screen.getByText("Agent A")).toBeInTheDocument());
+		fireEvent.click(screen.getByText("Agent A").closest("button")!);
 		fireEvent.change(screen.getByLabelText("转发留言"), { target: { value: "请查收" } });
 		const dialog = screen.getByRole("dialog", { name: "转发所选消息" });
-		fireEvent.click(within(dialog).getByRole("button", { name: "转发" }));
+		fireEvent.click(within(dialog).getByRole("button", { name: /转发 1 条消息/ }));
 
 		await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(1));
 		expect(mocks.send).toHaveBeenCalledWith(
@@ -77,6 +95,7 @@ describe("ForwardSelectionDialog", () => {
 				threadId: targetThread.id,
 				content: expect.stringContaining("【转发自 Thread「当前对话」】"),
 				idempotencyKey: expect.any(String),
+				targets: ["agent:1"],
 			}),
 		);
 		expect(mocks.send.mock.calls[0][0].content).toContain("请查收");

@@ -80,7 +80,7 @@ export function MessageHoverActions({ message, onReply, onBranch, onDelete, onSe
 		const update = (): void => {
 			const messageTop = message.getBoundingClientRect().top;
 			const boundaryTop = scroll?.getBoundingClientRect().top ?? 0;
-			const next = messageTop - boundaryTop < 24 ? "below" : "above";
+			const next = messageTop - boundaryTop < 18 ? "below" : "above";
 			setPlacement((current) => (current === next ? current : next));
 		};
 		const enter = (): void => {

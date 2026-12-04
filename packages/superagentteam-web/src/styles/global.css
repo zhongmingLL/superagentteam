@@ -1058,7 +1058,7 @@ svg {
 	display: flex;
 	flex-direction: column;
 	gap: 28px;
-	padding: 2px 2px 12px;
+	padding: 22px 2px 12px;
 	scrollbar-gutter: stable;
 }
 
@@ -1233,14 +1233,13 @@ svg {
 	display: flex;
 	align-items: center;
 	padding: 3px;
-	border: 1px solid var(--st-hairline);
+	border: 1px solid transparent;
 	border-radius: 9px;
-	background: color-mix(in srgb, var(--st-surface-1) 96%, transparent);
-	box-shadow: 0 8px 22px -14px rgba(15, 23, 42, 0.55);
-	backdrop-filter: blur(10px);
+	background: transparent;
+	box-shadow: none;
 	opacity: 0;
 	pointer-events: none;
-	transform: translateY(calc(-50% + 3px));
+	transform: translateY(calc(-50% + 3px - 10px));
 	transition:
 		opacity 120ms ease,
 		transform 120ms ease;
@@ -1250,7 +1249,7 @@ svg {
 .st-message:focus-within .st-message-hover-actions {
 	opacity: 1;
 	pointer-events: auto;
-	transform: translateY(-50%);
+	transform: translateY(calc(-50% - 10px));
 }
 
 .st-message-hover-actions.is-below {
@@ -1456,7 +1455,7 @@ svg {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
-	width: min(440px, calc(100vw - 32px));
+	width: min(560px, calc(100vw - 32px));
 	max-height: min(620px, calc(100vh - 32px));
 	padding: 18px;
 	border: 1px solid var(--st-hairline);
@@ -1464,6 +1463,64 @@ svg {
 	background: var(--st-surface-1);
 	box-shadow: 0 24px 60px -28px rgba(15, 23, 42, 0.65);
 	overflow: hidden;
+}
+
+.st-forward-dialog-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+}
+
+.st-forward-back,
+.st-forward-close {
+	padding: 2px 0;
+	border: 0;
+	background: transparent;
+	color: var(--st-muted);
+	font-size: 10.5px;
+	cursor: pointer;
+}
+
+.st-forward-back {
+	color: var(--st-primary);
+}
+
+.st-forward-dialog-title {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.st-forward-dialog-title span {
+	overflow: hidden;
+	color: var(--st-muted);
+	font-size: 10.5px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-forward-search {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 7px 9px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 8px;
+	background: var(--st-surface-2);
+	color: var(--st-muted);
+}
+
+.st-forward-search input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	outline: 0;
+	background: transparent;
+	color: var(--st-ink);
+	font: inherit;
+	font-size: 11px;
 }
 
 .st-forward-dialog strong {
@@ -1518,6 +1575,43 @@ svg {
 }
 
 .st-forward-thread.is-selected {
+	border-color: var(--st-primary);
+	background: var(--st-primary-soft);
+}
+
+.st-forward-agent-list {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 6px;
+	max-height: 220px;
+	overflow-y: auto;
+	padding: 2px;
+}
+
+.st-forward-agent {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 9px 10px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 8px;
+	background: var(--st-surface-2);
+	color: var(--st-ink);
+	text-align: left;
+	cursor: pointer;
+}
+
+.st-forward-agent span {
+	font-size: 11px;
+	font-weight: 600;
+}
+
+.st-forward-agent small {
+	color: var(--st-muted);
+	font-size: 9.5px;
+}
+
+.st-forward-agent.is-selected {
 	border-color: var(--st-primary);
 	background: var(--st-primary-soft);
 }
@@ -7959,12 +8053,15 @@ svg {
 }
 
 .st-message-action-grid {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	display: flex;
 	gap: 8px;
+	overflow-x: auto;
+	padding-bottom: 4px;
+	scroll-snap-type: x proximity;
 }
 
 .st-message-action-grid > button {
+	flex: 0 0 92px;
 	min-height: 76px;
 	padding: 10px 6px;
 	border: 1px solid var(--st-hairline);
@@ -7978,6 +8075,7 @@ svg {
 	gap: 6px;
 	font-size: 10.5px;
 	cursor: pointer;
+	scroll-snap-align: start;
 }
 
 .st-message-action-grid > button:hover {
@@ -7987,26 +8085,6 @@ svg {
 
 .st-message-action-grid > button.is-danger {
 	color: var(--st-danger);
-}
-
-.st-message-action-more {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-}
-
-.st-message-action-more > button {
-	min-height: 40px;
-	padding: 0 10px;
-	border: 1px solid var(--st-hairline);
-	border-radius: 10px;
-	background: var(--st-surface-2);
-	color: var(--st-ink);
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	font-size: 11px;
-	cursor: pointer;
 }
 
 .st-message-action-confirm {

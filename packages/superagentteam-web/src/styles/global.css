@@ -1057,7 +1057,7 @@ svg {
 	overflow-y: auto;
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
+	gap: 28px;
 	padding: 2px 2px 12px;
 	scrollbar-gutter: stable;
 }
@@ -1226,20 +1226,21 @@ svg {
    translucent surface and text tooltips on hover. */
 .st-message-hover-actions {
 	position: absolute;
-	top: -32px;
-	right: 4px;
+	top: 0;
+	left: 0;
+	right: auto;
 	z-index: 30;
 	display: flex;
 	align-items: center;
 	padding: 3px;
 	border: 1px solid var(--st-hairline);
 	border-radius: 9px;
-	background: color-mix(in srgb, var(--st-surface-1) 88%, transparent);
+	background: color-mix(in srgb, var(--st-surface-1) 96%, transparent);
 	box-shadow: 0 8px 22px -14px rgba(15, 23, 42, 0.55);
 	backdrop-filter: blur(10px);
 	opacity: 0;
 	pointer-events: none;
-	transform: translateY(3px);
+	transform: translateY(calc(-50% + 3px));
 	transition:
 		opacity 120ms ease,
 		transform 120ms ease;
@@ -1249,11 +1250,22 @@ svg {
 .st-message:focus-within .st-message-hover-actions {
 	opacity: 1;
 	pointer-events: auto;
-	transform: translateY(0);
+	transform: translateY(-50%);
 }
 
 .st-message-hover-actions.is-below {
-	top: 4px;
+	top: calc(100% + 4px);
+	transform: translateY(0);
+}
+
+.st-message:hover .st-message-hover-actions.is-below,
+.st-message:focus-within .st-message-hover-actions.is-below {
+	transform: translateY(0);
+}
+
+.st-message.is-user .st-message-hover-actions {
+	left: auto;
+	right: 0;
 }
 
 .st-message-hover-buttons {
@@ -1421,6 +1433,151 @@ svg {
 	cursor: not-allowed;
 }
 
+.st-forward-dialog-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 96;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+}
+
+.st-forward-dialog-scrim {
+	position: absolute;
+	inset: 0;
+	border: 0;
+	background: rgba(15, 23, 42, 0.38);
+	cursor: default;
+}
+
+.st-forward-dialog {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	width: min(440px, calc(100vw - 32px));
+	max-height: min(620px, calc(100vh - 32px));
+	padding: 18px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 14px;
+	background: var(--st-surface-1);
+	box-shadow: 0 24px 60px -28px rgba(15, 23, 42, 0.65);
+	overflow: hidden;
+}
+
+.st-forward-dialog strong {
+	color: var(--st-ink);
+	font-size: 14px;
+}
+
+.st-forward-dialog-hint,
+.st-forward-dialog-note {
+	margin: 0;
+	color: var(--st-muted);
+	font-size: 10.5px;
+	line-height: 1.45;
+}
+
+.st-forward-thread-list {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	max-height: 240px;
+	overflow-y: auto;
+	padding: 2px;
+}
+
+.st-forward-thread {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+	width: 100%;
+	padding: 8px 10px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 8px;
+	background: var(--st-surface-2);
+	color: var(--st-ink);
+	text-align: left;
+	cursor: pointer;
+}
+
+.st-forward-thread span {
+	font-size: 11px;
+	font-weight: 600;
+}
+
+.st-forward-thread small {
+	max-width: 100%;
+	overflow: hidden;
+	color: var(--st-muted);
+	font-size: 9.5px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-forward-thread.is-selected {
+	border-color: var(--st-primary);
+	background: var(--st-primary-soft);
+}
+
+.st-forward-note {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	color: var(--st-muted);
+	font-size: 10px;
+}
+
+.st-forward-note textarea {
+	width: 100%;
+	min-height: 48px;
+	padding: 7px 8px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 8px;
+	background: var(--st-surface-2);
+	color: var(--st-ink);
+	font: inherit;
+	font-size: 11px;
+	resize: vertical;
+}
+
+.st-forward-dialog-error {
+	margin: 0;
+	color: var(--st-danger);
+	font-size: 10.5px;
+}
+
+.st-forward-dialog-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 2px;
+}
+
+.st-forward-dialog-actions button {
+	min-height: 30px;
+	padding: 0 12px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 7px;
+	background: var(--st-surface-2);
+	color: var(--st-ink);
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.st-forward-dialog-actions button.is-primary {
+	border-color: var(--st-primary);
+	background: var(--st-primary);
+	color: #fff;
+}
+
+.st-forward-dialog-actions button:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
 .st-message-hover-feedback {
 	position: absolute;
 	right: 0;
@@ -1448,6 +1605,7 @@ svg {
 	z-index: 25;
 	display: flex;
 	align-items: center;
+	flex-wrap: wrap;
 	gap: 10px;
 	padding: 8px 10px;
 	border: 1px solid var(--st-hairline-strong);
@@ -1466,11 +1624,16 @@ svg {
 .st-selection-actions {
 	display: flex;
 	align-items: center;
+	flex-wrap: wrap;
+	justify-content: flex-end;
 	gap: 6px;
 	margin-left: auto;
 }
 
 .st-selection-actions button {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
 	min-height: 28px;
 	padding: 0 10px;
 	border: 1px solid var(--st-hairline);
@@ -1481,6 +1644,21 @@ svg {
 	cursor: pointer;
 }
 
+.st-selection-actions button svg {
+	flex: none;
+}
+
+.st-selection-actions button.is-ghost {
+	border-color: transparent;
+	background: transparent;
+	color: var(--st-muted);
+}
+
+.st-selection-error {
+	color: var(--st-danger);
+	font-size: 10px;
+}
+
 .st-selection-actions button.is-danger {
 	border-color: var(--st-danger);
 	color: var(--st-danger);
@@ -1489,6 +1667,18 @@ svg {
 .st-selection-actions button:disabled {
 	opacity: 0.5;
 	cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+	.st-selection-actions button {
+		width: 32px;
+		padding: 0;
+		justify-content: center;
+	}
+
+	.st-selection-actions button span {
+		display: none;
+	}
 }
 
 .st-message-reply {
@@ -1602,6 +1792,7 @@ svg {
 }
 
 .st-message-meta {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: 7px;
@@ -1609,6 +1800,14 @@ svg {
 	color: var(--st-muted);
 	font-size: 9px;
 	line-height: 1.3;
+}
+
+.st-message-action-anchor {
+	position: relative;
+	display: inline-block;
+	width: 0;
+	height: 0;
+	flex: none;
 }
 
 .st-message.is-user .st-message-meta {

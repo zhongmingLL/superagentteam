@@ -20,21 +20,21 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
 
 ## 用户结果
 
-- 每条普通消息可通过 hover/focus/移动端“…”打开「消息操作」面板。
+- 桌面端 hover/focus 消息时，气泡上方出现半透明操作条（6 个图标）；移动端通过“…”打开底部 sheet。
 - 多选：进入选择模式，勾选消息，批量复制或删除。
 - 引用回复：引用目标消息，composer 显示引用条，发送后消息带 `replyTo`，历史中显示被引用内容。
 - 从这里分支：以当前 thread 到该消息为止的历史创建新 thread，并导航到分支。
-- 删除：确认后软删除消息；只允许 thread owner；有 active queue source / processing response 时拒绝。
-- 更多：复制消息 ID、复制消息文本。
+- 删除：操作条触发后弹窗确认，确认后软删除消息；只允许 thread owner；有 active queue source / processing response 时拒绝。
+- 复制：操作条直接提供复制消息 ID、复制消息文本。
 
 ## 验收标准
 
-- AC-1：消息操作面板可打开/关闭；移动端为底部 sheet，桌面端为浮动面板；Esc/backdrop 关闭。
+- AC-1：桌面端 hover/focus 消息显示气泡上方操作条，移开隐藏；6 个图标带文字说明；删除走弹窗确认（Esc/backdrop 关闭）；移动端为底部 sheet。
 - AC-2：多选模式有勾选框、计数、复制、删除、取消；复制拼接选中消息文本；删除后列表更新。
 - AC-3：引用回复写入 `replyTo`；composer 可清除引用；发送后 `MessageView.replyTo` 可解析并显示引用块；被引用消息删除时显示占位。
 - AC-4：分支 API 复制源 thread 到目标消息为止的消息（文本 + 附件），新 thread 归当前 operator；重复请求幂等；前端创建后刷新并导航。
 - AC-5：删除 API 软删除并广播；active queue source 或 processing response 返回 409；无权限 403；重复删除幂等/404。
-- AC-6：更多菜单复制消息 ID/文本；兼容无 clipboard 的环境（隐藏或 fallback）。
+- AC-6：操作条直接复制消息 ID/文本；兼容无 clipboard 的环境（fallback）。
 - AC-7：web/daemon 定向测试、typecheck/build、CI 全绿；3005 真机完成操作面板、引用回复、删除、分支验收；独立 review 覆盖最终 HEAD。
 
 ## 设计
@@ -44,7 +44,7 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
   - `DELETE /api/messages/:id`：owner + active-source/processing 检查 + `softDelete`。
   - `POST /api/threads/:id/branch {messageId, idempotencyKey, title?}`：创建新 thread、复制 participants、复制到目标 seq 的消息；附件按新 thread 重新落盘；`replyTo` 重映射；最多 2000 条。
 - Web：
-  - `MessageList` 增加 action trigger + sheet + selection mode；`MessageActions` 组件管理动作、确认删除、复制反馈。
+  - `MessageList` 增加桌面 hover 操作条 + 移动端 sheet + selection mode；`MessageHoverActions` 管理 6 个直接动作、tooltip、删除确认弹窗和复制反馈；`MessageActions` 继续承载移动端 sheet。
   - `Composer` 增加 reply 引用条并发送 `replyTo`；`chat/store` 增加 `replyTo` 状态与 `deleteMessage`。
   - `ThreadPage` 提供 delete/branch/reply 回调；branch 成功后 `refresh` threads 并导航。
 
@@ -83,6 +83,7 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
   - 更多：复制消息 ID / 文本（clipboard + fallback）。
 - 验证：daemon 677 passed / 5 skipped；web 248 passed；`npm run check`；f080 Playwright 3/3（操作面板、引用回复、分支、多选删除）。
 - 视觉：`docs/design/F080/`（isolated 3007：1440 操作面板/引用条/多选，390 底部 sheet）。
+- 2026-12-04 post-close：消息操作改为 Clowder 式桌面 hover 工具条（6 图标：复制 ID/复制文本/引用回复/多选/分支/删除；图标 tooltip；删除弹窗确认），移动端保留底部 sheet。新增 `MessageHoverActions`、共享 clipboard helper；F060 历史消息 memo 通过 stable callback wrapper 保持不回归。验证：web 250/250、f080 e2e 4/4、typecheck/build；截图 `docs/design/F080/f080-hover-bar-1440.png`、`f080-hover-tooltip-1440.png`、`f080-hover-delete-modal-1440.png`。
 
 ## 验收证据
 

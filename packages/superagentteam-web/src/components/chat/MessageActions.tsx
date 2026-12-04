@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 
 import type { MessageView } from "@/domains/chat/api";
 import { Icon } from "@/components/ui/Icon";
+import { copyText } from "@/lib/clipboard";
 
 export interface MessageActionsProps {
 	message: MessageView | null;
@@ -12,23 +13,6 @@ export interface MessageActionsProps {
 	onBranch(message: MessageView): void;
 	onDelete(message: MessageView): Promise<void>;
 	onSelect(message: MessageView): void;
-}
-
-function fallbackCopy(text: string): boolean {
-	try {
-		const area = document.createElement("textarea");
-		area.value = text;
-		area.setAttribute("readonly", "");
-		area.style.position = "fixed";
-		area.style.opacity = "0";
-		document.body.appendChild(area);
-		area.select();
-		const copied = document.execCommand("copy");
-		area.remove();
-		return copied;
-	} catch {
-		return false;
-	}
 }
 
 export function MessageActions({
@@ -81,13 +65,7 @@ export function MessageActions({
 	};
 
 	const copy = async (text: string, label: string): Promise<void> => {
-		try {
-			if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
-			else if (!fallbackCopy(text)) throw new Error("clipboard unavailable");
-			flash(`${label}已复制`);
-		} catch {
-			flash("复制失败");
-		}
+		flash((await copyText(text)) ? `${label}已复制` : "复制失败");
 	};
 
 	const confirmRemove = async (): Promise<void> => {

@@ -8,6 +8,7 @@ import { initialForName, toneFor } from "@/lib/identity";
 import { formatElapsed, formatRelative } from "@/lib/time";
 import { MessageExecutionRecord } from "./MessageExecutionRecord";
 import { MessageActions } from "./MessageActions";
+import { MessageHoverActions } from "./MessageHoverActions";
 import { MessageContent } from "./MessageContent";
 import { RichBlocks, type RichBlockRespondHandler } from "./RichBlocks";
 import { Icon } from "@/components/ui/Icon";
@@ -372,6 +373,11 @@ const MessageRow = memo(function MessageRow({
 	selected = false,
 	onToggleSelection,
 	onOpenActions,
+	onReplyMessage,
+	onBranchMessage,
+	onDeleteMessage,
+	onSelectMessage,
+	actionsEnabled = false,
 }: {
 	message: MessageView;
 	messagesById: ReadonlyMap<string, MessageView>;
@@ -386,6 +392,11 @@ const MessageRow = memo(function MessageRow({
 	selected?: boolean;
 	onToggleSelection?: (messageId: string) => void;
 	onOpenActions?: (message: MessageView) => void;
+	onReplyMessage?: (message: MessageView) => void;
+	onBranchMessage?: (message: MessageView) => void;
+	onDeleteMessage?: (message: MessageView) => Promise<void>;
+	onSelectMessage?: (message: MessageView) => void;
+	actionsEnabled?: boolean;
 }) {
 	const sender = message.from.kind;
 	const processing = isProcessing(message);
@@ -528,6 +539,15 @@ const MessageRow = memo(function MessageRow({
 	);
 	const body = (
 		<div className="st-message-body">
+			{!selectionMode && actionsEnabled && onReplyMessage && onBranchMessage && onDeleteMessage && onSelectMessage ? (
+				<MessageHoverActions
+					message={message}
+					onReply={onReplyMessage}
+					onBranch={onBranchMessage}
+					onDelete={onDeleteMessage}
+					onSelect={onSelectMessage}
+				/>
+			) : null}
 			{sender === "system" ? meta : null}
 				{message.mentionsUser ? (
 					<div className="st-message-badges">
@@ -759,11 +779,25 @@ export function MessageList({
 		},
 		[selectionMode, toggleSelection],
 	);
-	const enterSelection = (message: MessageView): void => {
+	const actionHandlers = useRef({ onReplyMessage, onBranchMessage, onDeleteMessage });
+	actionHandlers.current = { onReplyMessage, onBranchMessage, onDeleteMessage };
+	const hoverReply = useCallback((message: MessageView): void => {
+		actionHandlers.current.onReplyMessage?.(message);
+	}, []);
+	const hoverBranch = useCallback((message: MessageView): void => {
+		actionHandlers.current.onBranchMessage?.(message);
+	}, []);
+	const hoverDelete = useCallback(async (message: MessageView): Promise<void> => {
+		const handler = actionHandlers.current.onDeleteMessage;
+		if (!handler) throw new Error("当前环境不支持删除消息");
+		await handler(message);
+	}, []);
+	const actionsEnabled = Boolean(onReplyMessage && onBranchMessage && onDeleteMessage);
+	const enterSelection = useCallback((message: MessageView): void => {
 		setSelectionMode(true);
 		setSelectedIds(new Set([message.id]));
 		setSelectionFeedback(null);
-	};
+	}, []);
 	const exitSelection = (): void => {
 		setSelectionMode(false);
 		setSelectedIds(new Set());
@@ -919,6 +953,11 @@ export function MessageList({
 					selected={selectedIds.has(message.id)}
 					onToggleSelection={toggleSelection}
 					onOpenActions={openActions}
+					onReplyMessage={hoverReply}
+					onBranchMessage={hoverBranch}
+					onDeleteMessage={hoverDelete}
+					onSelectMessage={enterSelection}
+					actionsEnabled={actionsEnabled}
 					live={
 						message.lifecycle?.kind === "response" && message.lifecycle.status === "processing"
 							? liveExecutions[message.lifecycle.turnExecutionId]

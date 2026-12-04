@@ -20,8 +20,8 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
 
 ## 用户结果
 
-- 桌面端 hover/focus 消息时，气泡上方出现半透明操作条（6 个图标）；移动端通过“…”打开底部 sheet。
-- 多选：进入选择模式，勾选消息，批量复制或删除。
+- 桌面端 hover/focus 消息时，操作条内联在消息 meta 中（agent 在时间后、user 在 meta 左侧），不再贴最右边；移动端通过“…”打开底部 sheet。
+- 多选：进入选择模式，勾选消息，可导出文档（Markdown）、文本（TXT）、长图（PNG），转发到其他 thread，或取消。
 - 引用回复：引用目标消息，composer 显示引用条，发送后消息带 `replyTo`，历史中显示被引用内容。
 - 从这里分支：以当前 thread 到该消息为止的历史创建新 thread，并导航到分支。
 - 删除：操作条触发后弹窗确认，确认后软删除消息；只允许 thread owner；有 active queue source / processing response 时拒绝。
@@ -29,8 +29,8 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
 
 ## 验收标准
 
-- AC-1：桌面端 hover/focus 消息显示气泡上方操作条，移开隐藏；6 个图标带文字说明；删除走弹窗确认（Esc/backdrop 关闭）；移动端为底部 sheet。
-- AC-2：多选模式有勾选框、计数、复制、删除、取消；复制拼接选中消息文本；删除后列表更新。
+- AC-1：桌面端 hover/focus 消息显示内联在 meta 的操作条，移开隐藏；6 个图标带文字说明；工具条背景近实心（避免透出上一条消息）；删除走弹窗确认（Esc/backdrop 关闭）；移动端为底部 sheet。
+- AC-2：多选模式有勾选框、计数、文档、文本、长图、转发、取消；导出可下载对应文件；转发可选择目标 thread 并发送；取消退出选择模式。
 - AC-3：引用回复写入 `replyTo`；composer 可清除引用；发送后 `MessageView.replyTo` 可解析并显示引用块；被引用消息删除时显示占位。
 - AC-4：分支 API 复制源 thread 到目标消息为止的消息（文本 + 附件），新 thread 归当前 operator；重复请求幂等；前端创建后刷新并导航。
 - AC-5：删除 API 软删除并广播；active queue source 或 processing response 返回 409；无权限 403；重复删除幂等/404。
@@ -45,13 +45,14 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
   - `POST /api/threads/:id/branch {messageId, idempotencyKey, title?}`：创建新 thread、复制 participants、复制到目标 seq 的消息；附件按新 thread 重新落盘；`replyTo` 重映射；最多 2000 条。
 - Web：
   - `MessageList` 增加桌面 hover 操作条 + 移动端 sheet + selection mode；`MessageHoverActions` 管理 6 个直接动作、tooltip、删除确认弹窗和复制反馈；`MessageActions` 继续承载移动端 sheet。
+  - `MessageSelectionBar` 承载 Clowder 式多选动作；`message-selection-export` 负责 Markdown/TXT/PNG 长图导出；`ForwardSelectionDialog` 选择目标 thread 并发送转发消息。`MessageList` 的消息间距从 12px 调到 28px，操作条内联在 meta 槽位。
   - `Composer` 增加 reply 引用条并发送 `replyTo`；`chat/store` 增加 `replyTo` 状态与 `deleteMessage`。
   - `ThreadPage` 提供 delete/branch/reply 回调；branch 成功后 `refresh` threads 并导航。
 
 ## 非目标
 
 - 不做消息编辑（Clowder `edit (branch from here)` 的编辑前文本；本版 branch 直接复制原文）。
-- 不做转发到其他 thread、消息内标注、完整文本选择引用、永久删除。
+- 转发以一条格式化消息发送到目标 thread（可能触发目标 thread 的 agent），不是 Clowder 的 message-bundle 卡片；长图是选中消息的文字排版，rich blocks/附件不进入长图。不做消息内标注、完整文本选择引用、永久删除。
 - 朗读（TTS）本轮不做，记 v2；不接服务端或浏览器语音。
 - 不做跨 thread 批量移动。
 - 分支复制只保留正文、作者、replyTo、附件；rich blocks/toolEvents 不复制。
@@ -67,7 +68,7 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
 ## AC-E2E
 
 - B: packages/superagentteam-daemon/test/f080-message-actions.test.ts
-- U: packages/superagentteam-web/test/message-actions.test.tsx
+- U: packages/superagentteam-web/test/message-actions.test.tsx, test/message-selection-export.test.ts, test/forward-selection-dialog.test.tsx
 - P: docs/design/F080/f080-live-3005-branch-actions-1440.png
 
 ## 实施记录
@@ -84,6 +85,7 @@ operator 2026-12-04 要求实现 Clowder 式消息操作。参考截图（Clowde
 - 验证：daemon 677 passed / 5 skipped；web 248 passed；`npm run check`；f080 Playwright 3/3（操作面板、引用回复、分支、多选删除）。
 - 视觉：`docs/design/F080/`（isolated 3007：1440 操作面板/引用条/多选，390 底部 sheet）。
 - 2026-12-04 post-close：消息操作改为 Clowder 式桌面 hover 工具条（6 图标：复制 ID/复制文本/引用回复/多选/分支/删除；图标 tooltip；删除弹窗确认），移动端保留底部 sheet。新增 `MessageHoverActions`、共享 clipboard helper；F060 历史消息 memo 通过 stable callback wrapper 保持不回归。验证：web 250/250、f080 e2e 4/4、typecheck/build；截图 `docs/design/F080/f080-hover-bar-1440.png`、`f080-hover-tooltip-1440.png`、`f080-hover-delete-modal-1440.png`。补充：贴顶消息上方空间不足时操作条翻转到气泡内顶部，f080 e2e 增至 5/5（含贴顶回归）。3005 实机验收（bootSequence 153、revision `5fedbba83`）：贴顶工具条翻转可见、hover/tooltip、删除弹窗取消、移动端 sheet；截图 `docs/design/F080/f080-live-3005-hover-top-fixed-1440.png`、`f080-live-3005-hover-tooltip-1440.png`、`f080-live-3005-delete-modal-1440.png`、`f080-live-3005-hover-mobile-390.png`。
+- 2026-12-04 post-close #2（operator 反馈）：多选动作对齐 Clowder —— 文档（Markdown）、文本（TXT）、长图（PNG）、转发、取消；导出为客户端生成下载，转发弹窗选择目标 thread 后按格式化消息发送。hover 工具条从气泡右上方移到消息 meta 内联槽位（agent 在时间后、user 在 meta 左侧），消息间距 12px → 28px，工具条背景提高到 96% 不透明。验证：web 254/254、f080 e2e 5/5（含文本导出、长图 PNG 校验、转发选择器、贴顶翻转）、typecheck/build。
 
 ## 验收证据
 

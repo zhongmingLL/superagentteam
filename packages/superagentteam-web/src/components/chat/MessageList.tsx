@@ -6,9 +6,16 @@ import type { LiveExecutionMap, LiveExecutionState } from "@/domains/events/exec
 import type { ThreadView } from "@/domains/thread/api";
 import { initialForName, toneFor } from "@/lib/identity";
 import { formatElapsed, formatRelative } from "@/lib/time";
+import {
+	exportSelectionImage,
+	exportSelectionText,
+	type SelectionExportFormat,
+} from "@/lib/message-selection-export";
+import { ForwardSelectionDialog } from "./ForwardSelectionDialog";
 import { MessageExecutionRecord } from "./MessageExecutionRecord";
 import { MessageActions } from "./MessageActions";
 import { MessageHoverActions } from "./MessageHoverActions";
+import { MessageSelectionBar, type SelectionBusy } from "./MessageSelectionBar";
 import { MessageContent } from "./MessageContent";
 import { RichBlocks, type RichBlockRespondHandler } from "./RichBlocks";
 import { Icon } from "@/components/ui/Icon";
@@ -520,10 +527,24 @@ const MessageRow = memo(function MessageRow({
 			</article>
 		);
 	}
+	const hoverActions =
+		!selectionMode && actionsEnabled && onReplyMessage && onBranchMessage && onDeleteMessage && onSelectMessage ? (
+			<span className="st-message-action-anchor">
+				<MessageHoverActions
+					message={message}
+					onReply={onReplyMessage}
+					onBranch={onBranchMessage}
+					onDelete={onDeleteMessage}
+					onSelect={onSelectMessage}
+				/>
+			</span>
+		) : null;
 	const meta = (
 		<div className="st-message-meta">
+			{sender === "user" ? hoverActions : null}
 			<span className="st-message-sender">{senderName}</span>
 			<time dateTime={new Date(message.timestamp).toISOString()}>{formatRelative(message.timestamp)}</time>
+			{sender !== "user" ? hoverActions : null}
 			{!selectionMode && onOpenActions ? (
 				<button
 					type="button"
@@ -539,15 +560,6 @@ const MessageRow = memo(function MessageRow({
 	);
 	const body = (
 		<div className="st-message-body">
-			{!selectionMode && actionsEnabled && onReplyMessage && onBranchMessage && onDeleteMessage && onSelectMessage ? (
-				<MessageHoverActions
-					message={message}
-					onReply={onReplyMessage}
-					onBranch={onBranchMessage}
-					onDelete={onDeleteMessage}
-					onSelect={onSelectMessage}
-				/>
-			) : null}
 			{sender === "system" ? meta : null}
 				{message.mentionsUser ? (
 					<div className="st-message-badges">
@@ -683,9 +695,9 @@ export function MessageList({
 	const [actionMessage, setActionMessage] = useState<MessageView | null>(null);
 	const [selectionMode, setSelectionMode] = useState(false);
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-	const [selectionFeedback, setSelectionFeedback] = useState<string | null>(null);
-	const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
-	const [bulkDeleting, setBulkDeleting] = useState(false);
+	const [selectionError, setSelectionError] = useState<string | null>(null);
+	const [selectionBusy, setSelectionBusy] = useState<SelectionBusy>(null);
+	const [forwardOpen, setForwardOpen] = useState(false);
 	const scrollKey = `superagentteam:scroll:${thread.id}`;
 	threadIdRef.current = thread.id;
 	const visibleMessages = useMemo(() => messages.filter((message) => !isRetryFragment(message)), [messages]);
@@ -694,8 +706,9 @@ export function MessageList({
 		setActionMessage(null);
 		setSelectionMode(false);
 		setSelectedIds(new Set());
-		setSelectionFeedback(null);
-		setBulkDeleteConfirm(false);
+		setSelectionError(null);
+		setSelectionBusy(null);
+		setForwardOpen(false);
 	}, [thread.id]);
 
 	useEffect(() => {
@@ -796,51 +809,32 @@ export function MessageList({
 	const enterSelection = useCallback((message: MessageView): void => {
 		setSelectionMode(true);
 		setSelectedIds(new Set([message.id]));
-		setSelectionFeedback(null);
+		setSelectionError(null);
 	}, []);
 	const exitSelection = (): void => {
 		setSelectionMode(false);
 		setSelectedIds(new Set());
-		setSelectionFeedback(null);
-		setBulkDeleteConfirm(false);
+		setSelectionError(null);
+		setSelectionBusy(null);
+		setForwardOpen(false);
 	};
-	const copySelected = async (): Promise<void> => {
-		const selected = visibleMessages.filter((message) => selectedIds.has(message.id));
-		const text = selected
-			.map((message) => `${senderLabel(message, agentLabel)}: ${message.content}`)
-			.join("\n\n");
+	const selectedMessages = useMemo(
+		() => visibleMessages.filter((message) => selectedIds.has(message.id)),
+		[selectedIds, visibleMessages],
+	);
+	const senderOf = useCallback((message: MessageView) => senderLabel(message, agentLabel), [agentLabel]);
+	const exportSelection = async (format: SelectionExportFormat): Promise<void> => {
+		if (selectionBusy !== null || selectedMessages.length === 0) return;
+		setSelectionBusy(format);
+		setSelectionError(null);
 		try {
-			if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
-			else {
-				const area = document.createElement("textarea");
-				area.value = text;
-				area.setAttribute("readonly", "");
-				area.style.position = "fixed";
-				area.style.opacity = "0";
-				document.body.appendChild(area);
-				area.select();
-				const copied = document.execCommand("copy");
-				area.remove();
-				if (!copied) throw new Error("clipboard unavailable");
-			}
-			setSelectionFeedback(`已复制 ${selected.length} 条消息`);
-		} catch {
-			setSelectionFeedback("复制失败");
-		}
-	};
-	const deleteSelected = async (): Promise<void> => {
-		if (!onDeleteMessage || bulkDeleting) return;
-		const selected = visibleMessages.filter((message) => selectedIds.has(message.id));
-		setBulkDeleting(true);
-		setSelectionFeedback(null);
-		try {
-			for (const message of selected) await onDeleteMessage(message);
+			if (format === "png") await exportSelectionImage(thread, selectedMessages, senderOf);
+			else exportSelectionText(format, thread, selectedMessages, senderOf);
 			exitSelection();
-		} catch (error) {
-			setSelectionFeedback(error instanceof Error ? error.message : "删除失败");
+		} catch (cause) {
+			setSelectionError(cause instanceof Error ? cause.message : "导出失败");
 		} finally {
-			setBulkDeleting(false);
-			setBulkDeleteConfirm(false);
+			setSelectionBusy(null);
 		}
 	};
 	const scrollToLatest = (): void => {
@@ -856,39 +850,14 @@ export function MessageList({
 	return (
 		<div className="st-message-shell">
 		{selectionMode ? (
-			<div className="st-selection-bar" data-testid="message-selection-bar">
-				<strong>已选 {selectedIds.size} 条</strong>
-				{selectionFeedback ? <span>{selectionFeedback}</span> : null}
-				<div className="st-selection-actions">
-					{bulkDeleteConfirm ? (
-						<>
-							<button type="button" onClick={() => setBulkDeleteConfirm(false)} disabled={bulkDeleting}>
-								取消
-							</button>
-							<button type="button" className="is-danger" onClick={() => void deleteSelected()} disabled={bulkDeleting}>
-								{bulkDeleting ? "删除中…" : "确认删除"}
-							</button>
-						</>
-					) : (
-						<>
-							<button type="button" onClick={() => void copySelected()} disabled={selectedIds.size === 0}>
-								复制
-							</button>
-							<button
-								type="button"
-								className="is-danger"
-								onClick={() => setBulkDeleteConfirm(true)}
-								disabled={selectedIds.size === 0 || !onDeleteMessage}
-							>
-								删除
-							</button>
-							<button type="button" onClick={exitSelection}>
-								取消
-							</button>
-						</>
-					)}
-				</div>
-			</div>
+			<MessageSelectionBar
+				count={selectedIds.size}
+				busy={selectionBusy}
+				error={selectionError}
+				onExport={(format) => void exportSelection(format)}
+				onForward={() => setForwardOpen(true)}
+				onCancel={exitSelection}
+			/>
 		) : null}
 		{offlineSnapshot ? (
 			<p className="st-offline-note" role="status">
@@ -1024,6 +993,14 @@ export function MessageList({
 				})
 			}
 			onSelect={enterSelection}
+		/>
+		<ForwardSelectionDialog
+			open={forwardOpen}
+			thread={thread}
+			messages={selectedMessages}
+			senderOf={senderOf}
+			onClose={() => setForwardOpen(false)}
+			onForwarded={exitSelection}
 		/>
 		</div>
 	);

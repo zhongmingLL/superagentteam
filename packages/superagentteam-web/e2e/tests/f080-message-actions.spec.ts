@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 async function openActionsThread(page: import("@playwright/test").Page): Promise<void> {
@@ -46,14 +47,44 @@ test("F080 branches from a message and copies history into the new thread", asyn
 	await expect(page.locator("[data-message-id]").filter({ hasText: "第二条消息" })).toBeVisible();
 });
 
-test("F080 selects and deletes a message", async ({ page }) => {
+test("F080 selects messages and exports text, long image, and opens forward picker", async ({ page }) => {
 	await openActionsThread(page);
 	await openRowActions(page, "第三条消息");
 	await messageRow(page, "第三条消息").getByRole("button", { name: "多选消息" }).click();
-	await expect(page.getByTestId("message-selection-bar")).toContainText("已选 1 条");
-	await page.getByRole("button", { name: "删除" }).click();
-	await page.getByRole("button", { name: "确认删除" }).click();
-	await expect(messageRow(page, "第三条消息")).toHaveCount(0);
+	const bar = page.getByTestId("message-selection-bar");
+	await expect(bar).toContainText("已选 1 条");
+	for (const name of ["文档", "文本", "长图", "转发", "取消"]) {
+		await expect(bar.getByRole("button", { name })).toBeVisible();
+	}
+
+	const [textDownload] = await Promise.all([
+		page.waitForEvent("download"),
+		bar.getByRole("button", { name: "文本" }).click(),
+	]);
+	expect(textDownload.suggestedFilename()).toMatch(/\.txt$/);
+	await expect(bar).toBeHidden();
+
+	await openRowActions(page, "第三条消息");
+	await messageRow(page, "第三条消息").getByRole("button", { name: "多选消息" }).click();
+	const [imageDownload] = await Promise.all([
+		page.waitForEvent("download"),
+		page.getByTestId("message-selection-bar").getByRole("button", { name: "长图" }).click(),
+	]);
+	expect(imageDownload.suggestedFilename()).toMatch(/\.png$/);
+	const imagePath = await imageDownload.path();
+	expect(imagePath).not.toBeNull();
+	expect(readFileSync(imagePath!).subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+	await expect(page.getByTestId("message-selection-bar")).toBeHidden();
+
+	await openRowActions(page, "第三条消息");
+	await messageRow(page, "第三条消息").getByRole("button", { name: "多选消息" }).click();
+	await page.getByTestId("message-selection-bar").getByRole("button", { name: "转发" }).click();
+	const forwardDialog = page.getByRole("dialog", { name: "转发所选消息" });
+	await expect(forwardDialog).toBeVisible();
+	await expect(page.getByTestId("forward-thread-list")).toBeVisible();
+	await forwardDialog.getByRole("button", { name: "取消" }).click();
+	await expect(forwardDialog).toBeHidden();
+	await page.getByTestId("message-selection-bar").getByRole("button", { name: "取消" }).click();
 });
 
 test("F080 deletes a single message from the hover toolbar with a confirmation dialog", async ({ page }) => {

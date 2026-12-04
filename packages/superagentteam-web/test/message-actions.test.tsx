@@ -141,17 +141,19 @@ describe("message actions", () => {
 		await waitFor(() => expect(screen.queryByRole("dialog", { name: "消息操作" })).not.toBeInTheDocument());
 	});
 
-	it("enters selection mode and deletes selected messages", async () => {
-		const onDeleteMessage = vi.fn(async () => {});
-		renderList({ onDeleteMessage });
+	it("enters selection mode and shows export / forward / cancel actions", () => {
+		renderList();
 		fireEvent.click(screen.getByRole("button", { name: "打开消息操作" }));
 		fireEvent.click(within(screen.getByRole("dialog", { name: "消息操作" })).getByRole("button", { name: "多选消息" }));
 		expect(screen.getByTestId("message-selection-bar")).toHaveTextContent("已选 1 条");
 		expect(screen.getByRole("checkbox", { name: "取消选择这条消息" })).toBeInTheDocument();
 
-		fireEvent.click(screen.getByRole("button", { name: "删除" }));
-		fireEvent.click(screen.getByRole("button", { name: "确认删除" }));
-		await waitFor(() => expect(onDeleteMessage).toHaveBeenCalledWith(expect.objectContaining({ id: "msg:1" })));
+		const bar = screen.getByTestId("message-selection-bar");
+		for (const name of ["文档", "文本", "长图", "转发", "取消"]) {
+			expect(within(bar).getByRole("button", { name })).toBeInTheDocument();
+		}
+		fireEvent.click(within(bar).getByRole("button", { name: "取消" }));
+		expect(screen.queryByTestId("message-selection-bar")).not.toBeInTheDocument();
 	});
 
 	it("renders a reply quote and a deleted-quote fallback", () => {

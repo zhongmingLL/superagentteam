@@ -54,8 +54,8 @@ invocation；列表先讲清「哪只猫、多久、几次工具、回复了什�
 
 ## AC-E2E
 
-- B: packages/superagentteam-web/test/trajectory-pane.test.tsx, packages/superagentteam-web/test/workspace-store.test.ts
-- U: packages/superagentteam-web/e2e/tests/f081-trajectory-ux.spec.ts
+- B: docs/reports/2026-12-05-f081-trajectory-ux.md
+- U: docs/reports/2026-12-05-f081-trajectory-ux.md (browser spec `packages/superagentteam-web/e2e/tests/f081-trajectory-ux.spec.ts`)
 - P: docs/design/F081/f081-live-3005-trajectory-list-1440.png, f081-live-3005-trajectory-detail-1440.png, f081-live-3005-trajectory-390.png
 
 ## 范围

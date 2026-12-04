@@ -82,6 +82,13 @@ test("F080 selects messages and exports text, long image, and opens forward pick
 	const forwardDialog = page.getByRole("dialog", { name: "转发所选消息" });
 	await expect(forwardDialog).toBeVisible();
 	await expect(page.getByTestId("forward-thread-list")).toBeVisible();
+	await forwardDialog.getByLabel("搜索对话标题").fill("F037 A2A Source");
+	await forwardDialog.getByRole("button", { name: /F037 A2A Source E2E/ }).click();
+	const agentList = page.getByTestId("forward-agent-list");
+	await expect(agentList).toBeVisible();
+	const firstAgent = agentList.getByRole("button").first();
+	await firstAgent.click();
+	await expect(firstAgent).toHaveAttribute("aria-pressed", "true");
 	await forwardDialog.getByRole("button", { name: "取消" }).click();
 	await expect(forwardDialog).toBeHidden();
 	await page.getByTestId("message-selection-bar").getByRole("button", { name: "取消" }).click();
@@ -105,7 +112,7 @@ test("F080 deletes a single message from the hover toolbar with a confirmation d
 	await expect(messageRow(page, "第二条消息")).toHaveCount(0);
 });
 
-test("F080 flips the hover toolbar inside the viewport near the top", async ({ page }) => {
+test("F080 keeps the hover toolbar inside the viewport near the top", async ({ page }) => {
 	await openActionsThread(page);
 	await page.locator(".st-message-scroll").evaluate((element) => {
 		element.scrollTop = 0;
@@ -115,5 +122,9 @@ test("F080 flips the hover toolbar inside the viewport near the top", async ({ p
 
 	const toolbar = row.getByTestId("message-hover-actions");
 	await expect(toolbar).toBeVisible();
-	await expect(toolbar).toHaveAttribute("data-placement", "below");
+	const toolbarBox = await toolbar.boundingBox();
+	const scrollBox = await page.locator(".st-message-scroll").boundingBox();
+	expect(toolbarBox).not.toBeNull();
+	expect(scrollBox).not.toBeNull();
+	expect(toolbarBox!.y).toBeGreaterThanOrEqual(scrollBox!.y);
 });

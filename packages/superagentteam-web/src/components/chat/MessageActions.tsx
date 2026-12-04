@@ -25,7 +25,6 @@ export function MessageActions({
 	onSelect,
 }: MessageActionsProps) {
 	const [confirmDelete, setConfirmDelete] = useState(false);
-	const [moreOpen, setMoreOpen] = useState(false);
 	const [feedback, setFeedback] = useState<string | null>(null);
 	const [deleting, setDeleting] = useState(false);
 	const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -35,7 +34,6 @@ export function MessageActions({
 	useEffect(() => {
 		if (messageId === null) {
 			setConfirmDelete(false);
-			setMoreOpen(false);
 			setFeedback(null);
 			setDeleteError(null);
 		}
@@ -110,32 +108,15 @@ export function MessageActions({
 							</button>
 						</div>
 					</div>
-				) : moreOpen ? (
-					<div className="st-message-action-more">
+				) : (
+					<div className="st-message-action-grid" data-testid="message-action-grid">
 						<button type="button" onClick={() => void copy(message.id, "消息 ID")}>
-							<Icon name="copy" size={16} />
+							<Icon name="copy" size={19} />
 							<span>复制消息 ID</span>
 						</button>
 						<button type="button" onClick={() => void copy(message.content, "消息文本")}>
-							<Icon name="file" size={16} />
+							<Icon name="file" size={19} />
 							<span>复制消息文本</span>
-						</button>
-						<button type="button" onClick={() => setMoreOpen(false)}>
-							<Icon name="chevron" size={16} />
-							<span>返回</span>
-						</button>
-					</div>
-				) : (
-					<div className="st-message-action-grid">
-						<button
-							type="button"
-							onClick={() => {
-								onSelect(message);
-								onClose();
-							}}
-						>
-							<Icon name="select" size={19} />
-							<span>多选消息</span>
 						</button>
 						<button
 							type="button"
@@ -150,6 +131,16 @@ export function MessageActions({
 						<button
 							type="button"
 							onClick={() => {
+								onSelect(message);
+								onClose();
+							}}
+						>
+							<Icon name="select" size={19} />
+							<span>多选消息</span>
+						</button>
+						<button
+							type="button"
+							onClick={() => {
 								onBranch(message);
 								onClose();
 							}}
@@ -160,10 +151,6 @@ export function MessageActions({
 						<button type="button" className="is-danger" onClick={() => setConfirmDelete(true)}>
 							<Icon name="trash" size={19} />
 							<span>删除</span>
-						</button>
-						<button type="button" onClick={() => setMoreOpen(true)}>
-							<Icon name="more" size={19} />
-							<span>更多</span>
 						</button>
 					</div>
 				)}

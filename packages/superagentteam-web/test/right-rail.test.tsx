@@ -5,6 +5,7 @@ import { RightRail } from "@/components/layout/RightRail";
 import type { AgentView } from "@/domains/agent/api";
 import type { SessionApi } from "@/domains/session/api";
 import type { TelemetryApi } from "@/domains/telemetry/api";
+import type { TrajectoryApi } from "@/domains/trajectory/api";
 import type { WorkspaceApi } from "@/domains/workspace/api";
 import { useWorkspaceStore } from "@/domains/workspace/store";
 
@@ -50,10 +51,11 @@ function resetStore(): void {
 		fullscreen: false,
 		width: 420,
 		pendingOpen: null,
+		trajectoryFocus: null,
 	});
 }
 
-function renderRail(onClose = vi.fn()) {
+function renderRail(onClose = vi.fn(), trajectoryApi?: TrajectoryApi) {
 	return render(
 		<RightRail
 			threadId="t1"
@@ -62,6 +64,7 @@ function renderRail(onClose = vi.fn()) {
 			workspaceApi={workspaceApi}
 			sessionApi={sessionApi}
 			telemetryApi={telemetryApi}
+			trajectoryApi={trajectoryApi}
 		/>,
 	);
 }
@@ -92,6 +95,17 @@ describe("F070 workspace workbench rail", () => {
 		fireEvent.click(screen.getByRole("button", { name: "打开功能页" }));
 		fireEvent.click(screen.getByRole("button", { name: /Observability/ }));
 		expect(await screen.findByRole("heading", { name: "Observability" })).toBeInTheDocument();
+	});
+
+	it("opens trajectory as a standalone surface", async () => {
+		const trajectoryApi = {
+			get: vi.fn(async () => ({ invocations: [], scannedInvocations: 0, truncated: false })),
+		} as unknown as TrajectoryApi;
+		renderRail(vi.fn(), trajectoryApi);
+		fireEvent.click(screen.getByRole("button", { name: /^轨迹/ }));
+		expect(screen.getByRole("tab", { name: "轨迹" })).toHaveAttribute("aria-selected", "true");
+		expect(await screen.findByText("这个 thread 还没有 invocation 轨迹")).toBeInTheDocument();
+		expect(trajectoryApi.get).toHaveBeenCalledWith("t1", 50);
 	});
 
 	it("closes a surface tab and falls back when the active one closes", async () => {

@@ -136,7 +136,7 @@ test("F080 keeps the hover toolbar inside the viewport near the top", async ({ p
 	expect(toolbarBox!.y).toBeGreaterThanOrEqual(scrollBox!.y);
 });
 
-test("F080 mobile sheet shows six actions three per row", async ({ browser }) => {
+test("F080 mobile sheet shows actions three per row", async ({ browser }) => {
 	const origin = `http://localhost:${process.env.SUPERAGENTTEAM_E2E_WEB_PORT ?? "3007"}`;
 	const context = await browser.newContext({ ...devices["iPhone 13"] });
 	const page = await context.newPage();
@@ -152,7 +152,8 @@ test("F080 mobile sheet shows six actions three per row", async ({ browser }) =>
 	await page.locator("[data-message-id]").first().getByRole("button", { name: "打开消息操作" }).click();
 
 	const buttons = page.getByTestId("message-action-grid").getByRole("button");
-	await expect(buttons).toHaveCount(6);
+	await expect(buttons).toHaveCount(7);
+	await expect(buttons.first()).toHaveAccessibleName("轨迹");
 	const positions = await buttons.evaluateAll((elements) =>
 		elements.map((element) => {
 			const rect = element.getBoundingClientRect();
@@ -164,5 +165,6 @@ test("F080 mobile sheet shows six actions three per row", async ({ browser }) =>
 	expect(positions[3].y).toBeGreaterThan(positions[0].y + 20);
 	expect(positions[3].y).toBeCloseTo(positions[4].y, 0);
 	expect(positions[4].y).toBeCloseTo(positions[5].y, 0);
+	expect(positions[6].y).toBeGreaterThan(positions[3].y + 20);
 	await context.close();
 });

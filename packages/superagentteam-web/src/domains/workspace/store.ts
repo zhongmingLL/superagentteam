@@ -5,10 +5,18 @@ export type WorkspaceSurface =
 	| "files"
 	| "sessions"
 	| "observability"
+	| "trajectory"
 	| "changes"
 	| "git"
 	| "preview"
 	| "tasks";
+
+export interface TrajectoryFocus {
+	threadId: string;
+	messageId?: string;
+	invocationId?: string;
+	nonce: number;
+}
 
 const DEFAULT_WIDTH = 420;
 const MIN_WIDTH = 320;
@@ -41,8 +49,10 @@ export interface WorkspaceUiState {
 	fullscreen: boolean;
 	width: number;
 	pendingOpen: { path: string; line?: number } | null;
+	trajectoryFocus: TrajectoryFocus | null;
 	toggle(threadId: string): void;
 	openFor(threadId: string, surface?: WorkspaceSurface): void;
+	openTrajectory(threadId: string, focus?: Omit<TrajectoryFocus, "threadId" | "nonce">): void;
 	openSurface(surface: WorkspaceSurface): void;
 	closeSurface(surface: WorkspaceSurface): void;
 	setActiveSurface(surface: WorkspaceSurface): void;
@@ -61,12 +71,13 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 	fullscreen: false,
 	width: readWidth(),
 	pendingOpen: null,
+	trajectoryFocus: null,
 	toggle(threadId) {
 		set((state) => {
 			if (state.threadId === threadId) {
-				return state.open ? { open: false } : { open: true, activeSurface: "home" };
+				return state.open ? { open: false, trajectoryFocus: null } : { open: true, activeSurface: "home" };
 			}
-			return { threadId, open: true, activeSurface: "home", surfaces: [] };
+			return { threadId, open: true, activeSurface: "home", surfaces: [], trajectoryFocus: null };
 		});
 	},
 	openFor(threadId, surface = "files") {
@@ -74,6 +85,7 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 			threadId,
 			open: true,
 			activeSurface: surface,
+			trajectoryFocus: state.threadId === threadId ? state.trajectoryFocus : null,
 			surfaces:
 				state.threadId !== threadId
 					? surface === "home"
@@ -84,9 +96,23 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 						: state.surfaces,
 		}));
 	},
+	openTrajectory(threadId, focus = {}) {
+		set((state) => {
+			const sameThread = state.threadId === threadId;
+			const surfaces = sameThread ? state.surfaces : [];
+			return {
+				threadId,
+				open: true,
+				activeSurface: "trajectory" as const,
+				surfaces: surfaces.includes("trajectory") ? surfaces : [...surfaces, "trajectory" as const],
+				trajectoryFocus: { threadId, ...focus, nonce: (state.trajectoryFocus?.nonce ?? 0) + 1 },
+			};
+		});
+	},
 	openSurface(surface) {
 		set((state) => ({
 			activeSurface: surface,
+			trajectoryFocus: surface === "trajectory" ? null : state.trajectoryFocus,
 			surfaces:
 				surface !== "home" && !state.surfaces.includes(surface) ? [...state.surfaces, surface] : state.surfaces,
 		}));
@@ -97,7 +123,11 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 			if (state.activeSurface !== surface) return { surfaces };
 			const index = state.surfaces.indexOf(surface);
 			const next = surfaces[index] ?? surfaces[index - 1] ?? "home";
-			return { surfaces, activeSurface: next };
+			return {
+				surfaces,
+				activeSurface: next,
+				trajectoryFocus: surface === "trajectory" ? null : state.trajectoryFocus,
+			};
 		});
 	},
 	setActiveSurface(surface) {
@@ -118,6 +148,6 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 		set({ pendingOpen: null });
 	},
 	close() {
-		set({ open: false, fullscreen: false, pendingOpen: null });
+		set({ open: false, fullscreen: false, pendingOpen: null, trajectoryFocus: null });
 	},
 }));

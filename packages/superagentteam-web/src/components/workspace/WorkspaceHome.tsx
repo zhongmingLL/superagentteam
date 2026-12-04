@@ -6,6 +6,7 @@ const CARDS: Array<{ surface: Exclude<WorkspaceSurface, "home">; name: string; d
 	{ surface: "git", name: "Git", description: "分支、提交与仓库状态" },
 	{ surface: "preview", name: "页面预览", description: "打开当前 worktree 的 Browser" },
 	{ surface: "sessions", name: "状态与会话", description: "查看会话与运行详情" },
+	{ surface: "trajectory", name: "轨迹", description: "逐轮查看猫猫这轮做了什么、回复了什么" },
 	{ surface: "observability", name: "Observability", description: "遥测、轨迹与日志" },
 	{ surface: "tasks", name: "任务", description: "任务与执行进度" },
 ];

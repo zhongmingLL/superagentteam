@@ -93,12 +93,17 @@ export interface MessageListProps {
 	onReplyMessage?: (message: MessageView) => void;
 	onBranchMessage?: (message: MessageView) => void;
 	onDeleteMessage?: (message: MessageView) => Promise<void>;
+	onTrajectoryMessage?: (message: MessageView) => void;
 }
 
 function senderLabel(message: MessageView, agentLabel?: (agentId: string) => string): string {
 	if (message.from.kind === "user") return "operator";
 	if (message.from.kind === "agent") return agentLabel?.(message.from.agentId) ?? message.from.agentId;
 	return message.from.service;
+}
+
+function canShowTrajectory(message: MessageView): boolean {
+	return message.from.kind === "user" || message.from.kind === "agent";
 }
 
 function isProcessing(message: MessageView): boolean {
@@ -383,6 +388,7 @@ const MessageRow = memo(function MessageRow({
 	onReplyMessage,
 	onBranchMessage,
 	onDeleteMessage,
+	onTrajectoryMessage,
 	onSelectMessage,
 	actionsEnabled = false,
 }: {
@@ -402,6 +408,7 @@ const MessageRow = memo(function MessageRow({
 	onReplyMessage?: (message: MessageView) => void;
 	onBranchMessage?: (message: MessageView) => void;
 	onDeleteMessage?: (message: MessageView) => Promise<void>;
+	onTrajectoryMessage?: (message: MessageView) => void;
 	onSelectMessage?: (message: MessageView) => void;
 	actionsEnabled?: boolean;
 }) {
@@ -536,6 +543,7 @@ const MessageRow = memo(function MessageRow({
 					onBranch={onBranchMessage}
 					onDelete={onDeleteMessage}
 					onSelect={onSelectMessage}
+					onTrajectory={onTrajectoryMessage && canShowTrajectory(message) ? onTrajectoryMessage : undefined}
 				/>
 			</span>
 		) : null;
@@ -686,6 +694,7 @@ export function MessageList({
 	onReplyMessage,
 	onBranchMessage,
 	onDeleteMessage,
+	onTrajectoryMessage,
 }: MessageListProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const positionedThread = useRef<string | null>(null);
@@ -792,8 +801,8 @@ export function MessageList({
 		},
 		[selectionMode, toggleSelection],
 	);
-	const actionHandlers = useRef({ onReplyMessage, onBranchMessage, onDeleteMessage });
-	actionHandlers.current = { onReplyMessage, onBranchMessage, onDeleteMessage };
+	const actionHandlers = useRef({ onReplyMessage, onBranchMessage, onDeleteMessage, onTrajectoryMessage });
+	actionHandlers.current = { onReplyMessage, onBranchMessage, onDeleteMessage, onTrajectoryMessage };
 	const hoverReply = useCallback((message: MessageView): void => {
 		actionHandlers.current.onReplyMessage?.(message);
 	}, []);
@@ -804,6 +813,9 @@ export function MessageList({
 		const handler = actionHandlers.current.onDeleteMessage;
 		if (!handler) throw new Error("当前环境不支持删除消息");
 		await handler(message);
+	}, []);
+	const hoverTrajectory = useCallback((message: MessageView): void => {
+		actionHandlers.current.onTrajectoryMessage?.(message);
 	}, []);
 	const actionsEnabled = Boolean(onReplyMessage && onBranchMessage && onDeleteMessage);
 	const enterSelection = useCallback((message: MessageView): void => {
@@ -925,6 +937,7 @@ export function MessageList({
 					onReplyMessage={hoverReply}
 					onBranchMessage={hoverBranch}
 					onDeleteMessage={hoverDelete}
+					onTrajectoryMessage={onTrajectoryMessage ? hoverTrajectory : undefined}
 					onSelectMessage={enterSelection}
 					actionsEnabled={actionsEnabled}
 					live={
@@ -993,6 +1006,11 @@ export function MessageList({
 				})
 			}
 			onSelect={enterSelection}
+			onTrajectory={
+				onTrajectoryMessage && actionMessage && canShowTrajectory(actionMessage)
+					? (message) => onTrajectoryMessage(message)
+					: undefined
+			}
 		/>
 		<ForwardSelectionDialog
 			open={forwardOpen}

@@ -36,11 +36,13 @@ function renderList({
 	onReplyMessage = vi.fn(),
 	onBranchMessage = vi.fn(),
 	onDeleteMessage = vi.fn(async () => {}),
+	onTrajectoryMessage,
 }: {
 	messages?: MessageView[];
 	onReplyMessage?: (message: MessageView) => void;
 	onBranchMessage?: (message: MessageView) => void;
 	onDeleteMessage?: (message: MessageView) => Promise<void>;
+	onTrajectoryMessage?: (message: MessageView) => void;
 } = {}) {
 	return render(
 		<MessageList
@@ -57,6 +59,7 @@ function renderList({
 			onReplyMessage={onReplyMessage}
 			onBranchMessage={onBranchMessage}
 			onDeleteMessage={onDeleteMessage}
+			onTrajectoryMessage={onTrajectoryMessage}
 		/>,
 	);
 }
@@ -106,6 +109,23 @@ describe("message actions", () => {
 		expect(onReplyMessage).toHaveBeenCalledWith(expect.objectContaining({ id: "msg:1" }));
 		fireEvent.click(within(toolbar).getByRole("button", { name: "从这里分支" }));
 		expect(onBranchMessage).toHaveBeenCalledWith(expect.objectContaining({ id: "msg:1" }));
+	});
+
+	it("opens the message trajectory from the hover bar and the action sheet", () => {
+		const onTrajectoryMessage = vi.fn();
+		renderList({ onTrajectoryMessage });
+
+		const toolbar = screen.getByTestId("message-hover-actions");
+		const trajectory = within(toolbar).getByRole("button", { name: "查看这轮轨迹" });
+		expect(trajectory).toHaveAttribute("data-tooltip", "查看这轮轨迹");
+		fireEvent.click(trajectory);
+		expect(onTrajectoryMessage).toHaveBeenCalledWith(expect.objectContaining({ id: "msg:1" }));
+
+		fireEvent.click(screen.getByRole("button", { name: "打开消息操作" }));
+		const dialog = screen.getByRole("dialog", { name: "消息操作" });
+		fireEvent.click(within(dialog).getByRole("button", { name: "轨迹" }));
+		expect(onTrajectoryMessage).toHaveBeenCalledTimes(2);
+		expect(screen.queryByRole("dialog", { name: "消息操作" })).not.toBeInTheDocument();
 	});
 
 	it("copies message text and confirms deletion in a dialog", async () => {

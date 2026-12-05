@@ -73,4 +73,6 @@ related_features: [F084]
   移除 S logo、增加底部分隔线；侧栏 eyebrow 删除；默认宽度 260。
 - Verification: web 50 files / 288 tests；full browser E2E 49/49；typecheck/build passed。
 - Screenshots: `docs/design/F084/f084-followup3f-*.png`、`f084-followup3-e2e-*.png`。
+- E2E evidence: `docs/design/F084/f084-followup3-e2e-thread-1440.png`（新 spec）、
+  `f084-followup3-e2e-home-1440.png`、`f084-followup3-e2e-home-390.png`。
 - PR #414（follow-up #3）：CI/review pending。

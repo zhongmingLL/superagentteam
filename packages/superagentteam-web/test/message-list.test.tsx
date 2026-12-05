@@ -31,8 +31,8 @@ function message(overrides: Partial<MessageView> = {}): MessageView {
 	};
 }
 
-function renderList(overrides: Partial<React.ComponentProps<typeof MessageList>> = {}) {
-	return render(
+function listElement(overrides: Partial<React.ComponentProps<typeof MessageList>> = {}) {
+	return (
 		<MessageList
 			thread={thread}
 			messages={[message()]}
@@ -45,19 +45,25 @@ function renderList(overrides: Partial<React.ComponentProps<typeof MessageList>>
 			onRetry={() => {}}
 			onResumeLatest={() => {}}
 			{...overrides}
-		/>,
+		/>
 	);
+}
+
+function renderList(overrides: Partial<React.ComponentProps<typeof MessageList>> = {}) {
+	return render(listElement(overrides));
 }
 
 describe("message list", () => {
 	const originalScrollHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollHeight");
 	const originalClientHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight");
+	let scrollHeightValue = 1000;
 
 	beforeEach(() => {
 		window.sessionStorage.clear();
+		scrollHeightValue = 1000;
 		Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
 			configurable: true,
-			get: () => 1000,
+			get: () => scrollHeightValue,
 		});
 		Object.defineProperty(HTMLElement.prototype, "clientHeight", {
 			configurable: true,
@@ -813,5 +819,58 @@ describe("message list", () => {
 		expect(container.querySelector(".st-diff-line.is-del")).toHaveTextContent("-old");
 		expect(container.querySelector(".st-diff-line.is-add")).toHaveTextContent("+new");
 		expect(screen.getByText(/无法展示 mystery/)).toBeInTheDocument();
+	});
+});
+
+describe("message list scroll loading", () => {
+	const originalScrollHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollHeight");
+	const originalClientHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight");
+	let scrollHeightValue = 1000;
+
+	beforeEach(() => {
+		window.sessionStorage.clear();
+		scrollHeightValue = 1000;
+		Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+			configurable: true,
+			get: () => scrollHeightValue,
+		});
+		Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+			configurable: true,
+			get: () => 500,
+		});
+	});
+
+	afterEach(() => {
+		if (originalScrollHeight) Object.defineProperty(HTMLElement.prototype, "scrollHeight", originalScrollHeight);
+		if (originalClientHeight) Object.defineProperty(HTMLElement.prototype, "clientHeight", originalClientHeight);
+	});
+
+	it("loads older messages at the top and keeps the visual anchor", () => {
+		const onLoadOlder = vi.fn();
+		const messages = [message({ id: "msg:2" }), message({ id: "msg:3" })];
+		const view = renderList({ messages, hasMore: true, onLoadOlder });
+		const element = document.querySelector(".st-message-scroll") as HTMLElement;
+		expect(screen.queryByRole("button", { name: /载入更早/ })).not.toBeInTheDocument();
+
+		element.scrollTop = 0;
+		fireEvent.scroll(element);
+		expect(onLoadOlder).toHaveBeenCalledTimes(1);
+
+		view.rerender(listElement({ messages, hasMore: true, loadingOlder: true, onLoadOlder }));
+		expect(screen.getByRole("status")).toHaveTextContent("正在载入更早的消息…");
+
+		scrollHeightValue = 1200;
+		const older = message({ id: "msg:1" });
+		view.rerender(listElement({ messages: [older, ...messages], hasMore: false, onLoadOlder }));
+		expect(element.scrollTop).toBe(200);
+	});
+
+	it("does not request older messages when there are none", () => {
+		const onLoadOlder = vi.fn();
+		renderList({ hasMore: false, onLoadOlder });
+		const element = document.querySelector(".st-message-scroll") as HTMLElement;
+		element.scrollTop = 0;
+		fireEvent.scroll(element);
+		expect(onLoadOlder).not.toHaveBeenCalled();
 	});
 });

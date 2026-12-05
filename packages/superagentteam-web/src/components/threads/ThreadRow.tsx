@@ -12,11 +12,9 @@ import { DeleteThreadDialog } from "./DeleteThreadDialog";
 export function ThreadRow({
 	thread,
 	onOpenSettings,
-	showProject = true,
 }: {
 	thread: ThreadView;
 	onOpenSettings: (threadId: string) => void;
-	showProject?: boolean;
 }) {
 	const live = useA2AStore((state) => state.threadId === thread.id && state.live.length > 0);
 	const rename = useThreadStore((state) => state.rename);
@@ -145,11 +143,6 @@ export function ThreadRow({
 						<span>{title}</span>
 					</span>
 				)}
-				{showProject ? (
-					<span className="st-thread-project" title={thread.projectPath}>
-						{thread.projectPath}
-					</span>
-				) : null}
 				{threadLabels.length > 0 ? (
 					<span className="st-thread-labels">
 						{threadLabels.map((label) => (

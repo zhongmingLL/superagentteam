@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { LiveInvocationView } from "@/domains/a2a/api";
 import type { MessageView } from "@/domains/chat/api";
@@ -700,6 +700,7 @@ export function MessageList({
 	const positionedThread = useRef<string | null>(null);
 	const threadIdRef = useRef(thread.id);
 	const pinnedRef = useRef(true);
+	const olderAnchor = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
 	const [pinned, setPinned] = useState(true);
 	const [actionMessage, setActionMessage] = useState<MessageView | null>(null);
 	const [selectionMode, setSelectionMode] = useState(false);
@@ -710,6 +711,10 @@ export function MessageList({
 	const scrollKey = `superagentteam:scroll:${thread.id}`;
 	threadIdRef.current = thread.id;
 	const visibleMessages = useMemo(() => messages.filter((message) => !isRetryFragment(message)), [messages]);
+
+	useEffect(() => {
+		olderAnchor.current = null;
+	}, [thread.id]);
 
 	useEffect(() => {
 		setActionMessage(null);
@@ -744,6 +749,18 @@ export function MessageList({
 			saveScrollPosition(scrollKey, element);
 		}
 	}, [visibleMessages.length, pendingUserMessages.length, pinned, scrollKey, thread.id]);
+
+	useLayoutEffect(() => {
+		const element = scrollRef.current;
+		const anchor = olderAnchor.current;
+		if (!element || !anchor || positionedThread.current !== thread.id) return;
+		olderAnchor.current = null;
+		const delta = element.scrollHeight - anchor.scrollHeight;
+		if (delta > 0) {
+			element.scrollTop = anchor.scrollTop + delta;
+			saveScrollPosition(scrollKey, element);
+		}
+	}, [pendingUserMessages.length, scrollKey, thread.id, visibleMessages.length]);
 
 	useEffect(() => {
 		const element = scrollRef.current;
@@ -859,6 +876,12 @@ export function MessageList({
 			saveScrollPosition(scrollKey, element);
 		}
 	};
+	const requestOlder = useCallback((): void => {
+		if (!hasMore || loadingOlder) return;
+		const element = scrollRef.current;
+		if (element) olderAnchor.current = { scrollHeight: element.scrollHeight, scrollTop: element.scrollTop };
+		onLoadOlder();
+	}, [hasMore, loadingOlder, onLoadOlder]);
 	return (
 		<div className="st-message-shell">
 		{selectionMode ? (
@@ -886,6 +909,7 @@ export function MessageList({
 				pinnedRef.current = atBottom;
 				setPinned(atBottom);
 				saveScrollPosition(scrollKey, element);
+				if (element.scrollTop <= 80) requestOlder();
 			}}
 		>
 			{error && (messages.length > 0 || pendingUserMessages.length > 0) ? (
@@ -896,12 +920,10 @@ export function MessageList({
 					</button>
 				</div>
 			) : null}
-			{hasMore ? (
-				<div className="st-load-older">
-					<button type="button" className="st-button st-button-secondary" onClick={onLoadOlder} disabled={loadingOlder}>
-						{loadingOlder ? "正在载入…" : "载入更早的消息"}
-					</button>
-				</div>
+			{loadingOlder ? (
+				<p className="st-load-older-note" role="status">
+					正在载入更早的消息…
+				</p>
 			) : null}
 			{status === "loading" && visibleMessages.length === 0 ? <p className="st-page-note">正在加载消息…</p> : null}
 			{status === "error" && visibleMessages.length === 0 ? (

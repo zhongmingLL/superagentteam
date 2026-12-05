@@ -7,6 +7,7 @@ import { useNewThreadDialog } from "@/domains/thread/dialog-store";
 import { listThreadProjects } from "@/domains/thread/projects";
 import { useThreadStore } from "@/domains/thread/store";
 import { ApiError } from "@/lib/api/client";
+import { ProjectBrowser } from "./ProjectBrowser";
 
 export interface NewThreadDialogProps {
 	open: boolean;
@@ -27,6 +28,7 @@ export function NewThreadDialog({ open, onClose, onCreated }: NewThreadDialogPro
 	const [pinOnCreate, setPinOnCreate] = useState(false);
 	const [selectedAgents, setSelectedAgents] = useState<string[]>([]);
 	const [agentsOpen, setAgentsOpen] = useState(false);
+	const [browserOpen, setBrowserOpen] = useState(false);
 	const [error, setError] = useState<string | undefined>();
 	const [submitting, setSubmitting] = useState(false);
 	const idempotencyKey = useRef<string | null>(null);
@@ -51,6 +53,7 @@ export function NewThreadDialog({ open, onClose, onCreated }: NewThreadDialogPro
 		setPinOnCreate(false);
 		setSelectedAgents([]);
 		setAgentsOpen(false);
+		setBrowserOpen(false);
 		setError(undefined);
 		setSubmitting(false);
 		idempotencyKey.current = null;
@@ -92,6 +95,10 @@ export function NewThreadDialog({ open, onClose, onCreated }: NewThreadDialogPro
 
 	const submit = async (event: React.FormEvent): Promise<void> => {
 		event.preventDefault();
+		if (browserOpen) {
+			setError("请先选择此文件夹，或返回项目列表。");
+			return;
+		}
 		const trimmedPath = projectPath.trim();
 		if (trimmedPath === "") {
 			setError("请选择项目或填写项目路径（daemon 需要一个真实目录）");
@@ -167,58 +174,83 @@ export function NewThreadDialog({ open, onClose, onCreated }: NewThreadDialogPro
 						maxLength={200}
 					/>
 
-					<section className="st-new-thread-projects-section" aria-labelledby="st-new-thread-projects-label">
-						<div className="st-new-thread-section-label" id="st-new-thread-projects-label">
-							选择项目
-						</div>
-						{projects.length === 0 ? (
-							<p className="st-field-note">还没有已加载的项目，请在下方输入路径。</p>
-						) : (
-							<div className="st-new-thread-projects" role="listbox" aria-label="已有项目">
-								{projects.map((project) => {
-									const selected = projectPath === project.path;
-									return (
-										<button
-											key={project.path}
-											type="button"
-											role="option"
-											aria-selected={selected}
-											aria-label={`选择项目 ${project.name}，路径 ${project.path}`}
-											className={`st-new-thread-project${selected ? " is-selected" : ""}`}
-											onClick={() => {
-												setProjectPath(project.path);
-												setError(undefined);
-											}}
-										>
-											<Icon name="folder" size={16} />
-											<span className="st-new-thread-project-body">
-												<span className="st-new-thread-project-name">{project.name}</span>
-												<span className="st-new-thread-project-path">{project.path}</span>
-											</span>
-											<span className="st-new-thread-check" aria-hidden="true">
-												{selected ? <Icon name="check" size={12} /> : null}
-											</span>
-										</button>
-									);
-								})}
-							</div>
-						)}
-					</section>
-
-					<label className="st-field">
-						<span>项目路径</span>
-						<input
-							value={projectPath}
-							onChange={(event) => setProjectPath(event.target.value)}
-							placeholder="/path/to/project"
-							autoComplete="off"
+					{browserOpen ? (
+						<ProjectBrowser
+							initialPath={projectPath.trim() || undefined}
+							onSelect={(path) => {
+								setProjectPath(path);
+								setBrowserOpen(false);
+								setError(undefined);
+							}}
+							onCancel={() => setBrowserOpen(false)}
 						/>
-					</label>
-					{projectPath.trim() !== "" ? (
-						<p className="st-field-note st-new-thread-selected-path" title={projectPath.trim()}>
-							已选：{projectPath.trim()}
-						</p>
-					) : null}
+					) : (
+						<>
+							<section className="st-new-thread-projects-section" aria-labelledby="st-new-thread-projects-label">
+								<div className="st-new-thread-section-label" id="st-new-thread-projects-label">
+									选择项目
+								</div>
+								{projects.length === 0 ? (
+									<p className="st-field-note">还没有已加载的项目，请在下方浏览或输入路径。</p>
+								) : (
+									<div className="st-new-thread-projects" role="listbox" aria-label="已有项目">
+										{projects.map((project) => {
+											const selected = projectPath === project.path;
+											return (
+												<button
+													key={project.path}
+													type="button"
+													role="option"
+													aria-selected={selected}
+													aria-label={`选择项目 ${project.name}，路径 ${project.path}`}
+													className={`st-new-thread-project${selected ? " is-selected" : ""}`}
+													onClick={() => {
+														setProjectPath(project.path);
+														setError(undefined);
+													}}
+												>
+													<Icon name="folder" size={16} />
+													<span className="st-new-thread-project-body">
+														<span className="st-new-thread-project-name">{project.name}</span>
+														<span className="st-new-thread-project-path">{project.path}</span>
+													</span>
+													<span className="st-new-thread-check" aria-hidden="true">
+														{selected ? <Icon name="check" size={12} /> : null}
+													</span>
+												</button>
+											);
+										})}
+									</div>
+								)}
+							</section>
+
+							<div className="st-field st-new-thread-path-field">
+								<span>项目路径</span>
+								<div className="st-new-thread-path-row">
+									<button
+										type="button"
+										className="st-button st-button-secondary st-new-thread-browse"
+										onClick={() => setBrowserOpen(true)}
+									>
+										<Icon name="folder" size={14} />
+										浏览文件夹…
+									</button>
+									<input
+										aria-label="项目路径"
+										value={projectPath}
+										onChange={(event) => setProjectPath(event.target.value)}
+										placeholder="/path/to/project"
+										autoComplete="off"
+									/>
+								</div>
+							</div>
+							{projectPath.trim() !== "" ? (
+								<p className="st-field-note st-new-thread-selected-path" title={projectPath.trim()}>
+									已选：{projectPath.trim()}
+								</p>
+							) : null}
+						</>
+					)}
 
 					<div className="st-new-thread-options">
 						<label className="st-new-thread-pin">
@@ -269,7 +301,7 @@ export function NewThreadDialog({ open, onClose, onCreated }: NewThreadDialogPro
 						<button type="button" className="st-button st-button-secondary" onClick={onClose} disabled={submitting}>
 							取消
 						</button>
-						<button type="submit" className="st-button" disabled={submitting}>
+						<button type="submit" className="st-button" disabled={submitting || browserOpen}>
 							{submitting ? "创建中…" : "创建对话"}
 						</button>
 					</div>

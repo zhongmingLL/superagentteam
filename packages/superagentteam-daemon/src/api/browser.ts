@@ -17,6 +17,7 @@ import { createLegacyRoutes, type LegacyRoutes } from "./routes/legacy.ts";
 import { createLiveRoutes, type LiveRoutes } from "./routes/live.ts";
 import { createMessageActionRoutes, type MessageActionRoutes } from "./routes/message-actions.ts";
 import { createMessageRoutes, type MessageRoutes } from "./routes/messages.ts";
+import { createProjectRoutes, type ProjectRoutes } from "./routes/projects.ts";
 import { createQueueRoutes, type QueueRoutes } from "./routes/queue.ts";
 import { createSessionRoutes, type SessionRoutes } from "./routes/sessions.ts";
 import { createTelemetryRoutes, type TelemetryRoutes } from "./routes/telemetry.ts";
@@ -153,6 +154,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 				})
 			: null;
 	const legacyRoutes: LegacyRoutes | null = options.a2a ? createLegacyRoutes({ runtime: options.a2a.runtime }) : null;
+	const projectRoutes: ProjectRoutes = createProjectRoutes();
 
 	function sendUnauthorized(response: ServerResponse, message: string): void {
 		sendJson(response, 401, { error: "unauthorized", message, relogin_hint: RELOGIN_HINT });
@@ -288,6 +290,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (artifactRoutes?.handle(request, response, url, context)) return true;
 			if (trajectoryRoutes?.handle(request, response, url, context)) return true;
 			if (agentRoutes && (await agentRoutes.handle(request, response, url, context))) return true;
+			if (projectRoutes.handle(request, response, url, context)) return true;
 			if (legacyRoutes?.handle(request, response, url, context)) return true;
 			if (
 				!threadRoutes ||

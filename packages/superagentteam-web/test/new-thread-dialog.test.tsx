@@ -6,6 +6,7 @@ import { useAgentStore } from "@/domains/agent/store";
 import type { ThreadSettingsPatch, ThreadView } from "@/domains/thread/api";
 import { useNewThreadDialog } from "@/domains/thread/dialog-store";
 import { useThreadStore } from "@/domains/thread/store";
+import { projectApi } from "@/domains/project/api";
 import { ApiError } from "@/lib/api/client";
 
 const created: ThreadView = {
@@ -32,6 +33,7 @@ function thread(overrides: Partial<ThreadView> = {}): ThreadView {
 }
 
 afterEach(() => {
+	vi.restoreAllMocks();
 	useThreadStore.setState({
 		threads: [],
 		status: "ready",
@@ -138,6 +140,49 @@ describe("new thread dialog", () => {
 		render(<NewThreadDialog open onClose={() => {}} onCreated={() => {}} />);
 
 		await waitFor(() => expect(screen.getByPlaceholderText("/path/to/project")).toHaveValue("/tmp/preset"));
+	});
+
+	it("selects a project through the folder browser", async () => {
+		vi.spyOn(projectApi, "browse").mockResolvedValue({
+			current: "/tmp/browsed",
+			parent: "/tmp",
+			entries: [],
+			truncated: false,
+		});
+		const create = vi.fn(async (input: { projectPath: string }) => ({ ...created, projectPath: input.projectPath }));
+		useThreadStore.setState({ threads: [], status: "ready", create });
+		const onCreated = vi.fn();
+		render(<NewThreadDialog open onClose={() => {}} onCreated={onCreated} />);
+
+		fireEvent.click(screen.getByRole("button", { name: "浏览文件夹…" }));
+		expect(screen.getByRole("button", { name: "创建对话" })).toBeDisabled();
+		fireEvent.click(await screen.findByRole("button", { name: "选择此文件夹" }));
+		await waitFor(() => expect(screen.getByPlaceholderText("/path/to/project")).toHaveValue("/tmp/browsed"));
+		expect(screen.getByRole("button", { name: "创建对话" })).toBeEnabled();
+		fireEvent.click(screen.getByRole("button", { name: "创建对话" }));
+
+		await waitFor(() => expect(onCreated).toHaveBeenCalled());
+		expect(create).toHaveBeenCalledWith(expect.objectContaining({ projectPath: "/tmp/browsed" }));
+	});
+
+	it("does not create while the folder browser is open", async () => {
+		vi.spyOn(projectApi, "browse").mockResolvedValue({
+			current: "/tmp/browsed",
+			parent: "/tmp",
+			entries: [],
+			truncated: false,
+		});
+		const create = vi.fn(async () => created);
+		useThreadStore.setState({ threads: [], status: "ready", create });
+		render(<NewThreadDialog open onClose={() => {}} onCreated={() => {}} />);
+
+		fireEvent.click(screen.getByRole("button", { name: "浏览文件夹…" }));
+		const form = screen.getByRole("dialog").querySelector("form");
+		if (!form) throw new Error("missing dialog form");
+		fireEvent.submit(form);
+
+		expect(await screen.findByText("请先选择此文件夹，或返回项目列表。")).toBeInTheDocument();
+		expect(create).not.toHaveBeenCalled();
 	});
 
 	it("retries only settings when the thread was already created", async () => {

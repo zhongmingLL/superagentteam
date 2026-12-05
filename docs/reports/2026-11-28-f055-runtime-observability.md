@@ -142,5 +142,9 @@ operator: refresh/close text buttons, desktop Logs blank space, and raw-ID filte
 - Limit: historical turn options need a backend turn-list API.
 - Verification: web 261/261, F055+F065+F082 E2E 3/3; screenshot
   `docs/design/F055/f055-observability-filter-1440.png`; PR #396.
+- Merged `ae2655752` (reviewed `b6024762d`); CI 5/5. Live: Logs 100 entries, list 681px
+  (was 420px cap), scrollHeight 11666px, maxHeight none; screenshots
+  `docs/design/F055/f055-observability-live-3005-filter-1440.png`, `...logs-1440.png`,
+  `...logs-390.png`.
 
 [宪宪/deepseek-flash🐾]

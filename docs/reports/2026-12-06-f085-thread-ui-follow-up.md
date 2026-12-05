@@ -34,6 +34,24 @@ related_features: [F085]
 - Browser E2E: F085 1/1; full suite 47/47 in isolated 3007/3016.
 - Screenshots: `docs/design/F085/`.
 - Docs index: 95 feature docs / 85 BACKLOG rows.
+- CI: PR #409 7/7 green; PR #410 7/7 green.
+
+## PRs
+
+- #409 merged `6d253cb4b` (reviewed `43768e23e` + delta `ad28162d1`).
+- #410 merged `c0ef41c8e` (reviewed `1118beb8`; non-hidden directory ordering).
+
+## Live acceptance（2026-12-05/06）
+
+- Runtime 3005/3014 updated to `c0ef41c8e`; health `runningRevision` matches,
+  bootSequence 183; `runtime status --check-write` ok.
+- Real project view: rows show no project path; active tab has the 1px primary
+  border; folder browser opens at `/home/ming/agent/codeteam`, supports
+  parent/child/select, and syncs the selected path; after #410 normal directories
+  (docs/evals/nix/...) are first and dot-directories are last.
+- `queue-测试` live scroll-up: visible messages 40 → 90, `scrollTop` preserved,
+  no 「载入更早」 button.
+- Screenshots: `docs/design/F085/f085-live-3005-*.png`.
 
 ## Known boundaries
 
@@ -41,5 +59,4 @@ related_features: [F085]
   symlink-resolved absolute path directly if needed.
 - No create-folder or Windows drive-picker UI; Windows drive paths still work as
   absolute paths.
-- Live 3005/3014 not updated in this PR; merge first, then update/verify the
-  operator runtime.
+- Live 3005/3014 verified at `c0ef41c8e`; no test thread was created in operator data.

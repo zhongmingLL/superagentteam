@@ -176,6 +176,8 @@ operator 反馈：Observability 页面完全看不懂，不知道和轨迹有什
   的轨迹列表，按时间/agent 对照，不在 telemetry 响应里暴露反查接口。
 - 验证：web **260/260**、typecheck/build、F055+F065+F082 E2E **3/3**；截图
   `docs/design/F055/f055-observability-readable-1440.png`、`...-390.png`。
-- PR #394。
+- PR #394 merged `034449f50`（reviewed `5e4948da8`，砚砚 approve；CI 5/5）。
+- Live：本地栈已部署 `034449f50`；`queue-测试` 真实 telemetry 实机验收；截图
+  `docs/design/F055/f055-observability-live-*`。
 
 [宪宪/deepseek-flash🐾]

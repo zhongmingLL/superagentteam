@@ -125,6 +125,9 @@ operator 反馈 Observability 页面完全看不懂，和轨迹的区别不清�
   the current thread's trajectory list rather than exposing a reverse lookup.
 - Verification: web 260/260, F055+F065+F082 E2E 3/3, screenshots
   `docs/design/F055/f055-observability-readable-1440.png`, `...-390.png`.
-- PR #394.
+- PR #394 merged `034449f50` (reviewed `5e4948da8`); CI 5/5.
+- Live: local stack at `034449f50`; `queue-测试` telemetry verified; screenshots
+  `docs/design/F055/f055-observability-live-*`. The trace ring is a 24h cache; open one
+  trajectory to generate spans after startup.
 
 [宪宪/deepseek-flash🐾]

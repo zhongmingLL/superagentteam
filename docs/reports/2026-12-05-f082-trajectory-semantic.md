@@ -1,0 +1,88 @@
+# F082 Trajectory v3 — delivery evidence
+
+Date: 2026-12-05
+Owner: 宪宪 (Ragdoll/DeepSeek Flash)
+Branch: `feat/f082-trajectory-semantic`
+Base: `origin/superagentteam-work` @ `0c354489d`
+
+## Goal
+
+operator 2026-12-05：轨迹列表每一项太简略；需要 Session chain 编号/ID、耗时、工具/消息/异常、token；
+单 agent 轨迹需要 `user → 模型输出 → 工具调用（输入/结果/来源/耗时，可折叠）→ 模型输出 → 结束`，
+连续工具调用可折叠为 `N 条 · TOOL N`。
+
+## Data sources
+
+- `invocation_attempts.usage_json`：input/output/cacheRead/cacheWrite/reasoning/totalTokens/cost。
+- `agent_sessions`：seq、pi_session_id、pi_session_file、message_count、status。
+- pi session JSONL：assistant `thinking/text/toolCall`、`toolResult`、usage、timestamp、durationMs。
+- canonical invocation/turn/attempt/message ledgers：fallback and raw record.
+
+No new table, migration, execution path or second store.
+
+## Changes
+
+### Backend
+
+- shared types: `TrajectoryUsage`, agent session summary, `model` step, tool source/outcome, `InvocationTrajectoryDetail`.
+- `domains/trajectory/pi-session.ts`:
+  - path must resolve under `<dataDir>/pi-sessions`;
+  - max 8MB / 5000 lines / bounded strings and JSON;
+  - sensitive keys redacted;
+  - unknown JSONL shapes ignored.
+- `domains/trajectory/project.ts`: list summaries now include agents/sessionId/seq/messageCount/usage/toolCount/errorCount.
+- `domains/trajectory/semantic.ts`: per-agent semantic steps:
+  - assistant thinking/text → `model` steps;
+  - toolCall/toolResult → `tool` steps with args/result/source/outcome/duration;
+  - model output and tools interleaved by timestamp;
+  - ledger fallback when pi session file is missing/unreadable.
+- `GET /api/invocation-trajectory?threadId&invocationId`: detail API with owner/thread checks.
+- `GET /api/thread-trajectory`: enriched summary; no API contract removal.
+
+### Frontend
+
+- `TrajectoryPane` list: Session #N, full session id, duration, `N tools · N messages · N errors`, invocation id, reply preview. List intentionally omits tokens: `invocation_attempts.usage_json` is the last model call, not the turn total.
+- Detail: cat/session summary, token total tiles, trigger message, model-output cards with thinking/details, tool cards with `本机/MCP/A2A/来源未知`, `通道未知`, ok/error/running, duration, expandable args/result. Detail token totals sum the per-assistant-message usage from the pi transcript (incremental); attempt usage is only the fallback when the transcript is unavailable.
+- Consecutive tool steps collapse into `工具调用 N 条 · TOOL N`; click expands.
+- `原始记录` tab shows canonical ledger steps.
+- Fallback note when pi transcript is unavailable.
+
+## Security / bounds
+
+- Owner-scoped route and thread/record identity check.
+- Realpath containment under `dataDir/pi-sessions`.
+- 8MB file cap, 5000-line scan cap, 12k content clip, 6k JSON clip, 24-item/depth sanitization.
+- Sensitive keys redacted before response.
+
+## Verification
+
+Worktree: `/home/ming/agent/codeteam-f037`
+
+- `NODE_ENV=development npm run test --workspace=@superagentteam/daemon` → **681 passed / 5 skipped**.
+- `NODE_ENV=development npm run test --workspace=@superagentteam/web` → **46 files / 259 tests passed**.
+- `npm run typecheck --workspace=@superagentteam/web` → passed.
+- `npm run build --workspace=@superagentteam/web` → passed.
+- `npm run build --workspace=@superagentteam/daemon` → passed.
+- `npm run check:doc-index` → 92 feature docs / 82 BACKLOG rows passed.
+- Biome check on all changed TS files → passed.
+- Full browser E2E → **42 passed** (isolated 3007/3016).
+  - New `tests/f082-trajectory-semantic.spec.ts` 1/1 verifies session/token/list + interleaved model/tool detail + group expand + args/result + raw tab.
+  - F055/F059/F081 updated for the new detail surface; F081 mobile action sheet still passes.
+
+## Unit coverage
+
+- `f082-trajectory-semantic.test.ts`:
+  - interleaved model/tool steps from pi JSONL;
+  - token/session summary;
+  - args/result sanitization (`token`/`apiKey` redacted);
+  - tool source/outcome/duration;
+  - fallback ledger when file missing/outside;
+  - outside-pi-sessions path rejected;
+  - event window excludes out-of-turn messages;
+  - no-ledger-usage + text/toolCall mixed assistant message counts usage once (pi usage is incremental per model call).
+- `f059-trajectory-api.test.ts`: real worker turn list summary + detail endpoint 200/400/404 auth cases.
+
+## Live
+
+Pending merge and deployment to runtime 3005. Live screenshots will be added under
+`docs/design/F082/`.

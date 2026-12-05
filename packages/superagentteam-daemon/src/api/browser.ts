@@ -114,7 +114,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 		? createAttachmentRoutes({ runtime: options.a2a.runtime })
 		: null;
 	const trajectoryRoutes: TrajectoryRoutes | null = options.a2a
-		? createTrajectoryRoutes({ runtime: options.a2a.runtime })
+		? createTrajectoryRoutes({ runtime: options.a2a.runtime, dataDir: options.dataDir })
 		: null;
 	const queueRoutes: QueueRoutes | null = options.a2a
 		? createQueueRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus })

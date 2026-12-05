@@ -7,6 +7,7 @@ test("F055 shows live telemetry traces, metrics, and logs for the active thread"
 	const rail = page.locator("aside[aria-label='Workspace 侧栏']");
 	await page.locator(".st-workspace-home-card").filter({ hasText: /^轨迹/ }).click();
 	await rail.getByRole("button", { name: /F064 Agent/ }).click();
+	await rail.getByRole("button", { name: /工具调用 2 条/ }).click();
 	await expect(rail.getByText("superagentteam_post_message")).toBeVisible();
 
 	await rail.getByRole("button", { name: "打开功能页" }).click();

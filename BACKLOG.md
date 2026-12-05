@@ -97,6 +97,8 @@ created: 2026-10-25
 | F081 | Trajectory UX v2 — 独立 Workspace 入口 + 消息气泡轨迹 + 可读调用 | implemented — operator 2026-12-05：轨迹不要和文件挤在一起；消息气泡加轨迹入口；workspace 增加选项；轨迹内容借鉴 Clowder 做成能看懂。改动：独立 trajectory surface + Workspace 首页卡片；文件面板只留文件/产物；消息 hover 与手机 sheet 加轨迹并定位 owning invocation；调用卡片显示中文状态/agent/耗时/工具/回复/预览，详情含摘要、触发消息、语义时间线、工具详情与跳回消息。PR #382 merged `6b17c7198`（reviewed `9b4949f66` + delta `cb081d836`）、follow-up #383 merged `e5844611`（reviewed `d262c6532`，短 id 去重 + 手机入口 E2E），砚砚 approve，CI 5/5；web 258/258、F081 E2E 3/3、全量浏览器 E2E 41/41；runtime 3005/3014 部署 `e5844611`，实机 F080 验收 thread 完成桌面/390 入口与详情验收；截图 `docs/design/F081/` | 宪宪 | [F081](docs/features/F081-trajectory-ux.md) |
 
 > F030.5 account/provider catalog design: [plan 0045](docs/plans/0045-f030.5-account-provider-catalog.md)
+
+| F082 | Trajectory v3 — session/token context + semantic model/tool timeline | in-progress — operator 2026-12-05：列表缺 Session #/id/消息数/工具数；单 agent 缺 tokens；轨迹应为 user → 模型输出 → 工具调用（输入/结果/来源/耗时，可折叠）→ 模型输出 → 结束 | 宪宪 | [F082](docs/features/F082-trajectory-semantic.md) |
 > （design only；固定 v1 vendor catalog 不再继续打补丁）。
 
 > Naming (F019): new and active docs use `superagentteam/Fxxx`; F001–F018 retain

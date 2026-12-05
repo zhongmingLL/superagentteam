@@ -168,6 +168,107 @@ function seedTrajectoryThread(thread) {
 	const t0 = Date.now() - 60_000;
 	const userMessageId = `msg:${thread.id}:1`;
 	const responseMessageId = `msg:${thread.id}:2`;
+	const agentSessionId = `sess:${thread.id}:f064-agent:0`;
+	const piSessionId = "pi-session:f059-trajectory";
+	const piDir = join(dataDir, "pi-sessions");
+	mkdirSync(piDir, { recursive: true });
+	const piFile = join(piDir, "f059-trajectory.jsonl");
+	const piLines = [
+		{
+			type: "message",
+			timestamp: new Date(t0 + 400).toISOString(),
+			message: {
+				role: "assistant",
+				timestamp: t0 + 400,
+				provider: "openai",
+				model: "gpt-4.1-mini",
+				durationMs: 120,
+				usage: { input: 30, output: 10, reasoning: 4, totalTokens: 44, cost: { total: 0.0004 } },
+				content: [
+					{ type: "thinking", thinking: "先确认目录" },
+					{ type: "text", text: "我先看下目录。" },
+					{
+						type: "toolCall",
+						id: "call:f064-bash",
+						name: "bash",
+						arguments: { command: "ls /home/ming/agent/codeteam-f037" },
+					},
+					{
+						type: "toolCall",
+						id: "call:f064-bash-2",
+						name: "bash",
+						arguments: { command: "pwd" },
+					},
+				],
+			},
+		},
+		{
+			type: "message",
+			timestamp: new Date(t0 + 500).toISOString(),
+			message: {
+				role: "toolResult",
+				timestamp: t0 + 500,
+				toolCallId: "call:f064-bash",
+				toolName: "bash",
+				content: [{ type: "text", text: "AGENTS.md\nBACKLOG.md\nREADME.md" }],
+				isError: false,
+				durationMs: 12,
+			},
+		},
+		{
+			type: "message",
+			timestamp: new Date(t0 + 550).toISOString(),
+			message: {
+				role: "toolResult",
+				timestamp: t0 + 550,
+				toolCallId: "call:f064-bash-2",
+				toolName: "bash",
+				content: [{ type: "text", text: "/home/ming/agent/codeteam-f037" }],
+				isError: false,
+				durationMs: 2,
+			},
+		},
+		{
+			type: "message",
+			timestamp: new Date(t0 + 600).toISOString(),
+			message: {
+				role: "assistant",
+				timestamp: t0 + 600,
+				content: [
+					{ type: "text", text: "目录看完了。" },
+					{
+						type: "toolCall",
+						id: "call:f064-post",
+						name: "superagentteam_post_message",
+						arguments: { target: "agentB", content: "hi" },
+					},
+				],
+			},
+		},
+		{
+			type: "message",
+			timestamp: new Date(t0 + 700).toISOString(),
+			message: {
+				role: "toolResult",
+				timestamp: t0 + 700,
+				toolCallId: "call:f064-post",
+				toolName: "superagentteam_post_message",
+				content: [{ type: "text", text: "posted" }],
+				isError: false,
+				durationMs: 5,
+			},
+		},
+		{
+			type: "message",
+			timestamp: new Date(t0 + 800).toISOString(),
+			message: {
+				role: "assistant",
+				timestamp: t0 + 800,
+				content: [{ type: "text", text: "已完成" }],
+			},
+		},
+	];
+	writeFileSync(piFile, `${piLines.map((line) => JSON.stringify(line)).join("\n")}\n`, "utf8");
 	insertMessage(db, {
 		threadId: thread.id,
 		seq: 1,
@@ -184,14 +285,38 @@ function seedTrajectoryThread(thread) {
 		createdAt: t0 + 1_000,
 		toolEvents: [
 			{
-				toolCallId: "tool:f064",
+				toolCallId: "call:f064-bash",
+				name: "bash",
+				status: "completed",
+				at: t0 + 400,
+				endedAt: t0 + 412,
+				args: { command: "ls /home/ming/agent/codeteam-f037" },
+				result: { content: [{ type: "text", text: "AGENTS.md\nBACKLOG.md\nREADME.md" }] },
+			},
+			{
+				toolCallId: "call:f064-post",
 				name: "superagentteam_post_message",
 				status: "completed",
-				at: t0 + 900,
-				endedAt: t0 + 950,
+				at: t0 + 600,
+				endedAt: t0 + 605,
+				args: { target: "agentB", content: "hi" },
+				result: { ok: true },
+			},
+			{
+				toolCallId: "call:f064-bash-2",
+				name: "bash",
+				status: "completed",
+				at: t0 + 420,
+				endedAt: t0 + 422,
+				args: { command: "pwd" },
+				result: { content: [{ type: "text", text: "/home/ming/agent/codeteam-f037" }] },
 			},
 		],
 	});
+	db.prepare(
+		`INSERT INTO agent_sessions (id, thread_id, agent_id, user_id, seq, status, pi_session_id, pi_session_file, working_directory, message_count, consecutive_resume_failures, seal_reason, created_at, updated_at, sealed_at)
+		 VALUES (?, ?, 'f064-agent', ?, 0, 'active', ?, ?, ?, 590, 0, NULL, ?, ?, NULL)`,
+	).run(agentSessionId, thread.id, thread.createdBy, piSessionId, piFile, repoRoot, t0, t0);
 	db.prepare(
 		`INSERT INTO invocation_records (invocation_id, thread_id, user_id, source_record_id, user_message_id, target_agent_ids_json, status, successful_agent_ids_json, created_at, started_at, ended_at)
 		 VALUES (?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?, ?)`,
@@ -212,8 +337,8 @@ function seedTrajectoryThread(thread) {
 		 VALUES (?, ?, ?, ?, 'f064-agent', 'ordinary', '{}', 'completed', 'done', ?, ?)`,
 	).run("turn:f064", "inv:f064", thread.id, thread.createdBy, t0 + 300, t0 + 950);
 	db.prepare(
-		`INSERT INTO invocation_attempts (attempt_id, parent_invocation_id, queue_entry_id, thread_id, target_agent_id, attempt, turn_execution_id, delivery_state, provider, model, response_message_id, created_at, started_at, ended_at)
-		 VALUES (?, ?, ?, ?, 'f064-agent', 1, ?, 'appended', 'openai', 'gpt-4.1-mini', ?, ?, ?, ?)`,
+		`INSERT INTO invocation_attempts (attempt_id, parent_invocation_id, queue_entry_id, thread_id, target_agent_id, attempt, turn_execution_id, delivery_state, provider, model, response_message_id, agent_session_id, usage_json, created_at, started_at, ended_at)
+		 VALUES (?, ?, ?, ?, 'f064-agent', 1, ?, 'appended', 'openai', 'gpt-4.1-mini', ?, ?, ?, ?, ?, ?)`,
 	).run(
 		"attempt:f064",
 		"inv:f064",
@@ -221,6 +346,8 @@ function seedTrajectoryThread(thread) {
 		thread.id,
 		"turn:f064",
 		responseMessageId,
+		agentSessionId,
+		null,
 		t0 + 250,
 		t0 + 300,
 		t0 + 950,

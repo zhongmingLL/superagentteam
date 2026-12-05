@@ -1,32 +1,30 @@
 import type {
 	InvocationTrajectory,
+	InvocationTrajectoryDetail,
 	ThreadTrajectoryView,
+	TrajectoryAgent,
+	TrajectoryAgentSummary,
 	TrajectoryStep,
-	TrajectoryStepKind,
+	TrajectoryToolOutcome,
+	TrajectoryToolSource,
+	TrajectoryUsage,
 } from "@superagentteam/shared/types";
 import { useEffect, useRef, useState } from "react";
 
+import { MessageContent } from "@/components/chat/MessageContent";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { trajectoryApi, type TrajectoryApi } from "@/domains/trajectory/api";
 import { copyText } from "@/lib/clipboard";
 import { formatRelative } from "@/lib/time";
 
-const STATUS_LABEL: Record<InvocationTrajectory["status"], string> = {
+const STATUS_LABEL: Record<string, string> = {
 	queued: "排队中",
 	running: "运行中",
-	completed: "已完成",
+	completed: "完成",
 	partial_failed: "部分失败",
 	failed: "失败",
 	canceled: "已取消",
-};
-
-const TERMINAL_LABEL: Record<InvocationTrajectory["status"], string> = {
-	queued: "排队",
-	running: "处理中",
-	completed: "完成",
-	partial_failed: "部分完成",
-	failed: "失败",
-	canceled: "取消",
+	interrupted: "已中断",
 };
 
 const TERMINAL_REASON_LABEL: Record<string, string> = {
@@ -37,37 +35,63 @@ const TERMINAL_REASON_LABEL: Record<string, string> = {
 	target_invalid: "目标 Agent 不可用",
 	tracker_start_failed: "启动执行失败",
 	phase_b_failed: "启动阶段失败",
+	process_restart: "进程重启",
 };
 
-const STEP_ROLE: Record<Exclude<TrajectoryStepKind, "input">, { label: string; icon: IconName }> = {
-	dispatch: { label: "派发", icon: "send" },
-	turn_started: { label: "开始", icon: "activity" },
-	prompt_accepted: { label: "送达", icon: "check" },
-	tool: { label: "工具", icon: "wrench" },
-	turn_terminal: { label: "结束", icon: "check" },
-	response: { label: "回复", icon: "threads" },
+const TOOL_SOURCE_LABEL: Record<TrajectoryToolSource, string> = {
+	host_cli: "本机",
+	mcp: "MCP",
+	a2a: "A2A",
+	other: "来源未知",
 };
 
+const TOOL_OUTCOME_LABEL: Record<TrajectoryToolOutcome, string> = {
+	ok: "ok",
+	error: "error",
+	running: "运行中",
+	unknown: "未知",
+};
+
+const TOOL_GROUP_MIN = 2;
 function formatDuration(ms: number | undefined): string | undefined {
 	if (ms === undefined) return undefined;
-	if (ms < 1000) return "不到 1 秒";
-	if (ms < 60_000) return `${(ms / 1000).toFixed(1)} 秒`;
+	if (ms < 1000) return `${Math.round(ms)}ms`;
+	if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
 	const minutes = Math.floor(ms / 60_000);
 	const seconds = Math.round((ms % 60_000) / 1000);
-	return seconds > 0 ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分钟`;
+	return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
 }
 
-function formatClock(at: number): string {
-	return new Date(at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+function formatNumber(value: number | undefined): string | undefined {
+	return value === undefined ? undefined : new Intl.NumberFormat("en-US").format(value);
 }
 
-function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : "加载轨迹失败";
+function formatCompact(value: number | undefined): string | undefined {
+	if (value === undefined) return undefined;
+	if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}m`;
+	if (value >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
+	return String(value);
+}
+
+function formatCost(value: number | undefined): string | undefined {
+	if (value === undefined) return undefined;
+	return `$${value.toFixed(value < 0.001 ? 6 : 4)}`;
+}
+
+function tokenLine(usage: TrajectoryUsage | undefined): string | undefined {
+	if (!usage) return undefined;
+	const parts = [
+		usage.input !== undefined ? `输入 ${formatNumber(usage.input)}` : undefined,
+		usage.output !== undefined ? `输出 ${formatNumber(usage.output)}` : undefined,
+		usage.reasoning !== undefined ? `推理 ${formatNumber(usage.reasoning)}` : undefined,
+		usage.totalTokens !== undefined ? `共 ${formatNumber(usage.totalTokens)}` : undefined,
+		formatCost(usage.costTotal) !== undefined ? formatCost(usage.costTotal) : undefined,
+	].filter((part): part is string => Boolean(part));
+	return parts.length > 0 ? parts.join(" · ") : undefined;
 }
 
 function stateLabel(status: string | undefined): string | undefined {
-	if (status === undefined) return undefined;
-	return STATUS_LABEL[status as InvocationTrajectory["status"]] ?? status;
+	return status === undefined ? undefined : (STATUS_LABEL[status] ?? status);
 }
 
 function reasonLabel(reason: string): string {
@@ -75,99 +99,45 @@ function reasonLabel(reason: string): string {
 	return TERMINAL_REASON_LABEL[reason] ?? reason;
 }
 
-function shortInvocationId(invocationId: string): string {
-	const segments = invocationId.split(":").filter(Boolean);
-	const tail = segments.length > 1 ? segments[segments.length - 1]! : invocationId;
-	const compact = tail.replace(/[^a-zA-Z0-9]/g, "");
-	if (compact === "") return invocationId.slice(0, 8);
-	return compact.length > 10 ? compact.slice(-8) : compact;
+function agentsLabel(agents: readonly TrajectoryAgentSummary[], fallback: readonly string[], label: (id: string) => string): string {
+	const ids = agents.length > 0 ? agents.map((agent) => agent.agentId) : [...fallback];
+	return ids.map(label).join("、") || "未记录 Agent";
 }
 
-function toolCount(invocation: InvocationTrajectory): number {
-	return invocation.steps.filter((step) => step.kind === "tool").length;
+function sessionLabel(agent: TrajectoryAgentSummary): string {
+	return agent.sessionSeq === undefined ? "Session ?" : `Session #${agent.sessionSeq + 1}`;
 }
 
-function responseCount(invocation: InvocationTrajectory): number {
-	return invocation.steps.filter((step) => step.kind === "response").length;
+function invocationDuration(invocation: InvocationTrajectory): string | undefined {
+	const start = invocation.startedAt ?? invocation.createdAt;
+	return invocation.endedAt !== undefined ? formatDuration(invocation.endedAt - start) : undefined;
 }
 
-function firstResponsePreview(invocation: InvocationTrajectory): string | undefined {
-	return invocation.steps.find((step) => step.kind === "response" && step.preview)?.preview;
+function invocationSummary(invocation: InvocationTrajectory, label: (id: string) => string): string {
+	const agents = agentsLabel(invocation.agents, invocation.targetAgentIds, label);
+	const tools = invocation.toolCount;
+	const duration = invocationDuration(invocation);
+	if (invocation.status === "running") return `${agents} · 正在处理${tools > 0 ? `，已调用 ${tools} 次工具` : ""}`;
+	if (invocation.status === "queued") return `${agents} · 正在排队`;
+	const terminal = stateLabel(invocation.status) ?? invocation.status;
+	return `${agents} · ${tools > 0 ? `${tools} 次工具，` : ""}${duration ? `${duration}后` : ""}${terminal}`;
 }
 
-function firstInputPreview(invocation: InvocationTrajectory): string | undefined {
-	return invocation.steps.find((step) => step.kind === "input" && step.preview)?.preview;
-}
-
-function agentsLabel(invocation: InvocationTrajectory, agentLabel: (agentId: string) => string): string {
-	const labels = invocation.targetAgentIds.map((id) => agentLabel(id)).filter(Boolean);
-	return labels.length > 0 ? labels.join("、") : "未记录目标";
-}
-
-interface InvocationSummary {
-	agents: string;
-	line: string;
-	previewLabel: "回复" | "输入" | "状态";
-	preview: string;
-	counts: string;
-	duration?: string;
-}
-
-function summarizeInvocation(
-	invocation: InvocationTrajectory,
-	agentLabel: (agentId: string) => string,
-): InvocationSummary {
-	const agents = agentsLabel(invocation, agentLabel);
-	const tools = toolCount(invocation);
-	const responses = responseCount(invocation);
-	const startedAt = invocation.startedAt ?? invocation.createdAt;
-	const duration = formatDuration(
-		invocation.endedAt !== undefined ? invocation.endedAt - startedAt : undefined,
+function firstPreview(invocation: InvocationTrajectory): string | undefined {
+	return (
+		invocation.steps.find((step) => step.kind === "response" && step.preview)?.preview ??
+		invocation.steps.find((step) => step.kind === "input" && step.preview)?.preview
 	);
-	const terminal = TERMINAL_LABEL[invocation.status];
-	const line =
-		invocation.status === "running"
-			? `${agents} · 正在处理${tools > 0 ? `，已调用 ${tools} 次工具` : ""}`
-			: invocation.status === "queued"
-				? `${agents} · 正在排队`
-				: `${agents} · ${tools > 0 ? `调用 ${tools} 次工具，` : ""}${duration ? `${duration}后` : ""}${terminal}`;
-	const responsePreview = firstResponsePreview(invocation);
-	const inputPreview = firstInputPreview(invocation);
-	const previewLabel: InvocationSummary["previewLabel"] = responsePreview
-		? "回复"
-		: inputPreview
-			? "输入"
-			: "状态";
-	const preview =
-		responsePreview ??
-		inputPreview ??
-		(invocation.status === "running" ? "等待这轮回复…" : "没有记录可预览的文本");
-	return {
-		agents,
-		line,
-		previewLabel,
-		preview,
-		counts: `${tools} 次工具 · ${responses} 条回复`,
-		duration,
-	};
 }
 
-function findFocusedInvocation(
-	invocations: readonly InvocationTrajectory[],
-	focus: { messageId?: string; invocationId?: string } | null | undefined,
-): InvocationTrajectory | undefined {
-	if (!focus) return undefined;
-	if (focus.invocationId) {
-		return invocations.find((invocation) => invocation.invocationId === focus.invocationId);
+function formatValue(value: unknown): string {
+	if (value === undefined) return "（未记录）";
+	if (typeof value === "string") return value;
+	try {
+		return JSON.stringify(value, null, 2);
+	} catch {
+		return String(value);
 	}
-	if (focus.messageId) {
-		return invocations.find(
-			(invocation) =>
-				invocation.userMessageId === focus.messageId ||
-				invocation.steps.some((step) => step.messageId === focus.messageId),
-		);
-	}
-	return undefined;
 }
 
 function jumpToMessage(messageId: string, onClose?: () => void): void {
@@ -178,6 +148,10 @@ function jumpToMessage(messageId: string, onClose?: () => void): void {
 	if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
 		if (window.matchMedia("(max-width: 900px)").matches) onClose?.();
 	}
+}
+
+function errorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : "加载轨迹失败";
 }
 
 export interface TrajectoryPaneProps {
@@ -201,8 +175,14 @@ export function TrajectoryPane({
 	const [view, setView] = useState<ThreadTrajectoryView | undefined>();
 	const [error, setError] = useState<string | undefined>();
 	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const [detail, setDetail] = useState<InvocationTrajectoryDetail | null>(null);
+	const [detailStatus, setDetailStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+	const [detailError, setDetailError] = useState<string | undefined>();
 	const [focusNotice, setFocusNotice] = useState<string | undefined>();
 	const [reload, setReload] = useState(0);
+	const [detailReload, setDetailReload] = useState(0);
+	const [tab, setTab] = useState<"timeline" | "raw">("timeline");
+	const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(() => new Set());
 	const appliedFocusNonce = useRef<number | null>(null);
 	const focusNonce = focus?.nonce;
 	const focusMessageId = focus?.messageId;
@@ -237,10 +217,13 @@ export function TrajectoryPane({
 		if (!focusMessageId && !focusInvocationId) return;
 		if (appliedFocusNonce.current === focusNonce) return;
 		appliedFocusNonce.current = focusNonce;
-		const match = findFocusedInvocation(view.invocations, {
-			messageId: focusMessageId,
-			invocationId: focusInvocationId,
-		});
+		const match = view.invocations.find(
+			(invocation) =>
+				(focusInvocationId !== undefined && invocation.invocationId === focusInvocationId) ||
+				(focusMessageId !== undefined &&
+					(invocation.userMessageId === focusMessageId ||
+						invocation.steps.some((step) => step.messageId === focusMessageId))),
+		);
 		if (match) {
 			setSelectedId(match.invocationId);
 			setFocusNotice(undefined);
@@ -250,20 +233,58 @@ export function TrajectoryPane({
 		setFocusNotice("没有找到这条消息对应的调用；可能超出最近 50 轮。下面是该 thread 最近的调用。");
 	}, [focusInvocationId, focusMessageId, focusNonce, view]);
 
+	useEffect(() => {
+		if (!selectedId) {
+			setDetail(null);
+			setDetailStatus("idle");
+			return;
+		}
+		let alive = true;
+		setDetailStatus("loading");
+		setDetailError(undefined);
+		api
+			.detail(threadId, selectedId)
+			.then((result) => {
+				if (!alive) return;
+				setDetail(result);
+				setDetailStatus("ready");
+			})
+			.catch((loadError: unknown) => {
+				if (!alive) return;
+				setDetail(null);
+				setDetailStatus("error");
+				setDetailError(errorMessage(loadError));
+			});
+		return () => {
+			alive = false;
+		};
+	}, [api, detailReload, selectedId, threadId]);
+
 	const invocations = view?.invocations ?? [];
 	const selected = invocations.find((item) => item.invocationId === selectedId) ?? null;
 
-	const openInvocation = (invocation: InvocationTrajectory): void => {
+	const selectInvocation = (invocation: InvocationTrajectory): void => {
 		setSelectedId(invocation.invocationId);
 		setFocusNotice(undefined);
+		setTab("timeline");
+		setExpandedGroups(new Set());
+	};
+
+	const toggleGroup = (key: string): void => {
+		setExpandedGroups((current) => {
+			const next = new Set(current);
+			if (next.has(key)) next.delete(key);
+			else next.add(key);
+			return next;
+		});
 	};
 
 	return (
 		<div className="st-trajectory-pane" data-testid="trajectory-pane">
 			<header className="st-trajectory-head">
 				<div className="st-trajectory-head-main">
-					<strong>{selected ? "这轮调用" : "轨迹"}</strong>
-					<span>{selected ? "从收到消息到回复的全过程" : "先看每轮做了什么，再点开过程"}</span>
+					<strong>{selected ? "轨迹" : "轨迹"}</strong>
+					<span>{selected ? "这轮调用的完整语义链" : "先看每轮做了什么，再点开过程"}</span>
 				</div>
 				<button
 					type="button"
@@ -292,15 +313,23 @@ export function TrajectoryPane({
 				<p className="st-workspace-note">这个 thread 还没有 invocation 轨迹</p>
 			) : null}
 			{status === "ready" && selected ? (
-				<InvocationDetail
-					invocation={selected}
+				<Detail
+					selected={selected}
+					detail={detail}
+					detailStatus={detailStatus}
+					detailError={detailError}
 					agentLabel={agentLabel}
+					tab={tab}
+					onTab={setTab}
+					expandedGroups={expandedGroups}
+					onToggleGroup={toggleGroup}
 					onBack={() => setSelectedId(null)}
+					onRetry={() => setDetailReload((current) => current + 1)}
 					onClose={onClose}
 				/>
 			) : null}
 			{status === "ready" && !selected && invocations.length > 0 ? (
-				<InvocationList invocations={invocations} agentLabel={agentLabel} onOpen={openInvocation} />
+				<InvocationList invocations={invocations} agentLabel={agentLabel} onOpen={selectInvocation} />
 			) : null}
 			{view?.truncated ? <p className="st-trajectory-note">仅展示最近 50 轮调用</p> : null}
 		</div>
@@ -319,7 +348,8 @@ function InvocationList({
 	return (
 		<div className="st-trajectory-list">
 			{invocations.map((invocation) => {
-				const summary = summarizeInvocation(invocation, agentLabel);
+				const preview = firstPreview(invocation);
+				const duration = invocationDuration(invocation);
 				return (
 					<button
 						key={invocation.invocationId}
@@ -329,19 +359,43 @@ function InvocationList({
 					>
 						<span className="st-trajectory-card-top">
 							<span className={`st-trajectory-status is-${invocation.status}`}>
-								{STATUS_LABEL[invocation.status]}
+								{stateLabel(invocation.status)}
 							</span>
-							<span className="st-trajectory-card-agents">{summary.agents}</span>
+							<span className="st-trajectory-card-agents">
+								{agentsLabel(invocation.agents, invocation.targetAgentIds, agentLabel)}
+							</span>
 							<time>{formatRelative(invocation.createdAt)}</time>
 						</span>
-						<span className="st-trajectory-card-summary">{summary.line}</span>
+						<span className="st-trajectory-card-sessions">
+							{invocation.agents.length > 0 ? (
+								invocation.agents.map((agent) => (
+									<span className="st-trajectory-session-chip" key={agent.agentId}>
+										<strong>{agentLabel(agent.agentId)}</strong>
+										<span>{sessionLabel(agent)}</span>
+										<code title={agent.sessionId ?? "session 未关联"}>{agent.sessionId ?? "session 未关联"}</code>
+									</span>
+								))
+							) : (
+								<span className="st-trajectory-session-chip">
+									<span>Session 未关联</span>
+								</span>
+							)}
+						</span>
+						<span className="st-trajectory-card-summary">{invocationSummary(invocation, agentLabel)}</span>
 						<span className="st-trajectory-card-preview">
-							<span>{summary.previewLabel}</span>
-							{summary.preview}
+							<span>{preview ? "回复" : "状态"}</span>
+							{preview ?? "没有可预览的文本"}
+						</span>
+						<span className="st-trajectory-card-counts">
+							<span>{invocation.toolCount} tools</span>
+							<span>·</span>
+							<span>{invocation.messageCount} messages</span>
+							<span>·</span>
+							<span>{invocation.errorCount} errors</span>
 						</span>
 						<span className="st-trajectory-card-foot">
-							<code>inv {shortInvocationId(invocation.invocationId)}</code>
-							<span>{summary.counts}</span>
+							<code title={invocation.invocationId}>{invocation.invocationId}</code>
+							<span>{duration ?? "—"}</span>
 						</span>
 					</button>
 				);
@@ -350,20 +404,35 @@ function InvocationList({
 	);
 }
 
-function InvocationDetail({
-	invocation,
+function Detail({
+	selected,
+	detail,
+	detailStatus,
+	detailError,
 	agentLabel,
+	tab,
+	onTab,
+	expandedGroups,
+	onToggleGroup,
 	onBack,
+	onRetry,
 	onClose,
 }: {
-	invocation: InvocationTrajectory;
+	selected: InvocationTrajectory;
+	detail: InvocationTrajectoryDetail | null;
+	detailStatus: "idle" | "loading" | "ready" | "error";
+	detailError: string | undefined;
 	agentLabel: (agentId: string) => string;
+	tab: "timeline" | "raw";
+	onTab: (tab: "timeline" | "raw") => void;
+	expandedGroups: ReadonlySet<string>;
+	onToggleGroup: (key: string) => void;
 	onBack: () => void;
+	onRetry: () => void;
 	onClose?: () => void;
 }) {
-	const summary = summarizeInvocation(invocation, agentLabel);
+	const invocation = detail?.invocation ?? selected;
 	const input = invocation.steps.find((step) => step.kind === "input");
-	const steps = invocation.steps.filter((step) => step.kind !== "input");
 	const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
 	const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -380,49 +449,98 @@ function InvocationDetail({
 		timerRef.current = setTimeout(() => setCopied("idle"), 1600);
 	};
 
+	const singleAgent = invocation.agents.length === 1 ? invocation.agents[0] : undefined;
+
 	return (
 		<div className="st-trajectory-detail" aria-label="轨迹详情">
 			<div className="st-trajectory-detail-head">
 				<button type="button" className="st-link-button" onClick={onBack}>
-					← 全部调用
+					← 轨迹
 				</button>
-				<span className={`st-trajectory-status is-${invocation.status}`}>
-					{STATUS_LABEL[invocation.status]}
-				</span>
+				<div className="st-trajectory-detail-head-right">
+					<span className={`st-trajectory-status is-${invocation.status}`}>
+						{stateLabel(invocation.status)}
+					</span>
+					<code title={invocation.invocationId}>{invocation.invocationId}</code>
+				</div>
 			</div>
-			<h3 className="st-trajectory-detail-title">{summary.agents}</h3>
-			<p className="st-trajectory-summary">{summary.line}</p>
-			<div className="st-trajectory-metrics">
-				<Metric label="耗时" value={summary.duration ?? "—"} />
-				<Metric label="工具" value={`${toolCount(invocation)} 次`} />
-				<Metric label="回复" value={`${responseCount(invocation)} 条`} />
-				<Metric label="开始" value={formatClock(invocation.startedAt ?? invocation.createdAt)} />
+
+			<div className="st-trajectory-tabs" role="tablist" aria-label="轨迹视图">
+				<button
+					type="button"
+					role="tab"
+					aria-selected={tab === "timeline"}
+					className={tab === "timeline" ? "is-active" : undefined}
+					onClick={() => onTab("timeline")}
+				>
+					轨迹
+				</button>
+				<button
+					type="button"
+					role="tab"
+					aria-selected={tab === "raw"}
+					className={tab === "raw" ? "is-active" : undefined}
+					onClick={() => onTab("raw")}
+				>
+					原始记录
+				</button>
 			</div>
-			{input ? (
-				<section className="st-trajectory-input-card">
-					<div className="st-trajectory-input-label">触发消息</div>
-					<p>{input.preview ?? "没有记录消息内容"}</p>
-					{input.messageId ? (
-						<button type="button" className="st-link-button" onClick={() => jumpToMessage(input.messageId!, onClose)}>
-							跳回消息
-						</button>
-					) : null}
-				</section>
+
+			{detailStatus === "loading" ? <p className="st-workspace-note">加载详情…</p> : null}
+			{detailStatus === "error" ? (
+				<div className="st-trajectory-error" role="alert">
+					<p>{detailError}</p>
+					<button type="button" className="st-link-button" onClick={onRetry}>
+						重试
+					</button>
+				</div>
 			) : null}
-			{steps.length === 0 ? (
-				<p className="st-workspace-note">这轮还没有可展示的处理步骤</p>
+
+			{tab === "raw" ? (
+				<RawSteps invocation={invocation} agentLabel={agentLabel} />
 			) : (
-				<ol className="st-trajectory-timeline">
-					{steps.map((step, index) => (
-						<TrajectoryStepCard
-							key={`${step.kind}-${step.at}-${index}`}
-							step={step}
+				<>
+					{singleAgent ? (
+						<SummaryBlock
+							agents={[singleAgent]}
+							invocation={invocation}
 							agentLabel={agentLabel}
-							onClose={onClose}
+							single
 						/>
-					))}
-				</ol>
+					) : (
+						<SummaryBlock agents={invocation.agents} invocation={invocation} agentLabel={agentLabel} />
+					)}
+					{input ? (
+						<section className="st-trajectory-input-card">
+							<div className="st-trajectory-input-label">触发消息</div>
+							<p>{input.preview ?? "没有记录消息内容"}</p>
+							{input.messageId ? (
+								<button
+									type="button"
+									className="st-link-button"
+									onClick={() => jumpToMessage(input.messageId!, onClose)}
+								>
+									跳回消息
+								</button>
+							) : null}
+						</section>
+					) : null}
+					{detailStatus === "ready" && detail ? (
+						detail.agents.map((agent) => (
+							<AgentTimeline
+								key={agent.agentId}
+								agent={agent}
+								agentLabel={agentLabel}
+								hideHeader={detail.agents.length === 1}
+								expandedGroups={expandedGroups}
+								onToggleGroup={onToggleGroup}
+								onClose={onClose}
+							/>
+						))
+					) : null}
+				</>
 			)}
+
 			<div className="st-trajectory-id-row">
 				<code>{invocation.invocationId}</code>
 				<button type="button" className="st-link-button" onClick={() => void copyInvocationId()}>
@@ -433,22 +551,213 @@ function InvocationDetail({
 	);
 }
 
-function copyLabel(state: "idle" | "copied" | "failed"): string {
-	if (state === "copied") return "调用 ID 已复制";
-	if (state === "failed") return "复制失败，请手动选择";
-	return "复制调用 ID";
+function SummaryBlock({
+	agents,
+	invocation,
+	agentLabel,
+	single = false,
+}: {
+	agents: readonly TrajectoryAgentSummary[];
+	invocation: InvocationTrajectory;
+	agentLabel: (agentId: string) => string;
+	single?: boolean;
+}) {
+	const duration = invocationDuration(invocation);
+	return (
+		<section className={`st-trajectory-summary-block${single ? " is-single" : ""}`}>
+			<div className="st-trajectory-summary-agents">
+				<div>
+					<small>猫 / 会话</small>
+					{agents.map((agent) => (
+						<div className="st-trajectory-summary-agent" key={agent.agentId}>
+							<strong>{agentLabel(agent.agentId)}</strong>
+							<span>{sessionLabel(agent)}</span>
+							<code title={agent.sessionId ?? "session 未关联"}>{agent.sessionId ?? "session 未关联"}</code>
+						</div>
+					))}
+				</div>
+				<div>
+					<small>耗时</small>
+					<strong>{duration ?? "—"}</strong>
+				</div>
+				<div>
+					<small>工具 / 消息 / 异常</small>
+					<strong>
+						{invocation.toolCount} / {invocation.messageCount} / {invocation.errorCount}
+					</strong>
+				</div>
+				<div>
+					<small>Token 合计 输入 / 输出</small>
+					<strong>
+						{formatCompact(invocation.usage?.input) ?? "—"} / {formatCompact(invocation.usage?.output) ?? "—"}
+					</strong>
+				</div>
+			</div>
+			<p className="st-trajectory-summary-line">{invocationSummary(invocation, agentLabel)}</p>
+			{single && agents[0]?.usage ? (
+				<p className="st-trajectory-summary-token-line">{tokenLine(agents[0].usage)}</p>
+			) : null}
+		</section>
+	);
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function AgentTimeline({
+	agent,
+	agentLabel,
+	hideHeader = false,
+	expandedGroups,
+	onToggleGroup,
+	onClose,
+}: {
+	agent: TrajectoryAgent;
+	agentLabel: (agentId: string) => string;
+	hideHeader?: boolean;
+	expandedGroups: ReadonlySet<string>;
+	onToggleGroup: (key: string) => void;
+	onClose?: () => void;
+}) {
+	const rows = buildTimelineRows(agent.steps, agent.agentId);
+	const duration = formatDuration(agent.durationMs);
 	return (
-		<div className="st-trajectory-metric">
-			<span>{label}</span>
-			<strong>{value}</strong>
+		<section className="st-trajectory-agent" aria-label={`${agentLabel(agent.agentId)} 轨迹`}>
+			{hideHeader ? null : (
+			<header className="st-trajectory-agent-head">
+				<div className="st-trajectory-agent-title">
+					<strong>{agentLabel(agent.agentId)}</strong>
+					<span>{sessionLabel(agent)}</span>
+					<span className={`st-trajectory-status is-${agent.status}`}>{stateLabel(agent.status)}</span>
+				</div>
+				<div className="st-trajectory-agent-meta">
+					<code title={agent.sessionId ?? "session 未关联"}>{agent.sessionId ?? "session 未关联"}</code>
+					<span>
+						{[agent.provider, agent.model].filter(Boolean).join(" / ") || "模型未知"}
+						{duration ? ` · ${duration}` : ""}
+					</span>
+					<span>
+						{agent.messageCount ?? 0} messages · {agent.toolCount} tools · {agent.errorCount} errors
+					</span>
+				</div>
+				{agent.usage ? (
+					<div className="st-trajectory-token-grid">
+						<TokenTile label="输入" value={formatNumber(agent.usage.input)} />
+						<TokenTile label="输出" value={formatNumber(agent.usage.output)} />
+						<TokenTile label="推理" value={formatNumber(agent.usage.reasoning)} />
+						<TokenTile label="总计" value={formatNumber(agent.usage.totalTokens)} />
+						<TokenTile label="成本" value={formatCost(agent.usage.costTotal)} />
+					</div>
+				) : (
+					<p className="st-trajectory-fallback-note">Token 未记录</p>
+				)}
+				{agent.transcript !== "pi_session" ? (
+					<p className="st-trajectory-fallback-note">
+						{agent.transcript === "unavailable"
+							? "pi 会话文件不可用，已回退到 canonical 账本（无模型中间输出）"
+							: "该 session 没有 pi 会话文件，展示 canonical 账本步骤"}
+					</p>
+				) : null}
+			</header>
+			)}
+			{hideHeader && agent.transcript !== "pi_session" ? (
+				<p className="st-trajectory-fallback-note">
+					{agent.transcript === "unavailable"
+						? "pi 会话文件不可用，已回退到 canonical 账本（无模型中间输出）"
+						: "该 session 没有 pi 会话文件，展示 canonical 账本步骤"}
+				</p>
+			) : null}
+			<div className="st-trajectory-timeline">
+				{rows.map((row) =>
+					row.kind === "tool-group" ? (
+						<ToolGroup
+							key={row.key}
+							groupKey={row.key}
+							tools={row.tools}
+							expanded={expandedGroups.has(row.key)}
+							onToggle={() => onToggleGroup(row.key)}
+							onClose={onClose}
+						/>
+					) : (
+						<StepCard key={row.key} step={row.step} agentLabel={agentLabel} onClose={onClose} />
+					),
+				)}
+			</div>
+		</section>
+	);
+}
+
+function TokenTile({ label, value }: { label: string; value: string | undefined }) {
+	return (
+		<div className="st-trajectory-token-tile">
+			<small>{label}</small>
+			<strong>{value ?? "—"}</strong>
 		</div>
 	);
 }
 
-function TrajectoryStepCard({
+type TimelineRow =
+	| { kind: "step"; key: string; step: TrajectoryStep }
+	| { kind: "tool-group"; key: string; tools: TrajectoryStep[] };
+
+function buildTimelineRows(steps: readonly TrajectoryStep[], agentId: string): TimelineRow[] {
+	const rows: TimelineRow[] = [];
+	let group: TrajectoryStep[] = [];
+	const flush = (): void => {
+		if (group.length === 0) return;
+		if (group.length < TOOL_GROUP_MIN) {
+			for (const [index, tool] of group.entries()) {
+				rows.push({ kind: "step", key: `${agentId}-tool-${tool.at}-${index}`, step: tool });
+			}
+		} else {
+			rows.push({ kind: "tool-group", key: `${agentId}-group-${group[0]!.at}-${rows.length}`, tools: [...group] });
+		}
+		group = [];
+	};
+	for (const [index, step] of steps.entries()) {
+		if (step.kind === "tool") {
+			group.push(step);
+			continue;
+		}
+		flush();
+		rows.push({ kind: "step", key: `${agentId}-${step.kind}-${step.at}-${index}`, step });
+	}
+	flush();
+	return rows;
+}
+
+function ToolGroup({
+	groupKey,
+	tools,
+	expanded,
+	onToggle,
+	onClose,
+}: {
+	groupKey: string;
+	tools: readonly TrajectoryStep[];
+	expanded: boolean;
+	onToggle: () => void;
+	onClose?: () => void;
+}) {
+	const errors = tools.filter((tool) => tool.toolOutcome === "error").length;
+	return (
+		<div className="st-trajectory-tool-group" data-group={groupKey}>
+			<button type="button" className="st-trajectory-tool-group-head" onClick={onToggle}>
+				<Icon name="wrench" size={13} />
+				<span>工具调用 {tools.length} 条</span>
+				<span className="st-trajectory-tool-group-kind">TOOL {tools.length}</span>
+				{errors > 0 ? <span className="st-trajectory-tool-group-error">{errors} error</span> : null}
+				<span className="st-trajectory-tool-group-toggle">{expanded ? "收起" : "展开"}</span>
+			</button>
+			{expanded ? (
+				<div className="st-trajectory-tool-group-body">
+					{tools.map((tool, index) => (
+						<ToolCard key={`${tool.toolCallId ?? tool.toolName}-${index}`} step={tool} onClose={onClose} />
+					))}
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+function StepCard({
 	step,
 	agentLabel,
 	onClose,
@@ -457,63 +766,113 @@ function TrajectoryStepCard({
 	agentLabel: (agentId: string) => string;
 	onClose?: () => void;
 }) {
-	const role = step.kind === "input" ? undefined : STEP_ROLE[step.kind];
-	const agent = step.agentId ? agentLabel(step.agentId) : undefined;
-	const title =
-		step.kind === "dispatch"
-			? "派发给"
-			: step.kind === "tool"
-				? "调用工具"
-				: step.kind === "response"
-					? `${agent ?? "Agent"} 回复`
-					: step.kind === "turn_terminal"
-						? `${agent ?? "Agent"} 结束`
-						: step.kind === "prompt_accepted"
-							? `${agent ?? "Agent"} 收到 Prompt`
-							: `${agent ?? "Agent"} 开始处理`;
-	const meta = [
-		step.provider && step.model ? `${step.provider} / ${step.model}` : undefined,
-		step.attempt !== undefined ? `第 ${step.attempt} 次尝试` : undefined,
-		formatDuration(step.durationMs),
-	].filter((item): item is string => Boolean(item));
-	const body =
-		step.kind === "dispatch"
-			? step.targetAgentIds?.map((id) => agentLabel(id)).join("、")
-			: step.kind === "tool"
-				? step.toolName
-				: step.kind === "prompt_accepted"
-					? "上下文已送达 Agent，接下来会开始调用模型。"
-					: step.kind === "response"
-						? step.preview
-						: step.kind === "turn_terminal" && step.reason
-							? `结束原因：${reasonLabel(step.reason)}`
-							: undefined;
-	return (
-		<li className={`st-trajectory-item is-${step.kind}`}>
-			<span className="st-trajectory-item-icon" aria-hidden="true">
-				<Icon name={role?.icon ?? "activity"} size={12} />
-			</span>
-			<div className="st-trajectory-item-card">
-				<div className="st-trajectory-item-head">
-					<span className="st-trajectory-role">{role?.label ?? "步骤"}</span>
-					<strong>{title}</strong>
-					{step.status && (step.kind === "tool" || step.kind === "turn_terminal" || step.kind === "response") ? (
-						<span className={`st-trajectory-status is-${step.status}`}>{stateLabel(step.status)}</span>
-					) : null}
-					<time>{formatRelative(step.at)}</time>
-				</div>
-				{body ? <p className="st-trajectory-item-body">{body}</p> : null}
-				{meta.length > 0 ? <p className="st-trajectory-item-meta">{meta.join(" · ")}</p> : null}
-				{step.messageId ? (
-					<button
-						type="button"
-						className="st-link-button"
-						onClick={() => jumpToMessage(step.messageId!, onClose)}
-					>
-						跳回消息
-					</button>
-				) : null}
+	if (step.kind === "tool") return <ToolCard step={step} onClose={onClose} />;
+	if (step.kind === "turn_terminal") {
+		return (
+			<div className="st-trajectory-terminal">
+				<Icon name="check" size={12} />
+				<span>结束 · {stateLabel(step.status) ?? "未知"}</span>
+				{formatDuration(step.durationMs) ? <span>· {formatDuration(step.durationMs)}</span> : null}
+				{step.reason ? <span>· {reasonLabel(step.reason)}</span> : null}
 			</div>
-		</li>
+		);
+	}
+	if (step.kind === "model") {
+		return (
+			<article className="st-trajectory-model-card">
+				<header>
+					<span className="st-trajectory-role">模型输出</span>
+					{step.agentId ? <strong>{agentLabel(step.agentId)}</strong> : null}
+					{step.usage ? <span className="st-trajectory-model-usage">{tokenLine(step.usage)}</span> : null}
+					<time>{formatRelative(step.at)}</time>
+				</header>
+				{step.content ? (
+					<div className="st-trajectory-model-content">
+						<MessageContent content={step.content} collapsible />
+					</div>
+				) : null}
+				{step.thinking ? (
+					<details className="st-trajectory-thinking">
+						<summary>思考过程</summary>
+						<pre>{step.thinking}</pre>
+					</details>
+				) : null}
+			</article>
+		);
+	}
+	return (
+		<div className={`st-trajectory-step-fallback is-${step.kind}`}>
+			<span>{stateLabel(step.kind) ?? step.kind}</span>
+			{step.preview ? <span>{step.preview}</span> : null}
+		</div>
 	);
+}
+
+function ToolCard({ step, onClose }: { step: TrajectoryStep; onClose?: () => void }) {
+	const duration = formatDuration(step.durationMs);
+	const source = step.toolSource ? TOOL_SOURCE_LABEL[step.toolSource] : "来源未知";
+	const outcome = step.toolOutcome ? TOOL_OUTCOME_LABEL[step.toolOutcome] : "未知";
+	return (
+		<article className={`st-trajectory-tool-card is-${step.toolOutcome ?? "unknown"}`}>
+			<header className="st-trajectory-tool-head">
+				<span className="st-trajectory-role">工具</span>
+				<strong>{step.toolName ?? "unknown"}</strong>
+				<span className="st-trajectory-tool-source">{source}</span>
+				<span className="st-trajectory-tool-channel">通道未知</span>
+				<span className={`st-trajectory-tool-outcome is-${step.toolOutcome ?? "unknown"}`}>{outcome}</span>
+				<span className="st-trajectory-tool-duration">
+					{step.status === "running" ? "运行中" : "完成"}
+					{duration ? ` · ${duration}` : ""}
+				</span>
+			</header>
+			<details className="st-trajectory-tool-details">
+				<summary>查看输入与结果</summary>
+				<div className="st-trajectory-tool-detail-block">
+					<small>输入</small>
+					<pre>{formatValue(step.toolArgs)}</pre>
+				</div>
+				<div className="st-trajectory-tool-detail-block">
+					<small>结果</small>
+					<pre>{formatValue(step.toolResult)}</pre>
+				</div>
+			</details>
+			{step.messageId ? (
+				<button type="button" className="st-link-button" onClick={() => jumpToMessage(step.messageId!, onClose)}>
+					跳回消息
+				</button>
+			) : null}
+		</article>
+	);
+}
+
+function RawSteps({
+	invocation,
+	agentLabel,
+}: {
+	invocation: InvocationTrajectory;
+	agentLabel: (agentId: string) => string;
+}) {
+	return (
+		<div className="st-trajectory-raw">
+			<p className="st-trajectory-raw-note">canonical 账本步骤；不含 pi 原始 JSONL。</p>
+			<ol>
+				{invocation.steps.map((step, index) => (
+					<li key={`${step.kind}-${step.at}-${index}`}>
+						<span className="st-trajectory-raw-kind">{step.kind}</span>
+						<span>{step.agentId ? agentLabel(step.agentId) : "—"}</span>
+						<code>{new Date(step.at).toLocaleString("zh-CN")}</code>
+						{step.status ? <span>{stateLabel(step.status)}</span> : null}
+						{step.toolName ? <span>{step.toolName}</span> : null}
+						{step.preview ? <span className="st-trajectory-raw-preview">{step.preview}</span> : null}
+					</li>
+				))}
+			</ol>
+		</div>
+	);
+}
+
+function copyLabel(state: "idle" | "copied" | "failed"): string {
+	if (state === "copied") return "调用 ID 已复制";
+	if (state === "failed") return "复制失败，请手动选择";
+	return "复制调用 ID";
 }

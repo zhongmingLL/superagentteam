@@ -1,10 +1,11 @@
-import type { ThreadTrajectoryView } from "@superagentteam/shared/types";
+import type { InvocationTrajectoryDetail, ThreadTrajectoryView } from "@superagentteam/shared/types";
 
 import { api } from "@/lib/api";
 import type { ApiClient } from "@/lib/api/client.ts";
 
 export interface TrajectoryApi {
 	get(threadId: string, limit?: number): Promise<ThreadTrajectoryView>;
+	detail(threadId: string, invocationId: string): Promise<InvocationTrajectoryDetail>;
 }
 
 export function createTrajectoryApi(client: Pick<ApiClient, "get">): TrajectoryApi {
@@ -12,6 +13,10 @@ export function createTrajectoryApi(client: Pick<ApiClient, "get">): TrajectoryA
 		get(threadId, limit = 20) {
 			const query = new URLSearchParams({ threadId, limit: String(limit) });
 			return client.get<ThreadTrajectoryView>(`/api/thread-trajectory?${query.toString()}`);
+		},
+		detail(threadId, invocationId) {
+			const query = new URLSearchParams({ threadId, invocationId });
+			return client.get<InvocationTrajectoryDetail>(`/api/invocation-trajectory?${query.toString()}`);
 		},
 	};
 }

@@ -138,6 +138,7 @@ updated: 2026-11-24
 | [`features/F079-composer-mentions-images.md`](features/F079-composer-mentions-images.md) | F079：Composer @ mention picker + image attachments |
 | [`features/F080-message-actions.md`](features/F080-message-actions.md) | F080：Message actions — select / reply / branch / delete / more |
 | [`features/F081-trajectory-ux.md`](features/F081-trajectory-ux.md) | F081：Trajectory UX v2 — 独立 Workspace 入口 + 消息气泡轨迹 + 可读调用 |
+| [`features/F082-trajectory-semantic.md`](features/F082-trajectory-semantic.md) | F082：Trajectory v3 — session/token context + semantic model/tool timeline |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

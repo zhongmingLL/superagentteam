@@ -78,13 +78,35 @@ describe("F058 thread artifact collection", () => {
 		});
 		expect(view.artifacts.find((artifact) => artifact.name === "src/app.ts")).toMatchObject({
 			text: "@@ -1 +1 @@",
+			workspacePath: "src/app.ts",
 		});
 		expect(view.artifacts.find((artifact) => artifact.name === "报告.pdf")).toMatchObject({
 			fileName: "报告.pdf",
 			fileSize: 2048,
 		});
+		expect(view.artifacts.find((artifact) => artifact.name === "报告.pdf")?.workspacePath).toBeUndefined();
 		expect(view.scannedMessages).toBe(2);
 		expect(view.truncated).toBe(false);
+	});
+
+	it("marks safe relative workspace paths and rejects absolute paths", () => {
+		const view = collectThreadArtifacts([
+			message({
+				id: "msg:paths",
+				extra: rich([
+					{ id: "diff-ok", kind: "diff", v: 1, filePath: "src/app.ts", diff: "@@ -1 +1 @@" },
+					{ id: "diff-abs", kind: "diff", v: 1, filePath: "/etc/passwd", diff: "@@ -1 +1 @@" },
+					{ id: "diff-up", kind: "diff", v: 1, filePath: "../secret.ts", diff: "@@ -1 +1 @@" },
+					{ id: "file-path", kind: "file", v: 1, fileName: "docs/guide.md", url: "/uploads/guide.md" },
+					{ id: "file-name", kind: "file", v: 1, fileName: "report.pdf", url: "/uploads/report.pdf" },
+				]),
+			}),
+		]);
+		expect(view.artifacts.find((artifact) => artifact.name === "src/app.ts")?.workspacePath).toBe("src/app.ts");
+		expect(view.artifacts.find((artifact) => artifact.name === "docs/guide.md")?.workspacePath).toBe("docs/guide.md");
+		expect(view.artifacts.find((artifact) => artifact.name === "/etc/passwd")?.workspacePath).toBeUndefined();
+		expect(view.artifacts.find((artifact) => artifact.name === "../secret.ts")?.workspacePath).toBeUndefined();
+		expect(view.artifacts.find((artifact) => artifact.name === "report.pdf")?.workspacePath).toBeUndefined();
 	});
 
 	it("skips non-artifact blocks and messages without rich blocks", () => {

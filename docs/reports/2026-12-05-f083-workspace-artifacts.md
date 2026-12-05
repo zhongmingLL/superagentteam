@@ -1,0 +1,50 @@
+---
+title: "F083 Workspace Artifacts Center — implementation and acceptance"
+doc_kind: report
+status: active
+created: 2026-12-05
+updated: 2026-12-05
+related_features: [superagentteam/F083, superagentteam/F058]
+---
+
+# F083 Workspace Artifacts Center
+
+## 用户结果
+
+- 产物从文件页内部的「文件 / 产物」切换提升为 Workspace 独立 surface；文件页只保留文件树与预览。
+- 产物页有「当前会话 / 全局」范围；全局项显示来源 thread。
+- URL/text/code 产物可下载；当前会话可跳回原消息，全局可打开来源 thread 并定位消息。
+- 全局跨 thread 跳转时，Workspace tabs、active surface 与产物页 scope/筛选/选中项保持。
+- diff/带相对路径的 file 产物可「在文件系统打开」，产物 tab 保留并切到文件页打开路径。
+
+## 实现
+
+### Shared / daemon
+
+- `ThreadArtifact` 增加 `threadId` / `threadTitle` / `workspacePath`；`ThreadArtifactsView` 增加 `scope` / `threadCount`。
+- collector 为 diff 和安全相对 file 路径标注 `workspacePath`（拒绝绝对路径与 `..`）。
+- `GET /api/thread-artifacts?threadId=` 保持当前会话并补 scope/thread 来源。
+- 新增 `GET /api/thread-artifacts?scope=global`：按 owner 聚合最近 100 个 thread、每 thread 最近 500 条消息、最多 500 条产物；返回 `threadCount`/`truncated`，span 带 scope/thread.count。
+
+### Web
+
+- `WorkspaceSurface` 新增 `artifacts`；首页卡片和 RightRail 独立入口。
+- `WorkspacePanel` 删除内部 mode、产物刷新分支和「文件 / 产物」tab row；文件页只渲染文件。
+- store 新增 `retarget(threadId)`（保留 surfaces/activeSurface）和产物 scope/filter/query/selected 持久状态。
+- `ArtifactsPane`：范围 tabs、来源 thread、下载、跳源、在文件系统打开；复用 F055 字号 token。
+- `ThreadPage` 卸载时只在 Workspace 仍属于旧 thread 时 close，跨 thread retarget 不会被旧页面清掉。
+
+## 验证
+
+- daemon：`f058-artifacts-collect.test.ts` + `f058-artifacts-api.test.ts` 8/8；full daemon **685 passed / 5 skipped**。
+- web：47 files / **268 tests passed**；`typography-standard.test.ts` 同时护栏 Observability 与 artifacts 字号 token。
+- E2E：F058 artifacts + F083 artifacts center **3/3 passed**（当前会话、全局、下载属性、跨 thread 跳源保状态、在文件系统打开并保留产物 tab）。
+- typecheck + Vite build、daemon build、doc-index 全绿。
+- 截图：`docs/design/F083/f083-artifacts-current-1440.png`、`f083-artifacts-global-1440.png`、`f083-artifacts-global-390.png`。
+
+## 已知边界
+
+- 全局扫描有 thread/message/artifact 上限，UI 明示 truncated；不做全量历史分页。
+- 跨域下载受浏览器 `download` 策略限制，保留原链接作为回退。
+- 仅 diff 和带 `/` 的相对 file 路径提供「在文件系统打开」；上传文件不伪造 workspace 路径。
+- 未新增 artifact 表/索引；源消息删除后产物自然消失。

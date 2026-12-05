@@ -163,6 +163,44 @@ function seedArtifactsThread(thread) {
 	db.close();
 }
 
+function seedGlobalArtifactsThread(thread) {
+	const db = openDb();
+	const createdAt = Date.now() - 20_000;
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 1,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "Global artifact source",
+		createdAt,
+		extra: {
+			rich: {
+				v: 1,
+				blocks: [
+					{
+						id: "global-file",
+						kind: "file",
+						v: 1,
+						fileName: "global.md",
+						url: "/uploads/global.md",
+						mimeType: "text/markdown",
+						fileSize: 128,
+					},
+					{
+						id: "global-diff",
+						kind: "diff",
+						v: 1,
+						filePath: "docs/SOP.md",
+						diff: "@@ -1 +1 @@\n-old\n+new",
+					},
+				],
+			},
+		},
+	});
+	updateThreadActivity(db, thread.id, createdAt);
+	db.close();
+}
+
 function seedTrajectoryThread(thread) {
 	const db = openDb();
 	const t0 = Date.now() - 60_000;
@@ -876,6 +914,15 @@ async function main() {
 	]);
 	const artifactsThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F058 Artifacts E2E"]);
 	seedArtifactsThread(artifactsThread);
+	const globalArtifactsThread = jsonCli([
+		"thread",
+		"create",
+		"--project-path",
+		repoRoot,
+		"--title",
+		"F083 Global Artifacts E2E",
+	]);
+	seedGlobalArtifactsThread(globalArtifactsThread);
 	const trajectoryThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F059 Trajectory E2E"]);
 	seedTrajectoryThread(trajectoryThread);
 	const interactiveThread = jsonCli([

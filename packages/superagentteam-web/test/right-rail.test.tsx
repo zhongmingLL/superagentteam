@@ -53,6 +53,10 @@ function resetStore(): void {
 		width: 420,
 		pendingOpen: null,
 		trajectoryFocus: null,
+		artifactsScope: "thread",
+		artifactsFilter: "all",
+		artifactsQuery: "",
+		artifactsSelectedId: null,
 	});
 }
 

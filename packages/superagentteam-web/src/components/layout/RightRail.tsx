@@ -1,5 +1,7 @@
 import { useEffect, useMemo, type MouseEvent as ReactMouseEvent } from "react";
+import { useNavigate } from "react-router-dom";
 
+import type { ThreadArtifact } from "@superagentteam/shared/types";
 import type { AgentView } from "@/domains/agent/api";
 import type { ArtifactsApi } from "@/domains/artifacts/api";
 import type { SessionApi } from "@/domains/session/api";
@@ -11,6 +13,7 @@ import type { WorkspaceApi } from "@/domains/workspace/api";
 import { useWorkspaceStore, type WorkspaceSurface } from "@/domains/workspace/store";
 import { ObservabilityPanel } from "@/components/observability/ObservabilityPanel";
 import { SessionChainPanel } from "@/components/session/SessionChainPanel";
+import { ArtifactsPane } from "@/components/workspace/ArtifactsPane";
 import { WorkspaceHome } from "@/components/workspace/WorkspaceHome";
 import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
 import { TrajectoryPane } from "@/components/workspace/TrajectoryPane";
@@ -20,6 +23,7 @@ import { formatRelative } from "@/lib/time";
 const SURFACE_LABELS: Record<WorkspaceSurface, string> = {
 	home: "工作区",
 	files: "文件与代码",
+	artifacts: "产物",
 	sessions: "Sessions",
 	observability: "Observability",
 	trajectory: "轨迹",
@@ -69,11 +73,14 @@ export function RightRail({
 	sessionApi,
 	telemetryApi,
 }: RightRailProps) {
+	const navigate = useNavigate();
 	const surfaces = useWorkspaceStore((state) => state.surfaces);
 	const activeSurface = useWorkspaceStore((state) => state.activeSurface);
 	const fullscreen = useWorkspaceStore((state) => state.fullscreen);
 	const width = useWorkspaceStore((state) => state.width);
 	const openSurface = useWorkspaceStore((state) => state.openSurface);
+	const retarget = useWorkspaceStore((state) => state.retarget);
+	const requestOpen = useWorkspaceStore((state) => state.requestOpen);
 	const openTrajectory = useWorkspaceStore((state) => state.openTrajectory);
 	const closeSurface = useWorkspaceStore((state) => state.closeSurface);
 	const trajectoryFocus = useWorkspaceStore((state) => state.trajectoryFocus);
@@ -107,6 +114,32 @@ export function RightRail({
 				})),
 		[liveTurns, resolveAgentLabel, threadId],
 	);
+
+	const handleOpenArtifactSource = (artifact: ThreadArtifact): void => {
+		const targetThreadId = artifact.threadId ?? threadId;
+		if (targetThreadId === threadId) {
+			const target = document.querySelector(
+				`[data-message-id="${artifact.sourceMessageId.replaceAll('"', '\\"')}"]`,
+			);
+			if (target && typeof target.scrollIntoView === "function") {
+				target.scrollIntoView({ behavior: "smooth", block: "center" });
+			}
+			return;
+		}
+		retarget(targetThreadId);
+		navigate(
+			`/thread/${encodeURIComponent(targetThreadId)}?message=${encodeURIComponent(artifact.sourceMessageId)}`,
+		);
+	};
+
+	const handleOpenArtifactInFiles = (artifact: ThreadArtifact): void => {
+		if (!artifact.workspacePath) return;
+		const targetThreadId = artifact.threadId ?? threadId;
+		retarget(targetThreadId);
+		openSurface("files");
+		requestOpen(artifact.workspacePath);
+		if (targetThreadId !== threadId) navigate(`/thread/${encodeURIComponent(targetThreadId)}`);
+	};
 
 	useEffect(() => {
 		const handler = (event: KeyboardEvent): void => {
@@ -206,8 +239,15 @@ export function RightRail({
 						threadId={threadId}
 						rootLabel={rootLabel}
 						api={workspaceApi}
-						artifactsApi={artifactsApi}
 						onClose={onClose}
+					/>
+				) : null}
+				{activeSurface === "artifacts" ? (
+					<ArtifactsPane
+						threadId={threadId}
+						api={artifactsApi}
+						onOpenSource={handleOpenArtifactSource}
+						onOpenInFiles={handleOpenArtifactInFiles}
 					/>
 				) : null}
 				{activeSurface === "trajectory" ? (

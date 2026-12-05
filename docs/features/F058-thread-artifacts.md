@@ -101,4 +101,11 @@ operator 想回看时只能翻聊天记录。Clowder F232 的结论是“按 thr
 - F064b 真实浏览器回归：`packages/superagentteam-web/e2e/tests/f058-artifacts.spec.ts`
   （file/image/audio/code 聚合、筛选、搜索、详情）。
 
+## F083 迁移（2026-12-05）
+
+产物已从 `WorkspacePanel` 内部的「文件 / 产物」切换提升为 Workspace 独立
+`artifacts` surface；文件页只保留文件树/预览。F083 继续在 F058 投影之上增加
+当前会话/全局、下载、全局跳源保状态、在文件系统打开。见
+[F083](F083-workspace-artifacts-center.md)。
+
 [宪宪/deepseek-flash🐾]

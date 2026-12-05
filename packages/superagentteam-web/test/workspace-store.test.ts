@@ -75,4 +75,35 @@ describe("workspace UI store", () => {
 		store.getState().close();
 		expect(store.getState().trajectoryFocus).toBeNull();
 	});
+
+	it("retargets a workspace thread without losing surfaces or artifact state", () => {
+		const store = useWorkspaceStore;
+		store.setState({
+			threadId: "thread:1",
+			open: true,
+			surfaces: ["files", "artifacts"],
+			activeSurface: "artifacts",
+			trajectoryFocus: { threadId: "thread:1", messageId: "msg:1", nonce: 1 },
+			pendingOpen: { path: "stale.ts" },
+			artifactsScope: "global",
+			artifactsFilter: "code",
+			artifactsQuery: "app",
+			artifactsSelectedId: "artifact:1",
+		});
+
+		store.getState().retarget("thread:2");
+
+		expect(store.getState()).toMatchObject({
+			threadId: "thread:2",
+			open: true,
+			surfaces: ["files", "artifacts"],
+			activeSurface: "artifacts",
+			trajectoryFocus: null,
+			pendingOpen: null,
+			artifactsScope: "global",
+			artifactsFilter: "code",
+			artifactsQuery: "app",
+			artifactsSelectedId: "artifact:1",
+		});
+	});
 });

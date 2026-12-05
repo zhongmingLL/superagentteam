@@ -7135,30 +7135,7 @@ svg {
 	}
 }
 
-/* F058: thread artifacts tab */
-.st-workspace-tabs {
-	display: flex;
-	gap: 2px;
-	padding: 4px 8px;
-	border-bottom: 1px solid var(--st-hairline);
-	flex: none;
-}
-
-.st-workspace-tab {
-	padding: 3px 10px;
-	border: 0;
-	border-radius: 999px;
-	background: transparent;
-	color: var(--st-muted);
-	font-size: 10.5px;
-	cursor: pointer;
-}
-
-.st-workspace-tab.is-active {
-	background: var(--st-surface-2);
-	color: var(--st-ink);
-}
-
+/* F083: workspace artifacts center */
 .st-artifacts-pane {
 	flex: 1;
 	min-height: 0;
@@ -7176,7 +7153,41 @@ svg {
 }
 
 .st-artifacts-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
 	padding: 6px 8px 4px;
+	flex: none;
+}
+
+.st-artifact-scopes {
+	display: inline-flex;
+	gap: 2px;
+	padding: 2px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 999px;
+	background: var(--st-surface-2);
+}
+
+.st-artifact-scope {
+	padding: 2px 9px;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--st-muted);
+	font-size: var(--st-text-ui);
+	cursor: pointer;
+}
+
+.st-artifact-scope.is-active {
+	background: var(--st-surface-1);
+	color: var(--st-ink);
+	box-shadow: var(--st-shadow-soft);
+}
+
+.st-artifacts-search-row {
+	padding: 0 8px 4px;
 	flex: none;
 }
 
@@ -7187,7 +7198,7 @@ svg {
 	border-radius: var(--st-radius-sm);
 	background: var(--st-surface-1);
 	color: var(--st-ink);
-	font-size: 10.5px;
+	font-size: var(--st-text-ui);
 }
 
 .st-artifact-filters {
@@ -7204,7 +7215,7 @@ svg {
 	border-radius: 999px;
 	background: transparent;
 	color: var(--st-muted);
-	font-size: 9.5px;
+	font-size: var(--st-text-caption);
 	cursor: pointer;
 }
 
@@ -7253,12 +7264,12 @@ svg {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	font-size: 11px;
+	font-size: var(--st-text-list-title);
 }
 
 .st-artifact-row-meta {
 	color: var(--st-muted);
-	font-size: 9px;
+	font-size: var(--st-text-caption);
 }
 
 .st-artifact-detail {
@@ -7277,24 +7288,24 @@ svg {
 
 .st-artifact-file-link {
 	color: var(--st-info);
-	font-size: 12px;
+	font-size: var(--st-text-value);
 	word-break: break-all;
 }
 
 .st-artifact-code {
 	margin: 0;
 	font-family: var(--st-font-mono);
-	font-size: 10.5px;
+	font-size: var(--st-text-meta);
 	line-height: 1.55;
 	white-space: pre;
 	overflow: auto;
 }
 
-.st-artifact-source {
+.st-artifact-actions {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
-	margin-top: auto;
+	gap: 6px;
 }
 
 /* F059: invocation trajectory tab */

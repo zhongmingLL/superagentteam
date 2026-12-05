@@ -40,7 +40,7 @@ invocation；列表先讲清「哪只猫、多久、几次工具、回复了什�
 ## 验收标准
 
 - [x] AC-1：Workspace 首页卡片新增「轨迹」；`WorkspaceSurface` 支持独立 `trajectory`；
-      「文件与代码」面板只保留「文件 / 产物」，不再出现轨迹 tab。
+      「文件与代码」面板只保留文件，不再出现轨迹 tab；产物后续由 F083 提升为独立 surface。
 - [x] AC-2：消息 hover 工具条与手机底部操作面板在可归属消息上显示「轨迹」；点击后
       Workspace 打开轨迹 surface，并选中该消息对应 invocation（input/userMessageId 或
       step.messageId 匹配）；无归属时显示可理解的提示，不静默失败。

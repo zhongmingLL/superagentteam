@@ -242,7 +242,8 @@ export function ThreadPage() {
 		return () => {
 			reset();
 			resetA2A();
-			useWorkspaceStore.getState().close();
+			const workspace = useWorkspaceStore.getState();
+			if (workspace.threadId === threadId) workspace.close();
 		};
 	}, [threadId, loadDetail, loadLatest, loadA2A, reset, resetA2A]);
 

@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest";
 
 import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
-import type { ArtifactsApi } from "@/domains/artifacts/api";
 import type { WorkspaceApi, WorkspaceTreeView } from "@/domains/workspace/api";
 import { useWorkspaceStore } from "@/domains/workspace/store";
 import { ApiError } from "@/lib/api/client.ts";
@@ -347,33 +346,12 @@ describe("F057 WorkspacePanel", () => {
 		expect(screen.queryByRole("button", { name: "编辑" })).not.toBeInTheDocument();
 	});
 
-	it("switches between files and artifacts tabs", async () => {
+	it("keeps artifacts out of the files panel", async () => {
 		const api = fakeApi();
-		const artifacts: ArtifactsApi = {
-			list: vi.fn(async () => ({
-				scannedMessages: 1,
-				truncated: false,
-				artifacts: [
-					{
-						id: "a1",
-						type: "image" as const,
-						name: "产物图",
-						url: "/uploads/a.png",
-						sourceMessageId: "msg:1",
-						createdAt: 1,
-					},
-				],
-			})),
-		};
-		render(<WorkspacePanel threadId="thread:1" api={api} artifactsApi={artifacts} onClose={vi.fn()} />);
+		render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
 		expect(await screen.findByRole("button", { name: /README\.md/ })).toBeInTheDocument();
-
-		fireEvent.click(screen.getByRole("tab", { name: "产物" }));
-		expect(await screen.findByRole("button", { name: /产物图/ })).toBeInTheDocument();
-		expect(artifacts.list).toHaveBeenCalledWith("thread:1");
-
-		fireEvent.click(screen.getByRole("tab", { name: "文件" }));
-		expect(screen.getByRole("button", { name: /README\.md/ })).toBeInTheDocument();
+		expect(screen.queryByRole("tab", { name: "产物" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("tab", { name: "文件" })).not.toBeInTheDocument();
 	});
 
 	it("searches content and opens the matched file at the highlighted line", async () => {

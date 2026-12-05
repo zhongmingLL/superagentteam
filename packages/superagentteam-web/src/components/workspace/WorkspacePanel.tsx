@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 
 import { MessageContent } from "@/components/chat/MessageContent";
 import { Icon } from "@/components/ui/Icon";
-import { ArtifactsPane } from "@/components/workspace/ArtifactsPane";
-import type { ArtifactsApi } from "@/domains/artifacts/api";
 import {
 	workspaceApi,
 	type WorkspaceEntryView,
@@ -145,7 +143,6 @@ export interface WorkspacePanelProps {
 	threadId: string;
 	rootLabel?: string;
 	api?: WorkspaceApi;
-	artifactsApi?: ArtifactsApi;
 	onClose: () => void;
 	embedded?: boolean;
 }
@@ -154,12 +151,9 @@ export function WorkspacePanel({
 	threadId,
 	rootLabel,
 	api = workspaceApi,
-	artifactsApi,
 	onClose,
 	embedded = false,
 }: WorkspacePanelProps) {
-	const [mode, setMode] = useState<"files" | "artifacts">("files");
-	const [artifactsRefresh, setArtifactsRefresh] = useState(0);
 	const [trees, setTrees] = useState<Record<string, WorkspaceTreeView>>({});
 	const [treeLoading, setTreeLoading] = useState<ReadonlySet<string>>(() => new Set());
 	const [treeErrors, setTreeErrors] = useState<Record<string, string>>({});
@@ -241,7 +235,6 @@ export function WorkspacePanel({
 	);
 
 	useEffect(() => {
-		setMode("files");
 		setTrees({});
 		setTreeErrors({});
 		setExpanded(new Set());
@@ -297,7 +290,6 @@ export function WorkspacePanel({
 
 	const openTab = useCallback(
 		async (path: string, line?: number): Promise<void> => {
-			setMode("files");
 			setLinkNotice(null);
 			setQuoteSelection(null);
 			revealInTree(path);
@@ -774,9 +766,6 @@ export function WorkspacePanel({
 	};
 
 	const rootTree = trees[""];
-	const selectMode = (next: "files" | "artifacts"): void => {
-		setMode(next);
-	};
 	const bodyStyle = { "--st-tree-width": `${treeWidth}px` } as CSSProperties;
 	const showSearchResults = searchQuery.trim() !== "";
 
@@ -792,11 +781,8 @@ export function WorkspacePanel({
 					<button
 						type="button"
 						className="st-icon-button"
-						aria-label={mode === "files" ? "刷新 Workspace" : "刷新产物"}
-						onClick={() => {
-							if (mode === "files") void refresh();
-							else setArtifactsRefresh((current) => current + 1);
-						}}
+						aria-label="刷新 Workspace"
+						onClick={() => void refresh()}
 						disabled={refreshing}
 					>
 						<Icon name="refresh" size={15} />
@@ -807,42 +793,6 @@ export function WorkspacePanel({
 				</div>
 			</header>
 			)}
-			<div className="st-workspace-tabs" role="tablist" aria-label="Workspace 模式">
-				<button
-					type="button"
-					role="tab"
-					aria-selected={mode === "files"}
-					className={`st-workspace-tab${mode === "files" ? " is-active" : ""}`}
-					onClick={() => selectMode("files")}
-				>
-					文件
-				</button>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={mode === "artifacts"}
-					className={`st-workspace-tab${mode === "artifacts" ? " is-active" : ""}`}
-					onClick={() => selectMode("artifacts")}
-				>
-					产物
-				</button>
-				{embedded ? (
-					<button
-						type="button"
-						className="st-icon-button st-workspace-refresh"
-						aria-label={mode === "files" ? "刷新 Workspace" : "刷新产物"}
-						onClick={() => {
-							if (mode === "files") void refresh();
-							else setArtifactsRefresh((current) => current + 1);
-						}}
-						disabled={refreshing}
-					>
-						<Icon name="refresh" size={14} />
-					</button>
-				) : null}
-			</div>
-			{mode === "files" ? (
-			<>
 				<div className="st-workspace-search" role="search">
 					<div className="st-workspace-search-row">
 						<input
@@ -861,6 +811,17 @@ export function WorkspacePanel({
 						>
 							{searchMode === "content" ? "内容" : "文件名"}
 						</button>
+						{embedded ? (
+							<button
+								type="button"
+								className="st-icon-button st-workspace-refresh"
+								aria-label="刷新 Workspace"
+								onClick={() => void refresh()}
+								disabled={refreshing}
+							>
+								<Icon name="refresh" size={14} />
+							</button>
+						) : null}
 					</div>
 				</div>
 				<div className="st-workspace-body" style={bodyStyle}>
@@ -1046,10 +1007,6 @@ export function WorkspacePanel({
 					</div>
 				</section>
 				</div>
-			</>
-			) : (
-				<ArtifactsPane threadId={threadId} api={artifactsApi} refreshSignal={artifactsRefresh} />
-			)}
 			{closingTab ? (
 				<div className="st-workspace-dialog-backdrop">
 					<div className="st-workspace-dialog" role="dialog" aria-modal="true" aria-label="未保存的修改">

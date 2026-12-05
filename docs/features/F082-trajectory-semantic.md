@@ -44,7 +44,7 @@ SAT 的 canonical 数据已经足够：
 - [x] AC-3：pi session JSONL 读取受 dataDir/pi-sessions 路径约束、大小/条目/内容截断和敏感字段脱敏；文件不可用时回退 ledger。
 - [x] AC-4：UI 列表展示 session 编号/ID、工具/消息/异常；详情展示 session/token 合计 tiles 和模型/工具交错时间线。列表不显示 token，避免把 attempt 的“最近一次模型调用”误当成整轮累计。
 - [x] AC-5：工具卡可展开 args/result；连续工具折叠为组并可展开；HOST CLI/MCP/A2A 来源和 ok/error/running 状态可读。
-- [ ] AC-6：web/daemon targeted tests、typecheck/build、E2E 全绿；3005 真实 thread 验收；独立 review 覆盖最终 HEAD。
+- [x] AC-6：web/daemon targeted tests、typecheck/build、E2E 全绿；3005 真实 thread 验收；独立 review 覆盖最终 HEAD。
 
 ## AC-E2E
 
@@ -65,7 +65,7 @@ SAT 的 canonical 数据已经足够：
 ### 前端
 
 - TrajectoryApi 增加 detail fetch；TrajectoryPane 列表/详情分离加载。
-- 列表卡片补 session/token/counts/id/preview。
+- 列表卡片补 session/counts/id/preview（token 只在详情展示，避免 attempt 的最近调用值被误读为整轮累计）。
 - 详情按 agent 分节：session header + token tiles + 语义时间线 + 工具详情/折叠组。
 - 390/1440、光暗主题沿用现有 token。
 
@@ -96,5 +96,22 @@ SAT 的 canonical 数据已经足够：
 - daemon 新增 `domains/trajectory/pi-session.ts`（有界 JSONL 读取 + 路径约束 + 脱敏）与 `semantic.ts`（模型/工具交错、token/session 汇总、ledger fallback）。
 - `GET /api/thread-trajectory` 增强 summary；新增 `GET /api/invocation-trajectory?threadId&invocationId` detail；owner/thread 校验沿用。
 - Hub `TrajectoryPane` 改为 list → detail；列表补 Session #/session id/工具/消息/异常；详情补 session/token 合计 tiles、模型输出卡、工具卡/折叠组、工具输入/结果、「原始记录」tab。详情 token 来自 pi transcript 每次模型调用 usage 的合计；attempt usage 是最后一次 message_end 的增量，不能当整轮累计。
-- 验证：daemon **681 passed / 5 skipped**；web **46 files / 259 tests**；typecheck/build green；全量浏览器 E2E **42/42**（F082 1/1）。
-- live 3005 待部署后补验收与截图。
+- 合入：#385 merged `c4b51f06b`（reviewed `f26958688`）；follow-up #387 merged `081cef3c`
+  （reviewed `e9a997d1c`，修复详情 header/token 行使用不同 usage 来源）；砚砚 approve；CI 5/5。
+- 验证：daemon **682 passed / 5 skipped**；web **46 files / 259 tests**；typecheck/build green；
+  全量浏览器 E2E **42/42**（F082 1/1）；doc-index/biome/daemon-layout/ts-imports green。
+- runtime 3005/3014 已部署 `081cef3c`（daemonBootId `692da5b8-b5fc-49b5-8e36-4d41780bcf2a`），
+  web/session/trajectory 200，health 双绿、write path ok。
+- 实机样本：`queue-测试` `thread:a77639866403233ee6ba42f39dc04cae` 的
+  `inv:...:msg:890dfdf2b267304467f0e68178de9edb`，Agent A Session #2、17 次工具、36 条消息、
+  5 段模型输出、token 输入 6,622 / 输出 3,968 / 缓存 547,089 / 推理 1,077 / 共 557,679。
+- 截图：`docs/design/F082/f082-live-3005-trajectory-list-1440.png`、`...detail-1440.png`、
+  `...tools-1440.png`、`...raw-1440.png`、`...detail-390.png`、`...tools-390.png`。
+
+## 后续（v2，非阻塞）
+
+- pi 的 stats 还会累加 `toolResult.message.usage`（nested tool calls 的嵌套用量）；当前
+  `transcriptUsage` 只累计 model/toolCall 事件，若真实 turn 使用 nested tool，token 合计会保守低计。
+- tool channel 未在 `StoredToolEvent` 中持久化，UI 显示「通道未知」。
+- `detail.invocation.agents[].usage`（ledger）与 `detail.agents[].usage`（transcript）语义不同，
+  API 消费者需使用后者获取整轮合计（report 已记录）。

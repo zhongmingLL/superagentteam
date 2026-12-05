@@ -98,7 +98,7 @@ created: 2026-10-25
 
 > F030.5 account/provider catalog design: [plan 0045](docs/plans/0045-f030.5-account-provider-catalog.md)
 
-| F082 | Trajectory v3 — session/token context + semantic model/tool timeline | in-progress — operator 2026-12-05：列表缺 Session #/id/消息数/工具数；单 agent 缺 tokens；轨迹应为 user → 模型输出 → 工具调用（输入/结果/来源/耗时，可折叠）→ 模型输出 → 结束 | 宪宪 | [F082](docs/features/F082-trajectory-semantic.md) |
+| F082 | Trajectory v3 — session/token context + semantic model/tool timeline | implemented — operator 2026-12-05：列表缺 Session #/id/消息数/工具数；单 agent 缺 tokens；轨迹应为 user → 模型输出 → 工具调用（输入/结果/来源/耗时，可折叠）→ 模型输出 → 结束。改动：list summary 带 agent session/usage/counts；新增 `GET /api/invocation-trajectory`；有界读取 `pi_session_file` JSONL（dataDir/pi-sessions 路径约束、8MB/5000 行、脱敏/截断），还原 assistant text/thinking/toolCall + toolResult 交错的 model/tool steps；工具卡显示本机/MCP/A2A、通道未知、ok/error/running、耗时、可展开 args/result，连续工具折叠；详情 token 用 pi 每次模型调用增量求和，attempt usage 只做 fallback；列表不显示 token 以免误导。PR #385 merged `c4b51f06b`（reviewed `f26958688`）、follow-up #387 merged `081cef3c`（reviewed `e9a997d1c`，header/token 行统一 + 真回归护栏），砚砚 approve，CI 5/5；daemon 682/5、web 259、全量 E2E 42/42；runtime 3005/3014 部署 `081cef3c`，`queue-测试` 真实 17 tools/5 model segments/557,679 tokens 实机验收；截图 `docs/design/F082/`；v2：nested toolResult usage / tool channel | 宪宪 | [F082](docs/features/F082-trajectory-semantic.md) |
 > （design only；固定 v1 vendor catalog 不再继续打补丁）。
 
 > Naming (F019): new and active docs use `superagentteam/Fxxx`; F001–F018 retain

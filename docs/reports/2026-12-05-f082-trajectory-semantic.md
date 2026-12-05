@@ -91,5 +91,28 @@ the detail request succeeds; the loading fallback shows the summary until then.
 
 ## Live
 
-Pending merge and deployment to runtime 3005. Live screenshots will be added under
-`docs/design/F082/`.
+- PR #385 merged `c4b51f06b`; follow-up PR #387 merged `081cef3c`.
+- runtime 3005/3014 deployed `081cef3c`; daemonBootId
+  `692da5b8-b5fc-49b5-8e36-4d41780bcf2a`; web/session/trajectory 200; health true; write path ok.
+- Live sample: `queue-测试` `thread:a77639866403233ee6ba42f39dc04cae`,
+  `inv:thread:a77639866403233ee6ba42f39dc04cae:msg:890dfdf2b267304467f0e68178de9edb`.
+  Agent A Session #2, 17 tools, 36 messages, 5 model segments; transcript token totals
+  input 6,622 / output 3,968 / cacheRead 547,089 / reasoning 1,077 / total 557,679.
+- Screenshots:
+  `docs/design/F082/f082-live-3005-trajectory-list-1440.png`,
+  `...detail-1440.png`, `...tools-1440.png`, `...raw-1440.png`,
+  `...detail-390.png`, `...tools-390.png`.
+
+## Review
+
+砚砚 approved:
+
+- #385 final HEAD `f26958688` + delta `12473ac45` (token semantics and list/detail usage).
+- #387 final HEAD `e9a997d1c` (summary token line uses detail agents; regression test proven red before fix).
+
+## v2 follow-ups
+
+- nested `toolResult.message.usage` is not yet included in transcript usage (conservative undercount).
+- tool channel remains unknown because `StoredToolEvent` does not persist it.
+- API semantic difference between `detail.invocation.agents[].usage` (ledger) and
+  `detail.agents[].usage` (transcript total) is documented; consumers should use the latter.

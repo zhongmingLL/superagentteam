@@ -1,6 +1,7 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import type { InvocationTrajectory } from "@superagentteam/shared/types";
+import { useNavigate } from "react-router-dom";
 
 import type { AgentView } from "@/domains/agent/api";
 import type { TrajectoryApi } from "@/domains/trajectory/api";
@@ -86,6 +87,12 @@ export interface ObservabilityFilterOption {
 	label: string;
 }
 
+interface InvocationOption {
+	threadId: string;
+	threadTitle: string;
+	invocation: InvocationTrajectory;
+}
+
 function defaultAgentLabel(agentId: string): string {
 	return agentId;
 }
@@ -122,6 +129,7 @@ export function ObservabilityPanel({
 	agentLabel,
 }: ObservabilityPanelProps) {
 	const titleId = useId();
+	const navigate = useNavigate();
 	const [tab, setTab] = useState<Tab>("traces");
 	const [health, setHealth] = useState<TelemetryHealthResponse | null>(null);
 	const [traces, setTraces] = useState<TraceResponse | null>(null);
@@ -132,9 +140,13 @@ export function ObservabilityPanel({
 	const [selected, setSelected] = useState<TelemetrySpan | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | undefined>();
-	const [invocations, setInvocations] = useState<InvocationTrajectory[]>([]);
+	const [invocations, setInvocations] = useState<InvocationOption[]>([]);
 	const [invocationStatus, setInvocationStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
 	const resolveAgentLabel = agentLabel ?? defaultAgentLabel;
+	const threadOptionsRef = useRef(threadOptions);
+	threadOptionsRef.current = threadOptions;
+	const threadOptionKey = threadOptions?.map((option) => option.value).join("|") ?? threadId ?? "";
+	const invocationRequestRef = useRef(false);
 
 	const traceQuery = useMemo(() => {
 		if (filterValue.trim() === "") return { limit: 100 };
@@ -197,13 +209,43 @@ export function ObservabilityPanel({
 
 	useEffect(() => {
 		let alive = true;
-		if (!trajectoryApi || !threadId) return;
+		if (filterKind !== "invocation" || invocationRequestRef.current || !trajectoryApi) return;
+		invocationRequestRef.current = true;
+		const options = threadOptionsRef.current;
+		const threads = (
+			options && options.length > 0
+				? options
+				: threadId
+					? [{ value: threadId, label: `当前 thread · ${shortId(threadId)}` }]
+					: []
+		).slice(0, 20);
+		if (threads.length === 0) {
+			setInvocationStatus("ready");
+			return;
+		}
 		setInvocationStatus("loading");
-		trajectoryApi
-			.get(threadId, 50)
-			.then((result) => {
+		Promise.all(
+			threads.map(async (thread) => {
+				try {
+					const result = await trajectoryApi.get(thread.value, 50);
+					return result.invocations.map((invocation) => ({
+						threadId: thread.value,
+						threadTitle: thread.label,
+						invocation,
+					}));
+				} catch {
+					return [];
+				}
+			}),
+		)
+			.then((groups) => {
 				if (!alive) return;
-				setInvocations(result.invocations);
+				setInvocations(
+					groups
+						.flat()
+						.sort((left, right) => right.invocation.createdAt - left.invocation.createdAt)
+						.slice(0, 50),
+				);
 				setInvocationStatus("ready");
 			})
 			.catch(() => {
@@ -211,8 +253,9 @@ export function ObservabilityPanel({
 			});
 		return () => {
 			alive = false;
+			invocationRequestRef.current = false;
 		};
-	}, [threadId, trajectoryApi]);
+	}, [filterKind, threadId, threadOptionKey, trajectoryApi]);
 
 	const filterOptions = useMemo<ObservabilityFilterOption[]>(() => {
 		if (filterKind === "thread") {
@@ -220,18 +263,44 @@ export function ObservabilityPanel({
 			return threadId ? [{ value: threadId, label: `当前 thread · ${shortId(threadId)}` }] : [];
 		}
 		if (filterKind === "invocation") {
-			return invocations.map((invocation) => {
+			return invocations.map((item) => {
+				const { invocation, threadTitle } = item;
 				const agentsText =
 					invocation.agents.map((agent) => resolveAgentLabel(agent.agentId)).join("、") || "未记录 Agent";
+				const response = invocation.steps.find((step) => step.kind === "response" && step.messageId);
+				const preview = response?.preview ?? "无回复";
+				const snippet = Array.from(preview).slice(0, 10).join("");
 				return {
 					value: invocation.invocationId,
-					label: `${agentsText} · ${invocation.toolCount} tools · ${formatRelative(invocation.createdAt)} · ${invocationStatusLabel(invocation.status)}`,
+					label: `${threadTitle} · ${agentsText} · ${formatRelative(invocation.createdAt)} · ${invocationStatusLabel(invocation.status)} · ${snippet}`,
 				};
 			});
 		}
 		if (filterKind === "turn") return turnOptions ? [...turnOptions] : [];
 		return (agents ?? []).map((agent) => ({ value: agent.id, label: agent.displayName }));
 	}, [agents, filterKind, invocations, resolveAgentLabel, threadId, threadOptions, turnOptions]);
+
+	const invocationByValue = useMemo(
+		() => new Map(invocations.map((item) => [item.invocation.invocationId, item])),
+		[invocations],
+	);
+	const selectedInvocation = filterKind === "invocation" ? invocationByValue.get(filterValue) : undefined;
+
+	useEffect(() => {
+		if (filterOptions.length === 0) {
+			if (filterValue !== "") setFilterValue("");
+			return;
+		}
+		if (!filterOptions.some((option) => option.value === filterValue)) {
+			setFilterValue(filterOptions[0]!.value);
+		}
+	}, [filterOptions, filterValue]);
+
+	const jumpToInvocationReply = (option: InvocationOption): void => {
+		const response = option.invocation.steps.find((step) => step.kind === "response" && step.messageId);
+		if (!response?.messageId) return;
+		navigate(`/thread/${encodeURIComponent(option.threadId)}?message=${encodeURIComponent(response.messageId)}`);
+	};
 
 	const changeFilterKind = (next: TraceFilterKind): void => {
 		setFilterKind(next);
@@ -332,7 +401,11 @@ export function ObservabilityPanel({
 								<option value="agent">Agent</option>
 							</select>
 							<select aria-label="过滤值" value={filterValue} onChange={(event) => setFilterValue(event.target.value)}>
-								<option value="">选择 {FILTER_LABEL[filterKind]}</option>
+								{filterOptions.length === 0 ? (
+									<option value="" disabled>
+										{invocationStatus === "loading" && filterKind === "invocation" ? "加载中…" : "暂无可选项"}
+									</option>
+								) : null}
 								{filterOptions.map((option) => (
 									<option key={option.value} value={option.value}>
 										{option.label}
@@ -351,6 +424,23 @@ export function ObservabilityPanel({
 						) : null}
 						{invocationStatus !== "loading" && filterOptions.length === 0 && filterKind !== "thread" ? (
 							<p className="st-field-note">暂无可选的 {FILTER_LABEL[filterKind]}；先产生一次相应活动。</p>
+						) : null}
+						{filterKind === "invocation" && selectedInvocation ? (
+							<div className="st-observability-filter-note">
+								{selectedInvocation.invocation.steps.some(
+									(step) => step.kind === "response" && step.messageId,
+								) ? (
+									<button
+										type="button"
+										className="st-link-button st-observability-jump-reply"
+										onClick={() => jumpToInvocationReply(selectedInvocation)}
+									>
+										跳到这条回复
+									</button>
+								) : (
+									<span className="st-field-note">这条调用没有可跳转的回复消息。</span>
+								)}
+							</div>
 						) : null}
 						<div className="st-observability-trace-layout">
 							<div className="st-observability-trace-list" role="list">

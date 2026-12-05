@@ -1,5 +1,7 @@
 import type { InvocationTrajectory } from "@superagentteam/shared/types";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 import { ObservabilityPanel } from "@/components/observability/ObservabilityPanel";
@@ -75,10 +77,24 @@ function api(): Pick<TelemetryApi, "traces" | "metrics" | "logs" | "health"> {
 	};
 }
 
+function LocationProbe() {
+	const location = useLocation();
+	return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+}
+
+function renderPanel(ui: ReactElement) {
+	return render(
+		<MemoryRouter initialEntries={["/thread/thread:1"]}>
+			{ui}
+			<LocationProbe />
+		</MemoryRouter>,
+	);
+}
+
 describe("observability panel", () => {
 	it("shows health, traces and span detail", async () => {
 		const fake = api();
-		render(<ObservabilityPanel threadId="thread:1" api={fake} />);
+		renderPanel(<ObservabilityPanel threadId="thread:1" api={fake} />);
 		expect(await screen.findByText("调用链缓存")).toBeInTheDocument();
 		expect((await screen.findAllByText("模型回合")).length).toBeGreaterThan(0);
 		expect(screen.getByText("superagentteam.turn")).toBeInTheDocument();
@@ -91,7 +107,7 @@ describe("observability panel", () => {
 
 	it("loads metrics and logs tabs", async () => {
 		const fake = api();
-		render(<ObservabilityPanel threadId="thread:1" api={fake} />);
+		renderPanel(<ObservabilityPanel threadId="thread:1" api={fake} />);
 		await screen.findByText(/原始属性/);
 		fireEvent.click(screen.getByRole("tab", { name: "指标" }));
 		expect(await screen.findByText("superagentteam_turns_completed_total")).toBeInTheDocument();
@@ -109,7 +125,7 @@ describe("observability panel", () => {
 			truncated: false,
 		}));
 		const onOpenTrajectory = vi.fn();
-		render(
+		renderPanel(
 			<ObservabilityPanel
 				threadId="thread:1"
 				api={fake}
@@ -129,7 +145,7 @@ describe("observability panel", () => {
 			spans: [],
 			truncated: false,
 		}));
-		render(<ObservabilityPanel threadId="thread:1" api={fake} />);
+		renderPanel(<ObservabilityPanel threadId="thread:1" api={fake} />);
 		expect(await screen.findByText(/telemetry 已关闭/)).toBeInTheDocument();
 	});
 
@@ -140,7 +156,15 @@ describe("observability panel", () => {
 			status: "completed",
 			createdAt: Date.now() - 60_000,
 			targetAgentIds: ["a1"],
-			steps: [],
+			steps: [
+				{
+					kind: "response",
+					at: Date.now() - 60_000,
+					status: "completed",
+					messageId: "msg:reply",
+					preview: "最终回复内容",
+				},
+			],
 			agents: [
 				{
 					agentId: "a1",
@@ -157,7 +181,7 @@ describe("observability panel", () => {
 		const fakeTrajectory = {
 			get: vi.fn(async () => ({ invocations: [invocation], scannedInvocations: 1, truncated: false })),
 		};
-		render(
+		renderPanel(
 			<ObservabilityPanel
 				threadId="thread:1"
 				api={fake}
@@ -168,10 +192,16 @@ describe("observability panel", () => {
 				agentLabel={(id) => (id === "a1" ? "Agent a1" : id)}
 			/>,
 		);
-		await waitFor(() => expect(fakeTrajectory.get).toHaveBeenCalledWith("thread:1", 50));
 		expect(screen.getByRole("option", { name: "Thread One" })).toBeInTheDocument();
+		expect(screen.queryByRole("option", { name: "选择 Thread" })).not.toBeInTheDocument();
 		fireEvent.change(screen.getByLabelText("过滤维度"), { target: { value: "invocation" } });
-		expect(await screen.findByRole("option", { name: /Agent a1 · 3 tools/ })).toBeInTheDocument();
+		await waitFor(() => expect(fakeTrajectory.get).toHaveBeenCalledWith("thread:1", 50));
+		expect(screen.queryByRole("option", { name: "选择 Invocation" })).not.toBeInTheDocument();
+		expect(
+			await screen.findByRole("option", { name: /Thread One · Agent a1 · .* · 完成 · 最终回复内容/ }),
+		).toBeInTheDocument();
+		fireEvent.click(await screen.findByRole("button", { name: "跳到这条回复" }));
+		expect(screen.getByTestId("location")).toHaveTextContent(/message=msg%3Areply/);
 		fireEvent.change(screen.getByLabelText("过滤维度"), { target: { value: "turn" } });
 		expect(screen.getByRole("option", { name: "Agent a1 · 运行中" })).toBeInTheDocument();
 		fireEvent.change(screen.getByLabelText("过滤维度"), { target: { value: "agent" } });

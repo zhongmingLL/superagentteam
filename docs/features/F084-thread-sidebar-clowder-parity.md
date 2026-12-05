@@ -177,7 +177,7 @@ operator 2026-12-05/06 live 反馈：视图 tabs 箭头未出现时仍占位；�
 - Screenshots: `docs/design/F084/f084-followup3f-thread-1440.png`、
   `f084-followup3f-sidebar-1440.png`、`f084-followup3f-home-1440.png`、
   `f084-followup3f-home-390.png`；E2E 截图 `f084-followup3-e2e-*.png`。
-- PR: pending review（follow-up #3）；merge/live evidence to be recorded at close.
+- PR #414（follow-up #3）：CI/review pending；merge/live evidence to be recorded at close.
 
 ## Verification
 

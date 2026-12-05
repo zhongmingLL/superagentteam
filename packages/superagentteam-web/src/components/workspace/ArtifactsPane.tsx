@@ -1,14 +1,18 @@
-import type { ThreadArtifact, ThreadArtifactType, ThreadArtifactsView } from "@superagentteam/shared/types";
+import type {
+	ThreadArtifact,
+	ThreadArtifactScope,
+	ThreadArtifactType,
+	ThreadArtifactsView,
+} from "@superagentteam/shared/types";
 import { useEffect, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
 import { DiffViewer } from "@/components/workspace/DiffViewer";
 import { artifactsApi, type ArtifactsApi } from "@/domains/artifacts/api";
+import { type ArtifactFilter, useWorkspaceStore } from "@/domains/workspace/store";
 import { formatRelative } from "@/lib/time";
 
-type Filter = "all" | ThreadArtifactType;
-
-const FILTERS: Array<{ value: Filter; label: string }> = [
+const FILTERS: Array<{ value: ArtifactFilter; label: string }> = [
 	{ value: "all", label: "全部" },
 	{ value: "image", label: "图片" },
 	{ value: "file", label: "文件" },
@@ -54,25 +58,70 @@ function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : "加载产物失败";
 }
 
+function downloadName(artifact: ThreadArtifact): string {
+	return (artifact.fileName ?? artifact.name).replaceAll("/", "_") || "artifact";
+}
+
+function triggerDownload(href: string, name: string): void {
+	const anchor = document.createElement("a");
+	anchor.href = href;
+	anchor.download = name;
+	anchor.rel = "noreferrer";
+	document.body.appendChild(anchor);
+	anchor.click();
+	anchor.remove();
+}
+
+function downloadArtifact(artifact: ThreadArtifact): void {
+	const url = safeUrl(artifact.url);
+	if (url) {
+		triggerDownload(url, downloadName(artifact));
+		return;
+	}
+	if (artifact.text !== undefined) {
+		const objectUrl = URL.createObjectURL(new Blob([artifact.text], { type: "text/plain;charset=utf-8" }));
+		try {
+			triggerDownload(objectUrl, downloadName(artifact));
+		} finally {
+			URL.revokeObjectURL(objectUrl);
+		}
+	}
+}
+
 export interface ArtifactsPaneProps {
 	threadId: string;
 	api?: ArtifactsApi;
 	refreshSignal?: number;
+	onOpenSource?: (artifact: ThreadArtifact) => void;
+	onOpenInFiles?: (artifact: ThreadArtifact) => void;
 }
 
-export function ArtifactsPane({ threadId, api = artifactsApi, refreshSignal = 0 }: ArtifactsPaneProps) {
+export function ArtifactsPane({
+	threadId,
+	api = artifactsApi,
+	refreshSignal = 0,
+	onOpenSource,
+	onOpenInFiles,
+}: ArtifactsPaneProps) {
+	const scope = useWorkspaceStore((state) => state.artifactsScope);
+	const filter = useWorkspaceStore((state) => state.artifactsFilter);
+	const query = useWorkspaceStore((state) => state.artifactsQuery);
+	const selectedId = useWorkspaceStore((state) => state.artifactsSelectedId);
+	const setScope = useWorkspaceStore((state) => state.setArtifactsScope);
+	const setFilter = useWorkspaceStore((state) => state.setArtifactsFilter);
+	const setQuery = useWorkspaceStore((state) => state.setArtifactsQuery);
+	const setSelectedId = useWorkspaceStore((state) => state.setArtifactsSelectedId);
 	const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
 	const [view, setView] = useState<ThreadArtifactsView | undefined>();
 	const [error, setError] = useState<string | undefined>();
-	const [filter, setFilter] = useState<Filter>("all");
-	const [query, setQuery] = useState("");
-	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const [refreshNonce, setRefreshNonce] = useState(0);
 
 	useEffect(() => {
 		let alive = true;
 		setStatus("loading");
-		api
-			.list(threadId)
+		setView(undefined);
+		const request = scope === "global" ? api.listGlobal() : api.list(threadId);
+		request
 			.then((result) => {
 				if (!alive) return;
 				setView(result);
@@ -87,7 +136,7 @@ export function ArtifactsPane({ threadId, api = artifactsApi, refreshSignal = 0 
 		return () => {
 			alive = false;
 		};
-	}, [api, threadId, refreshSignal]);
+	}, [api, refreshNonce, refreshSignal, scope, threadId]);
 
 	const artifacts = view?.artifacts ?? [];
 	const filtered = useMemo(() => {
@@ -95,7 +144,7 @@ export function ArtifactsPane({ threadId, api = artifactsApi, refreshSignal = 0 
 		return artifacts.filter((artifact) => {
 			if (filter !== "all" && artifact.type !== filter) return false;
 			if (needle === "") return true;
-			return [artifact.name, artifact.fileName ?? "", artifact.languageHint ?? ""]
+			return [artifact.name, artifact.fileName ?? "", artifact.languageHint ?? "", artifact.threadTitle ?? ""]
 				.join(" ")
 				.toLowerCase()
 				.includes(needle);
@@ -103,13 +152,54 @@ export function ArtifactsPane({ threadId, api = artifactsApi, refreshSignal = 0 
 	}, [artifacts, filter, query]);
 	const selected = artifacts.find((artifact) => artifact.id === selectedId) ?? null;
 
-	const countFor = (value: Filter): number =>
+	useEffect(() => {
+		if (selectedId !== null && !artifacts.some((artifact) => artifact.id === selectedId)) {
+			setSelectedId(null);
+		}
+	}, [artifacts, selectedId, setSelectedId]);
+
+	const countFor = (value: ArtifactFilter): number =>
 		value === "all" ? artifacts.length : artifacts.filter((artifact) => artifact.type === value).length;
+	const changeScope = (next: ThreadArtifactScope): void => {
+		if (next === scope) return;
+		setScope(next);
+	};
 
 	return (
 		<div className="st-artifacts-pane">
 			<div className="st-artifacts-list">
 				<div className="st-artifacts-toolbar">
+					<div className="st-artifact-scopes" role="tablist" aria-label="产物范围">
+						<button
+							type="button"
+							role="tab"
+							aria-selected={scope === "thread"}
+							className={`st-artifact-scope${scope === "thread" ? " is-active" : ""}`}
+							onClick={() => changeScope("thread")}
+						>
+							当前会话
+						</button>
+						<button
+							type="button"
+							role="tab"
+							aria-selected={scope === "global"}
+							className={`st-artifact-scope${scope === "global" ? " is-active" : ""}`}
+							onClick={() => changeScope("global")}
+						>
+							全局
+						</button>
+					</div>
+					<button
+						type="button"
+						className="st-icon-button"
+						aria-label="刷新产物"
+						title="刷新"
+						onClick={() => setRefreshNonce((current) => current + 1)}
+					>
+						<Icon name="refresh" size={14} />
+					</button>
+				</div>
+				<div className="st-artifacts-search-row">
 					<input
 						type="search"
 						className="st-artifacts-search"
@@ -141,7 +231,9 @@ export function ArtifactsPane({ threadId, api = artifactsApi, refreshSignal = 0 
 						</p>
 					) : null}
 					{status === "ready" && filtered.length === 0 ? (
-						<p className="st-workspace-note">没有匹配的产物</p>
+						<p className="st-workspace-note">
+							{scope === "global" ? "还没有全局产物" : "还没有当前会话产物"}
+						</p>
 					) : null}
 					{filtered.map((artifact) => (
 						<button
@@ -154,12 +246,17 @@ export function ArtifactsPane({ threadId, api = artifactsApi, refreshSignal = 0 
 							<span className="st-artifact-row-main">
 								<span className="st-artifact-row-name">{artifact.name}</span>
 								<span className="st-artifact-row-meta">
+									{scope === "global" && artifact.threadTitle ? `${artifact.threadTitle} · ` : ""}
 									{TYPE_LABEL[artifact.type]} · {formatRelative(artifact.createdAt)}
 								</span>
 							</span>
 						</button>
 					))}
-					{view?.truncated ? <p className="st-workspace-note">仅扫描最近 500 条消息</p> : null}
+					{view?.truncated ? (
+						<p className="st-workspace-note">
+							仅展示最近 {view.threadCount ?? "?"} 个会话 / 最多 500 条产物
+						</p>
+					) : null}
 				</div>
 			</div>
 			<section className="st-artifact-detail" aria-label="产物预览">
@@ -168,19 +265,42 @@ export function ArtifactsPane({ threadId, api = artifactsApi, refreshSignal = 0 
 					{selected ? <span className="st-workspace-viewer-size">{TYPE_LABEL[selected.type]}</span> : null}
 				</header>
 				<div className="st-workspace-viewer-body">
-					{selected ? <ArtifactDetail artifact={selected} /> : <p className="st-workspace-empty">选择一个产物查看</p>}
+					{selected ? (
+						<ArtifactDetail
+							artifact={selected}
+							scope={scope}
+							onOpenSource={onOpenSource}
+							onOpenInFiles={onOpenInFiles}
+						/>
+					) : (
+						<p className="st-workspace-empty">选择一个产物查看</p>
+					)}
 				</div>
 			</section>
 		</div>
 	);
 }
 
-function ArtifactDetail({ artifact }: { artifact: ThreadArtifact }) {
+function ArtifactDetail({
+	artifact,
+	scope,
+	onOpenSource,
+	onOpenInFiles,
+}: {
+	artifact: ThreadArtifact;
+	scope: ThreadArtifactScope;
+	onOpenSource?: (artifact: ThreadArtifact) => void;
+	onOpenInFiles?: (artifact: ThreadArtifact) => void;
+}) {
 	const url = safeUrl(artifact.url);
 	const meta = [artifact.mimeType, formatBytes(artifact.fileSize), artifact.languageHint]
 		.filter((item): item is string => item !== undefined && item !== "")
 		.join(" · ");
-	const jumpToSource = () => {
+	const jumpToSource = (): void => {
+		if (scope === "global") {
+			onOpenSource?.(artifact);
+			return;
+		}
 		const target = document.querySelector(
 			`[data-message-id="${artifact.sourceMessageId.replaceAll('"', '\\"')}"]`,
 		);
@@ -188,8 +308,31 @@ function ArtifactDetail({ artifact }: { artifact: ThreadArtifact }) {
 			target.scrollIntoView({ behavior: "smooth", block: "center" });
 		}
 	};
+	const canDownload = safeUrl(artifact.url) !== undefined || artifact.text !== undefined;
 	return (
 		<div className="st-artifact-detail-body">
+			<div className="st-artifact-actions">
+				{canDownload ? (
+					<button type="button" className="st-button st-button-secondary" onClick={() => downloadArtifact(artifact)}>
+						下载
+					</button>
+				) : null}
+				<button type="button" className="st-button st-button-secondary" onClick={jumpToSource}>
+					{scope === "global" ? "打开来源" : "跳回原消息"}
+				</button>
+				{artifact.workspacePath && onOpenInFiles ? (
+					<button
+						type="button"
+						className="st-button st-button-secondary"
+						onClick={() => onOpenInFiles(artifact)}
+					>
+						在文件系统打开
+					</button>
+				) : null}
+			</div>
+			{artifact.threadTitle && scope === "global" ? (
+				<p className="st-workspace-note">来源会话：{artifact.threadTitle}</p>
+			) : null}
 			{artifact.type === "image" ? (
 				url ? (
 					<img className="st-workspace-image" src={url} alt={artifact.name} />
@@ -202,7 +345,13 @@ function ArtifactDetail({ artifact }: { artifact: ThreadArtifact }) {
 			) : null}
 			{artifact.type === "file" ? (
 				url ? (
-					<a className="st-artifact-file-link" href={url} target="_blank" rel="noreferrer">
+					<a
+						className="st-artifact-file-link"
+						href={url}
+						download={artifact.fileName ?? artifact.name}
+						target="_blank"
+						rel="noreferrer"
+					>
 						{artifact.fileName ?? artifact.name}
 					</a>
 				) : (
@@ -218,12 +367,6 @@ function ArtifactDetail({ artifact }: { artifact: ThreadArtifact }) {
 				</pre>
 			) : null}
 			{meta ? <p className="st-workspace-note">{meta}</p> : null}
-			<div className="st-artifact-source">
-				<span className="st-workspace-note">来源消息</span>
-				<button type="button" className="st-link-button" onClick={jumpToSource}>
-					跳回原消息
-				</button>
-			</div>
 		</div>
 	);
 }

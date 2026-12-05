@@ -25,7 +25,7 @@ workspace 相关入口，点击进入对应内容。
 
 - thread 顶栏只保留一个右侧栏按钮；点击打开/收起右侧栏，`aria-expanded` 正确。
 - 右侧栏顶部三个 tab：**文件 / Sessions / Observability**；默认文件。
-- 文件：现有 `WorkspacePanel` 全部行为（文件树 + 预览 + 产物 + 轨迹）。
+- 文件：`WorkspacePanel` 的文件树 + 预览（产物/轨迹后续为独立 surface）。
 - Sessions：session chain（列表 / transcript / seal），原 modal 内容改为栏内展示。
 - Observability：telemetry（health / traces / metrics / logs），原 modal 内容改为
   栏内展示。
@@ -96,7 +96,7 @@ workspace 相关入口，点击进入对应内容。
 - 导出稿：`docs/design/F065/exports/f065-design-files-1440.png`、
   `f065-design-sessions-1440.png`、`f065-design-observability-1440.png`、
   `f065-design-390.png`。设计要点：右栏 400px、顶部三 tab（文件 / Sessions /
-  Observability）、文件 section 保留 Workspace 自身三 tab（文件/产物/轨迹）、
+  Observability）、文件 section 只保留文件树/预览（产物与轨迹为独立 surface）、
   Observability 在窄栏内上下堆叠、390 全屏覆盖。
 - 源稿：pencil canvas `F065 · Workspace Right Rail · 1440` /
   `RightRail · Sessions` / `RightRail · Observability` /

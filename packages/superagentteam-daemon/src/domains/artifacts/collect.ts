@@ -29,6 +29,18 @@ function basename(url: string): string {
 	}
 }
 
+function workspacePath(value: unknown): string | undefined {
+	const path = text(value)?.replaceAll("\\", "/").trim();
+	if (!path || path.startsWith("/") || /^[a-zA-Z]:\//.test(path) || path.includes("\0")) return undefined;
+	if (path.split("/").some((part) => part === "..")) return undefined;
+	return path;
+}
+
+function fileWorkspacePath(fileName: string | undefined): string | undefined {
+	const path = workspacePath(fileName);
+	return path?.includes("/") ? path : undefined;
+}
+
 function artifactBase(message: StoredMessage, blockId: string, index: number) {
 	return {
 		id: `${message.id}:${blockId}:${index}`,
@@ -52,10 +64,12 @@ export function collectThreadArtifacts(
 					const url = text(data.url);
 					const fileName = text(data.fileName);
 					if (!url && !fileName) break;
+					const path = fileWorkspacePath(fileName);
 					artifacts.push({
 						...artifactBase(message, block.id, artifacts.length),
 						type: "file",
 						name: fileName ?? (url ? basename(url) : "文件"),
+						...(path ? { workspacePath: path } : {}),
 						...(url ? { url } : {}),
 						...(fileName ? { fileName } : {}),
 						...(text(data.mimeType) ? { mimeType: text(data.mimeType)! } : {}),
@@ -93,10 +107,12 @@ export function collectThreadArtifacts(
 				case "diff": {
 					const diff = text(data.diff);
 					if (!diff) break;
+					const path = workspacePath(data.filePath);
 					artifacts.push({
 						...artifactBase(message, block.id, artifacts.length),
 						type: "code",
 						name: text(data.filePath) ?? "diff",
+						...(path ? { workspacePath: path } : {}),
 						text: diff,
 						...(text(data.languageHint) ? { languageHint: text(data.languageHint)! } : {}),
 					});

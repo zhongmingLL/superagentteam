@@ -2,6 +2,7 @@ import type { WorkspaceSurface } from "@/domains/workspace/store";
 
 const CARDS: Array<{ surface: Exclude<WorkspaceSurface, "home">; name: string; description: string }> = [
 	{ surface: "files", name: "文件与代码", description: "浏览与打开工作区文件" },
+	{ surface: "artifacts", name: "产物", description: "查看当前会话与全局产物" },
 	{ surface: "changes", name: "变更", description: "看看这次改了什么" },
 	{ surface: "git", name: "Git", description: "分支、提交与仓库状态" },
 	{ surface: "preview", name: "页面预览", description: "打开当前 worktree 的 Browser" },

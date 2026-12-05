@@ -18,11 +18,11 @@ function readStyle(name: "tokens.css" | "global.css"): string {
 	return readFileSync(join(process.cwd(), "src", "styles", name), "utf8");
 }
 
-function observabilityFontSizes(css: string): Array<{ selector: string; value: string }> {
+function sectionFontSizes(css: string, marker: string): Array<{ selector: string; value: string }> {
 	const declarations: Array<{ selector: string; value: string }> = [];
 	for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
 		const selector = rule[1].trim();
-		if (!selector.includes(".st-observability")) continue;
+		if (!selector.includes(marker)) continue;
 		for (const declaration of rule[2].matchAll(/font-size:\s*([^;]+);/g)) {
 			declarations.push({ selector, value: declaration[1].trim() });
 		}
@@ -39,12 +39,18 @@ describe("Hub typography standard", () => {
 	});
 
 	it("keeps every Observability font-size on the shared text scale", () => {
-		const declarations = observabilityFontSizes(readStyle("global.css"));
+		const declarations = sectionFontSizes(readStyle("global.css"), ".st-observability");
 		expect(declarations.length).toBeGreaterThan(10);
 		for (const { selector, value } of declarations) {
-			expect(value, selector).toMatch(
-				/^var\(--st-text-(caption|meta|ui|value|list-title|body|title|page-title)\)$/,
-			);
+			expect(value, selector).toMatch(/^var\(--st-text-(caption|meta|ui|value|list-title|body|title|page-title)\)$/);
+		}
+	});
+
+	it("keeps every artifacts-center font-size on the shared text scale", () => {
+		const declarations = sectionFontSizes(readStyle("global.css"), ".st-artifact");
+		expect(declarations.length).toBeGreaterThan(5);
+		for (const { selector, value } of declarations) {
+			expect(value, selector).toMatch(/^var\(--st-text-(caption|meta|ui|value|list-title|body|title|page-title)\)$/);
 		}
 	});
 });

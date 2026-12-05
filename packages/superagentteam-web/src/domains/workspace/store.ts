@@ -1,8 +1,10 @@
+import type { ThreadArtifactScope, ThreadArtifactType } from "@superagentteam/shared/types";
 import { create } from "zustand";
 
 export type WorkspaceSurface =
 	| "home"
 	| "files"
+	| "artifacts"
 	| "sessions"
 	| "observability"
 	| "trajectory"
@@ -17,6 +19,8 @@ export interface TrajectoryFocus {
 	invocationId?: string;
 	nonce: number;
 }
+
+export type ArtifactFilter = "all" | ThreadArtifactType;
 
 const DEFAULT_WIDTH = 420;
 const MIN_WIDTH = 320;
@@ -50,8 +54,13 @@ export interface WorkspaceUiState {
 	width: number;
 	pendingOpen: { path: string; line?: number } | null;
 	trajectoryFocus: TrajectoryFocus | null;
+	artifactsScope: ThreadArtifactScope;
+	artifactsFilter: ArtifactFilter;
+	artifactsQuery: string;
+	artifactsSelectedId: string | null;
 	toggle(threadId: string): void;
 	openFor(threadId: string, surface?: WorkspaceSurface): void;
+	retarget(threadId: string): void;
 	openTrajectory(threadId: string, focus?: Omit<TrajectoryFocus, "threadId" | "nonce">): void;
 	openSurface(surface: WorkspaceSurface): void;
 	closeSurface(surface: WorkspaceSurface): void;
@@ -60,6 +69,10 @@ export interface WorkspaceUiState {
 	setWidth(width: number): void;
 	requestOpen(path: string, line?: number): void;
 	consumePendingOpen(): void;
+	setArtifactsScope(scope: ThreadArtifactScope): void;
+	setArtifactsFilter(filter: ArtifactFilter): void;
+	setArtifactsQuery(query: string): void;
+	setArtifactsSelectedId(id: string | null): void;
 	close(): void;
 }
 
@@ -72,6 +85,10 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 	width: readWidth(),
 	pendingOpen: null,
 	trajectoryFocus: null,
+	artifactsScope: "thread",
+	artifactsFilter: "all",
+	artifactsQuery: "",
+	artifactsSelectedId: null,
 	toggle(threadId) {
 		set((state) => {
 			if (state.threadId === threadId) {
@@ -95,6 +112,14 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 						? [...state.surfaces, surface]
 						: state.surfaces,
 		}));
+	},
+	retarget(threadId) {
+		set({
+			threadId,
+			open: true,
+			pendingOpen: null,
+			trajectoryFocus: null,
+		});
 	},
 	openTrajectory(threadId, focus = {}) {
 		set((state) => {
@@ -146,6 +171,18 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 	},
 	consumePendingOpen() {
 		set({ pendingOpen: null });
+	},
+	setArtifactsScope(scope) {
+		set({ artifactsScope: scope, artifactsSelectedId: null });
+	},
+	setArtifactsFilter(filter) {
+		set({ artifactsFilter: filter });
+	},
+	setArtifactsQuery(query) {
+		set({ artifactsQuery: query });
+	},
+	setArtifactsSelectedId(id) {
+		set({ artifactsSelectedId: id });
 	},
 	close() {
 		set({ open: false, fullscreen: false, pendingOpen: null, trajectoryFocus: null });

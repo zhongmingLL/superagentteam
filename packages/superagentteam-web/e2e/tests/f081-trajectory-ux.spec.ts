@@ -8,8 +8,8 @@ test("F081 opens trajectory as a standalone workspace surface with readable deta
 
 	await page.locator(".st-workspace-home-card").filter({ hasText: "文件与代码" }).click();
 	const files = rail.locator("aside[aria-label='Workspace']");
-	await expect(files.getByRole("tab", { name: "文件" })).toBeVisible();
-	await expect(files.getByRole("tab", { name: "轨迹" })).toHaveCount(0);
+	await expect(files.getByRole("tree", { name: "文件树" })).toBeVisible();
+	await expect(files.getByRole("tab")).toHaveCount(0);
 
 	await rail.getByRole("button", { name: "打开功能页" }).click();
 	await page.locator(".st-workspace-home-card").filter({ hasText: /^轨迹/ }).click();

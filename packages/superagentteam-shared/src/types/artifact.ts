@@ -1,5 +1,6 @@
 /** F058: thread-level artifact projection derived from message rich blocks. */
 export type ThreadArtifactType = "image" | "file" | "audio" | "code" | "text";
+export type ThreadArtifactScope = "thread" | "global";
 
 export interface ThreadArtifact {
 	id: string;
@@ -8,6 +9,11 @@ export interface ThreadArtifact {
 	sourceMessageId: string;
 	createdAt: number;
 	agentId?: string;
+	/** F083: source thread for global aggregation. */
+	threadId?: string;
+	threadTitle?: string;
+	/** F083: safe relative workspace path for "open in files". */
+	workspacePath?: string;
 	url?: string;
 	fileName?: string;
 	mimeType?: string;
@@ -20,4 +26,6 @@ export interface ThreadArtifactsView {
 	artifacts: ThreadArtifact[];
 	scannedMessages: number;
 	truncated: boolean;
+	scope?: ThreadArtifactScope;
+	threadCount?: number;
 }

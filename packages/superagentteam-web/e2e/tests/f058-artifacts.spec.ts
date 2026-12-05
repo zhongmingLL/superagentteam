@@ -4,9 +4,9 @@ test("F058 aggregates rich-block artifacts and filters/search/details them", asy
 	await page.goto("/");
 	await page.getByRole("link", { name: /F058 Artifacts E2E/ }).click();
 	await page.getByRole("button", { name: "打开 Workspace" }).click();
-	const panel = page.locator("aside[aria-label='Workspace']");
-	await page.locator(".st-workspace-home-card").filter({ hasText: "文件与代码" }).click();
-	await panel.getByRole("tab", { name: "产物" }).click();
+	const panel = page.locator("aside[aria-label='Workspace 侧栏']");
+	await page.locator(".st-workspace-home-card").filter({ hasText: "产物" }).click();
+	await expect(panel.getByRole("tab", { name: "当前会话" })).toHaveAttribute("aria-selected", "true");
 
 	await expect(panel.getByRole("button", { name: /图 A/ })).toBeVisible();
 	await expect(panel.getByRole("button", { name: /报告\.pdf/ })).toBeVisible();

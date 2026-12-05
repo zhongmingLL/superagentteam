@@ -605,4 +605,14 @@ F002 完成必须同时满足：
 
 ---
 
+### CI 时长优化（2026-12-05）
+
+- Required check 名称保持不变：`build-check-test` / `supply-chain` / `mcp-conformance`。
+- `build-check-test` 改为 fan-in：实际工作拆到并行 `verify`（build/check/门禁）与
+  `tests`（package/upstream 测试）；docs lane 只跑文档检查，`tests` 跳过。
+- docs-only 的 `supply-chain` / `mcp-conformance` 改为快速 no-op success；代码 lane
+  仍跑完整审计与 MCP conformance。每日 `npm-audit` 继续覆盖依赖审计。
+- 基线、拆分设计与预期收益见
+  [`reports/2026-12-05-ci-duration-optimization.md`](../reports/2026-12-05-ci-duration-optimization.md)。
+
 [宪宪/deepseek-flash🐾]

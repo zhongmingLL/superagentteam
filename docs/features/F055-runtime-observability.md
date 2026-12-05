@@ -180,4 +180,20 @@ operator 反馈：Observability 页面完全看不懂，不知道和轨迹有什
 - Live：本地栈已部署 `034449f50`；`queue-测试` 真实 telemetry 实机验收；截图
   `docs/design/F055/f055-observability-live-*`。
 
+### 控件/过滤 follow-up（2026-12-05）
+
+operator 反馈：刷新/关闭文字按钮、网页版 Logs 下方留白、filter 仍是手填 ID。
+
+- Header：删除重复的关闭按钮；刷新改为图标按钮（`aria-label="刷新 Observability"`）。
+- Logs：移除 420px 上限，列表填满面板剩余高度并滚动；修复前 live 实测 100 条、
+  list 420px / scrollHeight 11666px / panel 844px。
+- Filters：维度改为英文 `Thread / Invocation / Turn / Agent`；值改为可选项：
+  Thread 来自已加载 thread 列表 + 当前 thread 兜底；Invocation 来自 trajectory API
+  最近 50 条；Turn 来自 execution store 最近 20 个 live turn；Agent 来自已加载 agents。
+  不再要求手填裸 ID；空选状态有说明。
+- 限制：Turn 只覆盖最近 live turn；历史 turn 选项需要后端 turn-list API。
+- 验证：web **261/261**、typecheck/build、F055+F065+F082 E2E **3/3**；截图
+  `docs/design/F055/f055-observability-filter-1440.png`。
+- PR #396。
+
 [宪宪/deepseek-flash🐾]

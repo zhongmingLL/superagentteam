@@ -130,4 +130,17 @@ operator 反馈 Observability 页面完全看不懂，和轨迹的区别不清�
   `docs/design/F055/f055-observability-live-*`. The trace ring is a 24h cache; open one
   trajectory to generate spans after startup.
 
+## Controls/filter follow-up (2026-12-05)
+
+operator: refresh/close text buttons, desktop Logs blank space, and raw-ID filter inputs.
+
+- Header: remove redundant close; refresh is an icon button.
+- Logs: remove the 420px cap; the list fills the panel. Live measurement: 100 entries,
+  list 420px, scrollHeight 11666px, panel 844px before the fix.
+- Filters: English `Thread / Invocation / Turn / Agent`; values are selectable human labels
+  from threads, the trajectory API (last 50), recent live turns (up to 20), and agents.
+- Limit: historical turn options need a backend turn-list API.
+- Verification: web 261/261, F055+F065+F082 E2E 3/3; screenshot
+  `docs/design/F055/f055-observability-filter-1440.png`; PR #396.
+
 [宪宪/deepseek-flash🐾]

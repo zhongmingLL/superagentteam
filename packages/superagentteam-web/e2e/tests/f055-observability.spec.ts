@@ -14,9 +14,16 @@ test("F055 shows live telemetry traces, metrics, and logs for the active thread"
 	await rail.getByRole("button", { name: /Observability/ }).click();
 	const obs = page.locator("section[aria-label='Observability']");
 	await expect(obs.getByText("调用链缓存")).toBeVisible();
-	await expect(
-		obs.locator(".st-observability-trace-name").filter({ hasText: "轨迹读取" }).first(),
-	).toBeVisible();
+	await expect(obs.getByRole("button", { name: "刷新 Observability" })).toBeVisible();
+	await expect(obs.getByRole("button", { name: /^关闭$/ })).toHaveCount(0);
+	await expect(obs.locator(".st-observability-trace-name").filter({ hasText: "轨迹读取" }).first()).toBeVisible();
+	const filterKind = obs.getByLabel("过滤维度");
+	const filterValue = obs.getByLabel("过滤值");
+	await expect(filterValue.getByRole("option", { name: /F059 Trajectory E2E/ })).toHaveCount(1);
+	await filterKind.selectOption("Agent");
+	await expect(filterValue.getByRole("option", { name: /F064 Agent/ })).toHaveCount(1);
+	await filterKind.selectOption("Invocation");
+	await expect(filterValue.getByRole("option", { name: /F064 Agent · 3 tools/ })).toHaveCount(1);
 
 	await obs.getByRole("tab", { name: "指标" }).click();
 	await expect(obs.getByRole("table")).toBeVisible();

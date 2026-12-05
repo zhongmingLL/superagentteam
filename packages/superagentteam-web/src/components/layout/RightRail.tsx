@@ -1,8 +1,10 @@
-import { useEffect, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useMemo, type MouseEvent as ReactMouseEvent } from "react";
 
 import type { AgentView } from "@/domains/agent/api";
 import type { ArtifactsApi } from "@/domains/artifacts/api";
 import type { SessionApi } from "@/domains/session/api";
+import { useExecutionStore } from "@/domains/events/execution-store";
+import { useThreadStore } from "@/domains/thread/store";
 import type { TelemetryApi } from "@/domains/telemetry/api";
 import type { TrajectoryApi } from "@/domains/trajectory/api";
 import type { WorkspaceApi } from "@/domains/workspace/api";
@@ -13,6 +15,7 @@ import { WorkspaceHome } from "@/components/workspace/WorkspaceHome";
 import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
 import { TrajectoryPane } from "@/components/workspace/TrajectoryPane";
 import { Icon } from "@/components/ui/Icon";
+import { formatRelative } from "@/lib/time";
 
 const SURFACE_LABELS: Record<WorkspaceSurface, string> = {
 	home: "工作区",
@@ -32,6 +35,14 @@ const PLACEHOLDERS: Partial<Record<WorkspaceSurface, { title: string; note: stri
 	preview: { title: "页面预览", note: "当前 worktree 的页面预览（待接入）" },
 	tasks: { title: "任务", note: "任务与执行进度（待接入）" },
 };
+
+function shortId(value: string): string {
+	return value.length > 12 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value;
+}
+
+function defaultAgentLabel(agentId: string): string {
+	return agentId;
+}
 
 export interface RightRailProps {
 	threadId: string;
@@ -69,6 +80,33 @@ export function RightRail({
 	const setActiveSurface = useWorkspaceStore((state) => state.setActiveSurface);
 	const setFullscreen = useWorkspaceStore((state) => state.setFullscreen);
 	const setWidth = useWorkspaceStore((state) => state.setWidth);
+	const threads = useThreadStore((state) => state.threads);
+	const liveTurns = useExecutionStore((state) => state.turns);
+	const resolveAgentLabel = agentLabel ?? defaultAgentLabel;
+	const threadOptions = useMemo(() => {
+		const options = threads.map((thread) => ({
+			value: thread.id,
+			label: `${thread.title || "未命名 thread"} · ${shortId(thread.id)}`,
+		}));
+		if (!options.some((option) => option.value === threadId)) {
+			options.unshift({ value: threadId, label: `当前 thread · ${shortId(threadId)}` });
+		}
+		return options;
+	}, [threadId, threads]);
+	const turnOptions = useMemo(
+		() =>
+			Object.values(liveTurns)
+				.filter((turn) => turn.threadId === threadId)
+				.sort((left, right) => right.updatedAt - left.updatedAt)
+				.slice(0, 20)
+				.map((turn) => ({
+					value: turn.turnExecutionId,
+					label: `${resolveAgentLabel(turn.agentId)} · ${formatRelative(turn.startedAt)} · ${
+						turn.status === "running" ? "运行中" : turn.status === "done" ? "完成" : "失败"
+					}`,
+				})),
+		[liveTurns, resolveAgentLabel, threadId],
+	);
 
 	useEffect(() => {
 		const handler = (event: KeyboardEvent): void => {
@@ -188,7 +226,11 @@ export function RightRail({
 					<ObservabilityPanel
 						threadId={threadId}
 						api={telemetryApi}
-						onClose={onClose}
+						trajectoryApi={trajectoryApi}
+						threadOptions={threadOptions}
+						turnOptions={turnOptions}
+						agents={agents}
+						agentLabel={agentLabel}
 						onOpenTrajectory={() => openTrajectory(threadId)}
 					/>
 				) : null}

@@ -7,6 +7,17 @@ export function formatRelative(timestamp: number): string {
 	return new Intl.DateTimeFormat("zh-CN", { month: "short", day: "numeric" }).format(timestamp);
 }
 
+/** Compact, fixed-unit relative time for dense rows (1分前 / 1时前 / 1天前). */
+export function formatRelativeCompact(timestamp: number, now = Date.now()): string {
+	const diff = Math.max(0, now - timestamp);
+	if (diff < 60_000) return "1分前";
+	if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}分前`;
+	if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}时前`;
+	if (diff < 30 * 86_400_000) return `${Math.floor(diff / 86_400_000)}天前`;
+	if (diff < 365 * 86_400_000) return `${Math.floor(diff / (30 * 86_400_000))}月前`;
+	return `${Math.floor(diff / (365 * 86_400_000))}年前`;
+}
+
 export function formatElapsed(startedAt: number, now = Date.now()): string {
 	const minutes = Math.max(0, Math.floor((now - startedAt) / 60_000));
 	if (minutes < 1) return "不到 1 分";

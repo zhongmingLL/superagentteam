@@ -26,8 +26,26 @@ const SIDEBAR_VIEWS: Array<{ id: SidebarView; label: string; icon: "pin" | "cloc
 
 const SIDEBAR_MIN_WIDTH = 220;
 const SIDEBAR_MAX_WIDTH = 420;
-const SIDEBAR_DEFAULT_WIDTH = 280;
+const SIDEBAR_DEFAULT_WIDTH = 260;
 const SIDEBAR_WIDTH_KEY = "superagentteam:sidebar:width";
+
+function ExpandAllIcon(): React.ReactElement {
+	return (
+		<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+			<path d="M5 7l3-3 3 3" />
+			<path d="M5 9l3 3 3-3" />
+		</svg>
+	);
+}
+
+function CollapseAllIcon(): React.ReactElement {
+	return (
+		<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+			<path d="M5 4l3 3 3-3" />
+			<path d="M5 12l3-3 3 3" />
+		</svg>
+	);
+}
 
 function clampSidebarWidth(value: number): number {
 	return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(value)));
@@ -154,6 +172,16 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 		});
 	};
 
+	const expandAllProjects = (): void => {
+		setCollapsedProjects(new Set());
+	};
+
+	const collapseAllProjects = (): void => {
+		setCollapsedProjects(new Set(projectGroups.map((project) => project.path)));
+	};
+
+	const projectActionsDisabled = query.trim() !== "";
+
 	return (
 		<aside
 			className={`st-sidebar${open ? " is-open" : " is-collapsed"}`}
@@ -162,7 +190,6 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 		>
 			<div className="st-sidebar-header">
 				<div className="st-sidebar-heading">
-					<span className="st-sidebar-eyebrow">SuperAgentTeam</span>
 					<h2>Threads</h2>
 				</div>
 				<button type="button" className="st-icon-button st-sidebar-close" onClick={onClose} aria-label="关闭侧栏">
@@ -203,14 +230,16 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 				/>
 			</div>
 			<div className="st-sidebar-viewbar-wrap">
-				<button
-					type="button"
-					className={`st-sidebar-view-arrow is-left${viewOverflow.left ? "" : " is-hidden"}`}
-					aria-label="向左滚动视图"
-					onClick={() => scrollViews(-1)}
-				>
-					<Icon name="chevron" size={12} className="is-left" />
-				</button>
+				{viewOverflow.left ? (
+					<button
+						type="button"
+						className="st-sidebar-view-arrow is-left"
+						aria-label="向左滚动视图"
+						onClick={() => scrollViews(-1)}
+					>
+						<Icon name="chevron" size={12} className="is-left" />
+					</button>
+				) : null}
 				<div className="st-sidebar-viewbar" role="tablist" aria-label="对话视图" ref={viewBarRef}>
 					{SIDEBAR_VIEWS.map((item) => (
 						<button
@@ -226,14 +255,16 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 						</button>
 					))}
 				</div>
-				<button
-					type="button"
-					className={`st-sidebar-view-arrow is-right${viewOverflow.right ? "" : " is-hidden"}`}
-					aria-label="向右滚动视图"
-					onClick={() => scrollViews(1)}
-				>
-					<Icon name="chevron" size={12} />
-				</button>
+				{viewOverflow.right ? (
+					<button
+						type="button"
+						className="st-sidebar-view-arrow is-right"
+						aria-label="向右滚动视图"
+						onClick={() => scrollViews(1)}
+					>
+						<Icon name="chevron" size={12} />
+					</button>
+				) : null}
 			</div>
 			{view === "labels" && labels.length > 0 ? (
 				<div className="st-label-filter" aria-label="按标签筛选">
@@ -257,10 +288,39 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 					))}
 				</div>
 			) : null}
-			<div className="st-sidebar-section">
-				<span>THREADS</span>
-				<span>{threads.length}</span>
-			</div>
+			{view === "project" ? (
+				<div className="st-sidebar-section st-project-toolbar">
+					<span className="st-project-label">PROJECTS</span>
+					<span className="st-project-actions">
+						<button
+							type="button"
+							className="st-project-action"
+							aria-label="展开全部项目"
+							title={projectActionsDisabled ? "搜索时自动展开所有项目" : "展开全部"}
+							disabled={projectActionsDisabled}
+							onClick={expandAllProjects}
+						>
+							<ExpandAllIcon />
+						</button>
+						<button
+							type="button"
+							className="st-project-action"
+							aria-label="折叠全部项目"
+							title={projectActionsDisabled ? "搜索时自动展开所有项目" : "折叠全部"}
+							disabled={projectActionsDisabled}
+							onClick={collapseAllProjects}
+						>
+							<CollapseAllIcon />
+						</button>
+						<span className="st-project-count">{projectGroups.length}</span>
+					</span>
+				</div>
+			) : (
+				<div className="st-sidebar-section">
+					<span>THREADS</span>
+					<span>{threads.length}</span>
+				</div>
+			)}
 			<div className="st-thread-list">
 				{status === "loading" && threads.length === 0 ? <p className="st-sidebar-note">正在加载对话…</p> : null}
 				{status === "error" ? (

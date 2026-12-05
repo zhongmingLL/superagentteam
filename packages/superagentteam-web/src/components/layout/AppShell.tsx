@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useThreadStore } from "@/domains/thread/store";
 import { useNewThreadDialog } from "@/domains/thread/dialog-store";
@@ -80,7 +80,7 @@ export function AppShell() {
 			<main className={`st-main${isSettings ? " is-settings" : ""}`}>
 				{isSettings ? null : (
 					<header className="st-topbar">
-						<div className="st-topbar-brand-row">
+						<div className="st-topbar-main">
 							<button
 								type="button"
 								className="st-icon-button st-sidebar-toggle"
@@ -89,24 +89,20 @@ export function AppShell() {
 							>
 								<Icon name="menu" size={18} />
 							</button>
-							<span className="st-topbar-brand-mark" aria-hidden="true">
-								S
-							</span>
-							<span className="st-topbar-brand">SUPERAGENTTEAM</span>
-						</div>
-						<div className="st-topbar-title-row">
-							<div className="st-topbar-crumb">
+							<div className="st-topbar-heading">
+								<span className="st-topbar-brand">SUPERAGENTTEAM</span>
 								{activeThread ? (
-									<>
+									<span className="st-topbar-subtitle">
 										<span className="st-topbar-title">{activeThread.title ?? "未命名对话"}</span>
+										<span className="st-topbar-dot" aria-hidden="true">
+											·
+										</span>
 										<span className="st-topbar-project" title={activeThread.projectPath}>
 											{projectDisplayName(activeThread.projectPath)}
 										</span>
-									</>
+									</span>
 								) : (
-									<Link className="st-topbar-root" to="/">
-										Threads
-									</Link>
+									<span className="st-topbar-subtitle is-placeholder">choose a thread</span>
 								)}
 							</div>
 							<div className="st-topbar-actions">

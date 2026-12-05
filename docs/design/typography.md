@@ -49,9 +49,13 @@ Observability 和轨迹页都承载高密度运行信息，但此前各自使用
 7. **迁移策略。** 轨迹页是当前基线，已有硬编码字号在下次触碰该面板时收敛到 token；
    不做无关的全仓字号重构。Observability 已作为第一个完整迁移面板。
 
+8. **头像 initials 不破下限。** 成员头像的 initials 使用 `--st-text-caption`（10.5px），
+   并放在不小于 20px 的圆形内；不为了塞进更小的圆而把字号降到 caption 以下。
+
 ## 护栏与验证
 
 - `packages/superagentteam-web/test/typography-standard.test.ts` 锁定 token 值，并禁止
-  `.st-observability-*` 规则使用裸 px；新增面板应复用同一测试模式。
+  `.st-observability-*`、artifacts 面板以及 thread/header 新面板使用裸 px；新增面板应
+  复用同一测试模式。
 - UI 验收至少在 1440 和 390 两个宽度检查：无小于 10.5px 的可见文字、无横向溢出、
   正文可读。

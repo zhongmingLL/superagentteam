@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
 import { useA2AStore } from "@/domains/a2a/store";
+import { useAgentStore } from "@/domains/agent/store";
 import type { ThreadView } from "@/domains/thread/api";
 import { useThreadStore } from "@/domains/thread/store";
-import { formatRelative } from "@/lib/time";
+import { initialForName, toneFor } from "@/lib/identity";
+import { formatRelativeCompact } from "@/lib/time";
 import { Icon } from "@/components/ui/Icon";
 import { DeleteThreadDialog } from "./DeleteThreadDialog";
 
@@ -19,6 +21,7 @@ export function ThreadRow({
 	const rename = useThreadStore((state) => state.rename);
 	const updateSettings = useThreadStore((state) => state.updateSettings);
 	const labels = useThreadStore((state) => state.labels);
+	const agents = useAgentStore((state) => state.agents);
 	const location = useLocation();
 	const title = thread.title ?? "未命名对话";
 	const href = `/thread/${encodeURIComponent(thread.id)}`;
@@ -34,6 +37,12 @@ export function ThreadRow({
 	const pinned = (thread.pinnedAt ?? null) !== null;
 	const favorited = (thread.favoritedAt ?? null) !== null;
 	const threadLabels = labels.filter((label) => thread.labels?.includes(label.id));
+	const memberViews = thread.participants.map((id) => ({
+		id,
+		name: agents.find((agent) => agent.id === id)?.displayName ?? id,
+	}));
+	const visibleMembers = memberViews.slice(0, 4);
+	const overflowMembers = memberViews.length - visibleMembers.length;
 
 	useEffect(() => {
 		if (editing) inputRef.current?.focus();
@@ -95,23 +104,6 @@ export function ThreadRow({
 	const rowContent = (
 		<>
 			<span className="st-thread-accent" aria-hidden="true" />
-			{editing ? null : (
-				<span className={`st-thread-pin-slot${pinned ? " is-pinned" : ""}`}>
-					<button
-						type="button"
-						className={`st-thread-pin-button${pinned ? " is-pinned" : ""}`}
-						aria-label={`${pinned ? "取消置顶" : "置顶"} ${title}`}
-						aria-pressed={pinned}
-						onClick={(event) => {
-							event.preventDefault();
-							event.stopPropagation();
-							void updateSettings(thread.id, { pinned: !pinned }).catch(() => undefined);
-						}}
-					>
-						<Icon name="pin" size={12} />
-					</button>
-				</span>
-			)}
 			<span className="st-thread-body">
 				{editing ? (
 					<input
@@ -135,6 +127,19 @@ export function ThreadRow({
 					/>
 				) : (
 					<span className="st-thread-title">
+						<button
+							type="button"
+							className={`st-thread-pin-button${pinned ? " is-pinned" : ""}`}
+							aria-label={`${pinned ? "取消置顶" : "置顶"} ${title}`}
+							aria-pressed={pinned}
+							onClick={(event) => {
+								event.preventDefault();
+								event.stopPropagation();
+								void updateSettings(thread.id, { pinned: !pinned }).catch(() => undefined);
+							}}
+						>
+							<Icon name="pin" size={12} />
+						</button>
 						{favorited ? <Icon name="star" size={11} className="st-thread-mark" /> : null}
 						<span>{title}</span>
 					</span>
@@ -154,30 +159,48 @@ export function ThreadRow({
 						{renameError}
 					</span>
 				) : null}
-			</span>
-			{editing ? null : (
-				<span className="st-thread-meta">
-					{live ? null : <span>{formatRelative(thread.lastActiveAt)}</span>}
-					<span className="st-thread-status">
-						{thread.unreadCount && thread.unreadCount > 0 ? (
-							<span className="st-thread-unread" role="status" aria-label={`${thread.unreadCount} 条未读`}>
-								{thread.unreadCount > 99 ? "99+" : thread.unreadCount}
+				{editing ? null : (
+					<span className="st-thread-meta-line">
+						<span className="st-thread-agents" aria-label={`${memberViews.length} 位成员`}>
+							{visibleMembers.map((member) => (
+								<span
+									key={member.id}
+									className={`st-thread-agent tone-${toneFor(member.id)}`}
+									title={member.name}
+								>
+									{initialForName(member.name)}
+								</span>
+							))}
+							{overflowMembers > 0 ? (
+								<span className="st-thread-agent is-more" title={`另有 ${overflowMembers} 位成员`}>
+									+{overflowMembers}
+								</span>
+							) : null}
+						</span>
+						<span className="st-thread-meta">
+							<span className="st-thread-status">
+								{thread.unreadCount && thread.unreadCount > 0 ? (
+									<span className="st-thread-unread" role="status" aria-label={`${thread.unreadCount} 条未读`}>
+										{thread.unreadCount > 99 ? "99+" : thread.unreadCount}
+									</span>
+								) : null}
+								{live ? (
+									<span className="st-thread-live" title="执行中">
+										<span className="st-thread-live-dot" aria-hidden="true" />
+										<span>执行中</span>
+									</span>
+								) : null}
 							</span>
-						) : null}
-						{live ? (
-							<span className="st-thread-live" title="执行中">
-								<span className="st-thread-live-dot" aria-hidden="true" />
-								<span>执行中</span>
-							</span>
-						) : null}
+							{live ? null : <span>{formatRelativeCompact(thread.lastActiveAt)}</span>}
+						</span>
 					</span>
-				</span>
-			)}
+				)}
+			</span>
 		</>
 	);
 
 	return (
-		<div className="st-thread-row-wrap">
+		<div className={`st-thread-row-wrap${active ? " is-active" : ""}`}>
 			{editing ? (
 				<div className={`st-thread-row${active ? " is-active" : ""}`}>{rowContent}</div>
 			) : (

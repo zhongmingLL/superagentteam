@@ -61,3 +61,20 @@ related_features: [F084]
   brand/thread/project chip, no Agents button, 390 drawer/header, Settings Accounts
   (3 accounts / 4 agents).
 - Screenshots: `docs/design/F084/f084-live-3005-followup2-*.png`.
+
+## Follow-up #3（2026-12-06）
+
+- 视图 tabs 箭头改为按需浮层，不占位；项目视图增加 `PROJECTS` + 展开全部/
+  折叠全部 + 项目数。
+- Thread 行改为两行左对齐：`pin + 标题 + 更多操作` / `成员头像 + 时间`；
+  成员来自 `thread.participants`，时间与更多操作中心对齐。
+- 时间使用 compact formatter：`1分前 / N分前 / N时前 / N天前`。
+- 顶栏统一：`SUPERAGENTTEAM` + thread 名 · 项目名；首页显示 `choose a thread`；
+  移除 S logo、增加底部分隔线；侧栏 eyebrow 删除；默认宽度 260。
+- Typography: 新增/修改字号全部使用 `--st-text-*` token；成员头像放大到 20px 以承载
+  `caption` initials；`typography-standard.test.ts` 扫描面扩展到 thread/header 新面板。
+- Verification: web 50 files / 289 tests；full browser E2E 49/49；typecheck/build passed。
+- Screenshots: `docs/design/F084/f084-followup3f-*.png`、`f084-followup3-e2e-*.png`。
+- E2E evidence: `docs/design/F084/f084-followup3-e2e-thread-1440.png`（新 spec）、
+  `f084-followup3-e2e-home-1440.png`、`f084-followup3-e2e-home-390.png`。
+- PR #414（follow-up #3）：CI/review pending。

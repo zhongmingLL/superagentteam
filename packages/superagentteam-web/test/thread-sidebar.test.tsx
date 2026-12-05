@@ -310,6 +310,44 @@ describe("thread sidebar", () => {
 		expect(screen.getByText("Alpha")).toBeInTheDocument();
 	});
 
+	it("shows PROJECTS count and expands or collapses every project", () => {
+		useThreadStore.setState({
+			threads: [
+				thread({ id: "thread:a1", title: "Alpha", projectPath: "/tmp/a" }),
+				thread({ id: "thread:a2", title: "Alpine", projectPath: "/tmp/a" }),
+				thread({ id: "thread:b", title: "Beta", projectPath: "/tmp/b" }),
+			],
+			status: "ready",
+		});
+		render(
+			<MemoryRouter>
+				<ThreadSidebar open onClose={() => {}} />
+			</MemoryRouter>,
+		);
+
+		fireEvent.click(screen.getByRole("tab", { name: "项目" }));
+		const toolbar = screen.getByText("PROJECTS").closest(".st-sidebar-section");
+		expect(toolbar).not.toBeNull();
+		expect(within(toolbar as HTMLElement).getByText("2")).toBeInTheDocument();
+		expect(screen.getByText("Alpha")).toBeInTheDocument();
+		expect(screen.getByText("Alpine")).toBeInTheDocument();
+		expect(screen.getByText("Beta")).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "折叠全部项目" }));
+		expect(screen.queryByText("Alpha")).not.toBeInTheDocument();
+		expect(screen.queryByText("Alpine")).not.toBeInTheDocument();
+		expect(screen.queryByText("Beta")).not.toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "展开全部项目" }));
+		expect(screen.getByText("Alpha")).toBeInTheDocument();
+		expect(screen.getByText("Alpine")).toBeInTheDocument();
+		expect(screen.getByText("Beta")).toBeInTheDocument();
+
+		fireEvent.change(screen.getByLabelText("搜索对话"), { target: { value: "alpha" } });
+		expect(screen.getByRole("button", { name: "折叠全部项目" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "展开全部项目" })).toBeDisabled();
+	});
+
 	it("prefills the new-thread dialog from a project group", () => {
 		useThreadStore.setState({
 			threads: [thread({ id: "thread:a", projectPath: "/tmp/a" })],

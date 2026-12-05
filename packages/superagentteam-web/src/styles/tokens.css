@@ -58,6 +58,14 @@
 	--st-font-body: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
 		"Helvetica Neue", Arial, "PingFang SC", "Noto Sans CJK SC", sans-serif;
 	--st-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+	--st-text-caption: 10.5px;
+	--st-text-meta: 11px;
+	--st-text-ui: 11.5px;
+	--st-text-value: 12px;
+	--st-text-list-title: 12.5px;
+	--st-text-body: 13px;
+	--st-text-title: 15px;
+	--st-text-page-title: 16px;
 	--st-agent-1: #2563eb;
 	--st-agent-2: #0891b2;
 	--st-agent-3: #7c3aed;

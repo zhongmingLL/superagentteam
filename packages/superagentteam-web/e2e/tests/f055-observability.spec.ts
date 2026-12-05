@@ -17,6 +17,21 @@ test("F055 shows live telemetry traces, metrics, and logs for the active thread"
 	await expect(obs.getByRole("button", { name: "刷新 Observability" })).toBeVisible();
 	await expect(obs.getByRole("button", { name: /^关闭$/ })).toHaveCount(0);
 	await expect(obs.locator(".st-observability-trace-name").filter({ hasText: "轨迹读取" }).first()).toBeVisible();
+	const traceFontSizes = await obs.evaluate((node) => {
+		const size = (selector: string) => Number.parseFloat(getComputedStyle(node.querySelector(selector)!).fontSize);
+		return {
+			traceName: size(".st-observability-trace-name"),
+			traceDuration: size(".st-observability-trace-duration"),
+			tab: size(".st-observability-tab"),
+			healthLabel: size(".st-observability-health-card span"),
+			healthValue: size(".st-observability-health-card strong"),
+		};
+	});
+	expect(traceFontSizes.traceName).toBeGreaterThanOrEqual(12.5);
+	expect(traceFontSizes.traceDuration).toBeGreaterThanOrEqual(10.5);
+	expect(traceFontSizes.tab).toBeGreaterThanOrEqual(11.5);
+	expect(traceFontSizes.healthLabel).toBeGreaterThanOrEqual(10.5);
+	expect(traceFontSizes.healthValue).toBeGreaterThanOrEqual(12);
 	const filterKind = obs.getByLabel("过滤维度");
 	const filterValue = obs.getByLabel("过滤值");
 	await expect(filterValue.getByRole("option", { name: /F059 Trajectory E2E/ })).toHaveCount(1);
@@ -28,9 +43,28 @@ test("F055 shows live telemetry traces, metrics, and logs for the active thread"
 
 	await obs.getByRole("tab", { name: "指标" }).click();
 	await expect(obs.getByRole("table")).toBeVisible();
+	const metricFontSizes = await obs.evaluate((node) => ({
+		table: Number.parseFloat(getComputedStyle(node.querySelector(".st-observability-table")!).fontSize),
+		header: Number.parseFloat(getComputedStyle(node.querySelector(".st-observability-table th")!).fontSize),
+	}));
+	expect(metricFontSizes.table).toBeGreaterThanOrEqual(11);
+	expect(metricFontSizes.header).toBeGreaterThanOrEqual(10.5);
 
 	await obs.getByRole("tab", { name: "日志" }).click();
 	await expect(obs.locator(".st-observability-log-list")).toBeVisible();
+	const logFontSizes = await obs.evaluate((node) => {
+		const body = node.querySelector(".st-observability-log-list pre");
+		const level = node.querySelector(".st-observability-log-level");
+		if (!body || !level) return null;
+		return {
+			body: Number.parseFloat(getComputedStyle(body).fontSize),
+			level: Number.parseFloat(getComputedStyle(level).fontSize),
+		};
+	});
+	if (logFontSizes) {
+		expect(logFontSizes.body).toBeGreaterThanOrEqual(11);
+		expect(logFontSizes.level).toBeGreaterThanOrEqual(10.5);
+	}
 });
 
 test("F055 jumps from an invocation option to the reply in its thread", async ({ page }) => {

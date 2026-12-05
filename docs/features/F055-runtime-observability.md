@@ -218,4 +218,20 @@ thread/agent/时间/状态/回复前 10 字，并支持跳到该 thread 的回�
   消息在视口居中。截图：`f055-live-3005-filter-v3-390.png`、
   `f055-live-3005-invocation-jump-1440.png`。
 
+### 字号与排版标准 follow-up（2026-12-05）
+
+operator 反馈 Observability 有些字体太小；要求以轨迹页为标准统一文字大小，并形成后续页面
+可遵循的设计标准。
+
+- 新增 Hub 字号 token（`tokens.css`）：caption 10.5 / meta 11 / ui 11.5 / value 12 /
+  list-title 12.5 / body 13 / title 15 / page-title 16px；10.5px 为可读下限。
+- Observability 全部 `font-size` 改用 token：trace 行 12.5px、详情语义值 12px、
+  表/日志正文至少 11px、ID/badge/表头/日志级别 10.5px。
+- 设计标准：`docs/design/typography.md`（轨迹页为基线、token 用法、迁移与护栏）。
+- 护栏：`typography-standard.test.ts` 锁定 token 值并禁止 Observability 裸 px；
+  F055 E2E 增补关键文本 computed font-size 断言。
+- 验证：web **263/263**、F055 E2E **2/2**、typecheck/build、doc-index。
+- 截图：`f055-fonts-v2-traces-1440.png`、`...metrics-1440.png`、
+  `...logs-1440.png`、`...traces-390.png`。
+
 [宪宪/deepseek-flash🐾]

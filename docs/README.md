@@ -35,6 +35,7 @@ updated: 2026-11-24
 | 文档 | 内容 |
 |---|---|
 | [`SOP.md`](SOP.md) | 通用开发 SOP（Clowder AI 精简基线；项目特定事实见 `AGENTS.md` / `docs/plans/`） |
+| [`design/typography.md`](design/typography.md) | Hub / Workspace 字号标准：以轨迹页为基线，统一 token、可读下限与迁移规则 |
 | [`runbooks/F033-local-runtime.md`](runbooks/F033-local-runtime.md) | F033 本地运行 runbook：正式入口、runtime/test 布局、env、端口、Windows 3005（无代理）、故障恢复 |
 | [`architecture/0000-architecture-map.md`](architecture/0000-architecture-map.md) | **架构入口**：文档分层、阅读顺序、canonical/source-of-truth 规则、全局不变量与 2026-11-14 检视结论 |
 | [`architecture/0001-codeteam-architecture-v1.md`](architecture/0001-codeteam-architecture-v1.md) | `[reference]` 旧总架构：非 runtime 领域参考；runtime/A2A 章节已由 0005/0007 取代 |

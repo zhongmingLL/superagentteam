@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
-import { AgentPopover } from "@/components/agent/AgentPopover";
 import { useThreadStore } from "@/domains/thread/store";
 import { useNewThreadDialog } from "@/domains/thread/dialog-store";
+import { projectDisplayName } from "@/domains/thread/projects";
 import { useAgentStore } from "@/domains/agent/store";
 import { applyTheme, readTheme, type Theme } from "@/lib/theme";
 import { ThreadSidebar } from "@/components/threads/ThreadSidebar";
@@ -27,17 +27,8 @@ export function AppShell() {
 	const refresh = useThreadStore((state) => state.refresh);
 	const threads = useThreadStore((state) => state.threads);
 	const detail = useThreadStore((state) => state.detail);
-	const refreshAgents = useAgentStore((state) => state.refresh);
 	const loadAgents = useAgentStore((state) => state.load);
-	const agents = useAgentStore((state) => state.agents);
-	const agentStatus = useAgentStore((state) => state.status);
-	const agentError = useAgentStore((state) => state.error);
-	const accounts = useAgentStore((state) => state.accounts);
-	const accountsStatus = useAgentStore((state) => state.accountsStatus);
-	const accountsError = useAgentStore((state) => state.accountsError);
-	const loadAccounts = useAgentStore((state) => state.loadAccounts);
-	const createAgent = useAgentStore((state) => state.create);
-	const updateAgent = useAgentStore((state) => state.update);
+	const refreshAgents = useAgentStore((state) => state.refresh);
 	const location = useLocation();
 	const navigate = useNavigate();
 	const dialogOpen = useNewThreadDialog((state) => state.open);
@@ -50,6 +41,10 @@ export function AppShell() {
 
 	usePolling(refresh, { intervalMs: 10_000 });
 	usePolling(refreshAgents, { intervalMs: 10_000 });
+
+	useEffect(() => {
+		void loadAgents();
+	}, [loadAgents]);
 
 	useEffect(() => {
 		applyTheme(theme);
@@ -85,41 +80,47 @@ export function AppShell() {
 			<main className={`st-main${isSettings ? " is-settings" : ""}`}>
 				{isSettings ? null : (
 					<header className="st-topbar">
-					<button type="button" className="st-icon-button st-menu-button" onClick={() => setSidebarOpen(true)} aria-label="打开侧栏">
-						<Icon name="menu" size={18} />
-					</button>
-					<div className="st-topbar-crumb">
-						{activeThread ? (
-							<span className="st-topbar-title">{activeThread.title ?? "未命名对话"}</span>
-						) : (
-							<Link className="st-topbar-root" to="/">
-								Threads
-							</Link>
-						)}
-					</div>
-					<div className="st-topbar-actions">
-						<RightRailButton threadId={activeThreadId} />
-						<button
-							type="button"
-							className="st-icon-button st-theme-button"
-							aria-label={theme === "dark" ? "切换浅色主题" : "切换深色主题"}
-							onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-						>
-							<Icon name={theme === "dark" ? "sun" : "moon"} size={16} />
-						</button>
-						<AgentPopover
-							agents={agents}
-							status={agentStatus}
-							error={agentError}
-							onRetry={() => void loadAgents()}
-							accounts={accounts}
-							accountsStatus={accountsStatus}
-							accountsError={accountsError}
-							onLoadAccounts={() => void loadAccounts()}
-							onCreate={createAgent}
-							onUpdate={updateAgent}
-						/>
-					</div>
+						<div className="st-topbar-brand-row">
+							<button
+								type="button"
+								className="st-icon-button st-sidebar-toggle"
+								onClick={() => setSidebarOpen((value) => !value)}
+								aria-label={sidebarOpen ? "收起侧栏" : "打开侧栏"}
+							>
+								<Icon name="menu" size={18} />
+							</button>
+							<span className="st-topbar-brand-mark" aria-hidden="true">
+								S
+							</span>
+							<span className="st-topbar-brand">SUPERAGENTTEAM</span>
+						</div>
+						<div className="st-topbar-title-row">
+							<div className="st-topbar-crumb">
+								{activeThread ? (
+									<>
+										<span className="st-topbar-title">{activeThread.title ?? "未命名对话"}</span>
+										<span className="st-topbar-project" title={activeThread.projectPath}>
+											{projectDisplayName(activeThread.projectPath)}
+										</span>
+									</>
+								) : (
+									<Link className="st-topbar-root" to="/">
+										Threads
+									</Link>
+								)}
+							</div>
+							<div className="st-topbar-actions">
+								<RightRailButton threadId={activeThreadId} />
+								<button
+									type="button"
+									className="st-icon-button st-theme-button"
+									aria-label={theme === "dark" ? "切换浅色主题" : "切换深色主题"}
+									onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+								>
+									<Icon name={theme === "dark" ? "sun" : "moon"} size={16} />
+								</button>
+							</div>
+						</div>
 					</header>
 				)}
 				<div className="st-content">
@@ -131,7 +132,7 @@ export function AppShell() {
 				onClose={hideDialog}
 				onCreated={(thread) => {
 					hideDialog();
-					setSidebarOpen(false);
+					if (window.matchMedia("(max-width: 900px)").matches) setSidebarOpen(false);
 					navigate(`/thread/${encodeURIComponent(thread.id)}`);
 				}}
 			/>

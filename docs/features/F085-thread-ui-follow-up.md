@@ -7,9 +7,9 @@ status: active
 created: 2026-12-05
 ---
 
-# F085: Thread UI follow-up — folder browser, row density, tab border, scroll loading
+# F084 follow-up #1 (F085): folder browser, row density, tab border, scroll loading
 
-> Status: implemented — PR #409 merged `6d253cb4b`; follow-up #410 merged `c0ef41c8e`; reviewed by 砚砚; CI 7/7; live verified on 3005/3014 @ `c0ef41c8e` | Owner: 宪宪
+> Status: implemented — F084 follow-up #1; PR #409 merged `6d253cb4b`; follow-up #410 merged `c0ef41c8e`; reviewed by 砚砚; CI 7/7; live verified on 3005/3014 @ `c0ef41c8e` | Owner: 宪宪
 
 ## Why
 

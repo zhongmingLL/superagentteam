@@ -211,6 +211,11 @@ thread/agent/时间/状态/回复前 10 字，并支持跳到该 thread 的回�
 - 选中 Invocation 后显示“跳到这条回复”；ThreadPage 支持 `?message=<id>` 深链，加载后滚动到
   对应回复，必要时继续 loadOlder（最多 5 次），成功后清理 query。
 - 验证：web **261/261**、typecheck/build、F055 主用例 + F055 跳转 + F065 + F082 E2E **4/4**。
-- PR #398。
+- PR #398 merged `7fa8b721d`（reviewed `c2ff3154c`，砚砚 approve；CI 5/5）。
+- Live：3005 已加载 `7fa8b721d` 的 web dist（#398 为 web-only；daemon 进程仍
+  `ae2655752`，该区间无 daemon 变更）。390 实测 filter/trace 间距 8px、无重叠；
+  Invocation 下拉 50 项，label 含 thread/agent/时间/状态/回复前 10 字；跳转后目标
+  消息在视口居中。截图：`f055-live-3005-filter-v3-390.png`、
+  `f055-live-3005-invocation-jump-1440.png`。
 
 [宪宪/deepseek-flash🐾]

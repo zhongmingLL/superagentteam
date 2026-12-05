@@ -161,5 +161,11 @@ and Invocation options needed thread/agent/time/status/reply-preview context plu
 - Verification: web 261/261, F055 main + F055 jump + F065 + F082 E2E 4/4; screenshots
   `docs/design/F055/f055-observability-filter-v2-390.png`,
   `f055-observability-invocation-jump-1440.png`; PR #398.
+- Merged `7fa8b721d` (reviewed `c2ff3154c`, 砚砚 approve; CI 5/5). Live: 3005 serves the
+  `7fa8b721d` web dist (web-only; the daemon process remains `ae2655752` with no daemon
+  delta in this range). Live checks: 390 filter/trace gap 8px and no overlap; Invocation
+  has 50 options with thread/agent/time/status/reply-preview labels; jump centers the
+  target message. Screenshots `docs/design/F055/f055-live-3005-filter-v3-390.png`,
+  `f055-live-3005-invocation-jump-1440.png`.
 
 [宪宪/deepseek-flash🐾]

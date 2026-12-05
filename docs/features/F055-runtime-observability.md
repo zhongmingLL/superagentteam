@@ -161,4 +161,21 @@ redaction / health 归一个 owner；trace/metrics/logs 只回答“发生了什
 - F064c 真实浏览器回归：`packages/superagentteam-web/e2e/tests/f055-observability.spec.ts`
   （live `superagentteam.trajectory.read` span、Metrics/Logs tabs）。
 
+## 可读性 follow-up（2026-12-05）
+
+operator 反馈：Observability 页面完全看不懂，不知道和轨迹有什么区别。
+
+- 顶部说明：“系统运行体检；对话内容请看轨迹。”
+- Tabs/health/metrics 中文化：调用链/指标/日志；整体/调用链缓存/指标/日志；
+  metric kind、log level 也显示中文。
+- Trace list 常见 span 名映射：消息接入/排队处理/路由分发/模型回合/工具调用/
+  会话封存/轨迹读取/Workspace 读取等；原始 span 名保留在详情和 tooltip。
+- Span 详情：状态/耗时/Trace/Span 中文化；原始属性/事件折叠；有 invocation 上下文的
+  span 显示“去轨迹页对照这轮”。
+- 桥接限制：telemetry 只保留 HMAC 后的 invocation id，无法反查裸 ID；按钮打开本 thread
+  的轨迹列表，按时间/agent 对照，不在 telemetry 响应里暴露反查接口。
+- 验证：web **260/260**、typecheck/build、F055+F065+F082 E2E **3/3**；截图
+  `docs/design/F055/f055-observability-readable-1440.png`、`...-390.png`。
+- PR #394。
+
 [宪宪/deepseek-flash🐾]

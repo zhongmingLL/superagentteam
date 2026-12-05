@@ -78,10 +78,12 @@ describe("observability panel", () => {
 	it("shows health, traces and span detail", async () => {
 		const fake = api();
 		render(<ObservabilityPanel threadId="thread:1" api={fake} onClose={() => {}} />);
-		expect(await screen.findByText("Trace ring")).toBeInTheDocument();
-		expect((await screen.findAllByText("superagentteam.turn")).length).toBeGreaterThan(0);
+		expect(await screen.findByText("调用链缓存")).toBeInTheDocument();
+		expect((await screen.findAllByText("模型回合")).length).toBeGreaterThan(0);
+		expect(screen.getByText("superagentteam.turn")).toBeInTheDocument();
+		expect(screen.getByTitle("superagentteam.turn")).toBeInTheDocument();
 		expect(fake.traces).toHaveBeenCalledWith({ threadId: "thread:1", limit: 100 });
-		expect(await screen.findByText("Attributes")).toBeInTheDocument();
+		expect(await screen.findByText(/原始属性/)).toBeInTheDocument();
 		expect(screen.getAllByText("provider").length).toBeGreaterThan(0);
 		expect(screen.getByText("turn_terminal")).toBeInTheDocument();
 	});
@@ -89,13 +91,34 @@ describe("observability panel", () => {
 	it("loads metrics and logs tabs", async () => {
 		const fake = api();
 		render(<ObservabilityPanel threadId="thread:1" api={fake} onClose={() => {}} />);
-		await screen.findByText("Attributes");
-		fireEvent.click(screen.getByRole("tab", { name: "Metrics" }));
+		await screen.findByText(/原始属性/);
+		fireEvent.click(screen.getByRole("tab", { name: "指标" }));
 		expect(await screen.findByText("superagentteam_turns_completed_total")).toBeInTheDocument();
 		expect(fake.metrics).toHaveBeenCalledTimes(1);
-		fireEvent.click(screen.getByRole("tab", { name: "Logs" }));
+		fireEvent.click(screen.getByRole("tab", { name: "日志" }));
 		expect(await screen.findByText("test_event")).toBeInTheDocument();
 		expect(fake.logs).toHaveBeenCalledWith(100);
+	});
+
+	it("opens the thread trajectory from a span with invocation context", async () => {
+		const fake = api();
+		fake.traces = vi.fn(async () => ({
+			availability: "available" as const,
+			spans: [span({ attributes: { ...span().attributes, "invocation.id": "hmac-invocation" } })],
+			truncated: false,
+		}));
+		const onOpenTrajectory = vi.fn();
+		render(
+			<ObservabilityPanel
+				threadId="thread:1"
+				api={fake}
+				onClose={() => {}}
+				onOpenTrajectory={onOpenTrajectory}
+			/>,
+		);
+		await screen.findAllByText("模型回合");
+		fireEvent.click(screen.getByRole("button", { name: "去轨迹页对照这轮" }));
+		expect(onOpenTrajectory).toHaveBeenCalledTimes(1);
 	});
 
 	it("shows the trace-unavailable reason", async () => {

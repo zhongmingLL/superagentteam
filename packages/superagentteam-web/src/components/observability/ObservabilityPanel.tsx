@@ -13,10 +13,55 @@ import {
 type Tab = "traces" | "metrics" | "logs";
 type TraceFilterKind = "thread" | "invocation" | "turn" | "agent";
 
+const SPAN_LABELS: Record<string, string> = {
+	"superagentteam.ingress": "消息接入",
+	"superagentteam.queue.process": "排队处理",
+	"superagentteam.route": "路由分发",
+	"superagentteam.turn": "模型回合",
+	"superagentteam.tool": "工具调用",
+	"superagentteam.steer": "运行中引导",
+	"superagentteam.session.seal": "会话封存",
+	"superagentteam.trajectory.read": "轨迹读取",
+	"superagentteam.workspace.read": "Workspace 读取",
+	"superagentteam.workspace.write": "Workspace 写入",
+	"superagentteam.workspace.conflict": "Workspace 冲突",
+	"superagentteam.workspace.denied": "Workspace 拒绝",
+	"superagentteam.artifacts.list": "产物列表",
+	"superagentteam.rich_block.respond": "富块响应",
+};
+
+function spanLabel(name: string): string {
+	return SPAN_LABELS[name] ?? name;
+}
+
+function statusLabel(status: string): string {
+	if (status === "ready" || status === "ok") return "正常";
+	if (status === "degraded") return "降级";
+	if (status === "disabled") return "关闭";
+	if (status === "error") return "错误";
+	return status;
+}
+
+function metricKindLabel(kind: string): string {
+	if (kind === "counter") return "计数";
+	if (kind === "gauge") return "瞬时值";
+	if (kind === "histogram") return "分布";
+	return kind;
+}
+
+function logLevelLabel(level: string): string {
+	if (level === "debug") return "调试";
+	if (level === "info") return "信息";
+	if (level === "warn") return "警告";
+	if (level === "error") return "错误";
+	return level;
+}
+
 export interface ObservabilityPanelProps {
 	threadId?: string;
 	api?: Pick<TelemetryApi, "traces" | "metrics" | "logs" | "health">;
 	onClose(): void;
+	onOpenTrajectory?: () => void;
 }
 
 function statusClass(status: string): string {
@@ -29,7 +74,12 @@ function shortId(value: string): string {
 	return value.length > 12 ? `${value.slice(0, 12)}…` : value;
 }
 
-export function ObservabilityPanel({ threadId, api = telemetryApi, onClose }: ObservabilityPanelProps) {
+export function ObservabilityPanel({
+	threadId,
+	api = telemetryApi,
+	onClose,
+	onOpenTrajectory,
+}: ObservabilityPanelProps) {
 	const titleId = useId();
 	const [tab, setTab] = useState<Tab>("traces");
 	const [health, setHealth] = useState<TelemetryHealthResponse | null>(null);
@@ -118,7 +168,10 @@ export function ObservabilityPanel({ threadId, api = telemetryApi, onClose }: Ob
 	return (
 		<section className="st-rail-panel st-observability-panel" aria-label="Observability" aria-labelledby={titleId}>
 				<div className="st-observability-head">
-					<h2 id={titleId}>Observability</h2>
+					<div className="st-observability-head-copy">
+						<h2 id={titleId}>Observability</h2>
+						<p>系统运行体检；对话内容请看轨迹。</p>
+					</div>
 					<div className="st-observability-head-actions">
 						<button type="button" className="st-link-button" onClick={refresh} disabled={loading}>
 							刷新
@@ -133,26 +186,26 @@ export function ObservabilityPanel({ threadId, api = telemetryApi, onClose }: Ob
 					<div className="st-observability-health" aria-label="telemetry health">
 						<div className={`st-observability-health-card ${statusClass(health.status)}`}>
 							<span>整体</span>
-							<strong>{health.status}</strong>
+							<strong>{statusLabel(health.status)}</strong>
 						</div>
 						<div className={`st-observability-health-card ${statusClass(health.telemetry.trace.status)}`}>
-							<span>Trace ring</span>
+							<span>调用链缓存</span>
 							<strong>
 								{health.telemetry.trace.spanCount} / {health.telemetry.trace.maxSpans}
 							</strong>
 						</div>
 						<div className={`st-observability-health-card ${statusClass(health.telemetry.metrics.status)}`}>
-							<span>Metrics</span>
-							<strong>{health.telemetry.metrics.seriesCount} series</strong>
+							<span>指标</span>
+							<strong>{health.telemetry.metrics.seriesCount} 组</strong>
 						</div>
 						<div className={`st-observability-health-card ${statusClass(health.telemetry.logs.status)}`}>
-							<span>Logs</span>
-							<strong>{health.telemetry.logs.fileCount} files</strong>
+							<span>日志</span>
+							<strong>{health.telemetry.logs.fileCount} 个文件</strong>
 						</div>
 					</div>
 				) : null}
 
-				<div className="st-observability-tabs" role="tablist" aria-label="observability sections">
+				<div className="st-observability-tabs" role="tablist" aria-label="可观测性视图">
 					{(["traces", "metrics", "logs"] as const).map((item) => (
 						<button
 							key={item}
@@ -161,8 +214,9 @@ export function ObservabilityPanel({ threadId, api = telemetryApi, onClose }: Ob
 							aria-selected={tab === item}
 							className={`st-observability-tab${tab === item ? " is-active" : ""}`}
 							onClick={() => selectTab(item)}
+							title={item === "traces" ? "Traces" : item === "metrics" ? "Metrics" : "Logs"}
 						>
-							{item === "traces" ? "Traces" : item === "metrics" ? "Metrics" : "Logs"}
+							{item === "traces" ? "调用链" : item === "metrics" ? "指标" : "日志"}
 						</button>
 					))}
 				</div>
@@ -177,9 +231,9 @@ export function ObservabilityPanel({ threadId, api = telemetryApi, onClose }: Ob
 					<>
 						<div className="st-observability-filter">
 							<select value={filterKind} onChange={(event) => setFilterKind(event.target.value as TraceFilterKind)}>
-								<option value="thread">Thread</option>
-								<option value="invocation">Invocation</option>
-								<option value="turn">Turn</option>
+								<option value="thread">线程</option>
+								<option value="invocation">调用</option>
+								<option value="turn">回合</option>
 								<option value="agent">Agent</option>
 							</select>
 							<input
@@ -206,7 +260,9 @@ export function ObservabilityPanel({ threadId, api = telemetryApi, onClose }: Ob
 										onClick={() => setSelected(span)}
 									>
 										<span className={`st-observability-span-status is-${span.status.code}`} aria-hidden="true" />
-										<span className="st-observability-trace-name">{span.name}</span>
+										<span className="st-observability-trace-name" title={span.name}>
+											{spanLabel(span.name)}
+										</span>
 										<span className="st-observability-trace-duration">{Math.round(span.durationMs)} ms</span>
 										<span className="st-observability-trace-id">{shortId(span.traceId)}</span>
 									</button>
@@ -215,29 +271,42 @@ export function ObservabilityPanel({ threadId, api = telemetryApi, onClose }: Ob
 							</div>
 							{selected ? (
 								<div className="st-observability-span-detail" aria-label="span detail">
-									<h3>{selected.name}</h3>
+									<h3>{spanLabel(selected.name)}</h3>
+									<code className="st-observability-span-raw">{selected.name}</code>
 									<dl>
-										<dt>status</dt>
-										<dd>{selected.status.code}</dd>
-										<dt>duration</dt>
+										<dt>状态</dt>
+										<dd>{statusLabel(selected.status.code)}</dd>
+										<dt>耗时</dt>
 										<dd>{Math.round(selected.durationMs)} ms</dd>
-										<dt>trace</dt>
+										<dt>Trace</dt>
 										<dd>{shortId(selected.traceId)}</dd>
-										<dt>span</dt>
+										<dt>Span</dt>
 										<dd>{shortId(selected.spanId)}</dd>
 									</dl>
-									<h4>Attributes</h4>
-									<dl>
-										{Object.entries(selected.attributes).map(([key, value]) => (
-											<div key={key}>
-												<dt>{key}</dt>
-												<dd>{String(value)}</dd>
-											</div>
-										))}
-									</dl>
+									{selected.attributes["invocation.id"] !== undefined && onOpenTrajectory ? (
+										<button
+											type="button"
+											className="st-link-button st-observability-open-trajectory"
+											onClick={onOpenTrajectory}
+											title="Telemetry 只保留 HMAC 后的 invocation id；打开本 thread 的轨迹列表，按时间/agent 对照"
+										>
+											去轨迹页对照这轮
+										</button>
+									) : null}
+									<details className="st-observability-raw">
+										<summary>原始属性（{Object.keys(selected.attributes).length}）</summary>
+										<dl>
+											{Object.entries(selected.attributes).map(([key, value]) => (
+												<div key={key}>
+													<dt>{key}</dt>
+													<dd>{String(value)}</dd>
+												</div>
+											))}
+										</dl>
+									</details>
 									{selected.events.length > 0 ? (
-										<>
-											<h4>Events</h4>
+										<details className="st-observability-raw">
+											<summary>事件（{selected.events.length}）</summary>
 											<ul>
 												{selected.events.map((event, index) => (
 													<li key={`${event.name}-${index}`}>
@@ -246,7 +315,7 @@ export function ObservabilityPanel({ threadId, api = telemetryApi, onClose }: Ob
 													</li>
 												))}
 											</ul>
-										</>
+										</details>
 									) : null}
 								</div>
 							) : null}
@@ -259,17 +328,17 @@ export function ObservabilityPanel({ threadId, api = telemetryApi, onClose }: Ob
 						<table className="st-observability-table">
 							<thead>
 								<tr>
-									<th>metric</th>
-									<th>kind</th>
-									<th>labels</th>
-									<th>value</th>
+									<th>指标</th>
+									<th>类型</th>
+									<th>标签</th>
+									<th>值</th>
 								</tr>
 							</thead>
 							<tbody>
 								{metrics?.series.map((series) => (
 									<tr key={`${series.name}:${JSON.stringify(series.labels)}`}>
 										<td>{series.name}</td>
-										<td>{series.kind}</td>
+										<td>{metricKindLabel(series.kind)}</td>
 										<td>{Object.entries(series.labels).map(([key, value]) => `${key}=${String(value)}`).join(", ")}</td>
 										<td>{series.kind === "histogram" ? `${series.count ?? 0} / sum ${series.sum ?? 0}` : String(series.value ?? 0)}</td>
 									</tr>
@@ -289,7 +358,9 @@ export function ObservabilityPanel({ threadId, api = telemetryApi, onClose }: Ob
 							<article key={`${entry.ts}-${index}`}>
 								<header>
 									<span>{new Date(entry.ts).toLocaleTimeString()}</span>
-									<span className={`st-observability-log-level is-${entry.level}`}>{entry.level}</span>
+									<span className={`st-observability-log-level is-${entry.level}`}>
+										{logLevelLabel(entry.level)}
+									</span>
 									<span>{entry.event}</span>
 								</header>
 								<pre>{JSON.stringify(entry.fields)}</pre>

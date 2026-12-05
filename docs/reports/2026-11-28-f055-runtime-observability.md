@@ -115,4 +115,16 @@ JSONL logs、redaction、`/ready`、`/metrics`），但契约是 task-first 的
 - 实现、单测、review、CI、合入与 runtime 部署完成；等待 operator 实机确认后标
   `done`。
 
+## 可读性 follow-up（2026-12-05）
+
+operator 反馈 Observability 页面完全看不懂，和轨迹的区别不清。
+
+- Hub copy: subtitle, Chinese tabs/health/metrics/log levels, Chinese span labels.
+- Span detail: raw span name kept, raw attributes/events collapsed, trajectory bridge
+  for spans with invocation context. Telemetry HMACs invocation ids, so the bridge opens
+  the current thread's trajectory list rather than exposing a reverse lookup.
+- Verification: web 260/260, F055+F065+F082 E2E 3/3, screenshots
+  `docs/design/F055/f055-observability-readable-1440.png`, `...-390.png`.
+- PR #394.
+
 [宪宪/deepseek-flash🐾]

@@ -118,8 +118,11 @@ operator 第二轮反馈：列表回复内容放最后；详情 `猫 / 会话` �
 - 详情：左侧 brain/wrench/check 图标列，无连线；工具卡移除“跳回消息”和硬编码“通道未知”；
   卡片统一 `surface-1` 白底，思考块保留 `info` 浅蓝。
 - 验证：web **259/259**（trajectory-pane 7/7）、typecheck/build、F082+F081+F059+F055 E2E **6/6**。
-- PR #390；截图（隔离 E2E fixture）：`docs/design/F082/f082-v3-list-1440.png`、
+- PR #390 merged `3904b3c7a`（reviewed `53a6c0f4c`，砚砚 approve；CI 5/5）。
+- Live：runtime 3005/3014 部署 `3904b3c7a`，`queue-测试` 真实 17-tool invocation 实机验收；
+  截图（live 3005）：`docs/design/F082/f082-live-3005-v3-list-1440.png`、
   `...detail-1440.png`、`...tools-1440.png`、`...detail-390.png`。
+- 隔离 E2E fixture 截图保留在 `docs/design/F082/f082-v3-*.png`。
 
 ## 后续（v2，非阻塞）
 

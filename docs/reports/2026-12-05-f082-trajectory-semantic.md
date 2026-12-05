@@ -103,6 +103,22 @@ the detail request succeeds; the loading fallback shows the summary until then.
   `...detail-1440.png`, `...tools-1440.png`, `...raw-1440.png`,
   `...detail-390.png`, `...tools-390.png`.
 
+## Visual follow-up (2026-12-05)
+
+operator 第二轮反馈：列表回复内容置底；详情 `猫 / 会话` 改为 `会话`；工具卡去掉“跳回消息”和
+“通道未知”；卡片统一白底，只有思考块保留浅蓝；恢复左侧小图标但不要图标间连线。
+
+- TrajectoryPane list: session/duration/tools/messages/errors -> one meta line; IDs -> footer;
+  reply preview -> last block.
+- TrajectoryPane detail: `会话` label; brain/wrench/check left icon rail without connectors;
+  no tool-card jump action or hardcoded channel chip; white card surfaces; light-blue thinking.
+- Tests: web 259/259; two structural guards (reply preview is the last card child; one icon per
+  semantic row) with independent red checks against the previous structure.
+- PR #390 merged `3904b3c7a` (reviewed `53a6c0f4c`); CI 5/5.
+- Live: runtime 3005/3014 at `3904b3c7a`; `queue-测试` 17-tool invocation verified.
+  Screenshots: `docs/design/F082/f082-live-3005-v3-list-1440.png`,
+  `...detail-1440.png`, `...tools-1440.png`, `...detail-390.png`.
+
 ## Review
 
 砚砚 approved:

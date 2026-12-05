@@ -119,6 +119,22 @@ operator 第二轮反馈：列表回复内容置底；详情 `猫 / 会话` 改�
   Screenshots: `docs/design/F082/f082-live-3005-v3-list-1440.png`,
   `...detail-1440.png`, `...tools-1440.png`, `...detail-390.png`.
 
+## Font-scale follow-up (2026-12-05)
+
+operator: some trajectory fonts were too small to read; the surface still used 8–9.5px for
+meta, session/token labels, tool source/outcome and raw records.
+
+- List: meta 11px, ID footer 10.5px, reply body 13px.
+- Detail: summary labels 10.5px / values 12px; session id 10.5px; summary line 12px;
+  model content 13px; tool title 12px; usage/source/outcome/duration 10.5px;
+  thinking and tool args/result 11px; raw records 11px.
+- Verification: web 259/259, trajectory-pane 7/7, typecheck/build; 1440/390 screenshots
+  show no overflow.
+- PR #392 merged `e3317d294` (reviewed `528af5913`); CI 5/5.
+- Live: runtime 3005/3014 at `e3317d294`; screenshots
+  `docs/design/F082/f082-live-3005-v4-list-1440.png`, `...detail-1440.png`,
+  `...tools-1440.png`, `...detail-390.png`.
+
 ## Review
 
 砚砚 approved:

@@ -124,6 +124,19 @@ operator 第二轮反馈：列表回复内容放最后；详情 `猫 / 会话` �
   `...detail-1440.png`、`...tools-1440.png`、`...detail-390.png`。
 - 隔离 E2E fixture 截图保留在 `docs/design/F082/f082-v3-*.png`。
 
+### 字号 follow-up（2026-12-05）
+
+operator 反馈：轨迹页面有些字体小到看不清。
+
+- 列表：meta 11px、ID 页脚 10.5px、回复正文 13px。
+- 详情：summary 标签 10.5px、值 12px、session id 10.5px、summary line 12px；模型正文 13px、
+  工具标题 12px、usage/source/outcome/duration 10.5px、思考/输入结果 11px；原始记录 11px。
+- 验证：web **259/259**（trajectory-pane 7/7）、typecheck/build；1440/390 截图无溢出。
+- PR #392 merged `e3317d294`（reviewed `528af5913`，砚砚 approve；CI 5/5）。
+- Live：runtime 3005/3014 部署 `e3317d294`，`queue-测试` 真实 17-tool invocation 实机验收；
+  截图（live 3005）：`docs/design/F082/f082-live-3005-v4-list-1440.png`、
+  `...detail-1440.png`、`...tools-1440.png`、`...detail-390.png`。
+
 ## 后续（v2，非阻塞）
 
 - pi 的 stats 还会累加 `toolResult.message.usage`（nested tool calls 的嵌套用量）；当前
@@ -131,3 +144,4 @@ operator 第二轮反馈：列表回复内容放最后；详情 `猫 / 会话` �
 - tool channel 未在 `StoredToolEvent` 中持久化；UI 已移除「通道未知」占位，不伪造通道。
 - `detail.invocation.agents[].usage`（ledger）与 `detail.agents[].usage`（transcript）语义不同，
   API 消费者需使用后者获取整轮合计（report 已记录）。
+- 轨迹 pane 字号仍是硬 px；后续可收敛为 `--st-trajectory-font-*` 尺寸 token 或 rem，便于全局调字号和浏览器缩放。

@@ -89,6 +89,44 @@ describe("thread page", () => {
 		expect(screen.getByLabelText("消息内容")).toBeInTheDocument();
 	});
 
+	it("keeps thread members in the sidebar row instead of duplicating them above messages", async () => {
+		const withMembers: ThreadView = { ...thread, participants: ["a1", "a2"] };
+		useThreadStore.setState({
+			threads: [withMembers],
+			status: "ready",
+			detail: withMembers,
+			detailStatus: "ready",
+			markRead: vi.fn(async () => true),
+		});
+		useAgentStore.setState({
+			agents: [
+				{ id: "a1", displayName: "Agent A", enabled: true },
+				{ id: "a2", displayName: "Agent B", enabled: true },
+			],
+			status: "ready",
+		});
+		useChatStore.setState({
+			threadId: withMembers.id,
+			messages: [message()],
+			status: "ready",
+			loadLatest: vi.fn(async () => true),
+			refresh: vi.fn(async () => true),
+		});
+
+		const { container } = render(
+			<MemoryRouter initialEntries={[`/thread/${encodeURIComponent(withMembers.id)}`]}>
+				<Routes>
+					<Route path="/thread/:threadId" element={<ThreadPage />} />
+				</Routes>
+			</MemoryRouter>,
+		);
+
+		expect(await screen.findByText("hello")).toBeInTheDocument();
+		expect(container.querySelector(".st-thread-page-head")).toBeNull();
+		expect(container.querySelector(".st-thread-members")).toBeNull();
+		expect(screen.getByTestId("thread-header-divider")).toBeInTheDocument();
+	});
+
 	it("places the running-stop control above the composer", async () => {
 		const cancelAgent = vi.fn(async () => {});
 		useThreadStore.setState({

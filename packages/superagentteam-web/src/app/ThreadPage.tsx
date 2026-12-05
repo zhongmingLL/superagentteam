@@ -17,7 +17,6 @@ import { useThreadEvents } from "@/domains/events/use-thread-events";
 import { useThreadStore } from "@/domains/thread/store";
 import { trajectoryApi } from "@/domains/trajectory/api";
 import { useWorkspaceStore } from "@/domains/workspace/store";
-import { initialForName, toneFor } from "@/lib/identity";
 import { usePolling } from "@/lib/polling";
 import { onWorkspaceOpen } from "@/lib/workspace-events";
 
@@ -336,32 +335,8 @@ export function ThreadPage() {
 		return <p className="st-page-note">{detailStatus === "loading" || listStatus === "loading" ? "正在加载对话…" : "对话不存在"}</p>;
 	}
 
-	const memberViews = thread.participants.map((id) => ({
-		id,
-		name: agents.find((agent) => agent.id === id)?.displayName ?? id,
-	}));
 	return (
 		<>
-			{memberViews.length > 0 ? (
-				<section className="st-thread-page-head" aria-busy={!chatMatches || chatStatus === "loading"}>
-					<header className="st-thread-header">
-						<div className="st-thread-meta-row">
-							<div className="st-thread-members" aria-label={`${memberViews.length} 位成员`}>
-								{memberViews.slice(0, 4).map((member) => (
-									<span
-										key={member.id}
-										className={`st-member-avatar tone-${toneFor(member.id)}`}
-										title={member.name}
-									>
-										{initialForName(member.name)}
-									</span>
-								))}
-								<span className="st-thread-members-count">{memberViews.length} 位成员</span>
-							</div>
-						</div>
-					</header>
-				</section>
-			) : null}
 			<div className="st-thread-divider" data-testid="thread-header-divider" aria-hidden="true" />
 			<section
 				className={`st-thread-page-body${workspaceOpen ? " has-workspace" : ""}`}

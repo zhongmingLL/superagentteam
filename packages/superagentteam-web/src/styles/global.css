@@ -7917,9 +7917,9 @@ svg {
 }
 
 .st-sidebar-view.is-active {
-	background: var(--st-surface-1);
+	background: var(--st-surface-2);
 	color: var(--st-primary);
-	box-shadow: inset 0 -2px 0 var(--st-primary);
+	font-weight: 600;
 }
 
 .st-thread-group {
@@ -7929,13 +7929,78 @@ svg {
 }
 
 .st-thread-group-head {
-	overflow: hidden;
-	padding: 6px 8px 2px;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	min-width: 0;
+	padding: 3px 2px 1px;
 	color: var(--st-muted);
-	font-family: var(--st-font-mono);
-	font-size: 9px;
+}
+
+.st-thread-group-toggle {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	padding: 3px 4px;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.st-thread-group-toggle:hover {
+	background: var(--st-surface-1);
+	color: var(--st-ink);
+}
+
+.st-thread-group-chevron {
+	flex: none;
+	transition: transform 120ms ease;
+}
+
+.st-thread-group-chevron.is-open {
+	transform: rotate(90deg);
+}
+
+.st-thread-group-name {
+	overflow: hidden;
+	color: var(--st-body);
+	font-size: var(--st-text-ui);
+	font-weight: 600;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.st-thread-group-count {
+	flex: none;
+	padding: 0 2px;
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+}
+
+.st-thread-group-add {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--st-muted);
+	cursor: pointer;
+}
+
+.st-thread-group-add:hover {
+	background: var(--st-surface-2);
+	color: var(--st-primary);
 }
 
 .st-thread-pin-slot {
@@ -9264,4 +9329,245 @@ svg {
 	font-size: 10.5px;
 	line-height: 1.4;
 	overflow-wrap: anywhere;
+}
+
+/* F084: Clowder-parity new conversation dialog + project grouping */
+.st-new-thread-dialog {
+	width: min(680px, 100%);
+	max-height: min(780px, calc(100vh - 32px));
+	padding: 0;
+	gap: 0;
+	overflow: auto;
+}
+
+.st-new-thread-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 16px 20px 12px;
+	border-bottom: 1px solid var(--st-hairline);
+}
+
+.st-new-thread-head h2 {
+	font-size: var(--st-text-title);
+}
+
+.st-new-thread-dialog form {
+	gap: 12px;
+	padding: 14px 20px 20px;
+}
+
+.st-new-thread-title {
+	height: 40px;
+	padding: 0 12px;
+	border: 1px solid transparent;
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-2);
+	color: var(--st-ink);
+	font: inherit;
+	font-size: var(--st-text-body);
+	outline: none;
+}
+
+.st-new-thread-title:focus-visible {
+	border-color: var(--st-primary);
+	background: var(--st-surface-1);
+}
+
+.st-new-thread-projects-section {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.st-new-thread-section-label {
+	color: var(--st-muted);
+	font-size: var(--st-text-meta);
+	font-weight: 600;
+}
+
+.st-new-thread-projects {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	max-height: 250px;
+	padding: 4px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-2);
+	overflow: auto;
+}
+
+.st-new-thread-project {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	min-width: 0;
+	padding: 8px 10px;
+	border: 1px solid transparent;
+	border-radius: var(--st-radius-md);
+	background: transparent;
+	color: var(--st-ink);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.st-new-thread-project:hover {
+	background: var(--st-surface-1);
+}
+
+.st-new-thread-project.is-selected {
+	border-color: var(--st-primary);
+	background: var(--st-surface-1);
+}
+
+.st-new-thread-project-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.st-new-thread-project-name {
+	overflow: hidden;
+	color: var(--st-ink);
+	font-size: var(--st-text-list-title);
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-new-thread-project-path {
+	overflow: hidden;
+	color: var(--st-muted);
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-meta);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-new-thread-check {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border: 1px solid var(--st-hairline-strong);
+	border-radius: 999px;
+	color: var(--st-on-primary);
+}
+
+.st-new-thread-project.is-selected .st-new-thread-check {
+	border-color: var(--st-primary);
+	background: var(--st-primary);
+}
+
+.st-new-thread-dialog .st-field {
+	font-size: var(--st-text-ui);
+}
+
+.st-new-thread-selected-path {
+	margin: -4px 0 0;
+	overflow: hidden;
+	font-family: var(--st-font-mono);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-new-thread-options {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+	padding-top: 2px;
+}
+
+.st-new-thread-pin,
+.st-new-thread-agent-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	border: 0;
+	background: transparent;
+	color: var(--st-muted);
+	font: inherit;
+	font-size: var(--st-text-ui);
+	cursor: pointer;
+}
+
+.st-new-thread-pin input {
+	margin: 0;
+}
+
+.st-new-thread-agent-toggle {
+	margin-left: auto;
+	padding: 4px 6px;
+	border-radius: var(--st-radius-sm);
+}
+
+.st-new-thread-agent-toggle:hover {
+	background: var(--st-surface-2);
+	color: var(--st-ink);
+}
+
+.st-new-thread-agent-count {
+	padding: 1px 5px;
+	border-radius: 999px;
+	background: var(--st-primary-soft);
+	color: var(--st-primary);
+	font-size: var(--st-text-caption);
+}
+
+.st-new-thread-chevron {
+	transition: transform 120ms ease;
+}
+
+.st-new-thread-chevron.is-open {
+	transform: rotate(180deg);
+}
+
+.st-new-thread-agents {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 14px;
+	max-height: 150px;
+	padding: 10px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-2);
+	overflow: auto;
+}
+
+.st-new-thread-agent {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--st-body);
+	font-size: var(--st-text-ui);
+	cursor: pointer;
+}
+
+.st-new-thread-agent input {
+	margin: 0;
+}
+
+@media (max-width: 600px) {
+	.st-new-thread-projects {
+		max-height: 190px;
+	}
+
+	.st-new-thread-options {
+		align-items: flex-start;
+		flex-direction: column;
+	}
+
+	.st-new-thread-agent-toggle {
+		margin-left: 0;
+	}
 }

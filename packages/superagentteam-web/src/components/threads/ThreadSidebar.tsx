@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { Icon } from "@/components/ui/Icon";
 import { useNewThreadDialog } from "@/domains/thread/dialog-store";
+import { listThreadProjects } from "@/domains/thread/projects";
 import { filterThreads, sortThreads, useThreadStore } from "@/domains/thread/store";
 import { ThreadSettingsDrawer } from "./ThreadSettingsDrawer";
 import { TrashDialog } from "./TrashDialog";
@@ -45,17 +46,15 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 	}, [allThreads, labelFilter, query, view]);
 	const projectGroups = useMemo(() => {
 		if (view !== "project") return [];
-		const groups = new Map<string, typeof threads>();
-		for (const thread of threads) {
-			const group = groups.get(thread.projectPath);
-			if (group) group.push(thread);
-			else groups.set(thread.projectPath, [thread]);
-		}
-		return [...groups.entries()];
+		return listThreadProjects(threads).map((project) => ({
+			...project,
+			threads: threads.filter((thread) => thread.projectPath === project.path),
+		}));
 	}, [threads, view]);
 	const showDialog = useNewThreadDialog((state) => state.show);
 	const [settingsThreadId, setSettingsThreadId] = useState<string | null>(null);
 	const [trashOpen, setTrashOpen] = useState(false);
+	const [collapsedProjects, setCollapsedProjects] = useState<Set<string>>(() => new Set());
 	const settingsThread = useThreadStore((state) =>
 		state.threads.find((thread) => thread.id === settingsThreadId),
 	);
@@ -67,6 +66,15 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 	useEffect(() => {
 		void loadTrash();
 	}, [loadTrash]);
+
+	const toggleProject = (projectPath: string): void => {
+		setCollapsedProjects((current) => {
+			const next = new Set(current);
+			if (next.has(projectPath)) next.delete(projectPath);
+			else next.add(projectPath);
+			return next;
+		});
+	};
 
 	return (
 		<aside className={`st-sidebar${open ? " is-open" : ""}`} aria-label="对话列表">
@@ -177,16 +185,50 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 					</p>
 				) : null}
 				{view === "project"
-					? projectGroups.map(([projectPath, items]) => (
-							<div key={projectPath} className="st-thread-group">
-								<div className="st-thread-group-head" title={projectPath}>
-									{projectPath}
+					? projectGroups.map((project) => {
+							const collapsed = query.trim() === "" && collapsedProjects.has(project.path);
+							return (
+								<div key={project.path} className="st-thread-group">
+									<div className="st-thread-group-head" title={project.path}>
+										<button
+											type="button"
+											className="st-thread-group-toggle"
+											aria-expanded={!collapsed}
+											aria-label={`${collapsed ? "展开" : "收起"}项目 ${project.name}`}
+											onClick={() => toggleProject(project.path)}
+										>
+											<Icon
+												name="chevron"
+												size={12}
+												className={`st-thread-group-chevron${collapsed ? "" : " is-open"}`}
+											/>
+											<Icon name="folder" size={13} />
+											<span className="st-thread-group-name">{project.name}</span>
+										</button>
+										<span className="st-thread-group-count">{project.threadCount}</span>
+										<button
+											type="button"
+											className="st-thread-group-add"
+											aria-label={`在项目 ${project.name} 新建对话`}
+											title="在此项目新建对话"
+											onClick={() => showDialog(project.path)}
+										>
+											<Icon name="plus" size={12} />
+										</button>
+									</div>
+									{collapsed
+										? null
+										: project.threads.map((thread) => (
+												<ThreadRow
+													key={thread.id}
+													thread={thread}
+													onOpenSettings={setSettingsThreadId}
+													showProject={false}
+												/>
+											))}
 								</div>
-								{items.map((thread) => (
-									<ThreadRow key={thread.id} thread={thread} onOpenSettings={setSettingsThreadId} />
-								))}
-							</div>
-						))
+							);
+						})
 					: threads.map((thread) => (
 							<ThreadRow key={thread.id} thread={thread} onOpenSettings={setSettingsThreadId} />
 						))}

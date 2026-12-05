@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { NewThreadDialog } from "@/components/threads/NewThreadDialog";
-import type { ThreadView } from "@/domains/thread/api";
+import { useAgentStore } from "@/domains/agent/store";
+import type { ThreadSettingsPatch, ThreadView } from "@/domains/thread/api";
+import { useNewThreadDialog } from "@/domains/thread/dialog-store";
 import { useThreadStore } from "@/domains/thread/store";
 import { ApiError } from "@/lib/api/client";
 
@@ -19,6 +21,16 @@ const created: ThreadView = {
 	deletedAt: null,
 };
 
+function thread(overrides: Partial<ThreadView> = {}): ThreadView {
+	return {
+		...created,
+		id: "thread:existing",
+		projectPath: "/tmp/project-a",
+		title: "Existing",
+		...overrides,
+	};
+}
+
 afterEach(() => {
 	useThreadStore.setState({
 		threads: [],
@@ -28,7 +40,15 @@ afterEach(() => {
 		load: vi.fn(async () => {}),
 		refresh: vi.fn(async () => true),
 		create: vi.fn(),
+		updateSettings: vi.fn(async (threadId: string, patch: ThreadSettingsPatch): Promise<ThreadView> => ({
+			...created,
+			id: threadId,
+			...(patch.pinned !== undefined ? { pinnedAt: patch.pinned ? 1 : null } : {}),
+			...(patch.preferredAgents !== undefined ? { preferredAgents: patch.preferredAgents } : {}),
+		})),
 	});
+	useAgentStore.setState({ agents: [], status: "ready", error: undefined, load: vi.fn(async () => {}) });
+	useNewThreadDialog.setState({ open: false, presetProjectPath: undefined });
 });
 
 describe("new thread dialog", () => {
@@ -37,23 +57,106 @@ describe("new thread dialog", () => {
 		useThreadStore.setState({ create });
 		render(<NewThreadDialog open onClose={() => {}} onCreated={() => {}} />);
 
-		fireEvent.click(screen.getByRole("button", { name: "创建" }));
-		expect(await screen.findByText("请填写项目路径（daemon 需要一个真实目录）")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "创建对话" }));
+		expect(await screen.findByText("请选择项目或填写项目路径（daemon 需要一个真实目录）")).toBeInTheDocument();
 		expect(create).not.toHaveBeenCalled();
 	});
 
-	it("creates with a project path and keeps the idempotency key stable across retry", async () => {
-		const create = vi.fn(async () => created);
+	it("creates with a manual project path and keeps the idempotency key stable across retry", async () => {
+		const create = vi
+			.fn(async (_input: { projectPath: string; title?: string; idempotencyKey: string }) => created)
+			.mockRejectedValueOnce(new Error("temporary"))
+			.mockResolvedValueOnce(created);
 		useThreadStore.setState({ create });
 		const onCreated = vi.fn();
 		render(<NewThreadDialog open onClose={() => {}} onCreated={onCreated} />);
 
 		fireEvent.change(screen.getByPlaceholderText("/path/to/project"), { target: { value: "/tmp/new" } });
-		fireEvent.click(screen.getByRole("button", { name: "创建" }));
+		fireEvent.click(screen.getByRole("button", { name: "创建对话" }));
+		expect(await screen.findByText("temporary")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "创建对话" }));
+
 		await waitFor(() => expect(onCreated).toHaveBeenCalledWith(created));
-		expect(create).toHaveBeenCalledWith(
-			expect.objectContaining({ projectPath: "/tmp/new", idempotencyKey: expect.any(String) }),
-		);
+		expect(create).toHaveBeenCalledTimes(2);
+		expect(create.mock.calls[0]?.[0]).toEqual(create.mock.calls[1]?.[0]);
+	});
+
+	it("selects an existing project and creates with that path", async () => {
+		const create = vi.fn(async (input: { projectPath: string }) => ({ ...created, projectPath: input.projectPath }));
+		useThreadStore.setState({
+			threads: [
+				thread({ id: "thread:a", projectPath: "/tmp/a", lastActiveAt: 30 }),
+				thread({ id: "thread:b", projectPath: "/tmp/b", lastActiveAt: 10 }),
+			],
+			status: "ready",
+			create,
+		});
+		const onCreated = vi.fn();
+		render(<NewThreadDialog open onClose={() => {}} onCreated={onCreated} />);
+
+		const pathInput = screen.getByPlaceholderText("/path/to/project");
+		await waitFor(() => expect(pathInput).toHaveValue("/tmp/a"));
+		expect(screen.getByRole("option", { name: /选择项目 a/ })).toHaveAttribute("aria-selected", "true");
+		fireEvent.click(screen.getByRole("option", { name: /选择项目 b/ }));
+		expect(pathInput).toHaveValue("/tmp/b");
+		fireEvent.click(screen.getByRole("button", { name: "创建对话" }));
+
+		await waitFor(() => expect(onCreated).toHaveBeenCalled());
+		expect(create).toHaveBeenCalledWith(expect.objectContaining({ projectPath: "/tmp/b" }));
+	});
+
+	it("saves title, pin-on-create and preferred agents", async () => {
+		const create = vi.fn(async () => created);
+		const updateSettings = vi.fn(async (threadId: string, patch: ThreadSettingsPatch): Promise<ThreadView> => ({
+			...created,
+			id: threadId,
+			...(patch.pinned !== undefined ? { pinnedAt: patch.pinned ? 1 : null } : {}),
+			...(patch.preferredAgents !== undefined ? { preferredAgents: patch.preferredAgents } : {}),
+		}));
+		useThreadStore.setState({ threads: [thread({ projectPath: "/tmp/a" })], status: "ready", create, updateSettings });
+		useAgentStore.setState({
+			agents: [{ id: "agent:1", displayName: "Agent One", enabled: true }],
+			status: "ready",
+		});
+		const onCreated = vi.fn();
+		render(<NewThreadDialog open onClose={() => {}} onCreated={onCreated} />);
+
+		fireEvent.change(screen.getByLabelText("对话标题"), { target: { value: "New title" } });
+		fireEvent.click(screen.getByRole("checkbox", { name: "创建后置顶" }));
+		fireEvent.click(screen.getByRole("button", { name: "默认 Agent（可选）" }));
+		fireEvent.click(screen.getByRole("checkbox", { name: "Agent One" }));
+		fireEvent.click(screen.getByRole("button", { name: "创建对话" }));
+
+		await waitFor(() => expect(onCreated).toHaveBeenCalled());
+		expect(create).toHaveBeenCalledWith(expect.objectContaining({ projectPath: "/tmp/a", title: "New title" }));
+		expect(updateSettings).toHaveBeenCalledWith(created.id, { pinned: true, preferredAgents: ["agent:1"] });
+	});
+
+	it("uses the project-group quick-create preset", async () => {
+		useNewThreadDialog.setState({ open: true, presetProjectPath: "/tmp/preset" });
+		useThreadStore.setState({ threads: [thread({ projectPath: "/tmp/other" })], status: "ready" });
+		render(<NewThreadDialog open onClose={() => {}} onCreated={() => {}} />);
+
+		await waitFor(() => expect(screen.getByPlaceholderText("/path/to/project")).toHaveValue("/tmp/preset"));
+	});
+
+	it("retries only settings when the thread was already created", async () => {
+		const create = vi.fn(async () => created);
+		const updateSettings = vi
+			.fn(async (): Promise<ThreadView> => ({ ...created, pinnedAt: 1 }))
+			.mockRejectedValueOnce(new Error("settings down"));
+		useThreadStore.setState({ threads: [thread({ projectPath: "/tmp/a" })], status: "ready", create, updateSettings });
+		const onCreated = vi.fn();
+		render(<NewThreadDialog open onClose={() => {}} onCreated={onCreated} />);
+
+		fireEvent.click(screen.getByRole("checkbox", { name: "创建后置顶" }));
+		fireEvent.click(screen.getByRole("button", { name: "创建对话" }));
+		expect(await screen.findByText(/对话已创建，但保存设置失败/)).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "创建对话" }));
+
+		await waitFor(() => expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ pinnedAt: 1 })));
+		expect(create).toHaveBeenCalledTimes(1);
+		expect(updateSettings).toHaveBeenCalledTimes(2);
 	});
 
 	it("shows a human error when the daemon rejects the project path", async () => {
@@ -64,7 +167,7 @@ describe("new thread dialog", () => {
 		render(<NewThreadDialog open onClose={() => {}} onCreated={() => {}} />);
 
 		fireEvent.change(screen.getByPlaceholderText("/path/to/project"), { target: { value: "/missing" } });
-		fireEvent.click(screen.getByRole("button", { name: "创建" }));
+		fireEvent.click(screen.getByRole("button", { name: "创建对话" }));
 
 		expect(await screen.findByText("请填写一个存在的绝对目录路径")).toBeInTheDocument();
 	});

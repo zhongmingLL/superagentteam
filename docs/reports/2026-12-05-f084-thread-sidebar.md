@@ -1,0 +1,36 @@
+---
+title: "F084 thread sidebar & new conversation"
+doc_kind: report
+status: active
+created: 2026-12-05
+updated: 2026-12-05
+related_features: [F084]
+---
+
+# F084 thread sidebar & new conversation
+
+## Delivered
+
+- 新建对话弹窗复用 Clowder 结构：标题、已有项目列表（名称 + 路径 + 选中态）、
+  手动路径、创建后置顶、默认 Agent。
+- 项目视图按项目分组：折叠箭头、目录图标、项目名、thread 数、快捷新建；
+  组内行不再重复完整路径；搜索时自动展开命中组。
+- 侧栏视图 tab 去掉蓝色底部亮条，改为柔和 pill + 主色文字。
+
+## Evidence
+
+- Web unit: 48 files / 277 tests passed.
+- E2E: `packages/superagentteam-web/e2e/tests/f084-thread-sidebar.spec.ts` 1/1 passed.
+- Typecheck/build: web typecheck + daemon/web production build passed.
+- Screenshots: `docs/design/F084/`（1440/390）。
+- Docs index: 94 feature docs / 84 BACKLOG rows.
+
+## Divergence / v2
+
+- 未做「大厅（无项目）」：daemon 创建 thread 要求真实绝对目录。
+- 未做「关联 Feature」：`/api/backlog/items` 当前是空桩。
+- 未做内嵌文件夹浏览器：需要新增有边界的 `/api/projects/browse` 契约，记 v2。
+
+## PR
+
+- 待开。

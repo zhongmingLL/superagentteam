@@ -145,6 +145,8 @@ describe("F082 TrajectoryPane", () => {
 		expect(cardMeta).toHaveTextContent(/590 messages/);
 		const cardPreview = document.querySelector(".st-trajectory-card-preview-text");
 		expect(cardPreview).toHaveTextContent("最终回复");
+		const card = screen.getByRole("button", { name: /Agent a1/ });
+		expect(card.lastElementChild!.className).toContain("st-trajectory-card-preview");
 		expect(api.get).toHaveBeenCalledWith("thread:1", 50);
 
 		fireEvent.click(screen.getByRole("button", { name: /Agent a1/ }));
@@ -160,6 +162,7 @@ describe("F082 TrajectoryPane", () => {
 		expect(screen.getByText("工具调用 2 条")).toBeInTheDocument();
 		expect(screen.getByText("TOOL 2")).toBeInTheDocument();
 		expect(screen.queryByText("call-1")).not.toBeInTheDocument();
+		expect(document.querySelectorAll(".st-trajectory-row .st-trajectory-row-icon").length).toBe(5);
 
 		fireEvent.click(screen.getByRole("button", { name: /工具调用 2 条/ }));
 		expect(await screen.findByText("bash")).toBeInTheDocument();

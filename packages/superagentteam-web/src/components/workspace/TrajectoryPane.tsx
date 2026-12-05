@@ -432,6 +432,7 @@ function Detail({
 	onClose?: () => void;
 }) {
 	const invocation = detail?.invocation ?? selected;
+	const summaryAgents = detailStatus === "ready" && detail ? detail.agents : invocation.agents;
 	const input = invocation.steps.find((step) => step.kind === "input");
 	const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
 	const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -449,7 +450,7 @@ function Detail({
 		timerRef.current = setTimeout(() => setCopied("idle"), 1600);
 	};
 
-	const singleAgent = invocation.agents.length === 1 ? invocation.agents[0] : undefined;
+	const singleAgent = summaryAgents.length === 1 ? summaryAgents[0] : undefined;
 
 	return (
 		<div className="st-trajectory-detail" aria-label="轨迹详情">
@@ -508,7 +509,7 @@ function Detail({
 							single
 						/>
 					) : (
-						<SummaryBlock agents={invocation.agents} invocation={invocation} agentLabel={agentLabel} />
+						<SummaryBlock agents={summaryAgents} invocation={invocation} agentLabel={agentLabel} />
 					)}
 					{input ? (
 						<section className="st-trajectory-input-card">

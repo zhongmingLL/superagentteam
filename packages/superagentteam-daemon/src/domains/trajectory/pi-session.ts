@@ -129,10 +129,16 @@ function parseAssistant(message: Record<string, unknown>, at: number, events: Pi
 	const provider = typeof message.provider === "string" ? message.provider : undefined;
 	const model = typeof message.model === "string" ? message.model : undefined;
 	const durationMs = numberValue(message.durationMs);
+	let usageAttached = false;
+	const takeUsage = (): TrajectoryUsage | undefined => {
+		if (usageAttached) return undefined;
+		usageAttached = true;
+		return usage;
+	};
 	const content = message.content;
 	if (typeof content === "string") {
 		if (content.trim() !== "")
-			events.push({ kind: "text", at, text: clip(content), usage, provider, model, durationMs });
+			events.push({ kind: "text", at, text: clip(content), usage: takeUsage(), provider, model, durationMs });
 		return;
 	}
 	if (!Array.isArray(content)) return;
@@ -152,7 +158,7 @@ function parseAssistant(message: Record<string, unknown>, at: number, events: Pi
 			continue;
 		}
 		if (typed.type === "text" && typeof typed.text === "string" && typed.text.trim() !== "") {
-			events.push({ kind: "text", at, text: clip(typed.text), usage, provider, model, durationMs });
+			events.push({ kind: "text", at, text: clip(typed.text), usage: takeUsage(), provider, model, durationMs });
 			continue;
 		}
 		if (typed.type === "toolCall" && typeof typed.name === "string") {
@@ -162,7 +168,7 @@ function parseAssistant(message: Record<string, unknown>, at: number, events: Pi
 				...(typeof typed.id === "string" ? { toolCallId: typed.id } : {}),
 				toolName: typed.name,
 				...(typed.arguments !== undefined ? { args: boundedJson(typed.arguments) } : {}),
-				usage,
+				usage: takeUsage(),
 				provider,
 				model,
 			});

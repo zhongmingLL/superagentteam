@@ -13,12 +13,11 @@ test("F082 shows session/token context and an interleaved model/tool timeline", 
 	await expect(card).toContainText("pi-session:f059-trajectory");
 	await expect(card).toContainText("3 tools");
 	await expect(card).toContainText("590 messages");
-	await expect(card).toContainText("Token 输入 496,075");
 
 	await card.click();
 	await expect(rail.getByText("猫 / 会话")).toBeVisible();
-	await expect(rail.getByText("Token 输入 / 输出")).toBeVisible();
-	await expect(rail.getByText(/输入 496,075 · 输出 1,203/)).toBeVisible();
+	await expect(rail.getByText("Token 合计 输入 / 输出")).toBeVisible();
+	await expect(rail.getByText(/输入 30 · 输出 10/).first()).toBeVisible();
 	await expect(rail.getByText("我先看下目录。")).toBeVisible();
 	await expect(rail.getByText("思考过程")).toBeVisible();
 	await expect(rail.getByText("工具调用 2 条")).toBeVisible();

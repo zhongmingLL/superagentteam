@@ -41,8 +41,8 @@ No new table, migration, execution path or second store.
 
 ### Frontend
 
-- `TrajectoryPane` list: Session #N, full session id, duration, `N tools · N messages · N errors`, token input/output/total/cost, invocation id, reply preview.
-- Detail: cat/session summary, token tiles, trigger message, model-output cards with thinking/details, tool cards with `本机/MCP/A2A/来源未知`, `通道未知`, ok/error/running, duration, expandable args/result.
+- `TrajectoryPane` list: Session #N, full session id, duration, `N tools · N messages · N errors`, invocation id, reply preview. List intentionally omits tokens: `invocation_attempts.usage_json` is the last model call, not the turn total.
+- Detail: cat/session summary, token total tiles, trigger message, model-output cards with thinking/details, tool cards with `本机/MCP/A2A/来源未知`, `通道未知`, ok/error/running, duration, expandable args/result. Detail token totals sum the per-assistant-message usage from the pi transcript (incremental); attempt usage is only the fallback when the transcript is unavailable.
 - Consecutive tool steps collapse into `工具调用 N 条 · TOOL N`; click expands.
 - `原始记录` tab shows canonical ledger steps.
 - Fallback note when pi transcript is unavailable.
@@ -78,7 +78,8 @@ Worktree: `/home/ming/agent/codeteam-f037`
   - tool source/outcome/duration;
   - fallback ledger when file missing/outside;
   - outside-pi-sessions path rejected;
-  - event window excludes out-of-turn messages.
+  - event window excludes out-of-turn messages;
+  - no-ledger-usage + text/toolCall mixed assistant message counts usage once (pi usage is incremental per model call).
 - `f059-trajectory-api.test.ts`: real worker turn list summary + detail endpoint 200/400/404 auth cases.
 
 ## Live

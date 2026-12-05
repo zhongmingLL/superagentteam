@@ -9160,17 +9160,12 @@ svg {
 }
 
 /* F082 list/card enrichment */
-.st-trajectory-card-counts,
-.st-trajectory-card-tokens {
+.st-trajectory-card-counts {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 4px 10px;
 	color: var(--st-muted);
 	font-size: 9.5px;
-}
-
-.st-trajectory-card-tokens {
-	font-size: 9px;
 }
 
 .st-trajectory-summary-token-line {

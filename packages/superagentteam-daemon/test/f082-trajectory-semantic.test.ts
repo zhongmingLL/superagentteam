@@ -236,7 +236,7 @@ describe("F082 semantic trajectory", () => {
 		expect(detail.invocation.toolCount).toBe(2);
 		expect(detail.invocation.messageCount).toBe(12);
 		expect(detail.invocation.errorCount).toBe(1);
-		expect(detail.invocation.usage).toMatchObject({ input: 100, output: 50, totalTokens: 160 });
+		expect(detail.invocation.usage).toMatchObject({ input: 30, output: 10, totalTokens: 44 });
 		const agent = detail.agents[0]!;
 		expect(agent).toMatchObject({
 			agentId: "a1",
@@ -245,6 +245,7 @@ describe("F082 semantic trajectory", () => {
 			messageCount: 12,
 			transcript: "pi_session",
 		});
+		expect(agent.usage).toMatchObject({ input: 30, output: 10, totalTokens: 44 });
 		expect(agent.steps.map((step) => step.kind)).toEqual([
 			"model",
 			"tool",
@@ -348,5 +349,22 @@ describe("F082 semantic trajectory", () => {
 		expect(agent.transcript).toBe("unavailable");
 		expect(agent.steps.some((step) => step.content === "LEAKED TRANSCRIPT")).toBe(false);
 		expect(agent.steps.some((step) => step.content === "最终回复")).toBe(true);
+	});
+
+	it("counts pi usage once for a message with text and toolCall when ledger usage is absent", () => {
+		const root = mkdtempSync(join(tmpdir(), "f082-usage-"));
+		const f = fixture({ piFile: null });
+		f.attempt.usage = null;
+		f.session.piSessionFile = writeTranscript(root);
+		const detail = projectInvocationDetail({
+			dataDir: root,
+			record: f.record,
+			turns: [f.turn],
+			attempts: [f.attempt],
+			messagesById: f.messages,
+			sessionsById: new Map([[f.session.id, f.session]]),
+		});
+		expect(detail.agents[0]!.usage).toMatchObject({ input: 30, output: 10, totalTokens: 44 });
+		expect(detail.invocation.usage).toMatchObject({ input: 30, output: 10, totalTokens: 44 });
 	});
 });

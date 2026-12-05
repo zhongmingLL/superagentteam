@@ -200,7 +200,7 @@ export function projectInvocationDetail(input: SemanticProjectionInput): Invocat
 			: ledgerSteps(response, agentId, endedAt, attempt?.responseMessageId ?? undefined);
 		const terminal = terminalStep(turn, attempt?.responseMessageId ?? undefined, endedAt);
 		if (terminal) steps.push(terminal);
-		const usage = summary.usage ?? (transcript.status === "ok" ? transcriptUsage(transcript.events) : undefined);
+		const usage = (transcript.status === "ok" ? transcriptUsage(transcript.events) : undefined) ?? summary.usage;
 		return {
 			...summary,
 			...(usage ? { usage } : {}),
@@ -216,8 +216,17 @@ export function projectInvocationDetail(input: SemanticProjectionInput): Invocat
 			(agent.steps.some((step) => step.kind === "turn_terminal" && step.status === "failed") ? 1 : 0),
 		0,
 	);
+	const aggregateUsage = agents.reduce<TrajectoryUsage | undefined>(
+		(current, agent) => mergeUsage(current, agent.usage),
+		undefined,
+	);
 	return {
-		invocation: { ...invocation, toolCount, errorCount },
+		invocation: {
+			...invocation,
+			toolCount,
+			errorCount,
+			...(aggregateUsage ? { usage: aggregateUsage } : {}),
+		},
 		agents,
 	};
 }

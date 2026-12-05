@@ -31,7 +31,7 @@ SAT 的 canonical 数据已经足够：
 
 ## 用户结果
 
-- 轨迹列表每行：状态、agent、`Session #N`、session id、耗时、工具数、消息数、异常数、token 摘要、回复预览。
+- 轨迹列表每行：状态、agent、`Session #N`、session id、耗时、工具数、消息数、异常数、回复预览。
 - 点开某个 agent：先看到 session/token 摘要，再看到按时间交错的模型输出与工具调用。
 - 工具调用显示名称、来源（HOST CLI / MCP / A2A / OTHER）、结果状态、耗时；可展开输入/结果。
 - 连续多次工具调用自动折叠为“工具调用 N 条 · TOOL N”，点击展开。
@@ -42,7 +42,7 @@ SAT 的 canonical 数据已经足够：
 - [x] AC-1：列表 API 返回每 invocation 的 agent session 摘要（sessionId/seq/status/messageCount）、token 汇总、toolCount/messageCount/errorCount 和回复预览。
 - [x] AC-2：详情 API 返回每个 agent 的 session 信息、token、语义 steps；steps 交错包含 model 输出与 tool 调用。
 - [x] AC-3：pi session JSONL 读取受 dataDir/pi-sessions 路径约束、大小/条目/内容截断和敏感字段脱敏；文件不可用时回退 ledger。
-- [x] AC-4：UI 列表展示 session 编号/ID、工具/消息/异常、token 摘要；详情展示 session/token tiles 和模型/工具交错时间线。
+- [x] AC-4：UI 列表展示 session 编号/ID、工具/消息/异常；详情展示 session/token 合计 tiles 和模型/工具交错时间线。列表不显示 token，避免把 attempt 的“最近一次模型调用”误当成整轮累计。
 - [x] AC-5：工具卡可展开 args/result；连续工具折叠为组并可展开；HOST CLI/MCP/A2A 来源和 ok/error/running 状态可读。
 - [ ] AC-6：web/daemon targeted tests、typecheck/build、E2E 全绿；3005 真实 thread 验收；独立 review 覆盖最终 HEAD。
 
@@ -95,6 +95,6 @@ SAT 的 canonical 数据已经足够：
 - shared `trajectory` 类型增加 `TrajectoryUsage`、agent session summary、`model` step、tool source/outcome 和 detail view。
 - daemon 新增 `domains/trajectory/pi-session.ts`（有界 JSONL 读取 + 路径约束 + 脱敏）与 `semantic.ts`（模型/工具交错、token/session 汇总、ledger fallback）。
 - `GET /api/thread-trajectory` 增强 summary；新增 `GET /api/invocation-trajectory?threadId&invocationId` detail；owner/thread 校验沿用。
-- Hub `TrajectoryPane` 改为 list → detail；列表补 Session #/session id/工具/消息/异常/Token；详情补 session/token tiles、模型输出卡、工具卡/折叠组、工具输入/结果、「原始记录」tab。
+- Hub `TrajectoryPane` 改为 list → detail；列表补 Session #/session id/工具/消息/异常；详情补 session/token 合计 tiles、模型输出卡、工具卡/折叠组、工具输入/结果、「原始记录」tab。详情 token 来自 pi transcript 每次模型调用 usage 的合计；attempt usage 是最后一次 message_end 的增量，不能当整轮累计。
 - 验证：daemon **681 passed / 5 skipped**；web **46 files / 259 tests**；typecheck/build green；全量浏览器 E2E **42/42**（F082 1/1）。
 - live 3005 待部署后补验收与截图。

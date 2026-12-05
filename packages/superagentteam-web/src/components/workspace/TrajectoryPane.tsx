@@ -393,23 +393,6 @@ function InvocationList({
 							<span>·</span>
 							<span>{invocation.errorCount} errors</span>
 						</span>
-						<span className="st-trajectory-card-tokens">
-							<span>Token 输入 {formatNumber(invocation.usage?.input) ?? "—"}</span>
-							<span>·</span>
-							<span>输出 {formatNumber(invocation.usage?.output) ?? "—"}</span>
-							{invocation.usage?.totalTokens !== undefined ? (
-								<>
-									<span>·</span>
-									<span>共 {formatNumber(invocation.usage.totalTokens)}</span>
-								</>
-							) : null}
-							{invocation.usage?.costTotal !== undefined ? (
-								<>
-									<span>·</span>
-									<span>{formatCost(invocation.usage.costTotal)}</span>
-								</>
-							) : null}
-						</span>
 						<span className="st-trajectory-card-foot">
 							<code title={invocation.invocationId}>{invocation.invocationId}</code>
 							<span>{duration ?? "—"}</span>
@@ -604,7 +587,7 @@ function SummaryBlock({
 					</strong>
 				</div>
 				<div>
-					<small>Token 输入 / 输出</small>
+					<small>Token 合计 输入 / 输出</small>
 					<strong>
 						{formatCompact(invocation.usage?.input) ?? "—"} / {formatCompact(invocation.usage?.output) ?? "—"}
 					</strong>

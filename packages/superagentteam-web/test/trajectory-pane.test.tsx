@@ -57,11 +57,17 @@ const SUMMARY: InvocationTrajectory = {
 	usage: { input: 496_075, output: 1_203, totalTokens: 497_378, costTotal: 0.0123 },
 };
 
+const DETAIL_INVOCATION: InvocationTrajectory = {
+	...SUMMARY,
+	usage: { input: 30, output: 10, reasoning: 4, totalTokens: 44, costTotal: 0.0004 },
+};
+
 const DETAIL: InvocationTrajectoryDetail = {
-	invocation: SUMMARY,
+	invocation: DETAIL_INVOCATION,
 	agents: [
 		{
 			...SUMMARY.agents[0]!,
+			usage: { input: 30, output: 10, reasoning: 4, totalTokens: 44, costTotal: 0.0004 },
 			steps: [
 				{
 					kind: "model",
@@ -132,7 +138,6 @@ describe("F082 TrajectoryPane", () => {
 		expect(screen.getByText("pi-session:abc")).toBeInTheDocument();
 		expect(screen.getByText("16 tools")).toBeInTheDocument();
 		expect(screen.getByText("590 messages")).toBeInTheDocument();
-		expect(screen.getByText("Token 输入 496,075")).toBeInTheDocument();
 		expect(screen.getByText("最终回复")).toBeInTheDocument();
 		expect(api.get).toHaveBeenCalledWith("thread:1", 50);
 
@@ -140,6 +145,8 @@ describe("F082 TrajectoryPane", () => {
 		expect((await screen.findAllByText("模型输出")).length).toBeGreaterThan(0);
 		expect(api.detail).toHaveBeenCalledWith("thread:1", "inv:1");
 		expect(screen.getByText("我先看下目录。")).toBeInTheDocument();
+		expect(screen.getByText("Token 合计 输入 / 输出")).toBeInTheDocument();
+		expect(screen.getAllByText(/输入 30 · 输出 10/).length).toBeGreaterThan(0);
 		expect(screen.getByText("思考过程")).toBeInTheDocument();
 		expect(screen.getByText("工具调用 2 条")).toBeInTheDocument();
 		expect(screen.getByText("TOOL 2")).toBeInTheDocument();

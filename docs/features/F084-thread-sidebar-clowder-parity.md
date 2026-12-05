@@ -175,12 +175,28 @@ operator 2026-12-05/06 live 反馈：视图 tabs 箭头未出现时仍占位；�
 
 ### Verification
 
-- Web: 50 files / 289 tests passed；typecheck + Vite build passed。
+- Web: 50 files / 290 tests passed；typecheck + Vite build passed。
 - Browser E2E: `f084-followup-3-thread-header.spec.ts` 1/1；full suite 49/49。
 - Screenshots: `docs/design/F084/f084-followup3f-thread-1440.png`、
   `f084-followup3f-sidebar-1440.png`、`f084-followup3f-home-1440.png`、
   `f084-followup3f-home-390.png`；E2E 截图 `f084-followup3-e2e-*.png`。
-- PR #414（follow-up #3）：CI/review pending；merge/live evidence to be recorded at close.
+- PR #414 merged `12ffba607`（砚砚 approve @ `0c7d12d37`，CI 7/7）；follow-up fix #415
+  merged `efd157c3f`（移除主 thread 页重复成员条）。
+
+### Live acceptance（2026-12-06）
+
+- Runtime 3005/3014 updated to `efd157c3f`（bootSequence 190）；`runtime status --check-write`
+  health/write path ok。
+- 首页：`SUPERAGENTTEAM` + `choose a thread`，无 topbar logo；1px 分隔线中心 = 新对话卡片
+  中心（1440 实测 886 = 886）。
+- 项目视图：`PROJECTS` + 展开全部/折叠全部 + 项目数 2；折叠后 0 行，展开后 7 行；
+  260 宽下左箭头不渲染、右箭头浮层可用。
+- thread 页：`queue-测试 · codeteam`；主页面成员条 0（不再重复）；列表 active 行
+  成员头像 4 个、时间 `1天前`，时间中心与更多操作中心相差 2px。
+- 390：顶栏 54px、无横向溢出、抽屉 320px；`PROJECTS` 工具条与项目数正常。
+- Screenshots: `docs/design/F084/f084-live-3005-followup3-home-1440.png`、
+  `f084-live-3005-followup3-thread-1440.png`、`f084-live-3005-followup3-home-390.png`、
+  `f084-live-3005-followup3-sidebar-390.png`。
 
 ## Verification
 

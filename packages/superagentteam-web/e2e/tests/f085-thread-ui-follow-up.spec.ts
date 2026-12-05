@@ -1,9 +1,10 @@
 import { mkdirSync, realpathSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 
 const repoRoot = resolve(import.meta.dirname, "../../../..");
 const realRepoRoot = realpathSync(repoRoot);
+const repoProjectName = basename(realRepoRoot);
 const shotDir = join(repoRoot, "docs/design/F085");
 mkdirSync(shotDir, { recursive: true });
 
@@ -29,12 +30,12 @@ test("F085 browses folders, hides row paths, uses a thin tab border and auto-loa
 
 	await page.getByRole("complementary", { name: "对话列表" }).getByRole("button", { name: "新对话" }).click();
 	const dialog = page.getByRole("dialog", { name: "新建对话" });
-	await dialog.getByRole("option", { name: /选择项目 codeteam-f037/ }).click();
+	await dialog.getByRole("option").filter({ hasText: repoProjectName }).click();
 	await dialog.getByRole("button", { name: "浏览文件夹…" }).click();
 	await expect(dialog.getByLabel("当前文件夹路径")).toHaveValue(realRepoRoot);
 	await dialog.getByRole("button", { name: "上一级" }).click();
-	await expect(dialog.getByRole("button", { name: "codeteam-f037", exact: true })).toBeVisible();
-	await dialog.getByRole("button", { name: "codeteam-f037", exact: true }).click();
+	await expect(dialog.getByRole("button", { name: repoProjectName, exact: true })).toBeVisible();
+	await dialog.getByRole("button", { name: repoProjectName, exact: true }).click();
 	await expect(dialog.getByLabel("当前文件夹路径")).toHaveValue(realRepoRoot);
 	await page.screenshot({ path: join(shotDir, "f085-folder-browser-1440.png") });
 	await dialog.getByRole("button", { name: "选择此文件夹" }).click();
@@ -57,7 +58,7 @@ test("F085 browses folders, hides row paths, uses a thin tab border and auto-loa
 	if (await openSidebar.isVisible()) await openSidebar.click();
 	await page.getByRole("complementary", { name: "对话列表" }).getByRole("button", { name: "新对话" }).click();
 	const mobileDialog = page.getByRole("dialog", { name: "新建对话" });
-	await mobileDialog.getByRole("option", { name: /选择项目 codeteam-f037/ }).click();
+	await mobileDialog.getByRole("option").filter({ hasText: repoProjectName }).click();
 	await mobileDialog.getByRole("button", { name: "浏览文件夹…" }).click();
 	await expect(mobileDialog.getByLabel("当前文件夹路径")).toHaveValue(realRepoRoot);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);

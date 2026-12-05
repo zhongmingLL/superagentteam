@@ -68,3 +68,10 @@ SuperAgentTeam package tests 77–80s. E2E runs in parallel at 99–108s (51–5
   in the PR/CI run rather than inferred from the old workflow.
 - Note: `verify`'s dependency install is gated by `mode != 'docs'`; the `tests` job's
   install is unconditional but the whole `tests` job is skipped for docs.
+
+### Docs lane measurement
+
+PR #405 (docs-only) completed in **28s** wall time: `changes` 11s, `verify` 8s,
+`tests`/`e2e-browser` skipped, `mcp-conformance` 4s, `supply-chain` 2s, fan-in
+`build-check-test` 3s. This is down from the 49–65s baseline, with the required checks
+still reporting green.

@@ -53,3 +53,18 @@ SuperAgentTeam package tests 77–80s. E2E runs in parallel at 99–108s (51–5
 - Docs PR: from ~50–65s to ~15–20s.
 - Runner minutes: adds one extra install/build in the `tests` job for code PRs, but
   removes the long serial tail; docs PRs use fewer runners.
+
+## First run validation（2026-12-05）
+
+- PR #404 is `.github/` → `upstream` lane, so it exercised the full new graph itself:
+  wall **6m06**; `changes` 10s, `verify` 1m43, `tests` **5m45** (upstream full suite),
+  `e2e-browser` 1m45, `mcp-conformance` 1m8, `supply-chain` 29s, fan-in
+  `build-check-test` 3s. All seven checks green.
+- The upstream lane is still dominated by the full `npm test`; the split removes the
+  serial `check` step from that critical path, but upstream remains intentionally long.
+- The target SuperAgentTeam code lane uses package tests instead of the full upstream
+  suite; its first real feature PR after this change will confirm the expected ~2m.
+- A docs-only PR (this report update) exercises the docs lane; its wall time is recorded
+  in the PR/CI run rather than inferred from the old workflow.
+- Note: `verify`'s dependency install is gated by `mode != 'docs'`; the `tests` job's
+  install is unconditional but the whole `tests` job is skipped for docs.

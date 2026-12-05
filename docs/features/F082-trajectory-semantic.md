@@ -2,9 +2,9 @@
 feature_ids: [superagentteam/F082]
 related_features: [superagentteam/F059, superagentteam/F081, superagentteam/F054, superagentteam/F055]
 title: "F082: Trajectory v3 — session/token context + semantic model/tool timeline"
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
-reviewers: []
+reviewers: ["砚砚 (Maine Coon/GLM 5.3 Flash)"]
 created: 2026-12-05
 updated: 2026-12-05
 architecture_cell: "observability"

@@ -45,6 +45,8 @@ related_features: [superagentteam/F083, superagentteam/F058]
 ## Live acceptance（2026-12-05）
 
 - PR #401 merged `2383d5d33`；runtime 3005/3014 部署该 merge，health revision 一致（bootSequence 176）。
+- 部署核验：`/health` 返回 `runningRevision=2383d5d33dd6c4123b3a0e55433ef5fa2460f38e`、`bootSequence=176`；
+  3005 web 资产为本次构建产物。
 - 真实 3005 global API：`scope=global`、threadCount 6、scannedMessages 388、artifacts 6、truncated false；
   `F083 实机验收` thread 的 `docs/SOP.md` diff 正确带 `workspacePath`。
 - 实机通过两条最险链路：

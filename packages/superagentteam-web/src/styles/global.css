@@ -375,7 +375,7 @@ svg {
 	justify-content: space-between;
 	padding: 4px 4px 0;
 	color: var(--st-muted);
-	font-size: 8.5px;
+	font-size: var(--st-text-caption);
 	font-weight: 600;
 	letter-spacing: 0.08em;
 }
@@ -413,7 +413,7 @@ svg {
 .st-project-count {
 	min-width: 16px;
 	text-align: right;
-	font-size: 9px;
+	font-size: var(--st-text-caption);
 	color: var(--st-muted);
 	font-variant-numeric: tabular-nums;
 }
@@ -548,7 +548,7 @@ svg {
 
 .st-thread-rename-error {
 	color: var(--st-danger);
-	font-size: 9px;
+	font-size: var(--st-text-caption);
 }
 
 .st-thread-row:hover {
@@ -642,7 +642,7 @@ svg {
 
 .st-thread-title {
 	font-weight: 600;
-	font-size: 12px;
+	font-size: var(--st-text-value);
 	display: flex;
 	align-items: center;
 	gap: 3px;
@@ -660,7 +660,7 @@ svg {
 	gap: 6px;
 	flex: none;
 	color: var(--st-muted);
-	font-size: 9px;
+	font-size: var(--st-text-caption);
 }
 
 .st-thread-meta-line {
@@ -684,13 +684,13 @@ svg {
 	align-items: center;
 	justify-content: center;
 	flex: none;
-	width: 16px;
-	height: 16px;
-	margin-left: -5px;
+	width: 20px;
+	height: 20px;
+	margin-left: -6px;
 	border: 1.5px solid var(--st-surface-1);
 	border-radius: 50%;
 	color: #ffffff;
-	font-size: 7.5px;
+	font-size: var(--st-text-caption);
 	font-weight: 700;
 	line-height: 1;
 }
@@ -702,7 +702,7 @@ svg {
 .st-thread-agent.is-more {
 	background: var(--st-surface-3);
 	color: var(--st-muted);
-	font-size: 7px;
+	font-size: var(--st-text-caption);
 }
 
 .st-thread-status {
@@ -721,7 +721,7 @@ svg {
 	border-radius: 999px;
 	background: var(--st-primary);
 	color: var(--st-on-primary);
-	font-size: 9px;
+	font-size: var(--st-text-caption);
 	font-weight: 600;
 	line-height: 1;
 	font-variant-numeric: tabular-nums;
@@ -784,7 +784,7 @@ svg {
 .st-topbar-brand {
 	color: var(--st-primary);
 	font-family: var(--st-font-display);
-	font-size: 17px;
+	font-size: var(--st-text-page-title);
 	font-weight: 800;
 	letter-spacing: -0.01em;
 	line-height: 1.1;
@@ -796,7 +796,7 @@ svg {
 	gap: 5px;
 	min-width: 0;
 	color: var(--st-muted);
-	font-size: 12px;
+	font-size: var(--st-text-value);
 	line-height: 1.2;
 }
 
@@ -808,7 +808,7 @@ svg {
 .st-topbar-title {
 	min-width: 0;
 	font-weight: 600;
-	font-size: 12px;
+	font-size: var(--st-text-value);
 	color: var(--st-ink);
 	overflow: hidden;
 	white-space: nowrap;
@@ -819,7 +819,7 @@ svg {
 	flex: none;
 	max-width: 240px;
 	color: var(--st-muted);
-	font-size: 12px;
+	font-size: var(--st-text-value);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -5345,12 +5345,12 @@ svg {
 	}
 
 	.st-topbar-brand {
-		font-size: 15.5px;
+		font-size: var(--st-text-title);
 	}
 
 	.st-topbar-subtitle {
 		gap: 4px;
-		font-size: 12px;
+		font-size: var(--st-text-value);
 	}
 
 	.st-topbar-project {
@@ -7655,8 +7655,8 @@ svg {
 	border: 1px solid var(--st-hairline);
 	border-radius: 999px;
 	color: var(--st-muted);
-	font-size: 8.5px;
-	line-height: 14px;
+	font-size: var(--st-text-caption);
+	line-height: 16px;
 	white-space: nowrap;
 }
 
@@ -7712,7 +7712,7 @@ svg {
 }
 
 .st-sidebar-section-actions .st-link-button {
-	font-size: 9px;
+	font-size: var(--st-text-caption);
 }
 
 .st-thread-menu-item.is-danger {

@@ -18,11 +18,15 @@ function readStyle(name: "tokens.css" | "global.css"): string {
 	return readFileSync(join(process.cwd(), "src", "styles", name), "utf8");
 }
 
-function sectionFontSizes(css: string, marker: string): Array<{ selector: string; value: string }> {
+function sectionFontSizes(
+	css: string,
+	marker: string | readonly string[],
+): Array<{ selector: string; value: string }> {
+	const markers = typeof marker === "string" ? [marker] : marker;
 	const declarations: Array<{ selector: string; value: string }> = [];
 	for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
 		const selector = rule[1].trim();
-		if (!selector.includes(marker)) continue;
+		if (!markers.some((item) => selector.includes(item))) continue;
 		for (const declaration of rule[2].matchAll(/font-size:\s*([^;]+);/g)) {
 			declarations.push({ selector, value: declaration[1].trim() });
 		}
@@ -49,6 +53,24 @@ describe("Hub typography standard", () => {
 	it("keeps every artifacts-center font-size on the shared text scale", () => {
 		const declarations = sectionFontSizes(readStyle("global.css"), ".st-artifact");
 		expect(declarations.length).toBeGreaterThan(5);
+		for (const { selector, value } of declarations) {
+			expect(value, selector).toMatch(/^var\(--st-text-(caption|meta|ui|value|list-title|body|title|page-title)\)$/);
+		}
+	});
+
+	it("keeps new thread/header panel font sizes on the shared text scale", () => {
+		const declarations = sectionFontSizes(readStyle("global.css"), [
+			".st-topbar",
+			".st-project-count",
+			".st-sidebar-section",
+			".st-thread-title",
+			".st-thread-meta",
+			".st-thread-agent",
+			".st-thread-unread",
+			".st-thread-label",
+			".st-thread-rename-error",
+		]);
+		expect(declarations.length).toBeGreaterThan(10);
 		for (const { selector, value } of declarations) {
 			expect(value, selector).toMatch(/^var\(--st-text-(caption|meta|ui|value|list-title|body|title|page-title)\)$/);
 		}

@@ -71,7 +71,9 @@ related_features: [F084]
 - 时间使用 compact formatter：`1分前 / N分前 / N时前 / N天前`。
 - 顶栏统一：`SUPERAGENTTEAM` + thread 名 · 项目名；首页显示 `choose a thread`；
   移除 S logo、增加底部分隔线；侧栏 eyebrow 删除；默认宽度 260。
-- Verification: web 50 files / 288 tests；full browser E2E 49/49；typecheck/build passed。
+- Typography: 新增/修改字号全部使用 `--st-text-*` token；成员头像放大到 20px 以承载
+  `caption` initials；`typography-standard.test.ts` 扫描面扩展到 thread/header 新面板。
+- Verification: web 50 files / 289 tests；full browser E2E 49/49；typecheck/build passed。
 - Screenshots: `docs/design/F084/f084-followup3f-*.png`、`f084-followup3-e2e-*.png`。
 - E2E evidence: `docs/design/F084/f084-followup3-e2e-thread-1440.png`（新 spec）、
   `f084-followup3-e2e-home-1440.png`、`f084-followup3-e2e-home-390.png`。

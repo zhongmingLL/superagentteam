@@ -151,8 +151,11 @@ operator 2026-12-05/06 live 反馈：视图 tabs 箭头未出现时仍占位；�
   自动全展开，两个按钮 disabled。
 - Thread 行改为两行：
   - 第一行：`pin + 标题 + 更多操作`；
-  - 第二行：participant 成员头像（最多 4 个，超出 `+N`）+ 时间；
+  - 第二行：participant 成员头像（20px 圆 + `--st-text-caption` initials，最多 4 个，
+    超出 `+N`）+ 时间；
   - 两行左对齐；时间中心与更多操作中心对齐；无成员 thread 仍保留第二行时间。
+  - typography：0.5/7/8.5/9px 等新字号全部收敛到 `--st-text-*` token；头像由 design
+    原稿的 16px 放大到 20px，以满足 10.5px 可读下限（不设例外）。
   - 注：follow-up #2 删除的是 thread 自身彩色头像；本 follow-up 新增的是
     `thread.participants` 的成员头像，两者不同。
 - 时间使用 compact formatter：`1分前 / N分前 / N时前 / N天前 / N月前 / N年前`；
@@ -172,7 +175,7 @@ operator 2026-12-05/06 live 反馈：视图 tabs 箭头未出现时仍占位；�
 
 ### Verification
 
-- Web: 50 files / 288 tests passed；typecheck + Vite build passed。
+- Web: 50 files / 289 tests passed；typecheck + Vite build passed。
 - Browser E2E: `f084-followup-3-thread-header.spec.ts` 1/1；full suite 49/49。
 - Screenshots: `docs/design/F084/f084-followup3f-thread-1440.png`、
   `f084-followup3f-sidebar-1440.png`、`f084-followup3f-home-1440.png`、

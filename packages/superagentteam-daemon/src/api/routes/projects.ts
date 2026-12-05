@@ -54,7 +54,14 @@ export function createProjectRoutes(): ProjectRoutes {
 			try {
 				const directories = readdirSync(current, { withFileTypes: true })
 					.filter((entry) => entry.isDirectory())
-					.sort((left, right) => left.name.localeCompare(right.name, "en", { sensitivity: "base" }));
+					.sort((left, right) => {
+						// Project pickers should not lead with dot-directories; keep them
+						// reachable at the end of the list instead of filtering them out.
+						const leftHidden = left.name.startsWith(".");
+						const rightHidden = right.name.startsWith(".");
+						if (leftHidden !== rightHidden) return leftHidden ? 1 : -1;
+						return left.name.localeCompare(right.name, "en", { sensitivity: "base" });
+					});
 				truncated = directories.length > MAX_DIRECTORY_ENTRIES;
 				entries = directories
 					.slice(0, MAX_DIRECTORY_ENTRIES)

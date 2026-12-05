@@ -199,4 +199,18 @@ operator 反馈：刷新/关闭文字按钮、网页版 Logs 下方留白、filt
   scrollHeight 11666px、maxHeight none；截图（live）：
   `f055-observability-live-3005-filter-1440.png`、`...logs-1440.png`、`...logs-390.png`。
 
+### Invocation 跳转 follow-up（2026-12-05）
+
+operator 反馈：filter 行与 trace 区贴边；“选择 Thread”是可选伪选项；Invocation 选项需要
+thread/agent/时间/状态/回复前 10 字，并支持跳到该 thread 的回复位置。
+
+- filter 行增加上下间距，trace 区不再贴边。
+- 移除 `选择 Thread` 占位 option；值 select 只渲染真实选项并自动选中第一个有效值。
+- Invocation：跨已加载 threads 拉取最近 50 条（最多 20 个 thread），合并后取最近 50；
+  label 为 `thread 标题 · agent · 相对时间 · 状态 · 回复前 10 字`。
+- 选中 Invocation 后显示“跳到这条回复”；ThreadPage 支持 `?message=<id>` 深链，加载后滚动到
+  对应回复，必要时继续 loadOlder（最多 5 次），成功后清理 query。
+- 验证：web **261/261**、typecheck/build、F055 主用例 + F055 跳转 + F065 + F082 E2E **4/4**。
+- PR #398。
+
 [宪宪/deepseek-flash🐾]

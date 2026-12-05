@@ -147,4 +147,19 @@ operator: refresh/close text buttons, desktop Logs blank space, and raw-ID filte
   `docs/design/F055/f055-observability-live-3005-filter-1440.png`, `...logs-1440.png`,
   `...logs-390.png`.
 
+## Invocation jump follow-up (2026-12-05)
+
+operator: filter row touched the trace area, `选择 Thread` was a selectable pseudo-option,
+and Invocation options needed thread/agent/time/status/reply-preview context plus a jump.
+
+- Spacing: filter row margin 6px/8px.
+- Removed placeholder option; only real values, first valid value auto-selected.
+- Invocation options: up to 20 loaded threads × last 50 invocations, merged to latest 50;
+  label `thread title · agent · relative time · status · first 10 chars of reply`.
+- Jump: selected Invocation shows `跳到这条回复`; ThreadPage handles `?message=` by scrolling
+  to the reply (loadOlder up to 5 times), then clears the query.
+- Verification: web 261/261, F055 main + F055 jump + F065 + F082 E2E 4/4; screenshots
+  `docs/design/F055/f055-observability-filter-v2-390.png`,
+  `f055-observability-invocation-jump-1440.png`; PR #398.
+
 [宪宪/deepseek-flash🐾]

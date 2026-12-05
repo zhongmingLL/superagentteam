@@ -194,6 +194,9 @@ operator 反馈：刷新/关闭文字按钮、网页版 Logs 下方留白、filt
 - 限制：Turn 只覆盖最近 live turn；历史 turn 选项需要后端 turn-list API。
 - 验证：web **261/261**、typecheck/build、F055+F065+F082 E2E **3/3**；截图
   `docs/design/F055/f055-observability-filter-1440.png`。
-- PR #396。
+- PR #396 merged `ae2655752`（reviewed `b6024762d`，砚砚 approve；CI 5/5）。
+- Live：本地栈部署 `ae2655752`；Logs 100 条、list 高度 681px（原 420px 上限）、
+  scrollHeight 11666px、maxHeight none；截图（live）：
+  `f055-observability-live-3005-filter-1440.png`、`...logs-1440.png`、`...logs-390.png`。
 
 [宪宪/deepseek-flash🐾]

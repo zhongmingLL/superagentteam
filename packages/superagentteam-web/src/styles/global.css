@@ -8192,7 +8192,7 @@ svg {
 	padding: 8px 10px;
 	border: 1px solid color-mix(in srgb, var(--st-warning) 45%, var(--st-hairline));
 	border-radius: var(--st-radius-sm);
-	background: color-mix(in srgb, var(--st-warning) 9%, var(--st-surface-1));
+	background: var(--st-surface-1);
 	color: var(--st-body);
 	font-size: 11px;
 	line-height: 1.45;
@@ -8230,10 +8230,10 @@ svg {
 .st-trajectory-card {
 	display: flex;
 	flex-direction: column;
-	gap: 5px;
+	gap: 8px;
 	width: 100%;
 	min-width: 0;
-	padding: 10px;
+	padding: 11px 12px;
 	border: 1px solid var(--st-hairline);
 	border-radius: var(--st-radius-lg);
 	background: var(--st-surface-1);
@@ -8273,43 +8273,72 @@ svg {
 	font-size: 9.5px;
 }
 
-.st-trajectory-card-summary {
-	color: var(--st-body);
-	font-size: 11.5px;
-	line-height: 1.45;
-}
-
 .st-trajectory-card-preview {
-	display: -webkit-box;
-	overflow: hidden;
-	color: var(--st-muted);
-	font-size: 11px;
-	line-height: 1.5;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
+	display: flex;
+	align-items: flex-start;
+	gap: 7px;
+	min-width: 0;
+	padding-top: 7px;
+	border-top: 1px dashed var(--st-hairline);
+	color: var(--st-ink);
 }
 
-.st-trajectory-card-preview > span {
-	display: inline-block;
-	margin-right: 5px;
-	padding: 0 5px;
+.st-trajectory-card-preview-label {
+	flex: none;
+	padding: 1px 5px;
 	border-radius: 4px;
 	background: var(--st-surface-2);
-	color: var(--st-body);
+	color: var(--st-muted);
 	font-size: 9px;
 	font-weight: 600;
+	line-height: 1.5;
+}
+
+.st-trajectory-card-preview-text {
+	display: -webkit-box;
+	overflow: hidden;
+	color: var(--st-ink);
+	font-size: 12px;
+	line-height: 1.55;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	overflow-wrap: anywhere;
+}
+
+.st-trajectory-card-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px 6px;
+	color: var(--st-muted);
+	font-size: 9.5px;
+	line-height: 1.4;
+}
+
+.st-trajectory-card-meta > span + span::before {
+	content: "·";
+	margin-right: 6px;
+	color: var(--st-muted);
+}
+
+.st-trajectory-card-meta .is-error {
+	color: var(--st-danger);
 }
 
 .st-trajectory-card-foot {
 	display: flex;
-	justify-content: space-between;
-	gap: 8px;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
 	color: var(--st-muted);
-	font-size: 9.5px;
+	font-size: 8.5px;
 }
 
 .st-trajectory-card-foot code {
+	max-width: 100%;
+	overflow: hidden;
 	font-family: var(--st-font-mono);
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .st-trajectory-detail {
@@ -8375,13 +8404,13 @@ svg {
 
 .st-trajectory-input-card {
 	padding: 10px;
-	border: 1px solid color-mix(in srgb, var(--st-info) 38%, var(--st-hairline));
+	border: 1px solid var(--st-hairline);
 	border-radius: var(--st-radius-lg);
-	background: color-mix(in srgb, var(--st-info) 7%, var(--st-surface-1));
+	background: var(--st-surface-1);
 }
 
 .st-trajectory-input-label {
-	color: var(--st-info);
+	color: var(--st-muted);
 	font-size: 9.5px;
 	font-weight: 700;
 	letter-spacing: 0.04em;
@@ -8580,75 +8609,6 @@ svg {
 }
 
 /* F082: trajectory session/token context + semantic model/tool timeline */
-.st-trajectory-card-sessions {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-
-.st-trajectory-session-chip {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 4px;
-	min-width: 0;
-	color: var(--st-muted);
-	font-size: 9.5px;
-}
-
-.st-trajectory-session-chip strong {
-	color: var(--st-ink);
-	font-size: 10.5px;
-}
-
-.st-trajectory-session-chip code {
-	max-width: 100%;
-	color: var(--st-muted);
-	font-family: var(--st-font-mono);
-	font-size: 9px;
-	overflow-wrap: anywhere;
-	white-space: normal;
-}
-
-.st-trajectory-card-meta-grid {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 6px;
-	padding: 6px 0;
-	border-top: 1px dashed var(--st-hairline);
-	border-bottom: 1px dashed var(--st-hairline);
-}
-
-.st-trajectory-card-meta-grid > span {
-	display: flex;
-	flex-direction: column;
-	gap: 1px;
-	min-width: 0;
-}
-
-.st-trajectory-card-meta-grid small {
-	color: var(--st-muted);
-	font-size: 8.5px;
-}
-
-.st-trajectory-card-meta-grid strong {
-	overflow: hidden;
-	color: var(--st-ink);
-	font-size: 10.5px;
-	font-weight: 600;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.st-trajectory-card-foot code {
-	max-width: 72%;
-	overflow: hidden;
-	font-family: var(--st-font-mono);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
 .st-trajectory-detail-head-right {
 	display: flex;
 	align-items: center;
@@ -8733,17 +8693,27 @@ svg {
 	min-width: 0;
 }
 
+.st-trajectory-summary-agent-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px;
+	min-width: 0;
+}
+
 .st-trajectory-summary-agent span {
 	color: var(--st-muted);
 	font-size: 9.5px;
 }
 
 .st-trajectory-summary-agent code {
+	max-width: 100%;
+	overflow: hidden;
 	color: var(--st-muted);
 	font-family: var(--st-font-mono);
 	font-size: 9px;
-	overflow-wrap: anywhere;
-	white-space: normal;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .st-trajectory-summary-line {
@@ -8816,7 +8786,7 @@ svg {
 	padding: 5px 6px;
 	border: 1px solid var(--st-hairline);
 	border-radius: var(--st-radius-sm);
-	background: var(--st-surface-2);
+	background: var(--st-surface-1);
 }
 
 .st-trajectory-token-tile small {
@@ -8836,9 +8806,9 @@ svg {
 .st-trajectory-fallback-note {
 	margin: 0;
 	padding: 5px 7px;
-	border: 1px solid color-mix(in srgb, var(--st-warning) 40%, var(--st-hairline));
+	border: 1px solid color-mix(in srgb, var(--st-warning) 45%, var(--st-hairline));
 	border-radius: var(--st-radius-sm);
-	background: color-mix(in srgb, var(--st-warning) 8%, transparent);
+	background: var(--st-surface-1);
 	color: var(--st-body);
 	font-size: 9.5px;
 	line-height: 1.4;
@@ -8847,14 +8817,72 @@ svg {
 .st-trajectory-timeline {
 	display: flex;
 	flex-direction: column;
-	gap: 7px;
+	gap: 0;
+}
+
+.st-trajectory-row {
+	position: relative;
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding-bottom: 8px;
+}
+
+.st-trajectory-row:last-child {
+	padding-bottom: 0;
+}
+
+.st-trajectory-row:not(:last-child)::before {
+	content: "";
+	position: absolute;
+	left: 10px;
+	top: 23px;
+	bottom: -1px;
+	width: 1px;
+	background: var(--st-hairline);
+}
+
+.st-trajectory-row-icon {
+	position: relative;
+	z-index: 1;
+	flex: none;
+	width: 21px;
+	height: 21px;
+	margin-top: 2px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: 1px solid var(--st-hairline);
+	border-radius: 50%;
+	background: var(--st-surface-1);
+	color: var(--st-muted);
+}
+
+.st-trajectory-row.is-model .st-trajectory-row-icon {
+	border-color: color-mix(in srgb, var(--st-primary) 42%, var(--st-hairline));
+	color: var(--st-primary);
+}
+
+.st-trajectory-row.is-tool .st-trajectory-row-icon {
+	border-color: color-mix(in srgb, var(--st-warning) 42%, var(--st-hairline));
+	color: var(--st-warning);
+}
+
+.st-trajectory-row.is-terminal .st-trajectory-row-icon {
+	border-color: color-mix(in srgb, var(--st-success) 42%, var(--st-hairline));
+	color: var(--st-success);
+}
+
+.st-trajectory-row-body {
+	flex: 1;
+	min-width: 0;
 }
 
 .st-trajectory-model-card {
 	padding: 8px 10px;
-	border: 1px solid color-mix(in srgb, var(--st-primary) 35%, var(--st-hairline));
+	border: 1px solid var(--st-hairline);
 	border-radius: var(--st-radius-md);
-	background: color-mix(in srgb, var(--st-primary) 4%, var(--st-surface-1));
+	background: var(--st-surface-1);
 }
 
 .st-trajectory-model-card header {
@@ -8889,21 +8917,26 @@ svg {
 
 .st-trajectory-thinking {
 	margin-top: 6px;
-	color: var(--st-muted);
+	padding: 6px 8px;
+	border: 1px solid color-mix(in srgb, var(--st-info) 28%, var(--st-hairline));
+	border-radius: var(--st-radius-sm);
+	background: color-mix(in srgb, var(--st-info) 7%, var(--st-surface-1));
+	color: var(--st-body);
 	font-size: 9.5px;
 }
 
 .st-trajectory-thinking summary {
+	color: var(--st-info);
+	font-weight: 600;
 	cursor: pointer;
 }
 
 .st-trajectory-thinking pre {
 	max-height: 160px;
-	margin: 4px 0 0;
-	padding: 6px;
+	margin: 6px 0 0;
+	padding: 0;
 	overflow: auto;
-	border-radius: var(--st-radius-sm);
-	background: var(--st-surface-2);
+	background: transparent;
 	font-family: var(--st-font-body);
 	font-size: 9.5px;
 	line-height: 1.45;
@@ -8912,14 +8945,14 @@ svg {
 
 .st-trajectory-tool-card {
 	padding: 8px 10px;
-	border: 1px solid color-mix(in srgb, var(--st-warning) 35%, var(--st-hairline));
+	border: 1px solid var(--st-hairline);
 	border-radius: var(--st-radius-md);
-	background: color-mix(in srgb, var(--st-warning) 4%, var(--st-surface-1));
+	background: var(--st-surface-1);
 }
 
 .st-trajectory-tool-card.is-error {
 	border-color: color-mix(in srgb, var(--st-danger) 50%, var(--st-hairline));
-	background: color-mix(in srgb, var(--st-danger) 5%, var(--st-surface-1));
+	background: var(--st-surface-1);
 }
 
 .st-trajectory-tool-head {
@@ -8935,8 +8968,7 @@ svg {
 	font-size: 10.5px;
 }
 
-.st-trajectory-tool-source,
-.st-trajectory-tool-channel {
+.st-trajectory-tool-source {
 	padding: 0 5px;
 	border: 1px solid var(--st-hairline);
 	border-radius: 4px;
@@ -8985,7 +9017,7 @@ svg {
 
 .st-trajectory-tool-details summary {
 	cursor: pointer;
-	color: var(--st-warning);
+	color: var(--st-body);
 	font-size: 9.5px;
 	font-weight: 600;
 }
@@ -9150,24 +9182,12 @@ svg {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 
-	.st-trajectory-card-meta-grid {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-
 	.st-trajectory-detail-head-right code {
 		max-width: 140px;
 	}
 }
 
 /* F082 list/card enrichment */
-.st-trajectory-card-counts {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px 10px;
-	color: var(--st-muted);
-	font-size: 9.5px;
-}
-
 .st-trajectory-summary-token-line {
 	margin: 0;
 	color: var(--st-muted);

@@ -139,12 +139,19 @@ describe("F082 TrajectoryPane", () => {
 		expect(screen.getByText("16 tools")).toBeInTheDocument();
 		expect(screen.getByText("590 messages")).toBeInTheDocument();
 		expect(screen.getByText("最终回复")).toBeInTheDocument();
+		const cardMeta = document.querySelector(".st-trajectory-card-meta");
+		expect(cardMeta).toHaveTextContent(/Session #4/);
+		expect(cardMeta).toHaveTextContent(/16 tools/);
+		expect(cardMeta).toHaveTextContent(/590 messages/);
+		const cardPreview = document.querySelector(".st-trajectory-card-preview-text");
+		expect(cardPreview).toHaveTextContent("最终回复");
 		expect(api.get).toHaveBeenCalledWith("thread:1", 50);
 
 		fireEvent.click(screen.getByRole("button", { name: /Agent a1/ }));
 		expect((await screen.findAllByText("模型输出")).length).toBeGreaterThan(0);
 		expect(api.detail).toHaveBeenCalledWith("thread:1", "inv:1");
 		expect(screen.getByText("我先看下目录。")).toBeInTheDocument();
+		expect(screen.getByText("会话")).toBeInTheDocument();
 		expect(screen.getByText("Token 合计 输入 / 输出")).toBeInTheDocument();
 		const summaryTokenLine = document.querySelector(".st-trajectory-summary-token-line");
 		expect(summaryTokenLine).toHaveTextContent(/输入 30 · 输出 10/);
@@ -159,7 +166,7 @@ describe("F082 TrajectoryPane", () => {
 		expect(screen.getByText("superagentteam_post_message")).toBeInTheDocument();
 		expect(screen.getByText("本机")).toBeInTheDocument();
 		expect(screen.getByText("A2A")).toBeInTheDocument();
-		expect(screen.getAllByText("通道未知").length).toBeGreaterThan(0);
+		expect(screen.queryByText("通道未知")).not.toBeInTheDocument();
 		expect(screen.getByText("error")).toBeInTheDocument();
 
 		const details = screen.getAllByText("查看输入与结果");
@@ -228,19 +235,23 @@ describe("F082 TrajectoryPane", () => {
 		await waitFor(() => expect(api.get).toHaveBeenCalledTimes(3));
 	});
 
-	it("jumps back to a tool response message", async () => {
+	it("jumps back to the trigger message and keeps tool cards free of jump actions", async () => {
 		const scrollIntoView = vi.fn();
 		Element.prototype.scrollIntoView = scrollIntoView;
 		const anchor = document.createElement("article");
-		anchor.dataset.messageId = "msg:res";
+		anchor.dataset.messageId = "msg:user";
 		document.body.appendChild(anchor);
 		try {
 			render(<TrajectoryPane threadId="thread:1" api={fakeApi()} agentLabel={(id) => labels[id] ?? id} />);
 			fireEvent.click(await screen.findByRole("button", { name: /Agent a1/ }));
 			await screen.findAllByText("模型输出");
-			fireEvent.click(screen.getByRole("button", { name: /工具调用 2 条/ }));
-			fireEvent.click(within(screen.getByText("bash").closest("article")!).getByRole("button", { name: "跳回消息" }));
+			const triggerCard = screen.getByText("触发消息").closest("section")!;
+			fireEvent.click(within(triggerCard).getByRole("button", { name: "跳回消息" }));
 			expect(scrollIntoView).toHaveBeenCalled();
+			fireEvent.click(screen.getByRole("button", { name: /工具调用 2 条/ }));
+			await screen.findByText("bash");
+			const bashCard = screen.getByText("bash").closest("article")!;
+			expect(within(bashCard).queryByRole("button", { name: "跳回消息" })).not.toBeInTheDocument();
 		} finally {
 			anchor.remove();
 		}

@@ -350,6 +350,16 @@ function InvocationList({
 			{invocations.map((invocation) => {
 				const preview = firstPreview(invocation);
 				const duration = invocationDuration(invocation);
+				const sessions = invocation.agents.map((agent) => ({
+					label:
+						invocation.agents.length === 1
+							? sessionLabel(agent)
+							: `${agentLabel(agent.agentId)} ${sessionLabel(agent)}`,
+					sessionId: agent.sessionId,
+				}));
+				const sessionIds = sessions
+					.map((session) => session.sessionId)
+					.filter((sessionId): sessionId is string => Boolean(sessionId));
 				return (
 					<button
 						key={invocation.invocationId}
@@ -366,36 +376,28 @@ function InvocationList({
 							</span>
 							<time>{formatRelative(invocation.createdAt)}</time>
 						</span>
-						<span className="st-trajectory-card-sessions">
-							{invocation.agents.length > 0 ? (
-								invocation.agents.map((agent) => (
-									<span className="st-trajectory-session-chip" key={agent.agentId}>
-										<strong>{agentLabel(agent.agentId)}</strong>
-										<span>{sessionLabel(agent)}</span>
-										<code title={agent.sessionId ?? "session 未关联"}>{agent.sessionId ?? "session 未关联"}</code>
-									</span>
-								))
+						<span className="st-trajectory-card-meta">
+							{sessions.length > 0 ? (
+								<span>{sessions.map((session) => session.label).join(" / ")}</span>
 							) : (
-								<span className="st-trajectory-session-chip">
-									<span>Session 未关联</span>
-								</span>
+								<span>Session 未关联</span>
 							)}
-						</span>
-						<span className="st-trajectory-card-summary">{invocationSummary(invocation, agentLabel)}</span>
-						<span className="st-trajectory-card-preview">
-							<span>{preview ? "回复" : "状态"}</span>
-							{preview ?? "没有可预览的文本"}
-						</span>
-						<span className="st-trajectory-card-counts">
+							{duration ? <span>{duration}</span> : null}
 							<span>{invocation.toolCount} tools</span>
-							<span>·</span>
 							<span>{invocation.messageCount} messages</span>
-							<span>·</span>
-							<span>{invocation.errorCount} errors</span>
+							<span className={invocation.errorCount > 0 ? "is-error" : undefined}>
+								{invocation.errorCount} errors
+							</span>
 						</span>
 						<span className="st-trajectory-card-foot">
 							<code title={invocation.invocationId}>{invocation.invocationId}</code>
-							<span>{duration ?? "—"}</span>
+							{sessionIds.length > 0 ? (
+								<code title={sessionIds.join(" · ")}>{sessionIds.join(" · ")}</code>
+							) : null}
+						</span>
+						<span className="st-trajectory-card-preview" title={preview ?? undefined}>
+							<span className="st-trajectory-card-preview-label">{preview ? "回复" : "状态"}</span>
+							<span className="st-trajectory-card-preview-text">{preview ?? "没有可预览的文本"}</span>
 						</span>
 					</button>
 				);
@@ -535,7 +537,6 @@ function Detail({
 								hideHeader={detail.agents.length === 1}
 								expandedGroups={expandedGroups}
 								onToggleGroup={onToggleGroup}
-								onClose={onClose}
 							/>
 						))
 					) : null}
@@ -568,11 +569,13 @@ function SummaryBlock({
 		<section className={`st-trajectory-summary-block${single ? " is-single" : ""}`}>
 			<div className="st-trajectory-summary-agents">
 				<div>
-					<small>猫 / 会话</small>
+					<small>会话</small>
 					{agents.map((agent) => (
 						<div className="st-trajectory-summary-agent" key={agent.agentId}>
-							<strong>{agentLabel(agent.agentId)}</strong>
-							<span>{sessionLabel(agent)}</span>
+							<div className="st-trajectory-summary-agent-line">
+								<strong>{agentLabel(agent.agentId)}</strong>
+								<span>{sessionLabel(agent)}</span>
+							</div>
 							<code title={agent.sessionId ?? "session 未关联"}>{agent.sessionId ?? "session 未关联"}</code>
 						</div>
 					))}
@@ -608,14 +611,12 @@ function AgentTimeline({
 	hideHeader = false,
 	expandedGroups,
 	onToggleGroup,
-	onClose,
 }: {
 	agent: TrajectoryAgent;
 	agentLabel: (agentId: string) => string;
 	hideHeader?: boolean;
 	expandedGroups: ReadonlySet<string>;
 	onToggleGroup: (key: string) => void;
-	onClose?: () => void;
 }) {
 	const rows = buildTimelineRows(agent.steps, agent.agentId);
 	const duration = formatDuration(agent.durationMs);
@@ -666,20 +667,44 @@ function AgentTimeline({
 				</p>
 			) : null}
 			<div className="st-trajectory-timeline">
-				{rows.map((row) =>
-					row.kind === "tool-group" ? (
-						<ToolGroup
-							key={row.key}
-							groupKey={row.key}
-							tools={row.tools}
-							expanded={expandedGroups.has(row.key)}
-							onToggle={() => onToggleGroup(row.key)}
-							onClose={onClose}
-						/>
-					) : (
-						<StepCard key={row.key} step={row.step} agentLabel={agentLabel} onClose={onClose} />
-					),
-				)}
+				{rows.map((row) => {
+					const isTool = row.kind === "tool-group" || (row.kind === "step" && row.step.kind === "tool");
+					const icon: IconName =
+						isTool
+							? "wrench"
+							: row.step.kind === "model"
+								? "brain"
+								: row.step.kind === "turn_terminal"
+									? "check"
+									: "activity";
+					const tone =
+						isTool
+							? "tool"
+							: row.step.kind === "model"
+								? "model"
+								: row.step.kind === "turn_terminal"
+									? "terminal"
+									: "step";
+					return (
+						<div className={`st-trajectory-row is-${tone}`} key={row.key}>
+							<span className="st-trajectory-row-icon" aria-hidden="true">
+								<Icon name={icon} size={12} />
+							</span>
+							<div className="st-trajectory-row-body">
+								{row.kind === "tool-group" ? (
+									<ToolGroup
+										groupKey={row.key}
+										tools={row.tools}
+										expanded={expandedGroups.has(row.key)}
+										onToggle={() => onToggleGroup(row.key)}
+									/>
+								) : (
+									<StepCard step={row.step} agentLabel={agentLabel} />
+								)}
+							</div>
+						</div>
+					);
+				})}
 			</div>
 		</section>
 	);
@@ -729,13 +754,11 @@ function ToolGroup({
 	tools,
 	expanded,
 	onToggle,
-	onClose,
 }: {
 	groupKey: string;
 	tools: readonly TrajectoryStep[];
 	expanded: boolean;
 	onToggle: () => void;
-	onClose?: () => void;
 }) {
 	const errors = tools.filter((tool) => tool.toolOutcome === "error").length;
 	return (
@@ -750,7 +773,7 @@ function ToolGroup({
 			{expanded ? (
 				<div className="st-trajectory-tool-group-body">
 					{tools.map((tool, index) => (
-						<ToolCard key={`${tool.toolCallId ?? tool.toolName}-${index}`} step={tool} onClose={onClose} />
+						<ToolCard key={`${tool.toolCallId ?? tool.toolName}-${index}`} step={tool} />
 					))}
 				</div>
 			) : null}
@@ -761,13 +784,11 @@ function ToolGroup({
 function StepCard({
 	step,
 	agentLabel,
-	onClose,
 }: {
 	step: TrajectoryStep;
 	agentLabel: (agentId: string) => string;
-	onClose?: () => void;
 }) {
-	if (step.kind === "tool") return <ToolCard step={step} onClose={onClose} />;
+	if (step.kind === "tool") return <ToolCard step={step} />;
 	if (step.kind === "turn_terminal") {
 		return (
 			<div className="st-trajectory-terminal">
@@ -809,7 +830,7 @@ function StepCard({
 	);
 }
 
-function ToolCard({ step, onClose }: { step: TrajectoryStep; onClose?: () => void }) {
+function ToolCard({ step }: { step: TrajectoryStep }) {
 	const duration = formatDuration(step.durationMs);
 	const source = step.toolSource ? TOOL_SOURCE_LABEL[step.toolSource] : "来源未知";
 	const outcome = step.toolOutcome ? TOOL_OUTCOME_LABEL[step.toolOutcome] : "未知";
@@ -819,7 +840,6 @@ function ToolCard({ step, onClose }: { step: TrajectoryStep; onClose?: () => voi
 				<span className="st-trajectory-role">工具</span>
 				<strong>{step.toolName ?? "unknown"}</strong>
 				<span className="st-trajectory-tool-source">{source}</span>
-				<span className="st-trajectory-tool-channel">通道未知</span>
 				<span className={`st-trajectory-tool-outcome is-${step.toolOutcome ?? "unknown"}`}>{outcome}</span>
 				<span className="st-trajectory-tool-duration">
 					{step.status === "running" ? "运行中" : "完成"}
@@ -837,11 +857,6 @@ function ToolCard({ step, onClose }: { step: TrajectoryStep; onClose?: () => voi
 					<pre>{formatValue(step.toolResult)}</pre>
 				</div>
 			</details>
-			{step.messageId ? (
-				<button type="button" className="st-link-button" onClick={() => jumpToMessage(step.messageId!, onClose)}>
-					跳回消息
-				</button>
-			) : null}
 		</article>
 	);
 }

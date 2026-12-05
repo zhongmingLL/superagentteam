@@ -15,7 +15,7 @@ test("F082 shows session/token context and an interleaved model/tool timeline", 
 	await expect(card).toContainText("590 messages");
 
 	await card.click();
-	await expect(rail.getByText("猫 / 会话")).toBeVisible();
+	await expect(rail.getByText("会话")).toBeVisible();
 	await expect(rail.getByText("Token 合计 输入 / 输出")).toBeVisible();
 	await expect(rail.getByText(/输入 30 · 输出 10/).first()).toBeVisible();
 	await expect(rail.getByText("我先看下目录。")).toBeVisible();
@@ -27,7 +27,8 @@ test("F082 shows session/token context and an interleaved model/tool timeline", 
 	await expect(rail.getByText("superagentteam_post_message")).toBeVisible();
 	await expect(rail.getByText("本机").first()).toBeVisible();
 	await expect(rail.getByText("A2A")).toBeVisible();
-	await expect(rail.getByText("通道未知").first()).toBeVisible();
+	await expect(rail.getByText("通道未知")).toHaveCount(0);
+	await expect(rail.getByRole("button", { name: "跳回消息" })).toHaveCount(1);
 
 	const details = rail.getByText("查看输入与结果");
 	await details.first().click();

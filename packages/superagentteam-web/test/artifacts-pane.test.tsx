@@ -169,6 +169,17 @@ describe("F058 ArtifactsPane", () => {
 		expect(onOpenInFiles).toHaveBeenCalledWith(expect.objectContaining({ workspacePath: "src/global.ts" }));
 	});
 
+	it("keeps the selected artifact across a remount while reloading", async () => {
+		const api = fakeApi();
+		const first = render(<ArtifactsPane threadId="thread:1" api={api} />);
+		fireEvent.click(await screen.findByRole("button", { name: /src\/app\.ts/ }));
+		expect(await screen.findByLabelText("Diff 预览")).toBeInTheDocument();
+		first.unmount();
+
+		render(<ArtifactsPane threadId="thread:1" api={api} />);
+		expect(await screen.findByLabelText("Diff 预览")).toBeInTheDocument();
+	});
+
 	it("shows loading failures", async () => {
 		const api: ArtifactsApi = {
 			list: vi.fn(async () => Promise.reject(new Error("boom"))),

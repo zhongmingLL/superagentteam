@@ -42,9 +42,25 @@ related_features: [superagentteam/F083, superagentteam/F058]
 - typecheck + Vite build、daemon build、doc-index 全绿。
 - 截图：`docs/design/F083/f083-artifacts-current-1440.png`、`f083-artifacts-global-1440.png`、`f083-artifacts-global-390.png`。
 
+## Live acceptance（2026-12-05）
+
+- PR #401 merged `2383d5d33`；runtime 3005/3014 部署该 merge，health revision 一致（bootSequence 176）。
+- 部署核验：`/health` 返回 `runningRevision=2383d5d33dd6c4123b3a0e55433ef5fa2460f38e`、`bootSequence=176`；
+  3005 web 资产为本次构建产物。
+- 真实 3005 global API：`scope=global`、threadCount 6、scannedMessages 388、artifacts 6、truncated false；
+  `F083 实机验收` thread 的 `docs/SOP.md` diff 正确带 `workspacePath`。
+- 实机通过两条最险链路：
+  1. 全局跨 thread「打开来源」后，产物 tab + 全局 scope 保持；
+  2. 「在文件系统打开」后 Files surface 加载 `docs/SOP.md`，产物 tab 保留。
+- live 验收发现选中态在 Files ↔ 产物切换时被加载空窗清掉；PR #402 仅在 `view` 已存在时校验选中项，
+  并补 `artifacts-pane` remount 单测与 F083 E2E 往返断言。
+- live 截图：`docs/design/F083/f083-live-3005-global-1440.png`、`...global-390.png`、`...open-files-1440.png`。
+
 ## 已知边界
 
 - 全局扫描有 thread/message/artifact 上限，UI 明示 truncated；不做全量历史分页。
 - 跨域下载受浏览器 `download` 策略限制，保留原链接作为回退。
 - 仅 diff 和带 `/` 的相对 file 路径提供「在文件系统打开」；上传文件不伪造 workspace 路径。
 - 未新增 artifact 表/索引；源消息删除后产物自然消失。
+- P3（F083 v2）：global scope 仍在请求线程内同步扫描最多 100×500 条消息（含 JSON parse）；
+  本地单用户可接受，账号规模变大后需异步化/缓存，避免阻塞 event loop。

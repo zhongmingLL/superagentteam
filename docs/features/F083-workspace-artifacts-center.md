@@ -2,7 +2,7 @@
 feature_ids: [superagentteam/F083]
 related_features: [superagentteam/F058, superagentteam/F065, superagentteam/F070, superagentteam/F081]
 title: "F083: Workspace Artifacts Center — 当前会话/全局产物、下载、跳源与文件打开"
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: []
 created: 2026-12-05
@@ -34,18 +34,30 @@ artifact 存储或写路径。
 
 ## 验收标准
 
-- [ ] AC-1：`WorkspaceSurface` 增加 `artifacts`；Workspace 首页有「产物」卡片；`WorkspacePanel` 删除内部 `files/artifacts` 切换，文件页只渲染文件。
-- [ ] AC-2：产物页提供「当前会话 / 全局」范围切换。当前会话复用 `threadId` 查询；全局聚合当前用户 thread，返回 `threadId`/`threadTitle`、`threadCount`、`scannedMessages`、`truncated`。
-- [ ] AC-3：图片/文件/音频有 URL 下载；code/text 以 Blob 下载。跨域 URL 使用 `download` 尽力而为，并在失败时保留原链接。
-- [ ] AC-4：当前会话「跳回原消息」滚动到源消息；全局「打开来源」导航到来源 thread 的 `?message=` 深链，同时保留 Workspace surfaces/activeSurface/产物 scope/筛选/选中项。
-- [ ] AC-5：diff 产物和带相对 workspace 路径的 file 产物提供「在文件系统打开」；切换到 Files surface 并打开该路径，产物 tab 不关闭。跨 thread 时在来源 thread 的文件系统打开。
-- [ ] AC-6：daemon collector/API、web 组件/store、E2E、typecheck/build、doc-index 全绿；1440/390 实机证据。
+- [x] AC-1：`WorkspaceSurface` 增加 `artifacts`；Workspace 首页有「产物」卡片；`WorkspacePanel` 删除内部 `files/artifacts` 切换，文件页只渲染文件。
+- [x] AC-2：产物页提供「当前会话 / 全局」范围切换。当前会话复用 `threadId` 查询；全局聚合当前用户 thread，返回 `threadId`/`threadTitle`、`threadCount`、`scannedMessages`、`truncated`。
+- [x] AC-3：图片/文件/音频有 URL 下载；code/text 以 Blob 下载。跨域 URL 使用 `download` 尽力而为，并在失败时保留原链接。
+- [x] AC-4：当前会话「跳回原消息」滚动到源消息；全局「打开来源」导航到来源 thread 的 `?message=` 深链，同时保留 Workspace surfaces/activeSurface/产物 scope/筛选/选中项。
+- [x] AC-5：diff 产物和带相对 workspace 路径的 file 产物提供「在文件系统打开」；切换到 Files surface 并打开该路径，产物 tab 不关闭。跨 thread 时在来源 thread 的文件系统打开。
+- [x] AC-6：daemon collector/API、web 组件/store、E2E、typecheck/build、doc-index 全绿；1440/390 实机证据。
 
 ## AC-E2E（0021）
 
-- B: `docs/reports/2026-12-05-f083-workspace-artifacts.md`（planned；collector + API global scope）
-- U: `packages/superagentteam-web/e2e/tests/f083-artifacts-center.spec.ts`（planned；真实 Hub + daemon）
+- B: `docs/reports/2026-12-05-f083-workspace-artifacts.md`（collector + API global scope）
+- U: `packages/superagentteam-web/e2e/tests/f083-artifacts-center.spec.ts`；live 截图 `docs/design/F083/f083-live-3005-open-files-1440.png`
 - P: n/a — 只读 rich-block 投影，不改 provider/model 行为。
+
+## Live acceptance（2026-12-05）
+
+- PR #401 merged `2383d5d33`；follow-up 选中态修复 PR #402。
+- runtime 3005/3014 部署 `2383d5d33`（health `runningRevision` 一致，bootSequence 176）。
+- `GET /api/thread-artifacts?scope=global` 在真实 3005 返回 `scope=global`、6 个 thread、388 条扫描、
+  `truncated=false`；新增 `F083 实机验收` 测试 thread 的 `docs/SOP.md` diff 带 `workspacePath`。
+- 实机流程：全局选中跨 thread 产物 →「打开来源」→ thread 切换后产物 tab + 全局 scope 保持；
+  「在文件系统打开」→ Files surface 打开 `docs/SOP.md`，产物 tab 保留。
+- live 验收发现切回产物 tab 时选中项被加载空窗清掉；PR #402 改为仅在 `view` 存在后校验 `selectedId`，
+  并补 remount 单测 + E2E 往返断言。
+- 截图：`f083-live-3005-global-1440.png`、`...global-390.png`、`...open-files-1440.png`。
 
 ## 范围
 

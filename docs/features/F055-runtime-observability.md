@@ -233,5 +233,8 @@ operator 反馈 Observability 有些字体太小；要求以轨迹页为标准�
 - 验证：web **263/263**、F055 E2E **2/2**、typecheck/build、doc-index。
 - 截图：`f055-fonts-v2-traces-1440.png`、`...metrics-1440.png`、
   `...logs-1440.png`、`...traces-390.png`。
+- PR #400 merged `e6010f278`（reviewed `18b52a601`，砚砚 approve；CI 5/5）。
+- Live：3005/3014 随 F083 部署到 `2383d5d33`（包含 #400）；live 产物页与 Observability
+  已使用同一 `--st-text-*` 字号 token。
 
 [宪宪/deepseek-flash🐾]

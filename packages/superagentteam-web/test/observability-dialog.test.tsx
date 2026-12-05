@@ -80,6 +80,8 @@ describe("observability panel", () => {
 		render(<ObservabilityPanel threadId="thread:1" api={fake} onClose={() => {}} />);
 		expect(await screen.findByText("调用链缓存")).toBeInTheDocument();
 		expect((await screen.findAllByText("模型回合")).length).toBeGreaterThan(0);
+		expect(screen.getByText("superagentteam.turn")).toBeInTheDocument();
+		expect(screen.getByTitle("superagentteam.turn")).toBeInTheDocument();
 		expect(fake.traces).toHaveBeenCalledWith({ threadId: "thread:1", limit: 100 });
 		expect(await screen.findByText(/原始属性/)).toBeInTheDocument();
 		expect(screen.getAllByText("provider").length).toBeGreaterThan(0);

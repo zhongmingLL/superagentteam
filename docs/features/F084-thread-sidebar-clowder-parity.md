@@ -117,7 +117,24 @@ operator 2026-12-05 live 反馈：thread 列表栏右侧可拖动；变窄时导
 - Screenshots: `docs/design/F084/f084-followup2-header-1440.png`、
   `f084-followup2-sidebar-narrow-1440.png`、`f084-followup2-header-390.png`、
   `f084-followup2-sidebar-390.png`。
-- PR: pending review（follow-up #2）；merge/live evidence to be recorded at close.
+- PR #412: CI 7/7 green；砚砚 approve @ `fef4882e7`；merged `c98bba01d`。
+
+### Live acceptance（2026-12-06）
+
+- Runtime 3005/3014 updated to `c98bba01d`（bootSequence 185）；`runtime status --check-write`
+  health/write path ok。
+- 1440：顶栏两行（`SUPERAGENTTEAM` + thread 名 + `codeteam` chip），完整路径只在 chip
+  tooltip；无 Agents 按钮；thread 行无头像。
+- 侧栏拖拽 280→220，localStorage `superagentteam:sidebar:width=220`；双击复位 280；
+  收起后 `is-collapsed`/`display:none`，打开恢复 280。
+- 220 宽 tabs `scrollLeft` 0→51，向右箭头可用且不遮挡文本。
+- 390：收起侧栏后的顶栏布局正常；抽屉 320px 从左滑入，`关闭侧栏` 可关闭。
+- Settings Accounts 正常加载（3 accounts / 4 agents），移除 Agents 按钮未影响
+  accounts/agent 数据。
+- Screenshots: `docs/design/F084/f084-live-3005-followup2-header-1440.png`、
+  `f084-live-3005-followup2-sidebar-narrow-1440.png`、
+  `f084-live-3005-followup2-header-390.png`、
+  `f084-live-3005-followup2-sidebar-390.png`。
 
 ## Verification
 

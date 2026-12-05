@@ -3,7 +3,7 @@ title: "F084 thread sidebar & new conversation"
 doc_kind: report
 status: active
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 related_features: [F084]
 ---
 
@@ -51,3 +51,13 @@ related_features: [F084]
   default Agent (Agent A/B/C/D), 390 fits without horizontal overflow; closed without
   creating a live thread.
 - Screenshots: `docs/design/F084/f084-live-3005-*.png`.
+
+## Follow-up #2 live acceptance（2026-12-06）
+
+- PR #412 merged `c98bba01d`（砚砚 approve @ `fef4882e7`；CI 7/7 green）。
+- Runtime 3005/3014 updated to `c98bba01d`（bootSequence 185）；health/write path ok。
+- Verified: sidebar drag 220–420 + double-click reset + localStorage, desktop
+  collapse/reopen, tab arrow scroll, no row avatars, Clowder header
+  brand/thread/project chip, no Agents button, 390 drawer/header, Settings Accounts
+  (3 accounts / 4 agents).
+- Screenshots: `docs/design/F084/f084-live-3005-followup2-*.png`.

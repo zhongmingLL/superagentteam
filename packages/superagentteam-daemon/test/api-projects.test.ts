@@ -45,6 +45,7 @@ describe("F085 project browse API", () => {
 		mkdirSync(installationRoot);
 		mkdirSync(join(projectsDir, "alpha"), { recursive: true });
 		mkdirSync(join(projectsDir, "beta", "nested"), { recursive: true });
+		mkdirSync(join(projectsDir, ".hidden"), { recursive: true });
 		writeFileSync(join(projectsDir, "note.txt"), "not a directory\n");
 
 		initOperatorCredential({ dataDir });
@@ -82,7 +83,7 @@ describe("F085 project browse API", () => {
 		return fetch(`${base}/api/projects/browse${query}`, { headers });
 	}
 
-	it("lists only directories, sorted, with the canonical path and parent", async () => {
+	it("lists only directories, non-hidden first, with the canonical path and parent", async () => {
 		const response = await browse(projectsDir);
 		expect(response.status).toBe(200);
 		const body = (await response.json()) as {
@@ -93,7 +94,7 @@ describe("F085 project browse API", () => {
 		};
 		expect(body.current).toBe(realpathSync(projectsDir));
 		expect(body.parent).toBe(realpathSync(root));
-		expect(body.entries.map((entry) => entry.name)).toEqual(["alpha", "beta"]);
+		expect(body.entries.map((entry) => entry.name)).toEqual(["alpha", "beta", ".hidden"]);
 		expect(body.entries[0]?.path).toBe(join(realpathSync(projectsDir), "alpha"));
 		expect(body.truncated).toBe(false);
 	});

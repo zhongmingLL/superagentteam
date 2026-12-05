@@ -55,7 +55,7 @@ jobs:
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           printf 'mode=%s\nchanged files:\n%s\n' "$mode" "$files"
 
-  build-check-test:
+  verify:
     needs: changes
     if: always()
     runs-on: ubuntu-latest
@@ -136,6 +136,49 @@ jobs:
         if: needs.changes.outputs.mode == 'upstream'
         run: npm run build:daemon --workspace packages/env
 
+  tests:
+    needs: changes
+    if: needs.changes.result == 'success' && needs.changes.outputs.mode != 'docs'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require scope classification
+        if: ${{ needs.changes.result != 'success' || needs.changes.outputs.mode == '' }}
+        run: |
+          echo "::error::scope classification did not succeed; failing closed"
+          exit 1
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install system dependencies
+        if: needs.changes.outputs.mode == 'upstream'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev fd-find ripgrep
+          sudo ln -s $(which fdfind) /usr/local/bin/fd
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Hydrate pinned model catalog
+        run: |
+          pin="$(node -p "require('./nix/model-catalog.json').revision")"
+          curl -fsSL "https://pi.dev/api/models/revisions/${pin}?types=chat,image,classifier" -o "$RUNNER_TEMP/pi-catalog.json"
+          node packages/ai/scripts/hydrate-model-catalog.ts "$RUNNER_TEMP/pi-catalog.json"
+
+      - name: Build
+        run: npm run build:offline
+
+      - name: Build the pi-env daemon
+        if: needs.changes.outputs.mode == 'upstream'
+        run: npm run build:daemon --workspace packages/env
+
       - name: Test (full suite)
         if: needs.changes.outputs.mode == 'upstream'
         run: npm test
@@ -146,45 +189,98 @@ jobs:
           node scripts/check-legacy-boundary.mjs
           npm test --workspace @superagentteam/pi-adapter --workspace @superagentteam/skills --workspace @superagentteam/daemon --workspace @superagentteam/web
 
-  supply-chain:
+  build-check-test:
+    needs: [changes, verify, tests]
+    if: always()
     runs-on: ubuntu-latest
     steps:
+      - name: Require verify and tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ needs.changes.result }}" != "success" ]; then
+            echo "::error::scope classification failed: ${{ needs.changes.result }}"
+            exit 1
+          fi
+          mode="${{ needs.changes.outputs.mode }}"
+          if [ -z "$mode" ]; then
+            echo "::error::scope classification produced no mode"
+            exit 1
+          fi
+          if [ "${{ needs.verify.result }}" != "success" ]; then
+            echo "::error::verify failed: ${{ needs.verify.result }}"
+            exit 1
+          fi
+          if [ "$mode" = "docs" ]; then
+            echo "docs lane: verify passed; tests intentionally skipped"
+            exit 0
+          fi
+          if [ "${{ needs.tests.result }}" != "success" ]; then
+            echo "::error::tests failed: ${{ needs.tests.result }}"
+            exit 1
+          fi
+          echo "verify and tests passed for $mode"
+
+  supply-chain:
+    needs: changes
+    if: needs.changes.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip docs-only change
+        if: needs.changes.outputs.mode == 'docs'
+        run: echo "docs-only change; dependency audit is covered by the scheduled npm-audit workflow"
+
       - name: Checkout
+        if: needs.changes.outputs.mode != 'docs'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
+        if: needs.changes.outputs.mode != 'docs'
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
           cache: npm
 
       - name: Install dependencies without lifecycle scripts
+        if: needs.changes.outputs.mode != 'docs'
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Audit production vulnerabilities
+        if: needs.changes.outputs.mode != 'docs'
         run: node scripts/npm-audit.mjs
 
       - name: Verify registry signatures
+        if: needs.changes.outputs.mode != 'docs'
         run: npm audit signatures --omit=dev
 
   mcp-conformance:
+    needs: changes
+    if: needs.changes.result == 'success'
     runs-on: ubuntu-latest
     steps:
+      - name: Skip docs-only change
+        if: needs.changes.outputs.mode == 'docs'
+        run: echo "docs-only change; MCP conformance is covered by code lanes"
+
       - name: Checkout
+        if: needs.changes.outputs.mode != 'docs'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
+        if: needs.changes.outputs.mode != 'docs'
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
           cache: npm
 
       - name: Install dependencies
+        if: needs.changes.outputs.mode != 'docs'
         run: npm ci --ignore-scripts
 
       # Runs pi's MCP client from source against the pinned official conformance suite and fails on
       # regressions against packages/coding-agent/test/mcp-conformance/baseline.json.
       - name: MCP client conformance
+        if: needs.changes.outputs.mode != 'docs'
         run: npm run test:mcp-conformance
 
   e2e-browser:

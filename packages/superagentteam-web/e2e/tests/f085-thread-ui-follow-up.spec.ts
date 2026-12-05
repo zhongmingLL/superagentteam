@@ -30,7 +30,7 @@ test("F085 browses folders, hides row paths, uses a thin tab border and auto-loa
 
 	await page.getByRole("complementary", { name: "对话列表" }).getByRole("button", { name: "新对话" }).click();
 	const dialog = page.getByRole("dialog", { name: "新建对话" });
-	await dialog.getByRole("option").filter({ hasText: repoProjectName }).click();
+	await dialog.getByRole("option").filter({ hasText: realRepoRoot }).click();
 	await dialog.getByRole("button", { name: "浏览文件夹…" }).click();
 	await expect(dialog.getByLabel("当前文件夹路径")).toHaveValue(realRepoRoot);
 	await dialog.getByRole("button", { name: "上一级" }).click();
@@ -58,7 +58,7 @@ test("F085 browses folders, hides row paths, uses a thin tab border and auto-loa
 	if (await openSidebar.isVisible()) await openSidebar.click();
 	await page.getByRole("complementary", { name: "对话列表" }).getByRole("button", { name: "新对话" }).click();
 	const mobileDialog = page.getByRole("dialog", { name: "新建对话" });
-	await mobileDialog.getByRole("option").filter({ hasText: repoProjectName }).click();
+	await mobileDialog.getByRole("option").filter({ hasText: realRepoRoot }).click();
 	await mobileDialog.getByRole("button", { name: "浏览文件夹…" }).click();
 	await expect(mobileDialog.getByLabel("当前文件夹路径")).toHaveValue(realRepoRoot);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);

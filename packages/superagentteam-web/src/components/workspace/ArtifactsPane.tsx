@@ -153,10 +153,11 @@ export function ArtifactsPane({
 	const selected = artifacts.find((artifact) => artifact.id === selectedId) ?? null;
 
 	useEffect(() => {
-		if (selectedId !== null && !artifacts.some((artifact) => artifact.id === selectedId)) {
+		if (!view) return;
+		if (selectedId !== null && !view.artifacts.some((artifact) => artifact.id === selectedId)) {
 			setSelectedId(null);
 		}
-	}, [artifacts, selectedId, setSelectedId]);
+	}, [selectedId, setSelectedId, view]);
 
 	const countFor = (value: ArtifactFilter): number =>
 		value === "all" ? artifacts.length : artifacts.filter((artifact) => artifact.type === value).length;

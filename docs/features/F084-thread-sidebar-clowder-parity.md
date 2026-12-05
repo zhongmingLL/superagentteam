@@ -9,7 +9,7 @@ created: 2026-12-05
 
 # F084: Thread sidebar & new conversation — Clowder parity
 
-> Status: implemented (local verification; review pending) | Owner: 宪宪
+> Status: implemented — PR #406 merged `8a4ebee69`; reviewed @ `2f4fcfee0`; CI 7/7; live pending operator authorization | Owner: 宪宪
 
 ## Why
 
@@ -72,6 +72,8 @@ Clowder 的视觉；项目视图把完整路径平铺成组标题、每行又重
 
 - 文件夹浏览器是否值得新增有边界的 `/api/projects/browse` 契约（v2 再评估）。
 - 项目名重命名/项目级操作未纳入本版。
+- P4（砚砚 review）：settings 失败后用户再改标题，重试只补设置、不会重新提交标题（化妆品级，记 v2）。
+- P4（砚砚 review）：agents 容器可补 `role="group"`；listbox 方向键导航未实现（Enter/Space 可用，v2）。
 
 ## Verification
 
@@ -80,3 +82,5 @@ Clowder 的视觉；项目视图把完整路径平铺成组标题、每行又重
 - Browser E2E: `f084-thread-sidebar.spec.ts` 1/1 passed（隔离 3007/3016，真实创建 thread、置顶、项目折叠）。
 - Screenshots: `docs/design/F084/f084-project-groups-1440.png`、`f084-new-thread-dialog-1440.png`、`f084-new-thread-dialog-390.png`、`f084-project-groups-390.png`。
 - Docs: `npm run check:doc-index` passed（94 feature docs / 84 BACKLOG rows）。
+- CI: PR #406 7/7 green; 砚砚 approve @ `2f4fcfee0`; merged `8a4ebee69`。
+- Live: runtime 3005/3014 not updated; awaits operator authorization.

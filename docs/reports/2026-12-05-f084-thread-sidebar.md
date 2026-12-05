@@ -24,6 +24,7 @@ related_features: [F084]
 - Typecheck/build: web typecheck + daemon/web production build passed.
 - Screenshots: `docs/design/F084/`（1440/390）。
 - Docs index: 94 feature docs / 84 BACKLOG rows.
+- CI: PR #406 7/7 green; reviewed by 砚砚 @ `2f4fcfee0`; merged `8a4ebee69`.
 
 ## Divergence / v2
 
@@ -33,4 +34,5 @@ related_features: [F084]
 
 ## PR
 
-- 待开。
+- #406 merged `8a4ebee69`.
+- Live 3005/3014 not updated; awaits operator authorization.

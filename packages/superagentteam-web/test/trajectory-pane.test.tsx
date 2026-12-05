@@ -59,6 +59,7 @@ const SUMMARY: InvocationTrajectory = {
 
 const DETAIL_INVOCATION: InvocationTrajectory = {
 	...SUMMARY,
+	agents: [{ ...SUMMARY.agents[0]!, usage: { input: 30, output: 10, reasoning: 4, totalTokens: 44, costTotal: 0.0004 } }],
 	usage: { input: 30, output: 10, reasoning: 4, totalTokens: 44, costTotal: 0.0004 },
 };
 

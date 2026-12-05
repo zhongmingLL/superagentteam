@@ -73,8 +73,19 @@ related_features: [F084]
   移除 S logo、增加底部分隔线；侧栏 eyebrow 删除；默认宽度 260。
 - Typography: 新增/修改字号全部使用 `--st-text-*` token；成员头像放大到 20px 以承载
   `caption` initials；`typography-standard.test.ts` 扫描面扩展到 thread/header 新面板。
-- Verification: web 50 files / 289 tests；full browser E2E 49/49；typecheck/build passed。
+- Verification: web 50 files / 290 tests；full browser E2E 49/49；typecheck/build passed。
 - Screenshots: `docs/design/F084/f084-followup3f-*.png`、`f084-followup3-e2e-*.png`。
 - E2E evidence: `docs/design/F084/f084-followup3-e2e-thread-1440.png`（新 spec）、
   `f084-followup3-e2e-home-1440.png`、`f084-followup3-e2e-home-390.png`。
-- PR #414（follow-up #3）：CI/review pending。
+- PR #414 merged `12ffba607`（approve @ `0c7d12d37`）；follow-up fix #415 merged `efd157c3f`。
+
+## Follow-up #3 live acceptance（2026-12-06）
+
+- Runtime 3005/3014 updated to `efd157c3f`（bootSequence 190）；health/write ok。
+- Home: `choose a thread`, 1px divider, center 886 = hero center 886, no topbar logo.
+- Projects: `PROJECTS` count 2; collapse-all → 0 rows, expand-all → 7 rows; left arrow
+  absent at 260, right arrow overlay usable.
+- Thread: `queue-测试 · codeteam`; main member strip 0; active row 4 avatars + `1天前`;
+  time/more-actions center diff 2px.
+- 390: no horizontal overflow, header 54px, drawer 320px, PROJECTS count 2.
+- Screenshots: `docs/design/F084/f084-live-3005-followup3-*.png`.

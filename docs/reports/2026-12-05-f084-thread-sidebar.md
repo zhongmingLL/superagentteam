@@ -61,3 +61,16 @@ related_features: [F084]
   brand/thread/project chip, no Agents button, 390 drawer/header, Settings Accounts
   (3 accounts / 4 agents).
 - Screenshots: `docs/design/F084/f084-live-3005-followup2-*.png`.
+
+## Follow-up #3（2026-12-06）
+
+- 视图 tabs 箭头改为按需浮层，不占位；项目视图增加 `PROJECTS` + 展开全部/
+  折叠全部 + 项目数。
+- Thread 行改为两行左对齐：`pin + 标题 + 更多操作` / `成员头像 + 时间`；
+  成员来自 `thread.participants`，时间与更多操作中心对齐。
+- 时间使用 compact formatter：`1分前 / N分前 / N时前 / N天前`。
+- 顶栏统一：`SUPERAGENTTEAM` + thread 名 · 项目名；首页显示 `choose a thread`；
+  移除 S logo、增加底部分隔线；侧栏 eyebrow 删除；默认宽度 260。
+- Verification: web 50 files / 288 tests；full browser E2E 49/49；typecheck/build passed。
+- Screenshots: `docs/design/F084/f084-followup3f-*.png`、`f084-followup3-e2e-*.png`。
+- PR: pending review（follow-up #3）。

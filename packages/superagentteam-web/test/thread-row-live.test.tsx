@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ThreadRow } from "@/components/threads/ThreadRow";
 import { useA2AStore } from "@/domains/a2a/store";
+import { useAgentStore } from "@/domains/agent/store";
 import type { ThreadView } from "@/domains/thread/api";
 
 const thread: ThreadView = {
@@ -21,6 +22,7 @@ const thread: ThreadView = {
 
 afterEach(() => {
 	useA2AStore.getState().reset();
+	useAgentStore.setState({ agents: [], status: "ready", error: undefined });
 });
 
 describe("thread row live presence", () => {
@@ -57,5 +59,34 @@ describe("thread row live presence", () => {
 		);
 
 		expect(screen.queryByText("执行中")).not.toBeInTheDocument();
+	});
+
+	it("renders compact time and member avatars in the thread row", () => {
+		useAgentStore.setState({
+			agents: ["a1", "a2", "a3", "a4", "a5"].map((id) => ({
+				id,
+				displayName: `Agent ${id.toUpperCase()}`,
+				enabled: true,
+			})),
+			status: "ready",
+		});
+		const withMembers: ThreadView = {
+			...thread,
+			participants: ["a1", "a2", "a3", "a4", "a5"],
+			lastActiveAt: Date.now() - 2 * 86_400_000,
+		};
+		render(
+			<MemoryRouter>
+				<ThreadRow thread={withMembers} onOpenSettings={() => {}} />
+			</MemoryRouter>,
+		);
+
+		expect(screen.getByText("2天前")).toBeInTheDocument();
+		expect(screen.getByTitle("Agent A1")).toBeInTheDocument();
+		expect(screen.getByTitle("Agent A4")).toBeInTheDocument();
+		expect(screen.getByTitle("另有 1 位成员")).toHaveTextContent("+1");
+		const title = screen.getByText("Alpha").closest(".st-thread-title");
+		expect(title).not.toBeNull();
+		expect(within(title as HTMLElement).getByRole("button", { name: "置顶 Alpha" })).toBeInTheDocument();
 	});
 });

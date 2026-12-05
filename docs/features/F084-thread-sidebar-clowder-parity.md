@@ -136,6 +136,49 @@ operator 2026-12-05 live 反馈：thread 列表栏右侧可拖动；变窄时导
   `f084-live-3005-followup2-header-390.png`、
   `f084-live-3005-followup2-sidebar-390.png`。
 
+## Follow-up #3 — 两行 thread 行 & 统一顶栏（2026-12-06）
+
+operator 2026-12-05/06 live 反馈：视图 tabs 箭头未出现时仍占位；项目视图要显示
+项目数并提供展开全部/折叠全部；thread 行成员信息要像 Clowder 一样进入列表；
+品牌与 thread 行间距、顶栏宽度/分隔线、首页未选 thread 的顶栏都要统一；时间改成
+等长的 `1分前 / 1时前 / 1天前`。
+
+### What
+
+- 视图 tabs 箭头改为按需浮层：不溢出时不渲染，不占布局；滚动中左右箭头浮在
+  tabs 上，不挤压内容。
+- 项目视图 section 改为 `PROJECTS` + 展开全部/折叠全部 + 项目数；搜索时项目组
+  自动全展开，两个按钮 disabled。
+- Thread 行改为两行：
+  - 第一行：`pin + 标题 + 更多操作`；
+  - 第二行：participant 成员头像（最多 4 个，超出 `+N`）+ 时间；
+  - 两行左对齐；时间中心与更多操作中心对齐；无成员 thread 仍保留第二行时间。
+  - 注：follow-up #2 删除的是 thread 自身彩色头像；本 follow-up 新增的是
+    `thread.participants` 的成员头像，两者不同。
+- 时间使用 compact formatter：`1分前 / N分前 / N时前 / N天前 / N月前 / N年前`；
+  只用于 thread 行，不改全局消息时间。
+- 顶栏统一：`SUPERAGENTTEAM`（17px 主色）+ 第二行 thread 名 · 项目名；未选 thread
+  显示 `choose a thread`；移除 S logo；顶栏底部 1px 分隔线；1440 高 61px、
+  390 高 53px；侧栏 `SuperAgentTeam` eyebrow 删除。
+- 侧栏默认宽度 280 → 260（仍在 220–420 可拖拽范围内）。
+
+### Acceptance
+
+- [x] AC-F3-1: 箭头不占位；项目视图显示 PROJECTS 工具条，展开/折叠全部可用，搜索时禁用。
+- [x] AC-F3-2: thread 行两行左对齐：pin+标题+更多 / 成员+时间；时间中心与更多操作中心一致。
+- [x] AC-F3-3: 首页与 thread 页顶栏结构一致；首页第二行 `choose a thread`；顶栏有分隔线。
+- [x] AC-F3-4: compact 时间 `N分前 / N时前 / N天前`，长度稳定。
+- [x] AC-F3-5: 1440/390 E2E 与截图覆盖。
+
+### Verification
+
+- Web: 50 files / 288 tests passed；typecheck + Vite build passed。
+- Browser E2E: `f084-followup-3-thread-header.spec.ts` 1/1；full suite 49/49。
+- Screenshots: `docs/design/F084/f084-followup3f-thread-1440.png`、
+  `f084-followup3f-sidebar-1440.png`、`f084-followup3f-home-1440.png`、
+  `f084-followup3f-home-390.png`；E2E 截图 `f084-followup3-e2e-*.png`。
+- PR: pending review（follow-up #3）；merge/live evidence to be recorded at close.
+
 ## Verification
 
 - Web: `npm test --workspace @superagentteam/web` — 48 files / 277 tests passed.

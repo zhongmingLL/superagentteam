@@ -50,7 +50,7 @@ test("F084 follow-up #2 resizes the sidebar and restructures the thread header",
 	await page.screenshot({ path: join(shotDir, "f084-followup2-sidebar-narrow-1440.png") });
 
 	await separator.dblclick();
-	await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(270);
+	await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(250);
 	await page.getByRole("button", { name: "收起侧栏" }).click();
 	await expect(sidebar).toBeHidden();
 	await page.getByRole("button", { name: "打开侧栏" }).click();

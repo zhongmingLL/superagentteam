@@ -9,7 +9,7 @@ created: 2026-12-05
 
 # F085: Thread UI follow-up — folder browser, row density, tab border, scroll loading
 
-> Status: implemented (local verification; review pending) | Owner: 宪宪
+> Status: implemented — PR #409 merged `6d253cb4b`; follow-up #410 merged `c0ef41c8e`; reviewed by 砚砚; CI 7/7; live verified on 3005/3014 @ `c0ef41c8e` | Owner: 宪宪
 
 ## Why
 
@@ -70,11 +70,13 @@ operator 2026-12-05 在 3005 live 验收后提出 4 条反馈：新建对话仍�
 - Browser E2E: F085 1/1；full suite 47/47（隔离 3007/3016）。
 - E2E harness 新增 `F085 History E2E`（60 messages）覆盖 50 条窗口 + 上滚加载到 60 条。
 - Screenshots: `docs/design/F085/f085-project-rows-1440.png`、`f085-folder-browser-1440.png`、`f085-scroll-load-1440.png`、`f085-folder-browser-390.png`.
-- Live: not deployed in this PR; awaits merge + operator runtime update.
+- Live: 3005/3014 @ `c0ef41c8e`（bootSequence 183, health revision match, write path ok）。真实项目视图行无路径、tab 细蓝边框；文件夹浏览在 `/home/ming/agent/codeteam` 上一级/进入/选择同步；#410 后正常目录优先（docs/evals/nix/...），隐藏目录后置；`queue-测试` 上滚 40→90 条可见消息、scrollTop 保持、无按钮。
+- Live screenshots: `docs/design/F085/f085-live-3005-folder-browser-1440.png`、`f085-live-3005-folder-browser-390.png`、`f085-live-3005-scroll-load-1440.png`。
 
 ## Implementation notes
 
 - `GET /api/projects/browse?path=<absolute>` 默认 daemon cwd；返回 `current/parent/entries/truncated`，只列真实目录（`Dirent.isDirectory()`），realpath、最多 200 条；不读文件内容。
+- 目录排序：非隐藏目录字母序优先，`.` 开头后置（保留可达，不过滤）；超 200 条时隐藏目录先被裁。
 - 文件夹浏览内「返回项目列表」只关闭 browser，不关闭弹窗；「选择此文件夹」同步项目列表与路径输入。
 - 文件夹浏览打开时「创建对话」禁用，Enter 提交也会被拦截，避免用旧路径误创建。
 - 上滚加载：`scrollTop <= 80` 触发；加载前记录 `scrollHeight/scrollTop`，加载后按高度差补偿，避免跳屏。

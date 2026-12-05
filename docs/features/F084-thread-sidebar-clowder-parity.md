@@ -1,6 +1,6 @@
 ---
 feature_ids: [F084]
-related_features: [F072, F073, F083]
+related_features: [F072, F073, F083, F085]
 topics: [thread-sidebar, new-conversation, project-grouping, ux]
 doc_kind: spec
 status: active
@@ -29,10 +29,12 @@ Clowder 的视觉；项目视图把完整路径平铺成组标题、每行又重
      的 backlog API 当前为空桩，daemon 创建 thread 也要求真实绝对目录，不做假选项。
 2. **侧栏视图 tab**
    - 去掉 active tab 的蓝色底部亮条，保留柔和 pill 背景 + 主色文字。
+   - F085 follow-up 改为 1px 主色边框。
 3. **项目视图**
    - 按项目分组，组头显示折叠箭头、目录图标、项目名（basename）、thread 数、
      快捷新建按钮；完整路径只放在 title tooltip。
    - group 内 thread 行不再重复完整路径。
+   - F085 follow-up 将行内去路径扩展到所有视图。
    - group 可折叠；搜索时自动展开以显示命中项。
 
 ## Acceptance Criteria

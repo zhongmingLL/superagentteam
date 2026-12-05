@@ -9,7 +9,7 @@ created: 2026-12-05
 
 # F084: Thread sidebar & new conversation — Clowder parity
 
-> Status: implemented — PR #406 merged `8a4ebee69`; reviewed @ `2f4fcfee0`; CI 7/7; live verified on 3005/3014 @ `b78b6fec6` | Owner: 宪宪
+> Status: implemented — PR #406 merged `8a4ebee69`; follow-up #1 = F085 (#409/#410, live `c0ef41c8e`); follow-up #2 = 可拖拽侧栏 + Clowder 式顶栏 (PR pending) | Owner: 宪宪
 
 ## Why
 
@@ -58,7 +58,8 @@ Clowder 的视觉；项目视图把完整路径平铺成组标题、每行又重
 - 有意差异：
   - 不实现「大厅（无项目）」——SuperAgentTeam thread 必须有真实绝对项目路径。
   - 不实现「关联 Feature」——`/api/backlog/items` 当前是空桩。
-  - 不实现内嵌文件夹浏览器——尚无 `/api/projects/browse`；需要新 daemon 契约，记 v2。
+  - 内嵌文件夹浏览器当时未做；已由 F084 follow-up #1（F085）通过
+    `GET /api/projects/browse` 补上。
 
 ## Dependencies
 
@@ -72,10 +73,51 @@ Clowder 的视觉；项目视图把完整路径平铺成组标题、每行又重
 
 ## Open Questions
 
-- 文件夹浏览器是否值得新增有边界的 `/api/projects/browse` 契约（v2 再评估）。
 - 项目名重命名/项目级操作未纳入本版。
 - P4（砚砚 review）：settings 失败后用户再改标题，重试只补设置、不会重新提交标题（化妆品级，记 v2）。
 - P4（砚砚 review）：agents 容器可补 `role="group"`；listbox 方向键导航未实现（Enter/Space 可用，v2）。
+
+## Follow-up #1 — F085（2026-12-05/06）
+
+F085 是 F084 的 follow-up #1，不再作为独立产品 feature 叙述：
+
+- 项目路径文件夹浏览（`GET /api/projects/browse`）、所有会话行去项目路径、
+  视图 tab 细蓝边框、上滚自动加载历史。
+- PR #409 merged `6d253cb4b`；follow-up #410 merged `c0ef41c8e`；live 3005/3014
+  verified @ `c0ef41c8e`（bootSequence 183）。
+- 细节与证据见 [`F085-thread-ui-follow-up.md`](F085-thread-ui-follow-up.md)。
+
+## Follow-up #2 — 可拖拽侧栏 & Clowder 式顶栏（2026-12-06）
+
+operator 2026-12-05 live 反馈：thread 列表栏右侧可拖动；变窄时导航项像 Clowder
+一样横向滚动；thread 名前的图标去掉；thread 页顶部去掉项目路径和 Agents 按钮，
+左侧加收起侧栏按钮，增加 SUPERAGENTTEAM，下面放 thread 名 + 项目名。
+
+### What
+
+- 侧栏宽度 220–420px 可拖拽，双击复位，localStorage 持久化；desktop 可通过顶栏
+  按钮收起/打开。
+- 视图 tabs 横向滚动；溢出时出现左右箭头，箭头占位不遮挡 tab。
+- Thread 行去掉彩色头像，只保留标题/时间/状态。
+- 顶栏改为两行：`SUPERAGENTTEAM` 品牌行（含收起侧栏按钮），下面是 thread 名 +
+  项目 basename chip + workspace/theme；移除 Agents 按钮和 thread header 的完整路径。
+- Agents 按钮移除后仍保留 agent store 的后台加载/轮询，避免 agent 显示名退化。
+
+### Acceptance
+
+- [x] AC-F2-1: 侧栏可拖拽 220–420px，双击复位，窄宽时 tabs 可横向滚动且有左右箭头。
+- [x] AC-F2-2: thread 行无头像；所有视图不显示项目路径。
+- [x] AC-F2-3: thread 页顶部显示 SUPERAGENTTEAM + thread 名 + 项目名，无完整路径/Agents；顶栏按钮可收起/打开侧栏。
+- [x] AC-F2-4: 1440/390 E2E 与截图覆盖。
+
+### Verification
+
+- Web: 49 files / 284 tests passed；typecheck + Vite build passed。
+- Browser E2E: `f084-followup-2-sidebar-header.spec.ts` 1/1；full suite 48/48。
+- Screenshots: `docs/design/F084/f084-followup2-header-1440.png`、
+  `f084-followup2-sidebar-narrow-1440.png`、`f084-followup2-header-390.png`、
+  `f084-followup2-sidebar-390.png`。
+- PR: pending review（follow-up #2）；merge/live evidence to be recorded at close.
 
 ## Verification
 

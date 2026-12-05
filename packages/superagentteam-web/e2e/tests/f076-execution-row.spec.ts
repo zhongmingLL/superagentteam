@@ -169,7 +169,7 @@ test("F076 renders the Clowder execution row, expands, stops and steers", async 
 	});
 	expect(Number(layers.panel)).toBeLessThan(Number(layers.sidebar));
 	await page.screenshot({ path: resolve(shotDir, "f076-execution-row-390-expanded.png") });
-	await page.getByRole("button", { name: "收起侧栏" }).click();
+	await page.getByRole("button", { name: "关闭侧栏" }).click();
 	await expect(page.locator(".st-sidebar")).not.toHaveClass(/is-open/);
 	await expect(page.getByRole("button", { name: "打开侧栏" })).toBeVisible();
 	await page.waitForTimeout(250);

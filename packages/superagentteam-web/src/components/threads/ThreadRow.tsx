@@ -4,7 +4,6 @@ import { NavLink, useLocation } from "react-router-dom";
 import { useA2AStore } from "@/domains/a2a/store";
 import type { ThreadView } from "@/domains/thread/api";
 import { useThreadStore } from "@/domains/thread/store";
-import { initialForThread, toneFor } from "@/lib/identity";
 import { formatRelative } from "@/lib/time";
 import { Icon } from "@/components/ui/Icon";
 import { DeleteThreadDialog } from "./DeleteThreadDialog";
@@ -113,9 +112,6 @@ export function ThreadRow({
 					</button>
 				</span>
 			)}
-			<span className={`st-thread-avatar tone-${toneFor(thread.id)}`} aria-hidden="true">
-				{initialForThread(thread.title)}
-			</span>
 			<span className="st-thread-body">
 				{editing ? (
 					<input

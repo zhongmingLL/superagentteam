@@ -342,29 +342,26 @@ export function ThreadPage() {
 	}));
 	return (
 		<>
-			<section className="st-thread-page-head" aria-busy={!chatMatches || chatStatus === "loading"}>
-				<header className="st-thread-header">
-				<div className="st-thread-meta-row">
-					<div className="st-thread-header-meta">
-						<code title={thread.projectPath}>{thread.projectPath}</code>
-					</div>
-					{memberViews.length > 0 ? (
-						<div className="st-thread-members" aria-label={`${memberViews.length} 位成员`}>
-							{memberViews.slice(0, 4).map((member) => (
-								<span
-									key={member.id}
-									className={`st-member-avatar tone-${toneFor(member.id)}`}
-									title={member.name}
-								>
-									{initialForName(member.name)}
-								</span>
-							))}
-							<span className="st-thread-members-count">{memberViews.length} 位成员</span>
+			{memberViews.length > 0 ? (
+				<section className="st-thread-page-head" aria-busy={!chatMatches || chatStatus === "loading"}>
+					<header className="st-thread-header">
+						<div className="st-thread-meta-row">
+							<div className="st-thread-members" aria-label={`${memberViews.length} 位成员`}>
+								{memberViews.slice(0, 4).map((member) => (
+									<span
+										key={member.id}
+										className={`st-member-avatar tone-${toneFor(member.id)}`}
+										title={member.name}
+									>
+										{initialForName(member.name)}
+									</span>
+								))}
+								<span className="st-thread-members-count">{memberViews.length} 位成员</span>
+							</div>
 						</div>
-					) : null}
-				</div>
-				</header>
-			</section>
+					</header>
+				</section>
+			) : null}
 			<div className="st-thread-divider" data-testid="thread-header-divider" aria-hidden="true" />
 			<section
 				className={`st-thread-page-body${workspaceOpen ? " has-workspace" : ""}`}

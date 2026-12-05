@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Icon } from "@/components/ui/Icon";
@@ -24,7 +24,37 @@ const SIDEBAR_VIEWS: Array<{ id: SidebarView; label: string; icon: "pin" | "cloc
 	{ id: "labels", label: "标签", icon: "tag" },
 ];
 
+const SIDEBAR_MIN_WIDTH = 220;
+const SIDEBAR_MAX_WIDTH = 420;
+const SIDEBAR_DEFAULT_WIDTH = 280;
+const SIDEBAR_WIDTH_KEY = "superagentteam:sidebar:width";
+
+function clampSidebarWidth(value: number): number {
+	return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(value)));
+}
+
+function readSidebarWidth(): number {
+	try {
+		const raw = window.localStorage.getItem(SIDEBAR_WIDTH_KEY);
+		const parsed = raw === null ? Number.NaN : Number(raw);
+		return Number.isFinite(parsed) ? clampSidebarWidth(parsed) : SIDEBAR_DEFAULT_WIDTH;
+	} catch {
+		return SIDEBAR_DEFAULT_WIDTH;
+	}
+}
+
+function writeSidebarWidth(value: number): void {
+	try {
+		window.localStorage.setItem(SIDEBAR_WIDTH_KEY, String(value));
+	} catch {
+		// Storage may be unavailable; resizing still works in this session.
+	}
+}
+
 export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
+	const [width, setWidth] = useState(readSidebarWidth);
+	const [viewOverflow, setViewOverflow] = useState({ left: false, right: false });
+	const viewBarRef = useRef<HTMLDivElement>(null);
 	const allThreads = useThreadStore((state) => state.threads);
 	const status = useThreadStore((state) => state.status);
 	const error = useThreadStore((state) => state.error);
@@ -67,6 +97,54 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 		void loadTrash();
 	}, [loadTrash]);
 
+	const updateViewOverflow = useCallback((): void => {
+		const element = viewBarRef.current;
+		if (!element) return;
+		setViewOverflow({
+			left: element.scrollLeft > 2,
+			right: element.scrollLeft + element.clientWidth < element.scrollWidth - 2,
+		});
+	}, []);
+
+	useEffect(() => {
+		updateViewOverflow();
+		const element = viewBarRef.current;
+		if (!element) return;
+		element.addEventListener("scroll", updateViewOverflow, { passive: true });
+		const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateViewOverflow);
+		observer?.observe(element);
+		return () => {
+			element.removeEventListener("scroll", updateViewOverflow);
+			observer?.disconnect();
+		};
+	}, [updateViewOverflow, view]);
+
+	const startResize = (event: React.MouseEvent<HTMLDivElement>): void => {
+		event.preventDefault();
+		const startX = event.clientX;
+		const startWidth = width;
+		const move = (moveEvent: MouseEvent): void => {
+			const next = clampSidebarWidth(startWidth + moveEvent.clientX - startX);
+			setWidth(next);
+			writeSidebarWidth(next);
+		};
+		const stop = (): void => {
+			window.removeEventListener("mousemove", move);
+			window.removeEventListener("mouseup", stop);
+		};
+		window.addEventListener("mousemove", move);
+		window.addEventListener("mouseup", stop);
+	};
+
+	const resetWidth = (): void => {
+		setWidth(SIDEBAR_DEFAULT_WIDTH);
+		writeSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
+	};
+
+	const scrollViews = (direction: number): void => {
+		viewBarRef.current?.scrollBy({ left: direction * 120, behavior: "smooth" });
+	};
+
 	const toggleProject = (projectPath: string): void => {
 		setCollapsedProjects((current) => {
 			const next = new Set(current);
@@ -77,13 +155,17 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 	};
 
 	return (
-		<aside className={`st-sidebar${open ? " is-open" : ""}`} aria-label="对话列表">
+		<aside
+			className={`st-sidebar${open ? " is-open" : " is-collapsed"}`}
+			aria-label="对话列表"
+			style={{ "--st-sidebar-width": `${width}px` } as CSSProperties}
+		>
 			<div className="st-sidebar-header">
 				<div className="st-sidebar-heading">
 					<span className="st-sidebar-eyebrow">SuperAgentTeam</span>
 					<h2>Threads</h2>
 				</div>
-				<button type="button" className="st-icon-button st-sidebar-close" onClick={onClose} aria-label="收起侧栏">
+				<button type="button" className="st-icon-button st-sidebar-close" onClick={onClose} aria-label="关闭侧栏">
 					<Icon name="close" size={16} />
 				</button>
 			</div>
@@ -120,20 +202,38 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 					title="只搜索当前已加载的对话"
 				/>
 			</div>
-			<div className="st-sidebar-viewbar" role="tablist" aria-label="对话视图">
-				{SIDEBAR_VIEWS.map((item) => (
-					<button
-						key={item.id}
-						type="button"
-						role="tab"
-						aria-selected={view === item.id}
-						className={`st-sidebar-view${view === item.id ? " is-active" : ""}`}
-						onClick={() => setView(item.id)}
-					>
-						<Icon name={item.icon} size={12} />
-						<span>{item.label}</span>
-					</button>
-				))}
+			<div className="st-sidebar-viewbar-wrap">
+				<button
+					type="button"
+					className={`st-sidebar-view-arrow is-left${viewOverflow.left ? "" : " is-hidden"}`}
+					aria-label="向左滚动视图"
+					onClick={() => scrollViews(-1)}
+				>
+					<Icon name="chevron" size={12} className="is-left" />
+				</button>
+				<div className="st-sidebar-viewbar" role="tablist" aria-label="对话视图" ref={viewBarRef}>
+					{SIDEBAR_VIEWS.map((item) => (
+						<button
+							key={item.id}
+							type="button"
+							role="tab"
+							aria-selected={view === item.id}
+							className={`st-sidebar-view${view === item.id ? " is-active" : ""}`}
+							onClick={() => setView(item.id)}
+						>
+							<Icon name={item.icon} size={12} />
+							<span>{item.label}</span>
+						</button>
+					))}
+				</div>
+				<button
+					type="button"
+					className={`st-sidebar-view-arrow is-right${viewOverflow.right ? "" : " is-hidden"}`}
+					aria-label="向右滚动视图"
+					onClick={() => scrollViews(1)}
+				>
+					<Icon name="chevron" size={12} />
+				</button>
 			</div>
 			{view === "labels" && labels.length > 0 ? (
 				<div className="st-label-filter" aria-label="按标签筛选">
@@ -245,6 +345,14 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 				/>
 			) : null}
 			<TrashDialog open={trashOpen} onClose={() => setTrashOpen(false)} />
+			<div
+				className="st-sidebar-resize"
+				role="separator"
+				aria-orientation="vertical"
+				aria-label="调整对话列表宽度"
+				onMouseDown={startResize}
+				onDoubleClick={resetWidth}
+			/>
 		</aside>
 	);
 }

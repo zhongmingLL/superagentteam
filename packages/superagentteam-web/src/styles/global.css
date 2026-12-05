@@ -8184,7 +8184,7 @@ svg {
 
 .st-trajectory-head-main span {
 	color: var(--st-muted);
-	font-size: 10.5px;
+	font-size: 11.5px;
 }
 
 .st-trajectory-notice {
@@ -8260,7 +8260,7 @@ svg {
 	min-width: 0;
 	overflow: hidden;
 	color: var(--st-ink);
-	font-size: 12px;
+	font-size: 12.5px;
 	font-weight: 600;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -8270,7 +8270,7 @@ svg {
 	flex: none;
 	margin-left: auto;
 	color: var(--st-muted);
-	font-size: 9.5px;
+	font-size: 10.5px;
 }
 
 .st-trajectory-card-preview {
@@ -8289,7 +8289,7 @@ svg {
 	border-radius: 4px;
 	background: var(--st-surface-2);
 	color: var(--st-muted);
-	font-size: 9px;
+	font-size: 10.5px;
 	font-weight: 600;
 	line-height: 1.5;
 }
@@ -8298,7 +8298,7 @@ svg {
 	display: -webkit-box;
 	overflow: hidden;
 	color: var(--st-ink);
-	font-size: 12px;
+	font-size: 13px;
 	line-height: 1.55;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 3;
@@ -8310,7 +8310,7 @@ svg {
 	flex-wrap: wrap;
 	gap: 3px 6px;
 	color: var(--st-muted);
-	font-size: 9.5px;
+	font-size: 11px;
 	line-height: 1.4;
 }
 
@@ -8330,7 +8330,7 @@ svg {
 	align-items: flex-start;
 	gap: 2px;
 	color: var(--st-muted);
-	font-size: 8.5px;
+	font-size: 10.5px;
 }
 
 .st-trajectory-card-foot code {
@@ -8411,7 +8411,7 @@ svg {
 
 .st-trajectory-input-label {
 	color: var(--st-muted);
-	font-size: 9.5px;
+	font-size: 10.5px;
 	font-weight: 700;
 	letter-spacing: 0.04em;
 }
@@ -8419,7 +8419,7 @@ svg {
 .st-trajectory-input-card p {
 	margin: 4px 0 6px;
 	color: var(--st-body);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	line-height: 1.5;
 	overflow-wrap: anywhere;
 	white-space: pre-wrap;
@@ -8497,7 +8497,7 @@ svg {
 	border-radius: 4px;
 	background: var(--st-surface-2);
 	color: var(--st-body);
-	font-size: 9px;
+	font-size: 10px;
 	font-weight: 700;
 }
 
@@ -8545,7 +8545,7 @@ svg {
 .st-trajectory-id-row code {
 	color: var(--st-muted);
 	font-family: var(--st-font-mono);
-	font-size: 9.5px;
+	font-size: 10.5px;
 	overflow-wrap: anywhere;
 }
 
@@ -8553,7 +8553,7 @@ svg {
 	margin: 0;
 	padding: 6px 12px 10px;
 	color: var(--st-muted);
-	font-size: 9.5px;
+	font-size: 10.5px;
 }
 
 .st-trajectory-status {
@@ -8565,7 +8565,7 @@ svg {
 	border-radius: 999px;
 	background: var(--st-surface-2);
 	color: var(--st-muted);
-	font-size: 9.5px;
+	font-size: 10.5px;
 	font-weight: 600;
 	line-height: 1.5;
 	white-space: nowrap;
@@ -8621,7 +8621,7 @@ svg {
 	overflow: hidden;
 	color: var(--st-muted);
 	font-family: var(--st-font-mono);
-	font-size: 9px;
+	font-size: 10.5px;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -8639,7 +8639,7 @@ svg {
 	border-bottom: 2px solid transparent;
 	background: transparent;
 	color: var(--st-muted);
-	font-size: 11px;
+	font-size: 11.5px;
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -8674,13 +8674,13 @@ svg {
 
 .st-trajectory-summary-agents small {
 	color: var(--st-muted);
-	font-size: 8.5px;
+	font-size: 10.5px;
 }
 
 .st-trajectory-summary-agents strong {
 	overflow: hidden;
 	color: var(--st-ink);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 600;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -8703,7 +8703,7 @@ svg {
 
 .st-trajectory-summary-agent span {
 	color: var(--st-muted);
-	font-size: 9.5px;
+	font-size: 11px;
 }
 
 .st-trajectory-summary-agent code {
@@ -8711,7 +8711,7 @@ svg {
 	overflow: hidden;
 	color: var(--st-muted);
 	font-family: var(--st-font-mono);
-	font-size: 9px;
+	font-size: 10.5px;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -8719,7 +8719,7 @@ svg {
 .st-trajectory-summary-line {
 	margin: 0;
 	color: var(--st-body);
-	font-size: 10.5px;
+	font-size: 12px;
 	line-height: 1.45;
 }
 
@@ -8755,7 +8755,7 @@ svg {
 
 .st-trajectory-agent-title > span:not(.st-trajectory-status) {
 	color: var(--st-muted);
-	font-size: 10px;
+	font-size: 11px;
 }
 
 .st-trajectory-agent-meta {
@@ -8763,7 +8763,7 @@ svg {
 	flex-direction: column;
 	gap: 2px;
 	color: var(--st-muted);
-	font-size: 9.5px;
+	font-size: 11px;
 }
 
 .st-trajectory-agent-meta code {
@@ -8791,13 +8791,13 @@ svg {
 
 .st-trajectory-token-tile small {
 	color: var(--st-muted);
-	font-size: 8px;
+	font-size: 10px;
 }
 
 .st-trajectory-token-tile strong {
 	overflow: hidden;
 	color: var(--st-ink);
-	font-size: 10px;
+	font-size: 11.5px;
 	font-weight: 600;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -8810,7 +8810,7 @@ svg {
 	border-radius: var(--st-radius-sm);
 	background: var(--st-surface-1);
 	color: var(--st-body);
-	font-size: 9.5px;
+	font-size: 11px;
 	line-height: 1.4;
 }
 
@@ -8884,24 +8884,24 @@ svg {
 
 .st-trajectory-model-card header strong {
 	color: var(--st-ink);
-	font-size: 11px;
+	font-size: 12px;
 }
 
 .st-trajectory-model-card header time {
 	margin-left: auto;
 	color: var(--st-muted);
-	font-size: 9px;
+	font-size: 10.5px;
 }
 
 .st-trajectory-model-usage {
 	color: var(--st-muted);
-	font-size: 8.5px;
+	font-size: 10.5px;
 }
 
 .st-trajectory-model-content {
 	margin-top: 6px;
 	color: var(--st-body);
-	font-size: 11.5px;
+	font-size: 13px;
 	line-height: 1.55;
 }
 
@@ -8912,7 +8912,7 @@ svg {
 	border-radius: var(--st-radius-sm);
 	background: color-mix(in srgb, var(--st-info) 7%, var(--st-surface-1));
 	color: var(--st-body);
-	font-size: 9.5px;
+	font-size: 11px;
 }
 
 .st-trajectory-thinking summary {
@@ -8928,7 +8928,7 @@ svg {
 	overflow: auto;
 	background: transparent;
 	font-family: var(--st-font-body);
-	font-size: 9.5px;
+	font-size: 11px;
 	line-height: 1.45;
 	white-space: pre-wrap;
 }
@@ -8955,7 +8955,7 @@ svg {
 .st-trajectory-tool-head strong {
 	color: var(--st-ink);
 	font-family: var(--st-font-mono);
-	font-size: 10.5px;
+	font-size: 12px;
 }
 
 .st-trajectory-tool-source {
@@ -8963,13 +8963,13 @@ svg {
 	border: 1px solid var(--st-hairline);
 	border-radius: 4px;
 	color: var(--st-muted);
-	font-size: 8.5px;
+	font-size: 10.5px;
 }
 
 .st-trajectory-tool-outcome {
 	padding: 0 5px;
 	border-radius: 4px;
-	font-size: 8.5px;
+	font-size: 10.5px;
 	font-weight: 600;
 }
 
@@ -8996,7 +8996,7 @@ svg {
 .st-trajectory-tool-duration {
 	margin-left: auto;
 	color: var(--st-muted);
-	font-size: 9px;
+	font-size: 10.5px;
 }
 
 .st-trajectory-tool-details {
@@ -9008,7 +9008,7 @@ svg {
 .st-trajectory-tool-details summary {
 	cursor: pointer;
 	color: var(--st-body);
-	font-size: 9.5px;
+	font-size: 11px;
 	font-weight: 600;
 }
 
@@ -9018,7 +9018,7 @@ svg {
 
 .st-trajectory-tool-detail-block small {
 	color: var(--st-muted);
-	font-size: 8.5px;
+	font-size: 10.5px;
 	font-weight: 600;
 }
 
@@ -9031,7 +9031,7 @@ svg {
 	background: var(--st-surface-2);
 	color: var(--st-body);
 	font-family: var(--st-font-mono);
-	font-size: 9px;
+	font-size: 11px;
 	line-height: 1.45;
 	white-space: pre-wrap;
 }
@@ -9052,7 +9052,7 @@ svg {
 	border: 0;
 	background: transparent;
 	color: var(--st-body);
-	font-size: 10.5px;
+	font-size: 12px;
 	text-align: left;
 	cursor: pointer;
 }
@@ -9066,18 +9066,18 @@ svg {
 	border-radius: 4px;
 	background: var(--st-surface-2);
 	color: var(--st-muted);
-	font-size: 8.5px;
+	font-size: 10.5px;
 }
 
 .st-trajectory-tool-group-error {
 	color: var(--st-danger);
-	font-size: 8.5px;
+	font-size: 10.5px;
 }
 
 .st-trajectory-tool-group-toggle {
 	margin-left: auto;
 	color: var(--st-primary);
-	font-size: 9.5px;
+	font-size: 11px;
 }
 
 .st-trajectory-tool-group-body {
@@ -9096,7 +9096,7 @@ svg {
 	border: 1px dashed var(--st-hairline);
 	border-radius: var(--st-radius-md);
 	color: var(--st-muted);
-	font-size: 9.5px;
+	font-size: 11px;
 }
 
 .st-trajectory-step-fallback {
@@ -9107,7 +9107,7 @@ svg {
 	border: 1px dashed var(--st-hairline);
 	border-radius: var(--st-radius-sm);
 	color: var(--st-muted);
-	font-size: 9.5px;
+	font-size: 11px;
 }
 
 .st-trajectory-raw {
@@ -9119,7 +9119,7 @@ svg {
 .st-trajectory-raw-note {
 	margin: 0;
 	color: var(--st-muted);
-	font-size: 9px;
+	font-size: 10.5px;
 }
 
 .st-trajectory-raw ol {
@@ -9140,7 +9140,7 @@ svg {
 	border-radius: var(--st-radius-sm);
 	background: var(--st-surface-1);
 	color: var(--st-muted);
-	font-size: 9px;
+	font-size: 11px;
 }
 
 .st-trajectory-raw-kind {
@@ -9181,7 +9181,7 @@ svg {
 .st-trajectory-summary-token-line {
 	margin: 0;
 	color: var(--st-muted);
-	font-size: 9.5px;
+	font-size: 10.5px;
 	line-height: 1.4;
 	overflow-wrap: anywhere;
 }

@@ -9,7 +9,7 @@ created: 2026-12-05
 
 # F084: Thread sidebar & new conversation — Clowder parity
 
-> Status: implemented — PR #406 merged `8a4ebee69`; reviewed @ `2f4fcfee0`; CI 7/7; live pending operator authorization | Owner: 宪宪
+> Status: implemented — PR #406 merged `8a4ebee69`; reviewed @ `2f4fcfee0`; CI 7/7; live verified on 3005/3014 @ `b78b6fec6` | Owner: 宪宪
 
 ## Why
 
@@ -83,4 +83,4 @@ Clowder 的视觉；项目视图把完整路径平铺成组标题、每行又重
 - Screenshots: `docs/design/F084/f084-project-groups-1440.png`、`f084-new-thread-dialog-1440.png`、`f084-new-thread-dialog-390.png`、`f084-project-groups-390.png`。
 - Docs: `npm run check:doc-index` passed（94 feature docs / 84 BACKLOG rows）。
 - CI: PR #406 7/7 green; 砚砚 approve @ `2f4fcfee0`; merged `8a4ebee69`。
-- Live: runtime 3005/3014 not updated; awaits operator authorization.
+- Live: 3005/3014 restarted to `b78b6fec6`（bootSequence 179, health runningRevision 一致）；真实项目视图/弹窗 1440+390 验收通过，未创建真实 thread。

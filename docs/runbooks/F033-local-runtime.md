@@ -3,7 +3,7 @@ title: "F033 local runtime runbook"
 doc_kind: runbook
 status: active
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-12-05
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related_features: [superagentteam/F033]
 ---
@@ -84,9 +84,13 @@ Vite dev 在隧道下会拉 100+ 个模块；operator runtime 应使用生产构
 
 ```bash
 cd /home/ming/agent/superagentteam-runtime
-NODE_ENV=development npm run build --workspace @superagentteam/web
+npm run build --workspace @superagentteam/web
 # runtime.env 追加：SUPERAGENTTEAM_WEB_MODE=preview
 ```
+
+> 不要给 web build 加 `NODE_ENV=development`：2026-12-05 实测会让 React dev build
+> 进入 preview（bundle ~1.1MB vs 生产 ~755KB）。`NODE_ENV=development` 只用于
+> `npm install` / 全仓 `build:offline`。
 
 然后按上面的“状态 / 收尾”和“启动 runtime”步骤让新 env 生效。
 

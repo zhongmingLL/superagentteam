@@ -168,4 +168,23 @@ and Invocation options needed thread/agent/time/status/reply-preview context plu
   target message. Screenshots `docs/design/F055/f055-live-3005-filter-v3-390.png`,
   `f055-live-3005-invocation-jump-1440.png`.
 
+## Typography follow-up (2026-12-05)
+
+operator: Observability text is too small; use the trajectory page as the baseline text
+scale and define a standard for future pages.
+
+- Added Hub text tokens: caption 10.5 / meta 11 / ui 11.5 / value 12 / list-title 12.5 /
+  body 13 / title 15 / page-title 16px; 10.5px is the readable floor.
+- Observability now uses tokens for every `font-size`: trace row 12.5px, detail values
+  12px, table/log body at least 11px, IDs/badges/table headers/log levels 10.5px.
+- Standard: `docs/design/typography.md` (trajectory baseline, token usage, migration,
+  guardrails).
+- Guards: `typography-standard.test.ts` locks tokens and rejects raw px in Observability
+  and the artifacts center; the F055 E2E asserts computed font sizes for key text.
+- Verification: web 268/268, F055 E2E 2/2, typecheck/build, doc-index. Screenshots
+  `docs/design/F055/f055-fonts-v2-*.png`.
+- PR #400 merged `e6010f278` (reviewed `18b52a601`, 砚砚 approve; CI 5/5). Live: runtime
+  3005/3014 deployed `2383d5d33` (includes #400); the live artifacts/Observability surfaces
+  share the same `--st-text-*` tokens.
+
 [宪宪/deepseek-flash🐾]

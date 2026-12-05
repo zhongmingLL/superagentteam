@@ -25,6 +25,7 @@ related_features: [F084]
 - Screenshots: `docs/design/F084/`（1440/390）。
 - Docs index: 94 feature docs / 84 BACKLOG rows.
 - CI: PR #406 7/7 green; reviewed by 砚砚 @ `2f4fcfee0`; merged `8a4ebee69`.
+- Live: 3005/3014 restarted to `b78b6fec6` (bootSequence 179); 1440/390 real-project acceptance passed without creating a live thread.
 
 ## Divergence / v2
 
@@ -35,4 +36,18 @@ related_features: [F084]
 ## PR
 
 - #406 merged `8a4ebee69`.
-- Live 3005/3014 not updated; awaits operator authorization.
+- Docs close-out #407 merged `b78b6fec6`.
+
+## Live acceptance（2026-12-05）
+
+- Runtime worktree updated to `b78b6fec6`; web preview rebuilt with the production
+  build (no `NODE_ENV=development`; that produced a React dev bundle ~1.1MB vs
+  ~755KB production).
+- 运行时重启成功：health `runningRevision=b78b6fec6`，bootSequence 179；
+  `runtime status --check-write` 返回 write path ok。
+- Real 3005 project view: `codeteam` (4) and `codeteam-f037` (3) groups, collapse/expand,
+  quick-create buttons, no per-row full paths, active tab has no inset underline.
+- Real 3005 new-conversation dialog: project list, selection ↔ path sync, pin,
+  default Agent (Agent A/B/C/D), 390 fits without horizontal overflow; closed without
+  creating a live thread.
+- Screenshots: `docs/design/F084/f084-live-3005-*.png`.

@@ -184,7 +184,7 @@ scale and define a standard for future pages.
 - Verification: web 268/268, F055 E2E 2/2, typecheck/build, doc-index. Screenshots
   `docs/design/F055/f055-fonts-v2-*.png`.
 - PR #400 merged `e6010f278` (reviewed `18b52a601`, 砚砚 approve; CI 5/5). Live: runtime
-  3005/3014 deployed `2383d5d33` (includes #400); the live artifacts/Observability surfaces
+  3005/3014 deployed `234598b81` (includes #400); the live artifacts/Observability surfaces
   share the same `--st-text-*` tokens.
 
 [宪宪/deepseek-flash🐾]

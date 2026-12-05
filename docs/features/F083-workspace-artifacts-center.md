@@ -49,15 +49,17 @@ artifact 存储或写路径。
 
 ## Live acceptance（2026-12-05）
 
-- PR #401 merged `2383d5d33`；follow-up 选中态修复 PR #402。
-- runtime 3005/3014 部署 `2383d5d33`（health `runningRevision` 一致，bootSequence 176）。
+- PR #401 merged `2383d5d33`；选中态修复 follow-up PR #402 merged `234598b81`（reviewed `c1db964d4`，砚砚 approve，CI 5/5）。
+- runtime 3005/3014 先部署 `2383d5d33`，随后部署 `234598b81`（health `runningRevision` 一致，bootSequence 177）。
 - `GET /api/thread-artifacts?scope=global` 在真实 3005 返回 `scope=global`、6 个 thread、388 条扫描、
   `truncated=false`；新增 `F083 实机验收` 测试 thread 的 `docs/SOP.md` diff 带 `workspacePath`。
 - 实机流程：全局选中跨 thread 产物 →「打开来源」→ thread 切换后产物 tab + 全局 scope 保持；
   「在文件系统打开」→ Files surface 打开 `docs/SOP.md`，产物 tab 保留。
 - live 验收发现切回产物 tab 时选中项被加载空窗清掉；PR #402 改为仅在 `view` 存在后校验 `selectedId`，
-  并补 remount 单测 + E2E 往返断言。
-- 截图：`f083-live-3005-global-1440.png`、`...global-390.png`、`...open-files-1440.png`。
+  并补 remount 单测 + E2E 往返断言；部署 `234598b81` 后实机复验「文件系统打开 → 切回产物」仍保留
+  `docs/SOP.md` 详情与全局 scope。
+- 截图：`f083-live-3005-global-1440.png`、`...global-390.png`、`...open-files-1440.png`、
+  `...selection-kept-1440.png`、`...selection-kept-390.png`。
 
 ## 范围
 

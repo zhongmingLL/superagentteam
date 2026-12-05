@@ -37,16 +37,17 @@ related_features: [superagentteam/F083, superagentteam/F058]
 ## 验证
 
 - daemon：`f058-artifacts-collect.test.ts` + `f058-artifacts-api.test.ts` 8/8；full daemon **685 passed / 5 skipped**。
-- web：47 files / **268 tests passed**；`typography-standard.test.ts` 同时护栏 Observability 与 artifacts 字号 token。
+- web：47 files / **269 tests passed**；`typography-standard.test.ts` 同时护栏 Observability 与 artifacts 字号 token。
 - E2E：F058 artifacts + F083 artifacts center **3/3 passed**（当前会话、全局、下载属性、跨 thread 跳源保状态、在文件系统打开并保留产物 tab）。
 - typecheck + Vite build、daemon build、doc-index 全绿。
 - 截图：`docs/design/F083/f083-artifacts-current-1440.png`、`f083-artifacts-global-1440.png`、`f083-artifacts-global-390.png`。
 
 ## Live acceptance（2026-12-05）
 
-- PR #401 merged `2383d5d33`；runtime 3005/3014 部署该 merge，health revision 一致（bootSequence 176）。
+- PR #401 merged `2383d5d33`；选中态修复 PR #402 merged `234598b81`（reviewed `c1db964d4`，砚砚 approve，CI 5/5）。
+- runtime 3005/3014 先部署 `2383d5d33`，随后部署 `234598b81`，health revision 一致。
 - 部署核验：`/health` 返回 `runningRevision=2383d5d33dd6c4123b3a0e55433ef5fa2460f38e`、`bootSequence=176`；
-  3005 web 资产为本次构建产物。
+  当前 live `/health` 为 `runningRevision=234598b8104a699a1e4d9f4c2a5bb4dcad2a0aa2`、`bootSequence=177`。
 - 真实 3005 global API：`scope=global`、threadCount 6、scannedMessages 388、artifacts 6、truncated false；
   `F083 实机验收` thread 的 `docs/SOP.md` diff 正确带 `workspacePath`。
 - 实机通过两条最险链路：
@@ -54,7 +55,10 @@ related_features: [superagentteam/F083, superagentteam/F058]
   2. 「在文件系统打开」后 Files surface 加载 `docs/SOP.md`，产物 tab 保留。
 - live 验收发现选中态在 Files ↔ 产物切换时被加载空窗清掉；PR #402 仅在 `view` 已存在时校验选中项，
   并补 `artifacts-pane` remount 单测与 F083 E2E 往返断言。
-- live 截图：`docs/design/F083/f083-live-3005-global-1440.png`、`...global-390.png`、`...open-files-1440.png`。
+- 部署 `234598b81` 后实机复验：全局选中 `docs/SOP.md` → 在文件系统打开 → 切回产物，
+  Diff 详情与全局 scope 均保留。
+- live 截图：`docs/design/F083/f083-live-3005-global-1440.png`、`...global-390.png`、`...open-files-1440.png`、
+  `...selection-kept-1440.png`、`...selection-kept-390.png`。
 
 ## 已知边界
 

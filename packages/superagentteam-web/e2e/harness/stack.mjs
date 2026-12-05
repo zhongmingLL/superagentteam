@@ -954,6 +954,15 @@ async function main() {
 	const a2aSourceThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F037 A2A Source E2E"]);
 	const a2aThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F037 A2A Matrix E2E"]);
 	seedA2AThread(a2aThread, a2aSourceThread);
+	const historyThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F085 History E2E"]);
+	seedMessages(
+		historyThread.id,
+		historyThread.createdBy,
+		Array.from({ length: 60 }, (_, index) => {
+			const number = String(index + 1).padStart(2, "0");
+			return `F085 history ${number}\n\nScroll-up history fixture ${number}.`;
+		}),
+	);
 	startMockEventServer();
 
 	const env = {

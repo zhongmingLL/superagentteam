@@ -223,7 +223,6 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 													key={thread.id}
 													thread={thread}
 													onOpenSettings={setSettingsThreadId}
-													showProject={false}
 												/>
 											))}
 								</div>

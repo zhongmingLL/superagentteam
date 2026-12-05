@@ -155,8 +155,12 @@ describe("F059 trajectory API", () => {
 			);
 			const body = (await response.json()) as {
 				invocations: Array<{
+					invocationId: string;
 					status: string;
 					steps: Array<{ kind: string; agentId?: string; preview?: string; status?: string }>;
+					agents: Array<{ agentId: string; sessionSeq?: number; messageCount?: number; usage?: unknown }>;
+					toolCount: number;
+					messageCount: number;
 				}>;
 				truncated: boolean;
 			};
@@ -172,6 +176,35 @@ describe("F059 trajectory API", () => {
 		expect(steps.find((step) => step.kind === "input")?.preview).toContain("走一轮轨迹");
 		expect(steps.find((step) => step.kind === "turn_started")?.agentId).toBe("a1");
 		expect(steps.find((step) => step.kind === "response")?.preview).toBe("TRAJ_DONE");
+		const invocation = view.invocations[0]!;
+		expect(invocation.agents[0]?.agentId).toBe("a1");
+		expect(invocation.agents[0]?.sessionSeq).toBeTypeOf("number");
+		expect(invocation.agents[0]?.messageCount).toBeGreaterThan(0);
+		expect(invocation.toolCount).toBeTypeOf("number");
+
+		const detailResponse = await fetch(
+			`${base}/api/invocation-trajectory?threadId=${encodeURIComponent(thread.id)}&invocationId=${encodeURIComponent(invocation.invocationId)}`,
+			{ headers },
+		);
+		expect(detailResponse.status).toBe(200);
+		const detail = (await detailResponse.json()) as {
+			agents: Array<{
+				agentId: string;
+				transcript: string;
+				steps: Array<{ kind: string; content?: string; toolOutcome?: string }>;
+			}>;
+		};
+		expect(detail.agents[0]?.agentId).toBe("a1");
+		expect(detail.agents[0]?.steps.some((step) => step.kind === "model" && step.content === "TRAJ_DONE")).toBe(true);
+		const missingDetail = await fetch(`${base}/api/invocation-trajectory?threadId=${encodeURIComponent(thread.id)}`, {
+			headers,
+		});
+		expect(missingDetail.status).toBe(400);
+		const foreignDetail = await fetch(
+			`${base}/api/invocation-trajectory?threadId=${encodeURIComponent(thread.id)}&invocationId=inv:missing`,
+			{ headers },
+		);
+		expect(foreignDetail.status).toBe(404);
 
 		const unauth = await fetch(`${base}/api/thread-trajectory?threadId=${encodeURIComponent(thread.id)}`);
 		expect(unauth.status).toBe(401);

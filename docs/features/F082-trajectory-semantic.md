@@ -1,0 +1,100 @@
+---
+feature_ids: [superagentteam/F082]
+related_features: [superagentteam/F059, superagentteam/F081, superagentteam/F054, superagentteam/F055]
+title: "F082: Trajectory v3 — session/token context + semantic model/tool timeline"
+status: in-progress
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+reviewers: []
+created: 2026-12-05
+updated: 2026-12-05
+architecture_cell: "observability"
+map_delta: "update required"
+source_decision: "operator 2026-12-05: 轨迹每一项信息太简略；要 session chain 编号/ID/消息数；单 agent 轨迹缺 tokens；轨迹应是 user → 模型输出 → 工具调用（含输入/结果/来源/耗时，可折叠）→ 模型输出 → 结束。参考 Clowder。"
+---
+
+# F082: Trajectory v3
+
+## Why
+
+F081 把轨迹入口和可读性做出来了，但 operator 2026-12-05 继续指出：
+
+1. 列表每一项仍太简略：缺 `Session #N`、session id、消息数、工具数、状态/异常数；
+2. 单 agent 详情缺 token 信息；
+3. 详情只有机械步骤，没有“模型输出 ↔ 工具调用”的完整语义链；工具调用也没有输入/结果/来源/耗时。
+
+SAT 的 canonical 数据已经足够：
+- `invocation_attempts.usage_json` 有 input/output/cache/reasoning/total/cost；
+- `agent_sessions` 有 session seq/id/message count；
+- `pi_session_file` 的 JSONL 保存了每轮 assistant thinking/text/toolCall、toolResult、usage 和时间戳。
+
+本 feature 把这些只读投影成 Clowder 式语义轨迹，不新增执行真相，不写第二存储。
+
+## 用户结果
+
+- 轨迹列表每行：状态、agent、`Session #N`、session id、耗时、工具数、消息数、异常数、token 摘要、回复预览。
+- 点开某个 agent：先看到 session/token 摘要，再看到按时间交错的模型输出与工具调用。
+- 工具调用显示名称、来源（HOST CLI / MCP / A2A / OTHER）、结果状态、耗时；可展开输入/结果。
+- 连续多次工具调用自动折叠为“工具调用 N 条 · TOOL N”，点击展开。
+- pi 会话文件不可用时，回退到 canonical 账本并明确标注，不伪造模型中间输出。
+
+## 验收标准
+
+- [x] AC-1：列表 API 返回每 invocation 的 agent session 摘要（sessionId/seq/status/messageCount）、token 汇总、toolCount/messageCount/errorCount 和回复预览。
+- [x] AC-2：详情 API 返回每个 agent 的 session 信息、token、语义 steps；steps 交错包含 model 输出与 tool 调用。
+- [x] AC-3：pi session JSONL 读取受 dataDir/pi-sessions 路径约束、大小/条目/内容截断和敏感字段脱敏；文件不可用时回退 ledger。
+- [x] AC-4：UI 列表展示 session 编号/ID、工具/消息/异常、token 摘要；详情展示 session/token tiles 和模型/工具交错时间线。
+- [x] AC-5：工具卡可展开 args/result；连续工具折叠为组并可展开；HOST CLI/MCP/A2A 来源和 ok/error/running 状态可读。
+- [ ] AC-6：web/daemon targeted tests、typecheck/build、E2E 全绿；3005 真实 thread 验收；独立 review 覆盖最终 HEAD。
+
+## AC-E2E
+
+- B: docs/reports/2026-12-05-f082-trajectory-semantic.md
+- U: docs/reports/2026-12-05-f082-trajectory-semantic.md (browser spec `packages/superagentteam-web/e2e/tests/f082-trajectory-semantic.spec.ts`)
+- P: docs/design/F082/f082-live-3005-trajectory-detail-1440.png
+
+## 范围
+
+### 后端
+
+- shared 类型：TrajectoryUsage、agent session summary、model step、tool source/outcome、detail view。
+- `domains/trajectory/pi-session.ts`：有界解析 pi session JSONL，路径/size/line/字符限制 + 脱敏。
+- `domains/trajectory/project.ts`：list 摘要 + detail agent steps；从 attempt usage/session/pi transcript 组装。
+- `GET /api/thread-trajectory` 增强 summary；新增 `GET /api/invocation-trajectory?threadId&invocationId` detail。
+- 只读；无 migration、无新表、无执行路径。
+
+### 前端
+
+- TrajectoryApi 增加 detail fetch；TrajectoryPane 列表/详情分离加载。
+- 列表卡片补 session/token/counts/id/preview。
+- 详情按 agent 分节：session header + token tiles + 语义时间线 + 工具详情/折叠组。
+- 390/1440、光暗主题沿用现有 token。
+
+## 非目标
+
+- 不持久化新的 stream segment 表；pi transcript 已是 canonical provider transcript。
+- 不做 raw JSONL 全文查看器、prompt X-Ray、跨 thread 全局轨迹。
+- 不做控制面（重试/取消/接管）。
+- 不改变工具执行语义；来源是按工具名的展示映射。
+
+## 风险
+
+- pi session JSONL 是 provider transcript，格式变化风险：解析器只读取已知 message/toolResult 形状，未知形状忽略并回退 ledger。
+- 隐私：tool args/result 可能含 secret；服务端按敏感 key 脱敏，内容截断。
+- 性能：只对单个 invocation detail 读文件；上限 8MB/5000 行。
+- 多 agent 多 session：按 attempt.agentSessionId 关联，缺 session 时显示 unknown。
+
+## 验证
+
+- parser/semantic unit：model/tool 交错、tool args/result、usage、session seq、脱敏/截断、fallback。
+- route/API：owner/thread 校验、detail 404/400、list summary。
+- web：列表/详情、工具折叠、token/session 渲染、fallback 标注。
+- E2E：fixture 真实 session/pi file → 列表 session/token + 详情模型/工具交错；3005 live。
+
+## 实施记录（2026-12-05）
+
+- shared `trajectory` 类型增加 `TrajectoryUsage`、agent session summary、`model` step、tool source/outcome 和 detail view。
+- daemon 新增 `domains/trajectory/pi-session.ts`（有界 JSONL 读取 + 路径约束 + 脱敏）与 `semantic.ts`（模型/工具交错、token/session 汇总、ledger fallback）。
+- `GET /api/thread-trajectory` 增强 summary；新增 `GET /api/invocation-trajectory?threadId&invocationId` detail；owner/thread 校验沿用。
+- Hub `TrajectoryPane` 改为 list → detail；列表补 Session #/session id/工具/消息/异常/Token；详情补 session/token tiles、模型输出卡、工具卡/折叠组、工具输入/结果、「原始记录」tab。
+- 验证：daemon **681 passed / 5 skipped**；web **46 files / 259 tests**；typecheck/build green；全量浏览器 E2E **42/42**（F082 1/1）。
+- live 3005 待部署后补验收与截图。

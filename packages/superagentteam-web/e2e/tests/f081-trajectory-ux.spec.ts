@@ -13,22 +13,24 @@ test("F081 opens trajectory as a standalone workspace surface with readable deta
 
 	await rail.getByRole("button", { name: "打开功能页" }).click();
 	await page.locator(".st-workspace-home-card").filter({ hasText: /^轨迹/ }).click();
-	await expect(rail.getByRole("tab", { name: "轨迹" })).toHaveAttribute("aria-selected", "true");
+	await expect(rail.getByRole("tablist", { name: "工作区视图" }).getByRole("tab", { name: "轨迹" })).toHaveAttribute(
+		"aria-selected",
+		"true",
+	);
 	await expect(rail.getByText("先看每轮做了什么，再点开过程")).toBeVisible();
 
 	const card = rail.getByRole("button", { name: /F064 Agent/ });
 	await expect(card).toBeVisible();
-	await expect(card).toContainText("调用 1 次工具");
+	await expect(card).toContainText("Session #1");
+	await expect(card).toContainText("pi-session:f059-trajectory");
 	await expect(card).toContainText("已完成");
 	await card.click();
 
-	await expect(rail.getByText("这轮调用")).toBeVisible();
 	await expect(rail.getByText("触发消息")).toBeVisible();
-	await expect(rail.getByText("看一下这个改动")).toBeVisible();
-	await expect(rail.getByRole("button", { name: "← 全部调用" })).toBeVisible();
-	await expect(rail.getByText("调用工具")).toBeVisible();
-	await expect(rail.getByText("superagentteam_post_message")).toBeVisible();
-	await expect(rail.getByText("F064 Agent 回复")).toBeVisible();
+	await expect(rail.getByText("我先看下目录。")).toBeVisible();
+	await expect(rail.getByRole("button", { name: "← 轨迹" })).toBeVisible();
+	await expect(rail.getByText("工具调用 2 条")).toBeVisible();
+	await expect(rail.getByText("模型输出").first()).toBeVisible();
 });
 
 test("F081 opens the owning invocation from the message hover trajectory action", async ({ page }) => {
@@ -40,11 +42,13 @@ test("F081 opens the owning invocation from the message hover trajectory action"
 	await agentMessage.getByRole("button", { name: "查看这轮轨迹" }).click();
 
 	const rail = page.locator("aside[aria-label='Workspace 侧栏']");
-	await expect(rail.getByRole("tab", { name: "轨迹" })).toHaveAttribute("aria-selected", "true");
-	await expect(rail.getByText("这轮调用")).toBeVisible();
+	await expect(rail.getByRole("tablist", { name: "工作区视图" }).getByRole("tab", { name: "轨迹" })).toHaveAttribute(
+		"aria-selected",
+		"true",
+	);
 	await expect(rail.getByText("触发消息")).toBeVisible();
-	await expect(rail.getByText("看一下这个改动")).toBeVisible();
-	await expect(rail.getByText("F064 Agent 回复")).toBeVisible();
+	await expect(rail.getByText("我先看下目录。")).toBeVisible();
+	await expect(rail.getByText("模型输出").first()).toBeVisible();
 });
 
 test("F081 exposes trajectory in the mobile message action sheet", async ({ browser }) => {
@@ -61,7 +65,7 @@ test("F081 exposes trajectory in the mobile message action sheet", async ({ brow
 	await expect(sheet.getByRole("button", { name: "轨迹" })).toBeVisible();
 	await sheet.getByRole("button", { name: "轨迹" }).click();
 	const rail = page.locator("aside[aria-label='Workspace 侧栏']");
-	await expect(rail.getByText("这轮调用")).toBeVisible();
 	await expect(rail.getByText("触发消息")).toBeVisible();
+	await expect(rail.getByText("模型输出").first()).toBeVisible();
 	await context.close();
 });

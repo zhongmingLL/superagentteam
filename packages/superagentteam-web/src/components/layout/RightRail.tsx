@@ -63,6 +63,7 @@ export function RightRail({
 	const fullscreen = useWorkspaceStore((state) => state.fullscreen);
 	const width = useWorkspaceStore((state) => state.width);
 	const openSurface = useWorkspaceStore((state) => state.openSurface);
+	const openTrajectory = useWorkspaceStore((state) => state.openTrajectory);
 	const closeSurface = useWorkspaceStore((state) => state.closeSurface);
 	const trajectoryFocus = useWorkspaceStore((state) => state.trajectoryFocus);
 	const setActiveSurface = useWorkspaceStore((state) => state.setActiveSurface);
@@ -184,7 +185,12 @@ export function RightRail({
 					<SessionChainPanel threadId={threadId} agents={agents} api={sessionApi} onClose={onClose} />
 				) : null}
 				{activeSurface === "observability" ? (
-					<ObservabilityPanel threadId={threadId} api={telemetryApi} onClose={onClose} />
+					<ObservabilityPanel
+						threadId={threadId}
+						api={telemetryApi}
+						onClose={onClose}
+						onOpenTrajectory={() => openTrajectory(threadId)}
+					/>
 				) : null}
 				{placeholder ? (
 					<section className="st-workspace-placeholder" aria-label={placeholder.title}>

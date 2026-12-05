@@ -276,12 +276,55 @@ describe("thread sidebar", () => {
 		expect(screen.queryByText("Pinned")).not.toBeInTheDocument();
 
 		fireEvent.click(screen.getByRole("tab", { name: "项目" }));
-		expect(screen.getAllByText("/tmp/a").length).toBeGreaterThan(0);
-		expect(screen.getAllByText("/tmp/b").length).toBeGreaterThan(0);
+		expect(screen.getByText("a")).toBeInTheDocument();
+		expect(screen.getByText("b")).toBeInTheDocument();
+		expect(screen.queryByText("/tmp/a")).not.toBeInTheDocument();
+		expect(screen.queryByText("/tmp/b")).not.toBeInTheDocument();
 
 		fireEvent.click(screen.getByRole("tab", { name: "标签" }));
 		expect(screen.getByRole("tab", { name: "最近" })).toBeInTheDocument();
 		expect(screen.getByRole("tab", { name: "置顶" })).toBeInTheDocument();
+	});
+
+	it("collapses and expands project groups", () => {
+		useThreadStore.setState({
+			threads: [
+				thread({ id: "thread:a", title: "Alpha", projectPath: "/tmp/a" }),
+				thread({ id: "thread:b", title: "Beta", projectPath: "/tmp/b" }),
+			],
+			status: "ready",
+		});
+		render(
+			<MemoryRouter>
+				<ThreadSidebar open onClose={() => {}} />
+			</MemoryRouter>,
+		);
+
+		fireEvent.click(screen.getByRole("tab", { name: "项目" }));
+		expect(screen.getByText("Alpha")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "收起项目 a" }));
+		expect(screen.queryByText("Alpha")).not.toBeInTheDocument();
+		expect(screen.getByText("Beta")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "展开项目 a" })).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "展开项目 a" }));
+		expect(screen.getByText("Alpha")).toBeInTheDocument();
+	});
+
+	it("prefills the new-thread dialog from a project group", () => {
+		useThreadStore.setState({
+			threads: [thread({ id: "thread:a", projectPath: "/tmp/a" })],
+			status: "ready",
+		});
+		render(
+			<MemoryRouter>
+				<ThreadSidebar open onClose={() => {}} />
+			</MemoryRouter>,
+		);
+
+		fireEvent.click(screen.getByRole("tab", { name: "项目" }));
+		fireEvent.click(screen.getByRole("button", { name: "在项目 a 新建对话" }));
+		expect(useNewThreadDialog.getState().open).toBe(true);
+		expect(useNewThreadDialog.getState().presetProjectPath).toBe("/tmp/a");
 	});
 
 	it("renames a thread from the row more-actions menu", async () => {

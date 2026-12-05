@@ -165,6 +165,26 @@ describe("new thread dialog", () => {
 		expect(create).toHaveBeenCalledWith(expect.objectContaining({ projectPath: "/tmp/browsed" }));
 	});
 
+	it("does not create while the folder browser is open", async () => {
+		vi.spyOn(projectApi, "browse").mockResolvedValue({
+			current: "/tmp/browsed",
+			parent: "/tmp",
+			entries: [],
+			truncated: false,
+		});
+		const create = vi.fn(async () => created);
+		useThreadStore.setState({ threads: [], status: "ready", create });
+		render(<NewThreadDialog open onClose={() => {}} onCreated={() => {}} />);
+
+		fireEvent.click(screen.getByRole("button", { name: "浏览文件夹…" }));
+		const form = screen.getByRole("dialog").querySelector("form");
+		if (!form) throw new Error("missing dialog form");
+		fireEvent.submit(form);
+
+		expect(await screen.findByText("请先选择此文件夹，或返回项目列表。")).toBeInTheDocument();
+		expect(create).not.toHaveBeenCalled();
+	});
+
 	it("retries only settings when the thread was already created", async () => {
 		const create = vi.fn(async () => created);
 		const updateSettings = vi

@@ -713,6 +713,10 @@ export function MessageList({
 	const visibleMessages = useMemo(() => messages.filter((message) => !isRetryFragment(message)), [messages]);
 
 	useEffect(() => {
+		olderAnchor.current = null;
+	}, [thread.id]);
+
+	useEffect(() => {
 		setActionMessage(null);
 		setSelectionMode(false);
 		setSelectedIds(new Set());

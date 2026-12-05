@@ -95,6 +95,10 @@ export function NewThreadDialog({ open, onClose, onCreated }: NewThreadDialogPro
 
 	const submit = async (event: React.FormEvent): Promise<void> => {
 		event.preventDefault();
+		if (browserOpen) {
+			setError("请先选择此文件夹，或返回项目列表。");
+			return;
+		}
 		const trimmedPath = projectPath.trim();
 		if (trimmedPath === "") {
 			setError("请选择项目或填写项目路径（daemon 需要一个真实目录）");

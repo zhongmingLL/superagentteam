@@ -30,7 +30,7 @@ related_features: [F085]
 ## Evidence
 
 - Daemon: `api-projects.test.ts` 4/4; full daemon 689 passed / 5 skipped.
-- Web: 49 files / 283 tests passed; typecheck + Vite build passed.
+- Web: 49 files / 284 tests passed; typecheck + Vite build passed.
 - Browser E2E: F085 1/1; full suite 47/47 in isolated 3007/3016.
 - Screenshots: `docs/design/F085/`.
 - Docs index: 95 feature docs / 85 BACKLOG rows.

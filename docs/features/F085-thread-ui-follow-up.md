@@ -66,7 +66,7 @@ operator 2026-12-05 在 3005 live 验收后提出 4 条反馈：新建对话仍�
 ## Verification
 
 - Daemon: `api-projects.test.ts` 4/4；full daemon 689 passed / 5 skipped。
-- Web: 49 files / 283 tests passed；typecheck + Vite build passed。
+- Web: 49 files / 284 tests passed；typecheck + Vite build passed。
 - Browser E2E: F085 1/1；full suite 47/47（隔离 3007/3016）。
 - E2E harness 新增 `F085 History E2E`（60 messages）覆盖 50 条窗口 + 上滚加载到 60 条。
 - Screenshots: `docs/design/F085/f085-project-rows-1440.png`、`f085-folder-browser-1440.png`、`f085-scroll-load-1440.png`、`f085-folder-browser-390.png`.
@@ -76,4 +76,6 @@ operator 2026-12-05 在 3005 live 验收后提出 4 条反馈：新建对话仍�
 
 - `GET /api/projects/browse?path=<absolute>` 默认 daemon cwd；返回 `current/parent/entries/truncated`，只列真实目录（`Dirent.isDirectory()`），realpath、最多 200 条；不读文件内容。
 - 文件夹浏览内「返回项目列表」只关闭 browser，不关闭弹窗；「选择此文件夹」同步项目列表与路径输入。
+- 文件夹浏览打开时「创建对话」禁用，Enter 提交也会被拦截，避免用旧路径误创建。
 - 上滚加载：`scrollTop <= 80` 触发；加载前记录 `scrollHeight/scrollTop`，加载后按高度差补偿，避免跳屏。
+- thread 切换时清空上滚锚点，避免跨 thread 误补偿。

@@ -31,10 +31,11 @@ SAT 的 canonical 数据已经足够：
 
 ## 用户结果
 
-- 轨迹列表每行：状态、agent、`Session #N`、session id、耗时、工具数、消息数、异常数、回复预览。
-- 点开某个 agent：先看到 session/token 摘要，再看到按时间交错的模型输出与工具调用。
-- 工具调用显示名称、来源（HOST CLI / MCP / A2A / OTHER）、结果状态、耗时；可展开输入/结果。
+- 轨迹列表每行：状态/agent/时间；`Session #N`、耗时、工具/消息/异常收成一行；session id 与 invocation id 放页脚；回复预览作为卡片最后一块。
+- 点开某个 agent：先看到 session/token 摘要，再看到按时间交错的模型输出与工具调用；语义时间线使用左侧图标列（模型/工具/结束），图标间不连线。
+- 工具调用显示名称、来源（HOST CLI / MCP / A2A / OTHER）、结果状态、耗时；可展开输入/结果；不显示硬编码“通道未知”，工具卡也不提供“跳回消息”。
 - 连续多次工具调用自动折叠为“工具调用 N 条 · TOOL N”，点击展开。
+- 卡片统一白底；只有“思考过程”保留浅蓝底色。
 - pi 会话文件不可用时，回退到 canonical 账本并明确标注，不伪造模型中间输出。
 
 ## 验收标准
@@ -108,10 +109,22 @@ SAT 的 canonical 数据已经足够：
 - 截图：`docs/design/F082/f082-live-3005-trajectory-list-1440.png`、`...detail-1440.png`、
   `...tools-1440.png`、`...raw-1440.png`、`...detail-390.png`、`...tools-390.png`。
 
+### 视觉 follow-up（2026-12-05）
+
+operator 第二轮反馈：列表回复内容放最后；详情 `猫 / 会话` 改为 `会话`；工具卡去掉“跳回消息”；
+配色收敛为白底卡片，只有思考浅蓝；恢复左侧小图标但不要图标间连线。
+
+- 列表：`Session/耗时/工具/消息/异常` 合并为一行；session id/invocation id 放页脚；回复预览移到最后。
+- 详情：左侧 brain/wrench/check 图标列，无连线；工具卡移除“跳回消息”和硬编码“通道未知”；
+  卡片统一 `surface-1` 白底，思考块保留 `info` 浅蓝。
+- 验证：web **259/259**（trajectory-pane 7/7）、typecheck/build、F082+F081+F059+F055 E2E **6/6**。
+- PR #390；截图（隔离 E2E fixture）：`docs/design/F082/f082-v3-list-1440.png`、
+  `...detail-1440.png`、`...tools-1440.png`、`...detail-390.png`。
+
 ## 后续（v2，非阻塞）
 
 - pi 的 stats 还会累加 `toolResult.message.usage`（nested tool calls 的嵌套用量）；当前
   `transcriptUsage` 只累计 model/toolCall 事件，若真实 turn 使用 nested tool，token 合计会保守低计。
-- tool channel 未在 `StoredToolEvent` 中持久化，UI 显示「通道未知」。
+- tool channel 未在 `StoredToolEvent` 中持久化；UI 已移除「通道未知」占位，不伪造通道。
 - `detail.invocation.agents[].usage`（ledger）与 `detail.agents[].usage`（transcript）语义不同，
   API 消费者需使用后者获取整轮合计（report 已记录）。

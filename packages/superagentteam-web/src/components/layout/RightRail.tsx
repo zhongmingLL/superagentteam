@@ -98,6 +98,7 @@ export function RightRail({
 			Object.values(liveTurns)
 				.filter((turn) => turn.threadId === threadId)
 				.sort((left, right) => right.updatedAt - left.updatedAt)
+				.slice(0, 20)
 				.map((turn) => ({
 					value: turn.turnExecutionId,
 					label: `${resolveAgentLabel(turn.agentId)} · ${formatRelative(turn.startedAt)} · ${

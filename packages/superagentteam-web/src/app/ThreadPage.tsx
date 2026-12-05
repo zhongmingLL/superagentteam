@@ -15,6 +15,7 @@ import { useExecutionStore } from "@/domains/events/execution-store";
 import { useEventStore } from "@/domains/events/store";
 import { useThreadEvents } from "@/domains/events/use-thread-events";
 import { useThreadStore } from "@/domains/thread/store";
+import { trajectoryApi } from "@/domains/trajectory/api";
 import { useWorkspaceStore } from "@/domains/workspace/store";
 import { initialForName, toneFor } from "@/lib/identity";
 import { usePolling } from "@/lib/polling";
@@ -440,6 +441,7 @@ export function ThreadPage() {
 					rootLabel={thread.projectPath.split(/[\\/]/).filter(Boolean).pop() ?? thread.projectPath}
 					agents={agents}
 					agentLabel={agentLabel}
+					trajectoryApi={trajectoryApi}
 					onClose={closeWorkspace}
 				/>
 			) : null}

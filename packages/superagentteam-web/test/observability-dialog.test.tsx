@@ -1,3 +1,4 @@
+import type { InvocationTrajectory } from "@superagentteam/shared/types";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -77,7 +78,7 @@ function api(): Pick<TelemetryApi, "traces" | "metrics" | "logs" | "health"> {
 describe("observability panel", () => {
 	it("shows health, traces and span detail", async () => {
 		const fake = api();
-		render(<ObservabilityPanel threadId="thread:1" api={fake} onClose={() => {}} />);
+		render(<ObservabilityPanel threadId="thread:1" api={fake} />);
 		expect(await screen.findByText("调用链缓存")).toBeInTheDocument();
 		expect((await screen.findAllByText("模型回合")).length).toBeGreaterThan(0);
 		expect(screen.getByText("superagentteam.turn")).toBeInTheDocument();
@@ -90,7 +91,7 @@ describe("observability panel", () => {
 
 	it("loads metrics and logs tabs", async () => {
 		const fake = api();
-		render(<ObservabilityPanel threadId="thread:1" api={fake} onClose={() => {}} />);
+		render(<ObservabilityPanel threadId="thread:1" api={fake} />);
 		await screen.findByText(/原始属性/);
 		fireEvent.click(screen.getByRole("tab", { name: "指标" }));
 		expect(await screen.findByText("superagentteam_turns_completed_total")).toBeInTheDocument();
@@ -112,7 +113,6 @@ describe("observability panel", () => {
 			<ObservabilityPanel
 				threadId="thread:1"
 				api={fake}
-				onClose={() => {}}
 				onOpenTrajectory={onOpenTrajectory}
 			/>,
 		);
@@ -129,7 +129,52 @@ describe("observability panel", () => {
 			spans: [],
 			truncated: false,
 		}));
-		render(<ObservabilityPanel threadId="thread:1" api={fake} onClose={() => {}} />);
+		render(<ObservabilityPanel threadId="thread:1" api={fake} />);
 		expect(await screen.findByText(/telemetry 已关闭/)).toBeInTheDocument();
+	});
+
+	it("offers human-readable filter options", async () => {
+		const fake = api();
+		const invocation: InvocationTrajectory = {
+			invocationId: "inv:1",
+			status: "completed",
+			createdAt: Date.now() - 60_000,
+			targetAgentIds: ["a1"],
+			steps: [],
+			agents: [
+				{
+					agentId: "a1",
+					status: "completed",
+					toolCount: 3,
+					errorCount: 0,
+					transcript: "ledger",
+				},
+			],
+			toolCount: 3,
+			messageCount: 1,
+			errorCount: 0,
+		};
+		const fakeTrajectory = {
+			get: vi.fn(async () => ({ invocations: [invocation], scannedInvocations: 1, truncated: false })),
+		};
+		render(
+			<ObservabilityPanel
+				threadId="thread:1"
+				api={fake}
+				trajectoryApi={fakeTrajectory}
+				threadOptions={[{ value: "thread:1", label: "Thread One" }]}
+				turnOptions={[{ value: "turn:1", label: "Agent a1 · 运行中" }]}
+				agents={[{ id: "a1", displayName: "Agent a1", enabled: true }]}
+				agentLabel={(id) => (id === "a1" ? "Agent a1" : id)}
+			/>,
+		);
+		await waitFor(() => expect(fakeTrajectory.get).toHaveBeenCalledWith("thread:1", 50));
+		expect(screen.getByRole("option", { name: "Thread One" })).toBeInTheDocument();
+		fireEvent.change(screen.getByLabelText("过滤维度"), { target: { value: "invocation" } });
+		expect(await screen.findByRole("option", { name: /Agent a1 · 3 tools/ })).toBeInTheDocument();
+		fireEvent.change(screen.getByLabelText("过滤维度"), { target: { value: "turn" } });
+		expect(screen.getByRole("option", { name: "Agent a1 · 运行中" })).toBeInTheDocument();
+		fireEvent.change(screen.getByLabelText("过滤维度"), { target: { value: "agent" } });
+		expect(screen.getByRole("option", { name: "Agent a1" })).toBeInTheDocument();
 	});
 });

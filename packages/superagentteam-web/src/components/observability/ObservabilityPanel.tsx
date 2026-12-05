@@ -1,5 +1,10 @@
 import { useEffect, useId, useMemo, useState } from "react";
 
+import type { InvocationTrajectory } from "@superagentteam/shared/types";
+
+import type { AgentView } from "@/domains/agent/api";
+import type { TrajectoryApi } from "@/domains/trajectory/api";
+import { Icon } from "@/components/ui/Icon";
 import {
 	type LogsResponse,
 	type MetricsResponse,
@@ -9,6 +14,7 @@ import {
 	type TraceResponse,
 	telemetryApi,
 } from "@/domains/telemetry/api";
+import { formatRelative } from "@/lib/time";
 
 type Tab = "traces" | "metrics" | "logs";
 type TraceFilterKind = "thread" | "invocation" | "turn" | "agent";
@@ -57,11 +63,42 @@ function logLevelLabel(level: string): string {
 	return level;
 }
 
+function invocationStatusLabel(status: string): string {
+	if (status === "completed") return "完成";
+	if (status === "running") return "运行中";
+	if (status === "queued") return "排队中";
+	if (status === "failed") return "失败";
+	if (status === "partial_failed") return "部分失败";
+	if (status === "canceled") return "已取消";
+	if (status === "interrupted") return "已中断";
+	return status;
+}
+
+const FILTER_LABEL: Record<TraceFilterKind, string> = {
+	thread: "Thread",
+	invocation: "Invocation",
+	turn: "Turn",
+	agent: "Agent",
+};
+
+export interface ObservabilityFilterOption {
+	value: string;
+	label: string;
+}
+
+function defaultAgentLabel(agentId: string): string {
+	return agentId;
+}
+
 export interface ObservabilityPanelProps {
 	threadId?: string;
 	api?: Pick<TelemetryApi, "traces" | "metrics" | "logs" | "health">;
-	onClose(): void;
 	onOpenTrajectory?: () => void;
+	trajectoryApi?: Pick<TrajectoryApi, "get">;
+	threadOptions?: readonly ObservabilityFilterOption[];
+	turnOptions?: readonly ObservabilityFilterOption[];
+	agents?: readonly AgentView[];
+	agentLabel?: (agentId: string) => string;
 }
 
 function statusClass(status: string): string {
@@ -77,8 +114,12 @@ function shortId(value: string): string {
 export function ObservabilityPanel({
 	threadId,
 	api = telemetryApi,
-	onClose,
 	onOpenTrajectory,
+	trajectoryApi,
+	threadOptions,
+	turnOptions,
+	agents,
+	agentLabel,
 }: ObservabilityPanelProps) {
 	const titleId = useId();
 	const [tab, setTab] = useState<Tab>("traces");
@@ -91,6 +132,9 @@ export function ObservabilityPanel({
 	const [selected, setSelected] = useState<TelemetrySpan | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | undefined>();
+	const [invocations, setInvocations] = useState<InvocationTrajectory[]>([]);
+	const [invocationStatus, setInvocationStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+	const resolveAgentLabel = agentLabel ?? defaultAgentLabel;
 
 	const traceQuery = useMemo(() => {
 		if (filterValue.trim() === "") return { limit: 100 };
@@ -151,6 +195,49 @@ export function ObservabilityPanel({
 		void loadTraces();
 	}, []);
 
+	useEffect(() => {
+		let alive = true;
+		if (!trajectoryApi || !threadId) return;
+		setInvocationStatus("loading");
+		trajectoryApi
+			.get(threadId, 50)
+			.then((result) => {
+				if (!alive) return;
+				setInvocations(result.invocations);
+				setInvocationStatus("ready");
+			})
+			.catch(() => {
+				if (alive) setInvocationStatus("error");
+			});
+		return () => {
+			alive = false;
+		};
+	}, [threadId, trajectoryApi]);
+
+	const filterOptions = useMemo<ObservabilityFilterOption[]>(() => {
+		if (filterKind === "thread") {
+			if (threadOptions && threadOptions.length > 0) return [...threadOptions];
+			return threadId ? [{ value: threadId, label: `当前 thread · ${shortId(threadId)}` }] : [];
+		}
+		if (filterKind === "invocation") {
+			return invocations.map((invocation) => {
+				const agentsText =
+					invocation.agents.map((agent) => resolveAgentLabel(agent.agentId)).join("、") || "未记录 Agent";
+				return {
+					value: invocation.invocationId,
+					label: `${agentsText} · ${invocation.toolCount} tools · ${formatRelative(invocation.createdAt)} · ${invocationStatusLabel(invocation.status)}`,
+				};
+			});
+		}
+		if (filterKind === "turn") return turnOptions ? [...turnOptions] : [];
+		return (agents ?? []).map((agent) => ({ value: agent.id, label: agent.displayName }));
+	}, [agents, filterKind, invocations, resolveAgentLabel, threadId, threadOptions, turnOptions]);
+
+	const changeFilterKind = (next: TraceFilterKind): void => {
+		setFilterKind(next);
+		setFilterValue(next === "thread" ? (threadId ?? "") : "");
+	};
+
 	const selectTab = (next: Tab): void => {
 		setTab(next);
 		if (next === "traces" && !traces) void loadTraces();
@@ -173,11 +260,15 @@ export function ObservabilityPanel({
 						<p>系统运行体检；对话内容请看轨迹。</p>
 					</div>
 					<div className="st-observability-head-actions">
-						<button type="button" className="st-link-button" onClick={refresh} disabled={loading}>
-							刷新
-						</button>
-						<button type="button" className="st-link-button" onClick={onClose}>
-							关闭
+						<button
+							type="button"
+							className="st-icon-button"
+							aria-label="刷新 Observability"
+							title="刷新"
+							onClick={refresh}
+							disabled={loading}
+						>
+							<Icon name="refresh" size={15} />
 						</button>
 					</div>
 				</div>
@@ -230,21 +321,37 @@ export function ObservabilityPanel({
 				{tab === "traces" ? (
 					<>
 						<div className="st-observability-filter">
-							<select value={filterKind} onChange={(event) => setFilterKind(event.target.value as TraceFilterKind)}>
-								<option value="thread">线程</option>
-								<option value="invocation">调用</option>
-								<option value="turn">回合</option>
+							<select
+								aria-label="过滤维度"
+								value={filterKind}
+								onChange={(event) => changeFilterKind(event.target.value as TraceFilterKind)}
+							>
+								<option value="thread">Thread</option>
+								<option value="invocation">Invocation</option>
+								<option value="turn">Turn</option>
 								<option value="agent">Agent</option>
 							</select>
-							<input
-								value={filterValue}
-								placeholder={filterKind === "thread" ? "thread id" : filterKind === "agent" ? "agent id" : "id"}
-								onChange={(event) => setFilterValue(event.target.value)}
-							/>
+							<select aria-label="过滤值" value={filterValue} onChange={(event) => setFilterValue(event.target.value)}>
+								<option value="">选择 {FILTER_LABEL[filterKind]}</option>
+								{filterOptions.map((option) => (
+									<option key={option.value} value={option.value}>
+										{option.label}
+									</option>
+								))}
+							</select>
 							<button type="button" className="st-button st-button-secondary" onClick={() => void loadTraces()}>
 								查询
 							</button>
 						</div>
+						{invocationStatus === "loading" && filterKind === "invocation" ? (
+							<p className="st-field-note">正在加载调用列表…</p>
+						) : null}
+						{invocationStatus === "error" && filterKind === "invocation" ? (
+							<p className="st-field-note">调用列表加载失败；可以直接打开轨迹后重试。</p>
+						) : null}
+						{invocationStatus !== "loading" && filterOptions.length === 0 && filterKind !== "thread" ? (
+							<p className="st-field-note">暂无可选的 {FILTER_LABEL[filterKind]}；先产生一次相应活动。</p>
+						) : null}
 						<div className="st-observability-trace-layout">
 							<div className="st-observability-trace-list" role="list">
 								{traces?.availability === "trace_unavailable" ? (

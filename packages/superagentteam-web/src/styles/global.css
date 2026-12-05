@@ -5748,6 +5748,11 @@ svg {
 	min-width: 0;
 }
 
+.st-observability-filter select:nth-of-type(2) {
+	flex: 1;
+	min-width: 0;
+}
+
 .st-observability-filter .st-button {
 	height: 30px;
 	padding: 0 12px;
@@ -5933,10 +5938,12 @@ svg {
 }
 
 .st-observability-log-list {
+	flex: 1;
+	min-height: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
-	max-height: 420px;
+	max-height: none;
 	overflow-y: auto;
 }
 

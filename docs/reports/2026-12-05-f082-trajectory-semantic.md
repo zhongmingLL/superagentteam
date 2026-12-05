@@ -80,6 +80,13 @@ Worktree: `/home/ming/agent/codeteam-f037`
   - outside-pi-sessions path rejected;
   - event window excludes out-of-turn messages;
   - no-ledger-usage + text/toolCall mixed assistant message counts usage once (pi usage is incremental per model call).
+
+## API semantic note
+
+`InvocationTrajectoryDetail.invocation.agents[].usage` remains the ledger summary usage
+(last attempt call), while `InvocationTrajectoryDetail.agents[].usage` is the
+transcript-aggregated turn total. The Hub detail intentionally renders the latter after
+the detail request succeeds; the loading fallback shows the summary until then.
 - `f059-trajectory-api.test.ts`: real worker turn list summary + detail endpoint 200/400/404 auth cases.
 
 ## Live

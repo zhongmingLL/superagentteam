@@ -59,7 +59,6 @@ const SUMMARY: InvocationTrajectory = {
 
 const DETAIL_INVOCATION: InvocationTrajectory = {
 	...SUMMARY,
-	agents: [{ ...SUMMARY.agents[0]!, usage: { input: 30, output: 10, reasoning: 4, totalTokens: 44, costTotal: 0.0004 } }],
 	usage: { input: 30, output: 10, reasoning: 4, totalTokens: 44, costTotal: 0.0004 },
 };
 
@@ -147,7 +146,9 @@ describe("F082 TrajectoryPane", () => {
 		expect(api.detail).toHaveBeenCalledWith("thread:1", "inv:1");
 		expect(screen.getByText("我先看下目录。")).toBeInTheDocument();
 		expect(screen.getByText("Token 合计 输入 / 输出")).toBeInTheDocument();
-		expect(screen.getAllByText(/输入 30 · 输出 10/).length).toBeGreaterThan(0);
+		const summaryTokenLine = document.querySelector(".st-trajectory-summary-token-line");
+		expect(summaryTokenLine).toHaveTextContent(/输入 30 · 输出 10/);
+		expect(summaryTokenLine).not.toHaveTextContent("496,075");
 		expect(screen.getByText("思考过程")).toBeInTheDocument();
 		expect(screen.getByText("工具调用 2 条")).toBeInTheDocument();
 		expect(screen.getByText("TOOL 2")).toBeInTheDocument();

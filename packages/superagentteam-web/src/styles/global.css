@@ -8832,16 +8832,6 @@ svg {
 	padding-bottom: 0;
 }
 
-.st-trajectory-row:not(:last-child)::before {
-	content: "";
-	position: absolute;
-	left: 10px;
-	top: 23px;
-	bottom: -1px;
-	width: 1px;
-	background: var(--st-hairline);
-}
-
 .st-trajectory-row-icon {
 	position: relative;
 	z-index: 1;

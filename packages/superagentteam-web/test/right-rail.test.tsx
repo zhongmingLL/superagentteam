@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RightRail } from "@/components/layout/RightRail";
@@ -57,15 +58,17 @@ function resetStore(): void {
 
 function renderRail(onClose = vi.fn(), trajectoryApi?: TrajectoryApi) {
 	return render(
-		<RightRail
-			threadId="t1"
-			agents={agents}
-			onClose={onClose}
-			workspaceApi={workspaceApi}
-			sessionApi={sessionApi}
-			telemetryApi={telemetryApi}
-			trajectoryApi={trajectoryApi}
-		/>,
+		<MemoryRouter>
+			<RightRail
+				threadId="t1"
+				agents={agents}
+				onClose={onClose}
+				workspaceApi={workspaceApi}
+				sessionApi={sessionApi}
+				telemetryApi={telemetryApi}
+				trajectoryApi={trajectoryApi}
+			/>
+		</MemoryRouter>,
 	);
 }
 

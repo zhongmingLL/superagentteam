@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { Composer } from "@/components/chat/Composer";
 import { MessageList } from "@/components/chat/MessageList";
@@ -24,6 +24,8 @@ import { onWorkspaceOpen } from "@/lib/workspace-events";
 export function ThreadPage() {
 	const { threadId } = useParams<{ threadId: string }>();
 	const navigate = useNavigate();
+	const [searchParams, setSearchParams] = useSearchParams();
+	const focusMessageId = searchParams.get("message");
 	const detail = useThreadStore((state) => state.detail);
 	const threadList = useThreadStore((state) => state.threads);
 	const listThread = useThreadStore((state) => state.threads.find((item) => item.id === threadId));
@@ -81,10 +83,39 @@ export function ThreadPage() {
 	);
 	const openedThreadRef = useRef<string | null>(null);
 	const lastMarkedRef = useRef<{ threadId: string; messageId: string } | null>(null);
+	const focusTargetRef = useRef<{ messageId: string | null; attempts: number }>({ messageId: null, attempts: 0 });
 	const workspaceOpen = useWorkspaceStore((state) => state.threadId === threadId && state.open);
 	const closeWorkspace = useWorkspaceStore((state) => state.close);
 	const openTrajectory = useWorkspaceStore((state) => state.openTrajectory);
 	const [actionError, setActionError] = useState<string | undefined>();
+
+	useEffect(() => {
+		if (!focusMessageId || !chatMatches || chatStatus !== "ready") return;
+		if (focusTargetRef.current.messageId !== focusMessageId) {
+			focusTargetRef.current = { messageId: focusMessageId, attempts: 0 };
+		}
+		const target = document.querySelector(`[data-message-id="${focusMessageId.replaceAll('"', '\\"')}"]`);
+		if (target && typeof target.scrollIntoView === "function") {
+			window.requestAnimationFrame(() => target.scrollIntoView({ behavior: "smooth", block: "center" }));
+			const next = new URLSearchParams(searchParams);
+			next.delete("message");
+			setSearchParams(next, { replace: true });
+			return;
+		}
+		if (hasMore && focusTargetRef.current.attempts < 5) {
+			focusTargetRef.current.attempts += 1;
+			void loadOlder();
+		}
+	}, [
+		chatMatches,
+		chatStatus,
+		focusMessageId,
+		hasMore,
+		loadOlder,
+		messages.length,
+		searchParams,
+		setSearchParams,
+	]);
 
 	useEffect(() => {
 		if (!threadId) return;

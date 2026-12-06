@@ -5428,7 +5428,7 @@ svg {
 }
 .st-settings-page {
 	display: grid;
-	grid-template-columns: var(--st-settings-nav-width, 280px) minmax(0, 1fr);
+	grid-template-columns: var(--st-sidebar-width, 260px) minmax(0, 1fr);
 	gap: 0;
 	height: 100%;
 	padding: 0;
@@ -5442,7 +5442,7 @@ svg {
 	gap: 6px;
 	min-width: 0;
 	overflow: auto;
-	padding: 14px 18px 12px 12px;
+	padding: 14px 12px 12px;
 	border-right: 1px solid var(--st-hairline);
 }
 
@@ -5456,46 +5456,23 @@ svg {
 	bottom: 0;
 	right: 0;
 	z-index: 2;
-	width: 7px;
+	width: 8px;
 	cursor: col-resize;
 }
 
 .st-settings-nav-resize::after {
 	content: "";
 	position: absolute;
-	top: 0;
-	bottom: 0;
-	left: 3px;
-	width: 1px;
-	background: var(--st-hairline);
+	top: 8px;
+	right: 2px;
+	bottom: 8px;
+	width: 2px;
+	border-radius: 999px;
+	background: transparent;
 }
 
 .st-settings-nav-resize:hover::after {
-	width: 2px;
-	background: var(--st-primary);
-	opacity: 0.5;
-}
-
-.st-settings-back {
-	display: none;
-	width: fit-content;
-	margin-bottom: 10px;
-	color: var(--st-muted);
-	font-size: 11px;
-	font-weight: 600;
-	text-decoration: none;
-}
-
-.st-settings-back:hover {
-	color: var(--st-ink);
-}
-
-.st-settings-eyebrow {
-	color: var(--st-primary);
-	font-size: 8px;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	font-weight: 600;
+	background: var(--st-primary-soft);
 }
 
 .st-settings-brand h1 {
@@ -5674,10 +5651,6 @@ svg {
 }
 
 @media (max-width: 900px) {
-	.st-settings-back {
-		display: flex;
-	}
-
 	.st-settings-page {
 		grid-template-columns: 1fr;
 		padding: 14px;

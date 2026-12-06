@@ -6,7 +6,7 @@ status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: ["砚砚 (Maine Coon/GLM-5.3-Flash)"]
 created: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-06
 architecture_cell: "identity-session"
 map_delta: "add: agents.thinkingLevel; add: workers.thinking_level"
 source_decision: "operator 2026-12-02：Settings 页三项问题——Agent 思考强度、Settings 栏宽度/拖动与品牌对齐、Accounts/Agents 字体位置统一。"
@@ -99,3 +99,38 @@ Settings 页当前存在三类体验/能力缺口：
 - Runtime 部署 `5f09c5f0e`：`f018_schema_migrations` 12 条（含 `agent-thinking-level`），
   `workers.thinking_level` 存在，3005=200；实机只读验收 Settings 280px + 拖动柄 +
   `思考强度` 8 选项（跟随默认 + 7 档）。
+
+## Follow-up — Settings 与 thread 共享列表栏（2026-12-06）
+
+operator 2026-12-06 live 反馈：Settings 向 thread 设计靠齐；列表栏与内容栏两根分界线
+合成一根；四栏结构保持一致；thread 列表栏与 Settings 列表栏宽度双向联动；手机端去掉
+`Back to threads`。本 follow-up 归属 F074，不新开 feature。
+
+### What
+
+- 抽取 `useSharedSidebarWidth`（`src/lib/sidebar-width.ts`）：key
+  `superagentteam:sidebar:width`，默认 260、范围 220–420、双击复位 260；ThreadSidebar
+  与 SettingsPage 共用。拖动中只更新内存，mouseup 才写 localStorage；`storage` 事件
+  支持跨 tab 同步。原 F074 AC1 的 280/240–360 由本 follow-up 更新。
+- Settings 分界线：保留 nav `border-right: 1px`；resize handle 默认伪线透明，悬停才显示
+  `--st-primary-soft` 2px，消除原来 border + 伪线的双线。
+- Settings 标题：移除 `SuperAgentTeam` eyebrow；移除 `Back to threads`（含手机端）。
+- 四栏骨架保持一致：nav rail 72px 固定 + 列表栏共享宽度 + 内容区自适应；Settings 没有
+  thread-scoped 右栏内容，右栏保持收起，不新增 Settings 专用右栏。
+- 390：Settings 顶部 Accounts/Agents 导航 + 内容；无 eyebrow、无 back、无横向溢出。
+
+### Acceptance
+
+- [x] AC-F074-F1: Settings/Thread 列表栏共享默认 260、220–420、双击复位；双向持久化。
+- [x] AC-F074-F2: Settings 列表/内容之间只显示一条 1px 分界线；hover 才出现拖动提示。
+- [x] AC-F074-F3: Settings header 无 eyebrow、无 Back to threads；390 无溢出。
+- [x] AC-F074-F4: 单测/E2E 覆盖共享宽度、单线、无 back/eyebrow、390。
+
+### Verification
+
+- Web: 50 files / 291 tests passed；typecheck + Vite build passed。
+- Browser E2E: F074 2/2（拖动/复位、思考强度、Settings↔Thread 宽度联动）；full suite 50/50。
+- Design screenshots: `docs/design/F074/f074-settings-before-1440.png`、
+  `f074-settings-shared-260-1440.png`、`f074-settings-shared-320-1440.png`、
+  `f074-thread-shared-320-1440.png`、`f074-settings-390.png`。
+- PR: pending review（F074 follow-up）。

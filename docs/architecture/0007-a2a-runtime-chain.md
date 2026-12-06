@@ -3335,6 +3335,11 @@ F087 Phase 2/3，不进入 H1。
 waitFor），`superagentteam_get_hold_status` 只读当前或 exact hold；两者都由 child
 credential allowlist 保护。agent 没有 cancel 工具，取消走 operator API / Hub。
 
+**Operator 面**：`GET /api/threads/:threadId/holds` 读 thread 内 hold，
+`DELETE /api/threads/:threadId/holds/:holdId` 带 CSRF 取消 active hold；woken/expired
+返回 `hold_not_cancelable`，已 cancelled 幂等返回。Hub 的 HoldCard 只展示 waiting/wake/
+terminal 状态，不把 hold 伪装成通用定时任务。
+
 ## 4. 数据模型
 
 > canonical 建表顺序（唯一清单）：`agent_sessions` → `workers` → `worker_bindings`

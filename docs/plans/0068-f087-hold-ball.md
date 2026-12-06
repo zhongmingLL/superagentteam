@@ -17,8 +17,8 @@ depends_on: F086
 >
 > **2026-12-07：H1 implemented.** F086 merged at `f3ec041d`; F087 baseline
 > `f80b8ac8`. H1 store/service/wake + runtime handler + ingress auto-retire landed.
-> H1 merged at `e6592d5b`. H2 tool/control (`hold_ball` + `get_hold_status`) is implemented;
-> H3 API/UI is next.
+> H1 merged at `e6592d5b`; H2 merged at `24730a4d`. H3 operator API + HoldCard is implemented;
+> H4 managed command is next.
 
 ## 目标
 

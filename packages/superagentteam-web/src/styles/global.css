@@ -9905,3 +9905,100 @@ svg {
 		flex: 1;
 	}
 }
+
+.st-hold-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0 0 10px;
+}
+
+.st-hold-card {
+	padding: 10px 12px;
+	border: 1px solid var(--st-hairline);
+	border-left: 3px solid var(--st-info);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-1);
+	box-shadow: var(--st-shadow-soft);
+}
+
+.st-hold-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.st-hold-badge {
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: var(--st-surface-2);
+	color: var(--st-info);
+	font-size: var(--st-text-caption);
+	font-weight: 700;
+}
+
+.st-hold-mode,
+.st-hold-agent {
+	color: var(--st-muted);
+	font-size: var(--st-text-meta);
+}
+
+.st-hold-agent {
+	margin-left: auto;
+	font-family: var(--st-font-mono);
+}
+
+.st-hold-reason {
+	margin: 6px 0 2px;
+	color: var(--st-ink);
+	font-size: var(--st-text-body);
+}
+
+.st-hold-signal {
+	margin: 0;
+	color: var(--st-muted);
+	font-size: var(--st-text-meta);
+}
+
+.st-hold-times {
+	display: flex;
+	gap: 14px;
+	margin: 6px 0 0;
+	color: var(--st-body);
+	font-size: var(--st-text-meta);
+}
+
+.st-hold-next {
+	margin: 6px 0 0;
+	color: var(--st-muted);
+	font-size: var(--st-text-meta);
+}
+
+.st-hold-actions {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 8px;
+}
+
+.st-hold-cancel {
+	height: 28px;
+	padding: 0 10px;
+	font-size: var(--st-text-meta);
+}
+
+.st-hold-error {
+	margin: 0;
+	color: var(--st-danger);
+	font-size: var(--st-text-meta);
+}
+
+@media (max-width: 600px) {
+	.st-hold-card {
+		padding: 9px 10px;
+	}
+
+	.st-hold-times {
+		flex-direction: column;
+		gap: 2px;
+	}
+}

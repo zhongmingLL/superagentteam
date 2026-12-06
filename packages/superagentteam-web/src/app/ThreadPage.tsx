@@ -5,6 +5,7 @@ import { Composer } from "@/components/chat/Composer";
 import { MessageList } from "@/components/chat/MessageList";
 import type { RichBlockResponseInput } from "@/components/chat/RichBlocks";
 import { ExecutionRow } from "@/components/a2a/ExecutionRow";
+import { HoldCard } from "@/components/holds/HoldCard";
 import { RightRail } from "@/components/layout/RightRail";
 import { useA2AStore } from "@/domains/a2a/store";
 import { useAgentStore } from "@/domains/agent/store";
@@ -14,6 +15,7 @@ import type { ChangeTopic } from "@/domains/events/client";
 import { useExecutionStore } from "@/domains/events/execution-store";
 import { useEventStore } from "@/domains/events/store";
 import { useThreadEvents } from "@/domains/events/use-thread-events";
+import { useHoldsStore } from "@/domains/holds/store";
 import { useThreadStore } from "@/domains/thread/store";
 import { trajectoryApi } from "@/domains/trajectory/api";
 import { useWorkspaceStore } from "@/domains/workspace/store";
@@ -67,6 +69,13 @@ export function ThreadPage() {
 	const removeQueueEntry = useA2AStore((state) => state.removeQueueEntry);
 	const clearQueue = useA2AStore((state) => state.clearQueue);
 	const resetA2A = useA2AStore((state) => state.reset);
+	const holds = useHoldsStore((state) => state.holds);
+	const holdsThreadId = useHoldsStore((state) => state.threadId);
+	const holdsError = useHoldsStore((state) => state.error);
+	const loadHolds = useHoldsStore((state) => state.load);
+	const refreshHolds = useHoldsStore((state) => state.refresh);
+	const cancelHold = useHoldsStore((state) => state.cancel);
+	const resetHolds = useHoldsStore((state) => state.reset);
 	const agents = useAgentStore((state) => state.agents);
 	const liveExecutions = useExecutionStore((state) => state.turns);
 	const resolvedThread = detail?.id === threadId ? detail : listThread;
@@ -75,6 +84,7 @@ export function ThreadPage() {
 	const branchThread = useThreadStore((state) => state.branch);
 	const chatMatches = chatThreadId === threadId;
 	const a2aMatches = a2aThreadId === threadId;
+	const holdsMatch = holdsThreadId === threadId;
 	const deleted = resolvedThread?.deletedAt !== null && resolvedThread?.deletedAt !== undefined;
 	const latestMessageId = chatMatches && messages.length > 0 ? messages[messages.length - 1]?.id : undefined;
 	const [visible, setVisible] = useState(
@@ -87,6 +97,7 @@ export function ThreadPage() {
 	const closeWorkspace = useWorkspaceStore((state) => state.close);
 	const openTrajectory = useWorkspaceStore((state) => state.openTrajectory);
 	const [actionError, setActionError] = useState<string | undefined>();
+	const [cancelingHoldId, setCancelingHoldId] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (!focusMessageId || !chatMatches || chatStatus !== "ready") return;
@@ -209,14 +220,17 @@ export function ThreadPage() {
 
 	const handleEventRefresh = useCallback(
 		(topics: readonly ChangeTopic[]) => {
-			if (topics.includes("messages")) void refresh();
+			if (topics.includes("messages")) {
+				void refresh();
+				void refreshHolds();
+			}
 			if (topics.includes("queue") || topics.includes("live")) void refreshA2A();
 			if (topics.includes("thread") && threadId) {
 				void loadDetail(threadId);
 				void refreshThreads();
 			}
 		},
-		[refresh, refreshA2A, loadDetail, refreshThreads, threadId],
+		[refresh, refreshHolds, refreshA2A, loadDetail, refreshThreads, threadId],
 	);
 	useLayoutEffect(() => {
 		if (!threadId) return;
@@ -238,13 +252,15 @@ export function ThreadPage() {
 		void loadDetail(threadId);
 		void loadLatest(threadId);
 		void loadA2A(threadId);
+		void loadHolds(threadId);
 		return () => {
 			reset();
 			resetA2A();
+			resetHolds();
 			const workspace = useWorkspaceStore.getState();
 			if (workspace.threadId === threadId) workspace.close();
 		};
-	}, [threadId, loadDetail, loadLatest, loadA2A, reset, resetA2A]);
+	}, [threadId, loadDetail, loadLatest, loadA2A, loadHolds, reset, resetA2A, resetHolds]);
 
 	useEffect(() => {
 		if (!threadId || !a2aMatches || a2aDrafts.length === 0) return;
@@ -293,6 +309,28 @@ export function ThreadPage() {
 		return refreshA2A();
 	}, [threadId, detailStatus, detail?.deletedAt, refreshA2A]);
 	usePolling(pollA2A, { intervalMs: realtimeLive ? 5_000 : 2_000, runImmediately: false });
+	const pollHolds = useCallback(async () => {
+		if (!threadId || detailStatus === "not_found") return true;
+		if (detail?.deletedAt !== null && detail?.deletedAt !== undefined) return true;
+		if (useHoldsStore.getState().threadId !== threadId) return true;
+		return refreshHolds();
+	}, [threadId, detailStatus, detail?.deletedAt, refreshHolds]);
+	usePolling(pollHolds, { intervalMs: realtimeLive ? 5_000 : 2_000, runImmediately: false });
+
+	const handleCancelHold = useCallback(
+		async (holdId: string) => {
+			setActionError(undefined);
+			setCancelingHoldId(holdId);
+			try {
+				await cancelHold(holdId);
+			} catch (error) {
+				setActionError(error instanceof Error ? error.message : "取消等待失败");
+			} finally {
+				setCancelingHoldId(null);
+			}
+		},
+		[cancelHold],
+	);
 
 	if (!threadId) {
 		return (
@@ -355,6 +393,14 @@ export function ThreadPage() {
 				<p className="st-realtime-note" role="status">
 					实时更新不可用，正在使用轮询。
 				</p>
+			) : null}
+			{holdsMatch ? (
+				<HoldCard
+					holds={holds}
+					error={holdsError}
+					cancelingId={cancelingHoldId}
+					onCancel={deleted ? undefined : (holdId) => void handleCancelHold(holdId)}
+				/>
 			) : null}
 			<MessageList
 				thread={thread}

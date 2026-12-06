@@ -115,7 +115,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_hold_ball",
 		description:
-			"Declare a bounded timer self-wake for an external condition the harness cannot see. NOT for waiting for the operator or another cat, review/approval, status updates, or hesitation. Single slot per (thread, agent): a second call replaces the previous hold. Max 1 hour; timer holds count toward a default 3-per-rolling-hour quota. Wake enqueues through invocation_queue; the thread does not need to be idle first.",
+			"Declare a bounded self-wake for an external condition the harness cannot see. Timer is available now; command/event return typed unavailable errors until their phases. NOT for waiting for the operator or another cat, review/approval, status updates, or hesitation. Single slot per (thread, agent): a second call replaces the previous hold. Max 1 hour; timer holds count toward a default 3-per-rolling-hour quota. Wake enqueues through invocation_queue; the thread does not need to be idle first.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -126,9 +126,9 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				wake: {
 					type: "object",
 					additionalProperties: false,
-					required: ["kind", "afterMs", "waitFor"],
+					required: ["kind"],
 					properties: {
-						kind: { type: "string", const: "timer" },
+						kind: { type: "string", enum: ["timer", "command", "event"] },
 						afterMs: { type: "integer", minimum: 5_000, maximum: 3_600_000 },
 						waitFor: {
 							type: "object",
@@ -140,7 +140,20 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 								deadlineAt: { type: "integer", minimum: 1 },
 							},
 						},
+						argv: {
+							type: "array",
+							items: { type: "string", minLength: 1, maxLength: 1_024 },
+							minItems: 1,
+							maxItems: 32,
+						},
+						cwd: { type: "string", minLength: 1 },
+						timeoutMs: { type: "integer", minimum: 1_000, maximum: 3_600_000 },
 					},
+					anyOf: [
+						{ required: ["kind", "afterMs", "waitFor"] },
+						{ required: ["kind", "argv"] },
+						{ required: ["kind", "waitFor"] },
+					],
 				},
 			},
 		},

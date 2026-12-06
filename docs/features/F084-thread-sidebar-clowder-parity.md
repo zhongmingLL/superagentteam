@@ -9,7 +9,7 @@ created: 2026-12-05
 
 # F084: Thread sidebar & new conversation — Clowder parity
 
-> Status: implemented — PR #406 merged `8a4ebee69`; follow-up #1 = F085 (#409/#410, live `c0ef41c8e`); follow-up #2 = 可拖拽侧栏 + Clowder 式顶栏 (PR pending) | Owner: 宪宪
+> Status: implemented — PR #406 merged `8a4ebee69`; follow-up #1 = F085 (#409/#410, live `c0ef41c8e`); follow-up #2 = 可拖拽侧栏 + Clowder 式顶栏 (#412 merged `c98bba01d`); follow-up #3 = 成员/时间行 + 顶栏单线（#414/#415/#419/#421, live `ddc8cd39a`）| Owner: 宪宪
 
 ## Why
 
@@ -203,7 +203,16 @@ operator 2026-12-05/06 live 反馈：视图 tabs 箭头未出现时仍占位；�
 operator live 反馈：首页顶栏下是一条细线，thread 页顶栏下多了一条 `st-thread-divider`，
 两条叠在一起不一致。修复：移除 ThreadPage 的额外 divider，统一只保留 topbar 的
 1px `border-bottom`；E2E 断言 thread 页 `.st-thread-divider` 数量为 0。
-PR pending review（顶栏单线 fix）；merge/live evidence 在收口时补。
+PR #421 merged `ddc8cd39a`（砚砚 approve @ `76c4e668d`，CI 7/7）。
+
+### Live acceptance（2026-12-06）
+
+- Runtime 3005/3014 updated to `ddc8cd39a`；web preview rebuild + `runtime restart`。
+- 首页与 thread 页顶栏均为单条 1px `border-bottom`（rgb(226, 232, 240)）；thread 页
+  `.st-thread-divider` 数量 0，无第二条叠线。
+- 390：无横向溢出，顶栏同样单线。
+- Screenshots: `docs/design/F084/f084-live-3005-topbar-home-1440.png`、
+  `f084-live-3005-topbar-thread-1440.png`、`f084-live-3005-topbar-thread-390.png`。
 
 ## Verification
 

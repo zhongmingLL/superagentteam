@@ -5,6 +5,7 @@ import { Icon } from "@/components/ui/Icon";
 import { useNewThreadDialog } from "@/domains/thread/dialog-store";
 import { listThreadProjects } from "@/domains/thread/projects";
 import { filterThreads, sortThreads, useThreadStore } from "@/domains/thread/store";
+import { useSharedSidebarWidth } from "@/lib/sidebar-width";
 import { ThreadSettingsDrawer } from "./ThreadSettingsDrawer";
 import { TrashDialog } from "./TrashDialog";
 import { ThreadRow } from "./ThreadRow";
@@ -24,11 +25,6 @@ const SIDEBAR_VIEWS: Array<{ id: SidebarView; label: string; icon: "pin" | "cloc
 	{ id: "labels", label: "标签", icon: "tag" },
 ];
 
-const SIDEBAR_MIN_WIDTH = 220;
-const SIDEBAR_MAX_WIDTH = 420;
-const SIDEBAR_DEFAULT_WIDTH = 260;
-const SIDEBAR_WIDTH_KEY = "superagentteam:sidebar:width";
-
 function ExpandAllIcon(): React.ReactElement {
 	return (
 		<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
@@ -47,30 +43,8 @@ function CollapseAllIcon(): React.ReactElement {
 	);
 }
 
-function clampSidebarWidth(value: number): number {
-	return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(value)));
-}
-
-function readSidebarWidth(): number {
-	try {
-		const raw = window.localStorage.getItem(SIDEBAR_WIDTH_KEY);
-		const parsed = raw === null ? Number.NaN : Number(raw);
-		return Number.isFinite(parsed) ? clampSidebarWidth(parsed) : SIDEBAR_DEFAULT_WIDTH;
-	} catch {
-		return SIDEBAR_DEFAULT_WIDTH;
-	}
-}
-
-function writeSidebarWidth(value: number): void {
-	try {
-		window.localStorage.setItem(SIDEBAR_WIDTH_KEY, String(value));
-	} catch {
-		// Storage may be unavailable; resizing still works in this session.
-	}
-}
-
 export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
-	const [width, setWidth] = useState(readSidebarWidth);
+	const { width, startResize, resetWidth } = useSharedSidebarWidth();
 	const [viewOverflow, setViewOverflow] = useState({ left: false, right: false });
 	const viewBarRef = useRef<HTMLDivElement>(null);
 	const allThreads = useThreadStore((state) => state.threads);
@@ -136,28 +110,6 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 			observer?.disconnect();
 		};
 	}, [updateViewOverflow, view]);
-
-	const startResize = (event: React.MouseEvent<HTMLDivElement>): void => {
-		event.preventDefault();
-		const startX = event.clientX;
-		const startWidth = width;
-		const move = (moveEvent: MouseEvent): void => {
-			const next = clampSidebarWidth(startWidth + moveEvent.clientX - startX);
-			setWidth(next);
-			writeSidebarWidth(next);
-		};
-		const stop = (): void => {
-			window.removeEventListener("mousemove", move);
-			window.removeEventListener("mouseup", stop);
-		};
-		window.addEventListener("mousemove", move);
-		window.addEventListener("mouseup", stop);
-	};
-
-	const resetWidth = (): void => {
-		setWidth(SIDEBAR_DEFAULT_WIDTH);
-		writeSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
-	};
 
 	const scrollViews = (direction: number): void => {
 		viewBarRef.current?.scrollBy({ left: direction * 120, behavior: "smooth" });

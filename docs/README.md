@@ -131,7 +131,7 @@ updated: 2026-11-24
 | [`features/F071-workspace-editing.md`](features/F071-workspace-editing.md) | F071：Workspace 文件编辑（写接口 + 编辑会话 + 冲突/审计） |
 | [`features/F072-thread-settings.md`](features/F072-thread-settings.md) | F072：Thread 设置 P0（设置面板 / 置顶收藏 / 软删除回收站 / 标签） |
 | [`features/F073-thread-routing-goal.md`](features/F073-thread-routing-goal.md) | F073：Thread P1（默认 agent 路由 + local-only 对话目标） |
-| [`features/F074-settings-ux-thinking.md`](features/F074-settings-ux-thinking.md) | F074：Settings UX 统一 + Agent 思考强度 |
+| [`features/F074-settings-ux-thinking.md`](features/F074-settings-ux-thinking.md) | F074：Settings UX 统一 + Agent 思考强度；follow-up：Settings/Thread 共享列表宽度、单分界线、去 eyebrow/返回按钮 |
 | [`features/F075-a2a-post-message-parity.md`](features/F075-a2a-post-message-parity.md) | F075：A2A post_message parity（tool-time admission + reply semantics） |
 | [`features/F076-execution-row.md`](features/F076-execution-row.md) | F076：Execution row — Clowder 新版运行 / 停止 / 排队 / steer UI |
 | [`features/F077-queue-anchor-cap-and-row-width.md`](features/F077-queue-anchor-cap-and-row-width.md) | F077：Failed queue anchor cap leak + execution row width |

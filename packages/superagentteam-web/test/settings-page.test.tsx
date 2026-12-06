@@ -3,8 +3,10 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsPage } from "@/app/SettingsPage";
+import { ThreadSidebar } from "@/components/threads/ThreadSidebar";
 import { accountApi } from "@/domains/account/api";
 import { useAgentStore } from "@/domains/agent/store";
+import { useThreadStore } from "@/domains/thread/store";
 
 vi.mock("@/domains/account/api", () => ({
 	accountApi: {
@@ -55,15 +57,49 @@ describe("settings page", () => {
 		);
 		const page = container.querySelector(".st-settings-page") as HTMLElement;
 		const separator = screen.getByRole("separator", { name: "调整 Settings 栏宽度" });
-		expect(page.style.getPropertyValue("--st-settings-nav-width")).toBe("280px");
+		expect(page.style.getPropertyValue("--st-sidebar-width")).toBe("260px");
 
-		fireEvent.mouseDown(separator, { clientX: 280 });
-		fireEvent.mouseMove(window, { clientX: 330 });
+		fireEvent.mouseDown(separator, { clientX: 260 });
+		fireEvent.mouseMove(window, { clientX: 310 });
 		fireEvent.mouseUp(window);
-		expect(page.style.getPropertyValue("--st-settings-nav-width")).toBe("330px");
+		expect(page.style.getPropertyValue("--st-sidebar-width")).toBe("310px");
+		expect(window.localStorage.getItem("superagentteam:sidebar:width")).toBe("310");
 
 		fireEvent.doubleClick(separator);
-		expect(page.style.getPropertyValue("--st-settings-nav-width")).toBe("280px");
+		expect(page.style.getPropertyValue("--st-sidebar-width")).toBe("260px");
+	});
+
+	it("reuses the persisted width for the thread sidebar", () => {
+		const { container, unmount } = render(
+			<MemoryRouter>
+				<SettingsPage initialTab="agents" />
+			</MemoryRouter>,
+		);
+		const separator = screen.getByRole("separator", { name: "调整 Settings 栏宽度" });
+		fireEvent.mouseDown(separator, { clientX: 260 });
+		fireEvent.mouseMove(window, { clientX: 320 });
+		fireEvent.mouseUp(window);
+		expect(container.querySelector(".st-settings-page")).toHaveStyle({ "--st-sidebar-width": "320px" });
+		unmount();
+
+		useThreadStore.setState({
+			threads: [],
+			status: "ready",
+			query: "",
+			labels: [],
+			labelFilter: null,
+			trashed: [],
+			loadLabels: vi.fn(async () => {}),
+			loadTrash: vi.fn(async () => {}),
+		});
+		const thread = render(
+			<MemoryRouter>
+				<ThreadSidebar open onClose={() => {}} />
+			</MemoryRouter>,
+		);
+		expect(thread.container.querySelector(".st-sidebar")?.getAttribute("style")).toContain(
+			"--st-sidebar-width: 320px",
+		);
 	});
 
 	it("saves a thinking level from the agent editor", async () => {
@@ -141,16 +177,16 @@ describe("settings page", () => {
 		expect(screen.getByRole("heading", { name: "Accounts" })).toBeInTheDocument();
 	});
 
-	it("offers a way back to threads from the settings page", () => {
-		render(
+	it("uses the Clowder-style Settings header without a back link or brand eyebrow", () => {
+		const { container } = render(
 			<MemoryRouter>
 				<SettingsPage />
 			</MemoryRouter>,
 		);
 
 		expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
-		const back = screen.getByRole("link", { name: "← Back to threads" });
-		expect(back).toHaveAttribute("href", "/");
+		expect(screen.queryByRole("link", { name: /Back to threads/ })).not.toBeInTheDocument();
+		expect(container.querySelector(".st-settings-eyebrow")).toBeNull();
 	});
 
 	it("shows GLM model suggestions for the Z.AI provider", async () => {

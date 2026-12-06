@@ -1,7 +1,7 @@
 ---
 title: "F087 Hold Ball 实施计划"
 doc_kind: plan
-status: planned
+status: in-progress
 created: 2026-12-07
 updated: 2026-12-07
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -14,6 +14,10 @@ depends_on: F086
 
 > 依赖 F086 `ScheduledTriggerEngine` 契约冻结/合并。F087 不拥有 timer loop、cron、
 > trigger ledger；只拥有 hold 语义、状态、取消、配额、工具面和 UI。
+>
+> **2026-12-07：H1 implemented.** F086 merged at `f3ec041d`; F087 baseline
+> `f80b8ac8`. H1 store/service/wake + runtime handler + ingress auto-retire landed.
+> H2 tool/control and H3 API/UI are next.
 
 ## 目标
 
@@ -64,6 +68,9 @@ superagentteam_hold_ball (timer)
 | runner | argv/env/cwd/timeout/output | unit + integration |
 | fallback deadline | F086 once trigger | restart test |
 | cancel/lost | no false success | negative tests |
+
+> H4 migration 015 must relax `holds.wake_at` nullability for command/event modes
+> (H1 keeps it `NOT NULL` because timer holds always have `wakeAt`).
 
 ### H5 — event（可选）
 

@@ -3298,13 +3298,45 @@ interface InvocationAttemptStore {
 - Clowder 的完整 owner lease 协议、trajectory projector；v1 用 heartbeat/lease +
   provider process + 5min fence 做 owner evidence。
 
+### 3.11 Hold Ball（F087）
+
+Hold 是 **有界自唤醒租约**，不是 Task、queue entry、handoff 或 custody。它回答
+“agent 在等什么、等到什么时候、醒来后做什么”，不转移责任，也不创建第二队列。
+
+```text
+HoldService.arm（单事务）
+  → holds(status=active) + hold_events + 一条 waiting system message
+  → F086 scheduled_triggers(once, handler_kind=hold_wake, payload={holdId})
+  → F086 scheduler tick / claim
+  → HoldWakeHandler → HoldService.wake（单事务）
+      → wake system message + invocation_queue(message_wake) + holds(status=woken)
+  → QueueProcessor / InvocationRecord / TurnExecution（原链路，不新增 wake 账本）
+```
+
+**单一真相**：`holds` 是等待责任真相；`hold_events` 只做审计；wake 的投递状态由
+`messages` + `invocation_queue` 投影。`invocation_queue` 仍是唯一 pending-wake 账本。
+
+**生命周期**：`active → woken | cancelled | expired | superseded | failed`，terminal 不可
+复活。同一 `(thread_id, agent_id)` 最多一个 active hold；再次 arm 在同一事务内把旧
+hold 标为 `superseded` 并取消其 scheduler trigger。timer 到点走 F086 once trigger；
+deadline 先到则 `expired` 且不投递。operator cancel 与 wake 依赖 SQLite 单写事务串行化：
+先 wake 则 cancel 返回 `hold_already_woken`，先 cancel 则 wake 看到非 active 不投递。
+
+**新输入 retire**：operator 新消息在同一 ingress 事务内只取消被 target agent 的
+active timer/event hold，不取消同 thread 其他 agent 的 hold；A2A 消息不自动 retire。
+
+**非目标**：不做通用 cron/周期任务、跨 thread hold、多 hold per agent、Task/handoff/
+custody、第二 queue、legacy task-first 表读写。managed command 与 event source 是
+F087 Phase 2/3，不进入 H1。
+
 ## 4. 数据模型
 
 > canonical 建表顺序（唯一清单）：`agent_sessions` → `workers` → `worker_bindings`
 > → `invocation_records` → `invocation_queue` → `queue_admissions` →
 > `turn_executions` → `invocation_attempts` → `response_drafts` →
 > `invocation_credentials` → `multi_mention_requests` → `multi_mention_responses`
-> → `multi_mention_callbacks`。`messages` 沿用现有表，先于引用它的表存在。
+> → `multi_mention_callbacks` → `scheduled_triggers` → `scheduled_runs` → `holds`
+> → `hold_events`。`messages` 沿用现有表，先于引用它的表存在。
 > 下文按逻辑分组展示，实际迁移按上述顺序创建；§4 是 target DDL 清单，
 > live 表的完整 as-built/映射以 0019 §4/§7 R6 为准（C4/F047）。
 

@@ -14,6 +14,7 @@ import { HistoryAssembler } from "../domains/context/assembler.ts";
 import { InvocationCredentialStore } from "../domains/credentials/store.ts";
 import { InvokeSingleAgent } from "../domains/execution/invoke-single-agent.ts";
 import { RunAgentTurn } from "../domains/execution/turn.ts";
+import { HoldService, HoldStore, HoldWakeHandler } from "../domains/holds/index.ts";
 import { InvocationAttemptStore, InvocationRecordStore, TurnExecutionStore } from "../domains/invocation/index.ts";
 import {
 	InvocationOwnerReaper,
@@ -101,6 +102,8 @@ export interface A2ARuntime {
 	recovery: ResponseRecoveryService;
 	schedulerStore: SchedulerStore;
 	scheduler: SchedulerService;
+	holdStore: HoldStore;
+	holds: HoldService;
 	/** F056: change invalidation bus (optional; tests may omit it). */
 	changeBus?: ChangeBus;
 }
@@ -124,6 +127,17 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 	const queue = new QueueLedgerStore(db);
 	const tracker = new InvocationTracker(clock);
 	const schedulerStore = new SchedulerStore(db);
+	const holdStore = new HoldStore(db);
+	const holds = new HoldService({
+		db,
+		store: holdStore,
+		schedulerStore,
+		messages,
+		queue,
+		threads,
+		registry: deps.registry,
+		clock,
+	});
 	const scheduler = new SchedulerService({
 		store: schedulerStore,
 		handlers: new Map([
@@ -134,7 +148,11 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		]),
 		clock,
 		isThreadBusy: (threadId) => tracker.has(threadId),
+		onTick: (now) => {
+			holds.recover(now);
+		},
 	});
+	scheduler.registerHandler("hold_wake", new HoldWakeHandler({ holds }));
 	const steerRegistry = new SteerRegistry();
 	const sessionSeal = new SessionSealService({
 		db,
@@ -158,6 +176,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		threads,
 		messages,
 		queue,
+		holds,
 		changeBus: deps.changeBus,
 	});
 	const loopGuard = new LoopGuardService({ turns, messages, drafts });
@@ -358,6 +377,8 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		recovery: new ResponseRecoveryService(settlementDeps),
 		schedulerStore,
 		scheduler,
+		holdStore,
+		holds,
 		changeBus: deps.changeBus,
 	};
 }

@@ -2,6 +2,7 @@
 // family (0008). Dual-generation rule applies (see types/index.ts header).
 
 import type { MessageAttachment } from "./attachment.ts";
+import type { HoldMessageExtra } from "./hold.ts";
 import type { ProviderFailureDiagnostics } from "./provider-diagnostics.ts";
 
 // ---------------------------------------------------------------- 0007 §3.1
@@ -190,6 +191,8 @@ export interface StoredMessage {
 		crossPost?: { sourceThreadId: string; sourceTriggerMessageId?: string };
 		/** F086: scheduler-originated wake provenance. */
 		scheduler?: { triggerId: string; runId: string; slotKey: string };
+		/** F087: hold timeline provenance. */
+		hold?: HoldMessageExtra;
 		multiMention?: MultiMentionExtra;
 		/** F079: operator-uploaded images for this message. */
 		attachments?: MessageAttachment[];

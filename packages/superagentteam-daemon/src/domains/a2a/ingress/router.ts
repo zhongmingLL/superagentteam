@@ -36,6 +36,12 @@ export interface OperatorMessageIngressDeps {
 	messages: MessageStore;
 	queue: QueueLedgerStore;
 	changeBus?: ChangeBus;
+	/** F087: retire timer/event holds targeted by a new operator message. */
+	holds?: HoldRetirer;
+}
+
+export interface HoldRetirer {
+	retireForTargetsTx(threadId: string, agentIds: readonly string[], reason: string, now: number): unknown;
 }
 
 export interface SubmitOperatorMessageInput {
@@ -64,6 +70,7 @@ export class OperatorMessageIngress {
 	private readonly messages: MessageStore;
 	private readonly queue: QueueLedgerStore;
 	private readonly changeBus?: ChangeBus;
+	private readonly holds?: HoldRetirer;
 
 	constructor(deps: OperatorMessageIngressDeps) {
 		this.db = deps.db;
@@ -72,6 +79,7 @@ export class OperatorMessageIngress {
 		this.messages = deps.messages;
 		this.queue = deps.queue;
 		this.changeBus = deps.changeBus;
+		this.holds = deps.holds;
 	}
 
 	/** 0010 §6.1.3 ingress gate: an implicit candidate must be routable now. */
@@ -255,6 +263,7 @@ export class OperatorMessageIngress {
 			);
 			if (enqueued.outcome === "conflict") throw new Error("queue_admission_conflict");
 			if (enqueued.outcome === "replayed") throw new Error("queue_admission_replayed");
+			this.holds?.retireForTargetsTx(input.threadId, targetAgentIds, "superseded_by_new_input", input.now);
 			return {
 				message,
 				queueEntry: enqueued.entry!,

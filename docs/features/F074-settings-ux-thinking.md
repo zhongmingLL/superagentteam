@@ -112,8 +112,8 @@ operator 2026-12-06 live 反馈：Settings 向 thread 设计靠齐；列表栏�
   `superagentteam:sidebar:width`，默认 260、范围 220–420、双击复位 260；ThreadSidebar
   与 SettingsPage 共用。拖动中只更新内存，mouseup 才写 localStorage；`storage` 事件
   支持跨 tab 同步。原 F074 AC1 的 280/240–360 由本 follow-up 更新。
-- Settings 分界线：保留 nav `border-right: 1px`；resize handle 默认伪线透明，悬停才显示
-  `--st-primary-soft` 2px，消除原来 border + 伪线的双线。
+- Settings 分界线：保留 nav `border-right: 1px`；resize handle 不再绘制伪线，hover/拖动
+  时也不会出现蓝色提示线，只保留一条分界线。
 - Settings 标题：移除 `SuperAgentTeam` eyebrow；移除 `Back to threads`（含手机端）。
 - 四栏骨架保持一致：nav rail 72px 固定 + 列表栏共享宽度 + 内容区自适应；Settings 没有
   thread-scoped 右栏内容，右栏保持收起，不新增 Settings 专用右栏。
@@ -122,7 +122,7 @@ operator 2026-12-06 live 反馈：Settings 向 thread 设计靠齐；列表栏�
 ### Acceptance
 
 - [x] AC-F074-F1: Settings/Thread 列表栏共享默认 260、220–420、双击复位；双向持久化。
-- [x] AC-F074-F2: Settings 列表/内容之间只显示一条 1px 分界线；hover 才出现拖动提示。
+- [x] AC-F074-F2: Settings 列表/内容之间只显示一条 1px 分界线；hover/拖动不出现额外蓝线。
 - [x] AC-F074-F3: Settings header 无 eyebrow、无 Back to threads；390 无溢出。
 - [x] AC-F074-F4: 单测/E2E 覆盖共享宽度、单线、无 back/eyebrow、390。
 

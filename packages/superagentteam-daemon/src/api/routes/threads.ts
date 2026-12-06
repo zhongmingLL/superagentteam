@@ -382,10 +382,11 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 			return fail(response, 403, "forbidden", `thread ${threadId} belongs to another user`);
 		}
 		const now = clock();
+		options.runtime.holds.cancelForThread(threadId, "thread_deleted", now);
 		if (!threads.softDelete(threadId, now)) {
 			return fail(response, 404, "thread_not_found", `thread ${threadId} not found`);
 		}
-		options.changeBus?.publish(threadId, ["thread"]);
+		options.changeBus?.publish(threadId, ["thread", "messages"]);
 		sendJson(response, 200, { threadId, deletedAt: now });
 		return true;
 	}

@@ -19,10 +19,10 @@ source_mission: "F086 Hold Ball 调研与设计（renumbered to F087；F086=sche
 > 本设计不得与 0007 的 thread-first / InvocationQueue / TurnExecution 契约冲突；
 > 若冲突，先改 0007 或本设计，不在代码里另造语义。
 >
-> **状态：review（H1 merged；H2 implemented；H3/H4/H5 pending）。** F086 scheduler merged into
+> **状态：review（H1/H2 merged；H3 implemented；H4/H5 pending）。** F086 scheduler merged into
 > `superagentteam-work` at `f3ec041d` (PR #427, reviewed head `769a3c131`, CI 7/7).
-> F087 H1 merged at `e6592d5b`; H2 tool/control is implemented on that baseline. Operator
-> API + HoldCard (H3), command (H4), event (H5) remain pending.
+> F087 H1 merged at `e6592d5b`; H2 tool/control merged at `24730a4d`. H3 operator API +
+> HoldCard is implemented on that baseline; command (H4) and event (H5) remain pending.
 >
 > **编号/依赖（2026-12-07）**：F086 现在是 Scheduled Trigger Engine；本文件是 F087 Hold Ball。
 > F087 消费 F086 scheduler：timer 通过 F086 的 once trigger 触发；本文原专用 `HoldScheduler` 段落
@@ -675,10 +675,10 @@ DELETE 幂等：已 cancelled 返回原状态；已 woken/expired 返回 409 `ho
 - [x] AC-3: 配额默认 3/1h；第 4 次拒绝；rejected 不计数；配置可调（H1 service）。
 - [x] AC-4: timer 到点恰好一次 wake；message + queue entry + hold 状态同事务（H1 service）。
 - [x] AC-5: operator 新消息只 retire 被 target agent 的 timer hold；其他 agent 不受影响（H1 ingress）。
-- [ ] AC-6: operator Hub 可取消；cancel vs wake 不产生双终态（service 已串行化，Hub/API 待 H3）。
+- [x] AC-6: operator Hub 可取消；cancel vs wake 不产生双终态（H3 API + HoldCard）。
 - [x] AC-7: daemon 重启：SLA 内补发（带 lateness）、SLA 外 expired、无重复 wake（H1 recovery sweep）。
-- [ ] AC-8: thread 删除/agent disabled 有 typed terminal 结果。
-- [ ] AC-9: 时间线 HoldCard 1440/390 可读可取消；不显示成 generic timer。
+- [x] AC-8: thread 删除/agent disabled 有 typed terminal 结果（H1 wake + H3 thread delete wiring）。
+- [x] AC-9: 时间线 HoldCard 1440/390 可读可取消；不显示成 generic timer（H3 e2e）。
 - [ ] AC-10: 单测 + restart E2E + Hub E2E 通过；证据记录在 feature/report。
 
 ### Phase 2 — managed command hold
@@ -713,7 +713,7 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
 - B: implemented (H1): `packages/superagentteam-daemon/test/f087-hold-service.test.ts`（arm/wake/cancel/recovery/quota/单槽/auto-retire）
-- U: planned: `packages/superagentteam-web/test/f087-hold-card.test.tsx`（waiting/wake/terminal/cancel；1440/390）
+- U: implemented (H3): `packages/superagentteam-web/e2e/tests/f087-hold-card.spec.ts` + `packages/superagentteam-web/test/hold-card.test.tsx`（active/cancel；1440/390）
 - P: planned: `packages/superagentteam-daemon/test/f087-hold-wake-e2e.test.ts`（真实 pi worker + mock provider；无 provider 成功路径变化）
 
 ## 7.1 Current progress（2026-12-07）
@@ -740,6 +740,19 @@ output tail/log + command cancel + lost recovery + UI command 状态。
   not F086 fire-time defer. §0.1 与 0007 已同步。
 - Verification: `f087-hold-tool.test.ts` 4/4 + hold service 12/12 + updated tool bridge；
   targeted 5 files / 28 tests pass；daemon build pass。
+
+## 7.3 H3 progress（2026-12-07）
+
+- H3 implemented: `GET/DELETE /api/threads/:threadId/holds[/:holdId]` with thread-owner auth,
+  CSRF on cancel, `hold_not_cancelable` for woken/expired holds, and idempotent cancelled return.
+- Thread soft-delete now retires active holds before deletion and publishes a messages refresh.
+- HoldCard store + component render active timer waits with reason/signal/nextStep, cancel state,
+  and 1440/390 layout; mounted above the message list in ThreadPage.
+- H2 P3 closed: `wake.kind` schema accepts timer/command/event so the control-layer typed
+  `hold_command_unavailable` / `hold_event_source_unavailable` errors are reachable for real agents.
+- Verification: daemon hold API 3/3; web HoldCard/store 6/6; web full unit suite 299/299;
+  thread page regression 10/10; daemon tool/API/service targeted 43/43; Playwright
+  HoldCard 1440/390 passed (`docs/design/F087/f087-hold-card-1440.png`, `-390.png`).
 
 ## 8. 测试与验证
 

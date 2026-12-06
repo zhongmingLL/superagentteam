@@ -11,6 +11,7 @@ import { type ArtifactRoutes, createArtifactRoutes } from "./routes/artifacts.ts
 import { type AttachmentRoutes, createAttachmentRoutes } from "./routes/attachments.ts";
 import type { ApiRouteContext } from "./routes/context.ts";
 import { createEventRoutes, type EventRoutes } from "./routes/events.ts";
+import { createHoldRoutes, type HoldRoutes } from "./routes/holds.ts";
 import { createInvocationRoutes, type InvocationRoutes } from "./routes/invocations.ts";
 import { createLabelRoutes, type LabelRoutes } from "./routes/labels.ts";
 import { createLegacyRoutes, type LegacyRoutes } from "./routes/legacy.ts";
@@ -124,6 +125,9 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 	const liveRoutes: LiveRoutes | null = options.a2a ? createLiveRoutes({ runtime: options.a2a.runtime }) : null;
 	const schedulerRoutes: SchedulerRoutes | null = options.a2a
 		? createSchedulerRoutes({ runtime: options.a2a.runtime })
+		: null;
+	const holdRoutes: HoldRoutes | null = options.a2a
+		? createHoldRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus })
 		: null;
 	const sessionRoutes: SessionRoutes | null = options.a2a
 		? createSessionRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus })
@@ -285,6 +289,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (labelRoutes && (await labelRoutes.handle(request, response, url, context))) return true;
 			if (queueRoutes && (await queueRoutes.handle(request, response, url, context))) return true;
 			if (schedulerRoutes && (await schedulerRoutes.handle(request, response, url, context))) return true;
+			if (holdRoutes && (await holdRoutes.handle(request, response, url, context))) return true;
 			if (sessionRoutes && (await sessionRoutes.handle(request, response, url, context))) return true;
 			if (telemetryRoutes && (await telemetryRoutes.handle(request, response, url, context))) return true;
 			if (liveRoutes?.handle(request, response, url, context)) return true;
@@ -307,6 +312,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 				!artifactRoutes ||
 				!trajectoryRoutes ||
 				!queueRoutes ||
+				!holdRoutes ||
 				!liveRoutes ||
 				!invocationRoutes ||
 				!agentRoutes ||

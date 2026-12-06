@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { isImageAttachmentMimeType } from "@superagentteam/shared/types";
+
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import { sendError } from "../http.ts";
 import type { ApiRouteContext } from "./context.ts";
@@ -27,7 +29,7 @@ export function createAttachmentRoutes(options: AttachmentRoutesOptions): Attach
 			return true;
 		}
 		if (attachments === null) {
-			sendError(response, 501, "attachments_unavailable", "image attachments are not configured");
+			sendError(response, 501, "attachments_unavailable", "attachments are not configured");
 			return true;
 		}
 		const thread = threads.get(threadId);
@@ -54,7 +56,7 @@ export function createAttachmentRoutes(options: AttachmentRoutesOptions): Attach
 		response.writeHead(200, {
 			"content-type": stored.meta.mimeType,
 			"content-length": String(stored.bytes.length),
-			"content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(stored.meta.fileName).replace(/'/g, "%27")}`,
+			"content-disposition": `${isImageAttachmentMimeType(stored.meta.mimeType) ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(stored.meta.fileName).replace(/'/g, "%27")}`,
 			"cache-control": "private, max-age=300",
 			"x-content-type-options": "nosniff",
 		});

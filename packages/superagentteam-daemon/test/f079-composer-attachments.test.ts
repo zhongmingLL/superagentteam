@@ -127,8 +127,13 @@ describe("AttachmentStore (F079)", () => {
 	it("rejects unsupported types, bad magic bytes, and invalid base64", () => {
 		const w = makeWorld();
 		expect(() =>
+			w.attachments.save("t1", "u1", [
+				{ fileName: "a.html", mimeType: "text/html", dataBase64: Buffer.from("<p>x</p>").toString("base64") },
+			]),
+		).toThrow(/unsupported attachment type/);
+		expect(() =>
 			w.attachments.save("t1", "u1", [{ fileName: "a.pdf", mimeType: "application/pdf", dataBase64: PNG_BASE64 }]),
-		).toThrow(AttachmentError);
+		).toThrow(/not a valid application\/pdf/);
 		expect(() =>
 			w.attachments.save("t1", "u1", [
 				{ fileName: "a.png", mimeType: "image/png", dataBase64: Buffer.from("not a png").toString("base64") },
@@ -141,12 +146,35 @@ describe("AttachmentStore (F079)", () => {
 
 	it("caps attachment count", () => {
 		const w = makeWorld();
-		const inputs = Array.from({ length: 5 }, (_, index) => ({
+		const inputs = Array.from({ length: 6 }, (_, index) => ({
 			fileName: `${index}.png`,
 			mimeType: "image/png",
 			dataBase64: PNG_BASE64,
 		}));
-		expect(() => w.attachments.save("t1", "u1", inputs)).toThrow(/at most 4 images/);
+		expect(() => w.attachments.save("t1", "u1", inputs)).toThrow(/at most 5 attachments/);
+	});
+
+	it("accepts a PDF, a ZIP container, and a text file", () => {
+		const w = makeWorld();
+		const saved = w.attachments.save("t1", "u1", [
+			{
+				fileName: "report.pdf",
+				mimeType: "application/pdf",
+				dataBase64: Buffer.from("%PDF-1.7\n%%EOF\n").toString("base64"),
+			},
+			{
+				fileName: "bundle.zip",
+				mimeType: "application/zip",
+				dataBase64: Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]).toString("base64"),
+			},
+			{
+				fileName: "notes.md",
+				mimeType: "text/markdown",
+				dataBase64: Buffer.from("# notes\n").toString("base64"),
+			},
+		]);
+		expect(saved.map((item) => item.mimeType)).toEqual(["application/pdf", "application/zip", "text/markdown"]);
+		expect(w.attachments.read("t1", saved[0]!.id)?.bytes.toString("utf8")).toContain("%PDF-1.7");
 	});
 
 	it("gives each upload its own file so one rollback cannot break another message", () => {
@@ -195,7 +223,44 @@ describe("context assembler images + prompt naming (F079)", () => {
 		expect(context.images).toEqual([{ data: PNG_BASE64, mimeType: "image/png" }]);
 		expect(context.prompt).toContain("You are Agent A1 (agent id a1)");
 		expect(context.prompt).not.toContain("You are @a1");
-		expect(context.prompt).toContain("[images: shot.png]");
+		expect(context.prompt).toContain("[attachments: shot.png]");
+	});
+
+	it("does not turn a document attachment into image content", () => {
+		const w = makeWorld();
+		const [meta] = w.attachments.save("t1", "u1", [
+			{
+				fileName: "report.pdf",
+				mimeType: "application/pdf",
+				dataBase64: Buffer.from("%PDF-1.7\n%%EOF\n").toString("base64"),
+			},
+		]);
+		w.messages.append({
+			id: "m2",
+			threadId: "t1",
+			from: { kind: "user", userId: "u1" },
+			content: "看看这份文档",
+			extra: { attachments: [meta!] },
+			now: 10,
+		});
+		const assemble = createContextAssembler({
+			assembler: w.assembler,
+			registry: w.registry,
+			threads: w.threads,
+			messages: w.messages,
+			attachments: w.attachments,
+		});
+		const context = assemble(
+			{
+				threadId: "t1",
+				agentId: "a1",
+				sourceMessageId: "m2",
+				parentInvocationId: "inv2",
+			} as PreparedDispatch,
+			[],
+		);
+		expect(context.images).toBeUndefined();
+		expect(context.prompt).toContain("[attachments: report.pdf]");
 	});
 
 	it("delivers images through the processor/turn to the worker prompt", async () => {
@@ -364,6 +429,49 @@ describe("message attachment API (F079)", () => {
 		});
 		const body = (await list.json()) as { messages: unknown[] };
 		expect(body.messages).toHaveLength(0);
+	});
+
+	it("persists a document attachment and serves it as a download", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const threadId = await createThread(base, auth);
+		const pdfBytes = Buffer.from("%PDF-1.7\n%%EOF\n");
+		const post = await fetch(`${base}/api/messages`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({
+				threadId,
+				content: "",
+				idempotencyKey: "msg-doc-1",
+				attachments: [
+					{ fileName: "report.pdf", mimeType: "application/pdf", dataBase64: pdfBytes.toString("base64") },
+				],
+			}),
+		});
+		expect(post.status).toBe(202);
+		const admission = (await post.json()) as { userMessageId: string };
+
+		const list = await fetch(`${base}/api/messages?threadId=${encodeURIComponent(threadId)}`, {
+			headers: { cookie: auth.cookie },
+		});
+		const body = (await list.json()) as {
+			messages: Array<{
+				id: string;
+				extra?: { attachments?: Array<{ id: string; fileName: string; mimeType: string }> };
+			}>;
+		};
+		const message = body.messages.find((item) => item.id === admission.userMessageId);
+		const attachment = message?.extra?.attachments?.[0];
+		expect(attachment).toMatchObject({ fileName: "report.pdf", mimeType: "application/pdf" });
+
+		const download = await fetch(
+			`${base}/api/attachments/${encodeURIComponent(attachment!.id)}?threadId=${encodeURIComponent(threadId)}`,
+			{ headers: { cookie: auth.cookie } },
+		);
+		expect(download.status).toBe(200);
+		expect(download.headers.get("content-type")).toBe("application/pdf");
+		expect(download.headers.get("content-disposition")).toMatch(/^attachment;/);
+		expect(Buffer.from(await download.arrayBuffer()).equals(pdfBytes)).toBe(true);
 	});
 
 	it("keeps the 64KB message text limit while allowing image bodies", async () => {

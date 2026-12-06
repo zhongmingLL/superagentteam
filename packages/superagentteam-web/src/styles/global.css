@@ -3832,6 +3832,42 @@ svg {
 	margin-left: 40px;
 }
 
+.st-composer-row {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.st-composer-plus {
+	width: 38px;
+	height: 38px;
+	padding: 0;
+	border: 1px solid var(--st-hairline-strong);
+	border-radius: 12px;
+	background: var(--st-surface-1);
+	color: var(--st-ink);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	cursor: pointer;
+}
+
+.st-composer-plus:hover {
+	background: var(--st-surface-2);
+}
+
+.st-composer-plus:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.st-composer-plus:focus-visible {
+	outline: 2px solid var(--st-focus);
+	outline-offset: 2px;
+}
+
 .st-composer.is-disabled {
 	padding: 12px 0 2px;
 	color: var(--st-muted);
@@ -3847,7 +3883,10 @@ svg {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	padding: 10px;
+	flex: 1;
+	min-width: 0;
+	justify-content: center;
+	padding: 3px 6px 3px 12px;
 	border: 1px solid var(--st-hairline-strong);
 	border-radius: var(--st-radius-lg);
 	background: var(--st-surface-1);
@@ -3867,6 +3906,10 @@ svg {
 	border-radius: var(--st-radius-lg);
 	background: var(--st-surface-1);
 	box-shadow: 0 18px 48px -24px rgba(15, 23, 42, 0.45);
+}
+
+.st-composer-menu {
+	width: min(320px, 100%);
 }
 
 .st-mention-option,
@@ -3999,6 +4042,63 @@ svg {
 	cursor: pointer;
 }
 
+.st-composer-file {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	width: 168px;
+	height: 92px;
+	box-sizing: border-box;
+	padding: 8px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-2);
+}
+
+.st-composer-file > .st-icon {
+	flex: none;
+	color: var(--st-muted);
+}
+
+.st-file-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	min-width: 0;
+}
+
+.st-file-copy strong {
+	overflow: hidden;
+	font-size: 10px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-file-copy small {
+	color: var(--st-muted);
+	font-size: 9px;
+}
+
+.st-composer-file button {
+	position: absolute;
+	top: -6px;
+	right: -6px;
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	border: 1px solid var(--st-hairline-strong);
+	border-radius: 999px;
+	background: var(--st-surface-1);
+	color: var(--st-ink);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+}
+
 .st-composer-attachment-error {
 	margin: 0;
 	color: var(--st-danger);
@@ -4042,6 +4142,50 @@ svg {
 	border-color: var(--st-primary);
 }
 
+.st-message-attachment.is-file {
+	display: block;
+	color: var(--st-ink);
+}
+
+.st-message-attachment.is-file .st-message-file,
+.st-message-attachment.is-file .st-message-file-copy {
+	display: flex;
+	padding: 0;
+	font-size: inherit;
+}
+
+.st-message-file {
+	align-items: center;
+	gap: 8px;
+	min-width: 180px;
+	padding: 8px 10px;
+}
+
+.st-message-file > .st-icon {
+	flex: none;
+	color: var(--st-muted);
+}
+
+.st-message-file-copy {
+	flex-direction: column;
+	gap: 1px;
+	min-width: 0;
+}
+
+.st-message-file-copy strong {
+	max-width: 220px;
+	overflow: hidden;
+	font-size: 10.5px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-message-file-copy small {
+	color: var(--st-muted);
+	font-size: 9px;
+}
+
 .st-composer-box:focus-within {
 	border-color: var(--st-primary);
 	box-shadow: 0 0 0 2px var(--st-primary-soft);
@@ -4049,14 +4193,15 @@ svg {
 
 .st-composer textarea {
 	width: 100%;
-	min-height: 38px;
+	flex: 1;
+	min-height: 28px;
 	max-height: 180px;
-	padding: 0;
+	padding: 4px 0;
 	border: 0;
 	background: transparent;
 	color: var(--st-ink);
 	font-size: 13px;
-	line-height: 1.55;
+	line-height: 20px;
 	outline: none;
 	resize: none;
 	overflow-y: auto;
@@ -4126,68 +4271,19 @@ svg {
 	opacity: 0.82;
 }
 
-.st-composer-toolbar {
+.st-composer-inputrow {
 	display: flex;
-	align-items: center;
-	justify-content: space-between;
+	align-items: flex-end;
 	gap: 8px;
 	min-width: 0;
 }
 
-.st-composer-tools,
 .st-composer-actions {
 	display: flex;
 	align-items: center;
 	gap: 6px;
 	min-width: 0;
-}
-
-.st-tool-button {
-	width: 28px;
-	height: 28px;
-	border: 1px solid var(--st-hairline);
-	border-radius: var(--st-radius-sm);
-	background: var(--st-surface-2);
-	color: var(--st-muted);
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	cursor: pointer;
-}
-
-.st-tool-button:hover {
-	background: var(--st-surface-3);
-	color: var(--st-ink);
-}
-
-.st-tool-button:disabled {
-	opacity: 0.5;
-	cursor: not-allowed;
-}
-
-.st-composer-target {
-	display: flex;
-	align-items: center;
-	gap: 5px;
-	color: var(--st-muted);
-	font-size: 9.5px;
-}
-
-.st-composer-target select {
-	height: 26px;
-	max-width: 180px;
-	padding: 0 22px 0 8px;
-	border: 1px solid var(--st-hairline);
-	border-radius: 999px;
-	background: var(--st-surface-2);
-	color: var(--st-ink);
-	font-size: 10px;
-	outline: none;
-}
-
-.st-composer-target select:focus-visible {
-	border-color: var(--st-primary);
-	box-shadow: 0 0 0 2px var(--st-primary-soft);
+	margin-left: auto;
 }
 
 .st-send-button {
@@ -4254,29 +4350,25 @@ svg {
 	height: 14px;
 }
 
-.st-composer-hint {
-	margin: 0;
-	color: var(--st-muted);
-	font-size: 9px;
-	white-space: nowrap;
-}
-
 @media (max-width: 640px) {
-	.st-composer-hint {
-		display: none;
-	}
-
-	.st-composer-target label {
-		display: none;
-	}
-
-	.st-composer-target select {
-		max-width: 104px;
-	}
-
-	.st-composer-tools,
 	.st-composer-actions {
 		gap: 4px;
+	}
+}
+
+@media (max-width: 520px) {
+	.st-composer-wrap {
+		width: calc(100% - 16px);
+		margin-left: 8px;
+	}
+
+	.st-exec-row-wrap {
+		width: calc(100% - 16px);
+		margin-left: 8px;
+	}
+
+	.st-composer-row {
+		gap: 8px;
 	}
 }
 
@@ -5367,10 +5459,6 @@ svg {
 	.st-thread-more {
 		opacity: 1;
 		pointer-events: auto;
-	}
-
-	.st-composer-hint {
-		display: none;
 	}
 
 	.st-live-pill {

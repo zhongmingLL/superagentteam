@@ -280,6 +280,7 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 		const images: NonNullable<TurnContext["images"]> = [];
 		if (deps.attachments && sourceMessage?.extra?.attachments) {
 			for (const attachment of sourceMessage.extra.attachments) {
+				if (!attachment.mimeType.startsWith("image/")) continue;
 				const stored = deps.attachments.read(prepared.threadId, attachment.id);
 				if (!stored) continue;
 				images.push({ data: stored.bytes.toString("base64"), mimeType: stored.meta.mimeType });

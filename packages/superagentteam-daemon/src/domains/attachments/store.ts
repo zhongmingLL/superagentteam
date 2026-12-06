@@ -3,8 +3,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { basename, join } from "node:path";
 
 import {
-	ALLOWED_IMAGE_MIME_TYPES,
-	type AllowedImageMimeType,
+	ALLOWED_ATTACHMENT_MIME_TYPES,
+	type AllowedAttachmentMimeType,
+	isAllowedAttachmentMimeType,
+	isImageAttachmentMimeType,
 	MAX_ATTACHMENT_BYTES,
 	MAX_MESSAGE_ATTACHMENT_TOTAL_BYTES,
 	MAX_MESSAGE_ATTACHMENTS,
@@ -12,15 +14,31 @@ import {
 	type MessageAttachmentInput,
 } from "@superagentteam/shared/types";
 
-// F079: image-only attachment store. Files live under <dataDir>/attachments/
-// <sha256(threadId)>, with a JSON manifest beside each image. User file names
+// F079: attachment store. Files live under <dataDir>/attachments/
+// <sha256(threadId)>, with a JSON manifest beside each file. User file names
 // never participate in the on-disk path.
 
-const EXTENSION_BY_MIME: Record<AllowedImageMimeType, string> = {
+const EXTENSION_BY_MIME: Record<AllowedAttachmentMimeType, string> = {
 	"image/png": "png",
 	"image/jpeg": "jpg",
 	"image/webp": "webp",
 	"image/gif": "gif",
+	"application/pdf": "pdf",
+	"application/msword": "doc",
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+	"application/vnd.ms-excel": "xls",
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+	"application/vnd.ms-powerpoint": "ppt",
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+	"text/plain": "txt",
+	"text/markdown": "md",
+	"text/csv": "csv",
+	"application/json": "json",
+	"application/zip": "zip",
+	"application/x-zip-compressed": "zip",
+	"application/x-7z-compressed": "7z",
+	"application/gzip": "gz",
+	"application/x-tar": "tar",
 };
 
 const ATTACHMENT_ID_PATTERN = /^att_[0-9a-f]{32}$/;
@@ -50,7 +68,7 @@ interface AttachmentManifest {
 	threadId: string;
 	ownerUserId: string;
 	fileName: string;
-	mimeType: AllowedImageMimeType;
+	mimeType: AllowedAttachmentMimeType;
 	size: number;
 	createdAt: number;
 }
@@ -60,11 +78,7 @@ export interface StoredAttachment {
 	bytes: Buffer;
 }
 
-export function isAllowedImageMimeType(value: string): value is AllowedImageMimeType {
-	return (ALLOWED_IMAGE_MIME_TYPES as readonly string[]).includes(value);
-}
-
-function hasImageSignature(bytes: Buffer, mimeType: AllowedImageMimeType): boolean {
+function hasImageSignature(bytes: Buffer, mimeType: AllowedAttachmentMimeType): boolean {
 	if (mimeType === "image/png") {
 		return (
 			bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
@@ -87,6 +101,49 @@ function hasImageSignature(bytes: Buffer, mimeType: AllowedImageMimeType): boole
 	return false;
 }
 
+const OLE_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+
+function hasTextSignature(bytes: Buffer): boolean {
+	if (bytes.includes(0)) return false;
+	try {
+		new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+function hasAttachmentSignature(bytes: Buffer, mimeType: AllowedAttachmentMimeType): boolean {
+	if (isImageAttachmentMimeType(mimeType)) return hasImageSignature(bytes, mimeType);
+	if (mimeType === "application/pdf") {
+		return bytes.length >= 5 && bytes.subarray(0, 5).toString("ascii") === "%PDF-";
+	}
+	if (mimeType === "application/x-7z-compressed") {
+		return bytes.length >= 6 && bytes.subarray(0, 6).equals(Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]));
+	}
+	if (mimeType === "application/gzip") return bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+	if (mimeType === "application/x-tar") {
+		return bytes.length >= 262 && bytes.subarray(257, 262).toString("ascii") === "ustar";
+	}
+	if (
+		mimeType === "application/zip" ||
+		mimeType === "application/x-zip-compressed" ||
+		mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+		mimeType === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+		mimeType === "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+	) {
+		return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && [0x03, 0x05, 0x07].includes(bytes[2]);
+	}
+	if (
+		mimeType === "application/msword" ||
+		mimeType === "application/vnd.ms-excel" ||
+		mimeType === "application/vnd.ms-powerpoint"
+	) {
+		return bytes.length >= 8 && bytes.subarray(0, 8).equals(OLE_SIGNATURE);
+	}
+	return hasTextSignature(bytes);
+}
+
 function decodeBase64(value: string): Buffer | null {
 	if (value.length === 0 || value.length % 4 !== 0) return null;
 	if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return null;
@@ -94,12 +151,12 @@ function decodeBase64(value: string): Buffer | null {
 	return bytes.toString("base64") === value ? bytes : null;
 }
 
-export function sanitizeAttachmentFileName(value: string, mimeType: AllowedImageMimeType): string {
+export function sanitizeAttachmentFileName(value: string, mimeType: AllowedAttachmentMimeType): string {
 	const base = basename(value.trim())
 		.replace(/[\u0000-\u001f\u007f]/g, "")
 		.replace(/[/\\]/g, "-");
 	const trimmed = base.slice(0, 180).trim();
-	return trimmed !== "" ? trimmed : `image.${EXTENSION_BY_MIME[mimeType]}`;
+	return trimmed !== "" ? trimmed : `attachment.${EXTENSION_BY_MIME[mimeType]}`;
 }
 
 function threadKey(threadId: string): string {
@@ -122,7 +179,7 @@ function isManifest(value: unknown): value is AttachmentManifest {
 		typeof record.ownerUserId === "string" &&
 		typeof record.fileName === "string" &&
 		typeof record.mimeType === "string" &&
-		isAllowedImageMimeType(record.mimeType) &&
+		isAllowedAttachmentMimeType(record.mimeType) &&
 		typeof record.size === "number" &&
 		Number.isInteger(record.size) &&
 		typeof record.createdAt === "number"
@@ -138,15 +195,15 @@ export class AttachmentStore {
 		this.clock = options.clock ?? Date.now;
 	}
 
-	/** Validate, decode, and persist one message's images atomically. */
+	/** Validate, decode, and persist one message's attachments atomically. */
 	save(threadId: string, ownerUserId: string, inputs: readonly MessageAttachmentInput[]): MessageAttachment[] {
 		if (inputs.length > MAX_MESSAGE_ATTACHMENTS) {
 			throw new AttachmentError(
 				"attachment_count_invalid",
-				`at most ${MAX_MESSAGE_ATTACHMENTS} images are allowed per message`,
+				`at most ${MAX_MESSAGE_ATTACHMENTS} attachments are allowed per message`,
 			);
 		}
-		const decoded: Array<{ input: MessageAttachmentInput; mimeType: AllowedImageMimeType; bytes: Buffer }> = [];
+		const decoded: Array<{ input: MessageAttachmentInput; mimeType: AllowedAttachmentMimeType; bytes: Buffer }> = [];
 		let total = 0;
 		for (const input of inputs) {
 			if (
@@ -156,10 +213,10 @@ export class AttachmentStore {
 			) {
 				throw new AttachmentError("attachment_input_invalid", "attachment fields must be strings");
 			}
-			if (!isAllowedImageMimeType(input.mimeType)) {
+			if (!isAllowedAttachmentMimeType(input.mimeType)) {
 				throw new AttachmentError(
 					"attachment_type_unsupported",
-					`unsupported image type ${input.mimeType}; allowed: ${ALLOWED_IMAGE_MIME_TYPES.join(", ")}`,
+					`unsupported attachment type ${input.mimeType}; allowed: ${ALLOWED_ATTACHMENT_MIME_TYPES.join(", ")}`,
 				);
 			}
 			const bytes = decodeBase64(input.dataBase64);
@@ -171,7 +228,7 @@ export class AttachmentStore {
 					`attachment ${input.fileName} exceeds ${MAX_ATTACHMENT_BYTES} bytes`,
 				);
 			}
-			if (!hasImageSignature(bytes, input.mimeType)) {
+			if (!hasAttachmentSignature(bytes, input.mimeType)) {
 				throw new AttachmentError(
 					"attachment_signature_invalid",
 					`attachment ${input.fileName} is not a valid ${input.mimeType}`,

@@ -119,6 +119,31 @@ describe("message list", () => {
 		expect(screen.getByText("shot.png")).toBeInTheDocument();
 	});
 
+	it("renders document attachments as a file link instead of an image", () => {
+		renderList({
+			messages: [
+				message({
+					content: "",
+					extra: {
+						attachments: [
+							{
+								id: "att_doc",
+								fileName: "report.pdf",
+								mimeType: "application/pdf",
+								size: 2048,
+							},
+						],
+					},
+				}),
+			],
+		});
+		const link = screen.getByTitle("report.pdf · application/pdf");
+		expect(link).toHaveAttribute("href", "/api/attachments/att_doc?threadId=thread%3A1");
+		expect(screen.getByText("report.pdf")).toBeInTheDocument();
+		expect(screen.getByText("2KB")).toBeInTheDocument();
+		expect(screen.queryByAltText("report.pdf")).not.toBeInTheDocument();
+	});
+
 	it("renders message text without interpreting HTML", () => {
 		const { container } = renderList({
 			messages: [message({ content: '<script>alert("x")</script>' })],

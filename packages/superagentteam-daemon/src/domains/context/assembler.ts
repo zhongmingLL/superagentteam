@@ -161,7 +161,7 @@ function renderSender(message: StoredMessage): string {
 function renderAttachmentRefs(message: StoredMessage): string {
 	const attachments = message.extra?.attachments;
 	if (!attachments || attachments.length === 0) return "";
-	return ` [images: ${attachments.map((attachment) => attachment.fileName).join(", ")}]`;
+	return ` [attachments: ${attachments.map((attachment) => attachment.fileName).join(", ")}]`;
 }
 
 function promptText(value: string): string {

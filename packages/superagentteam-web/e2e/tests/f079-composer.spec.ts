@@ -16,15 +16,32 @@ test("F079 picks a @ mention and adds/removes an image from the plus menu", asyn
 	await page.getByTestId("mention-option-f064-agent").click();
 	await expect(input).toHaveValue("@f064 ");
 
-	await page.getByRole("button", { name: "更多输入选项" }).click();
+	await page.getByRole("button", { name: "添加附件" }).click();
 	await expect(page.getByRole("menu", { name: "更多输入选项" })).toBeVisible();
-	await page.getByRole("menuitem", { name: /上传图片/ }).click();
+	await page.getByRole("menuitem", { name: /上传附件/ }).click();
 	await page
 		.getByTestId("composer-file-input")
 		.setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: PNG });
 	await expect(page.getByAltText("shot.png")).toBeVisible();
 	await page.getByRole("button", { name: "移除 shot.png" }).click();
 	await expect(page.getByAltText("shot.png")).toHaveCount(0);
+});
+
+test("F079 adds and removes a document attachment", async ({ page }) => {
+	await page.goto("/");
+	await page.getByRole("link", { name: /F079 Composer E2E/ }).click();
+	await expect(page).toHaveURL(/\/thread\//);
+
+	await page.getByRole("button", { name: "添加附件" }).click();
+	await page.getByRole("menuitem", { name: /上传附件/ }).click();
+	await page.getByTestId("composer-file-input").setInputFiles({
+		name: "report.pdf",
+		mimeType: "application/pdf",
+		buffer: Buffer.from("%PDF-1.7\n%%EOF\n"),
+	});
+	await expect(page.getByText("report.pdf")).toBeVisible();
+	await page.getByRole("button", { name: "移除 report.pdf" }).click();
+	await expect(page.getByText("report.pdf")).toHaveCount(0);
 });
 
 test("F079 renders a persisted message image", async ({ page }) => {
@@ -38,8 +55,8 @@ test("F079 sends an image and renders it in the thread", async ({ page }) => {
 	await page.getByRole("link", { name: /F079 Composer E2E/ }).click();
 	const input = page.getByLabel("消息内容");
 	await input.fill("@f064 看看这张图");
-	await page.getByRole("button", { name: "更多输入选项" }).click();
-	await page.getByRole("menuitem", { name: /上传图片/ }).click();
+	await page.getByRole("button", { name: "添加附件" }).click();
+	await page.getByRole("menuitem", { name: /上传附件/ }).click();
 	await page
 		.getByTestId("composer-file-input")
 		.setInputFiles({ name: "sent.png", mimeType: "image/png", buffer: PNG });

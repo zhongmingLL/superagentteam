@@ -3,9 +3,9 @@ title: "F079: Composer @ mention picker + image attachments"
 doc_kind: feature
 status: implemented
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-06
 owner: 宪宪
-topics: [composer, mention, attachment, image]
+topics: [composer, mention, attachment, image, file]
 ---
 
 # F079: Composer @ mention picker + image attachments
@@ -101,3 +101,39 @@ operator 2026-12-03 要求输入框对齐 Clowder 的交互：
 - P3-1：`buildThreadPrompt` 同一行的 `self.mentionPatterns.join(", ")` 未做 CR/LF 归一；
   与 displayName 同属“粘贴文本”威胁模型，后续一行补齐 `map(promptText)`。
 - P3-2：为 `promptText` 行注入防护补一条 `displayName` 含 `\n` 的回归断言。
+
+## Follow-up — Composer 工具栏收敛 + 附件扩展（2026-12-06）
+
+operator live 反馈：
+
+1. 去掉 `@ / 发给 / 自动` 工具条；`+` 移到输入框外，参考 Clowder。
+2. 空态输入框与 `+` 等高；换行变高时 `+` 始终垂直居中。
+3. `+` 菜单只保留「上传附件」，支持图片、文档、压缩包，最多 5 个。
+
+实现：
+
+- Web Composer：移除 `@` 按钮、收件人 select、`发给/自动`、底部快捷键提示；
+  `+` 独立为 38px 方按钮，`.st-composer-row` 垂直居中；空态 box 38px，
+  textarea 从 28px 起随内容增长；发送按钮收进输入框右侧；菜单仅「上传附件」。
+  占位文案改为「输入消息…（@ 选择成员）」；≤520px 时 composer/execution row
+  统一 8px 边距，避免 `+` 挤压输入区。
+- Shared：`MAX_MESSAGE_ATTACHMENTS` 4→5；新增文件 MIME 白名单（PDF、Office/OLE、
+  OOXML、文本/JSON、zip/7z/gzip/tar）与 image/file 判定。
+- Daemon：附件 store 扩展 magic-byte 校验（PDF/OLE/ZIP/7z/gzip/tar/UTF-8 文本）；
+  文档/压缩包以 `attachment` disposition 下载，图片仍 inline；agent turn 只把
+  图片放进 `TurnContext.images`，文档仅在 prompt 中以 `[attachments: ...]` 引用。
+- Web 消息：图片仍渲染缩略图；文档/压缩包渲染文件卡片链接。
+- 测试：`f076` execution row 对齐断言改为 composer group（`+` + 输入框）。
+
+验证：
+
+- Web：50 files / 293 tests passed；typecheck + build passed。
+- Daemon：692 passed / 5 skipped（含 PDF/ZIP/文本附件、拒绝 `text/html`、
+  文档不进 ImageContent、文档下载 disposition）；E2E-B evidence：
+  `packages/superagentteam-daemon/test/f079-composer-attachments.test.ts`。
+- Browser E2E：51/51 passed（f079 4/4：mention、图片添加/移除、文档添加/移除、
+  图片发送渲染；f076 2/2 对齐）。
+- 设计稿：`docs/design/F079/f079-followup2-composer-default-1440.png`、
+  `f079-followup2-composer-multiline-1440.png`、`f079-followup2-composer-menu-1440.png`、
+  `f079-followup2-composer-attachments-1440.png`、`f079-followup2-composer-default-390.png`、
+  `f079-followup2-composer-multiline-390.png`、`f079-followup2-composer-menu-390.png`。

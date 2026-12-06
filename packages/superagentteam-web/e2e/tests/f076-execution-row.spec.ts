@@ -119,7 +119,9 @@ test("F076 renders the Clowder execution row, expands, stops and steers", async 
 	await expect(page.getByRole("button", { name: "停止生成" })).toBeVisible();
 	const assertRowAlignedWithComposer = async () => {
 		const rowBox = await row.boundingBox();
-		const composerBox = await page.locator(".st-composer-box").boundingBox();
+		// F079 follow-up moved the plus button outside the input box; the row
+		// aligns with the whole composer group (plus + input), not the inner box.
+		const composerBox = await page.locator(".st-composer-row").boundingBox();
 		expect(rowBox).not.toBeNull();
 		expect(composerBox).not.toBeNull();
 		expect(Math.abs(rowBox!.x - composerBox!.x)).toBeLessThanOrEqual(1);

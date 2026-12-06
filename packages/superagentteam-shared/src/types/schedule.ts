@@ -8,7 +8,7 @@ export type ScheduledTriggerStatus = "active" | "paused" | "firing" | "completed
 
 export type ScheduledRunStatus = "running" | "delivered" | "skipped" | "failed" | "cancelled";
 
-export type ScheduledHandlerKind = "message_wake";
+export type ScheduledHandlerKind = "message_wake" | "hold_wake";
 
 export interface ScheduleOnceTrigger {
 	kind: "once";
@@ -30,6 +30,12 @@ export interface MessageWakePayload {
 	source?: string;
 }
 
+export interface HoldWakePayload {
+	holdId: string;
+}
+
+export type ScheduledTriggerPayload = MessageWakePayload | HoldWakePayload;
+
 export interface ScheduleFirePolicy {
 	deferWhileThreadBusy?: boolean;
 	/** Default 30_000ms. */
@@ -45,7 +51,7 @@ export interface ScheduledTrigger {
 	kind: ScheduledTriggerKind;
 	trigger: ScheduleTriggerSpec;
 	handlerKind: ScheduledHandlerKind;
-	payload: MessageWakePayload;
+	payload: ScheduledTriggerPayload;
 	owner: ScheduledTriggerOwner;
 	status: ScheduledTriggerStatus;
 	enabled: boolean;

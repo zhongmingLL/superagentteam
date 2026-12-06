@@ -65,8 +65,10 @@ interface ScheduledTrigger {
   triggerId: string;
   kind: ScheduledTriggerKind;
   trigger: { fireAt: number } | { expression: string; timezone: string };
-  handlerKind: "message_wake";
-  payload: { threadId: string; targetAgentId: string; content: string; source?: string };
+  handlerKind: "message_wake" | "hold_wake";
+  payload:
+    | { threadId: string; targetAgentId: string; content: string; source?: string }
+    | { holdId: string };
   owner: { kind: "system"; service: string } | { kind: "operator"; userId: string };
   status: ScheduledTriggerStatus;
   enabled: boolean;
@@ -109,6 +111,10 @@ CREATE TABLE scheduled_triggers (
   status TEXT NOT NULL CHECK (status IN ('active', 'paused', 'firing', 'completed', 'cancelled', 'failed')),
   enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
   next_fire_at INTEGER,
+  fire_policy_json TEXT
+    CHECK (fire_policy_json IS NULL OR
+      (json_valid(fire_policy_json) AND json_type(fire_policy_json) = 'object')),
+  defer_count INTEGER NOT NULL DEFAULT 0 CHECK (defer_count >= 0),
   revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
@@ -160,18 +166,19 @@ CREATE INDEX scheduled_runs_claim ON scheduled_runs(status, claim_expires_at);
 2. 调 handler；
 3. 成功 → run `delivered`/`skipped`；失败 → `failed`；once trigger 失败即 failed；cron 记录失败后继续下个 slot。
 
-`MessageWakeHandler` 在**单个事务**内：
+`MessageWakeHandler` 的 delivery 是**单个事务**；run settlement 是幂等、可恢复的第二阶段：
 
-1. 校验 thread 未 soft-delete、target agent enabled；
-2. `messageId = msg:sched:<runId>`；
-3. 追加 system message（`from: {kind:"system", service:"scheduler"}`，
-   `extra.scheduler = { triggerId, runId, slotKey }`）；
-4. `invocation_queue.enqueue({ kind:'message_wake', owner/from: system scheduler,
-   target, sourceRecordId/messageId = messageId, priority:'normal', execution 全 null/0 })`；
-5. run → `delivered` + delivery ids + `ended_at`；
-6. commit。
+1. 先查 `queue_admissions(threadId, sourceRecordId, attempt=1)`；命中即返回 delivered
+   （crash 后 QueueProcessor 可能已删除 live queue row，receipt 仍是持久证据）；
+2. 事务内复查 run 仍 `running`、claim 未过期、trigger 仍 active/firing + enabled；
+   cancel/pause 后不投递；
+3. 校验 thread 未 soft-delete、target agent enabled；
+4. `messageId = msg:sched:<runId>`；追加 system message + `invocation_queue.enqueue`
+   （message + queue 原子；没有第二队列）；
+5. commit；service 再走 `completeRun` 幂等结算。重复执行同一 run 由 receipt/message
+   命中返回 delivered，不重复投递。
 
-重复执行同一 run：message/queue 已存在 → replay，不重复投递。
+即：**delivery 原子 + settlement 幂等恢复**，不是 message+queue+run 同一事务。
 
 ### Admission
 
@@ -186,6 +193,7 @@ CREATE INDEX scheduled_runs_claim ON scheduled_runs(status, claim_expires_at);
 1. expired running runs（`claim_expires_at < now`）：已有 delivery ids → delivered；
    否则同一 runId 重试；超过 maxAttempts → failed。
 2. missed once：fireAt < now；`missedWindowMs` 内立即 fire（带 lateness），超窗 → failed/skipped。
+   `defer_count > 0` 的 trigger 不按 missed 过期，交给 `maxDefers` force-fire。
 3. cron：`next_fire_at` 为空/落后 → 重算 next slot；不补跑所有历史 slot，只 fire 当前 due。
 4. paused/cancelled/completed 不恢复。
 
@@ -240,7 +248,8 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
   SchedulerService（once/cron、claim/lease、pause/resume/cancel、busy defer、
   startup recovery）、MessageWakeHandler（message + invocation_queue 原子投递）、
   runtime start/stop、operator API。
-- 定向验证：`f086-scheduler.test.ts` 7/7；`f086-scheduler-api.test.ts` 1/1；
+- 定向验证：`f086-scheduler.test.ts` 11/11（含 crash-window receipt replay、
+  cancel-vs-delivery、慢 defer、hold_wake registration）；`f086-scheduler-api.test.ts` 1/1；
   `f018-db-migrations.test.ts` 11/11；`f047-schema-parity.test.ts` 1/1；
   daemon/threads/A2A 定向回归 51/51。
 - 未完成：真实 worker fullstack wake E2E（当前工位缺少 `packages/coding-agent/dist/cli.js`，

@@ -4,8 +4,8 @@ import type { ControlMigration } from "./index.ts";
  * F086 Scheduled Trigger Engine v1.
  *
  * `scheduled_triggers` is the trigger definition truth; `scheduled_runs` is the
- * fire ledger. Delivery is NOT stored here: the message_wake handler writes
- * messages + invocation_queue in the same transaction as the run settlement.
+ * fire ledger. Delivery is NOT stored here: handlers write message + invocation_queue
+ * atomically, and run settlement is idempotent/recoverable after a crash.
  */
 export const SCHEDULED_TRIGGER_STATEMENTS = [
 	`CREATE TABLE scheduled_triggers (

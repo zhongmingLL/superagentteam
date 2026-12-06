@@ -1,10 +1,10 @@
-import type { ScheduledTrigger } from "@superagentteam/shared/types";
+import type { ScheduledHandlerKind, ScheduledTrigger } from "@superagentteam/shared/types";
 
 import type { SchedulerHandlerContext, SchedulerHandlerResult } from "./handlers/message-wake.ts";
 import type { RegisterScheduledTriggerInput, SchedulerStore } from "./store.ts";
 
 export interface SchedulerHandler {
-	readonly kind: string;
+	readonly kind: ScheduledHandlerKind;
 	execute(ctx: SchedulerHandlerContext): SchedulerHandlerResult | Promise<SchedulerHandlerResult>;
 }
 
@@ -23,7 +23,7 @@ export interface SchedulerServiceDeps {
 
 export class SchedulerService {
 	private readonly store: SchedulerStore;
-	private readonly handlers: ReadonlyMap<string, SchedulerHandler>;
+	private readonly handlers: Map<string, SchedulerHandler>;
 	private readonly clock: () => number;
 	private readonly claimOwner: string;
 	private readonly claimTtlMs: number;
@@ -34,10 +34,11 @@ export class SchedulerService {
 	private readonly onError?: (error: unknown) => void;
 	private timer: ReturnType<typeof setInterval> | null = null;
 	private running = false;
+	private tickCount = 0;
 
 	constructor(deps: SchedulerServiceDeps) {
 		this.store = deps.store;
-		this.handlers = deps.handlers;
+		this.handlers = new Map(deps.handlers);
 		this.clock = deps.clock ?? Date.now;
 		this.claimOwner = deps.claimOwner ?? `scheduler:${process.pid}`;
 		this.claimTtlMs = Math.max(deps.claimTtlMs ?? 60_000, 1_000);
@@ -50,6 +51,11 @@ export class SchedulerService {
 
 	register(input: RegisterScheduledTriggerInput): ReturnType<SchedulerStore["register"]> {
 		return this.store.register(input);
+	}
+
+	registerHandler(kind: ScheduledHandlerKind, handler: SchedulerHandler): void {
+		if (handler.kind !== kind) throw new Error("scheduler_handler_kind_mismatch");
+		this.handlers.set(kind, handler);
 	}
 
 	start(): void {
@@ -82,12 +88,29 @@ export class SchedulerService {
 	}
 
 	async tick(now = this.clock()): Promise<number> {
+		this.tickCount += 1;
+		if (this.tickCount % 10 === 0) {
+			const retries = this.store.recoverExpiredClaims({
+				now,
+				claimOwner: this.claimOwner,
+				claimTtlMs: this.claimTtlMs,
+				maxAttempts: this.maxAttempts,
+			});
+			for (const { trigger, run } of retries) {
+				await this.executeRun(trigger, run, now);
+			}
+		}
 		this.store.expireMissedOnce(now, this.missedWindowMs);
 		const claimed = this.store.claimDue({
 			now,
 			claimOwner: this.claimOwner,
 			claimTtlMs: this.claimTtlMs,
-			shouldDefer: this.isThreadBusy ? (trigger) => this.isThreadBusy!(trigger.payload.threadId) : undefined,
+			shouldDefer: this.isThreadBusy
+				? (trigger) => {
+						const threadId = "threadId" in trigger.payload ? trigger.payload.threadId : null;
+						return threadId !== null && this.isThreadBusy!(threadId);
+					}
+				: undefined,
 		});
 		for (const { trigger, run } of claimed) {
 			await this.executeRun(trigger, run, now);
@@ -133,6 +156,13 @@ export class SchedulerService {
 				});
 			}
 		} catch (error) {
+			// P3: transient admission/storage errors stay running and let the
+			// existing expired-claim recovery retry them, instead of poisoning the
+			// once trigger on a momentary queue_full/SQLITE_BUSY.
+			if (isTransientSchedulerError(error)) {
+				this.report(error);
+				return;
+			}
 			this.store.completeRun({
 				runId: run.runId,
 				status: "failed",
@@ -146,4 +176,9 @@ export class SchedulerService {
 	private report(error: unknown): void {
 		this.onError?.(error);
 	}
+}
+
+function isTransientSchedulerError(error: unknown): boolean {
+	const message = error instanceof Error ? error.message : String(error);
+	return /queue_full|SQLITE_BUSY|SQLITE_LOCKED|database is locked/iu.test(message);
 }

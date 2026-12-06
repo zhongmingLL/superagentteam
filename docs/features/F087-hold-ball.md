@@ -20,7 +20,7 @@ source_mission: "F086 Hold Ball 调研与设计（renumbered to F087；F086=sche
 > 若冲突，先改 0007 或本设计，不在代码里另造语义。
 >
 > **状态：planned（implementation blocked by F086 review/merge）。** F086 scheduler code is in
-> PR #427 (`feat/f086-scheduler` @ `cfc3afcde`, stacked on `359942ab2`). F087 starts after
+> PR #427 (`feat/f086-scheduler`, stacked on `359942ab2`). F087 starts after
 > the F086 contract is accepted; no F087 product code before that.
 >
 > **编号/依赖（2026-12-07）**：F086 现在是 Scheduled Trigger Engine；本文件是 F087 Hold Ball。
@@ -37,7 +37,8 @@ F087 does not own a timer loop. The exact integration with the implemented F086 
   - `trigger: { kind: "once", fireAt: wakeAt }`;
   - `firePolicy: { deferWhileThreadBusy: true, deferIntervalMs: 30_000, maxDefers: 10 }`.
 - Runtime calls `SchedulerService.registerHandler("hold_wake", holdWakeHandler)` after the hold
-  service is constructed; the handler calls `HoldService.wake(holdId, runId)`.
+  service is constructed; `hold_wake` is a supported `ScheduledHandlerKind` and payload
+  `{ holdId }` is validated by F086. The handler calls `HoldService.wake(holdId, runId)`.
 - `holds.scheduler_trigger_id` stores the F086 trigger id; cancel/supersede/auto-retire cancels it.
 - `HoldService.wake` owns the hold status + wake message + `message_wake` admission; F086 owns
   trigger claim/run/ledger settlement.
@@ -266,7 +267,7 @@ A2AControlServer ──► HoldService.arm()
 
 ### 4.1 持久化模型
 
-新增 migration `013-holds.ts`（001–012 之后）。三张表，职责分开：
+新增 migration `014-holds.ts`（013 scheduled-triggers 之后）。三张表，职责分开：
 
 #### `holds` — 等待责任真相
 
@@ -708,9 +709,9 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
-- B: planned: `packages/superagentteam-daemon/test/f086-hold-ball.test.ts`（arm/wake/cancel/recovery/quota/单槽）
-- U: planned: `packages/superagentteam-web/test/f086-hold-card.test.tsx`（waiting/wake/terminal/cancel；1440/390）
-- P: planned: `packages/superagentteam-daemon/test/f086-hold-wake-e2e.test.ts`（真实 pi worker + mock provider；无 provider 成功路径变化）
+- B: planned: `packages/superagentteam-daemon/test/f087-hold-ball.test.ts`（arm/wake/cancel/recovery/quota/单槽）
+- U: planned: `packages/superagentteam-web/test/f087-hold-card.test.tsx`（waiting/wake/terminal/cancel；1440/390）
+- P: planned: `packages/superagentteam-daemon/test/f087-hold-wake-e2e.test.ts`（真实 pi worker + mock provider；无 provider 成功路径变化）
 
 ## 8. 测试与验证
 
@@ -785,7 +786,7 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 
 | 面 | 预计落点 |
 |---|---|
-| schema | `packages/superagentteam-daemon/src/infrastructure/db/migrations/013-holds.ts` |
+| schema | `packages/superagentteam-daemon/src/infrastructure/db/migrations/014-holds.ts` |
 | domain | `packages/superagentteam-daemon/src/domains/holds/{service,store,scheduler,command-runner,access,types}.ts` |
 | tool surface | `domains/a2a/tools/tool-surface.ts`、`control.ts`、`tool-service.ts`、`pi-worker/a2a-extension.ts` |
 | runtime wiring | `app/a2a-runtime.ts`、`app/daemon-a2a.ts`（scheduler/recovery loop） |

@@ -34,7 +34,7 @@ function agentConfig(id: string): AgentConfig {
 	};
 }
 
-function makeWorld(options: { isThreadBusy?: (threadId: string) => boolean } = {}) {
+function makeWorld(options: { isThreadBusy?: (threadId: string) => boolean; missedWindowMs?: number } = {}) {
 	const dir = mkdtempSync(join(tmpdir(), "f086-scheduler-"));
 	dirs.push(dir);
 	const fd = new F018Database({ path: join(dir, "f018.db") });
@@ -45,7 +45,7 @@ function makeWorld(options: { isThreadBusy?: (threadId: string) => boolean } = {
 	const registry = buildRegistry(catalog, [ACCOUNT]);
 	threads.create({ id: "t1", projectPath: "/p", createdBy: "u1", now: 1 });
 	const store = new SchedulerStore(fd.db);
-	const handler = new MessageWakeHandler({ db: fd.db, messages, queue, threads, registry });
+	const handler = new MessageWakeHandler({ db: fd.db, messages, queue, threads, registry, store });
 	let now = 1_000;
 	const service = new SchedulerService({
 		store,
@@ -53,7 +53,7 @@ function makeWorld(options: { isThreadBusy?: (threadId: string) => boolean } = {
 		clock: () => now,
 		claimOwner: "test-scheduler",
 		claimTtlMs: 1_000,
-		missedWindowMs: 60_000,
+		missedWindowMs: options.missedWindowMs ?? 60_000,
 		maxAttempts: 3,
 		tickIntervalMs: 100_000,
 		...(options.isThreadBusy ? { isThreadBusy: options.isThreadBusy } : {}),
@@ -64,6 +64,7 @@ function makeWorld(options: { isThreadBusy?: (threadId: string) => boolean } = {
 		messages,
 		queue,
 		store,
+		handler,
 		service,
 		setNow: (value: number) => {
 			now = value;
@@ -184,6 +185,95 @@ describe("F086 scheduled trigger engine", () => {
 		expect(world.store.get("tr-busy")?.nextFireAt).toBe(2_000);
 		expect(await world.service.tick(2_000)).toBe(1);
 		expect(world.store.get("tr-busy")?.status).toBe("completed");
+	});
+
+	it("replays a delivered run from queue_admissions after the live queue row is consumed", () => {
+		const world = makeWorld();
+		registerOnce(world.store);
+		const claimed = world.store.claimDue({
+			now: 1_000,
+			claimOwner: "test-worker",
+			claimTtlMs: 60_000,
+			limit: 1,
+		});
+		expect(claimed).toHaveLength(1);
+		const { trigger, run } = claimed[0]!;
+		const first = world.handler.execute({ trigger, run, now: 1_000 });
+		expect(first.outcome).toBe("delivered");
+		if (first.outcome !== "delivered") throw new Error("expected delivered");
+		// Simulate QueueProcessor consuming and deleting the live row before recovery.
+		world.fd.db.prepare("DELETE FROM invocation_queue WHERE thread_id = 't1'").run();
+		const replay = world.handler.execute({
+			trigger,
+			run: { ...run, attempt: 2, claimExpiresAt: 60_000 },
+			now: 1_500,
+		});
+		expect(replay).toEqual({ outcome: "delivered", delivery: first.delivery });
+	});
+
+	it("does not deliver after cancel lands between claim and handler", async () => {
+		const world = makeWorld();
+		registerOnce(world.store);
+		const claimed = world.store.claimDue({
+			now: 1_000,
+			claimOwner: "test-worker",
+			claimTtlMs: 60_000,
+			limit: 1,
+		});
+		const { trigger, run } = claimed[0]!;
+		world.store.cancelTrigger("tr1", 1_200);
+		await world.service.executeRun(trigger, run, 1_200);
+		const messageId = `msg:sched:${run.runId}`;
+		expect(world.messages.get(messageId)).toBeNull();
+		expect(world.queue.getBySource("t1", messageId, 1)).toBeNull();
+	});
+
+	it("does not expire a deferred once trigger before maxDefers", async () => {
+		const world = makeWorld({ isThreadBusy: () => true, missedWindowMs: 90_000 });
+		registerOnce(world.store, {
+			triggerId: "tr-slow",
+			firePolicy: { deferWhileThreadBusy: true, deferIntervalMs: 60_000, maxDefers: 2 },
+		});
+		expect(await world.service.tick(1_000)).toBe(0);
+		expect(world.store.get("tr-slow")?.deferCount).toBe(1);
+		expect(await world.service.tick(61_000)).toBe(0);
+		expect(world.store.get("tr-slow")?.deferCount).toBe(2);
+		expect(await world.service.tick(121_000)).toBe(1);
+		expect(world.store.get("tr-slow")?.status).toBe("completed");
+	});
+
+	it("registers a hold_wake handler and validates its payload", async () => {
+		const world = makeWorld();
+		let calls = 0;
+		world.service.registerHandler("hold_wake", {
+			kind: "hold_wake" as const,
+			execute: () => {
+				calls += 1;
+				return { outcome: "skipped" as const, reason: "hold-test" };
+			},
+		});
+		const registered = world.store.register({
+			triggerId: "hold1",
+			trigger: { kind: "once", fireAt: 1_000 },
+			handlerKind: "hold_wake",
+			payload: { holdId: "h1" },
+			owner: { kind: "system", service: "test" },
+			now: 100,
+		});
+		expect(registered.outcome).toBe("created");
+		expect(await world.service.tick(1_000)).toBe(1);
+		expect(calls).toBe(1);
+		expect(world.store.get("hold1")?.status).toBe("completed");
+		expect(() =>
+			world.store.register({
+				triggerId: "hold-bad",
+				trigger: { kind: "once", fireAt: 1_000 },
+				handlerKind: "hold_wake",
+				payload: { threadId: "t1", targetAgentId: "a1", content: "wrong payload" },
+				owner: { kind: "system", service: "test" },
+				now: 100,
+			}),
+		).toThrow(/hold_wake_payload/u);
 	});
 
 	it("parses cron fields and computes the next UTC fire", () => {

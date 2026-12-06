@@ -6,6 +6,7 @@ import type { AgentRegistry } from "../../agents/registry.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
 import type { ThreadStore } from "../../threads/store.ts";
+import type { SchedulerStore } from "../store.ts";
 
 export interface SchedulerHandlerContext {
 	readonly trigger: ScheduledTrigger;
@@ -35,6 +36,7 @@ export interface MessageWakeHandlerDeps {
 	queue: QueueLedgerStore;
 	threads: ThreadStore;
 	registry: AgentRegistry;
+	store: SchedulerStore;
 }
 
 /**
@@ -55,16 +57,37 @@ export class MessageWakeHandler {
 		if (!payload.threadId || !payload.targetAgentId || !payload.content) {
 			throw new SchedulerHandlerError("scheduler_invalid_payload");
 		}
-		const thread = this.deps.threads.get(payload.threadId);
-		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) {
-			throw new SchedulerHandlerError("scheduler_thread_unavailable");
-		}
-		const agent = this.deps.registry.agents.get(payload.targetAgentId);
-		if (!agent || !agent.enabled) {
-			throw new SchedulerHandlerError("scheduler_agent_unavailable");
-		}
 		const messageId = `msg:sched:${ctx.run.runId}`;
 		return runInTransaction(this.deps.db, () => {
+			// P1: delivery may already be committed while the process died before
+			// completeRun. The admission receipt (not the live queue row) is the
+			// durable proof, so replay returns delivered even if QueueProcessor
+			// already consumed/deleted the live row.
+			const receipt = this.readReceipt(payload.threadId, messageId);
+			if (receipt) {
+				return {
+					outcome: "delivered" as const,
+					delivery: { messageId, queueEntryId: receipt.queueEntryId },
+				};
+			}
+			// P2-1: re-check the run/trigger inside the delivery transaction so a
+			// cancel/pause that lands after claim cannot still deliver.
+			const run = this.deps.store.getRun(ctx.run.runId);
+			if (!run || run.status !== "running" || run.claimExpiresAt === null || run.claimExpiresAt < ctx.now) {
+				return { outcome: "skipped" as const, reason: "run_not_running_or_claim_expired" };
+			}
+			const trigger = this.deps.store.get(ctx.trigger.triggerId);
+			if (!trigger || (trigger.status !== "active" && trigger.status !== "firing") || !trigger.enabled) {
+				return { outcome: "skipped" as const, reason: "trigger_not_active" };
+			}
+			const thread = this.deps.threads.get(payload.threadId);
+			if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) {
+				throw new SchedulerHandlerError("scheduler_thread_unavailable");
+			}
+			const agent = this.deps.registry.agents.get(payload.targetAgentId);
+			if (!agent || !agent.enabled) {
+				throw new SchedulerHandlerError("scheduler_agent_unavailable");
+			}
 			const existingMessage = this.deps.messages.get(messageId, { includeDeleted: true });
 			const existingQueue = this.deps.queue.getBySource(payload.threadId, messageId, 1);
 			if (existingMessage && existingQueue) {
@@ -74,6 +97,13 @@ export class MessageWakeHandler {
 				};
 			}
 			if (existingMessage && !existingQueue) {
+				const lateReceipt = this.readReceipt(payload.threadId, messageId);
+				if (lateReceipt) {
+					return {
+						outcome: "delivered" as const,
+						delivery: { messageId, queueEntryId: lateReceipt.queueEntryId },
+					};
+				}
 				throw new SchedulerHandlerError("scheduler_delivery_incomplete");
 			}
 			const message = this.deps.messages.append({
@@ -112,13 +142,32 @@ export class MessageWakeHandler {
 				},
 				ctx.now,
 			);
-			if (enqueued.outcome === "conflict" || !enqueued.entry) {
+			if (enqueued.outcome === "conflict") {
 				throw new SchedulerHandlerError("scheduler_queue_admission_conflict");
+			}
+			if (!enqueued.entry) {
+				const lateReceipt = this.readReceipt(payload.threadId, messageId);
+				if (lateReceipt) {
+					return {
+						outcome: "delivered" as const,
+						delivery: { messageId, queueEntryId: lateReceipt.queueEntryId },
+					};
+				}
+				throw new SchedulerHandlerError("scheduler_queue_admission_replay_missing");
 			}
 			return {
 				outcome: "delivered" as const,
 				delivery: { messageId: message.id, queueEntryId: enqueued.entry.queueEntryId },
 			};
 		});
+	}
+
+	private readReceipt(threadId: string, sourceRecordId: string): { queueEntryId: string } | null {
+		const row = this.deps.db
+			.prepare(
+				"SELECT queue_entry_id FROM queue_admissions WHERE thread_id = ? AND source_record_id = ? AND attempt = 1",
+			)
+			.get(threadId, sourceRecordId) as { queue_entry_id: string } | undefined;
+		return row ? { queueEntryId: row.queue_entry_id } : null;
 	}
 }

@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 
 import type { DatabaseSync } from "node:sqlite";
 import type {
-	MessageWakePayload,
 	ScheduleCronTrigger,
 	ScheduledHandlerKind,
 	ScheduledRun,
 	ScheduledRunStatus,
 	ScheduledTrigger,
+	ScheduledTriggerPayload,
 	ScheduledTriggerStatus,
 	ScheduleFirePolicy,
 	ScheduleOnceTrigger,
@@ -18,8 +18,8 @@ import { runInTransaction } from "../../infrastructure/db/database.ts";
 import { nextCronFire, parseCronExpression } from "./cron.ts";
 
 // F086 Scheduled Trigger Store: trigger definitions + fire ledger.
-// Delivery is not stored here; message_wake settlement happens in the same
-// transaction as run completion.
+// Delivery is not stored here; handlers own atomic message+queue admission and
+// the run settlement is idempotent/recoverable after a crash.
 
 interface TriggerRow {
 	trigger_id: string;
@@ -57,7 +57,7 @@ interface RunRow {
 
 function mapTrigger(row: TriggerRow): ScheduledTrigger {
 	const trigger = JSON.parse(row.trigger_json) as ScheduleTriggerSpec;
-	const payload = JSON.parse(row.payload_json) as MessageWakePayload;
+	const payload = JSON.parse(row.payload_json) as ScheduledTriggerPayload;
 	const owner = JSON.parse(row.owner_json) as ScheduledTrigger["owner"];
 	const firePolicy = row.fire_policy_json ? (JSON.parse(row.fire_policy_json) as ScheduleFirePolicy) : undefined;
 	return {
@@ -101,7 +101,7 @@ export interface RegisterScheduledTriggerInput {
 	triggerId?: string;
 	trigger: ScheduleTriggerSpec;
 	handlerKind: ScheduledHandlerKind;
-	payload: MessageWakePayload;
+	payload: ScheduledTriggerPayload;
 	owner: ScheduledTrigger["owner"];
 	firePolicy?: ScheduleFirePolicy;
 	now: number;
@@ -132,6 +132,29 @@ function nextFireForSpec(spec: ScheduleTriggerSpec, now: number): number {
 	return next;
 }
 
+function validatePayload(handlerKind: ScheduledHandlerKind, payload: ScheduledTriggerPayload): void {
+	if (handlerKind === "message_wake") {
+		const wake = payload as { threadId?: unknown; targetAgentId?: unknown; content?: unknown };
+		if (
+			typeof wake.threadId !== "string" ||
+			!wake.threadId ||
+			typeof wake.targetAgentId !== "string" ||
+			!wake.targetAgentId ||
+			typeof wake.content !== "string" ||
+			!wake.content
+		) {
+			throw new Error("scheduler_invalid_message_wake_payload");
+		}
+		return;
+	}
+	if (handlerKind === "hold_wake") {
+		const hold = payload as { holdId?: unknown };
+		if (typeof hold.holdId !== "string" || !hold.holdId) throw new Error("scheduler_invalid_hold_wake_payload");
+		return;
+	}
+	throw new Error("scheduler_invalid_handler_kind");
+}
+
 function sameTrigger(a: ScheduledTrigger, b: RegisterScheduledTriggerInput): boolean {
 	return (
 		a.handlerKind === b.handlerKind &&
@@ -150,6 +173,7 @@ export class SchedulerStore {
 
 	register(input: RegisterScheduledTriggerInput): RegisterScheduledTriggerResult {
 		validateSpec(input.trigger);
+		validatePayload(input.handlerKind, input.payload);
 		const triggerId = input.triggerId ?? `sched:${randomUUID()}`;
 		const existing = this.get(triggerId);
 		if (existing) {
@@ -515,6 +539,7 @@ export class SchedulerStore {
 				.prepare(
 					`SELECT * FROM scheduled_triggers
 					 WHERE kind = 'once' AND status IN ('active', 'firing')
+					   AND defer_count = 0
 					   AND json_extract(trigger_json, '$.fireAt') < ?
 					   AND NOT EXISTS (
 					     SELECT 1 FROM scheduled_runs AS r

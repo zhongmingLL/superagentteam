@@ -127,7 +127,10 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 	const scheduler = new SchedulerService({
 		store: schedulerStore,
 		handlers: new Map([
-			["message_wake", new MessageWakeHandler({ db, messages, queue, threads, registry: deps.registry })],
+			[
+				"message_wake",
+				new MessageWakeHandler({ db, messages, queue, threads, registry: deps.registry, store: schedulerStore }),
+			],
 		]),
 		clock,
 		isThreadBusy: (threadId) => tracker.has(threadId),

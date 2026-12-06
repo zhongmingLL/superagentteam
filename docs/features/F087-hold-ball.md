@@ -19,10 +19,10 @@ source_mission: "F086 Hold Ball 调研与设计（renumbered to F087；F086=sche
 > 本设计不得与 0007 的 thread-first / InvocationQueue / TurnExecution 契约冲突；
 > 若冲突，先改 0007 或本设计，不在代码里另造语义。
 >
-> **状态：review（H1/H2 merged；H3 implemented；H4/H5 pending）。** F086 scheduler merged into
+> **状态：review（H1/H2/H3 merged；H4 in progress）。** F086 scheduler merged into
 > `superagentteam-work` at `f3ec041d` (PR #427, reviewed head `769a3c131`, CI 7/7).
-> F087 H1 merged at `e6592d5b`; H2 tool/control merged at `24730a4d`. H3 operator API +
-> HoldCard is implemented on that baseline; command (H4) and event (H5) remain pending.
+> F087 H1 merged at `e6592d5b`; H2 at `24730a4d`; H3 at `682d4e86`. H4 is gated on the
+> §4.8 security review; event (H5) remains pending.
 >
 > **编号/依赖（2026-12-07）**：F086 现在是 Scheduled Trigger Engine；本文件是 F087 Hold Ball。
 > F087 消费 F086 scheduler：timer 通过 F086 的 once trigger 触发；本文原专用 `HoldScheduler` 段落
@@ -485,6 +485,10 @@ live queue row 已被删除，replay 也不会二次投递。
   `hold_already_woken`；若 cancel 先提交，wake 看到非 active，不投递。
   command terminate 与 wake 的专用 race 在 Phase 2 用 runner reservation 处理。
 
+**非原子说明**：thread soft-delete 与 hold retire 是两个事务；实现先 retire 后 softDelete。
+窗口内残留的 active hold 由 recovery sweep 在约 10s 内终态化；未来修改 sweep 语义时必须
+保留这个兜底，否则 deleted thread 内可能滞留 active hold。
+
 ### 4.6 单槽与配额
 
 - 单槽：partial unique index + `BEGIN IMMEDIATE` 原子替换；新 hold 先通过校验，
@@ -753,6 +757,13 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 - Verification: daemon hold API 3/3; web HoldCard/store 6/6; web full unit suite 299/299;
   thread page regression 10/10; daemon tool/API/service targeted 43/43; Playwright
   HoldCard 1440/390 passed (`docs/design/F087/f087-hold-card-1440.png`, `-390.png`).
+
+## 7.4 H4 pre-work（2026-12-07）
+
+- H3 P3 closed: HoldCard cancel now requires an explicit confirmation; `wake.kind` uses a
+  discriminated `oneOf` so malformed timer/command/event shapes fail field-level validation;
+  thread-delete/hold-retire non-atomicity is documented in §4.5 and 0007.
+- H4 is not implemented yet: it waits for the §4.8 security checklist to be signed off.
 
 ## 8. 测试与验证
 

@@ -9976,8 +9976,16 @@ svg {
 
 .st-hold-actions {
 	display: flex;
+	align-items: center;
+	gap: 8px;
 	justify-content: flex-end;
 	margin-top: 8px;
+}
+
+.st-hold-confirm-text {
+	margin-right: auto;
+	color: var(--st-muted);
+	font-size: var(--st-text-meta);
 }
 
 .st-hold-cancel {

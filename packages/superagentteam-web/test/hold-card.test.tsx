@@ -44,6 +44,14 @@ describe("F087 HoldCard", () => {
 		const onCancel = vi.fn();
 		const { rerender } = render(<HoldCard holds={[HOLD]} onCancel={onCancel} />);
 		fireEvent.click(screen.getByRole("button", { name: "取消等待" }));
+		expect(onCancel).not.toHaveBeenCalled();
+		expect(screen.getByText("确认取消这个等待？")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "保留等待" }));
+		expect(screen.queryByText("确认取消这个等待？")).not.toBeInTheDocument();
+		expect(onCancel).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByRole("button", { name: "取消等待" }));
+		fireEvent.click(screen.getByRole("button", { name: "确认取消" }));
 		expect(onCancel).toHaveBeenCalledWith("hold:1");
 
 		rerender(<HoldCard holds={[HOLD]} onCancel={onCancel} cancelingId="hold:1" />);

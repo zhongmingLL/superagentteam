@@ -6,6 +6,7 @@ import type { AccountConfig, AgentCatalog, AgentConfig } from "@superagentteam/s
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type A2ARuntime, buildA2ARuntime } from "../src/app/a2a-runtime.ts";
+import { describeA2AV1Tools } from "../src/domains/a2a/tools/tool-surface.ts";
 import { buildRegistry } from "../src/domains/agents/registry.ts";
 import type { WorkerRpcConnection, WorkerSpawnPort } from "../src/domains/workers/pool.ts";
 import { F018Database } from "../src/infrastructure/db/database.ts";
@@ -167,6 +168,17 @@ afterEach(async () => {
 });
 
 describe("F087 hold tool surface H2", () => {
+	it("uses a discriminated oneOf for wake kinds", () => {
+		const spec = describeA2AV1Tools().find((item) => item.name === "superagentteam_hold_ball")!;
+		const wake = (
+			spec.inputSchema as {
+				properties: { wake: { anyOf?: unknown[]; oneOf?: unknown[] } };
+			}
+		).properties.wake;
+		expect(wake.anyOf).toBeUndefined();
+		expect(wake.oneOf).toHaveLength(3);
+	});
+
 	it("arms a timer hold through the control bridge and drops the dead firePolicy", async () => {
 		const world = makeWorld();
 		runtimes.push(world.runtime);

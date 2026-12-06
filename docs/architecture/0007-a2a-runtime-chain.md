@@ -3339,6 +3339,8 @@ credential allowlist 保护。agent 没有 cancel 工具，取消走 operator AP
 `DELETE /api/threads/:threadId/holds/:holdId` 带 CSRF 取消 active hold；woken/expired
 返回 `hold_not_cancelable`，已 cancelled 幂等返回。Hub 的 HoldCard 只展示 waiting/wake/
 terminal 状态，不把 hold 伪装成通用定时任务。
+Thread soft-delete 先 retire active holds、再 softDelete；两者是两个事务，窗口内残留的
+active hold 由 recovery sweep 终态化，修改 sweep 时必须保留这个兜底。
 
 ## 4. 数据模型
 

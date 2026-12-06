@@ -76,6 +76,8 @@ test("F087 HoldCard shows the active wait, cancels, and fits 1440/390", async ({
 	await page.screenshot({ path: resolve(shotDir, "f087-hold-card-390.png") });
 
 	await card.getByRole("button", { name: "取消等待" }).click();
+	await expect(card).toContainText("确认取消这个等待？");
+	await card.getByRole("button", { name: "确认取消" }).click();
 	await expect.poll(() => deletes).toBe(1);
 	await expect(card).toBeHidden();
 });

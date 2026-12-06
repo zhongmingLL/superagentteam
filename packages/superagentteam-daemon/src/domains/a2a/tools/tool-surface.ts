@@ -149,10 +149,19 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 						cwd: { type: "string", minLength: 1 },
 						timeoutMs: { type: "integer", minimum: 1_000, maximum: 3_600_000 },
 					},
-					anyOf: [
-						{ required: ["kind", "afterMs", "waitFor"] },
-						{ required: ["kind", "argv"] },
-						{ required: ["kind", "waitFor"] },
+					oneOf: [
+						{
+							properties: { kind: { const: "timer" } },
+							required: ["kind", "afterMs", "waitFor"],
+						},
+						{
+							properties: { kind: { const: "command" } },
+							required: ["kind", "argv"],
+						},
+						{
+							properties: { kind: { const: "event" } },
+							required: ["kind", "waitFor"],
+						},
 					],
 				},
 			},

@@ -25,6 +25,7 @@ export type HoldErrorCode =
 	| "hold_agent_disabled"
 	| "hold_account_unavailable"
 	| "hold_event_source_unavailable"
+	| "hold_command_unavailable"
 	| "hold_quota_exceeded"
 	| "pi_ext_tool_call_conflict"
 	| "hold_not_found"
@@ -318,7 +319,6 @@ export class HoldService {
 				handlerKind: "hold_wake",
 				payload: { holdId },
 				owner: { kind: "system", service: "hold-ball" },
-				firePolicy: { deferWhileThreadBusy: true, deferIntervalMs: 30_000, maxDefers: 10 },
 				now,
 			});
 			if (registered.outcome === "conflict") {
@@ -519,6 +519,10 @@ export class HoldService {
 
 	get(holdId: string): Hold | null {
 		return this.store.get(holdId);
+	}
+
+	getActive(threadId: string, agentId: string): Hold | null {
+		return this.store.getActive(threadId, agentId);
 	}
 
 	list(threadId: string, status?: HoldStatus): Hold[] {

@@ -23,6 +23,8 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"cross_post_message",
 	"multi_mention",
 	"thread_context",
+	"hold_ball",
+	"get_hold_status",
 ] as const;
 
 export type A2ACredentialTool = (typeof A2A_CREDENTIAL_TOOL_NAMES)[number];

@@ -8,6 +8,8 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_cross_post_message",
 	"superagentteam_multi_mention",
 	"superagentteam_thread_context",
+	"superagentteam_hold_ball",
+	"superagentteam_get_hold_status",
 ] as const;
 
 export type A2A_V1ToolName = (typeof A2A_V1_TOOL_NAMES)[number];
@@ -17,6 +19,9 @@ export const A2A_PROMPT_GUIDELINES = [
 	"A2A targets are typed {kind:'agent', id}; text @ does not route.",
 	"Your ordinary final answer is committed to this thread automatically. Do NOT call superagentteam_post_message just to publish your final answer; use it only for a separate mid-turn update or to wake another agent.",
 	"Use superagentteam_thread_context to read a bounded window before replying.",
+	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
+	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
+	"After a hold wake, re-evaluate nextStep against the current thread and user instructions; do not blindly execute a stale instruction.",
 ] as const;
 
 export interface A2A_V1ToolSpec {
@@ -104,6 +109,51 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				after: { type: "integer", minimum: 0, maximum: 50 },
 				limit: { type: "integer", minimum: 1, maximum: 200 },
 				cursor: { type: "string", minLength: 1 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_hold_ball",
+		description:
+			"Declare a bounded timer self-wake for an external condition the harness cannot see. NOT for waiting for the operator or another cat, review/approval, status updates, or hesitation. Single slot per (thread, agent): a second call replaces the previous hold. Max 1 hour; timer holds count toward a default 3-per-rolling-hour quota. Wake enqueues through invocation_queue; the thread does not need to be idle first.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["reason", "nextStep", "wake"],
+			properties: {
+				reason: { type: "string", minLength: 1, maxLength: 500 },
+				nextStep: { type: "string", minLength: 1, maxLength: 500 },
+				wake: {
+					type: "object",
+					additionalProperties: false,
+					required: ["kind", "afterMs", "waitFor"],
+					properties: {
+						kind: { type: "string", const: "timer" },
+						afterMs: { type: "integer", minimum: 5_000, maximum: 3_600_000 },
+						waitFor: {
+							type: "object",
+							additionalProperties: false,
+							required: ["subject", "expectedSignal", "deadlineAt"],
+							properties: {
+								subject: { type: "string", minLength: 1, maxLength: 200 },
+								expectedSignal: { type: "string", minLength: 1, maxLength: 200 },
+								deadlineAt: { type: "integer", minimum: 1 },
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+	{
+		name: "superagentteam_get_hold_status",
+		description:
+			"Read the current active hold or an exact hold in your thread. Read-only: it never wakes, retries, or executes a stale nextStep. Command output is not available in v1.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			properties: {
+				holdId: { type: "string", minLength: 1 },
 			},
 		},
 	},

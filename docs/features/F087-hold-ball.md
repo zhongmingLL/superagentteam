@@ -19,10 +19,10 @@ source_mission: "F086 Hold Ball 调研与设计（renumbered to F087；F086=sche
 > 本设计不得与 0007 的 thread-first / InvocationQueue / TurnExecution 契约冲突；
 > 若冲突，先改 0007 或本设计，不在代码里另造语义。
 >
-> **状态：review（H1 implemented；H2/H3 pending）。** F086 scheduler merged into
+> **状态：review（H1 merged；H2 implemented；H3/H4/H5 pending）。** F086 scheduler merged into
 > `superagentteam-work` at `f3ec041d` (PR #427, reviewed head `769a3c131`, CI 7/7).
-> F087 H1 timer hold store/service/wake is implemented on baseline `f80b8ac8`; tool/control
-> (H2), operator API + HoldCard (H3), command (H4), event (H5) remain pending.
+> F087 H1 merged at `e6592d5b`; H2 tool/control is implemented on that baseline. Operator
+> API + HoldCard (H3), command (H4), event (H5) remain pending.
 >
 > **编号/依赖（2026-12-07）**：F086 现在是 Scheduled Trigger Engine；本文件是 F087 Hold Ball。
 > F087 消费 F086 scheduler：timer 通过 F086 的 once trigger 触发；本文原专用 `HoldScheduler` 段落
@@ -35,8 +35,10 @@ F087 does not own a timer loop. The exact integration with the implemented F086 
 
 - `HoldService.arm` registers one F086 `once` trigger:
   - `handlerKind: "hold_wake"`, `payload: { holdId }`;
-  - `trigger: { kind: "once", fireAt: wakeAt }`;
-  - `firePolicy: { deferWhileThreadBusy: true, deferIntervalMs: 30_000, maxDefers: 10 }`.
+  - `trigger: { kind: "once", fireAt: wakeAt }`.
+- Hold wake does **not** use F086 fire-time defer. A due hold wakes and enqueues even when
+  the thread is busy; `invocation_queue` / `QueueProcessor` serialize delivery until the
+  agent is free. Defer would only add latency and conflict with the recovery sweep.
 - Runtime calls `SchedulerService.registerHandler("hold_wake", holdWakeHandler)` after the hold
   service is constructed; `hold_wake` is a supported `ScheduledHandlerKind` and payload
   `{ holdId }` is validated by F086. The handler calls `HoldService.wake(holdId, runId)`.
@@ -668,12 +670,12 @@ DELETE 幂等：已 cancelled 返回原状态；已 woken/expired 返回 409 `ho
 
 **AC**
 
-- [ ] AC-1: `superagentteam_hold_ball` timer 合约可用；边界/互斥/等待源校验完整。
+- [x] AC-1: `superagentteam_hold_ball` timer 合约可用；边界/互斥/等待源校验完整（H2）。
 - [x] AC-2: 单槽原子替换；`supersededHoldId` 可见；失败回滚保留旧 hold（H1 service）。
 - [x] AC-3: 配额默认 3/1h；第 4 次拒绝；rejected 不计数；配置可调（H1 service）。
 - [x] AC-4: timer 到点恰好一次 wake；message + queue entry + hold 状态同事务（H1 service）。
 - [x] AC-5: operator 新消息只 retire 被 target agent 的 timer hold；其他 agent 不受影响（H1 ingress）。
-- [ ] AC-6: operator Hub 可取消；cancel vs wake 不产生双终态。
+- [ ] AC-6: operator Hub 可取消；cancel vs wake 不产生双终态（service 已串行化，Hub/API 待 H3）。
 - [x] AC-7: daemon 重启：SLA 内补发（带 lateness）、SLA 外 expired、无重复 wake（H1 recovery sweep）。
 - [ ] AC-8: thread 删除/agent disabled 有 typed terminal 结果。
 - [ ] AC-9: 时间线 HoldCard 1440/390 可读可取消；不显示成 generic timer。
@@ -726,8 +728,18 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 - Verification: `f087-hold-service.test.ts` 12/12；受影响 scheduler/migration/schema/ingress/
   recovery 92/92；daemon build pass；biome pass。Root `tsc` 仍受既有 model-data
   hydration 缺失影响，不作为 full-green 声明。
-- Pending: H2 tool/control、H3 operator API + HoldCard、H4 managed command、H5 event；
+- Pending: H3 operator API + HoldCard、H4 managed command、H5 event；
   fullstack wake E2E、thread-delete wiring、operator cancel API。
+
+## 7.2 H2 progress（2026-12-07）
+
+- H2 implemented: `superagentteam_hold_ball` + `superagentteam_get_hold_status` tool specs；
+  A2A control dispatch；credential allowlist；prompt guidelines；timer-only schema，
+  command/event 返回 typed unavailable；own-thread status / cross-thread `hold_not_found`。
+- Removed the dead hold-arm `firePolicy`: hold wake relies on `invocation_queue` serialization,
+  not F086 fire-time defer. §0.1 与 0007 已同步。
+- Verification: `f087-hold-tool.test.ts` 4/4 + hold service 12/12 + updated tool bridge；
+  targeted 5 files / 28 tests pass；daemon build pass。
 
 ## 8. 测试与验证
 

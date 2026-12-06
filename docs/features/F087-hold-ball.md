@@ -19,14 +19,31 @@ source_mission: "F086 Hold Ball 调研与设计（renumbered to F087；F086=sche
 > 本设计不得与 0007 的 thread-first / InvocationQueue / TurnExecution 契约冲突；
 > 若冲突，先改 0007 或本设计，不在代码里另造语义。
 >
-> **状态：design-review（operator review pending）。** 通过前不写产品代码、
-> 不建实现 worktree。代码基线：`origin/superagentteam-work` @ `359942ab2`
->（2026-12-07 核对）。
+> **状态：planned（implementation blocked by F086 review/merge）。** F086 scheduler code is in
+> PR #427 (`feat/f086-scheduler` @ `cfc3afcde`, stacked on `359942ab2`). F087 starts after
+> the F086 contract is accepted; no F087 product code before that.
 >
 > **编号/依赖（2026-12-07）**：F086 现在是 Scheduled Trigger Engine；本文件是 F087 Hold Ball。
 > F087 消费 F086 scheduler：timer 通过 F086 的 once trigger 触发；本文原专用 `HoldScheduler` 段落
 > 由 F086 `ScheduledTriggerEngine` 取代，hold domain 仍拥有 `holds`、状态、取消、配额和 UI。
 > 代码基线更新为 `359942ab2`。
+
+## 0.1 F086 scheduler integration（implementation contract）
+
+F087 does not own a timer loop. The exact integration with the implemented F086 engine:
+
+- `HoldService.arm` registers one F086 `once` trigger:
+  - `handlerKind: "hold_wake"`, `payload: { holdId }`;
+  - `trigger: { kind: "once", fireAt: wakeAt }`;
+  - `firePolicy: { deferWhileThreadBusy: true, deferIntervalMs: 30_000, maxDefers: 10 }`.
+- Runtime calls `SchedulerService.registerHandler("hold_wake", holdWakeHandler)` after the hold
+  service is constructed; the handler calls `HoldService.wake(holdId, runId)`.
+- `holds.scheduler_trigger_id` stores the F086 trigger id; cancel/supersede/auto-retire cancels it.
+- `HoldService.wake` owns the hold status + wake message + `message_wake` admission; F086 owns
+  trigger claim/run/ledger settlement.
+- Managed-command fallback deadline also uses an F086 `once` trigger; the command runner owns
+  execution and terminal result, and calls `HoldService.wake` on completion.
+- Event mode remains F087 Phase 3; no source adapter means no arm.
 
 ## 0. 结论先行
 

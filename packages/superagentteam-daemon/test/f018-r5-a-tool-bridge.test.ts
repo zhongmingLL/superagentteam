@@ -13,7 +13,15 @@ import superagentteamA2AExtension from "../src/pi-worker/a2a-extension.ts";
 
 const dirs: string[] = [];
 const ACCOUNT: AccountConfig = { ref: "main", provider: "pi", apiKeyRef: "KEY", models: ["m1"] };
-const ALLOWED = ["post_message", "cross_post_message", "multi_mention", "thread_context", "create_rich_block"];
+const ALLOWED = [
+	"post_message",
+	"cross_post_message",
+	"multi_mention",
+	"thread_context",
+	"hold_ball",
+	"get_hold_status",
+	"create_rich_block",
+];
 
 function agentConfig(id: string): AgentConfig {
 	return {
@@ -262,7 +270,7 @@ describe("F018 R5-a A2A control bridge", () => {
 		expect((denied.error as { code: string }).code).toBe("tool_not_allowed");
 	});
 
-	it("registers the five v1 tools and executes through the extension", async () => {
+	it("registers the seven v1 tools and executes through the extension", async () => {
 		const w = makeWorld();
 		runtimes.push(w.runtime);
 		await w.runtime.control!.start();
@@ -279,6 +287,8 @@ describe("F018 R5-a A2A control bridge", () => {
 		expect([...tools.keys()].sort()).toEqual([
 			"superagentteam_create_rich_block",
 			"superagentteam_cross_post_message",
+			"superagentteam_get_hold_status",
+			"superagentteam_hold_ball",
 			"superagentteam_multi_mention",
 			"superagentteam_post_message",
 			"superagentteam_thread_context",

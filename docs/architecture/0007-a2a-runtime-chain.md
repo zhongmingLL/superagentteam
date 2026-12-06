@@ -3321,6 +3321,8 @@ HoldService.arm（单事务）
 hold 标为 `superseded` 并取消其 scheduler trigger。timer 到点走 F086 once trigger；
 deadline 先到则 `expired` 且不投递。operator cancel 与 wake 依赖 SQLite 单写事务串行化：
 先 wake 则 cancel 返回 `hold_already_woken`，先 cancel 则 wake 看到非 active 不投递。
+hold wake **不做 fire-time defer**：到点直接投递，thread 忙由 `invocation_queue` /
+`QueueProcessor` 串行化；否则 recovery sweep 与 defer 会互相抵消。
 
 **新输入 retire**：operator 新消息在同一 ingress 事务内只取消被 target agent 的
 active timer/event hold，不取消同 thread 其他 agent 的 hold；A2A 消息不自动 retire。
@@ -3328,6 +3330,10 @@ active timer/event hold，不取消同 thread 其他 agent 的 hold；A2A 消息
 **非目标**：不做通用 cron/周期任务、跨 thread hold、多 hold per agent、Task/handoff/
 custody、第二 queue、legacy task-first 表读写。managed command 与 event source 是
 F087 Phase 2/3，不进入 H1。
+
+**模型面**：`superagentteam_hold_ball` 只开放 timer 合约（reason/nextStep/afterMs/
+waitFor），`superagentteam_get_hold_status` 只读当前或 exact hold；两者都由 child
+credential allowlist 保护。agent 没有 cancel 工具，取消走 operator API / Hub。
 
 ## 4. 数据模型
 

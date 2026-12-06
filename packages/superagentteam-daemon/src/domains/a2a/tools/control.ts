@@ -4,9 +4,11 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import type { InvocationCredential, ThreadContextInput, TurnExecution } from "@superagentteam/shared/types";
+import type { Hold, InvocationCredential, ThreadContextInput, TurnExecution } from "@superagentteam/shared/types";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../../observability/runtime-telemetry.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
+import { HoldError } from "../../holds/index.ts";
+import type { HoldService } from "../../holds/service.ts";
 import type { TurnExecutionStore } from "../../invocation/index.ts";
 import { RichBlockError, type RichBlockService } from "../../rich-blocks/service.ts";
 import type { WorkerBindingStore, WorkerStore } from "../../workers/store.ts";
@@ -59,6 +61,7 @@ export interface A2AControlServerDeps {
 	multiMention: MultiMentionOrchestrator;
 	threadContext: ThreadContextService;
 	richBlocks: RichBlockService;
+	holds: HoldService;
 	/** F055: thread-first tool spans (best-effort). */
 	telemetry?: RuntimeTelemetry;
 	clock?: () => number;
@@ -97,6 +100,13 @@ function objectInput(value: unknown): Record<string, unknown> {
 		throw new A2AControlError("invalid_request", "input must be an object");
 	}
 	return value as Record<string, unknown>;
+}
+
+function requiredInteger(value: unknown, field: string): number {
+	if (typeof value !== "number" || !Number.isInteger(value)) {
+		throw new A2AControlError("invalid_request", `${field} must be an integer`);
+	}
+	return value;
 }
 
 export class A2AControlServer {
@@ -219,7 +229,12 @@ export class A2AControlServer {
 			const result = await this.handle(request);
 			this.reply(socket, { id: request.id, ok: true, result });
 		} catch (error) {
-			if (error instanceof A2AControlError || error instanceof A2AToolError || error instanceof RichBlockError) {
+			if (
+				error instanceof A2AControlError ||
+				error instanceof A2AToolError ||
+				error instanceof RichBlockError ||
+				error instanceof HoldError
+			) {
 				this.reply(socket, { id: request.id, ok: false, error: { code: error.code, message: error.message } });
 				return;
 			}
@@ -334,6 +349,12 @@ export class A2AControlServer {
 						input as ThreadContextInput,
 					);
 					break;
+				case "superagentteam_hold_ball":
+					result = this.handleHoldBall(credential, turn, input, piExtToolCallId);
+					break;
+				case "superagentteam_get_hold_status":
+					result = this.handleGetHoldStatus(credential, input);
+					break;
 			}
 			span?.setStatus("ok");
 			return result;
@@ -346,6 +367,82 @@ export class A2AControlServer {
 			span?.end();
 			this.telemetry.recordTool(credentialTool, "a2a", status);
 		}
+	}
+
+	private handleHoldBall(
+		credential: InvocationCredential,
+		turn: TurnExecution,
+		input: Record<string, unknown>,
+		piExtToolCallId: string,
+	): unknown {
+		const reason = requiredString(input.reason, "reason");
+		const nextStep = requiredString(input.nextStep, "nextStep");
+		const wake = objectInput(input.wake);
+		const kind = requiredString(wake.kind, "wake.kind");
+		if (kind === "command") {
+			throw new HoldError("hold_command_unavailable", "hold_command_available_in_phase_2");
+		}
+		if (kind !== "timer") {
+			throw new HoldError("hold_event_source_unavailable", "hold_event_source_unavailable");
+		}
+		const afterMs = requiredInteger(wake.afterMs, "wake.afterMs");
+		const waitFor = objectInput(wake.waitFor);
+		const subject = requiredString(waitFor.subject, "wake.waitFor.subject");
+		const expectedSignal = requiredString(waitFor.expectedSignal, "wake.waitFor.expectedSignal");
+		const deadlineAt = requiredInteger(waitFor.deadlineAt, "wake.waitFor.deadlineAt");
+		const armed = this.deps.holds.arm({
+			threadId: credential.threadId,
+			userId: credential.userId,
+			agentId: credential.agentId,
+			sourceTurnExecutionId: credential.turnExecutionId,
+			sourceMessageId: turn.causal.triggerMessageId ?? `turn:${credential.turnExecutionId}`,
+			toolCallId: piExtToolCallId,
+			reason,
+			nextStep,
+			afterMs,
+			waitFor: { subject, expectedSignal, deadlineAt },
+			now: this.clock(),
+		});
+		return {
+			status: "held",
+			holdId: armed.hold.holdId,
+			mode: armed.hold.mode,
+			wakeAt: armed.wakeAt,
+			deadlineAt: armed.deadlineAt,
+			holdsInWindow: armed.holdsInWindow,
+			maxHoldsPerWindow: armed.maxHoldsPerWindow,
+			supersededHoldId: armed.supersededHoldId,
+			replayed: armed.outcome === "replayed",
+		};
+	}
+
+	private handleGetHoldStatus(credential: InvocationCredential, input: Record<string, unknown>): unknown {
+		const requestedHoldId =
+			typeof input.holdId === "string" && input.holdId.trim() !== "" ? input.holdId.trim() : null;
+		if (requestedHoldId) {
+			const hold = this.deps.holds.get(requestedHoldId);
+			if (!hold || hold.threadId !== credential.threadId) {
+				throw new HoldError("hold_not_found", `hold_not_found: ${requestedHoldId}`);
+			}
+			return hold.agentId === credential.agentId
+				? this.holdStatusView(hold, true)
+				: this.holdStatusView(hold, false);
+		}
+		const active = this.deps.holds.getActive(credential.threadId, credential.agentId);
+		return active ? this.holdStatusView(active, true) : { status: "none", holdId: null };
+	}
+
+	private holdStatusView(hold: Hold, full: boolean): Record<string, unknown> {
+		if (full) return { ...hold };
+		return {
+			holdId: hold.holdId,
+			threadId: hold.threadId,
+			agentId: hold.agentId,
+			mode: hold.mode,
+			status: hold.status,
+			wakeAt: hold.wakeAt,
+			deadlineAt: hold.deadlineAt,
+		};
 	}
 
 	private resolveWorker(

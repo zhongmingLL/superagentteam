@@ -219,6 +219,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 				multiMention: multiMentionOrchestrator,
 				threadContext,
 				richBlocks,
+				holds,
 				telemetry,
 				clock,
 			})

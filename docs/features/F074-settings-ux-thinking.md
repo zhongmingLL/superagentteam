@@ -133,4 +133,16 @@ operator 2026-12-06 live 反馈：Settings 向 thread 设计靠齐；列表栏�
 - Design screenshots: `docs/design/F074/f074-settings-before-1440.png`、
   `f074-settings-shared-260-1440.png`、`f074-settings-shared-320-1440.png`、
   `f074-thread-shared-320-1440.png`、`f074-settings-390.png`。
-- PR: pending review（F074 follow-up）。
+- PR #417 merged `a8aa77fca`（砚砚 approve @ `446400902`，CI 7/7）。
+
+### Live acceptance（2026-12-06）
+
+- Runtime 3005/3014 updated to `a8aa77fca`（bootSequence 192）；`runtime status --check-write`
+  health/write path ok。
+- Settings 初始 260px；nav 只有 1px border-right，resize 伪线 `rgba(0,0,0,0)`；无 eyebrow/back。
+- 双向联动实测：Settings 拖到 300 → localStorage=300 → thread 侧栏读 300；thread 拖到
+  320 → 回到 Settings 为 320。
+- 390：无 Back to threads、无 eyebrow、无横向溢出。
+- Screenshots: `docs/design/F074/f074-live-settings-1440.png`、
+  `f074-live-settings-320-1440.png`、`f074-live-thread-320-1440.png`、
+  `f074-live-settings-390.png`。

@@ -124,6 +124,9 @@ operator live 反馈：
   图片放进 `TurnContext.images`，文档仅在 prompt 中以 `[attachments: ...]` 引用。
 - Web 消息：图片仍渲染缩略图；文档/压缩包渲染文件卡片链接。
 - 测试：`f076` execution row 对齐断言改为 composer group（`+` + 输入框）。
+- 实机验收发现空态 box 为 74px：textarea 与发送行仍是上下兄弟节点；已把
+  textarea 收进 `.st-composer-inputrow`，空态恢复 38px，并补 E2E 护栏
+  （空态等高、多行时 `+` 中心对齐）。
 
 验证：
 

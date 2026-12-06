@@ -44,6 +44,36 @@ test("F079 adds and removes a document attachment", async ({ page }) => {
 	await expect(page.getByText("report.pdf")).toHaveCount(0);
 });
 
+test("F079 keeps the plus and composer centered while the input grows", async ({ page }) => {
+	await page.goto("/");
+	await page.getByRole("link", { name: /F079 Composer E2E/ }).click();
+	await expect(page).toHaveURL(/\/thread\//);
+
+	const plus = page.locator(".st-composer-plus");
+	const box = page.locator(".st-composer-box");
+	await expect
+		.poll(async () => {
+			const plusBox = await plus.boundingBox();
+			const composerBox = await box.boundingBox();
+			if (!plusBox || !composerBox) return 99;
+			const heightDelta = Math.abs(plusBox.height - composerBox.height);
+			const centerDelta = Math.abs(plusBox.y + plusBox.height / 2 - (composerBox.y + composerBox.height / 2));
+			return Math.max(heightDelta, centerDelta);
+		})
+		.toBeLessThanOrEqual(1);
+
+	await page.getByLabel("消息内容").fill("第一行\n第二行\n第三行");
+	await expect
+		.poll(async () => {
+			const plusBox = await plus.boundingBox();
+			const composerBox = await box.boundingBox();
+			if (!plusBox || !composerBox) return 99;
+			if (composerBox.height <= plusBox.height) return 98;
+			return Math.abs(plusBox.y + plusBox.height / 2 - (composerBox.y + composerBox.height / 2));
+		})
+		.toBeLessThanOrEqual(1);
+});
+
 test("F079 renders a persisted message image", async ({ page }) => {
 	await page.goto("/");
 	await page.getByRole("link", { name: /F079 Composer E2E/ }).click();

@@ -458,7 +458,8 @@ export function Composer({
 						{attachmentError}
 					</p>
 				) : null}
-				<textarea
+				<div className="st-composer-inputrow">
+					<textarea
 					ref={textareaRef}
 					value={content}
 					onChange={(event) => {
@@ -518,8 +519,7 @@ export function Composer({
 					aria-activedescendant={mention && mentionOptions.length > 0 ? `${mentionListId}-${activeMentionIndex}` : undefined}
 					rows={1}
 					readOnly={sending}
-				/>
-				<div className="st-composer-inputrow">
+					/>
 					<div className="st-composer-actions">
 						{hasLive ? (
 							<button

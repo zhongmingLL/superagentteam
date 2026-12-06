@@ -19,10 +19,11 @@ source_mission: "F086 Hold Ball 调研与设计（renumbered to F087；F086=sche
 > 本设计不得与 0007 的 thread-first / InvocationQueue / TurnExecution 契约冲突；
 > 若冲突，先改 0007 或本设计，不在代码里另造语义。
 >
-> **状态：review（H1/H2/H3 merged；H4 implemented, PR pending）。** F086 scheduler merged into
+> **状态：review（H1-H4 merged）。** F086 scheduler merged into
 > `superagentteam-work` at `f3ec041d` (PR #427, reviewed head `769a3c131`, CI 7/7).
-> F087 H1 merged at `e6592d5b`; H2 at `24730a4d`; H3 at `682d4e86`. H4 managed command is
-> implemented and security-reviewed; event (H5) remains optional/pending.
+> F087 H1 merged at `e6592d5b`; H2 at `24730a4d`; H3 at `682d4e86`; H4 managed command at
+> `1e23e020` (PR #432, reviewed head `f4b3c81f8`, CI 7/7). fullstack command E2E is the
+> remaining follow-up; event (H5) remains optional/pending.
 >
 > **编号/依赖（2026-12-07）**：F086 现在是 Scheduled Trigger Engine；本文件是 F087 Hold Ball。
 > F087 消费 F086 scheduler：timer 通过 F086 的 once trigger 触发；本文原专用 `HoldScheduler` 段落
@@ -771,8 +772,13 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 - Security review signed 2026-12-07 with required conditions A (queued window) and D
   (pid+starttime), plus B/C/E/F convergence requirements. History command values are shown in
   waiting/wake/terminal messages and HoldCard; command output is untrusted data.
-- Verification: runner 12/12; control tool 6/6; hold API 4/4; hold service 12/12; targeted
-  daemon 86/86; web HoldCard/store/thread-page 15/15; daemon build/typecheck + web typecheck pass.
+- P1 re-review fix: new operator input retires the wake carrier but does not terminate the
+  command (F087 §4.7 / DP-F087-4); completion records exit/duration without waking or
+  overwriting the cancelled hold. Operator cancel and thread delete still kill the process group.
+- Verification: command runner 13/13; control tool 6/6; hold API 4/4; hold service 12/12;
+  targeted daemon 9 files/75 tests; web HoldCard/store/thread-page 3 files/16 tests;
+  daemon build + web build/typecheck pass; CI 7/7 at `f4b3c81f8`.
+- Merged at `1e23e020` (PR #432). Remaining: fullstack command E2E. H5 event is optional.
 
 ## 8. 测试与验证
 

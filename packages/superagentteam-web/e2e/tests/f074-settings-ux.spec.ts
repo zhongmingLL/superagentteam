@@ -11,6 +11,7 @@ test("F074 resizes Settings nav and saves agent thinking level", async ({ page }
 	expect(await page.locator(".st-settings-nav").evaluate((element) => getComputedStyle(element).borderRightWidth)).toBe(
 		"1px",
 	);
+	await separators.hover();
 	expect(
 		await separators.evaluate((element) => getComputedStyle(element, "::after").backgroundColor),
 	).toBe("rgba(0, 0, 0, 0)");
@@ -67,6 +68,9 @@ test("F074 shares one sidebar width between Settings and threads", async ({ page
 	const threadBox = await threadSeparator.boundingBox();
 	if (!threadBox) throw new Error("thread separator has no box");
 	await page.mouse.move(threadBox.x + threadBox.width / 2, threadBox.y + threadBox.height / 2);
+	expect(
+		await threadSeparator.evaluate((element) => getComputedStyle(element, "::after").backgroundColor),
+	).toBe("rgba(0, 0, 0, 0)");
 	await page.mouse.down();
 	await page.mouse.move(threadBox.x + threadBox.width / 2 + 20, threadBox.y + threadBox.height / 2, { steps: 4 });
 	await page.mouse.up();

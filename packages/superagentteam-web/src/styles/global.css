@@ -264,21 +264,6 @@ svg {
 	cursor: col-resize;
 }
 
-.st-sidebar-resize::after {
-	content: "";
-	position: absolute;
-	top: 8px;
-	right: 2px;
-	bottom: 8px;
-	width: 2px;
-	border-radius: 999px;
-	background: transparent;
-}
-
-.st-sidebar-resize:hover::after {
-	background: var(--st-primary-soft);
-}
-
 .st-sidebar-header {
 	display: flex;
 	align-items: flex-start;
@@ -5458,21 +5443,6 @@ svg {
 	z-index: 2;
 	width: 8px;
 	cursor: col-resize;
-}
-
-.st-settings-nav-resize::after {
-	content: "";
-	position: absolute;
-	top: 8px;
-	right: 2px;
-	bottom: 8px;
-	width: 2px;
-	border-radius: 999px;
-	background: transparent;
-}
-
-.st-settings-nav-resize:hover::after {
-	background: var(--st-primary-soft);
 }
 
 .st-settings-brand h1 {

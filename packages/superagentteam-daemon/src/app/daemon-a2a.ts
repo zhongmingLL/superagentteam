@@ -183,6 +183,11 @@ export class A2ADaemonControlPlane {
 			await this.runtime.control?.start();
 			const recovery = this.runtime.startup.recover(this.clock());
 			this.recoveredInterruptedRuns = recovery.childrenInterrupted;
+			try {
+				this.runtime.holdCommands?.recover(this.clock());
+			} catch (error) {
+				this.recordLoopError(error);
+			}
 			this.runtime.scheduler.start();
 			this.started = true;
 			this.sweepWorkerDirs();

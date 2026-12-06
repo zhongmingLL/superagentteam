@@ -9954,6 +9954,14 @@ svg {
 	font-size: var(--st-text-body);
 }
 
+.st-hold-command {
+	margin: 2px 0 0;
+	color: var(--st-ink);
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-meta);
+	overflow-wrap: anywhere;
+}
+
 .st-hold-signal {
 	margin: 0;
 	color: var(--st-muted);

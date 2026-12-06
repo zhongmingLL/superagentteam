@@ -39,6 +39,13 @@ export function HoldCard({ holds, error, cancelingId, onCancel }: HoldCardProps)
 						<span className="st-hold-agent">{hold.agentId}</span>
 					</div>
 					<p className="st-hold-reason">{hold.reason}</p>
+					{hold.command ? (
+						<p className="st-hold-command">
+							命令：{hold.command.argv.join(" ")} · {hold.command.status}
+							{hold.command.exitCode === null ? "" : ` · exit ${hold.command.exitCode}`}
+							{hold.command.timedOut ? " · 超时" : ""}
+						</p>
+					) : null}
 					<p className="st-hold-signal">
 						{hold.waitFor?.subject ?? "未指定对象"} · {hold.waitFor?.expectedSignal ?? "未指定信号"}
 					</p>

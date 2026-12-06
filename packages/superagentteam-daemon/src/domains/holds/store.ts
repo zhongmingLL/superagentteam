@@ -1,5 +1,13 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { Hold, HoldEvent, HoldMode, HoldStatus, HoldWaitFor } from "@superagentteam/shared/types";
+import type {
+	Hold,
+	HoldCommand,
+	HoldCommandStatus,
+	HoldEvent,
+	HoldMode,
+	HoldStatus,
+	HoldWaitFor,
+} from "@superagentteam/shared/types";
 
 // F087 Hold Store: hold state truth + append-only audit events.
 // All methods are non-transactional. HoldService owns the atomic arm/wake/cancel
@@ -39,6 +47,29 @@ interface HoldEventRow {
 	kind: string;
 	payload_json: string;
 	at: number;
+}
+
+interface HoldCommandRow {
+	command_job_id: string;
+	hold_id: string;
+	command_json: string;
+	cwd: string;
+	timeout_ms: number;
+	status: HoldCommandStatus;
+	pid: number | null;
+	process_identity: string | null;
+	exit_code: number | null;
+	timed_out: number;
+	cancelled: number;
+	duration_ms: number | null;
+	output_tail: string | null;
+	output_truncated: number;
+	log_path: string | null;
+	idempotency_key: string;
+	started_at: number | null;
+	ended_at: number | null;
+	created_at: number;
+	updated_at: number;
 }
 
 function parseWaitFor(raw: string | null): HoldWaitFor | undefined {
@@ -87,6 +118,29 @@ function mapEvent(row: HoldEventRow): HoldEvent {
 	};
 }
 
+function mapCommand(row: HoldCommandRow): HoldCommand {
+	return {
+		commandJobId: row.command_job_id,
+		holdId: row.hold_id,
+		argv: JSON.parse(row.command_json) as string[],
+		cwd: row.cwd,
+		timeoutMs: row.timeout_ms,
+		status: row.status,
+		pid: row.pid,
+		processIdentity: row.process_identity,
+		exitCode: row.exit_code,
+		timedOut: row.timed_out === 1,
+		cancelled: row.cancelled === 1,
+		durationMs: row.duration_ms,
+		outputTail: row.output_tail,
+		outputTruncated: row.output_truncated === 1,
+		logPath: row.log_path,
+		createdAt: row.created_at,
+		startedAt: row.started_at,
+		endedAt: row.ended_at,
+	};
+}
+
 export interface InsertHoldInput {
 	holdId: string;
 	threadId: string;
@@ -117,6 +171,36 @@ export interface MarkHoldTerminalInput {
 	reason: string;
 	cancelledBy?: unknown;
 	supersededByHoldId?: string;
+}
+
+export interface InsertHoldCommandInput {
+	commandJobId: string;
+	holdId: string;
+	argv: string[];
+	cwd: string;
+	timeoutMs: number;
+	idempotencyKey: string;
+	now: number;
+}
+
+export interface MarkCommandRunningInput {
+	commandJobId: string;
+	pid: number | null;
+	processIdentity: string | null;
+	logPath: string | null;
+	now: number;
+}
+
+export interface MarkCommandTerminalInput {
+	commandJobId: string;
+	status: Exclude<HoldCommandStatus, "queued" | "running">;
+	now: number;
+	exitCode?: number | null;
+	timedOut?: boolean;
+	cancelled?: boolean;
+	durationMs?: number | null;
+	outputTail?: string | null;
+	outputTruncated?: boolean;
 }
 
 export class HoldStore {
@@ -284,5 +368,137 @@ export class HoldStore {
 			.prepare("SELECT * FROM hold_events WHERE hold_id = ? ORDER BY at, event_id")
 			.all(holdId) as unknown as HoldEventRow[];
 		return rows.map(mapEvent);
+	}
+
+	insertCommand(input: InsertHoldCommandInput): HoldCommand {
+		this.db
+			.prepare(
+				`INSERT INTO hold_commands (
+					command_job_id, hold_id, command_json, cwd, timeout_ms, status,
+					pid, process_identity, exit_code, timed_out, cancelled, duration_ms,
+					output_tail, output_truncated, log_path, idempotency_key,
+					started_at, ended_at, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, 'queued', NULL, NULL, NULL, 0, 0, NULL, NULL, 0, NULL, ?, NULL, NULL, ?, ?)`,
+			)
+			.run(
+				input.commandJobId,
+				input.holdId,
+				JSON.stringify(input.argv),
+				input.cwd,
+				input.timeoutMs,
+				input.idempotencyKey,
+				input.now,
+				input.now,
+			);
+		return this.getCommand(input.commandJobId)!;
+	}
+
+	getCommand(commandJobId: string): HoldCommand | null {
+		const row = this.db.prepare("SELECT * FROM hold_commands WHERE command_job_id = ?").get(commandJobId) as
+			| HoldCommandRow
+			| undefined;
+		return row ? mapCommand(row) : null;
+	}
+
+	getCommandByHold(holdId: string): HoldCommand | null {
+		const row = this.db.prepare("SELECT * FROM hold_commands WHERE hold_id = ?").get(holdId) as
+			| HoldCommandRow
+			| undefined;
+		return row ? mapCommand(row) : null;
+	}
+
+	listCommandsByStatus(statuses: readonly HoldCommandStatus[], limit = 200): HoldCommand[] {
+		if (statuses.length === 0) return [];
+		const placeholders = statuses.map(() => "?").join(", ");
+		const rows = this.db
+			.prepare(
+				`SELECT * FROM hold_commands WHERE status IN (${placeholders})
+				 ORDER BY created_at ASC LIMIT ?`,
+			)
+			.all(...statuses, Math.max(1, Math.min(limit, 500))) as unknown as HoldCommandRow[];
+		return rows.map(mapCommand);
+	}
+
+	markCommandRunning(input: MarkCommandRunningInput): boolean {
+		const result = this.db
+			.prepare(
+				`UPDATE hold_commands
+				 SET status = 'running', pid = ?, process_identity = ?, log_path = ?,
+				     started_at = ?, updated_at = ?
+				 WHERE command_job_id = ? AND status = 'queued'`,
+			)
+			.run(input.pid, input.processIdentity, input.logPath, input.now, input.now, input.commandJobId);
+		return result.changes > 0;
+	}
+
+	setCommandProcess(
+		commandJobId: string,
+		input: { pid: number | null; processIdentity: string | null; now: number },
+	): boolean {
+		const result = this.db
+			.prepare(
+				`UPDATE hold_commands
+				 SET pid = COALESCE(?, pid), process_identity = COALESCE(?, process_identity), updated_at = ?
+				 WHERE command_job_id = ? AND status = 'running'`,
+			)
+			.run(input.pid, input.processIdentity, input.now, commandJobId);
+		return result.changes > 0;
+	}
+
+	markCommandTerminal(input: MarkCommandTerminalInput): boolean {
+		const result = this.db
+			.prepare(
+				`UPDATE hold_commands
+				 SET status = ?, exit_code = COALESCE(?, exit_code), timed_out = ?,
+				     cancelled = ?, duration_ms = COALESCE(?, duration_ms),
+				     output_tail = COALESCE(?, output_tail), output_truncated = ?,
+				     ended_at = ?, updated_at = ?
+				 WHERE command_job_id = ? AND status IN ('queued', 'running')`,
+			)
+			.run(
+				input.status,
+				input.exitCode ?? null,
+				input.timedOut === true ? 1 : 0,
+				input.cancelled === true ? 1 : 0,
+				input.durationMs ?? null,
+				input.outputTail ?? null,
+				input.outputTruncated === true ? 1 : 0,
+				input.now,
+				input.now,
+				input.commandJobId,
+			);
+		return result.changes > 0;
+	}
+
+	recordCommandExit(
+		commandJobId: string,
+		input: { exitCode: number | null; durationMs: number | null; now: number },
+	): boolean {
+		const result = this.db
+			.prepare(
+				`UPDATE hold_commands
+				 SET exit_code = COALESCE(?, exit_code), duration_ms = COALESCE(?, duration_ms), updated_at = ?
+				 WHERE command_job_id = ? AND status = 'cancelled'`,
+			)
+			.run(input.exitCode, input.durationMs, input.now, commandJobId);
+		return result.changes > 0;
+	}
+
+	countActiveCommands(): number {
+		const row = this.db
+			.prepare("SELECT COUNT(*) AS count FROM hold_commands WHERE status IN ('queued', 'running')")
+			.get() as { count: number };
+		return row.count;
+	}
+
+	countActiveCommandsForAgent(agentId: string): number {
+		const row = this.db
+			.prepare(
+				`SELECT COUNT(*) AS count FROM hold_commands AS c
+				 JOIN holds AS h ON h.hold_id = c.hold_id
+				 WHERE h.agent_id = ? AND c.status IN ('queued', 'running')`,
+			)
+			.get(agentId) as { count: number };
+		return row.count;
 	}
 }

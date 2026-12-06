@@ -3328,12 +3328,22 @@ hold wake **不做 fire-time defer**：到点直接投递，thread 忙由 `invoc
 active timer/event hold，不取消同 thread 其他 agent 的 hold；A2A 消息不自动 retire。
 
 **非目标**：不做通用 cron/周期任务、跨 thread hold、多 hold per agent、Task/handoff/
-custody、第二 queue、legacy task-first 表读写。managed command 与 event source 是
-F087 Phase 2/3，不进入 H1。
+custody、第二 queue、legacy task-first 表读写。event source 是 F087 Phase 3，不进入
+timer/command 路径。
 
-**模型面**：`superagentteam_hold_ball` 只开放 timer 合约（reason/nextStep/afterMs/
-waitFor），`superagentteam_get_hold_status` 只读当前或 exact hold；两者都由 child
-credential allowlist 保护。agent 没有 cancel 工具，取消走 operator API / Hub。
+**模型面**：`superagentteam_hold_ball` 开放 timer 与 managed command；event 仍返回 typed
+unavailable。`superagentteam_get_hold_status` 只读当前或 exact hold（owner/operator 可带
+command tail）。两者都由 child credential allowlist 保护。agent 没有 cancel 工具，取消
+走 operator API / Hub。
+
+**Managed command（H4）**：`hold_commands` 行在 arm 事务内以 `queued` 提交，launch 在
+commit 之后；重启时 queued 行直接 `lost`，不盲目 re-arm。执行边界是 argv 数组、cwd
+realpath 必须在 projectPath 子树、fresh env allowlist、独立进程组 + grace、timeout、
+8 KiB UTF-8-safe tail + 1 MiB operator-only log、全局 4 / 单 agent 1 并发。进程身份为
+pid + kernel starttime；重启只在身份精确匹配时通知进程组，否则只标 lost 并保留
+“进程可能仍在运行”的可见终态与日志路径。operator cancel、thread delete 与新输入 retire
+都会在 hold 事务提交后终止 command 的进程组；completion 迟到只补记 exit code，不回写
+terminal 状态、不触发 wake。
 
 **Operator 面**：`GET /api/threads/:threadId/holds` 读 thread 内 hold，
 `DELETE /api/threads/:threadId/holds/:holdId` 带 CSRF 取消 active hold；woken/expired
@@ -3349,7 +3359,7 @@ active hold 由 recovery sweep 终态化，修改 sweep 时必须保留这个兜
 > `turn_executions` → `invocation_attempts` → `response_drafts` →
 > `invocation_credentials` → `multi_mention_requests` → `multi_mention_responses`
 > → `multi_mention_callbacks` → `scheduled_triggers` → `scheduled_runs` → `holds`
-> → `hold_events`。`messages` 沿用现有表，先于引用它的表存在。
+> → `hold_events` → `hold_commands`。`messages` 沿用现有表，先于引用它的表存在。
 > 下文按逻辑分组展示，实际迁移按上述顺序创建；§4 是 target DDL 清单，
 > live 表的完整 as-built/映射以 0019 §4/§7 R6 为准（C4/F047）。
 

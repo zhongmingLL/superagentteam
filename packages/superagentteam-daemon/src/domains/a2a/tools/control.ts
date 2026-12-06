@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import type { Hold, InvocationCredential, ThreadContextInput, TurnExecution } from "@superagentteam/shared/types";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../../observability/runtime-telemetry.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
+import type { HoldCommandRunner } from "../../holds/command-runner.ts";
 import { HoldError } from "../../holds/index.ts";
 import type { HoldService } from "../../holds/service.ts";
 import type { TurnExecutionStore } from "../../invocation/index.ts";
@@ -62,6 +63,7 @@ export interface A2AControlServerDeps {
 	threadContext: ThreadContextService;
 	richBlocks: RichBlockService;
 	holds: HoldService;
+	holdCommands: HoldCommandRunner | null;
 	/** F055: thread-first tool spans (best-effort). */
 	telemetry?: RuntimeTelemetry;
 	clock?: () => number;
@@ -380,7 +382,55 @@ export class A2AControlServer {
 		const wake = objectInput(input.wake);
 		const kind = requiredString(wake.kind, "wake.kind");
 		if (kind === "command") {
-			throw new HoldError("hold_command_unavailable", "hold_command_available_in_phase_2");
+			if (!this.deps.holdCommands) {
+				throw new HoldError("hold_command_unavailable", "hold_command_runner_unavailable");
+			}
+			const now = this.clock();
+			const argv = Array.isArray(wake.argv) ? (wake.argv as string[]) : [];
+			const armed = this.deps.holds.armCommand({
+				threadId: credential.threadId,
+				userId: credential.userId,
+				agentId: credential.agentId,
+				sourceTurnExecutionId: credential.turnExecutionId,
+				sourceMessageId: turn.causal.triggerMessageId ?? `turn:${credential.turnExecutionId}`,
+				toolCallId: piExtToolCallId,
+				reason,
+				nextStep,
+				argv,
+				cwd: typeof wake.cwd === "string" ? wake.cwd : undefined,
+				timeoutMs: typeof wake.timeoutMs === "number" ? wake.timeoutMs : undefined,
+				now,
+			});
+			if (armed.outcome === "held") {
+				try {
+					this.deps.holdCommands.launch(armed.command.commandJobId);
+				} catch {
+					this.deps.holds.failCommandHold(
+						armed.command.holdId,
+						"hold_command_spawn_failed",
+						this.clock(),
+						"failed",
+					);
+				}
+			}
+			return {
+				status: "held",
+				holdId: armed.hold.holdId,
+				mode: armed.hold.mode,
+				wakeAt: armed.wakeAt,
+				deadlineAt: armed.deadlineAt,
+				holdsInWindow: armed.holdsInWindow,
+				maxHoldsPerWindow: armed.maxHoldsPerWindow,
+				supersededHoldId: armed.supersededHoldId,
+				replayed: armed.outcome === "replayed",
+				command: {
+					commandJobId: armed.command.commandJobId,
+					argv: armed.command.argv,
+					cwd: armed.command.cwd,
+					timeoutMs: armed.command.timeoutMs,
+					status: armed.command.status,
+				},
+			};
 		}
 		if (kind !== "timer") {
 			throw new HoldError("hold_event_source_unavailable", "hold_event_source_unavailable");
@@ -433,7 +483,7 @@ export class A2AControlServer {
 	}
 
 	private holdStatusView(hold: Hold, full: boolean): Record<string, unknown> {
-		if (full) return { ...hold };
+		if (full) return { ...hold, command: this.deps.holds.getCommand(hold.holdId) };
 		return {
 			holdId: hold.holdId,
 			threadId: hold.threadId,

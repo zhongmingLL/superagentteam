@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Hold, HoldStatus } from "@superagentteam/shared/types";
+import type { Hold, HoldCommand, HoldStatus } from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
@@ -12,6 +12,7 @@ const HOLD_PATH = /^\/api\/threads\/([^/]+)\/holds\/([^/]+)$/;
 
 export interface HoldView extends Hold {
 	cancelable: boolean;
+	command?: HoldCommand | null;
 }
 
 export interface HoldRoutes {
@@ -48,8 +49,8 @@ function isHoldStatus(value: string | null): value is HoldStatus {
 	);
 }
 
-function toView(hold: Hold): HoldView {
-	return { ...hold, cancelable: hold.status === "active" };
+function toView(hold: Hold, command?: HoldCommand | null): HoldView {
+	return { ...hold, cancelable: hold.status === "active", command: command ?? null };
 }
 
 export function createHoldRoutes(options: HoldRoutesOptions): HoldRoutes {
@@ -83,7 +84,9 @@ export function createHoldRoutes(options: HoldRoutesOptions): HoldRoutes {
 					sendError(response, 400, "invalid_status", "invalid hold status");
 					return true;
 				}
-				const holds = runtime.holds.list(threadId, status ?? undefined).map(toView);
+				const holds = runtime.holds
+					.list(threadId, status ?? undefined)
+					.map((hold) => toView(hold, runtime.holds.getCommand(hold.holdId)));
 				sendJson(response, 200, { threadId, holds });
 				return true;
 			}
@@ -104,7 +107,7 @@ export function createHoldRoutes(options: HoldRoutesOptions): HoldRoutes {
 				}
 
 				if (request.method === "GET") {
-					sendJson(response, 200, { hold: toView(hold) });
+					sendJson(response, 200, { hold: toView(hold, runtime.holds.getCommand(hold.holdId)) });
 					return true;
 				}
 
@@ -131,8 +134,11 @@ export function createHoldRoutes(options: HoldRoutesOptions): HoldRoutes {
 						sendError(response, 409, "hold_not_cancelable", `hold ${holdId} is ${result.hold.status}`);
 						return true;
 					}
+					if (result.hold.mode === "command") runtime.holdCommands?.cancelByHold(holdId);
 					options.changeBus?.publish(threadId, ["messages"]);
-					sendJson(response, 200, { hold: toView(result.hold) });
+					sendJson(response, 200, {
+						hold: toView(result.hold, runtime.holds.getCommand(result.hold.holdId)),
+					});
 					return true;
 				}
 			}

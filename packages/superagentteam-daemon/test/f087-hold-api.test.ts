@@ -88,6 +88,14 @@ describe("F087 hold operator API", () => {
 		};
 	}
 
+	async function waitFor(predicate: () => boolean, timeoutMs = 6_000): Promise<void> {
+		const start = Date.now();
+		while (!predicate()) {
+			if (Date.now() - start > timeoutMs) throw new Error("wait_timeout");
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		}
+	}
+
 	function arm(threadId: string, userId: string, agentId = "a1") {
 		seq += 1;
 		const now = Date.now();
@@ -185,5 +193,45 @@ describe("F087 hold operator API", () => {
 		expect(runtime.holds.get(armed.hold.holdId)?.status).toBe("cancelled");
 		expect(runtime.holds.get(armed.hold.holdId)?.terminalReason).toBe("thread_deleted");
 		expect(runtime.messages.get(`msg:hold:${armed.hold.holdId}:terminal`)?.extra?.hold?.status).toBe("cancelled");
+	});
+
+	it("exposes command state and cancels a running command", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		runtime.threads.create({ id: "t1", projectPath: projectDir, createdBy: auth.userId, now: Date.now() });
+		seq += 1;
+		const armed = runtime.holds.armCommand({
+			threadId: "t1",
+			userId: auth.userId,
+			agentId: "a1",
+			sourceTurnExecutionId: `te-cmd-${seq}`,
+			sourceMessageId: `msg-cmd-${seq}`,
+			toolCallId: `tool-cmd-${seq}`,
+			reason: "long local command",
+			nextStep: "read",
+			argv: [process.execPath, "-e", "setTimeout(()=>{},5000)"],
+			cwd: projectDir,
+			timeoutMs: 5_000,
+			now: Date.now(),
+		});
+		expect(runtime.holdCommands!.launch(armed.command.commandJobId)).toBe(true);
+		await waitFor(() => runtime.holdStore.getCommand(armed.command.commandJobId)?.status === "running");
+
+		const detail = await fetch(`${base}/api/threads/t1/holds/${encodeURIComponent(armed.hold.holdId)}`, {
+			headers: { cookie: auth.cookie },
+		});
+		expect(detail.status).toBe(200);
+		const body = (await detail.json()) as { hold: { command: { status: string; argv: string[] } } };
+		expect(body.hold.command.status).toBe("running");
+		expect(body.hold.command.argv[0]).toBe(process.execPath);
+
+		const cancel = await fetch(`${base}/api/threads/t1/holds/${encodeURIComponent(armed.hold.holdId)}`, {
+			method: "DELETE",
+			headers: headers(auth),
+		});
+		expect(cancel.status).toBe(200);
+		expect(((await cancel.json()) as { hold: { status: string } }).hold.status).toBe("cancelled");
+		await waitFor(() => runtime.holdStore.getCommand(armed.command.commandJobId)?.status === "cancelled");
 	});
 });

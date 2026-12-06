@@ -134,15 +134,21 @@ operator 2026-12-06 live 反馈：Settings 向 thread 设计靠齐；列表栏�
   `f074-settings-shared-260-1440.png`、`f074-settings-shared-320-1440.png`、
   `f074-thread-shared-320-1440.png`、`f074-settings-390.png`。
 - PR #417 merged `a8aa77fca`（砚砚 approve @ `446400902`，CI 7/7）。
+- PR #419 merged `b06d1c14a`（砚砚 approve @ `079e75069`，CI 7/7）：移除 resize
+  handle 的 hover 伪线，拖动时不再出现蓝线。
 
 ### Live acceptance（2026-12-06）
 
-- Runtime 3005/3014 updated to `a8aa77fca`（bootSequence 192）；`runtime status --check-write`
+- #417 runtime 3005/3014 updated to `a8aa77fca`（bootSequence 192）；#419 最终更新到
+  `b06d1c14a`（bootSequence 194）；`runtime status --check-write`
   health/write path ok。
 - Settings 初始 260px；nav 只有 1px border-right，resize 伪线 `rgba(0,0,0,0)`；无 eyebrow/back。
 - 双向联动实测：Settings 拖到 300 → localStorage=300 → thread 侧栏读 300；thread 拖到
   320 → 回到 Settings 为 320。
 - 390：无 Back to threads、无 eyebrow、无横向溢出。
+- 拖动蓝线：Settings/Thread 两侧 handle 的 `::after` 均为 `content:none`、背景透明；
+  hover 与拖动中实拍均无蓝线。
 - Screenshots: `docs/design/F074/f074-live-settings-1440.png`、
   `f074-live-settings-320-1440.png`、`f074-live-thread-320-1440.png`、
-  `f074-live-settings-390.png`。
+  `f074-live-settings-390.png`、`f074-live-resize-drag-settings.png`、
+  `f074-live-resize-drag-thread.png`。

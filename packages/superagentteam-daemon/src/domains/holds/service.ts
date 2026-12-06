@@ -1,0 +1,631 @@
+import { createHash, randomUUID } from "node:crypto";
+
+import type { DatabaseSync } from "node:sqlite";
+import type { Hold, HoldStatus } from "@superagentteam/shared/types";
+
+import { canonicalJson } from "../../infrastructure/canonical-json.ts";
+import { runInTransaction } from "../../infrastructure/db/database.ts";
+import type { AgentRegistry } from "../agents/registry.ts";
+import type { MessageStore } from "../messages/store.ts";
+import type { QueueLedgerStore } from "../queue/ledger/store.ts";
+import type { SchedulerStore } from "../scheduler/store.ts";
+import type { ThreadStore } from "../threads/store.ts";
+import type { HoldStore } from "./store.ts";
+
+const HOLD_MIN_AFTER_MS = 5_000;
+const HOLD_MAX_AFTER_MS = 60 * 60_000;
+const HOLD_TEXT_MAX = 500;
+const HOLD_WAIT_TEXT_MAX = 200;
+
+export type HoldErrorCode =
+	| "hold_invalid_input"
+	| "hold_thread_not_found"
+	| "hold_thread_deleted"
+	| "hold_thread_forbidden"
+	| "hold_agent_disabled"
+	| "hold_account_unavailable"
+	| "hold_event_source_unavailable"
+	| "hold_quota_exceeded"
+	| "pi_ext_tool_call_conflict"
+	| "hold_not_found"
+	| "hold_queue_conflict";
+
+export class HoldError extends Error {
+	readonly code: HoldErrorCode;
+	readonly details: Record<string, unknown>;
+
+	constructor(code: HoldErrorCode, message: string, details: Record<string, unknown> = {}) {
+		super(message);
+		this.name = "HoldError";
+		this.code = code;
+		this.details = details;
+	}
+}
+
+export interface HoldActor {
+	kind: "operator" | "system";
+	userId?: string;
+	service?: string;
+}
+
+export interface ArmTimerHoldInput {
+	threadId: string;
+	userId: string;
+	agentId: string;
+	sourceTurnExecutionId: string;
+	sourceMessageId: string;
+	toolCallId: string;
+	reason: string;
+	nextStep: string;
+	afterMs: number;
+	waitFor: {
+		subject: string;
+		expectedSignal: string;
+		deadlineAt: number;
+	};
+	now: number;
+}
+
+export interface ArmHoldResult {
+	outcome: "held" | "replayed";
+	hold: Hold;
+	wakeAt: number;
+	deadlineAt: number;
+	holdsInWindow: number;
+	maxHoldsPerWindow: number;
+	supersededHoldId: string | null;
+}
+
+export interface WakeHoldInput {
+	holdId: string;
+	triggerId: string;
+	runId: string;
+	now: number;
+}
+
+export type WakeHoldResult =
+	| {
+			outcome: "woken";
+			hold: Hold;
+			wakeMessageId: string;
+			queueEntryId: string;
+			replayed: boolean;
+	  }
+	| { outcome: "expired"; hold: Hold }
+	| { outcome: "failed"; hold: Hold; reason: string }
+	| { outcome: "skipped"; hold: Hold | null; reason: string };
+
+export type CancelHoldResult =
+	| { outcome: "cancelled"; hold: Hold }
+	| { outcome: "noop"; hold: Hold }
+	| { outcome: "conflict"; hold: Hold; reason: "hold_already_woken" }
+	| { outcome: "not_found" };
+
+export interface HoldServiceDeps {
+	db: DatabaseSync;
+	store: HoldStore;
+	schedulerStore: SchedulerStore;
+	messages: MessageStore;
+	queue: QueueLedgerStore;
+	threads: ThreadStore;
+	registry: AgentRegistry;
+	clock?: () => number;
+	/** Default 3 timer/event holds per rolling hour per (thread, agent). */
+	maxHoldsPerWindow?: number;
+	/** Default 1 hour. */
+	quotaWindowMs?: number;
+}
+
+interface HoldIntentInput {
+	threadId: string;
+	userId: string;
+	agentId: string;
+	sourceTurnExecutionId: string;
+	sourceMessageId: string;
+	toolCallId: string;
+	reason: string;
+	nextStep: string;
+	afterMs: number;
+	waitFor: { subject: string; expectedSignal: string; deadlineAt: number };
+}
+
+function requireText(value: unknown, field: string, max: number): string {
+	if (typeof value !== "string") throw new HoldError("hold_invalid_input", `${field}_required`);
+	const trimmed = value.trim();
+	if (trimmed.length === 0 || trimmed.length > max) throw new HoldError("hold_invalid_input", `${field}_length`);
+	return trimmed;
+}
+
+function requireId(value: unknown, field: string): string {
+	if (typeof value !== "string" || value.trim().length === 0) {
+		throw new HoldError("hold_invalid_input", `${field}_required`);
+	}
+	return value.trim();
+}
+
+function requireInteger(value: unknown, field: string): number {
+	if (typeof value !== "number" || !Number.isInteger(value)) {
+		throw new HoldError("hold_invalid_input", `${field}_integer`);
+	}
+	return value;
+}
+
+function iso(at: number): string {
+	return new Date(at).toISOString();
+}
+
+export class HoldService {
+	private readonly db: DatabaseSync;
+	private readonly store: HoldStore;
+	private readonly schedulerStore: SchedulerStore;
+	private readonly messages: MessageStore;
+	private readonly queue: QueueLedgerStore;
+	private readonly threads: ThreadStore;
+	private readonly registry: AgentRegistry;
+	private readonly clock: () => number;
+	private readonly maxHoldsPerWindow: number;
+	private readonly quotaWindowMs: number;
+
+	constructor(deps: HoldServiceDeps) {
+		this.db = deps.db;
+		this.store = deps.store;
+		this.schedulerStore = deps.schedulerStore;
+		this.messages = deps.messages;
+		this.queue = deps.queue;
+		this.threads = deps.threads;
+		this.registry = deps.registry;
+		this.clock = deps.clock ?? Date.now;
+		this.maxHoldsPerWindow = Math.max(deps.maxHoldsPerWindow ?? 3, 1);
+		this.quotaWindowMs = Math.max(deps.quotaWindowMs ?? 60 * 60_000, 1_000);
+	}
+
+	/** Arm one timer hold, atomically superseding the current slot if present. */
+	arm(input: ArmTimerHoldInput): ArmHoldResult {
+		const reason = requireText(input.reason, "reason", HOLD_TEXT_MAX);
+		const nextStep = requireText(input.nextStep, "nextStep", HOLD_TEXT_MAX);
+		const threadId = requireId(input.threadId, "threadId");
+		const userId = requireId(input.userId, "userId");
+		const agentId = requireId(input.agentId, "agentId");
+		const sourceTurnExecutionId = requireId(input.sourceTurnExecutionId, "sourceTurnExecutionId");
+		const sourceMessageId = requireId(input.sourceMessageId, "sourceMessageId");
+		const toolCallId = requireId(input.toolCallId, "toolCallId");
+		const afterMs = requireInteger(input.afterMs, "afterMs");
+		const now = requireInteger(input.now, "now");
+		const subject = requireText(input.waitFor?.subject, "waitFor.subject", HOLD_WAIT_TEXT_MAX);
+		const expectedSignal = requireText(input.waitFor?.expectedSignal, "waitFor.expectedSignal", HOLD_WAIT_TEXT_MAX);
+		const deadlineAt = requireInteger(input.waitFor?.deadlineAt, "waitFor.deadlineAt");
+		if (afterMs < HOLD_MIN_AFTER_MS || afterMs > HOLD_MAX_AFTER_MS) {
+			throw new HoldError("hold_invalid_input", "hold_after_ms_out_of_range");
+		}
+		const wakeAt = now + afterMs;
+		if (deadlineAt <= now || deadlineAt > now + HOLD_MAX_AFTER_MS || wakeAt > deadlineAt) {
+			throw new HoldError("hold_invalid_input", "hold_deadline_out_of_range");
+		}
+		const intent: HoldIntentInput = {
+			threadId,
+			userId,
+			agentId,
+			sourceTurnExecutionId,
+			sourceMessageId,
+			toolCallId,
+			reason,
+			nextStep,
+			afterMs,
+			waitFor: { subject, expectedSignal, deadlineAt },
+		};
+		const intentHash = createHash("sha256").update(canonicalJson(intent)).digest("hex");
+
+		return runInTransaction(this.db, () => {
+			const existing = this.store.getByToolCall(sourceTurnExecutionId, toolCallId);
+			if (existing) {
+				if (existing.threadId !== threadId || existing.agentId !== agentId) {
+					throw new HoldError("pi_ext_tool_call_conflict", "tool_call_intent_mismatch");
+				}
+				const existingHash = createHash("sha256")
+					.update(
+						canonicalJson({
+							threadId: existing.threadId,
+							userId: existing.userId,
+							agentId: existing.agentId,
+							sourceTurnExecutionId: existing.sourceTurnExecutionId,
+							sourceMessageId: existing.sourceMessageId,
+							toolCallId: existing.toolCallId,
+							reason: existing.reason,
+							nextStep: existing.nextStep,
+							afterMs: existing.wakeAt - existing.createdAt,
+							waitFor: {
+								subject: existing.waitFor?.subject,
+								expectedSignal: existing.waitFor?.expectedSignal,
+								deadlineAt: existing.deadlineAt,
+							},
+						}),
+					)
+					.digest("hex");
+				if (existingHash !== intentHash) {
+					throw new HoldError("pi_ext_tool_call_conflict", "tool_call_intent_mismatch");
+				}
+				return this.armResult("replayed", existing, null, now);
+			}
+
+			const thread = this.threads.get(threadId);
+			if (!thread) throw new HoldError("hold_thread_not_found", `thread_not_found: ${threadId}`);
+			if (thread.deletedAt !== null && thread.deletedAt !== undefined) {
+				throw new HoldError("hold_thread_deleted", `thread_deleted: ${threadId}`);
+			}
+			if (thread.createdBy !== userId) {
+				throw new HoldError("hold_thread_forbidden", "hold_owner_mismatch");
+			}
+			const agent = this.registry.agents.get(agentId);
+			if (!agent || !agent.enabled) throw new HoldError("hold_agent_disabled", `agent_disabled: ${agentId}`);
+			if (!this.registry.accounts.has(agent.accountRef)) {
+				throw new HoldError("hold_account_unavailable", `account_unavailable: ${agent.accountRef}`);
+			}
+
+			const since = now - this.quotaWindowMs;
+			const holdsInWindow = this.store.countInWindow(threadId, agentId, since);
+			if (holdsInWindow >= this.maxHoldsPerWindow) {
+				const oldest = this.store.oldestInWindow(threadId, agentId, since) ?? now;
+				const retryAt = oldest + this.quotaWindowMs;
+				throw new HoldError("hold_quota_exceeded", "hold_quota_exceeded", {
+					holdsInWindow,
+					maxHoldsPerWindow: this.maxHoldsPerWindow,
+					windowMs: this.quotaWindowMs,
+					retryAt,
+					retryAfterMs: Math.max(retryAt - now, 0),
+				});
+			}
+
+			const holdId = `hold:${randomUUID()}`;
+			let supersededHoldId: string | null = null;
+			const active = this.store.getActive(threadId, agentId);
+			if (active) {
+				this.cancelActiveTx(active, { kind: "system", service: "hold-ball" }, "superseded_by_new_hold", now, {
+					status: "superseded",
+					supersededByHoldId: holdId,
+				});
+				supersededHoldId = active.holdId;
+			}
+
+			const hold = this.store.insert({
+				holdId,
+				threadId,
+				userId,
+				agentId,
+				sourceTurnExecutionId,
+				sourceMessageId,
+				toolCallId,
+				intentHash,
+				mode: "timer",
+				reason,
+				nextStep,
+				waitFor: { subject, expectedSignal },
+				wakeAt,
+				deadlineAt,
+				now,
+			});
+			const registered = this.schedulerStore.register({
+				triggerId: `sched:hold:${holdId}`,
+				trigger: { kind: "once", fireAt: wakeAt },
+				handlerKind: "hold_wake",
+				payload: { holdId },
+				owner: { kind: "system", service: "hold-ball" },
+				firePolicy: { deferWhileThreadBusy: true, deferIntervalMs: 30_000, maxDefers: 10 },
+				now,
+			});
+			if (registered.outcome === "conflict") {
+				throw new HoldError("hold_invalid_input", "hold_scheduler_trigger_conflict");
+			}
+			this.store.setSchedulerTriggerId(holdId, registered.trigger.triggerId, now);
+			this.appendWaitingMessage(hold);
+			this.store.appendEvent(
+				holdId,
+				"hold.armed",
+				{ mode: "timer", wakeAt, deadlineAt, supersededHoldId, subject, expectedSignal },
+				now,
+			);
+			return this.armResult("held", this.store.get(holdId)!, supersededHoldId, now);
+		});
+	}
+
+	/** Wake one active timer hold; safe to replay after a crash. */
+	wake(input: WakeHoldInput): WakeHoldResult {
+		return runInTransaction(this.db, () => this.wakeTx(input));
+	}
+
+	private wakeTx(input: WakeHoldInput): WakeHoldResult {
+		const hold = this.store.get(input.holdId);
+		if (!hold) return { outcome: "skipped", hold: null, reason: "hold_not_found" };
+		if (hold.status === "woken") {
+			return {
+				outcome: "woken",
+				hold,
+				wakeMessageId: hold.wakeMessageId!,
+				queueEntryId: hold.wakeQueueEntryId!,
+				replayed: true,
+			};
+		}
+		if (hold.status !== "active") return { outcome: "skipped", hold, reason: `hold_${hold.status}` };
+		if (input.now < hold.wakeAt) return { outcome: "skipped", hold, reason: "hold_not_due" };
+		if (hold.schedulerTriggerId && hold.schedulerTriggerId !== input.triggerId) {
+			return { outcome: "skipped", hold, reason: "hold_trigger_mismatch" };
+		}
+		if (input.now > hold.deadlineAt) {
+			const expired = this.finishActiveTx(hold, "expired", "hold_deadline_passed", input.now);
+			return { outcome: "expired", hold: expired };
+		}
+		const thread = this.threads.get(hold.threadId);
+		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) {
+			const failed = this.finishActiveTx(hold, "failed", "hold_thread_unavailable", input.now);
+			return { outcome: "failed", hold: failed, reason: "hold_thread_unavailable" };
+		}
+		const agent = this.registry.agents.get(hold.agentId);
+		if (!agent || !agent.enabled) {
+			const failed = this.finishActiveTx(hold, "failed", "hold_agent_unavailable", input.now);
+			return { outcome: "failed", hold: failed, reason: "hold_agent_unavailable" };
+		}
+
+		const wakeMessageId = `msg:hold:${hold.holdId}:wake`;
+		const lateByMs = Math.max(input.now - hold.wakeAt, 0);
+		const content = this.wakeContent(hold, lateByMs);
+		const receipt = this.readReceipt(hold.threadId, wakeMessageId);
+		if (receipt) {
+			if (!this.messages.get(wakeMessageId, { includeDeleted: true })) {
+				this.appendWakeMessage(hold, content, input.now);
+			}
+			this.store.markWoken(hold.holdId, wakeMessageId, receipt, input.now, "wake_recovered");
+			this.store.appendEvent(
+				hold.holdId,
+				"hold.wake_recovered",
+				{ wakeMessageId, queueEntryId: receipt },
+				input.now,
+			);
+			return {
+				outcome: "woken",
+				hold: this.store.get(hold.holdId)!,
+				wakeMessageId,
+				queueEntryId: receipt,
+				replayed: true,
+			};
+		}
+
+		if (!this.messages.get(wakeMessageId, { includeDeleted: true })) {
+			this.appendWakeMessage(hold, content, input.now);
+		}
+		const enqueued = this.queue.enqueue(
+			{
+				threadId: hold.threadId,
+				sourceRecordId: wakeMessageId,
+				messageId: wakeMessageId,
+				attempt: 1,
+				owner: { kind: "system", service: "hold-ball" },
+				kind: "message_wake",
+				from: { kind: "system", service: "hold-ball" },
+				content,
+				targets: [{ kind: "agent", id: hold.agentId }],
+				priority: "urgent",
+				execution: {
+					a2aParentTurnExecutionId: null,
+					a2aTriggerMessageId: wakeMessageId,
+					a2aDepth: 0,
+					multiMentionRequestId: null,
+					multiMentionCallbackDepth: null,
+				},
+			},
+			input.now,
+		);
+		if (enqueued.outcome === "conflict") {
+			throw new HoldError("hold_queue_conflict", "hold_wake_queue_conflict");
+		}
+		const queueEntryId = enqueued.entry?.queueEntryId ?? this.readReceipt(hold.threadId, wakeMessageId);
+		if (!queueEntryId) throw new HoldError("hold_queue_conflict", "hold_wake_receipt_missing");
+		this.store.markWoken(hold.holdId, wakeMessageId, queueEntryId, input.now, "wake_admitted");
+		this.store.appendEvent(
+			hold.holdId,
+			"hold.wake_admitted",
+			{ wakeMessageId, queueEntryId, triggerId: input.triggerId, runId: input.runId, lateByMs },
+			input.now,
+		);
+		return {
+			outcome: "woken",
+			hold: this.store.get(hold.holdId)!,
+			wakeMessageId,
+			queueEntryId,
+			replayed: false,
+		};
+	}
+
+	cancel(holdId: string, actor: HoldActor, reason: string, now = this.clock()): CancelHoldResult {
+		return runInTransaction(this.db, () => {
+			const hold = this.store.get(holdId);
+			if (!hold) return { outcome: "not_found" } as const;
+			if (hold.status === "active") {
+				const cancelled = this.cancelActiveTx(hold, actor, reason, now);
+				return { outcome: "cancelled", hold: cancelled } as const;
+			}
+			if (hold.status === "woken") {
+				return { outcome: "conflict", hold, reason: "hold_already_woken" } as const;
+			}
+			return { outcome: "noop", hold } as const;
+		});
+	}
+
+	/** Caller must already hold the SQLite write transaction. */
+	retireForTargetsTx(threadId: string, agentIds: readonly string[], reason: string, now: number): Hold[] {
+		const retired: Hold[] = [];
+		for (const agentId of new Set(agentIds)) {
+			for (const hold of this.store.listActiveByAgent(threadId, agentId)) {
+				retired.push(this.cancelActiveTx(hold, { kind: "system", service: "hold-ball" }, reason, now));
+			}
+		}
+		return retired;
+	}
+
+	cancelForThread(threadId: string, reason: string, now = this.clock()): Hold[] {
+		return runInTransaction(this.db, () => {
+			const retired: Hold[] = [];
+			for (const hold of this.store.listByThread(threadId, { status: "active", limit: 200 })) {
+				retired.push(this.cancelActiveTx(hold, { kind: "system", service: "hold-ball" }, reason, now));
+			}
+			return retired;
+		});
+	}
+
+	get(holdId: string): Hold | null {
+		return this.store.get(holdId);
+	}
+
+	list(threadId: string, status?: HoldStatus): Hold[] {
+		return this.store.listByThread(threadId, status ? { status } : {});
+	}
+
+	private armResult(
+		outcome: "held" | "replayed",
+		hold: Hold,
+		supersededHoldId: string | null,
+		now: number,
+	): ArmHoldResult {
+		const since = now - this.quotaWindowMs;
+		return {
+			outcome,
+			hold,
+			wakeAt: hold.wakeAt,
+			deadlineAt: hold.deadlineAt,
+			holdsInWindow: this.store.countInWindow(hold.threadId, hold.agentId, since),
+			maxHoldsPerWindow: this.maxHoldsPerWindow,
+			supersededHoldId,
+		};
+	}
+
+	private finishActiveTx(
+		hold: Hold,
+		status: Extract<HoldStatus, "expired" | "failed">,
+		reason: string,
+		now: number,
+	): Hold {
+		if (hold.schedulerTriggerId) this.schedulerStore.cancelTriggerTx(hold.schedulerTriggerId, now);
+		this.store.markTerminal({ holdId: hold.holdId, status, now, reason });
+		this.appendTerminalMessage(hold, status, reason, now);
+		this.store.appendEvent(hold.holdId, `hold.${status}`, { reason }, now);
+		return this.store.get(hold.holdId)!;
+	}
+
+	private cancelActiveTx(
+		hold: Hold,
+		actor: HoldActor,
+		reason: string,
+		now: number,
+		options: { status?: "cancelled" | "superseded"; supersededByHoldId?: string } = {},
+	): Hold {
+		const status = options.status ?? "cancelled";
+		if (hold.schedulerTriggerId) this.schedulerStore.cancelTriggerTx(hold.schedulerTriggerId, now);
+		this.store.markTerminal({
+			holdId: hold.holdId,
+			status,
+			now,
+			reason,
+			cancelledBy: actor,
+			...(options.supersededByHoldId ? { supersededByHoldId: options.supersededByHoldId } : {}),
+		});
+		this.appendTerminalMessage(hold, status, reason, now);
+		this.store.appendEvent(hold.holdId, `hold.${status}`, { reason, actor }, now);
+		return this.store.get(hold.holdId)!;
+	}
+
+	private appendWaitingMessage(hold: Hold): void {
+		this.messages.append({
+			id: `msg:hold:${hold.holdId}:waiting`,
+			threadId: hold.threadId,
+			from: { kind: "system", service: "hold-ball" },
+			content: [
+				`等待中：${hold.reason}`,
+				`条件：timer（${hold.waitFor?.subject ?? "unspecified"} / ${hold.waitFor?.expectedSignal ?? "unspecified"}）`,
+				`预计 ${iso(hold.wakeAt)} 唤醒 / 截止 ${iso(hold.deadlineAt)}`,
+				`之后：${hold.nextStep}`,
+			].join("\n"),
+			extra: {
+				hold: {
+					holdId: hold.holdId,
+					kind: "waiting",
+					mode: hold.mode,
+					status: "active",
+					wakeAt: hold.wakeAt,
+					deadlineAt: hold.deadlineAt,
+					cancelable: true,
+				},
+			},
+			now: hold.createdAt,
+		});
+	}
+
+	private appendWakeMessage(hold: Hold, content: string, now: number): string {
+		const messageId = `msg:hold:${hold.holdId}:wake`;
+		this.messages.append({
+			id: messageId,
+			threadId: hold.threadId,
+			from: { kind: "system", service: "hold-ball" },
+			content,
+			extra: {
+				hold: {
+					holdId: hold.holdId,
+					kind: "wake",
+					mode: hold.mode,
+					status: "woken",
+					wakeAt: hold.wakeAt,
+					deadlineAt: hold.deadlineAt,
+					cancelable: false,
+				},
+			},
+			now,
+		});
+		return messageId;
+	}
+
+	private appendTerminalMessage(
+		hold: Hold,
+		status: Exclude<HoldStatus, "active" | "woken">,
+		reason: string,
+		now: number,
+	): void {
+		const messageId = `msg:hold:${hold.holdId}:terminal`;
+		if (this.messages.get(messageId, { includeDeleted: true })) return;
+		this.messages.append({
+			id: messageId,
+			threadId: hold.threadId,
+			from: { kind: "system", service: "hold-ball" },
+			content: [`等待已结束：${hold.reason}`, `状态：${status}`, `原因：${reason}`, `之后：${hold.nextStep}`].join(
+				"\n",
+			),
+			extra: {
+				hold: {
+					holdId: hold.holdId,
+					kind: "terminal",
+					mode: hold.mode,
+					status,
+					wakeAt: hold.wakeAt,
+					deadlineAt: hold.deadlineAt,
+					cancelable: false,
+				},
+			},
+			now,
+		});
+	}
+
+	private wakeContent(hold: Hold, lateByMs: number): string {
+		return [
+			`等待结束：${hold.reason}`,
+			`条件：${hold.waitFor?.subject ?? "unspecified"} / ${hold.waitFor?.expectedSignal ?? "unspecified"}`,
+			`唤醒时间 ${iso(hold.wakeAt)} / 截止 ${iso(hold.deadlineAt)}${lateByMs > 0 ? `（补发，迟 ${lateByMs}ms）` : ""}`,
+			`之后：${hold.nextStep}`,
+			"先按当前 thread 与用户指令重评估；若条件已满足继续 nextStep，若仍不满足可再 hold 或升级。",
+		].join("\n");
+	}
+
+	private readReceipt(threadId: string, sourceRecordId: string): string | null {
+		const row = this.db
+			.prepare(
+				"SELECT queue_entry_id FROM queue_admissions WHERE thread_id = ? AND source_record_id = ? AND attempt = 1",
+			)
+			.get(threadId, sourceRecordId) as { queue_entry_id: string } | undefined;
+		return row?.queue_entry_id ?? null;
+	}
+}

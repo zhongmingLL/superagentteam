@@ -3,7 +3,7 @@ title: "SuperAgentTeam Idempotency Key Map — A2A v1 and adjacent domains"
 doc_kind: architecture
 status: accepted
 created: 2026-11-11
-updated: 2026-11-16
+updated: 2026-12-07
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: [烁烁 (Kimi K3), 砚砚 (GLM 5.3 Flash), 墨墨 (Qwen 3.8 Flash)]
 operator_signoff: "confirmed 2026-11-11: DP-F018A2A-1=A+ (piExtToolCallId)"
@@ -38,6 +38,9 @@ related: [0007-a2a-runtime-chain.md, 0011-identity-contract.md, decision-packets
    receipt。只有跨 credential 生命周期重试才需要 message store 幂等索引（v2）。
 5. **`piExtToolCallId` 只用于 tool-call 维度的 A2A 消息工具**；handoff/approval 继续用
    各自的领域 `idempotencyKey`。不要把一个具体字段名强推到所有域。
+6. **Hold 路径有独立的三层 key**：`(source_turn_execution_id, tool_call_id)` 是 tool-call
+   幂等入口，`hold_id` 是服务端实体 ID，`msg:hold:<holdId>:wake` 是 wake delivery 的
+   deterministic `sourceRecordId`；三者不能互相替代。
 
 ## 1. 定义
 
@@ -93,6 +96,28 @@ related: [0007-a2a-runtime-chain.md, 0011-identity-contract.md, decision-packets
 | Hub API message/thread | `idempotencyKey` | **codeteam 当前缺失**；Clowder 有 `(userId, threadId, key)` | W7a 独立缺口，见 `2026-10-31-clowder-hub-api-compat.md` G1；不在 F018 A2A 路径 |
 | artifact/office/review（codeteam v1 未接） | `operationId` / `clientRequestId`（Clowder 参考模式） | 各自 operation receipt | 不纳入 v1；未来接同类 API 时沿用“客户端 key → operation receipt”模式，不与 A2A 合并 |
 | memory/person proposal（codeteam v1 未接） | `clientRequestId`（Clowder/F276 参考模式） | proposal 域 | 同上 |
+
+### 2.4 Hold 路径（F087）
+
+| 名字 | 类别 | 作用域 / 唯一约束 | 作用 |
+|---|---|---|---|
+| `(source_turn_execution_id, tool_call_id)` | 客户端 tool-call 幂等入口 | `holds_tool_call` unique | 同一 tool call replay 同一 hold；不同 `intent_hash` → `pi_ext_tool_call_conflict` |
+| `intent_hash` | payload fingerprint | `holds.intent_hash` | 判断同 tool call 是否同 intent |
+| `hold_id` | 实体 ID | `holds.hold_id` PK | 服务端生成，不由模型指定 |
+| `scheduler_trigger_id` | 实体 ID | `sched:hold:<holdId>` | 每个 active hold 恰好一个 F086 once trigger；retire/cancel 时同步取消 |
+| `msg:hold:<holdId>:waiting` | 实体 ID | `messages.id` PK | arm 时的 operator-visible 等待消息，不创建 queue entry |
+| `msg:hold:<holdId>:wake` | delivery source key | `messages.id` + `invocation_queue.source_record_id` | wake 的 deterministic sourceId；`queue_admissions(thread, source, attempt=1)` 是 receipt |
+| `msg:hold:<holdId>:terminal` | 实体 ID | `messages.id` PK | cancelled/expired/superseded/failed 的终态消息 |
+
+**规则**
+
+1. `holds` 是状态真相；`hold_events` 只审计。wake 不写第二套 pending 账本。
+2. wake 事务先检查 `queue_admissions` receipt，再检查 live queue row；crash 后 replay
+   必须返回同一 `wake_queue_entry_id`，不能因为 live row 已消费而把 hold 记成 failed。
+3. cancel/supersede 与 wake 共用 SQLite 单写事务：先 wake 则取消返回
+   `hold_already_woken`；先 cancel 则 wake 不投递。
+4. 新 operator message retire 只作用于被 target agent 的 active timer/event hold；
+   `hold_id` 不是 message/queue 的替代身份。
 
 ## 3. Clowder 全量清单
 

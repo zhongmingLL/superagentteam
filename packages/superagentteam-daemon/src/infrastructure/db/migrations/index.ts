@@ -11,6 +11,7 @@ import { threadRoutingGoalMigration } from "./010-thread-routing-goal.ts";
 import { preferredAgentsNamingMigration } from "./011-preferred-agents-naming.ts";
 import { agentThinkingLevelMigration } from "./012-agent-thinking-level.ts";
 import { scheduledTriggerMigration } from "./013-scheduled-triggers.ts";
+import { holdMigration } from "./014-holds.ts";
 
 /**
  * F018 migration unit. 0005 §4.2 defines the v1 table set; migrations are
@@ -37,6 +38,7 @@ export const F018_MIGRATIONS: readonly ControlMigration[] = [
 	preferredAgentsNamingMigration,
 	agentThinkingLevelMigration,
 	scheduledTriggerMigration,
+	holdMigration,
 ];
 
 export function assertF018MigrationSet(migrations: readonly ControlMigration[]): void {

@@ -58,6 +58,8 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).toContain("thread_read_state");
 		expect(tables).toContain("scheduled_triggers");
 		expect(tables).toContain("scheduled_runs");
+		expect(tables).toContain("holds");
+		expect(tables).toContain("hold_events");
 		// Greenfield guarantee: no task-first tables.
 		for (const legacyTable of ["tasks", "runs", "handoffs", "custody_events", "budgets", "reviews", "merges"]) {
 			expect(tables).not.toContain(legacyTable);
@@ -66,7 +68,7 @@ describe("F018 greenfield migration harness", () => {
 
 	it("applies pending migrations and is idempotent on re-run", () => {
 		const { db } = makeDb();
-		expect(db.migrateUp()).toBe(13);
+		expect(db.migrateUp()).toBe(14);
 		expect(db.migrateUp()).toBe(0);
 		expect(db.appliedVersions().map((row) => row.name)).toEqual([
 			"core",
@@ -82,6 +84,7 @@ describe("F018 greenfield migration harness", () => {
 			"preferred-agents-naming",
 			"agent-thinking-level",
 			"scheduled-triggers",
+			"holds",
 		]);
 	});
 
@@ -102,6 +105,7 @@ describe("F018 greenfield migration harness", () => {
 			"preferred-agents-naming",
 			"agent-thinking-level",
 			"scheduled-triggers",
+			"holds",
 		];
 		for (let length = names.length; length > 0; length -= 1) {
 			expect(db.appliedVersions().map((row) => row.name)).toEqual(names.slice(0, length));
@@ -117,7 +121,9 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).not.toContain("multi_mention_requests");
 		expect(tables).not.toContain("thread_read_state");
 		expect(tables).not.toContain("scheduled_triggers");
-		expect(db.migrateUp()).toBe(13);
+		expect(tables).not.toContain("holds");
+		expect(tables).not.toContain("hold_events");
+		expect(db.migrateUp()).toBe(14);
 	});
 
 	it("adds rich_blocks_json to response_drafts with an empty-array default", () => {
@@ -154,6 +160,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).toContain("multi_mention_requests");
 		expect(tables).toContain("multi_mention_responses");
 		expect(tables).toContain("multi_mention_callbacks");
+		expect(db.migrateDown()).toBe(true); // holds
 		expect(db.migrateDown()).toBe(true); // scheduled-triggers
 		expect(db.migrateDown()).toBe(true); // agent-thinking-level
 		expect(db.migrateDown()).toBe(true); // preferred-agents-naming

@@ -424,28 +424,31 @@ export class SchedulerStore {
 	}
 
 	cancelTrigger(triggerId: string, now: number): ScheduledTrigger | null {
-		return runInTransaction(this.db, () => {
-			const trigger = this.get(triggerId);
-			if (!trigger) return null;
-			if (trigger.status === "completed" || trigger.status === "cancelled" || trigger.status === "failed") {
-				return trigger;
-			}
-			this.db
-				.prepare(
-					`UPDATE scheduled_triggers
-					 SET status = 'cancelled', enabled = 0, next_fire_at = NULL,
-					     revision = revision + 1, updated_at = ?
-					 WHERE trigger_id = ?`,
-				)
-				.run(now, triggerId);
-			this.db
-				.prepare(
-					`UPDATE scheduled_runs SET status = 'cancelled', ended_at = ?
-					 WHERE trigger_id = ? AND status = 'running'`,
-				)
-				.run(now, triggerId);
-			return this.get(triggerId);
-		});
+		return runInTransaction(this.db, () => this.cancelTriggerTx(triggerId, now));
+	}
+
+	/** Caller must already hold the SQLite write transaction. */
+	cancelTriggerTx(triggerId: string, now: number): ScheduledTrigger | null {
+		const trigger = this.get(triggerId);
+		if (!trigger) return null;
+		if (trigger.status === "completed" || trigger.status === "cancelled" || trigger.status === "failed") {
+			return trigger;
+		}
+		this.db
+			.prepare(
+				`UPDATE scheduled_triggers
+				 SET status = 'cancelled', enabled = 0, next_fire_at = NULL,
+				     revision = revision + 1, updated_at = ?
+				 WHERE trigger_id = ?`,
+			)
+			.run(now, triggerId);
+		this.db
+			.prepare(
+				`UPDATE scheduled_runs SET status = 'cancelled', ended_at = ?
+				 WHERE trigger_id = ? AND status = 'running'`,
+			)
+			.run(now, triggerId);
+		return this.get(triggerId);
 	}
 
 	pauseTrigger(triggerId: string, now: number): ScheduledTrigger | null {

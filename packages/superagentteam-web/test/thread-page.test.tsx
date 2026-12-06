@@ -70,7 +70,7 @@ describe("thread page", () => {
 			refresh: vi.fn(async () => true),
 		});
 
-		render(
+		const { container } = render(
 			<MemoryRouter initialEntries={[`/thread/${encodeURIComponent(thread.id)}`]}>
 				<Routes>
 					<Route path="/thread/:threadId" element={<ThreadPage />} />
@@ -81,7 +81,7 @@ describe("thread page", () => {
 		expect(await screen.findByText("hello")).toBeInTheDocument();
 		expect(screen.queryByRole("heading", { name: "Alpha" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "重命名对话" })).not.toBeInTheDocument();
-		expect(screen.getByTestId("thread-header-divider")).toBeInTheDocument();
+		expect(container.querySelector(".st-thread-divider")).toBeNull();
 		expect(screen.queryByText("线程上下文")).not.toBeInTheDocument();
 		expect(loadDetail).toHaveBeenCalledWith("thread:1");
 		expect(loadLatest).toHaveBeenCalledWith("thread:1");
@@ -124,7 +124,7 @@ describe("thread page", () => {
 		expect(await screen.findByText("hello")).toBeInTheDocument();
 		expect(container.querySelector(".st-thread-page-head")).toBeNull();
 		expect(container.querySelector(".st-thread-members")).toBeNull();
-		expect(screen.getByTestId("thread-header-divider")).toBeInTheDocument();
+		expect(container.querySelector(".st-thread-divider")).toBeNull();
 	});
 
 	it("places the running-stop control above the composer", async () => {

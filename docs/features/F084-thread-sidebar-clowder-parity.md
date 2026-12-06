@@ -198,6 +198,13 @@ operator 2026-12-05/06 live 反馈：视图 tabs 箭头未出现时仍占位；�
   `f084-live-3005-followup3-thread-1440.png`、`f084-live-3005-followup3-home-390.png`、
   `f084-live-3005-followup3-sidebar-390.png`。
 
+## Follow-up fix — Thread 顶栏单线（2026-12-06）
+
+operator live 反馈：首页顶栏下是一条细线，thread 页顶栏下多了一条 `st-thread-divider`，
+两条叠在一起不一致。修复：移除 ThreadPage 的额外 divider，统一只保留 topbar 的
+1px `border-bottom`；E2E 断言 thread 页 `.st-thread-divider` 数量为 0。
+PR pending review（顶栏单线 fix）；merge/live evidence 在收口时补。
+
 ## Verification
 
 - Web: `npm test --workspace @superagentteam/web` — 48 files / 277 tests passed.

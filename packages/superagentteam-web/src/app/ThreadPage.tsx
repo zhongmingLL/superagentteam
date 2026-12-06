@@ -337,7 +337,6 @@ export function ThreadPage() {
 
 	return (
 		<>
-			<div className="st-thread-divider" data-testid="thread-header-divider" aria-hidden="true" />
 			<section
 				className={`st-thread-page-body${workspaceOpen ? " has-workspace" : ""}`}
 				aria-busy={!chatMatches || chatStatus === "loading"}

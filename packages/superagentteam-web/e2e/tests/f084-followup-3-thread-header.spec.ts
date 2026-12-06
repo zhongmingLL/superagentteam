@@ -23,6 +23,7 @@ test("F084 follow-up #3 keeps home and thread headers consistent and rows two-li
 	await expect(page.locator(".st-topbar-title")).toHaveText("F052 Markdown E2E");
 	await expect(page.locator(".st-topbar-project")).toHaveText(repoProjectName);
 	await expect(page.locator(".st-topbar-brand-mark")).toHaveCount(0);
+	await expect(page.locator(".st-thread-divider")).toHaveCount(0);
 	await page.screenshot({ path: join(shotDir, "f084-followup3-e2e-thread-1440.png") });
 
 	await page.getByRole("tab", { name: "项目" }).click();

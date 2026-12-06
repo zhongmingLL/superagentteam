@@ -1068,13 +1068,6 @@ svg {
 	padding: 2px 0 8px;
 }
 
-.st-thread-divider {
-	flex: none;
-	height: 1px;
-	margin-bottom: 2px;
-	background: var(--st-hairline-strong);
-}
-
 .st-thread-meta-row {
 	display: flex;
 	align-items: center;

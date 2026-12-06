@@ -108,6 +108,9 @@ related: [0007-a2a-runtime-chain.md, 0011-identity-contract.md, decision-packets
 | `msg:hold:<holdId>:waiting` | 实体 ID | `messages.id` PK | arm 时的 operator-visible 等待消息，不创建 queue entry |
 | `msg:hold:<holdId>:wake` | delivery source key | `messages.id` + `invocation_queue.source_record_id` | wake 的 deterministic sourceId；`queue_admissions(thread, source, attempt=1)` 是 receipt |
 | `msg:hold:<holdId>:terminal` | 实体 ID | `messages.id` PK | cancelled/expired/superseded/failed 的终态消息 |
+| `command_job_id` | 实体 ID | `hold_commands.command_job_id` PK | managed command 台账身份；一个 hold 最多一个 command |
+| `hold_commands.idempotency_key` | tool-call 幂等副键 | `(hold_id, idempotency_key)` unique | 与 hold 的 toolCallId 对齐；replay 不再 launch |
+| `process_identity` | 运行身份（不是 idempotency key） | `hold_commands.process_identity` | Linux pid + kernel starttime；重启只在精确匹配时通知进程组 |
 
 **规则**
 
@@ -118,6 +121,10 @@ related: [0007-a2a-runtime-chain.md, 0011-identity-contract.md, decision-packets
    `hold_already_woken`；先 cancel 则 wake 不投递。
 4. 新 operator message retire 只作用于被 target agent 的 active timer/event hold；
    `hold_id` 不是 message/queue 的替代身份。
+5. command arm 在 hold 事务内提交 `hold_commands(status='queued')`；launch 在 commit 后。
+   queued 行没有启动证明，重启后只能 `lost`，不能根据同一 hold 再次 launch。
+6. command completion 先落 `hold_commands`，再走 hold wake；cancelled command 的 exit
+   只作为证据记录，不覆盖 terminal cancelled、不触发 wake。
 
 ## 3. Clowder 全量清单
 

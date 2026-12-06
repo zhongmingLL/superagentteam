@@ -14,7 +14,7 @@ import { HistoryAssembler } from "../domains/context/assembler.ts";
 import { InvocationCredentialStore } from "../domains/credentials/store.ts";
 import { InvokeSingleAgent } from "../domains/execution/invoke-single-agent.ts";
 import { RunAgentTurn } from "../domains/execution/turn.ts";
-import { HoldService, HoldStore, HoldWakeHandler } from "../domains/holds/index.ts";
+import { HoldCommandRunner, HoldService, HoldStore, HoldWakeHandler } from "../domains/holds/index.ts";
 import { InvocationAttemptStore, InvocationRecordStore, TurnExecutionStore } from "../domains/invocation/index.ts";
 import {
 	InvocationOwnerReaper,
@@ -104,6 +104,7 @@ export interface A2ARuntime {
 	scheduler: SchedulerService;
 	holdStore: HoldStore;
 	holds: HoldService;
+	holdCommands: HoldCommandRunner | null;
 	/** F056: change invalidation bus (optional; tests may omit it). */
 	changeBus?: ChangeBus;
 }
@@ -138,6 +139,9 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		registry: deps.registry,
 		clock,
 	});
+	const holdCommands = deps.dataDir
+		? new HoldCommandRunner({ store: holdStore, holds, dataDir: deps.dataDir, clock })
+		: null;
 	const scheduler = new SchedulerService({
 		store: schedulerStore,
 		handlers: new Map([
@@ -220,6 +224,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 				threadContext,
 				richBlocks,
 				holds,
+				holdCommands,
 				telemetry,
 				clock,
 			})
@@ -380,6 +385,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		scheduler,
 		holdStore,
 		holds,
+		holdCommands,
 		changeBus: deps.changeBus,
 	};
 }

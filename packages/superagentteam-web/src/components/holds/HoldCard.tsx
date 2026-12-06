@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { HoldView } from "@/domains/holds/api.ts";
 
 export interface HoldCardProps {
@@ -20,6 +22,7 @@ function formatTime(value: number): string {
 }
 
 export function HoldCard({ holds, error, cancelingId, onCancel }: HoldCardProps) {
+	const [confirmingId, setConfirmingId] = useState<string | null>(null);
 	if (holds.length === 0 && !error) return null;
 	return (
 		<section className="st-hold-list" aria-label="等待中">
@@ -36,6 +39,13 @@ export function HoldCard({ holds, error, cancelingId, onCancel }: HoldCardProps)
 						<span className="st-hold-agent">{hold.agentId}</span>
 					</div>
 					<p className="st-hold-reason">{hold.reason}</p>
+					{hold.command ? (
+						<p className="st-hold-command">
+							命令：{hold.command.argv.join(" ")} · {hold.command.status}
+							{hold.command.exitCode === null ? "" : ` · exit ${hold.command.exitCode}`}
+							{hold.command.timedOut ? " · 超时" : ""}
+						</p>
+					) : null}
 					<p className="st-hold-signal">
 						{hold.waitFor?.subject ?? "未指定对象"} · {hold.waitFor?.expectedSignal ?? "未指定信号"}
 					</p>
@@ -46,14 +56,40 @@ export function HoldCard({ holds, error, cancelingId, onCancel }: HoldCardProps)
 					<p className="st-hold-next">之后：{hold.nextStep}</p>
 					{hold.cancelable && onCancel ? (
 						<div className="st-hold-actions">
-							<button
-								type="button"
-								className="st-button st-button-secondary st-hold-cancel"
-								disabled={cancelingId === hold.holdId}
-								onClick={() => onCancel(hold.holdId)}
-							>
-								{cancelingId === hold.holdId ? "取消中…" : "取消等待"}
-							</button>
+							{confirmingId === hold.holdId ? (
+								<>
+									<span className="st-hold-confirm-text" role="status">
+										确认取消这个等待？
+									</span>
+									<button
+										type="button"
+										className="st-button st-button-secondary st-hold-cancel"
+										onClick={() => setConfirmingId(null)}
+									>
+										保留等待
+									</button>
+									<button
+										type="button"
+										className="st-button st-hold-cancel"
+										disabled={cancelingId === hold.holdId}
+										onClick={() => {
+											setConfirmingId(null);
+											onCancel(hold.holdId);
+										}}
+									>
+										{cancelingId === hold.holdId ? "取消中…" : "确认取消"}
+									</button>
+								</>
+							) : (
+								<button
+									type="button"
+									className="st-button st-button-secondary st-hold-cancel"
+									disabled={cancelingId === hold.holdId}
+									onClick={() => setConfirmingId(hold.holdId)}
+								>
+									{cancelingId === hold.holdId ? "取消中…" : "取消等待"}
+								</button>
+							)}
 						</div>
 					) : null}
 				</article>

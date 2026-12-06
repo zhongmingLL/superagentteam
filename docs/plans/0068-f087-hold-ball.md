@@ -70,8 +70,11 @@ superagentteam_hold_ball (timer)
 | fallback deadline | F086 once trigger | restart test |
 | cancel/lost | no false success | negative tests |
 
-> H4 migration 015 must relax `holds.wake_at` nullability for command/event modes
-> (H1 keeps it `NOT NULL` because timer holds always have `wakeAt`).
+> H4 keeps `holds.wake_at NOT NULL`: command holds store `deadline_at` in `wake_at` as the
+> fallback deadline, and `HoldService.wake` skips the timer-only early-wake guard for
+> `mode='command'`. This avoids a risky SQLite table rebuild while preserving fallback timing.
+> 2026-12-07: H4 implemented (migration 015 + runner + security constraints); fullstack E2E
+> remains the follow-up.
 
 ### H5 — event（可选）
 

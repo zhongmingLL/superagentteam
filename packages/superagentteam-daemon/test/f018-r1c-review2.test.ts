@@ -352,6 +352,7 @@ describe("004 down rebuilds attempts without session/worker FKs", () => {
 		dirs.push(dir);
 		const db = new F018Database({ path: join(dir, "f018.db"), noMigrate: true });
 		db.migrateUp();
+		db.migrateDown(); // drops 015 (hold commands)
 		db.migrateDown(); // drops 014 (holds)
 		db.migrateDown(); // drops 013 (scheduled triggers)
 		db.migrateDown(); // drops 012 (agent thinking level)

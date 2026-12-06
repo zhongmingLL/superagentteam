@@ -382,7 +382,10 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 			return fail(response, 403, "forbidden", `thread ${threadId} belongs to another user`);
 		}
 		const now = clock();
-		options.runtime.holds.cancelForThread(threadId, "thread_deleted", now);
+		const retired = options.runtime.holds.cancelForThread(threadId, "thread_deleted", now);
+		for (const hold of retired) {
+			if (hold.mode === "command") options.runtime.holdCommands?.cancelByHold(hold.holdId);
+		}
 		if (!threads.softDelete(threadId, now)) {
 			return fail(response, 404, "thread_not_found", `thread ${threadId} not found`);
 		}

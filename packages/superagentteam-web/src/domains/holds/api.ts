@@ -1,9 +1,10 @@
-import type { Hold } from "@superagentteam/shared/types";
+import type { Hold, HoldCommand } from "@superagentteam/shared/types";
 import { api } from "@/lib/api";
 import type { ApiClient } from "@/lib/api/client.ts";
 
 export interface HoldView extends Hold {
 	cancelable: boolean;
+	command?: HoldCommand | null;
 }
 
 export interface HoldListResponse {

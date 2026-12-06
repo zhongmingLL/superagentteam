@@ -19,10 +19,10 @@ source_mission: "F086 Hold Ball 调研与设计（renumbered to F087；F086=sche
 > 本设计不得与 0007 的 thread-first / InvocationQueue / TurnExecution 契约冲突；
 > 若冲突，先改 0007 或本设计，不在代码里另造语义。
 >
-> **状态：review（H1/H2 merged；H3 implemented；H4/H5 pending）。** F086 scheduler merged into
+> **状态：review（H1/H2/H3 merged；H4 implemented, PR pending）。** F086 scheduler merged into
 > `superagentteam-work` at `f3ec041d` (PR #427, reviewed head `769a3c131`, CI 7/7).
-> F087 H1 merged at `e6592d5b`; H2 tool/control merged at `24730a4d`. H3 operator API +
-> HoldCard is implemented on that baseline; command (H4) and event (H5) remain pending.
+> F087 H1 merged at `e6592d5b`; H2 at `24730a4d`; H3 at `682d4e86`. H4 managed command is
+> implemented and security-reviewed; event (H5) remains optional/pending.
 >
 > **编号/依赖（2026-12-07）**：F086 现在是 Scheduled Trigger Engine；本文件是 F087 Hold Ball。
 > F087 消费 F086 scheduler：timer 通过 F086 的 once trigger 触发；本文原专用 `HoldScheduler` 段落
@@ -485,6 +485,10 @@ live queue row 已被删除，replay 也不会二次投递。
   `hold_already_woken`；若 cancel 先提交，wake 看到非 active，不投递。
   command terminate 与 wake 的专用 race 在 Phase 2 用 runner reservation 处理。
 
+**非原子说明**：thread soft-delete 与 hold retire 是两个事务；实现先 retire 后 softDelete。
+窗口内残留的 active hold 由 recovery sweep 在约 10s 内终态化；未来修改 sweep 语义时必须
+保留这个兜底，否则 deleted thread 内可能滞留 active hold。
+
 ### 4.6 单槽与配额
 
 - 单槽：partial unique index + `BEGIN IMMEDIATE` 原子替换；新 hold 先通过校验，
@@ -688,11 +692,11 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 
 **AC**
 
-- [ ] AC-11: command 成功/非零/超时/取消/spawn 失败语义正确；非零仍 wake。
-- [ ] AC-12: timeout/cancel 终止进程组；无 orphan；全局并发上限生效。
-- [ ] AC-13: daemon 重启 command lost 不伪造成功；visible failed；可恢复结果补发。
-- [ ] AC-14: 命令输出 bounded；message 只带 tail；完整日志 operator-only。
-- [ ] AC-15: 安全 review 覆盖注入/资源/secret/路径逃逸。
+- [x] AC-11: command 成功/非零/超时/取消/启动失败语义正确；非零仍 wake（H4）。
+- [x] AC-12: timeout/cancel 终止进程组；无 orphan；全局/单 agent 并发上限生效（H4）。
+- [x] AC-13: daemon 重启 command lost 不伪造成功；visible failed；不盲目 re-arm（H4）。
+- [x] AC-14: 命令输出 bounded；message 只带 tail；完整日志 operator-only（H4）。
+- [x] AC-15: 安全 review 覆盖注入/资源/secret/路径逃逸（2026-12-07 signed）。
 
 ### Phase 3 — event hold（可选）
 
@@ -716,7 +720,7 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 - U: implemented (H3): `packages/superagentteam-web/e2e/tests/f087-hold-card.spec.ts` + `packages/superagentteam-web/test/hold-card.test.tsx`（active/cancel；1440/390）
 - P: planned: `packages/superagentteam-daemon/test/f087-hold-wake-e2e.test.ts`（真实 pi worker + mock provider；无 provider 成功路径变化）
 
-## 7.1 Current progress（2026-12-07）
+## 7.1 H1 progress（2026-12-07）
 
 - H1 implemented: shared hold types; migration 014 `holds` + `hold_events`；HoldStore；
   HoldService arm/wake/cancel/cancelForThread/retireForTargetsTx + 单槽 + 配额；
@@ -728,8 +732,8 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 - Verification: `f087-hold-service.test.ts` 12/12；受影响 scheduler/migration/schema/ingress/
   recovery 92/92；daemon build pass；biome pass。Root `tsc` 仍受既有 model-data
   hydration 缺失影响，不作为 full-green 声明。
-- Pending: H3 operator API + HoldCard、H4 managed command、H5 event；
-  fullstack wake E2E、thread-delete wiring、operator cancel API。
+- H1 时 pending（H2/H3/H4 已后续落地）：operator API + HoldCard、managed command、event；
+  fullstack wake E2E。
 
 ## 7.2 H2 progress（2026-12-07）
 
@@ -753,6 +757,22 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 - Verification: daemon hold API 3/3; web HoldCard/store 6/6; web full unit suite 299/299;
   thread page regression 10/10; daemon tool/API/service targeted 43/43; Playwright
   HoldCard 1440/390 passed (`docs/design/F087/f087-hold-card-1440.png`, `-390.png`).
+
+## 7.4 H4 managed command（2026-12-07）
+
+- H3 P3 closed: HoldCard cancel now requires an explicit confirmation; `wake.kind` uses a
+  discriminated `oneOf` so malformed timer/command/event shapes fail field-level validation;
+  thread-delete/hold-retire non-atomicity is documented in §4.5 and 0007.
+- H4 implemented: migration 015 `hold_commands`; command arm commits hold + queued command +
+  fallback once trigger in one transaction, launch happens after commit; queued rows on restart
+  become `lost` (never re-arm). Runner enforces fresh env allowlist, cwd realpath subtree,
+  argv bounds, 独立进程组 + grace, timeout/cancel, 8 KiB UTF-8-safe tail, 1 MiB 0600 log,
+  global 4 / per-agent 1 capacity, and exact pid+starttime identity for restart cleanup.
+- Security review signed 2026-12-07 with required conditions A (queued window) and D
+  (pid+starttime), plus B/C/E/F convergence requirements. History command values are shown in
+  waiting/wake/terminal messages and HoldCard; command output is untrusted data.
+- Verification: runner 12/12; control tool 6/6; hold API 4/4; hold service 12/12; targeted
+  daemon 86/86; web HoldCard/store/thread-page 15/15; daemon build/typecheck + web typecheck pass.
 
 ## 8. 测试与验证
 

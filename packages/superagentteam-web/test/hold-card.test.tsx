@@ -40,10 +40,51 @@ describe("F087 HoldCard", () => {
 		expect(screen.getByText("定时唤醒")).toBeInTheDocument();
 	});
 
+	it("renders the bounded command context for a command hold", () => {
+		const commandHold: HoldView = {
+			...HOLD,
+			holdId: "hold:cmd",
+			mode: "command",
+			status: "woken",
+			cancelable: false,
+			command: {
+				commandJobId: "command:1",
+				holdId: "hold:cmd",
+				argv: ["npm", "run", "build"],
+				cwd: "/workspace/project",
+				timeoutMs: 600_000,
+				status: "completed",
+				pid: 1234,
+				processIdentity: "pid:1234:start:99",
+				exitCode: 0,
+				timedOut: false,
+				cancelled: false,
+				durationMs: 42_000,
+				outputTail: "build ok",
+				outputTruncated: false,
+				logPath: "/data/hold-logs/command_1.log",
+				createdAt: 1_700_000,
+				startedAt: 1_700_001,
+				endedAt: 1_742_000,
+			},
+		};
+		render(<HoldCard holds={[commandHold]} />);
+		expect(screen.getByText(/npm run build/)).toBeInTheDocument();
+		expect(screen.getByText(/completed · exit 0/)).toBeInTheDocument();
+	});
+
 	it("cancels an active hold and reflects the canceling state", () => {
 		const onCancel = vi.fn();
 		const { rerender } = render(<HoldCard holds={[HOLD]} onCancel={onCancel} />);
 		fireEvent.click(screen.getByRole("button", { name: "取消等待" }));
+		expect(onCancel).not.toHaveBeenCalled();
+		expect(screen.getByText("确认取消这个等待？")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "保留等待" }));
+		expect(screen.queryByText("确认取消这个等待？")).not.toBeInTheDocument();
+		expect(onCancel).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByRole("button", { name: "取消等待" }));
+		fireEvent.click(screen.getByRole("button", { name: "确认取消" }));
 		expect(onCancel).toHaveBeenCalledWith("hold:1");
 
 		rerender(<HoldCard holds={[HOLD]} onCancel={onCancel} cancelingId="hold:1" />);

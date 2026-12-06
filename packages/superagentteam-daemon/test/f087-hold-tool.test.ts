@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +6,7 @@ import type { AccountConfig, AgentCatalog, AgentConfig } from "@superagentteam/s
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type A2ARuntime, buildA2ARuntime } from "../src/app/a2a-runtime.ts";
+import { describeA2AV1Tools } from "../src/domains/a2a/tools/tool-surface.ts";
 import { buildRegistry } from "../src/domains/agents/registry.ts";
 import type { WorkerRpcConnection, WorkerSpawnPort } from "../src/domains/workers/pool.ts";
 import { F018Database } from "../src/infrastructure/db/database.ts";
@@ -44,13 +45,14 @@ class NeverSpawnPort implements WorkerSpawnPort {
 	}
 }
 
-function makeWorld(allowedTools: string[] = ALLOWED) {
+function makeWorld(allowedTools: string[] = ALLOWED, options: { dataDir?: string } = {}) {
 	const dir = mkdtempSync(join(tmpdir(), "f087-hold-tool-"));
 	dirs.push(dir);
 	const fd = new F018Database({ path: join(dir, "f018.db") });
 	const catalog: AgentCatalog = { version: 1, agents: [agentConfig("a1"), agentConfig("a2")] };
 	const registry = buildRegistry(catalog, [ACCOUNT]);
 	let now = 1_000;
+	const projectPath = options.dataDir ?? "/p";
 	const socketPath = join(dir, "a2a.sock");
 	const runtime = buildA2ARuntime({
 		db: fd.db,
@@ -59,14 +61,15 @@ function makeWorld(allowedTools: string[] = ALLOWED) {
 		clock: () => now,
 		processStartedAt: 1,
 		controlSocketPath: socketPath,
+		...(options.dataDir ? { dataDir: options.dataDir } : {}),
 	});
-	runtime.threads.create({ id: "t1", projectPath: "/p", createdBy: "u1", now: 1 });
+	runtime.threads.create({ id: "t1", projectPath, createdBy: "u1", now: 1 });
 	runtime.threads.create({ id: "t2", projectPath: "/p2", createdBy: "u1", now: 1 });
 	const session = runtime.sessions.ensureActive({
 		threadId: "t1",
 		agentId: "a1",
 		userId: "u1",
-		workingDirectory: "/p",
+		workingDirectory: projectPath,
 		now: 1,
 	});
 	runtime.records.create({
@@ -144,6 +147,14 @@ function call(socketPath: string, request: Record<string, unknown>): Promise<Rec
 	});
 }
 
+async function waitFor(predicate: () => boolean, timeoutMs = 6_000): Promise<void> {
+	const start = Date.now();
+	while (!predicate()) {
+		if (Date.now() - start > timeoutMs) throw new Error("wait_timeout");
+		await new Promise((resolve) => setTimeout(resolve, 20));
+	}
+}
+
 function holdInput(overrides: Record<string, unknown> = {}) {
 	return {
 		reason: "CI is running",
@@ -167,6 +178,17 @@ afterEach(async () => {
 });
 
 describe("F087 hold tool surface H2", () => {
+	it("uses a discriminated oneOf for wake kinds", () => {
+		const spec = describeA2AV1Tools().find((item) => item.name === "superagentteam_hold_ball")!;
+		const wake = (
+			spec.inputSchema as {
+				properties: { wake: { anyOf?: unknown[]; oneOf?: unknown[] } };
+			}
+		).properties.wake;
+		expect(wake.anyOf).toBeUndefined();
+		expect(wake.oneOf).toHaveLength(3);
+	});
+
 	it("arms a timer hold through the control bridge and drops the dead firePolicy", async () => {
 		const world = makeWorld();
 		runtimes.push(world.runtime);
@@ -340,5 +362,54 @@ describe("F087 hold tool surface H2", () => {
 			piExtToolCallId: "hold-denied",
 		});
 		expect((denied.error as { code: string }).code).toBe("tool_not_allowed");
+	});
+
+	it("arms and launches a managed command, then replays without a second execution", async () => {
+		const dataDir = mkdtempSync(join(tmpdir(), "f087-hold-tool-command-"));
+		dirs.push(dataDir);
+		const world = makeWorld(ALLOWED, { dataDir });
+		runtimes.push(world.runtime);
+		await world.runtime.control!.start();
+		const request = {
+			type: "a2a_call",
+			workerId: world.workerId,
+			token: world.token,
+			toolName: "superagentteam_hold_ball",
+			input: {
+				reason: "local command",
+				nextStep: "read output",
+				wake: {
+					kind: "command",
+					argv: [process.execPath, "-e", "console.log('cmd'); require('fs').appendFileSync('run.log','x')"],
+					cwd: dataDir,
+					timeoutMs: 5_000,
+				},
+			},
+			piExtToolCallId: "hold-command-call",
+		};
+		const first = await call(world.socketPath, request);
+		expect(first.ok, JSON.stringify(first.error)).toBe(true);
+		const firstResult = first.result as { holdId: string; command: { commandJobId: string } };
+		expect(firstResult.command.commandJobId).toBeTruthy();
+		await waitFor(() => world.runtime.holds.get(firstResult.holdId)?.status === "woken");
+		expect(readFileSync(join(dataDir, "run.log"), "utf8")).toBe("x");
+
+		const replay = await call(world.socketPath, request);
+		expect((replay.result as { holdId: string }).holdId).toBe(firstResult.holdId);
+		expect((replay.result as { replayed: boolean }).replayed).toBe(true);
+		await new Promise((resolve) => setTimeout(resolve, 150));
+		expect(readFileSync(join(dataDir, "run.log"), "utf8")).toBe("x");
+
+		const status = await call(world.socketPath, {
+			type: "a2a_call",
+			workerId: world.workerId,
+			token: world.token,
+			toolName: "superagentteam_get_hold_status",
+			input: { holdId: firstResult.holdId },
+			piExtToolCallId: "hold-command-status",
+		});
+		const statusResult = status.result as { command: { status: string; outputTail: string } };
+		expect(statusResult.command.status).toBe("completed");
+		expect(statusResult.command.outputTail).toContain("cmd");
 	});
 });

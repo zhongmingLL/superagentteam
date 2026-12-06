@@ -48,6 +48,17 @@ export interface HoldMessageExtra {
 	wakeAt?: number;
 	deadlineAt?: number;
 	commandJobId?: string;
+	command?: {
+		argv: string[];
+		cwd: string;
+		timeoutMs: number;
+		status: HoldCommandStatus;
+		exitCode?: number | null;
+		timedOut?: boolean;
+		outputTail?: string | null;
+		outputTruncated?: boolean;
+		logPath?: string | null;
+	};
 	cancelable?: boolean;
 }
 
@@ -57,4 +68,27 @@ export interface HoldEvent {
 	kind: string;
 	payload: Record<string, unknown>;
 	at: number;
+}
+
+export type HoldCommandStatus = "queued" | "running" | "completed" | "failed" | "timed_out" | "cancelled" | "lost";
+
+export interface HoldCommand {
+	commandJobId: string;
+	holdId: string;
+	argv: string[];
+	cwd: string;
+	timeoutMs: number;
+	status: HoldCommandStatus;
+	pid: number | null;
+	processIdentity: string | null;
+	exitCode: number | null;
+	timedOut: boolean;
+	cancelled: boolean;
+	durationMs: number | null;
+	outputTail: string | null;
+	outputTruncated: boolean;
+	logPath: string | null;
+	createdAt: number;
+	startedAt: number | null;
+	endedAt: number | null;
 }

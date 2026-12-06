@@ -17,8 +17,9 @@ depends_on: F086
 >
 > **2026-12-07：H1 implemented.** F086 merged at `f3ec041d`; F087 baseline
 > `f80b8ac8`. H1 store/service/wake + runtime handler + ingress auto-retire landed.
-> H1 merged at `e6592d5b`; H2 merged at `24730a4d`. H3 operator API + HoldCard is implemented;
-> H4 managed command is next.
+> H1 merged at `e6592d5b`; H2 merged at `24730a4d`; H3 operator API + HoldCard at
+> `682d4e86`; H4 managed command at `1e23e020`. fullstack command E2E is the remaining
+> follow-up; H5 event is optional.
 
 ## 目标
 
@@ -73,8 +74,8 @@ superagentteam_hold_ball (timer)
 > H4 keeps `holds.wake_at NOT NULL`: command holds store `deadline_at` in `wake_at` as the
 > fallback deadline, and `HoldService.wake` skips the timer-only early-wake guard for
 > `mode='command'`. This avoids a risky SQLite table rebuild while preserving fallback timing.
-> 2026-12-07: H4 implemented (migration 015 + runner + security constraints); fullstack E2E
-> remains the follow-up.
+> 2026-12-07: H4 implemented and merged at `1e23e020` (migration 015 + runner + signed security
+> constraints); fullstack command E2E remains the follow-up.
 
 ### H5 — event（可选）
 

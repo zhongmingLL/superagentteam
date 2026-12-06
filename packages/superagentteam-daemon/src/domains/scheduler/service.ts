@@ -18,6 +18,7 @@ export interface SchedulerServiceDeps {
 	maxAttempts?: number;
 	tickIntervalMs?: number;
 	isThreadBusy?: (threadId: string) => boolean;
+	onTick?: (now: number) => void;
 	onError?: (error: unknown) => void;
 }
 
@@ -31,6 +32,7 @@ export class SchedulerService {
 	private readonly maxAttempts: number;
 	private readonly tickIntervalMs: number;
 	private readonly isThreadBusy?: (threadId: string) => boolean;
+	private readonly onTick?: (now: number) => void;
 	private readonly onError?: (error: unknown) => void;
 	private timer: ReturnType<typeof setInterval> | null = null;
 	private running = false;
@@ -46,6 +48,7 @@ export class SchedulerService {
 		this.maxAttempts = Math.max(deps.maxAttempts ?? 3, 1);
 		this.tickIntervalMs = Math.max(deps.tickIntervalMs ?? 1_000, 100);
 		this.isThreadBusy = deps.isThreadBusy;
+		this.onTick = deps.onTick;
 		this.onError = deps.onError;
 	}
 
@@ -85,6 +88,7 @@ export class SchedulerService {
 			await this.executeRun(trigger, run, now);
 		}
 		this.store.expireMissedOnce(now, this.missedWindowMs);
+		this.onTick?.(now);
 	}
 
 	async tick(now = this.clock()): Promise<number> {
@@ -115,6 +119,7 @@ export class SchedulerService {
 		for (const { trigger, run } of claimed) {
 			await this.executeRun(trigger, run, now);
 		}
+		if (this.tickCount % 10 === 0) this.onTick?.(now);
 		return claimed.length;
 	}
 

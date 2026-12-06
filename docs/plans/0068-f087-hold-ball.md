@@ -69,6 +69,9 @@ superagentteam_hold_ball (timer)
 | fallback deadline | F086 once trigger | restart test |
 | cancel/lost | no false success | negative tests |
 
+> H4 migration 015 must relax `holds.wake_at` nullability for command/event modes
+> (H1 keeps it `NOT NULL` because timer holds always have `wakeAt`).
+
 ### H5 — event（可选）
 
 `HoldEventSource` adapter + first real source + exact signal retirement。

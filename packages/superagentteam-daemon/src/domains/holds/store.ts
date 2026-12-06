@@ -164,6 +164,17 @@ export class HoldStore {
 		return rows.map(mapHold);
 	}
 
+	listDue(now: number, limit = 200): Hold[] {
+		const rows = this.db
+			.prepare(
+				`SELECT * FROM holds
+				 WHERE status = 'active' AND wake_at <= ?
+				 ORDER BY wake_at ASC LIMIT ?`,
+			)
+			.all(now, Math.max(1, Math.min(limit, 500))) as unknown as HoldRow[];
+		return rows.map(mapHold);
+	}
+
 	countInWindow(threadId: string, agentId: string, since: number): number {
 		const row = this.db
 			.prepare(

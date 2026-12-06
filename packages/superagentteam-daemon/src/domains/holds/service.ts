@@ -101,6 +101,15 @@ export type CancelHoldResult =
 	| { outcome: "conflict"; hold: Hold; reason: "hold_already_woken" }
 	| { outcome: "not_found" };
 
+export interface HoldRecoveryResult {
+	due: number;
+	woken: number;
+	expired: number;
+	failed: number;
+	skipped: number;
+	errors: Array<{ holdId: string; message: string }>;
+}
+
 export interface HoldServiceDeps {
 	db: DatabaseSync;
 	store: HoldStore;
@@ -468,6 +477,44 @@ export class HoldService {
 			}
 			return retired;
 		});
+	}
+
+	/**
+	 * F087 AC-7 recovery sweep. F086 `expireMissedOnce` can mark a once trigger
+	 * failed while the daemon was down; that trigger will never call the handler
+	 * again. Scan active holds directly and reuse the idempotent wake path:
+	 * deadline-passed holds become expired, in-SLA holds wake with lateness.
+	 */
+	recover(now = this.clock()): HoldRecoveryResult {
+		const due = this.store.listDue(now);
+		const result: HoldRecoveryResult = {
+			due: due.length,
+			woken: 0,
+			expired: 0,
+			failed: 0,
+			skipped: 0,
+			errors: [],
+		};
+		for (const hold of due) {
+			try {
+				const wake = this.wake({
+					holdId: hold.holdId,
+					triggerId: hold.schedulerTriggerId ?? `sched:hold:${hold.holdId}`,
+					runId: `hold-recovery:${hold.holdId}:${now}`,
+					now,
+				});
+				if (wake.outcome === "woken") result.woken += 1;
+				else if (wake.outcome === "expired") result.expired += 1;
+				else if (wake.outcome === "failed") result.failed += 1;
+				else result.skipped += 1;
+			} catch (error) {
+				result.errors.push({
+					holdId: hold.holdId,
+					message: error instanceof Error ? error.message : String(error),
+				});
+			}
+		}
+		return result;
 	}
 
 	get(holdId: string): Hold | null {

@@ -674,7 +674,7 @@ DELETE 幂等：已 cancelled 返回原状态；已 woken/expired 返回 409 `ho
 - [x] AC-4: timer 到点恰好一次 wake；message + queue entry + hold 状态同事务（H1 service）。
 - [x] AC-5: operator 新消息只 retire 被 target agent 的 timer hold；其他 agent 不受影响（H1 ingress）。
 - [ ] AC-6: operator Hub 可取消；cancel vs wake 不产生双终态。
-- [ ] AC-7: daemon 重启：SLA 内补发（带 lateness）、SLA 外 expired、无重复 wake。
+- [x] AC-7: daemon 重启：SLA 内补发（带 lateness）、SLA 外 expired、无重复 wake（H1 recovery sweep）。
 - [ ] AC-8: thread 删除/agent disabled 有 typed terminal 结果。
 - [ ] AC-9: 时间线 HoldCard 1440/390 可读可取消；不显示成 generic timer。
 - [ ] AC-10: 单测 + restart E2E + Hub E2E 通过；证据记录在 feature/report。
@@ -721,8 +721,10 @@ output tail/log + command cancel + lost recovery + UI command 状态。
   HoldWakeHandler + A2A runtime wiring；operator ingress target-only auto-retire。
 - Delivery: wake message + `invocation_queue(message_wake)` + `holds.status=woken` 同事务；
   `queue_admissions` receipt 覆盖 live queue row 已消费后的 crash replay。
-- Verification: `f087-hold-service.test.ts` 9/9；受影响 scheduler/migration/schema/ingress/
-  recovery 73/73；daemon build pass；biome pass。Root `tsc` 仍受既有 model-data
+- Recovery: `HoldService.recover(now)` 直接扫 due active holds，覆盖 F086 `expireMissedOnce`
+  把 trigger 判 failed 后无人再调用 handler 的停机窗口；startup + 每 10 tick 执行。
+- Verification: `f087-hold-service.test.ts` 12/12；受影响 scheduler/migration/schema/ingress/
+  recovery 92/92；daemon build pass；biome pass。Root `tsc` 仍受既有 model-data
   hydration 缺失影响，不作为 full-green 声明。
 - Pending: H2 tool/control、H3 operator API + HoldCard、H4 managed command、H5 event；
   fullstack wake E2E、thread-delete wiring、operator cancel API。

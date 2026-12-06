@@ -148,6 +148,9 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		]),
 		clock,
 		isThreadBusy: (threadId) => tracker.has(threadId),
+		onTick: (now) => {
+			holds.recover(now);
+		},
 	});
 	scheduler.registerHandler("hold_wake", new HoldWakeHandler({ holds }));
 	const steerRegistry = new SteerRegistry();

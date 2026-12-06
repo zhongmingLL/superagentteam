@@ -34,7 +34,7 @@ function agentConfig(id: string, enabled = true): AgentConfig {
 	};
 }
 
-function makeWorld(options: { disabledAgentIds?: string[] } = {}) {
+function makeWorld(options: { disabledAgentIds?: string[]; missedWindowMs?: number } = {}) {
 	const dir = mkdtempSync(join(tmpdir(), "f087-hold-"));
 	dirs.push(dir);
 	const fd = new F018Database({ path: join(dir, "f018.db") });
@@ -68,9 +68,12 @@ function makeWorld(options: { disabledAgentIds?: string[] } = {}) {
 		clock: () => now,
 		claimOwner: "test-scheduler",
 		claimTtlMs: 60_000,
-		missedWindowMs: 300_000,
+		missedWindowMs: options.missedWindowMs ?? 300_000,
 		maxAttempts: 3,
 		tickIntervalMs: 100_000,
+		onTick: (now) => {
+			holds.recover(now);
+		},
 	});
 	scheduler.registerHandler("hold_wake", new HoldWakeHandler({ holds }));
 	const ingress = new OperatorMessageIngress({ db: fd.db, registry, threads, messages, queue, holds });
@@ -214,6 +217,38 @@ describe("F087 hold service H1", () => {
 		expect(hold.status).toBe("expired");
 		expect(world.messages.get(`msg:hold:${hold.holdId}:wake`)).toBeNull();
 		expect(world.messages.get(`msg:hold:${hold.holdId}:terminal`)?.extra?.hold?.status).toBe("expired");
+	});
+
+	it("recovers a hold whose F086 trigger was expired while the daemon was down", async () => {
+		const world = makeWorld({ missedWindowMs: 60_000 });
+		const armed = world.arm({
+			afterMs: 30_000,
+			waitFor: { subject: "s", expectedSignal: "e", deadlineAt: 121_000 },
+		});
+		world.setNow(100_000);
+		await world.scheduler.recover(100_000);
+
+		expect(world.schedulerStore.get(armed.hold.schedulerTriggerId!)?.status).toBe("failed");
+		const hold = world.holds.get(armed.hold.holdId)!;
+		expect(hold.status).toBe("woken");
+		const wakeMessage = world.messages.get(`msg:hold:${hold.holdId}:wake`);
+		expect(wakeMessage?.content).toContain("补发");
+		expect(world.queue.getBySource("t1", `msg:hold:${hold.holdId}:wake`, 1)?.kind).toBe("message_wake");
+	});
+
+	it("recovers a hold past its deadline as expired without enqueueing", async () => {
+		const world = makeWorld({ missedWindowMs: 60_000 });
+		const armed = world.arm({
+			afterMs: 30_000,
+			waitFor: { subject: "s", expectedSignal: "e", deadlineAt: 61_000 },
+		});
+		world.setNow(100_000);
+		await world.scheduler.recover(100_000);
+
+		expect(world.schedulerStore.get(armed.hold.schedulerTriggerId!)?.status).toBe("failed");
+		expect(world.holds.get(armed.hold.holdId)?.status).toBe("expired");
+		expect(world.messages.get(`msg:hold:${armed.hold.holdId}:terminal`)?.extra?.hold?.status).toBe("expired");
+		expect(world.queue.getBySource("t1", `msg:hold:${armed.hold.holdId}:wake`, 1)).toBeNull();
 	});
 
 	it("does not wake before wakeAt or from a foreign scheduler trigger", () => {

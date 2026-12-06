@@ -38,17 +38,10 @@ export interface OperatorMessageIngressDeps {
 	changeBus?: ChangeBus;
 	/** F087: retire timer/event holds targeted by a new operator message. */
 	holds?: HoldRetirer;
-	/** F087 H4: terminate command jobs after their holds were retired post-commit. */
-	onHoldsRetired?: (holds: readonly RetiredHold[]) => void;
-}
-
-export interface RetiredHold {
-	holdId: string;
-	mode: string;
 }
 
 export interface HoldRetirer {
-	retireForTargetsTx(threadId: string, agentIds: readonly string[], reason: string, now: number): RetiredHold[];
+	retireForTargetsTx(threadId: string, agentIds: readonly string[], reason: string, now: number): unknown;
 }
 
 export interface SubmitOperatorMessageInput {
@@ -77,7 +70,6 @@ export class OperatorMessageIngress {
 	private readonly messages: MessageStore;
 	private readonly queue: QueueLedgerStore;
 	private readonly changeBus?: ChangeBus;
-	private readonly onHoldsRetired?: (holds: readonly RetiredHold[]) => void;
 	private readonly holds?: HoldRetirer;
 
 	constructor(deps: OperatorMessageIngressDeps) {
@@ -87,7 +79,6 @@ export class OperatorMessageIngress {
 		this.messages = deps.messages;
 		this.queue = deps.queue;
 		this.changeBus = deps.changeBus;
-		this.onHoldsRetired = deps.onHoldsRetired;
 		this.holds = deps.holds;
 	}
 
@@ -245,7 +236,6 @@ export class OperatorMessageIngress {
 		if (resolved.kind !== "ok") throw new Error(`${resolved.kind}: ${resolved.pattern}`);
 		const targetAgentIds = resolved.targetAgentIds;
 		if (targetAgentIds.length > 0 && !thread.projectPath.trim()) throw new Error("thread_project_path_required");
-		let retired: RetiredHold[] = [];
 		const result = runInTransaction(this.db, () => {
 			const message = this.messages.append({
 				id: input.messageId ?? `msg:${input.threadId}:${input.now}:${Math.random().toString(36).slice(2, 8)}`,
@@ -273,8 +263,7 @@ export class OperatorMessageIngress {
 			);
 			if (enqueued.outcome === "conflict") throw new Error("queue_admission_conflict");
 			if (enqueued.outcome === "replayed") throw new Error("queue_admission_replayed");
-			retired =
-				this.holds?.retireForTargetsTx(input.threadId, targetAgentIds, "superseded_by_new_input", input.now) ?? [];
+			this.holds?.retireForTargetsTx(input.threadId, targetAgentIds, "superseded_by_new_input", input.now);
 			return {
 				message,
 				queueEntry: enqueued.entry!,
@@ -282,13 +271,6 @@ export class OperatorMessageIngress {
 				reason: resolved.reason,
 			};
 		});
-		if (retired.length > 0) {
-			try {
-				this.onHoldsRetired?.(retired);
-			} catch {
-				// Holds are already terminal; command termination is best-effort after commit.
-			}
-		}
 		this.changeBus?.publish(input.threadId, ["messages", "queue", "thread"]);
 		return result;
 	}

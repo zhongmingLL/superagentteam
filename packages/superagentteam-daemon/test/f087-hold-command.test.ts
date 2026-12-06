@@ -86,11 +86,6 @@ function makeWorld() {
 		messages,
 		queue,
 		holds,
-		onHoldsRetired: (retired) => {
-			for (const hold of retired) {
-				if (hold.mode === "command") runner.cancelByHold(hold.holdId);
-			}
-		},
 	});
 	const scheduler = new SchedulerService({
 		store: schedulerStore,
@@ -226,11 +221,11 @@ describe("F087 hold command H4", () => {
 		expect(world.queue.getBySource("t1", `msg:hold:${armed.hold.holdId}:wake`, 1)).toBeNull();
 	});
 
-	it("terminates a running command when new operator input retires its hold", async () => {
+	it("retires the hold on new operator input but lets the command finish without waking", async () => {
 		const world = makeWorld();
 		const armed = world.armCommand({
-			argv: [process.execPath, "-e", "setTimeout(()=>{},10000)"],
-			timeoutMs: 30_000,
+			argv: [process.execPath, "-e", "setTimeout(()=>console.log('done'),400)"],
+			timeoutMs: 5_000,
 		});
 		expect(world.runner.launch(armed.command.commandJobId)).toBe(true);
 		await waitFor(() => world.store.getCommand(armed.command.commandJobId)?.status === "running");
@@ -242,7 +237,11 @@ describe("F087 hold command H4", () => {
 			now: Date.now(),
 		});
 		expect(world.holds.get(armed.hold.holdId)?.status).toBe("cancelled");
-		await waitFor(() => world.store.getCommand(armed.command.commandJobId)?.status === "cancelled");
+		await waitFor(() => world.store.getCommand(armed.command.commandJobId)?.status === "completed");
+		const command = world.store.getCommand(armed.command.commandJobId)!;
+		expect(command.exitCode).toBe(0);
+		expect(command.outputTail).toContain("done");
+		expect(world.holds.get(armed.hold.holdId)?.status).toBe("cancelled");
 		expect(world.queue.getBySource("t1", `msg:hold:${armed.hold.holdId}:wake`, 1)).toBeNull();
 	});
 

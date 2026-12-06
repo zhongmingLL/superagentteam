@@ -3341,9 +3341,10 @@ commit 之后；重启时 queued 行直接 `lost`，不盲目 re-arm。执行边
 realpath 必须在 projectPath 子树、fresh env allowlist、独立进程组 + grace、timeout、
 8 KiB UTF-8-safe tail + 1 MiB operator-only log、全局 4 / 单 agent 1 并发。进程身份为
 pid + kernel starttime；重启只在身份精确匹配时通知进程组，否则只标 lost 并保留
-“进程可能仍在运行”的可见终态与日志路径。operator cancel、thread delete 与新输入 retire
-都会在 hold 事务提交后终止 command 的进程组；completion 迟到只补记 exit code，不回写
-terminal 状态、不触发 wake。
+“进程可能仍在运行”的可见终态与日志路径。operator cancel 与 thread delete 会在 hold
+事务提交后终止 command 的进程组；新 operator 输入只 retire wake carrier，command 继续
+跑，completion 迟到只补记 exit code，不回写 terminal 状态、不触发 wake。agent disabled /
+thread deleted 等 fail 路径不杀进程：command 自然结束后经 `recordCommandExit` 落档。
 
 **Operator 面**：`GET /api/threads/:threadId/holds` 读 thread 内 hold，
 `DELETE /api/threads/:threadId/holds/:holdId` 带 CSRF 取消 active hold；woken/expired

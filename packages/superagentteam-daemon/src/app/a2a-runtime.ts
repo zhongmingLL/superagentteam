@@ -181,11 +181,6 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		messages,
 		queue,
 		holds,
-		onHoldsRetired: (retired) => {
-			for (const hold of retired) {
-				if (hold.mode === "command") holdCommands?.cancelByHold(hold.holdId);
-			}
-		},
 		changeBus: deps.changeBus,
 	});
 	const loopGuard = new LoopGuardService({ turns, messages, drafts });

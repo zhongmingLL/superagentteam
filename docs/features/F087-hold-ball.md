@@ -19,14 +19,14 @@ source_mission: "F086 Hold Ball 调研与设计（renumbered to F087；F086=sche
 > 本设计不得与 0007 的 thread-first / InvocationQueue / TurnExecution 契约冲突；
 > 若冲突，先改 0007 或本设计，不在代码里另造语义。
 >
-> **状态：planned（implementation blocked by F086 review/merge）。** F086 scheduler code is in
-> PR #427 (`feat/f086-scheduler`, stacked on `359942ab2`). F087 starts after
-> the F086 contract is accepted; no F087 product code before that.
+> **状态：planned（H1 unblocked）。** F086 scheduler merged into `superagentteam-work` at
+> `f3ec041d` (PR #427, reviewed head `769a3c131`, CI 7/7). F087 H1 timer hold starts from
+> this baseline; remaining F086 AC-4/AC-6/AC-9 follow-ups do not block H1.
 >
 > **编号/依赖（2026-12-07）**：F086 现在是 Scheduled Trigger Engine；本文件是 F087 Hold Ball。
 > F087 消费 F086 scheduler：timer 通过 F086 的 once trigger 触发；本文原专用 `HoldScheduler` 段落
 > 由 F086 `ScheduledTriggerEngine` 取代，hold domain 仍拥有 `holds`、状态、取消、配额和 UI。
-> 代码基线更新为 `359942ab2`。
+> 代码基线更新为 `f3ec041d`。
 
 ## 0.1 F086 scheduler integration（implementation contract）
 

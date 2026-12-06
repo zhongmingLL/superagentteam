@@ -3,7 +3,7 @@ feature_ids: [F086]
 related_features: [F018, F075, F087]
 topics: [scheduler, scheduled-trigger, timer, cron, delivery, recovery]
 doc_kind: spec
-status: review
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-07
 updated: 2026-12-07
@@ -244,6 +244,9 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
 
 ## 7.1 Current progress（2026-12-07）
 
+- **Merged**: PR #427 merged into `superagentteam-work` at `f3ec041d` (reviewed head
+  `769a3c131`, non-author review approve, CI 7/7). `main=landed:f3ec041d`;
+  runtime activation is not claimed.
 - S1/S2/S3 核心已实现：shared types、migration 013、SchedulerStore、
   SchedulerService（once/cron、claim/lease、pause/resume/cancel、busy defer、
   startup recovery）、MessageWakeHandler（message + invocation_queue 原子投递）、

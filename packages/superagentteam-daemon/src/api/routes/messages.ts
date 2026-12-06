@@ -232,7 +232,7 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 			return fail(response, 400, "invalid_input", "attachments must be an array of {fileName,mimeType,dataBase64}");
 		}
 		if (typeof content !== "string" || (content.trim() === "" && attachmentInputs.length === 0)) {
-			return fail(response, 400, "invalid_input", "content is required unless images are attached");
+			return fail(response, 400, "invalid_input", "content is required unless attachments are included");
 		}
 		if (typeof content === "string" && Buffer.byteLength(content, "utf8") > MAX_MESSAGE_TEXT_BYTES) {
 			return fail(response, 413, "payload_too_large", "message text is too large");
@@ -267,8 +267,7 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 
 		let savedAttachments: MessageAttachment[] = [];
 		if (attachmentInputs.length > 0) {
-			if (!attachments)
-				return fail(response, 501, "attachments_unavailable", "image attachments are not configured");
+			if (!attachments) return fail(response, 501, "attachments_unavailable", "attachments are not configured");
 			try {
 				savedAttachments = attachments.save(threadId, context.session.userId, attachmentInputs);
 			} catch (error) {

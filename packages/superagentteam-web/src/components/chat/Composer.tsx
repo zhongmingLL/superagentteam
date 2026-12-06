@@ -1,11 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
-	ALLOWED_IMAGE_MIME_TYPES,
+	ALLOWED_ATTACHMENT_MIME_TYPES,
 	MAX_ATTACHMENT_BYTES,
 	MAX_MESSAGE_ATTACHMENT_TOTAL_BYTES,
 	MAX_MESSAGE_ATTACHMENTS,
-	type AllowedImageMimeType,
+	type AllowedAttachmentMimeType,
+	isAllowedAttachmentMimeType,
+	isImageAttachmentMimeType,
 	type MessageAttachmentInput,
 } from "@superagentteam/shared/types";
 
@@ -35,10 +37,10 @@ export interface ComposerProps {
 interface PendingAttachment {
 	key: string;
 	fileName: string;
-	mimeType: AllowedImageMimeType;
+	mimeType: AllowedAttachmentMimeType;
 	size: number;
 	dataBase64: string;
-	previewUrl: string;
+	previewUrl?: string;
 }
 
 interface MentionTrigger {
@@ -88,7 +90,7 @@ function formatSize(bytes: number): string {
 	return `${Math.max(1, Math.round(bytes / 1024))}KB`;
 }
 
-function readImage(file: File): Promise<{ dataBase64: string; previewUrl: string }> {
+function readFile(file: File): Promise<{ dataBase64: string; dataUrl: string }> {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
 		reader.onerror = () => reject(new Error(`无法读取 ${file.name}`));
@@ -99,7 +101,7 @@ function readImage(file: File): Promise<{ dataBase64: string; previewUrl: string
 				reject(new Error(`无法读取 ${file.name}`));
 				return;
 			}
-			resolve({ dataBase64: dataUrl.slice(comma + 1), previewUrl: dataUrl });
+			resolve({ dataBase64: dataUrl.slice(comma + 1), dataUrl });
 		};
 		reader.readAsDataURL(file);
 	});
@@ -122,7 +124,6 @@ export function Composer({
 	const [error, setError] = useState<string | undefined>();
 	const [attachmentError, setAttachmentError] = useState<string | undefined>();
 	const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
-	const [targetAgentId, setTargetAgentId] = useState("");
 	const [mention, setMention] = useState<MentionTrigger | null>(null);
 	const [activeMention, setActiveMention] = useState(0);
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -133,7 +134,6 @@ export function Composer({
 	const composerRef = useRef<HTMLDivElement>(null);
 	const mentionListId = useId();
 	const enabledAgents = agents.filter((agent) => agent.enabled);
-	const selectedTarget = enabledAgents.some((agent) => agent.id === targetAgentId) ? targetAgentId : "";
 	const hasLive = liveAgentIds.length > 0 && onStopAll !== undefined;
 
 	const mentionOptions = useMemo(() => {
@@ -184,18 +184,17 @@ export function Composer({
 	}, [content]);
 
 	const addFiles = async (files: readonly File[]): Promise<void> => {
-		const images = files.filter((file) => file.type.startsWith("image/"));
-		if (images.length === 0) return;
+		if (files.length === 0) return;
 		setAttachmentError(undefined);
 		const accepted: PendingAttachment[] = [];
 		let total = attachments.reduce((sum, attachment) => sum + attachment.size, 0);
-		for (const file of images) {
+		for (const file of files) {
 			if (attachments.length + accepted.length >= MAX_MESSAGE_ATTACHMENTS) {
-				setAttachmentError(`最多附带 ${MAX_MESSAGE_ATTACHMENTS} 张图片。`);
+				setAttachmentError(`最多附带 ${MAX_MESSAGE_ATTACHMENTS} 个附件。`);
 				break;
 			}
-			if (!(ALLOWED_IMAGE_MIME_TYPES as readonly string[]).includes(file.type)) {
-				setAttachmentError(`${file.name} 不是支持的图片格式（PNG/JPEG/WebP/GIF）。`);
+			if (!isAllowedAttachmentMimeType(file.type)) {
+				setAttachmentError(`${file.name} 的类型不支持（图片、PDF/Office、文本或压缩包）。`);
 				continue;
 			}
 			if (file.size > MAX_ATTACHMENT_BYTES) {
@@ -203,22 +202,22 @@ export function Composer({
 				continue;
 			}
 			if (total + file.size > MAX_MESSAGE_ATTACHMENT_TOTAL_BYTES) {
-				setAttachmentError(`图片总大小超过 ${formatSize(MAX_MESSAGE_ATTACHMENT_TOTAL_BYTES)}。`);
+				setAttachmentError(`附件总大小超过 ${formatSize(MAX_MESSAGE_ATTACHMENT_TOTAL_BYTES)}。`);
 				break;
 			}
 			try {
-				const data = await readImage(file);
+				const data = await readFile(file);
 				accepted.push({
 					key: crypto.randomUUID(),
 					fileName: file.name,
-					mimeType: file.type as AllowedImageMimeType,
+					mimeType: file.type as AllowedAttachmentMimeType,
 					size: file.size,
 					dataBase64: data.dataBase64,
-					previewUrl: data.previewUrl,
+					...(isImageAttachmentMimeType(file.type) ? { previewUrl: data.dataUrl } : {}),
 				});
 				total += file.size;
 			} catch (caught) {
-				setAttachmentError(caught instanceof Error ? caught.message : "读取图片失败。");
+				setAttachmentError(caught instanceof Error ? caught.message : "读取附件失败。");
 			}
 		}
 		if (accepted.length > 0) setAttachments((current) => [...current, ...accepted]);
@@ -243,21 +242,6 @@ export function Composer({
 			element.focus();
 			const position = start + insertion.length;
 			element.setSelectionRange(position, position);
-		});
-	};
-
-	const openMentionPicker = (): void => {
-		const element = textareaRef.current;
-		if (!element || disabled) return;
-		const start = element.selectionStart ?? content.length;
-		const end = element.selectionEnd ?? start;
-		setContent(`${content.slice(0, start)}@${content.slice(end)}`);
-		setMention({ start, query: "" });
-		setActiveMention(0);
-		setMenuOpen(false);
-		requestAnimationFrame(() => {
-			element.focus();
-			element.setSelectionRange(start + 1, start + 1);
 		});
 	};
 
@@ -286,15 +270,12 @@ export function Composer({
 						}))
 					: [];
 			const replyToId = replyTo?.messageId;
-			const targets = selectedTarget === "" ? undefined : [selectedTarget];
 			const attachmentInput = inputs.length > 0 ? inputs : undefined;
 			if (replyToId === undefined) {
-				if (targets === undefined && attachmentInput === undefined) await onSend(text, idempotencyKey.current);
-				else if (attachmentInput === undefined) await onSend(text, idempotencyKey.current, targets);
-				else if (targets === undefined) await onSend(text, idempotencyKey.current, undefined, attachmentInput);
-				else await onSend(text, idempotencyKey.current, targets, attachmentInput);
+				if (attachmentInput === undefined) await onSend(text, idempotencyKey.current);
+				else await onSend(text, idempotencyKey.current, undefined, attachmentInput);
 			} else {
-				await onSend(text, idempotencyKey.current, targets, attachmentInput, replyToId);
+				await onSend(text, idempotencyKey.current, undefined, attachmentInput, replyToId);
 			}
 			idempotencyKey.current = null;
 			keyedContent.current = null;
@@ -340,7 +321,41 @@ export function Composer({
 					{error}
 				</p>
 			) : null}
-			<div className="st-composer-box">
+			<div className="st-composer-row">
+				<button
+					type="button"
+					className="st-composer-plus"
+					onClick={() => {
+						setMention(null);
+						setMenuOpen((value) => !value);
+					}}
+					aria-label="添加附件"
+					aria-expanded={menuOpen}
+					title="添加附件"
+					disabled={sending}
+				>
+					<Icon name="plus" size={17} />
+				</button>
+				{menuOpen ? (
+					<div className="st-composer-menu" role="menu" aria-label="更多输入选项">
+						<button
+							type="button"
+							role="menuitem"
+							onMouseDown={(event) => event.preventDefault()}
+							onClick={() => {
+								setMenuOpen(false);
+								fileInputRef.current?.click();
+							}}
+						>
+							<Icon name="file" size={15} />
+							<span>
+								<strong>上传附件</strong>
+								<small>图片、文档或压缩包，最多 {MAX_MESSAGE_ATTACHMENTS} 个</small>
+							</span>
+						</button>
+					</div>
+				) : null}
+				<div className="st-composer-box">
 				{replyTo ? (
 					<div className="st-composer-reply">
 						<div className="st-composer-reply-copy">
@@ -389,41 +404,10 @@ export function Composer({
 						{mentionOptions.length === 0 ? <p className="st-mention-empty">没有匹配的成员</p> : null}
 					</div>
 				) : null}
-				{menuOpen ? (
-					<div className="st-composer-menu" role="menu" aria-label="更多输入选项">
-						<button
-							type="button"
-							role="menuitem"
-							onMouseDown={(event) => event.preventDefault()}
-							onClick={() => {
-								setMenuOpen(false);
-								fileInputRef.current?.click();
-							}}
-						>
-							<Icon name="image" size={15} />
-							<span>
-								<strong>上传图片</strong>
-								<small>PNG / JPEG / WebP / GIF，最多 {MAX_MESSAGE_ATTACHMENTS} 张</small>
-							</span>
-						</button>
-						<button
-							type="button"
-							role="menuitem"
-							onMouseDown={(event) => event.preventDefault()}
-							onClick={openMentionPicker}
-						>
-							<Icon name="at" size={15} />
-							<span>
-								<strong>提到成员</strong>
-								<small>插入 @ 并选择 thread 成员</small>
-							</span>
-						</button>
-					</div>
-				) : null}
 				<input
 					ref={fileInputRef}
 					type="file"
-					accept={ALLOWED_IMAGE_MIME_TYPES.join(",")}
+					accept={ALLOWED_ATTACHMENT_MIME_TYPES.join(",")}
 					multiple
 					hidden
 					data-testid="composer-file-input"
@@ -434,21 +418,39 @@ export function Composer({
 					}}
 				/>
 				{attachments.length > 0 ? (
-					<div className="st-composer-attachments" aria-label="待发送图片">
-						{attachments.map((attachment) => (
-							<div className="st-composer-attachment" key={attachment.key}>
-								<img src={attachment.previewUrl} alt={attachment.fileName} />
-								<span title={attachment.fileName}>{attachment.fileName}</span>
-								<button
-									type="button"
-									aria-label={`移除 ${attachment.fileName}`}
-									onClick={() => removeAttachment(attachment.key)}
-									disabled={sending}
-								>
-									<Icon name="close" size={11} />
-								</button>
-							</div>
-						))}
+					<div className="st-composer-attachments" aria-label="待发送附件">
+						{attachments.map((attachment) =>
+							attachment.previewUrl !== undefined ? (
+								<div className="st-composer-attachment" key={attachment.key}>
+									<img src={attachment.previewUrl} alt={attachment.fileName} />
+									<span title={attachment.fileName}>{attachment.fileName}</span>
+									<button
+										type="button"
+										aria-label={`移除 ${attachment.fileName}`}
+										onClick={() => removeAttachment(attachment.key)}
+										disabled={sending}
+									>
+										<Icon name="close" size={11} />
+									</button>
+								</div>
+							) : (
+								<div className="st-composer-file" key={attachment.key}>
+									<Icon name="file" size={18} />
+									<span className="st-file-copy">
+										<strong title={attachment.fileName}>{attachment.fileName}</strong>
+										<small>{formatSize(attachment.size)}</small>
+									</span>
+									<button
+										type="button"
+										aria-label={`移除 ${attachment.fileName}`}
+										onClick={() => removeAttachment(attachment.key)}
+										disabled={sending}
+									>
+										<Icon name="close" size={11} />
+									</button>
+								</div>
+							),
+						)}
 					</div>
 				) : null}
 				{attachmentError ? (
@@ -509,7 +511,7 @@ export function Composer({
 							void submit();
 						}
 					}}
-					placeholder="输入消息，Enter 发送，Shift+Enter 换行；输入 @ 选择成员"
+					placeholder="输入消息…（@ 选择成员）"
 					aria-label="消息内容"
 					aria-autocomplete="list"
 					aria-controls={mention ? mentionListId : undefined}
@@ -517,54 +519,8 @@ export function Composer({
 					rows={1}
 					readOnly={sending}
 				/>
-				<div className="st-composer-toolbar">
-					<div className="st-composer-tools">
-						<button
-							type="button"
-							className="st-tool-button"
-							onClick={() => {
-								setMention(null);
-								setMenuOpen((value) => !value);
-							}}
-							aria-label="更多输入选项"
-							aria-expanded={menuOpen}
-							title="更多输入选项"
-							disabled={sending}
-						>
-							<Icon name="plus" size={15} />
-						</button>
-						<button
-							type="button"
-							className="st-tool-button"
-							onClick={openMentionPicker}
-							aria-label="插入 @ 或选择成员"
-							title="插入 @ 或选择成员"
-							disabled={sending}
-						>
-							<Icon name="at" size={15} />
-						</button>
-						{enabledAgents.length > 0 ? (
-							<div className="st-composer-target">
-								<label htmlFor={`st-target-${threadId}`}>发给</label>
-								<select
-									id={`st-target-${threadId}`}
-									aria-label="收件人"
-									value={selectedTarget}
-									onChange={(event) => setTargetAgentId(event.target.value)}
-									disabled={sending}
-								>
-									<option value="">自动</option>
-									{enabledAgents.map((agent) => (
-										<option value={agent.id} key={agent.id}>
-											{agent.displayName}
-										</option>
-									))}
-								</select>
-							</div>
-						) : null}
-					</div>
+				<div className="st-composer-inputrow">
 					<div className="st-composer-actions">
-						<span className="st-composer-hint">Enter 发送 · Shift+Enter 换行</span>
 						{hasLive ? (
 							<button
 								type="button"
@@ -590,6 +546,7 @@ export function Composer({
 						</button>
 					</div>
 				</div>
+			</div>
 			</div>
 		</div>
 	);

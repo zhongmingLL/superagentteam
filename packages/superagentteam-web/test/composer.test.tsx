@@ -101,20 +101,19 @@ describe("composer", () => {
 		expect(screen.getByLabelText("消息内容")).toHaveValue("unfinished");
 	});
 
-	it("sends to an explicit target and hides disabled agents", async () => {
-		const onSend = vi.fn(async () => {});
+	it("has no target picker and hides disabled agents from mentions", () => {
 		const agents: AgentView[] = [
-			{ id: "a1", displayName: "Agent A1", enabled: true, status: "idle" },
-			{ id: "a2", displayName: "Agent A2", enabled: false, status: "offline" },
+			agent("a1", "Agent A1", ["@a1"]),
+			{ ...agent("a2", "Agent A2", ["@a2"]), enabled: false, status: "offline" },
 		];
-		render(<Composer threadId="thread:1" onSend={onSend} agents={agents} />);
+		render(<Composer threadId="thread:1" onSend={vi.fn(async () => {})} agents={agents} />);
 
-		expect(screen.queryByRole("option", { name: "Agent A2" })).not.toBeInTheDocument();
-		fireEvent.change(screen.getByLabelText("收件人"), { target: { value: "a1" } });
-		fireEvent.change(screen.getByLabelText("消息内容"), { target: { value: "hello" } });
-		fireEvent.keyDown(screen.getByLabelText("消息内容"), { key: "Enter" });
-
-		await waitFor(() => expect(onSend).toHaveBeenCalledWith("hello", expect.any(String), ["a1"]));
+		expect(screen.queryByLabelText("收件人")).not.toBeInTheDocument();
+		expect(screen.queryByText("发给")).not.toBeInTheDocument();
+		expect(screen.queryByText("自动")).not.toBeInTheDocument();
+		fireEvent.change(screen.getByLabelText("消息内容"), { target: { value: "@", selectionStart: 1 } });
+		expect(screen.getByTestId("mention-option-a1")).toBeInTheDocument();
+		expect(screen.queryByTestId("mention-option-a2")).not.toBeInTheDocument();
 	});
 
 	it("opens the mention picker on @ and inserts one @-prefixed handle", () => {
@@ -169,9 +168,9 @@ describe("composer", () => {
 		const onSend = vi.fn(async () => {});
 		render(<Composer threadId="thread:1" onSend={onSend} />);
 
-		fireEvent.click(screen.getByRole("button", { name: "更多输入选项" }));
+		fireEvent.click(screen.getByRole("button", { name: "添加附件" }));
 		expect(screen.getByRole("menu", { name: "更多输入选项" })).toBeInTheDocument();
-		fireEvent.click(screen.getByRole("menuitem", { name: /上传图片/ }));
+		fireEvent.click(screen.getByRole("menuitem", { name: /上传附件/ }));
 		const fileInput = screen.getByTestId("composer-file-input");
 		fireEvent.change(fileInput, { target: { files: [pngFile()] } });
 
@@ -184,6 +183,29 @@ describe("composer", () => {
 				expect.any(String),
 				undefined,
 				[expect.objectContaining({ fileName: "shot.png", mimeType: "image/png" })],
+			),
+		);
+	});
+
+	it("accepts a document attachment and shows a file chip", async () => {
+		const onSend = vi.fn(async () => {});
+		render(<Composer threadId="thread:1" onSend={onSend} />);
+		const pdf = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])], "report.pdf", {
+			type: "application/pdf",
+		});
+
+		fireEvent.change(screen.getByTestId("composer-file-input"), { target: { files: [pdf] } });
+
+		expect(await screen.findByText("report.pdf")).toBeInTheDocument();
+		expect(screen.getByText("1KB")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "发送" }));
+
+		await waitFor(() =>
+			expect(onSend).toHaveBeenCalledWith(
+				"",
+				expect.any(String),
+				undefined,
+				[expect.objectContaining({ fileName: "report.pdf", mimeType: "application/pdf" })],
 			),
 		);
 	});

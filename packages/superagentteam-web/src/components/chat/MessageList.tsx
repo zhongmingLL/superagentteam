@@ -1,5 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { isImageAttachmentMimeType } from "@superagentteam/shared/types";
+
 import type { LiveInvocationView } from "@/domains/a2a/api";
 import type { MessageView } from "@/domains/chat/api";
 import type { LiveExecutionMap, LiveExecutionState } from "@/domains/events/execution-store";
@@ -248,6 +250,11 @@ function attachmentUrl(threadId: string, attachmentId: string): string {
 	return `/api/attachments/${encodeURIComponent(attachmentId)}?threadId=${encodeURIComponent(threadId)}`;
 }
 
+function attachmentSize(bytes: number): string {
+	if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+	return `${Math.max(1, Math.round(bytes / 1024))}KB`;
+}
+
 function MessageAttachments({ message }: { message: MessageView }) {
 	const attachments = message.extra?.attachments;
 	if (!attachments || attachments.length === 0) return null;
@@ -255,6 +262,24 @@ function MessageAttachments({ message }: { message: MessageView }) {
 		<div className="st-message-attachments" data-testid="message-attachments">
 			{attachments.map((attachment) => {
 				const url = attachmentUrl(message.threadId, attachment.id);
+				if (!isImageAttachmentMimeType(attachment.mimeType)) {
+					return (
+						<a
+							key={attachment.id}
+							className="st-message-attachment is-file"
+							href={url}
+							title={`${attachment.fileName} · ${attachment.mimeType}`}
+						>
+							<span className="st-message-file">
+								<Icon name="file" size={16} />
+								<span className="st-message-file-copy">
+									<strong>{attachment.fileName}</strong>
+									<small>{attachmentSize(attachment.size)}</small>
+								</span>
+							</span>
+						</a>
+					);
+				}
 				return (
 					<a
 						key={attachment.id}

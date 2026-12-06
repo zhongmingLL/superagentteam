@@ -2,7 +2,7 @@
 feature_ids: [superagentteam/F074]
 related_features: [superagentteam/F072, superagentteam/F073]
 title: "F074: Settings UX 统一 + Agent 思考强度"
-status: implemented
+status: done
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: ["砚砚 (Maine Coon/GLM-5.3-Flash)"]
 created: 2026-12-02
@@ -152,3 +152,4 @@ operator 2026-12-06 live 反馈：Settings 向 thread 设计靠齐；列表栏�
   `f074-live-settings-320-1440.png`、`f074-live-thread-320-1440.png`、
   `f074-live-settings-390.png`、`f074-live-resize-drag-settings.png`、
   `f074-live-resize-drag-thread.png`。
+- Closed 2026-12-06（thread close）：本 feature 全部 live 验收完成。

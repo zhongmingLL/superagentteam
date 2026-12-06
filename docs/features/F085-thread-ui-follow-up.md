@@ -3,13 +3,13 @@ feature_ids: [F085]
 related_features: [F084, F062, F080]
 topics: [thread-sidebar, new-conversation, folder-browser, scroll]
 doc_kind: spec
-status: active
+status: done
 created: 2026-12-05
 ---
 
 # F084 follow-up #1 (F085): folder browser, row density, tab border, scroll loading
 
-> Status: implemented — F084 follow-up #1; PR #409 merged `6d253cb4b`; follow-up #410 merged `c0ef41c8e`; reviewed by 砚砚; CI 7/7; live verified on 3005/3014 @ `c0ef41c8e` | Owner: 宪宪
+> Status: done — F084 follow-up #1; PR #409 merged `6d253cb4b`; follow-up #410 merged `c0ef41c8e`; reviewed by 砚砚; CI 7/7; live verified on 3005/3014 @ `c0ef41c8e` | Owner: 宪宪 | Closed 2026-12-06
 
 ## Why
 

@@ -268,9 +268,9 @@ export class HoldStore {
 
 	appendEvent(holdId: string, kind: string, payload: Record<string, unknown>, at: number): HoldEvent {
 		const count = (
-			this.db.prepare("SELECT COUNT(*) AS count FROM hold_events WHERE hold_id = ?").get(holdId) as {
-				count: number;
-			}
+			this.db
+				.prepare("SELECT COUNT(*) AS count FROM hold_events WHERE hold_id = ? AND kind = ?")
+				.get(holdId, kind) as { count: number }
 		).count;
 		const eventId = `hold:${holdId}:${kind}:${count + 1}`;
 		this.db

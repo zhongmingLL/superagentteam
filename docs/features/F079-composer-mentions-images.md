@@ -140,3 +140,20 @@ operator live 反馈：
   `f079-followup2-composer-multiline-1440.png`、`f079-followup2-composer-menu-1440.png`、
   `f079-followup2-composer-attachments-1440.png`、`f079-followup2-composer-default-390.png`、
   `f079-followup2-composer-multiline-390.png`、`f079-followup2-composer-menu-390.png`。
+
+### Live acceptance（2026-12-06）
+
+- PR #423 merged `a951b86e9`；live 发现空态 74px，PR #424 merged `2281a3975` 修复；
+  runtime 3005/3014 部署 `2281a3975`（web preview rebuild + runtime 重启）。
+- 1440 空态：`+` 38px、box 38px、中心差 0；thread 页无 `发给/自动/@` 工具条。
+- 多行：输入 3 行后 box 76px，`+` 中心差 0。
+- `+` 菜单：仅 1 项「上传附件 / 图片、文档或压缩包，最多 5 个」，320px 浮层。
+- 附件：上传 1 张 PNG + 1 个 PDF 后 box 138px、中心差 0；发送后消息渲染图片缩略图 +
+  `f079-live.pdf` 文件卡片，composer 清空。
+- 下载：`GET /api/attachments/...` 200，`application/pdf`，
+  `attachment; filename*=UTF-8''f079-live.pdf`，69 bytes。
+- 390：`+`/box 均 38px、中心差 0；execution row 与 composer row 同为 x=22；
+  无横向溢出。
+- Screenshots: `docs/design/F079/f079-live-menu-1440.png`、
+  `f079-live-attachments-1440.png`、`f079-live-sent-1440.png`、
+  `f079-live-composer-390.png`。

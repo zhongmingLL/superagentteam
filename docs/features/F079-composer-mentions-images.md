@@ -1,7 +1,7 @@
 ---
 title: "F079: Composer @ mention picker + image attachments"
 doc_kind: feature
-status: implemented
+status: done
 created: 2026-12-03
 updated: 2026-12-06
 owner: 宪宪
@@ -157,3 +157,4 @@ operator live 反馈：
 - Screenshots: `docs/design/F079/f079-live-menu-1440.png`、
   `f079-live-attachments-1440.png`、`f079-live-sent-1440.png`、
   `f079-live-composer-390.png`。
+- Closed 2026-12-06（thread close）：本 feature 全部 live 验收完成。

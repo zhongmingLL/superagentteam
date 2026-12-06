@@ -3,13 +3,13 @@ feature_ids: [F084]
 related_features: [F072, F073, F083, F085]
 topics: [thread-sidebar, new-conversation, project-grouping, ux]
 doc_kind: spec
-status: active
+status: done
 created: 2026-12-05
 ---
 
 # F084: Thread sidebar & new conversation — Clowder parity
 
-> Status: implemented — PR #406 merged `8a4ebee69`; follow-up #1 = F085 (#409/#410, live `c0ef41c8e`); follow-up #2 = 可拖拽侧栏 + Clowder 式顶栏 (#412 merged `c98bba01d`); follow-up #3 = 成员/时间行 + 顶栏单线（#414/#415/#419/#421, live `ddc8cd39a`）| Owner: 宪宪
+> Status: done — PR #406 merged `8a4ebee69`; follow-up #1 = F085 (#409/#410, live `c0ef41c8e`); follow-up #2 = 可拖拽侧栏 + Clowder 式顶栏 (#412 merged `c98bba01d`); follow-up #3 = 成员/时间行 + 顶栏单线（#414/#415/#419/#421, live `ddc8cd39a`）| Owner: 宪宪 | Closed 2026-12-06
 
 ## Why
 

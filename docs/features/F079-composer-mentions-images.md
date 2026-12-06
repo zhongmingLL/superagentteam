@@ -129,7 +129,8 @@ operator live 反馈：
 
 - Web：50 files / 293 tests passed；typecheck + build passed。
 - Daemon：692 passed / 5 skipped（含 PDF/ZIP/文本附件、拒绝 `text/html`、
-  文档不进 ImageContent、文档下载 disposition）。
+  文档不进 ImageContent、文档下载 disposition）；E2E-B evidence：
+  `packages/superagentteam-daemon/test/f079-composer-attachments.test.ts`。
 - Browser E2E：51/51 passed（f079 4/4：mention、图片添加/移除、文档添加/移除、
   图片发送渲染；f076 2/2 对齐）。
 - 设计稿：`docs/design/F079/f079-followup2-composer-default-1440.png`、

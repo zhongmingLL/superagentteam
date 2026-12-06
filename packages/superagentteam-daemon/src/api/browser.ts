@@ -19,6 +19,7 @@ import { createMessageActionRoutes, type MessageActionRoutes } from "./routes/me
 import { createMessageRoutes, type MessageRoutes } from "./routes/messages.ts";
 import { createProjectRoutes, type ProjectRoutes } from "./routes/projects.ts";
 import { createQueueRoutes, type QueueRoutes } from "./routes/queue.ts";
+import { createSchedulerRoutes, type SchedulerRoutes } from "./routes/scheduler.ts";
 import { createSessionRoutes, type SessionRoutes } from "./routes/sessions.ts";
 import { createTelemetryRoutes, type TelemetryRoutes } from "./routes/telemetry.ts";
 import { createThreadRoutes } from "./routes/threads.ts";
@@ -121,6 +122,9 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 		? createQueueRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus })
 		: null;
 	const liveRoutes: LiveRoutes | null = options.a2a ? createLiveRoutes({ runtime: options.a2a.runtime }) : null;
+	const schedulerRoutes: SchedulerRoutes | null = options.a2a
+		? createSchedulerRoutes({ runtime: options.a2a.runtime })
+		: null;
 	const sessionRoutes: SessionRoutes | null = options.a2a
 		? createSessionRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus })
 		: null;
@@ -280,6 +284,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (threadRoutes && (await threadRoutes.handle(request, response, url, context))) return true;
 			if (labelRoutes && (await labelRoutes.handle(request, response, url, context))) return true;
 			if (queueRoutes && (await queueRoutes.handle(request, response, url, context))) return true;
+			if (schedulerRoutes && (await schedulerRoutes.handle(request, response, url, context))) return true;
 			if (sessionRoutes && (await sessionRoutes.handle(request, response, url, context))) return true;
 			if (telemetryRoutes && (await telemetryRoutes.handle(request, response, url, context))) return true;
 			if (liveRoutes?.handle(request, response, url, context)) return true;

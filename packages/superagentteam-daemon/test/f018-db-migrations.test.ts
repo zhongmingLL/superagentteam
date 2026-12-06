@@ -56,6 +56,8 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).toContain("multi_mention_responses");
 		expect(tables).toContain("multi_mention_callbacks");
 		expect(tables).toContain("thread_read_state");
+		expect(tables).toContain("scheduled_triggers");
+		expect(tables).toContain("scheduled_runs");
 		// Greenfield guarantee: no task-first tables.
 		for (const legacyTable of ["tasks", "runs", "handoffs", "custody_events", "budgets", "reviews", "merges"]) {
 			expect(tables).not.toContain(legacyTable);
@@ -64,7 +66,7 @@ describe("F018 greenfield migration harness", () => {
 
 	it("applies pending migrations and is idempotent on re-run", () => {
 		const { db } = makeDb();
-		expect(db.migrateUp()).toBe(12);
+		expect(db.migrateUp()).toBe(13);
 		expect(db.migrateUp()).toBe(0);
 		expect(db.appliedVersions().map((row) => row.name)).toEqual([
 			"core",
@@ -79,14 +81,14 @@ describe("F018 greenfield migration harness", () => {
 			"thread-routing-goal",
 			"preferred-agents-naming",
 			"agent-thinking-level",
+			"scheduled-triggers",
 		]);
 	});
 
 	it("rolls back the newest migration and re-applies it", () => {
 		const { db } = makeDb();
 		db.migrateUp();
-		expect(db.migrateDown()).toBe(true);
-		expect(db.appliedVersions().map((row) => row.name)).toEqual([
+		const names = [
 			"core",
 			"messages",
 			"invocation-queue",
@@ -98,84 +100,13 @@ describe("F018 greenfield migration harness", () => {
 			"thread-settings",
 			"thread-routing-goal",
 			"preferred-agents-naming",
-		]);
-		expect(db.migrateDown()).toBe(true);
-		expect(db.appliedVersions().map((row) => row.name)).toEqual([
-			"core",
-			"messages",
-			"invocation-queue",
-			"auth-session-worker-draft",
-			"multi-mention",
-			"thread-read-state",
-			"rich-blocks",
-			"session-artifacts",
-			"thread-settings",
-			"thread-routing-goal",
-		]);
-		expect(db.migrateDown()).toBe(true);
-		expect(db.appliedVersions().map((row) => row.name)).toEqual([
-			"core",
-			"messages",
-			"invocation-queue",
-			"auth-session-worker-draft",
-			"multi-mention",
-			"thread-read-state",
-			"rich-blocks",
-			"session-artifacts",
-			"thread-settings",
-		]);
-		expect(db.migrateDown()).toBe(true);
-		expect(db.appliedVersions().map((row) => row.name)).toEqual([
-			"core",
-			"messages",
-			"invocation-queue",
-			"auth-session-worker-draft",
-			"multi-mention",
-			"thread-read-state",
-			"rich-blocks",
-			"session-artifacts",
-		]);
-		expect(db.migrateDown()).toBe(true);
-		expect(db.appliedVersions().map((row) => row.name)).toEqual([
-			"core",
-			"messages",
-			"invocation-queue",
-			"auth-session-worker-draft",
-			"multi-mention",
-			"thread-read-state",
-			"rich-blocks",
-		]);
-		expect(db.migrateDown()).toBe(true);
-		expect(db.appliedVersions().map((row) => row.name)).toEqual([
-			"core",
-			"messages",
-			"invocation-queue",
-			"auth-session-worker-draft",
-			"multi-mention",
-			"thread-read-state",
-		]);
-		expect(db.migrateDown()).toBe(true);
-		expect(db.appliedVersions().map((row) => row.name)).toEqual([
-			"core",
-			"messages",
-			"invocation-queue",
-			"auth-session-worker-draft",
-			"multi-mention",
-		]);
-		expect(db.migrateDown()).toBe(true);
-		expect(db.appliedVersions().map((row) => row.name)).toEqual([
-			"core",
-			"messages",
-			"invocation-queue",
-			"auth-session-worker-draft",
-		]);
-		expect(db.migrateDown()).toBe(true);
-		expect(db.appliedVersions().map((row) => row.name)).toEqual(["core", "messages", "invocation-queue"]);
-		expect(db.migrateDown()).toBe(true);
-		expect(db.appliedVersions().map((row) => row.name)).toEqual(["core", "messages"]);
-		expect(db.migrateDown()).toBe(true);
-		expect(db.appliedVersions().map((row) => row.name)).toEqual(["core"]);
-		expect(db.migrateDown()).toBe(true);
+			"agent-thinking-level",
+			"scheduled-triggers",
+		];
+		for (let length = names.length; length > 0; length -= 1) {
+			expect(db.appliedVersions().map((row) => row.name)).toEqual(names.slice(0, length));
+			expect(db.migrateDown()).toBe(true);
+		}
 		expect(db.appliedVersions()).toHaveLength(0);
 		const tables = (
 			db.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as {
@@ -185,7 +116,8 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).not.toContain("threads");
 		expect(tables).not.toContain("multi_mention_requests");
 		expect(tables).not.toContain("thread_read_state");
-		expect(db.migrateUp()).toBe(12);
+		expect(tables).not.toContain("scheduled_triggers");
+		expect(db.migrateUp()).toBe(13);
 	});
 
 	it("adds rich_blocks_json to response_drafts with an empty-array default", () => {
@@ -222,6 +154,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).toContain("multi_mention_requests");
 		expect(tables).toContain("multi_mention_responses");
 		expect(tables).toContain("multi_mention_callbacks");
+		expect(db.migrateDown()).toBe(true); // scheduled-triggers
 		expect(db.migrateDown()).toBe(true); // agent-thinking-level
 		expect(db.migrateDown()).toBe(true); // preferred-agents-naming
 		expect(db.migrateDown()).toBe(true); // thread-routing-goal
@@ -239,6 +172,8 @@ describe("F018 greenfield migration harness", () => {
 		expect(after).not.toContain("multi_mention_responses");
 		expect(after).not.toContain("multi_mention_callbacks");
 		expect(after).not.toContain("thread_read_state");
+		expect(after).not.toContain("scheduled_triggers");
+		expect(after).not.toContain("scheduled_runs");
 	});
 
 	it("maps messages physical columns per 0007 §3.1.1 (author columns, mentions index)", () => {

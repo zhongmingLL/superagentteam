@@ -28,6 +28,7 @@ import { SteerRegistry } from "../domains/queue/steer/registry.ts";
 import { SteerService } from "../domains/queue/steer/service.ts";
 import { InvocationTracker } from "../domains/queue/tracker/index.ts";
 import { RichBlockService } from "../domains/rich-blocks/service.ts";
+import { MessageWakeHandler, SchedulerService, SchedulerStore } from "../domains/scheduler/index.ts";
 import { SessionArtifactStore } from "../domains/sessions/artifacts.ts";
 import { SessionSealService } from "../domains/sessions/seal-service.ts";
 import { AgentSessionStore } from "../domains/sessions/store.ts";
@@ -98,6 +99,8 @@ export interface A2ARuntime {
 	startup: TurnExecutionStartupReconciler;
 	reaper: InvocationOwnerReaper;
 	recovery: ResponseRecoveryService;
+	schedulerStore: SchedulerStore;
+	scheduler: SchedulerService;
 	/** F056: change invalidation bus (optional; tests may omit it). */
 	changeBus?: ChangeBus;
 }
@@ -120,6 +123,15 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 	const attempts = new InvocationAttemptStore(db);
 	const queue = new QueueLedgerStore(db);
 	const tracker = new InvocationTracker(clock);
+	const schedulerStore = new SchedulerStore(db);
+	const scheduler = new SchedulerService({
+		store: schedulerStore,
+		handlers: new Map([
+			["message_wake", new MessageWakeHandler({ db, messages, queue, threads, registry: deps.registry })],
+		]),
+		clock,
+		isThreadBusy: (threadId) => tracker.has(threadId),
+	});
 	const steerRegistry = new SteerRegistry();
 	const sessionSeal = new SessionSealService({
 		db,
@@ -341,6 +353,8 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		startup: new TurnExecutionStartupReconciler(recoveryDeps),
 		reaper: new InvocationOwnerReaper(recoveryDeps),
 		recovery: new ResponseRecoveryService(settlementDeps),
+		schedulerStore,
+		scheduler,
 		changeBus: deps.changeBus,
 	};
 }

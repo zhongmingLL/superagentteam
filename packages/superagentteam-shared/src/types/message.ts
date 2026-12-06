@@ -188,6 +188,8 @@ export interface StoredMessage {
 		targetAgentIds?: string[];
 		rich?: RichMessageExtra;
 		crossPost?: { sourceThreadId: string; sourceTriggerMessageId?: string };
+		/** F086: scheduler-originated wake provenance. */
+		scheduler?: { triggerId: string; runId: string; slotKey: string };
 		multiMention?: MultiMentionExtra;
 		/** F079: operator-uploaded images for this message. */
 		attachments?: MessageAttachment[];

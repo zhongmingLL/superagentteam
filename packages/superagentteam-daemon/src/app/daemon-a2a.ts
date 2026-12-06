@@ -183,6 +183,7 @@ export class A2ADaemonControlPlane {
 			await this.runtime.control?.start();
 			const recovery = this.runtime.startup.recover(this.clock());
 			this.recoveredInterruptedRuns = recovery.childrenInterrupted;
+			this.runtime.scheduler.start();
 			this.started = true;
 			this.sweepWorkerDirs();
 			this.drainTimer = setInterval(() => {
@@ -252,6 +253,7 @@ export class A2ADaemonControlPlane {
 		} catch {
 			// sweep records its own error; cleanup still proceeds.
 		}
+		this.runtime.scheduler.stop();
 		await this.runtime.pool.closeAll("daemon-shutdown").catch(() => {});
 		await this.runtime.control?.stop().catch(() => {});
 		if (this.ownsDatabase) {

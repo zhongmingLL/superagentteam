@@ -26,6 +26,8 @@ const CANONICAL_TABLES = [
 	"multi_mention_responses",
 	"queue_admissions",
 	"response_drafts",
+	"scheduled_runs",
+	"scheduled_triggers",
 	"session_artifacts",
 	"thread_labels",
 	"thread_participants",

@@ -3,7 +3,7 @@ title: "SuperAgentTeam 文档索引"
 doc_kind: index
 status: active
 created: 2026-10-21
-updated: 2026-11-24
+updated: 2026-12-07
 ---
 
 # SuperAgentTeam 文档
@@ -143,6 +143,8 @@ updated: 2026-11-24
 | [`features/F083-workspace-artifacts-center.md`](features/F083-workspace-artifacts-center.md) | F083：Workspace 产物中心（当前会话/全局、下载、跳源、在文件系统打开） |
 | [`features/F084-thread-sidebar-clowder-parity.md`](features/F084-thread-sidebar-clowder-parity.md) | F084：Thread sidebar & new conversation Clowder parity（项目分组/折叠、新建对话项目选择/置顶/默认 Agent、去 tab 蓝条；follow-up #3：两行 thread 行/统一顶栏/PROJECTS 工具条） |
 | [`features/F085-thread-ui-follow-up.md`](features/F085-thread-ui-follow-up.md) | F085：F084 follow-up #1（文件夹浏览选择项目、会话行去路径、tab 细蓝边框、上滚自动加载历史） |
+| [`features/F086-scheduled-trigger-engine.md`](features/F086-scheduled-trigger-engine.md) | F086：Scheduled Trigger Engine v1（once/cron、fire admission、message+queue delivery、run ledger、recovery） |
+| [`features/F087-hold-ball.md`](features/F087-hold-ball.md) | F087：Agent hold ball（F086 scheduler consumer；有界自唤醒等待；timer/command/event 分期） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

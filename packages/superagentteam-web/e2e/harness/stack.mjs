@@ -41,11 +41,22 @@ function openDb() {
 
 function insertMessage(
 	db,
-	{ threadId, seq, authorKind = "user", authorId, body, createdAt, extra = null, toolEvents = null, lifecycle = null },
+	{
+		threadId,
+		seq,
+		authorKind = "user",
+		authorId,
+		body,
+		createdAt,
+		replyTo = null,
+		extra = null,
+		toolEvents = null,
+		lifecycle = null,
+	},
 ) {
 	db.prepare(
-		`INSERT INTO messages (id, thread_id, seq, author_kind, author_id, body_md, tool_events_json, lifecycle_json, extra_json, mentions_user, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+		`INSERT INTO messages (id, thread_id, seq, author_kind, author_id, body_md, reply_to, tool_events_json, lifecycle_json, extra_json, mentions_user, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
 	).run(
 		`msg:${threadId}:${seq}`,
 		threadId,
@@ -53,6 +64,7 @@ function insertMessage(
 		authorKind,
 		authorId,
 		body,
+		replyTo,
 		toolEvents === null ? null : JSON.stringify(toolEvents),
 		lifecycle === null ? null : JSON.stringify(lifecycle),
 		extra === null ? null : JSON.stringify(extra),
@@ -74,6 +86,60 @@ function seedMessages(threadId, createdBy, bodies) {
 		insertMessage(db, { threadId, seq, authorId: createdBy, body, createdAt: timestamp });
 	});
 	updateThreadActivity(db, threadId, base + bodies.length * 1_000);
+	db.close();
+}
+
+function seedReceiptThread(thread) {
+	const db = openDb();
+	const base = Date.now() - 120_000;
+	const userMessageId = `msg:${thread.id}:1`;
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 1,
+		authorId: thread.createdBy,
+		body: "请给我一条消息回执",
+		createdAt: base,
+		extra: { targetAgentIds: ["f064-agent"] },
+		lifecycle: {
+			kind: "input",
+			dispatchRefs: [
+				{
+					target: { kind: "agent", id: "f064-agent" },
+					queueEntryId: "queue:f088:1",
+					attempt: 1,
+					phase: "settled",
+					turnExecutionId: "turn:f088:1",
+					at: base + 61_000,
+				},
+			],
+		},
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 2,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "收到，这是回执回复。",
+		createdAt: base + 62_000,
+		lifecycle: {
+			kind: "response",
+			parentInvocationId: "inv:f088:1",
+			turnExecutionId: "turn:f088:1",
+			target: { kind: "agent", id: "f064-agent" },
+			status: "completed",
+			startedAt: base + 61_500,
+			endedAt: base + 62_000,
+		},
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 3,
+		authorId: thread.createdBy,
+		body: "引用回执再试一次",
+		createdAt: base + 63_000,
+		replyTo: userMessageId,
+	});
+	updateThreadActivity(db, thread.id, base + 63_000);
 	db.close();
 }
 
@@ -1017,6 +1083,15 @@ async function main() {
 		"F080 Message Actions E2E",
 	]);
 	seedMessages(actionsThread.id, actionsThread.createdBy, ["第一条消息", "第二条消息", "第三条消息"]);
+	const receiptThread = jsonCli([
+		"thread",
+		"create",
+		"--project-path",
+		repoRoot,
+		"--title",
+		"F088 Message Receipts E2E",
+	]);
+	seedReceiptThread(receiptThread);
 	const liveThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F060 Live Stream E2E"]);
 	seedLiveThread(liveThread);
 	const a2aSourceThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F037 A2A Source E2E"]);

@@ -2035,27 +2035,37 @@ svg {
 	font-size: 9px;
 }
 
-.st-message-dispatch {
+.st-message-receipts {
+	display: flex;
+	flex-direction: column;
+	align-self: flex-start;
+	gap: 3px;
+	margin: 2px 0 0;
+	padding: 0;
+	list-style: none;
+	color: var(--st-muted);
+	font-size: 10.5px;
+	line-height: 1.4;
+}
+
+.st-message-receipts.is-user {
+	align-self: flex-end;
+	align-items: flex-end;
+	text-align: right;
+}
+
+.st-receipt-row {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px;
-	color: var(--st-muted);
-	font-size: 9.5px;
-}
-
-.st-dispatch-target {
-	display: inline-flex;
-	align-items: center;
 	gap: 4px;
-	padding: 1px 7px 1px 2px;
-	border: 1px solid var(--st-hairline);
-	border-radius: 999px;
-	background: var(--st-surface-2);
-	color: var(--st-ink);
 }
 
-.st-dispatch-avatar {
+.st-receipt-prefix {
+	color: var(--st-muted);
+}
+
+.st-receipt-avatar {
 	display: grid;
 	place-items: center;
 	width: 16px;
@@ -2066,11 +2076,56 @@ svg {
 	font-weight: 700;
 }
 
-.st-dispatch-state {
-	padding: 1px 7px;
-	border-radius: 999px;
-	background: var(--st-surface-2);
+.st-receipt-name {
+	color: var(--st-ink);
+	font-weight: 600;
+}
+
+.st-receipt-time {
 	color: var(--st-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.st-receipt-state {
+	color: var(--st-muted);
+}
+
+.st-receipt-row.is-processing .st-receipt-state {
+	color: var(--st-primary);
+}
+
+.st-receipt-row.is-done .st-receipt-state {
+	color: var(--st-ink);
+}
+
+.st-receipt-row.is-failed .st-receipt-state {
+	color: var(--st-danger);
+}
+
+.st-receipt-link {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--st-muted);
+	font: inherit;
+	cursor: pointer;
+}
+
+.st-receipt-link:hover {
+	color: var(--st-ink);
+	text-decoration: underline;
+}
+
+.st-message-reply .st-receipt-link {
+	align-self: flex-end;
+	margin-top: 1px;
+	font-size: 9px;
+}
+
+.st-message.is-jump-highlight .st-message-body {
+	outline: 2px solid var(--st-primary);
+	outline-offset: 3px;
+	border-radius: var(--st-radius-md);
 }
 
 .st-message.is-a2a-private,
@@ -2161,10 +2216,6 @@ svg {
 	font-weight: 700;
 }
 
-.st-cross-post-body .st-message-dispatch {
-	margin-bottom: 8px;
-}
-
 .st-cross-post-divider {
 	height: 1px;
 	margin: 8px 0 10px;
@@ -2237,12 +2288,6 @@ svg {
 	border: 1px solid var(--st-hairline);
 	border-radius: var(--st-radius-lg);
 	background: var(--st-surface-1);
-}
-
-.st-a2a-private-footer {
-	padding: 0 5px;
-	color: var(--st-muted);
-	font-size: 9.5px;
 }
 
 .st-multi-mention-card {

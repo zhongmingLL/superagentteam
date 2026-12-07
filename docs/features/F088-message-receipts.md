@@ -90,19 +90,19 @@ operator 的截图明确指向 Clowder 的两处交互：
 
 ## 验收标准
 
-- [ ] AC-1：用户消息带 settled dispatchRef + completed response 时，消息下方显示
+- [x] AC-1：用户消息带 settled dispatchRef + completed response 时，消息下方显示
   `<Agent> 收到，已回复`，且 `看回复 ↓` 滚动到 exact response。
-- [ ] AC-2：dispatched/processing 显示 `收到，正在回…`；failed/canceled/interrupted
+- [x] AC-2：dispatched/processing 显示 `收到，正在回…`；failed/canceled/interrupted
   分别显示对应文案；无 response 的 dispatched 显示 `已送达`；无 ref 显示 `等待送达`。
-- [ ] AC-3：agent-authored A2A 消息显示 `交给 <Agent>` 回执；private A2A 气泡保留
+- [x] AC-3：agent-authored A2A 消息显示 `交给 <Agent>` 回执；private A2A 气泡保留
   「私人消息」归属，不冒充公开回复。
-- [ ] AC-4：引用回复块显示 `跳到原文`，点击滚动到被引用消息；不存在的引用仍显示
+- [x] AC-4：引用回复块显示 `跳到原文`，点击滚动到被引用消息；不存在的引用仍显示
   `原消息不可见`。
-- [ ] AC-5：无 target / 无 dispatchRef 的普通消息不显示空回执行；multi-mention 汇总卡
+- [x] AC-5：无 target / 无 dispatchRef 的普通消息不显示空回执行；multi-mention 汇总卡
   和现有消息操作不回归。
-- [ ] AC-6：web typecheck / unit / build 全绿；Playwright E2E 覆盖用户回执 + 跳转；
+- [x] AC-6：web typecheck / unit / build 全绿；Playwright E2E 覆盖用户回执 + 跳转；
   1440/390 截图存 `docs/design/F088/`。
-- [ ] AC-E2E：Playwright 在当前 worktree 的隔离 stack 跑真实 thread 页面，断言 receipt
+- [x] AC-E2E：Playwright 在当前 worktree 的隔离 stack 跑真实 thread 页面，断言 receipt
   文案、`看回复` 跳转和 `跳到原文` 跳转；unit 只作补充。
 
 ## 风险与回滚
@@ -126,3 +126,8 @@ operator 的截图明确指向 Clowder 的两处交互：
 ## 进展
 
 - 2026-12-08：立项；确认复用现有 `dispatchRefs` / response lifecycle，不新增后端状态。
+- 2026-12-08：实现 `MessageReceipts` 投影 + 组件；用户消息右对齐回执、agent A2A
+  `交给` 回执、private A2A 保留「私人消息」；`看回复 ↓` / `跳到原文` 滚动并高亮。
+- 验证：web typecheck pass；56 files / 317 tests pass；production build pass；
+  Playwright `f088-message-receipts.spec.ts` 1/1 + F080 回归 6/6；
+  截图 `docs/design/F088/f088-receipts-1440.png`、`f088-receipts-390.png`。

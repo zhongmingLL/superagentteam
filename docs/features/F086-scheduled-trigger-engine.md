@@ -306,6 +306,8 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
   Settings page nav was removed. Mobile Schedule access is via the drawer.
 - Verification: web full suite 313/313; Playwright `f086-scheduled.spec.ts` covers create,
   preview, pause, drawer entry, restored landing, 1440/390; screenshots in `docs/design/F086/`.
+- E2E evidence for the restored landing: `docs/design/F086/scheduled-mobile-landing-390.png`;
+  drawer entry and scroll: `mobile-drawer-nav-390.png`, `mobile-drawer-nav-scrolled-390.png`.
 - `GET /api/scheduler/preview` is the only cron math path; the Hub never recomputes slots.
 - Preview rows render in the selected IANA timezone (not the browser timezone); daily/weekly
   modes expose the timezone field too, so the entered schedule and preview agree.

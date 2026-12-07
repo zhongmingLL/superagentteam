@@ -899,3 +899,184 @@ describe("message list scroll loading", () => {
 		expect(onLoadOlder).not.toHaveBeenCalled();
 	});
 });
+
+describe("message receipts", () => {
+	const agentLabel = (agentId: string): string =>
+		agentId === "agent:1" ? "Agent A" : agentId === "agent:2" ? "Agent B" : agentId;
+
+	function receiptMessage(overrides: Partial<MessageView> = {}): MessageView {
+		return message({
+			id: "msg:receipt",
+			content: "please reply",
+			timestamp: 1_000,
+			extra: { targetAgentIds: ["agent:1"] },
+			lifecycle: {
+				kind: "input",
+				dispatchRefs: [
+					{
+						target: { kind: "agent", id: "agent:1" },
+						queueEntryId: "queue:1",
+						attempt: 1,
+						phase: "settled",
+						turnExecutionId: "turn:1",
+						at: 2_000,
+					},
+				],
+			},
+			...overrides,
+		});
+	}
+
+	function responseMessage(overrides: Partial<MessageView> = {}): MessageView {
+		return message({
+			id: "msg:reply",
+			type: "assistant",
+			from: { kind: "agent", agentId: "agent:1" },
+			content: "the reply",
+			timestamp: 3_000,
+			lifecycle: {
+				kind: "response",
+				parentInvocationId: "inv:1",
+				turnExecutionId: "turn:1",
+				target: { kind: "agent", id: "agent:1" },
+				status: "completed",
+				startedAt: 2_000,
+				endedAt: 3_000,
+			},
+			...overrides,
+		});
+	}
+
+	it("shows a user receipt and jumps to the exact reply", () => {
+		const { container } = renderList({
+			messages: [receiptMessage(), responseMessage()],
+			agentLabel,
+		});
+		const receipt = screen.getByTestId("message-receipts");
+		expect(receipt).toHaveTextContent("Agent A");
+		expect(receipt).toHaveTextContent("收到，已回复");
+		fireEvent.click(screen.getByRole("button", { name: "看回复 ↓" }));
+		expect(container.querySelector('article[data-message-id="msg:reply"]')).toHaveClass("is-jump-highlight");
+	});
+
+	it("shows processing, failed, and waiting states from lifecycle truth", () => {
+		const processing = renderList({
+			messages: [
+				receiptMessage({
+					lifecycle: {
+						kind: "input",
+						dispatchRefs: [
+							{
+								target: { kind: "agent", id: "agent:1" },
+								queueEntryId: "queue:1",
+								attempt: 1,
+								phase: "dispatched",
+								turnExecutionId: "turn:1",
+								at: 2_000,
+							},
+						],
+					},
+				}),
+				responseMessage({
+					lifecycle: {
+						kind: "response",
+						parentInvocationId: "inv:1",
+						turnExecutionId: "turn:1",
+						target: { kind: "agent", id: "agent:1" },
+						status: "processing",
+						startedAt: 2_000,
+					},
+				}),
+			],
+			agentLabel,
+		});
+		expect(screen.getByTestId("message-receipts")).toHaveTextContent("收到，正在回…");
+		processing.unmount();
+
+		const failed = renderList({
+			messages: [
+				receiptMessage(),
+				responseMessage({
+					lifecycle: {
+						kind: "response",
+						parentInvocationId: "inv:1",
+						turnExecutionId: "turn:1",
+						target: { kind: "agent", id: "agent:1" },
+						status: "failed",
+						startedAt: 2_000,
+						endedAt: 3_000,
+					},
+				}),
+			],
+			agentLabel,
+		});
+		expect(screen.getByTestId("message-receipts")).toHaveTextContent("收到，回复失败");
+		failed.unmount();
+
+		renderList({
+			messages: [message({ id: "msg:waiting", extra: { targetAgentIds: ["agent:1"] } })],
+			agentLabel,
+		});
+		expect(screen.getByTestId("message-receipts")).toHaveTextContent("等待送达");
+	});
+
+	it("keeps the private A2A label while showing the handoff receipt", () => {
+		renderList({
+			messages: [
+				message({
+					id: "msg:a2a",
+					type: "assistant",
+					from: { kind: "agent", agentId: "agent:1" },
+					content: "private handoff",
+					extra: { targetAgentIds: ["agent:2"] },
+					lifecycle: {
+						kind: "input",
+						dispatchRefs: [
+							{
+								target: { kind: "agent", id: "agent:2" },
+								queueEntryId: "queue:2",
+								attempt: 1,
+								phase: "settled",
+								turnExecutionId: "turn:2",
+								at: 2_000,
+							},
+						],
+					},
+				}),
+				message({
+					id: "msg:a2a-reply",
+					type: "assistant",
+					from: { kind: "agent", agentId: "agent:2" },
+					content: "private reply",
+					timestamp: 3_000,
+					lifecycle: {
+						kind: "response",
+						parentInvocationId: "inv:2",
+						turnExecutionId: "turn:2",
+						target: { kind: "agent", id: "agent:2" },
+						status: "completed",
+						startedAt: 2_000,
+						endedAt: 3_000,
+					},
+				}),
+			],
+			agentLabel,
+		});
+		const a2a = screen.getByTestId("message-a2a-private");
+		expect(a2a).toHaveTextContent("私人消息");
+		expect(a2a).toHaveTextContent("交给");
+		expect(a2a).toHaveTextContent("Agent B");
+		expect(a2a).toHaveTextContent("收到，已回复");
+	});
+
+	it("jumps from a reply quote to the original message", () => {
+		const { container } = renderList({
+			messages: [
+				message({ id: "msg:original", content: "original text" }),
+				message({ id: "msg:reply-quote", content: "quoting", replyTo: "msg:original" }),
+			],
+		});
+		fireEvent.click(screen.getByRole("button", { name: "跳到原文" }));
+		expect(container.querySelector('article[data-message-id="msg:original"]')).toHaveClass("is-jump-highlight");
+	});
+});

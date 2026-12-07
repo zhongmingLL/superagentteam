@@ -22,6 +22,7 @@ import { MessageActions } from "./MessageActions";
 import { MessageHoverActions } from "./MessageHoverActions";
 import { MessageSelectionBar, type SelectionBusy } from "./MessageSelectionBar";
 import { MessageContent } from "./MessageContent";
+import { MessageReceipts } from "./MessageReceipts";
 import { RichBlocks, type RichBlockRespondHandler } from "./RichBlocks";
 import { Icon } from "@/components/ui/Icon";
 
@@ -136,52 +137,6 @@ function retryableInvocationId(message: MessageView): string | null {
 	return message.lifecycle.parentInvocationId;
 }
 
-/** F078: retries append a new dispatch ref for the same target; the latest
- * attempt wins, otherwise a failed first attempt hides a later success. */
-function latestDispatchPhaseByTarget(message: MessageView): Map<string, "dispatched" | "settled"> {
-	const refs = message.lifecycle?.kind === "input" ? message.lifecycle.dispatchRefs : [];
-	const phases = new Map<string, "dispatched" | "settled">();
-	for (const ref of refs) {
-		if (ref.target.kind === "agent") phases.set(ref.target.id, ref.phase);
-	}
-	return phases;
-}
-
-function DispatchTargets({
-	message,
-	agentLabel,
-}: {
-	message: MessageView;
-	agentLabel?: (agentId: string) => string;
-}) {
-	const refs = message.lifecycle?.kind === "input" ? message.lifecycle.dispatchRefs : [];
-	const targets = [
-		...(message.extra?.targetAgentIds ?? []),
-		...refs.map((ref) => ref.target.id),
-	].filter((targetId, index, all) => all.indexOf(targetId) === index);
-	if (message.from.kind !== "agent" || targets.length === 0) return null;
-	const phases = latestDispatchPhaseByTarget(message);
-	const settled = targets.filter((targetId) => phases.get(targetId) === "settled").length;
-	const stateLabel = settled === targets.length ? "已回复" : settled > 0 ? "部分已回复" : "已送达";
-	return (
-		<div className="st-message-dispatch" data-testid="message-dispatch-targets">
-			<span className="st-dispatch-caption">发送给</span>
-			{targets.map((targetId) => {
-				const label = agentLabel?.(targetId) ?? targetId;
-				return (
-					<span className="st-dispatch-target" key={targetId}>
-						<span className={`st-dispatch-avatar tone-${toneFor(targetId)}`} aria-hidden="true">
-							{initialForName(label)}
-						</span>
-						<span>{label}</span>
-					</span>
-				);
-			})}
-			<span className="st-dispatch-state">{stateLabel}</span>
-		</div>
-	);
-}
-
 function privateA2ARecipients(message: MessageView): string[] {
 	if (message.from.kind !== "agent") return [];
 	if (message.extra?.crossPost || message.extra?.multiMention) return [];
@@ -197,13 +152,6 @@ function crossPostRecipients(message: MessageView): string[] {
 			...refs.filter((ref) => ref.target.kind === "agent").map((ref) => ref.target.id),
 		]),
 	];
-}
-
-function privateA2ADeliveryState(message: MessageView, recipients: readonly string[]): string {
-	const phases = latestDispatchPhaseByTarget(message);
-	const settled = recipients.filter((targetId) => phases.get(targetId) === "settled").length;
-	if (settled === recipients.length) return "已回复";
-	return settled > 0 ? "部分已回复" : "已送达";
 }
 
 interface MultiMentionRowView {
@@ -308,10 +256,12 @@ function ReplyQuote({
 	message,
 	messagesById,
 	agentLabel,
+	onJumpToMessage,
 }: {
 	message: MessageView;
 	messagesById: ReadonlyMap<string, MessageView>;
 	agentLabel?: (agentId: string) => string;
+	onJumpToMessage?: (messageId: string) => void;
 }) {
 	if (!message.replyTo) return null;
 	const quoted = messagesById.get(message.replyTo);
@@ -328,6 +278,11 @@ function ReplyQuote({
 		<div className="st-message-reply" data-testid="message-reply-quote">
 			<strong>{sender}</strong>
 			<span>{quoted.content.replace(/\s+/g, " ").slice(0, 140) || "（无文字内容）"}</span>
+			{onJumpToMessage ? (
+				<button type="button" className="st-receipt-link" onClick={() => onJumpToMessage(message.replyTo!)}>
+					跳到原文
+				</button>
+			) : null}
 		</div>
 	);
 }
@@ -405,11 +360,13 @@ function MultiMentionCard({
 const MessageRow = memo(function MessageRow({
 	message,
 	messagesById,
+	messages,
 	onRetryInvocation,
 	liveParentIds,
 	agentLabel,
 	threadLabel,
 	onOpenThread,
+	onJumpToMessage,
 	live,
 	onRichBlockRespond,
 	selectionMode = false,
@@ -428,11 +385,13 @@ const MessageRow = memo(function MessageRow({
 }: {
 	message: MessageView;
 	messagesById: ReadonlyMap<string, MessageView>;
+	messages: readonly MessageView[];
 	onRetryInvocation?: (invocationId: string) => Promise<void>;
 	liveParentIds: ReadonlySet<string>;
 	agentLabel?: (agentId: string) => string;
 	threadLabel?: (threadId: string) => string;
 	onOpenThread?: (threadId: string) => void;
+	onJumpToMessage?: (messageId: string) => void;
 	live?: LiveExecutionState;
 	onRichBlockRespond?: RichBlockRespondHandler;
 	selectionMode?: boolean;
@@ -553,17 +512,21 @@ const MessageRow = memo(function MessageRow({
 					</div>
 					<div className="st-cross-post-body">
 						<div className="st-cross-post-kind">cross_post_message</div>
-						<DispatchTargets message={message} agentLabel={agentLabel} />
 						<div className="st-cross-post-divider" role="separator" />
 						<MessageContent content={message.content} collapsible />
 					</div>
+					<MessageReceipts
+						message={message}
+						messages={messages}
+						agentLabel={agentLabel}
+						onJumpToMessage={onJumpToMessage}
+					/>
 				</div>
 			</article>
 		);
 	}
 	if (privateRecipients.length > 0) {
 		const recipientLabel = privateRecipients.map((targetId) => agentLabel?.(targetId) ?? targetId).join("、");
-		const deliveryState = privateA2ADeliveryState(message, privateRecipients);
 		return (
 			<article
 				className="st-message is-agent is-agent-column is-a2a-private"
@@ -585,7 +548,13 @@ const MessageRow = memo(function MessageRow({
 						<div className="st-a2a-private-divider" role="separator" />
 						<MessageContent content={message.content} collapsible />
 					</div>
-					<div className="st-a2a-private-footer">私人消息 · {deliveryState} {recipientLabel}</div>
+					<MessageReceipts
+						message={message}
+						messages={messages}
+						agentLabel={agentLabel}
+						onJumpToMessage={onJumpToMessage}
+						prefix="私人消息 · "
+					/>
 				</div>
 			</article>
 		);
@@ -630,8 +599,12 @@ const MessageRow = memo(function MessageRow({
 						<span className="st-message-badge is-mention">提到了你</span>
 					</div>
 				) : null}
-				<DispatchTargets message={message} agentLabel={agentLabel} />
-				<ReplyQuote message={message} messagesById={messagesById} agentLabel={agentLabel} />
+				<ReplyQuote
+					message={message}
+					messagesById={messagesById}
+					agentLabel={agentLabel}
+					onJumpToMessage={onJumpToMessage}
+				/>
 				{agentId !== null && (message.thinking || (message.toolEvents?.length ?? 0) > 0 || live) ? (
 					<MessageExecutionRecord
 						thinking={message.thinking}
@@ -717,6 +690,15 @@ const MessageRow = memo(function MessageRow({
 			<div className={`st-message-stack${sender === "user" ? " is-user" : ""}`}>
 				{sender !== "system" ? meta : null}
 				{body}
+				{sender !== "system" ? (
+					<MessageReceipts
+						message={message}
+						messages={messages}
+						agentLabel={agentLabel}
+						onJumpToMessage={onJumpToMessage}
+						align={sender === "user" ? "end" : "start"}
+					/>
+				) : null}
 			</div>
 			{sender === "user" ? (
 				<span className="st-message-avatar is-operator" aria-hidden="true">
@@ -862,6 +844,21 @@ export function MessageList({
 		[liveInvocations],
 	);
 	const messagesById = useMemo(() => new Map(messages.map((message) => [message.id, message])), [messages]);
+	const jumpToMessage = useCallback((messageId: string): void => {
+		const container = scrollRef.current;
+		if (!container) return;
+		const target = Array.from(container.querySelectorAll<HTMLElement>("[data-message-id]")).find(
+			(candidate) => candidate.dataset.messageId === messageId,
+		);
+		if (!target) return;
+		if (typeof target.scrollIntoView === "function") {
+			target.scrollIntoView({ behavior: "smooth", block: "center" });
+		}
+		target.classList.add("is-jump-highlight");
+		window.setTimeout(() => target.classList.remove("is-jump-highlight"), 1600);
+		pinnedRef.current = false;
+		setPinned(false);
+	}, []);
 	const toggleSelection = useCallback((messageId: string): void => {
 		setSelectedIds((current) => {
 			const next = new Set(current);
@@ -1005,11 +1002,13 @@ export function MessageList({
 					key={message.id}
 					message={message}
 					messagesById={messagesById}
+					messages={visibleMessages}
 					onRetryInvocation={onRetryInvocation}
 					liveParentIds={liveParentIds}
 					agentLabel={agentLabel}
 					threadLabel={threadLabel}
 					onOpenThread={onOpenThread}
+					onJumpToMessage={jumpToMessage}
 					onRichBlockRespond={onRichBlockRespond}
 					selectionMode={selectionMode}
 					selected={selectedIds.has(message.id)}

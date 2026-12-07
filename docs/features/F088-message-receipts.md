@@ -1,0 +1,139 @@
+---
+feature_ids: [F088]
+related_features: [F018, F029, F075, F080]
+topics: [message-receipt, dispatch, lifecycle, hub, clowder-parity]
+doc_kind: spec
+status: in-progress
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+created: 2026-12-08
+updated: 2026-12-08
+source_decision: "operator 2026-12-08: 下一个，做一下消息回执功能，参考 clowder；截图指向消息下方的「收到，已回复」与引用块的「跳到原文」"
+---
+
+# F088: Message receipts — Clowder-style delivery / reply receipts
+
+## Why
+
+SuperAgentTeam 已经有 durable 投递真相：input message 的
+`lifecycle.input.dispatchRefs` 记录每个 target 的 `dispatched` → `settled`，
+response message 记录 `processing` / `completed` / `failed` / `interrupted` /
+`canceled`。F029 目前只在 **agent-authored** 消息上显示「发送给 X · 已送达/已回复」，
+用户消息没有回执；也没有「收到，正在回…」「收到，回复失败」等 Clowder 式逐 target
+状态和跳转到回复的入口。
+
+operator 的截图明确指向 Clowder 的两处交互：
+
+1. 用户消息下方的 `布偶猫 收到，已回复`（以及 agent 消息下方的
+   `交给 缅因猫 22:45 收到，已回复`）。
+2. 引用回复块里的 `跳到原文`。
+
+## Clowder 参考结论
+
+- `MessageDispatchAvatars.tsx` 从 `lifecycle.dispatchRefs` +
+  `lifecycle.response` + active runs 投影每个 target 的 receipt：
+  - `收到，正在回…`（processing）
+  - `收到，已回复`（completed）
+  - `收到，回复失败` / `已取消` / `回复中断`
+  - `已送达`（dispatched，尚无 response）
+  - `排队交给…` / `发送中…`（queue）
+- 用户消息回执无 `交给` 前缀；agent 消息回执有 `交给` / `同时交给` 前缀。
+- receipt 显示 target avatar、名字、必要时的时间（超过 60s 才显示），并链接到
+  exact linked response（`看回复 ↓`）。
+- 引用块显示 `跳到原文`，跳回被引用消息。
+
+## 用户结果
+
+- 用户发出消息后，消息下方显示接收 agent 的逐 target 回执：
+  `F064 Agent 收到，已回复`；处理中显示 `收到，正在回…`；失败/取消/中断如实显示。
+- agent 发给另一个 agent 的消息显示 `交给 F064 Agent 收到，已回复`，并保留
+  「私人消息 / A2A」归属。
+- 有回复时显示 `看回复 ↓`，点击滚动到 exact response 并短暂高亮。
+- 引用回复块显示 `跳到原文`，点击回到被引用消息。
+- 没有 target / dispatchRef 的消息不显示空回执行；multi-mention 汇总卡保持原样。
+
+## 范围
+
+### Phase 1（本 feature）
+
+- F088.1：新增 `MessageReceipts` 投影组件，消费现有
+  `lifecycle.input.dispatchRefs` + `lifecycle.response`，逐 target 渲染状态。
+- F088.2：用户消息回执（右对齐、无 `交给` 前缀）；agent 消息回执（左对齐、
+  `交给` / `同时交给` 前缀）；private A2A footer 改为同一回执语义。
+- F088.3：`看回复 ↓` + `跳到原文` 的消息跳转与短暂高亮。
+- F088.4：单元测试 + Playwright E2E + 1440/390 截图 + 文档同步。
+
+### 非目标
+
+- 不新增 per-message「已读」状态；`agent_read_state` 是 thread/agent delivery cursor，
+  不是本 feature 的 message read receipt。
+- 不改 `messages` / `dispatchRefs` schema，不改 queue/route/settlement 语义。
+- 不重做 multi-mention 汇总卡；它已有 per-target 状态。
+- 不新增 i18n；沿用现有中文 UI。
+
+## 数据与状态映射
+
+唯一真相仍是 message lifecycle；Hub 只做投影：
+
+| 数据 | 状态文案 |
+|---|---|
+| `extra.targetAgentIds` 有 target，但尚无 dispatchRef | `等待送达` |
+| dispatchRef `phase=dispatched`，无 response | `已送达` |
+| dispatchRef `phase=dispatched`，response `processing` | `收到，正在回…` |
+| dispatchRef `phase=settled`，response `completed` | `收到，已回复` |
+| dispatchRef `phase=settled`，response `failed` | `收到，回复失败` |
+| dispatchRef `phase=settled`，response `canceled` | `收到，已取消` |
+| dispatchRef `phase=settled`，response `interrupted` | `收到，回复中断` |
+| dispatchRef `phase=settled`，response 不可见 | `已回复` |
+
+同一 target 多次 attempt 时取最新 dispatchRef；response 优先按
+`dispatchRef.responseMessageId` 匹配，回退 `turnExecutionId` + target 精确匹配。
+
+## 验收标准
+
+- [x] AC-1：用户消息带 settled dispatchRef + completed response 时，消息下方显示
+  `<Agent> 收到，已回复`，且 `看回复 ↓` 滚动到 exact response。
+- [x] AC-2：dispatched/processing 显示 `收到，正在回…`；failed/canceled/interrupted
+  分别显示对应文案；无 response 的 dispatched 显示 `已送达`；无 ref 显示 `等待送达`。
+- [x] AC-3：agent-authored A2A 消息显示 `交给 <Agent>` 回执；private A2A 气泡保留
+  「私人消息」归属，不冒充公开回复。
+- [x] AC-4：引用回复块显示 `跳到原文`，点击滚动到被引用消息；不存在的引用仍显示
+  `原消息不可见`。
+- [x] AC-5：无 target / 无 dispatchRef 的普通消息不显示空回执行；multi-mention 汇总卡
+  和现有消息操作不回归。
+- [x] AC-6：web typecheck / unit / build 全绿；Playwright E2E 覆盖用户回执 + 跳转；
+  1440/390 截图存 `docs/design/F088/`。
+- [x] AC-E2E：Playwright 在当前 worktree 的隔离 stack 跑真实 thread 页面，断言 receipt
+  文案、`看回复` 跳转和 `跳到原文` 跳转；unit 只作补充。
+
+## AC-E2E（0021；新 feature 必填，不可删除）
+
+- B: n/a — 纯 web 投影，不改 daemon/runtime/queue/settlement。
+- U: implemented: `packages/superagentteam-web/e2e/tests/f088-message-receipts.spec.ts` + `packages/superagentteam-web/test/message-list.test.tsx`（receipt + 跳转；1440/390）。
+- P: n/a — 无 provider/worker 链路；E2E 使用隔离 test stack。
+
+## 风险与回滚
+
+- **呈现变更**：只改 Hub 投影层，不改 message / dispatchRefs / settlement 真相；
+  回滚 ≤1 commit。
+- **链接列**：response 可能不在当前分页窗口；找不到时不显示 `看回复`，不伪造跳转。
+- **兼容性**：旧消息没有 dispatchRefs 或 targetAgentIds 时保持不显示，不影响现有气泡。
+- **性能**：回执投影只遍历当前窗口消息；每个消息最多一个 target（multi-mention 走汇总卡），
+  不做额外请求。
+
+## 验证计划
+
+- `packages/superagentteam-web`: `npx tsc -p tsconfig.json --noEmit`、`npx vitest run`、
+  `npm run build`。
+- `packages/superagentteam-web/e2e`: 新增 `tests/f088-message-receipts.spec.ts`，
+  使用 harness 的隔离 thread + seeded user/response messages。
+- 实机：runtime 部署后，用真实 thread 验证用户消息回执、agent A2A 回执、`看回复` 和
+  `跳到原文`；保存 1440/390 截图。
+
+## 进展
+
+- 2026-12-08：立项；确认复用现有 `dispatchRefs` / response lifecycle，不新增后端状态。
+- 2026-12-08：实现 `MessageReceipts` 投影 + 组件；用户消息右对齐回执、agent A2A
+  `交给` 回执、private A2A 保留「私人消息」；`看回复 ↓` / `跳到原文` 滚动并高亮。
+- 验证：web typecheck pass；56 files / 317 tests pass；production build pass；
+  Playwright `f088-message-receipts.spec.ts` 1/1 + F080 回归 6/6；
+  截图 `docs/design/F088/f088-receipts-1440.png`、`f088-receipts-390.png`。

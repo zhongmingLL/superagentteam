@@ -15,12 +15,15 @@ import type { ChangeTopic } from "@/domains/events/client";
 import { useExecutionStore } from "@/domains/events/execution-store";
 import { useEventStore } from "@/domains/events/store";
 import { useThreadEvents } from "@/domains/events/use-thread-events";
+import type { HoldView } from "@/domains/holds/api";
 import { useHoldsStore } from "@/domains/holds/store";
 import { useThreadStore } from "@/domains/thread/store";
 import { trajectoryApi } from "@/domains/trajectory/api";
 import { useWorkspaceStore } from "@/domains/workspace/store";
 import { usePolling } from "@/lib/polling";
 import { onWorkspaceOpen } from "@/lib/workspace-events";
+
+const EMPTY_HOLDS: HoldView[] = [];
 
 export function ThreadPage() {
 	const { threadId } = useParams<{ threadId: string }>();
@@ -85,6 +88,14 @@ export function ThreadPage() {
 	const chatMatches = chatThreadId === threadId;
 	const a2aMatches = a2aThreadId === threadId;
 	const holdsMatch = holdsThreadId === threadId;
+	const activeHolds = holdsMatch ? holds : EMPTY_HOLDS;
+	const waitingHoldIds = new Set(
+		messages.flatMap((message) => {
+			const hold = message.extra?.hold as { holdId?: string; kind?: string } | undefined;
+			return hold?.kind === "waiting" && hold.holdId ? [hold.holdId] : [];
+		}),
+	);
+	const orphanHolds = activeHolds.filter((hold) => !waitingHoldIds.has(hold.holdId));
 	const deleted = resolvedThread?.deletedAt !== null && resolvedThread?.deletedAt !== undefined;
 	const latestMessageId = chatMatches && messages.length > 0 ? messages[messages.length - 1]?.id : undefined;
 	const [visible, setVisible] = useState(
@@ -331,6 +342,12 @@ export function ThreadPage() {
 		},
 		[cancelHold],
 	);
+	const handleCancelHoldAction = useCallback(
+		(holdId: string) => {
+			void handleCancelHold(holdId);
+		},
+		[handleCancelHold],
+	);
 
 	if (!threadId) {
 		return (
@@ -394,12 +411,12 @@ export function ThreadPage() {
 					实时更新不可用，正在使用轮询。
 				</p>
 			) : null}
-			{holdsMatch ? (
+			{holdsMatch && (orphanHolds.length > 0 || holdsError) ? (
 				<HoldCard
-					holds={holds}
+					holds={orphanHolds}
 					error={holdsError}
 					cancelingId={cancelingHoldId}
-					onCancel={deleted ? undefined : (holdId) => void handleCancelHold(holdId)}
+					onCancel={deleted ? undefined : handleCancelHoldAction}
 				/>
 			) : null}
 			<MessageList
@@ -426,6 +443,9 @@ export function ThreadPage() {
 				onBranchMessage={deleted ? undefined : (message) => void handleBranchMessage(message)}
 				onDeleteMessage={deleted ? undefined : handleDeleteMessage}
 				onTrajectoryMessage={deleted ? undefined : handleTrajectoryMessage}
+				holds={activeHolds}
+				cancelingHoldId={cancelingHoldId}
+				onCancelHold={deleted ? undefined : handleCancelHoldAction}
 			/>
 			{a2aMatches && (a2aStatus === "error" || a2aError !== undefined) ? (
 				<p className="st-a2a-degraded" role="status">

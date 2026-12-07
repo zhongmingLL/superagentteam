@@ -139,6 +139,10 @@ describe("F087 hold service H1", () => {
 		const waiting = world.messages.get(`msg:hold:${result.hold.holdId}:waiting`);
 		expect(waiting?.extra?.hold?.kind).toBe("waiting");
 		expect(waiting?.extra?.hold?.status).toBe("active");
+		expect(waiting?.extra?.hold?.agentId).toBe("a1");
+		expect(waiting?.extra?.hold?.reason).toBe("CI running");
+		expect(waiting?.extra?.hold?.nextStep).toBe("read the result and continue");
+		expect(waiting?.extra?.hold?.waitFor?.subject).toBe("github:owner/repo#1");
 		expect(world.holdStore.listEvents(result.hold.holdId).map((event) => event.kind)).toContain("hold.armed");
 	});
 

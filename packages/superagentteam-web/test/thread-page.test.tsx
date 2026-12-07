@@ -7,6 +7,8 @@ import { useA2AStore } from "@/domains/a2a/store";
 import type { MessageView } from "@/domains/chat/api";
 import { useChatStore } from "@/domains/chat/store";
 import { useAgentStore } from "@/domains/agent/store";
+import type { HoldView } from "@/domains/holds/api";
+import { useHoldsStore } from "@/domains/holds/store";
 import type { ThreadView } from "@/domains/thread/api";
 import { useThreadStore } from "@/domains/thread/store";
 
@@ -41,6 +43,7 @@ afterEach(() => {
 	useChatStore.getState().reset();
 	useA2AStore.getState().reset();
 	useAgentStore.setState({ agents: [], status: "idle", error: undefined });
+	useHoldsStore.getState().reset();
 	useThreadStore.setState({
 		threads: [],
 		status: "ready",
@@ -87,6 +90,96 @@ describe("thread page", () => {
 		expect(loadLatest).toHaveBeenCalledWith("thread:1");
 		expect(markRead).toHaveBeenCalledWith("thread:1", "msg:1");
 		expect(screen.getByLabelText("消息内容")).toBeInTheDocument();
+	});
+
+	it("renders an active hold as an inline hold message instead of a separate top card", async () => {
+		const hold: HoldView = {
+			holdId: "hold:1",
+			threadId: thread.id,
+			userId: "operator:1",
+			agentId: "a1",
+			sourceTurnExecutionId: "te1",
+			sourceMessageId: "msg1",
+			toolCallId: "tool1",
+			mode: "timer",
+			status: "active",
+			generation: 1,
+			reason: "Hub 验证 timer",
+			nextStep: "看到唤醒后回复 HOLD_WAKE_OK",
+			waitFor: { subject: "hub-test", expectedSignal: "manual" },
+			wakeAt: Date.now() + 42_000,
+			deadlineAt: Date.now() + 82_000,
+			createdAt: Date.now(),
+			updatedAt: Date.now(),
+			terminalAt: null,
+			terminalReason: null,
+			wakeMessageId: null,
+			wakeQueueEntryId: null,
+			supersededByHoldId: null,
+			schedulerTriggerId: "sched:hold:hold:1",
+			cancelable: true,
+		};
+		const waiting = message({
+			id: "msg:hold:hold:1:waiting",
+			type: "system",
+			from: { kind: "system", service: "hold-ball" },
+			content: "等待中：Hub 验证 timer",
+			extra: {
+				hold: {
+					holdId: "hold:1",
+					kind: "waiting",
+					mode: "timer",
+					status: "active",
+					agentId: "a1",
+					reason: "Hub 验证 timer",
+					nextStep: "看到唤醒后回复 HOLD_WAKE_OK",
+					waitFor: { subject: "hub-test", expectedSignal: "manual" },
+					wakeAt: hold.wakeAt,
+					deadlineAt: hold.deadlineAt,
+					cancelable: true,
+				},
+			},
+		});
+		const cancel = vi.fn(async () => {});
+		useA2AStore.setState({ load: vi.fn(async () => true), refresh: vi.fn(async () => true), reset: vi.fn() });
+		useThreadStore.setState({
+			threads: [thread],
+			status: "ready",
+			loadDetail: vi.fn(async () => true),
+			detailStatus: "idle",
+			markRead: vi.fn(async () => true),
+		});
+		useChatStore.setState({
+			threadId: thread.id,
+			messages: [waiting],
+			status: "ready",
+			loadLatest: vi.fn(async () => true),
+			refresh: vi.fn(async () => true),
+		});
+		useHoldsStore.setState({
+			threadId: thread.id,
+			holds: [hold],
+			status: "ready",
+			error: undefined,
+			load: vi.fn(async () => true),
+			refresh: vi.fn(async () => true),
+			cancel,
+		});
+
+		render(
+			<MemoryRouter initialEntries={[`/thread/${encodeURIComponent(thread.id)}`]}>
+				<Routes>
+					<Route path="/thread/:threadId" element={<ThreadPage />} />
+				</Routes>
+			</MemoryRouter>,
+		);
+
+		expect(await screen.findByTestId("hold-message-hold:1")).toBeInTheDocument();
+		expect(screen.queryByTestId("hold-card-hold:1")).not.toBeInTheDocument();
+		expect(screen.getByText("Hub 验证 timer")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "取消等待" }));
+		fireEvent.click(screen.getByRole("button", { name: "确认取消" }));
+		expect(cancel).toHaveBeenCalledWith("hold:1");
 	});
 
 	it("keeps thread members in the sidebar row instead of duplicating them above messages", async () => {

@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 
 test("F087 HoldCard shows the active wait, cancels, and fits 1440/390", async ({ page }) => {
-	const shotDir = resolve(process.cwd(), "../../docs/design/F087");
+	const shotDir = resolve(process.cwd(), "../../../docs/design/F087");
 	mkdirSync(shotDir, { recursive: true });
 	let active = true;
 	let deletes = 0;

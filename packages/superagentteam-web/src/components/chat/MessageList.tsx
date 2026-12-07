@@ -1,10 +1,13 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import type { HoldMessageExtra } from "@superagentteam/shared/types";
 import { isImageAttachmentMimeType } from "@superagentteam/shared/types";
 
 import type { LiveInvocationView } from "@/domains/a2a/api";
 import type { MessageView } from "@/domains/chat/api";
+import type { HoldView } from "@/domains/holds/api";
 import type { LiveExecutionMap, LiveExecutionState } from "@/domains/events/execution-store";
+import { HoldMessage } from "@/components/holds/HoldMessage";
 import type { ThreadView } from "@/domains/thread/api";
 import { initialForName, toneFor } from "@/lib/identity";
 import { formatElapsed, formatRelative } from "@/lib/time";
@@ -96,6 +99,9 @@ export interface MessageListProps {
 	onBranchMessage?: (message: MessageView) => void;
 	onDeleteMessage?: (message: MessageView) => Promise<void>;
 	onTrajectoryMessage?: (message: MessageView) => void;
+	holds?: readonly HoldView[];
+	cancelingHoldId?: string | null;
+	onCancelHold?: (holdId: string) => void;
 }
 
 function senderLabel(message: MessageView, agentLabel?: (agentId: string) => string): string {
@@ -416,6 +422,9 @@ const MessageRow = memo(function MessageRow({
 	onTrajectoryMessage,
 	onSelectMessage,
 	actionsEnabled = false,
+	holds,
+	cancelingHoldId,
+	onCancelHold,
 }: {
 	message: MessageView;
 	messagesById: ReadonlyMap<string, MessageView>;
@@ -436,8 +445,29 @@ const MessageRow = memo(function MessageRow({
 	onTrajectoryMessage?: (message: MessageView) => void;
 	onSelectMessage?: (message: MessageView) => void;
 	actionsEnabled?: boolean;
+	holds?: readonly HoldView[];
+	cancelingHoldId?: string | null;
+	onCancelHold?: (holdId: string) => void;
 }) {
 	const sender = message.from.kind;
+	const holdExtra = message.extra?.hold as HoldMessageExtra | undefined;
+	if (holdExtra) {
+		const liveHold = holds?.find((hold) => hold.holdId === holdExtra.holdId) ?? null;
+		if (holdExtra.kind === "waiting" && !liveHold) return null;
+		return (
+			<article className="st-message is-system is-hold-message" data-message-id={message.id}>
+				<div className="st-message-stack">
+					<HoldMessage
+						extra={holdExtra}
+						hold={liveHold}
+						timestamp={message.timestamp}
+						cancelingId={cancelingHoldId}
+						onCancel={onCancelHold}
+					/>
+				</div>
+			</article>
+		);
+	}
 	const processing = isProcessing(message);
 	const terminal = terminalStatus(message);
 	const diagnostics = message.lifecycle?.kind === "response" ? message.lifecycle.diagnostics : undefined;
@@ -720,6 +750,9 @@ export function MessageList({
 	onBranchMessage,
 	onDeleteMessage,
 	onTrajectoryMessage,
+	holds,
+	cancelingHoldId,
+	onCancelHold,
 }: MessageListProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const positionedThread = useRef<string | null>(null);
@@ -987,6 +1020,9 @@ export function MessageList({
 					onTrajectoryMessage={onTrajectoryMessage ? hoverTrajectory : undefined}
 					onSelectMessage={enterSelection}
 					actionsEnabled={actionsEnabled}
+					holds={holds}
+					cancelingHoldId={cancelingHoldId}
+					onCancelHold={onCancelHold}
 					live={
 						message.lifecycle?.kind === "response" && message.lifecycle.status === "processing"
 							? liveExecutions[message.lifecycle.turnExecutionId]

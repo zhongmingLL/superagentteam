@@ -175,7 +175,7 @@ describe("F087 command hold full-stack E2E", () => {
 	it("runs an agent-requested command and wakes the same worker with the result", async () => {
 		provider = await startMockAnthropic((request) => {
 			if (request.model !== "a-model") return textResponse("UNEXPECTED_MODEL");
-			if (contains(request.body, OUTPUT_MARKER)) return textResponse("COMMAND_WAKE_ACK");
+			if (contains(request.body, "等待结束：")) return textResponse("COMMAND_WAKE_ACK");
 			if (lastMessageHasToolResult(request.body)) return textResponse("ARMED_ACK");
 			return toolCallResponse("superagentteam_hold_ball", {
 				reason: "run the local check",
@@ -209,6 +209,10 @@ describe("F087 command hold full-stack E2E", () => {
 		expect(command?.outputTail).toContain(OUTPUT_MARKER);
 		if (process.platform === "linux") expect(command?.processIdentity).toMatch(/^pid:\d+:start:\d+$/u);
 
+		expect(finalMessages.some((message) => message.type === "assistant" && message.content === "ARMED_ACK")).toBe(
+			true,
+		);
+		expect(provider.requests.some((request) => contains(request.body, "等待结束："))).toBe(true);
 		const waiting = finalMessages.find((message) => message.id === `msg:hold:${hold.holdId}:waiting`);
 		expect(waiting?.content).toContain(OUTPUT_MARKER);
 		const wake = finalMessages.find((message) => message.id === `msg:hold:${hold.holdId}:wake`);

@@ -137,3 +137,7 @@ operator 的截图明确指向 Clowder 的两处交互：
 - 验证：web typecheck pass；56 files / 317 tests pass；production build pass；
   Playwright `f088-message-receipts.spec.ts` 1/1 + F080 回归 6/6；
   截图 `docs/design/F088/f088-receipts-1440.png`、`f088-receipts-390.png`。
+- 2026-12-08：runtime `3270d69dc` 部署；真实 thread `hold ball测试` 实机显示
+  3 条 `收到，已回复` + 1 条 `已送达`（截图 `f088-live-3005-receipts-1440.png`）。
+  实机点 `看回复` 发现 imperatively 加的 highlight 会被 `setPinned(false)` 触发的
+  React re-render 清掉；改为 React state 驱动 `is-jump-highlight`，unit/E2E 复验。

@@ -2122,7 +2122,9 @@ svg {
 	font-size: 9px;
 }
 
-.st-message.is-jump-highlight .st-message-body {
+.st-message.is-jump-highlight .st-message-body,
+.st-message.is-jump-highlight.is-hold-message .st-message-stack,
+.st-message.is-jump-highlight.is-multi-mention .st-message-stack {
 	outline: 2px solid var(--st-primary);
 	outline-offset: 3px;
 	border-radius: var(--st-radius-md);

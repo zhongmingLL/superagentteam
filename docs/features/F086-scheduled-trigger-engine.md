@@ -3,7 +3,7 @@ feature_ids: [F086]
 related_features: [F018, F075, F087]
 topics: [scheduler, scheduled-trigger, timer, cron, delivery, recovery]
 doc_kind: spec
-status: implemented
+status: done
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-07
 updated: 2026-12-07
@@ -229,18 +229,18 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
 - [x] AC-1: once 到点恰好一次 message + message_wake；重复 tick 不重复。
 - [x] AC-2: daemon restart 后 active once/cron 自动 re-arm；expired claim 可恢复。
 - [x] AC-3: pause/cancel 后不再 fire；已 claim run 不投递。
-- [ ] AC-4: cron 计算下一 slot；missed slot 合并；DST 有明确测试/限制。
+- [x] AC-4: cron 计算下一 slot；missed slot 合并；DST 有明确测试/限制（2026-12-07 acceptance close）。
 - [x] AC-5: busy defer/max defers 生效；force fire 可观察。
-- [ ] AC-6: delivery 事务失败时 run 不标 delivered；可重试。
+- [x] AC-6: delivery 事务失败时 run 不标 delivered；可重试（failure injection + transient retry + permanent failure）。
 - [x] AC-7: scheduler 不创建第二 queue；投递只走 message + invocation_queue。
 - [x] AC-8: operator API list/pause/cancel；无 agent cron 入口。
-- [ ] AC-9: migration up/down + 单测/集成/E2E 通过。
+- [x] AC-9: migration up/down + 单测/集成/E2E 通过（fullstack wake E2E）。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
-- B: planned: `packages/superagentteam-daemon/test/f086-scheduler.test.ts`
+- B: implemented: `packages/superagentteam-daemon/test/f086-scheduler.test.ts`
 - U: n/a — scheduler v1 只提供 operator API，无用户可见 UI
-- P: planned: `packages/superagentteam-daemon/test/f086-scheduler-wake-e2e.test.ts`（真实 queue + mock provider）
+- P: implemented: `packages/superagentteam-daemon/test/f086-scheduler-wake-e2e.test.ts`（真实 daemon + queue + pi worker + mock provider）
 
 ## 7.1 Current progress（2026-12-07）
 
@@ -260,6 +260,24 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
   operator 全局 pause；web scheduler UI。
 - 全量 daemon 测试：649 passed / 51 failed；失败集中在 fullstack E2E 超时；
   schema parity 已修复并单测通过。不作为 full green 声明。
+  **此历史快照已被 §7.2 取代**：完整 workspace build 后全量 daemon 套件 746 passed /
+  5 skipped / 0 failed（2026-12-07）。
+
+### 7.2 Acceptance close（2026-12-07）
+
+- AC-4 closed: cron `claimDue` now bases the next slot on `max(nextFireAt, now)`, so a
+  long downtime fires once and skips missed slots instead of catch-up on every tick.
+  Tests cover missed-slot merge, DST spring-forward, DST fall-back two-instant slots,
+  and invalid timezone rejection.
+- AC-6 closed: failure injection aborts the queue admission transaction; the run stays
+  running with no delivered message, then recovery retries and delivers exactly once.
+  Permanent thread-unavailable failure marks the run/trigger failed without retry.
+- AC-9 closed: migration 013 up/down remains covered; fullstack wake E2E drives a real
+  daemon + real `invocation_queue` + real pi worker + mock provider and verifies run
+  `delivered`, `message_wake` consumed, and the worker replying to the wake content.
+- Verification: scheduler 15/15, scheduler API 1/1, fullstack wake E2E 1/1, affected F087
+  scheduler-consumer tests 66/66; full daemon suite **746 passed / 5 skipped / 0 failed**
+  (117 files passed, 4 skipped) on 2026-12-07. CI is the merge gate.
 
 ## 8. 风险
 

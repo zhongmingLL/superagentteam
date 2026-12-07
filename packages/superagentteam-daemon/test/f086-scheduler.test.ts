@@ -134,6 +134,80 @@ describe("F086 scheduled trigger engine", () => {
 		expect(world.store.listRuns({ triggerId: "cron1" })).toHaveLength(2);
 	});
 
+	it("merges missed cron slots into one fire after downtime", async () => {
+		const world = makeWorld();
+		world.store.register({
+			triggerId: "cron-missed",
+			trigger: { kind: "cron", expression: "* * * * *", timezone: "UTC" },
+			handlerKind: "message_wake",
+			payload: { threadId: "t1", targetAgentId: "a1", content: "cron after downtime" },
+			owner: { kind: "system", service: "test" },
+			now: 0,
+		});
+		expect(await world.service.tick(600_000)).toBe(1);
+		const firstRuns = world.store.listRuns({ triggerId: "cron-missed" });
+		expect(firstRuns).toHaveLength(1);
+		expect(firstRuns[0]!.slotKey).toBe("cron:60000");
+		expect(world.store.get("cron-missed")?.nextFireAt).toBe(660_000);
+		expect(await world.service.tick(600_000)).toBe(0);
+		expect(world.store.listRuns({ triggerId: "cron-missed" })).toHaveLength(1);
+		expect(await world.service.tick(660_000)).toBe(1);
+		expect(world.store.listRuns({ triggerId: "cron-missed" })).toHaveLength(2);
+	});
+
+	it("handles DST spring-forward and fall-back as documented slots", () => {
+		const spring = parseCronExpression("30 2 * * *");
+		expect(new Date(nextCronFire(spring, "America/New_York", Date.UTC(2026, 2, 8, 0, 0))!).toISOString()).toBe(
+			"2026-03-09T06:30:00.000Z",
+		);
+		const fall = parseCronExpression("30 1 * * *");
+		expect(new Date(nextCronFire(fall, "America/New_York", Date.UTC(2026, 10, 1, 5, 0))!).toISOString()).toBe(
+			"2026-11-01T05:30:00.000Z",
+		);
+		expect(new Date(nextCronFire(fall, "America/New_York", Date.UTC(2026, 10, 1, 5, 31))!).toISOString()).toBe(
+			"2026-11-01T06:30:00.000Z",
+		);
+		expect(() => nextCronFire(fall, "Not/AZone", 0)).toThrow(/invalid timezone/u);
+	});
+
+	it("keeps a run retryable when the delivery transaction fails", async () => {
+		const world = makeWorld();
+		registerOnce(world.store);
+		world.fd.db.exec(
+			"CREATE TRIGGER f086_fail_queue BEFORE INSERT ON invocation_queue BEGIN SELECT RAISE(ABORT, 'queue_full'); END;",
+		);
+		expect(await world.service.tick(1_000)).toBe(1);
+		const blocked = world.store.listRuns({ triggerId: "tr1" });
+		expect(blocked).toHaveLength(1);
+		expect(blocked[0]!.status).toBe("running");
+		expect(blocked[0]!.deliveryMessageId).toBeNull();
+		expect(world.messages.get(`msg:sched:${blocked[0]!.runId}`)).toBeNull();
+		expect(world.queue.getBySource("t1", `msg:sched:${blocked[0]!.runId}`, 1)).toBeNull();
+
+		world.fd.db.exec("DROP TRIGGER f086_fail_queue");
+		await world.service.recover(3_001);
+		const delivered = world.store.listRuns({ triggerId: "tr1" });
+		expect(delivered).toHaveLength(1);
+		expect(delivered[0]!.status).toBe("delivered");
+		expect(delivered[0]!.attempt).toBe(2);
+		expect(delivered[0]!.deliveryMessageId).toBe(`msg:sched:${delivered[0]!.runId}`);
+		expect(world.messages.get(delivered[0]!.deliveryMessageId!)?.content).toBe("scheduled wake");
+		expect(world.queue.getBySource("t1", delivered[0]!.deliveryMessageId!, 1)?.kind).toBe("message_wake");
+	});
+
+	it("marks a permanently undeliverable run failed without retry", async () => {
+		const world = makeWorld();
+		registerOnce(world.store);
+		world.threads.softDelete("t1", 500);
+		expect(await world.service.tick(1_000)).toBe(1);
+		const runs = world.store.listRuns({ triggerId: "tr1" });
+		expect(runs).toHaveLength(1);
+		expect(runs[0]!.status).toBe("failed");
+		expect(runs[0]!.error).toMatch(/scheduler_thread_unavailable/u);
+		expect(world.store.get("tr1")?.status).toBe("failed");
+		expect(world.messages.get(`msg:sched:${runs[0]!.runId}`)).toBeNull();
+	});
+
 	it("pauses and resumes without losing the trigger", async () => {
 		const world = makeWorld();
 		registerOnce(world.store);

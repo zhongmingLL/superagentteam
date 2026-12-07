@@ -284,7 +284,14 @@ export class SchedulerStore {
 				let nextNext: number | null = null;
 				if (trigger.kind === "cron") {
 					const spec = trigger.trigger as ScheduleCronTrigger;
-					nextNext = nextCronFire(parseCronExpression(spec.expression), spec.timezone, nextFireAt);
+					// AC-4: base the next slot on now, not the stale due slot, so a long
+					// downtime fires once and skips missed slots instead of catching up
+					// every slot on successive ticks.
+					nextNext = nextCronFire(
+						parseCronExpression(spec.expression),
+						spec.timezone,
+						Math.max(nextFireAt, input.now),
+					);
 				}
 				const updated =
 					trigger.kind === "once"

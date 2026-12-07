@@ -279,6 +279,18 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
   scheduler-consumer tests 66/66; full daemon suite **746 passed / 5 skipped / 0 failed**
   (117 files passed, 4 skipped) on 2026-12-07. CI is the merge gate.
 
+### 7.3 Operator create API（post-done 2026-12-07）
+
+- `POST /api/scheduler/triggers`：operator-only create，强制 `handler_kind=message_wake`；
+  只接受 once/cron、thread/agent/content/idempotencyKey，owner 取 session 用户。
+- `POST /api/scheduler/preview`：返回未来 3 次触发，Hub 不重复实现 cron parser。
+- 幂等：`sched:op:<sha256(userId:idempotencyKey)>`；同 key 同 payload 返回已有 trigger，
+  不同 payload 409。每用户最多 50 个 active operator trigger。
+- 校验：thread 属于 owner、agent enabled/有 account、once ≥ now+5s、cron/timezone 合法。
+- 测试：`f086-scheduler-api.test.ts` 覆盖 create once/cron、replay/conflict、preview、
+  past fireAt、missing thread、missing agent，3/3；定向 scheduler 18/18。
+- Hub UI（`/scheduled` 页面 + 创建弹窗 + run history）在 P2 实现。
+
 ## 8. 风险
 
 | 风险 | 级别 | 缓解 |

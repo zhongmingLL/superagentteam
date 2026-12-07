@@ -248,6 +248,18 @@ export class SchedulerStore {
 		return rows.map(mapRun);
 	}
 
+	countActiveOperatorTriggers(userId: string): number {
+		const row = this.db
+			.prepare(
+				`SELECT COUNT(*) AS n FROM scheduled_triggers
+				 WHERE status = 'active'
+				   AND json_extract(owner_json, '$.kind') = 'operator'
+				   AND json_extract(owner_json, '$.userId') = ?`,
+			)
+			.get(userId) as { n: number };
+		return row.n;
+	}
+
 	countDue(now: number): number {
 		const row = this.db
 			.prepare(

@@ -64,6 +64,29 @@ export interface ScheduledTrigger {
 	lastFiredAt: number | null;
 }
 
+export interface CreateScheduledMessageWakeInput {
+	kind: ScheduledTriggerKind;
+	fireAt?: number;
+	expression?: string;
+	timezone?: string;
+	threadId: string;
+	targetAgentId: string;
+	content: string;
+	idempotencyKey: string;
+}
+
+export interface ScheduledTriggerPreviewInput {
+	kind: ScheduledTriggerKind;
+	fireAt?: number;
+	expression?: string;
+	timezone?: string;
+	count?: number;
+}
+
+export interface ScheduledTriggerPreview {
+	next: number[];
+}
+
 export interface ScheduledRun {
 	runId: string;
 	triggerId: string;

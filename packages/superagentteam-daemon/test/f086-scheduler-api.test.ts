@@ -87,6 +87,153 @@ describe("F086 scheduler operator API", () => {
 		};
 	}
 
+	it("creates once/cron message-wake schedules idempotently", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		const threadId = "thread:api-schedule";
+		runtime.threads.create({ id: threadId, projectPath: projectDir, createdBy: auth.userId, now: Date.now() });
+		const fireAt = Date.now() + 60_000;
+		const input = {
+			kind: "once",
+			fireAt,
+			threadId,
+			targetAgentId: "a1",
+			content: "每日站会提醒",
+			idempotencyKey: "operator-create-1",
+		};
+		const created = await fetch(`${base}/api/scheduler/triggers`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify(input),
+		});
+		expect(created.status).toBe(201);
+		const createdBody = (await created.json()) as {
+			trigger: { triggerId: string; handlerKind: string; owner: unknown; nextFireAt: number };
+			replayed: boolean;
+		};
+		expect(createdBody.replayed).toBe(false);
+		expect(createdBody.trigger.handlerKind).toBe("message_wake");
+		expect(createdBody.trigger.owner).toEqual({ kind: "operator", userId: auth.userId });
+		expect(createdBody.trigger.nextFireAt).toBe(fireAt);
+
+		const replay = await fetch(`${base}/api/scheduler/triggers`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify(input),
+		});
+		expect(replay.status).toBe(200);
+		const replayBody = (await replay.json()) as { trigger: { triggerId: string }; replayed: boolean };
+		expect(replayBody.replayed).toBe(true);
+		expect(replayBody.trigger.triggerId).toBe(createdBody.trigger.triggerId);
+
+		const conflict = await fetch(`${base}/api/scheduler/triggers`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({ ...input, content: "different content" }),
+		});
+		expect(conflict.status).toBe(409);
+		expect(((await conflict.json()) as { error: string }).error).toBe("scheduler_idempotency_conflict");
+
+		const cron = await fetch(`${base}/api/scheduler/triggers`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({
+				kind: "cron",
+				expression: "0 9 * * *",
+				timezone: "UTC",
+				threadId,
+				targetAgentId: "a1",
+				content: "daily",
+				idempotencyKey: "operator-create-cron",
+			}),
+		});
+		expect(cron.status).toBe(201);
+		const cronBody = (await cron.json()) as { trigger: { trigger: { kind: string; expression: string } } };
+		expect(cronBody.trigger.trigger).toMatchObject({ kind: "cron", expression: "0 9 * * *" });
+
+		const list = await fetch(`${base}/api/scheduler/triggers?owner=operator`, { headers: { cookie: auth.cookie } });
+		const listed = (await list.json()) as { triggers: Array<{ triggerId: string; owner: { kind: string } }> };
+		expect(listed.triggers.some((item) => item.triggerId === createdBody.trigger.triggerId)).toBe(true);
+		expect(listed.triggers.every((item) => item.owner.kind === "operator")).toBe(true);
+	});
+
+	it("previews cron slots and rejects invalid schedule input", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const preview = await fetch(`${base}/api/scheduler/preview`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({ kind: "cron", expression: "0 9 * * *", timezone: "UTC", count: 3 }),
+		});
+		expect(preview.status).toBe(200);
+		const previewBody = (await preview.json()) as { next: number[] };
+		expect(previewBody.next).toHaveLength(3);
+		expect(previewBody.next[0]!).toBeLessThan(previewBody.next[1]!);
+		expect(previewBody.next[1]!).toBeLessThan(previewBody.next[2]!);
+		for (const slot of previewBody.next) {
+			const date = new Date(slot);
+			expect(date.getUTCHours()).toBe(9);
+			expect(date.getUTCMinutes()).toBe(0);
+		}
+
+		const invalidCron = await fetch(`${base}/api/scheduler/preview`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({ kind: "cron", expression: "* * *", timezone: "UTC" }),
+		});
+		expect(invalidCron.status).toBe(400);
+		expect(((await invalidCron.json()) as { error: string }).error).toBe("scheduler_invalid_cron");
+
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		const threadId = "thread:api-schedule-validation";
+		runtime.threads.create({ id: threadId, projectPath: projectDir, createdBy: auth.userId, now: Date.now() });
+		const past = await fetch(`${base}/api/scheduler/triggers`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({
+				kind: "once",
+				fireAt: Date.now() - 1_000,
+				threadId,
+				targetAgentId: "a1",
+				content: "past",
+				idempotencyKey: "operator-past",
+			}),
+		});
+		expect(past.status).toBe(400);
+		expect(((await past.json()) as { error: string }).error).toBe("scheduler_invalid_input");
+
+		const missingThread = await fetch(`${base}/api/scheduler/triggers`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({
+				kind: "once",
+				fireAt: Date.now() + 60_000,
+				threadId: "thread:missing",
+				targetAgentId: "a1",
+				content: "missing",
+				idempotencyKey: "operator-missing",
+			}),
+		});
+		expect(missingThread.status).toBe(404);
+		expect(((await missingThread.json()) as { error: string }).error).toBe("scheduler_thread_not_found");
+
+		const missingAgent = await fetch(`${base}/api/scheduler/triggers`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({
+				kind: "once",
+				fireAt: Date.now() + 60_000,
+				threadId,
+				targetAgentId: "missing-agent",
+				content: "missing agent",
+				idempotencyKey: "operator-missing-agent",
+			}),
+		});
+		expect(missingAgent.status).toBe(400);
+		expect(((await missingAgent.json()) as { error: string }).error).toBe("scheduler_agent_unavailable");
+	});
+
 	it("lists, pauses, resumes and cancels an operator trigger", async () => {
 		const base = await start();
 		const auth = await login(base);

@@ -1,7 +1,7 @@
 ---
 title: "F087 Hold Ball 实施计划"
 doc_kind: plan
-status: in-progress
+status: done
 created: 2026-12-07
 updated: 2026-12-07
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -74,8 +74,9 @@ superagentteam_hold_ball (timer)
 > H4 keeps `holds.wake_at NOT NULL`: command holds store `deadline_at` in `wake_at` as the
 > fallback deadline, and `HoldService.wake` skips the timer-only early-wake guard for
 > `mode='command'`. This avoids a risky SQLite table rebuild while preserving fallback timing.
-> 2026-12-07: H4 implemented and merged at `1e23e020` (migration 015 + runner + signed security
-> constraints); fullstack command E2E landed in `f087-hold-command-e2e.test.ts`.
+> 2026-12-07: H4 merged at `1e23e020`; fullstack command E2E merged at `4493ace0`
+> (`f087-hold-command-e2e.test.ts`). F087 done; H5 event deferred until a real source adapter
+> exists.
 
 ### H5 — event（可选）
 

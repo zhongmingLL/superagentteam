@@ -189,6 +189,15 @@ describe("F087 hold tool surface H2", () => {
 		expect(wake.oneOf).toHaveLength(3);
 	});
 
+	it("tells agents that command is available while event stays typed unavailable", () => {
+		const tools = describeA2AV1Tools();
+		const hold = tools.find((item) => item.name === "superagentteam_hold_ball")!;
+		expect(hold.description).toContain("Timer and managed command are available");
+		expect(hold.description).toContain("event returns a typed unavailable error");
+		const status = tools.find((item) => item.name === "superagentteam_get_hold_status")!;
+		expect(status.description).toContain("bounded output tail");
+	});
+
 	it("arms a timer hold through the control bridge and drops the dead firePolicy", async () => {
 		const world = makeWorld();
 		runtimes.push(world.runtime);

@@ -3,7 +3,7 @@ feature_ids: [F088]
 related_features: [F018, F029, F075, F080]
 topics: [message-receipt, dispatch, lifecycle, hub, clowder-parity]
 doc_kind: spec
-status: in-progress
+status: done
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-08
 updated: 2026-12-08
@@ -141,3 +141,7 @@ operator 的截图明确指向 Clowder 的两处交互：
   3 条 `收到，已回复` + 1 条 `已送达`（截图 `f088-live-3005-receipts-1440.png`）。
   实机点 `看回复` 发现 imperatively 加的 highlight 会被 `setPinned(false)` 触发的
   React re-render 清掉；改为 React state 驱动 `is-jump-highlight`，unit/E2E 复验。
+- 2026-12-08：PR #447 merged `3270d69dc`；follow-up #448 merged `ec7a2abab`。
+  runtime 部署 `ec7a2abab`（bootSequence 222）；真实 thread `hold ball测试`
+  3× `收到，已回复` + 1× `已送达`；实机点击 `看回复` 后 DOM 确认
+  `is-jump-highlight` 命中 exact response。F088 done。

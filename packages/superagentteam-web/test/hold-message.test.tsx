@@ -144,6 +144,30 @@ describe("F087 HoldMessage", () => {
 		expect(screen.queryByRole("button", { name: "取消等待" })).not.toBeInTheDocument();
 	});
 
+	it("falls back to message content for legacy wake messages without new extras", () => {
+		render(
+			<HoldMessage
+				extra={{ holdId: "hold:legacy", kind: "wake", mode: "command", status: "woken", cancelable: false }}
+				content={"等待结束：legacy build\n命令：node -e build\n状态：completed (exit 0)\n之后：legacy next step"}
+				timestamp={NOW}
+			/>,
+		);
+		expect(screen.getByText("legacy build")).toBeInTheDocument();
+		expect(screen.getByText("legacy next step")).toBeInTheDocument();
+	});
+
+	it("falls back to message content for legacy terminal reasons", () => {
+		render(
+			<HoldMessage
+				extra={{ holdId: "hold:legacy", kind: "terminal", mode: "timer", status: "cancelled", cancelable: false }}
+				content={"等待已结束：legacy wait\n状态：cancelled\n原因：operator_cancel\n之后：resume"}
+				timestamp={NOW}
+			/>,
+		);
+		expect(screen.getByText("legacy wait")).toBeInTheDocument();
+		expect(screen.getByText(/operator 取消/u)).toBeInTheDocument();
+	});
+
 	it("renders terminal states without a cancel action", () => {
 		render(
 			<HoldMessage

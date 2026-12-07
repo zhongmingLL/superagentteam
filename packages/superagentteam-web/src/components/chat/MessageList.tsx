@@ -367,6 +367,7 @@ const MessageRow = memo(function MessageRow({
 	threadLabel,
 	onOpenThread,
 	onJumpToMessage,
+	highlighted = false,
 	live,
 	onRichBlockRespond,
 	selectionMode = false,
@@ -392,6 +393,7 @@ const MessageRow = memo(function MessageRow({
 	threadLabel?: (threadId: string) => string;
 	onOpenThread?: (threadId: string) => void;
 	onJumpToMessage?: (messageId: string) => void;
+	highlighted?: boolean;
 	live?: LiveExecutionState;
 	onRichBlockRespond?: RichBlockRespondHandler;
 	selectionMode?: boolean;
@@ -414,7 +416,10 @@ const MessageRow = memo(function MessageRow({
 		const liveHold = holds?.find((hold) => hold.holdId === holdExtra.holdId) ?? null;
 		if (holdExtra.kind === "waiting" && !liveHold) return null;
 		return (
-			<article className="st-message is-system is-hold-message" data-message-id={message.id}>
+			<article
+				className={`st-message is-system is-hold-message${highlighted ? " is-jump-highlight" : ""}`}
+				data-message-id={message.id}
+			>
 				<div className="st-message-stack">
 					<HoldMessage
 						extra={holdExtra}
@@ -461,7 +466,10 @@ const MessageRow = memo(function MessageRow({
 	};
 	if (multiMention) {
 		return (
-			<article className="st-message is-system is-agent-column is-multi-mention" data-message-id={message.id}>
+			<article
+				className={`st-message is-system is-agent-column is-multi-mention${highlighted ? " is-jump-highlight" : ""}`}
+				data-message-id={message.id}
+			>
 				<div className="st-message-stack">
 					<MultiMentionCard message={message} messagesById={messagesById} agentLabel={agentLabel} />
 				</div>
@@ -473,7 +481,7 @@ const MessageRow = memo(function MessageRow({
 		const sourceLabel = threadLabel?.(crossPost.sourceThreadId) ?? crossPost.sourceThreadId;
 		return (
 			<article
-				className="st-message is-agent is-agent-column is-cross-post"
+				className={`st-message is-agent is-agent-column is-cross-post${highlighted ? " is-jump-highlight" : ""}`}
 				data-message-id={message.id}
 				data-testid="message-cross-post"
 			>
@@ -529,7 +537,7 @@ const MessageRow = memo(function MessageRow({
 		const recipientLabel = privateRecipients.map((targetId) => agentLabel?.(targetId) ?? targetId).join("、");
 		return (
 			<article
-				className="st-message is-agent is-agent-column is-a2a-private"
+				className={`st-message is-agent is-agent-column is-a2a-private${highlighted ? " is-jump-highlight" : ""}`}
 				data-message-id={message.id}
 				data-testid="message-a2a-private"
 			>
@@ -667,7 +675,7 @@ const MessageRow = memo(function MessageRow({
 	);
 	return (
 		<article
-			className={`st-message is-${sender}${sender === "agent" ? " is-nameplate" : ""}${selectionMode ? " is-selection" : ""}${selected ? " is-selected" : ""}`}
+			className={`st-message is-${sender}${sender === "agent" ? " is-nameplate" : ""}${selectionMode ? " is-selection" : ""}${selected ? " is-selected" : ""}${highlighted ? " is-jump-highlight" : ""}`}
 			data-message-id={message.id}
 		>
 			{selectionMode ? (
@@ -746,6 +754,7 @@ export function MessageList({
 	const [actionMessage, setActionMessage] = useState<MessageView | null>(null);
 	const [selectionMode, setSelectionMode] = useState(false);
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+	const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
 	const [selectionError, setSelectionError] = useState<string | null>(null);
 	const [selectionBusy, setSelectionBusy] = useState<SelectionBusy>(null);
 	const [forwardOpen, setForwardOpen] = useState(false);
@@ -854,8 +863,10 @@ export function MessageList({
 		if (typeof target.scrollIntoView === "function") {
 			target.scrollIntoView({ behavior: "smooth", block: "center" });
 		}
-		target.classList.add("is-jump-highlight");
-		window.setTimeout(() => target.classList.remove("is-jump-highlight"), 1600);
+		setHighlightedMessageId(messageId);
+		window.setTimeout(() => {
+			setHighlightedMessageId((current) => (current === messageId ? null : current));
+		}, 1600);
 		pinnedRef.current = false;
 		setPinned(false);
 	}, []);
@@ -1009,6 +1020,7 @@ export function MessageList({
 					threadLabel={threadLabel}
 					onOpenThread={onOpenThread}
 					onJumpToMessage={jumpToMessage}
+					highlighted={highlightedMessageId === message.id}
 					onRichBlockRespond={onRichBlockRespond}
 					selectionMode={selectionMode}
 					selected={selectedIds.has(message.id)}

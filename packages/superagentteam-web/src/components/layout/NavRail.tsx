@@ -63,7 +63,7 @@ export function NavRail({ theme, onToggleTheme }: NavRailProps) {
 				aria-current={scheduledActive ? "page" : undefined}
 			>
 				<Icon name="clock" size={18} />
-				<span className="st-nav-item-label">Scheduled</span>
+				<span className="st-nav-item-label">Schedule</span>
 			</Link>
 			<RailButton icon="tasks" label="Tasks" disabled title="Tasks 页面尚未实现" />
 			<RailButton icon="memory" label="Memory" disabled title="Memory 页面尚未实现" />

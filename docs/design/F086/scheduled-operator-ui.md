@@ -86,11 +86,11 @@ Returns `{ "next": [epochMs, ...] }` or a typed validation error. The Hub must n
 
 ## Hub UI
 
-Route `/scheduled`, new nav item **Scheduled** (clock icon) above Tasks/Memory.
+Route `/scheduled`, new nav item **Schedule** (clock icon) above Tasks/Memory.
 
 ### List
 
-- header: “Scheduled”, subcopy distinguishing it from hold; primary “新建定时任务”
+- header: “Schedule”, subcopy distinguishing it from hold; primary “新建定时任务”
 - filters: 全部 / 启用 / 已暂停（已取消/失败保留在“全部”）
 - row: content first line as title, thread · agent · human schedule (`每天 09:00 · Asia/Shanghai`), next fire relative + absolute, status pill
 - actions: pause/resume, delete (confirm), open run history
@@ -133,14 +133,16 @@ Drawer from a row: trigger definition + latest 20 runs (time, status, error, del
 - API: `POST /api/scheduler/triggers`, `POST /api/scheduler/preview`, owner filter; see F086 §7.3.
 - Hub: `/scheduled` page is a standalone surface (nav rail only, no thread sidebar/topbar),
   create dialog, preview, pause/resume/delete, run drawer; see F086 §7.4.
+- Mobile: nav rail is hidden, so `/`, `/scheduled`, and `/settings` get a compact
+  Threads / Schedule / Settings nav; Schedule is reachable from the mobile landing page.
 - Tests: `f086-scheduler-api.test.ts`, `scheduler-store.test.ts`, `scheduled-page.test.tsx`,
   Playwright `f086-scheduled.spec.ts` (create/preview/pause, 1440/390).
 - Real screenshots: `scheduled-page-1440.png`, `scheduled-dialog-1440.png`, `scheduled-page-390.png`,
-  `scheduled-dialog-390.png`.
+  `scheduled-dialog-390.png`, `scheduled-mobile-landing-390.png`.
 
 ## Open decisions for review
 
-1. Global `Scheduled` page first (recommended) vs a thread-level shortcut first?
+1. Global `Schedule` page first (recommended) vs a thread-level shortcut first?
 2. Keep v1 to `message_wake` only (recommended) and leave `hold_wake`/agent cron out?
 3. Presets + custom cron (recommended) vs raw cron only?
 4. Deterministic trigger-id idempotency without a migration (recommended) vs add an `idempotency_key` column?

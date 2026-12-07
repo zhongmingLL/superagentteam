@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>F086 Scheduled operator UI</title>
+<title>F086 Schedule operator UI</title>
 <style>
 @font-face{font-family:Inter;font-style:normal;font-weight:100 900;src:url("../../../packages/superagentteam-web/src/assets/fonts/Inter-Variable-latin.woff2") format("woff2")}
 :root{--canvas:#f8fbff;--s1:#fff;--s2:#f1f5f9;--s3:#e8eef7;--line:#e2e8f0;--line2:#cbd5e1;--ink:#0f172a;--body:#334155;--muted:#64748b;--primary:#2563eb;--primary-soft:#dbeafe;--success:#16a34a;--warning:#d97706;--info:#0284c7;--danger:#dc2626;--r-md:8px;--r-lg:12px;--r-xl:16px;--shadow:0 1px 2px rgba(15,23,42,.04),0 10px 30px rgba(15,23,42,.08);--mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace}
@@ -87,7 +87,7 @@ body[data-view="create"] .dialog-wrap{display:flex}
   <aside class="rail">
     <div class="logo">S</div>
     <a class="nav-item" href="#"><span class="ico">◫</span><span>Threads</span></a>
-    <a class="nav-item active" href="#"><span class="ico">◷</span><span>Scheduled</span></a>
+    <a class="nav-item active" href="#"><span class="ico">◷</span><span>Schedule</span></a>
     <span class="nav-item off"><span class="ico">☰</span><span>Tasks</span></span>
     <span class="nav-item off"><span class="ico">◌</span><span>Memory</span></span>
     <span class="nav-spacer"></span>
@@ -96,7 +96,7 @@ body[data-view="create"] .dialog-wrap{display:flex}
   </aside>
   <main class="main">
     <header class="page-head">
-      <div><h1>Scheduled</h1><p class="sub">到点向指定 thread 发消息并唤醒目标 agent。它不是 hold，也不是一次性的自唤醒。</p></div>
+      <div><h1>Schedule</h1><p class="sub">到点向指定 thread 发消息并唤醒目标 agent。它不是 hold，也不是一次性的自唤醒。</p></div>
       <button class="btn primary" onclick="document.body.dataset.view='create'">＋ 新建定时任务</button>
     </header>
     <div class="toolbar">

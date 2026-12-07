@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { Icon } from "@/components/ui/Icon";
 import { useNewThreadDialog } from "@/domains/thread/dialog-store";
@@ -132,6 +132,10 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 		setCollapsedProjects(new Set(projectGroups.map((project) => project.path)));
 	};
 
+	const { pathname } = useLocation();
+	const threadsActive = pathname === "/" || pathname.startsWith("/thread/");
+	const scheduleActive = pathname.startsWith("/scheduled");
+	const settingsActive = pathname.startsWith("/settings");
 	const projectActionsDisabled = query.trim() !== "";
 
 	return (
@@ -149,9 +153,27 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 				</button>
 			</div>
 			<nav className="st-sidebar-mobile-nav" aria-label="移动端导航">
-				<Link to="/" className="is-active" onClick={onClose}>
+				<Link to="/" className={threadsActive ? "is-active" : ""} aria-current={threadsActive ? "page" : undefined} onClick={onClose}>
 					<Icon name="threads" size={16} />
 					<span>Threads</span>
+				</Link>
+				<Link
+					to="/scheduled"
+					className={scheduleActive ? "is-active" : ""}
+					aria-current={scheduleActive ? "page" : undefined}
+					onClick={onClose}
+				>
+					<Icon name="clock" size={16} />
+					<span>Schedule</span>
+				</Link>
+				<Link
+					to="/settings"
+					className={settingsActive ? "is-active" : ""}
+					aria-current={settingsActive ? "page" : undefined}
+					onClick={onClose}
+				>
+					<Icon name="settings" size={16} />
+					<span>Settings</span>
 				</Link>
 				<button type="button" disabled title="Tasks 页面尚未实现">
 					<Icon name="tasks" size={16} />
@@ -161,10 +183,6 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 					<Icon name="memory" size={16} />
 					<span>Memory</span>
 				</button>
-				<Link to="/settings" onClick={onClose}>
-					<Icon name="settings" size={16} />
-					<span>Settings</span>
-				</Link>
 			</nav>
 			<button type="button" className="st-new-thread" onClick={() => showDialog()}>
 				<Icon name="plus" size={14} />

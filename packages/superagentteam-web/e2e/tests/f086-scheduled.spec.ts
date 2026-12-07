@@ -178,3 +178,32 @@ test("mobile landing exposes the Schedule navigation entry", async ({ page }) =>
 	await expect(page).toHaveURL(/\/scheduled$/u);
 	await expect(page.getByRole("heading", { name: "Schedule" })).toBeVisible();
 });
+
+test("mobile drawer nav includes Schedule and scrolls to the remaining icons", async ({ page }) => {
+	const shotDir = resolve(process.cwd(), "../../../docs/design/F086");
+	await page.route(/\/api\/threads(\?.*)?$/, async (route) => {
+		if (route.request().method() !== "GET") return route.fallback();
+		await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ threads: [] }) });
+	});
+	await page.route(/\/api\/agents$/, async (route) => {
+		await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ agents: [] }) });
+	});
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/");
+	await page.getByRole("button", { name: "打开侧栏" }).click();
+	await page.waitForTimeout(300);
+	const nav = page.getByRole("navigation", { name: "移动端导航" });
+	await expect(nav).toBeVisible();
+	await expect(nav.getByRole("link", { name: "Schedule" })).toBeVisible();
+	await page.screenshot({ path: resolve(shotDir, "mobile-drawer-nav-390.png") });
+
+	const metrics = await nav.evaluate((element) => ({
+		scrollWidth: element.scrollWidth,
+		clientWidth: element.clientWidth,
+	}));
+	expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
+	await nav.evaluate((element) => element.scrollTo({ left: element.scrollWidth }));
+	await expect(nav.getByRole("button", { name: "Memory" })).toBeVisible();
+	await page.screenshot({ path: resolve(shotDir, "mobile-drawer-nav-scrolled-390.png") });
+});

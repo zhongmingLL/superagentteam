@@ -293,7 +293,7 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
   past fireAt、missing thread、missing agent，3/3；定向 scheduler 18/18。
 ### 7.4 Operator Hub UI（post-done 2026-12-07）
 
-- `/scheduled` is a standalone page: it hides the thread sidebar/topbar and keeps only
+- `/scheduled` is a standalone page displayed as **Schedule**: it hides the thread sidebar/topbar and keeps only
   the left nav rail, so it does not look like a thread page with “choose a thread”.
   Operator list with status tabs, next fire, pause/resume, delete confirmation, and
   run-history drawer.

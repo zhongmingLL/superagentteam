@@ -86,11 +86,11 @@ Returns `{ "next": [epochMs, ...] }` or a typed validation error. The Hub must n
 
 ## Hub UI
 
-Route `/scheduled`, new nav item **Scheduled** (clock icon) above Tasks/Memory.
+Route `/scheduled`, new nav item **Schedule** (clock icon) above Tasks/Memory.
 
 ### List
 
-- header: “Scheduled”, subcopy distinguishing it from hold; primary “新建定时任务”
+- header: “Schedule”, subcopy distinguishing it from hold; primary “新建定时任务”
 - filters: 全部 / 启用 / 已暂停（已取消/失败保留在“全部”）
 - row: content first line as title, thread · agent · human schedule (`每天 09:00 · Asia/Shanghai`), next fire relative + absolute, status pill
 - actions: pause/resume, delete (confirm), open run history
@@ -140,7 +140,7 @@ Drawer from a row: trigger definition + latest 20 runs (time, status, error, del
 
 ## Open decisions for review
 
-1. Global `Scheduled` page first (recommended) vs a thread-level shortcut first?
+1. Global `Schedule` page first (recommended) vs a thread-level shortcut first?
 2. Keep v1 to `message_wake` only (recommended) and leave `hold_wake`/agent cron out?
 3. Presets + custom cron (recommended) vs raw cron only?
 4. Deterministic trigger-id idempotency without a migration (recommended) vs add an `idempotency_key` column?

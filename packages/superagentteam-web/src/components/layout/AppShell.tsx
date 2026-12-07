@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useThreadStore } from "@/domains/thread/store";
 import { useNewThreadDialog } from "@/domains/thread/dialog-store";
@@ -80,6 +80,15 @@ export function AppShell() {
 				/>
 			) : null}
 			<main className={`st-main${isSettings ? " is-settings" : isScheduled ? " is-standalone" : " is-thread-layout"}`}>
+				{isScheduled ? (
+					<nav className="st-mobile-schedule-nav" aria-label="移动端页面导航">
+						<Link to="/">Threads</Link>
+						<Link to="/scheduled" className="is-active">
+							Schedule
+						</Link>
+						<Link to="/settings">Settings</Link>
+					</nav>
+				) : null}
 				{isStandalone ? null : (
 					<header className="st-topbar">
 						<div className="st-topbar-main">

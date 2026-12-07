@@ -103,7 +103,7 @@ export function ScheduledPage() {
 		<main className="st-scheduled-page" data-testid="scheduled-page">
 			<header className="st-scheduled-head">
 				<div>
-					<h1>Scheduled</h1>
+					<h1>Schedule</h1>
 					<p>到点向指定 thread 发消息并唤醒目标 agent。它不是 hold，也不是一次性的自唤醒。</p>
 				</div>
 				<button type="button" className="st-button" onClick={() => setDialogOpen(true)} data-testid="scheduled-create">

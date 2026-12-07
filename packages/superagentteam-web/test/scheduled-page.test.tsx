@@ -58,7 +58,7 @@ describe("ScheduledPage", () => {
 		});
 
 		render(<ScheduledPage />);
-		expect(screen.getByRole("heading", { name: "Scheduled" })).toBeInTheDocument();
+		expect(screen.getByRole("heading", { name: "Schedule" })).toBeInTheDocument();
 		expect(screen.getByText("每日站会提醒")).toBeInTheDocument();
 		expect(screen.getByText("每天 09:00")).toBeInTheDocument();
 

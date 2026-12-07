@@ -29,8 +29,9 @@ source_decision: "operator 2026-12-06: 先做通用 scheduler 打基础，再做
    一条 `message_wake` queue entry，在同一个 SQLite 事务内完成。
 4. **`invocation_queue` 仍是唯一 pending-wake 账本。** Scheduler 只写 trigger/run；
    不建第二队列，不拥有 message/agent execution 真相。
-5. **系统/operator 才能注册 trigger。** agent 不直接注册 cron；hold 等领域服务通过内部
-   `SchedulerService.register` 注册。
+5. **系统/operator 才能注册 trigger。** operator 可通过 operator-only HTTP API
+   （session+CSRF、仅 `message_wake`、配额限制）注册；agent 不可注册；hold 等领域服务
+   通过内部 `SchedulerService.register` 注册。
 6. **不拥有毛线球 `TaskItem`。** 毛线球是工作项，scheduler 是触发器；两者可互相引用，
    不共享状态机或存储。
 7. **v1 只做 operator API，不做 web UI。** list/pause/resume/cancel/run history 足够验证基础。
@@ -209,7 +210,8 @@ CREATE INDEX scheduled_runs_claim ON scheduled_runs(status, claim_expires_at);
 | GET | `/api/scheduler/runs?triggerId=&status=` | run history |
 
 鉴权：session user 必须是 trigger owner 或 operator；v1 单 user。
-内部注册走 `SchedulerService.register`；不通过 HTTP 公开任意 cron。
+内部注册走 `SchedulerService.register`；operator 通过 operator-only HTTP API 注册
+`message_wake`（session+CSRF、仅 `message_wake`、配额限制），不公开任意 handler/cron 控制面。
 
 ## 7. 分期与 AC
 
@@ -279,6 +281,18 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
   scheduler-consumer tests 66/66; full daemon suite **746 passed / 5 skipped / 0 failed**
   (117 files passed, 4 skipped) on 2026-12-07. CI is the merge gate.
 
+### 7.3 Operator create API（post-done 2026-12-07）
+
+- `POST /api/scheduler/triggers`：operator-only create，强制 `handler_kind=message_wake`；
+  只接受 once/cron、thread/agent/content/idempotencyKey，owner 取 session 用户。
+- `POST /api/scheduler/preview`：返回未来 3 次触发，Hub 不重复实现 cron parser。
+- 幂等：`sched:op:<sha256(userId:idempotencyKey)>`；同 key 同 payload 返回已有 trigger，
+  不同 payload 409。每用户最多 50 个 active operator trigger。
+- 校验：thread 属于 owner、agent enabled/有 account、once ≥ now+5s、cron/timezone 合法。
+- 测试：`f086-scheduler-api.test.ts` 覆盖 create once/cron、replay/conflict、preview、
+  past fireAt、missing thread、missing agent，3/3；定向 scheduler 18/18。
+- Hub UI（`/scheduled` 页面 + 创建弹窗 + run history）在 P2 实现。
+
 ## 8. 风险
 
 | 风险 | 级别 | 缓解 |
@@ -286,7 +300,7 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
 | scheduler 变成第二队列/Task | P1 | trigger/run 只做触发与台账；delivery 只走 message+queue |
 | 重复 fire / 重启丢 fire | P1 | deterministic runId + claim/lease + startup recovery |
 | cron/DST 计算错误 | P1 | parser 单测 + DST 明确限制；不支持 expression typed reject |
-| agent 注册 cron 变后门 | P1 | v1 只允许 system/operator；domain service 内部注册 |
+| agent 注册 cron 变后门 | P1 | v1 只允许 system/operator；operator API 仅 message_wake，domain service 内部注册 |
 | busy defer 无限延迟 | P2 | maxDefers + force fire + run ledger |
 | 范围滑向毛线球/hold/command | P1 | 明确非目标；F087 另立 |
 

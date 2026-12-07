@@ -1,7 +1,12 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ScheduledRunStatus, ScheduledTriggerStatus } from "@superagentteam/shared/types";
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
-import { sendError, sendJson } from "../http.ts";
+import {
+	createOperatorSchedule,
+	previewOperatorSchedule,
+	ScheduleOperatorError,
+} from "../../domains/scheduler/operator.ts";
+import { HttpError, readJsonBody, sendError, sendJson } from "../http.ts";
 import { requireCsrf } from "../session.ts";
 import type { ApiRouteContext } from "./context.ts";
 
@@ -9,6 +14,7 @@ const TRIGGERS_PATH = /^\/api\/scheduler\/triggers$/;
 const TRIGGER_PATH = /^\/api\/scheduler\/triggers\/([^/]+)$/;
 const TRIGGER_ACTION_PATH = /^\/api\/scheduler\/triggers\/([^/]+)\/(pause|resume)$/;
 const RUNS_PATH = /^\/api\/scheduler\/runs$/;
+const PREVIEW_PATH = /^\/api\/scheduler\/preview$/;
 
 export interface SchedulerRoutes {
 	handle(request: IncomingMessage, response: ServerResponse, url: URL, context: ApiRouteContext): Promise<boolean>;
@@ -16,6 +22,7 @@ export interface SchedulerRoutes {
 
 export interface SchedulerRoutesOptions {
 	runtime: A2ARuntime;
+	clock?: () => number;
 }
 
 function decode(value: string): string | null {
@@ -50,6 +57,19 @@ function isRunStatus(value: string | null): value is ScheduledRunStatus {
 
 export function createSchedulerRoutes(options: SchedulerRoutesOptions): SchedulerRoutes {
 	const { runtime } = options;
+	const clock = options.clock ?? Date.now;
+
+	function failOperator(response: ServerResponse, error: unknown): true {
+		if (error instanceof ScheduleOperatorError) {
+			sendError(response, error.status, error.code, error.message);
+			return true;
+		}
+		if (error instanceof HttpError) {
+			sendError(response, error.status, error.code, error.message);
+			return true;
+		}
+		throw error;
+	}
 
 	function authorized(trigger: ReturnType<A2ARuntime["schedulerStore"]["get"]>, context: ApiRouteContext): boolean {
 		if (!trigger) return false;
@@ -59,15 +79,64 @@ export function createSchedulerRoutes(options: SchedulerRoutesOptions): Schedule
 
 	return {
 		async handle(request, response, url, context): Promise<boolean> {
+			if (request.method === "POST" && TRIGGERS_PATH.test(url.pathname)) {
+				if (!requireCsrf(context.session, csrfOf(request))) {
+					sendError(response, 403, "csrf_failed", "invalid CSRF token");
+					return true;
+				}
+				let body: unknown;
+				try {
+					body = await readJsonBody(request);
+				} catch (error) {
+					return failOperator(response, error);
+				}
+				try {
+					const result = createOperatorSchedule(
+						body,
+						context.session.userId,
+						{ store: runtime.schedulerStore, threads: runtime.threads, registry: runtime.registry },
+						clock(),
+					);
+					sendJson(response, result.replayed ? 200 : 201, {
+						trigger: result.trigger,
+						replayed: result.replayed,
+					});
+					return true;
+				} catch (error) {
+					return failOperator(response, error);
+				}
+			}
+
+			if (request.method === "POST" && PREVIEW_PATH.test(url.pathname)) {
+				let body: unknown;
+				try {
+					body = await readJsonBody(request);
+				} catch (error) {
+					return failOperator(response, error);
+				}
+				try {
+					sendJson(response, 200, previewOperatorSchedule(body, clock()));
+					return true;
+				} catch (error) {
+					return failOperator(response, error);
+				}
+			}
+
 			if (request.method === "GET" && TRIGGERS_PATH.test(url.pathname)) {
 				const status = url.searchParams.get("status");
 				if (status !== null && !isTriggerStatus(status)) {
 					sendError(response, 400, "invalid_status", "invalid scheduled trigger status");
 					return true;
 				}
+				const ownerFilter = url.searchParams.get("owner");
 				const triggers = runtime.schedulerStore
-					.list({ ...(status ? { status } : {}), limit: 200 })
-					.filter((trigger) => authorized(trigger, context));
+					.list({ ...(status ? { status } : {}), limit: 500 })
+					.filter((trigger) => authorized(trigger, context))
+					.filter(
+						(trigger) =>
+							ownerFilter !== "operator" ||
+							(trigger.owner.kind === "operator" && trigger.owner.userId === context.session.userId),
+					);
 				sendJson(response, 200, { triggers });
 				return true;
 			}

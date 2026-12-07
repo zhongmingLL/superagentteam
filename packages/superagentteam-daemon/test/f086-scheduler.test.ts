@@ -9,6 +9,7 @@ import { MessageStore } from "../src/domains/messages/store.ts";
 import { QueueLedgerStore } from "../src/domains/queue/ledger/store.ts";
 import { nextCronFire, parseCronExpression } from "../src/domains/scheduler/cron.ts";
 import { MessageWakeHandler } from "../src/domains/scheduler/handlers/message-wake.ts";
+import { createOperatorSchedule, ScheduleOperatorError } from "../src/domains/scheduler/operator.ts";
 import { SchedulerService } from "../src/domains/scheduler/service.ts";
 import { SchedulerStore } from "../src/domains/scheduler/store.ts";
 import { ThreadStore } from "../src/domains/threads/store.ts";
@@ -63,6 +64,7 @@ function makeWorld(options: { isThreadBusy?: (threadId: string) => boolean; miss
 		threads,
 		messages,
 		queue,
+		registry,
 		store,
 		handler,
 		service,
@@ -206,6 +208,32 @@ describe("F086 scheduled trigger engine", () => {
 		expect(runs[0]!.error).toMatch(/scheduler_thread_unavailable/u);
 		expect(world.store.get("tr1")?.status).toBe("failed");
 		expect(world.messages.get(`msg:sched:${runs[0]!.runId}`)).toBeNull();
+	});
+
+	it("counts paused operator triggers toward the active limit", () => {
+		const world = makeWorld();
+		const deps = {
+			store: world.store,
+			threads: world.threads,
+			registry: world.registry,
+			maxActivePerUser: 1,
+		};
+		const input = (idempotencyKey: string) => ({
+			kind: "once" as const,
+			fireAt: 10_000,
+			threadId: "t1",
+			targetAgentId: "a1",
+			content: "operator wake",
+			idempotencyKey,
+		});
+		const first = createOperatorSchedule(input("first"), "u1", deps, 1_000).trigger;
+		world.store.pauseTrigger(first.triggerId, 1_500);
+		expect(() => createOperatorSchedule(input("second"), "u1", deps, 1_500)).toThrow(ScheduleOperatorError);
+		try {
+			createOperatorSchedule(input("second"), "u1", deps, 1_500);
+		} catch (error) {
+			expect(error).toMatchObject({ status: 429, code: "scheduler_trigger_limit" });
+		}
 	});
 
 	it("pauses and resumes without losing the trigger", async () => {

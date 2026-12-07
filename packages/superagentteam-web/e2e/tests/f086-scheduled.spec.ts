@@ -1,10 +1,13 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ScheduledTrigger } from "@superagentteam/shared/types";
 import { expect, test } from "@playwright/test";
 
+const SHOT_DIR = fileURLToPath(new URL("../../../../docs/design/F086", import.meta.url));
+
 test("F086 Schedule page creates, previews, pauses and fits 1440/390", async ({ page }) => {
-	const shotDir = resolve(process.cwd(), "../../../docs/design/F086");
+	const shotDir = SHOT_DIR;
 	mkdirSync(shotDir, { recursive: true });
 	const now = Date.now();
 	let triggers: ScheduledTrigger[] = [
@@ -144,9 +147,7 @@ test("F086 Schedule page creates, previews, pauses and fits 1440/390", async ({ 
 	if ((await backdrop.count()) > 0) await backdrop.click({ timeout: 1_000 }).catch(() => {});
 	await page.waitForTimeout(300);
 	await expect(page.getByRole("heading", { name: "Schedule" })).toBeVisible();
-	const mobileNav = page.getByRole("navigation", { name: "移动端页面导航" });
-	await expect(mobileNav).toBeVisible();
-	await expect(mobileNav.getByRole("link", { name: "Schedule" })).toBeVisible();
+	await expect(page.getByRole("navigation", { name: "移动端页面导航" })).toHaveCount(0);
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 	expect(overflow).toBeLessThanOrEqual(1);
 	await page.screenshot({ path: resolve(shotDir, "scheduled-page-390.png") });
@@ -156,8 +157,8 @@ test("F086 Schedule page creates, previews, pauses and fits 1440/390", async ({ 
 	await page.screenshot({ path: resolve(shotDir, "scheduled-dialog-390.png") });
 });
 
-test("mobile landing exposes the Schedule navigation entry", async ({ page }) => {
-	const shotDir = resolve(process.cwd(), "../../../docs/design/F086");
+test("mobile landing reaches Schedule from the drawer", async ({ page }) => {
+	const shotDir = SHOT_DIR;
 	await page.route(/\/api\/threads(\?.*)?$/, async (route) => {
 		if (route.request().method() !== "GET") return route.fallback();
 		await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ threads: [] }) });
@@ -171,16 +172,18 @@ test("mobile landing exposes the Schedule navigation entry", async ({ page }) =>
 
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/");
-	const mobileNav = page.getByRole("navigation", { name: "移动端页面导航" });
-	await expect(mobileNav).toBeVisible();
+	await expect(page.getByRole("navigation", { name: "移动端页面导航" })).toHaveCount(0);
 	await page.screenshot({ path: resolve(shotDir, "scheduled-mobile-landing-390.png") });
-	await mobileNav.getByRole("link", { name: "Schedule" }).click();
+	await page.getByRole("button", { name: "打开侧栏" }).click();
+	const drawerNav = page.getByRole("navigation", { name: "移动端导航" });
+	await expect(drawerNav).toBeVisible();
+	await drawerNav.getByRole("link", { name: "Schedule" }).click();
 	await expect(page).toHaveURL(/\/scheduled$/u);
 	await expect(page.getByRole("heading", { name: "Schedule" })).toBeVisible();
 });
 
 test("mobile drawer nav includes Schedule and scrolls to the remaining icons", async ({ page }) => {
-	const shotDir = resolve(process.cwd(), "../../../docs/design/F086");
+	const shotDir = SHOT_DIR;
 	await page.route(/\/api\/threads(\?.*)?$/, async (route) => {
 		if (route.request().method() !== "GET") return route.fallback();
 		await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ threads: [] }) });

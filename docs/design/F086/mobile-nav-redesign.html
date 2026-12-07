@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>F086 mobile nav redesign</title>
+<style>
+@font-face{font-family:Inter;font-style:normal;font-weight:100 900;src:url("../../../packages/superagentteam-web/src/assets/fonts/Inter-Variable-latin.woff2") format("woff2")}
+:root{--canvas:#f8fbff;--s1:#fff;--s2:#f1f5f9;--s3:#e8eef7;--line:#e2e8f0;--ink:#0f172a;--body:#334155;--muted:#64748b;--primary:#2563eb;--primary-soft:#dbeafe;--success:#16a34a;--shadow:0 10px 30px rgba(15,23,42,.12)}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe8f5;font-family:Inter,-apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;color:var(--body);font-size:13px}
+.phone{width:390px;height:844px;margin:0 auto;background:var(--canvas);position:relative;overflow:hidden}
+.status{height:28px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;color:var(--muted);font-size:10px}
+.top{display:flex;align-items:center;gap:10px;padding:6px 14px 10px;border-bottom:1px solid var(--line);background:var(--s1)}
+.menu{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--s2);display:grid;place-items:center;font-size:16px;color:var(--body)}
+.brand{color:var(--primary);font-size:15px;font-weight:800;letter-spacing:-.02em}
+.top .theme{margin-left:auto;color:var(--muted);font-size:16px}
+.tabs{display:flex;gap:4px;padding:8px 10px;background:var(--s1);border-bottom:1px solid var(--line)}
+.tab{flex:1;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;font-weight:650;text-decoration:none}
+.tab.on{background:var(--primary-soft);color:var(--primary)}
+.content{padding:16px 14px;display:flex;flex-direction:column;gap:12px}
+.hero{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:18px 16px;box-shadow:var(--shadow)}
+.kicker{color:var(--primary);font-size:9px;letter-spacing:.14em;font-weight:750}
+.hero h1{margin:8px 0 6px;color:var(--ink);font-size:25px;letter-spacing:-.03em;line-height:1.15}
+.hero p{margin:0;color:var(--muted);font-size:12px;line-height:1.55}
+.cta{margin-top:14px;height:36px;border:0;border-radius:9px;background:var(--primary);color:#fff;font-weight:650;font-size:12px;padding:0 14px}
+.stats{display:flex;gap:26px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:10px}
+.stats b{display:block;color:var(--ink);font-size:16px;margin-bottom:2px}
+.hint{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(15,23,42,.82);color:#fff;font-size:11px;box-shadow:var(--shadow);white-space:nowrap}
+.dots{display:flex;gap:5px;justify-content:center;margin-top:auto;padding:8px 0 2px}
+.dots i{width:5px;height:5px;border-radius:50%;background:#cbd5e1}
+.dots i.on{width:16px;border-radius:99px;background:var(--primary)}
+.drawer-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.34);backdrop-filter:blur(1px)}
+.drawer{position:absolute;inset:0 auto 0 0;width:min(330px,88%);background:var(--s1);box-shadow:14px 0 40px rgba(15,23,42,.22);padding:12px 14px;display:flex;flex-direction:column}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;padding:4px 2px 12px}
+.drawer-head h2{margin:0;color:var(--ink);font-size:22px;letter-spacing:-.03em}
+.x{width:32px;height:32px;border:0;border-radius:9px;background:var(--s2);color:var(--muted);font-size:15px}
+.nav-label{color:var(--muted);font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin:4px 2px 6px}
+.primary-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.nav-card{height:64px;border:1px solid var(--line);border-radius:12px;background:var(--s1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:var(--muted);font-size:10px;font-weight:600;text-decoration:none}
+.nav-card .ico{font-size:18px;line-height:1}
+.nav-card.on{background:var(--primary-soft);border-color:#bfdbfe;color:var(--primary)}
+.secondary-nav{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.soon{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;color:#94a3b8;font-size:11px;background:var(--s2);border:1px solid transparent}
+.soon .ico{font-size:15px}
+.soon span:last-child{margin-left:auto;font-size:9px;letter-spacing:.04em}
+.new-thread{height:36px;border:0;border-radius:9px;background:var(--primary);color:#fff;font-weight:650;font-size:12px;margin:2px 0 10px}
+.search{height:34px;border:1px solid var(--line);border-radius:9px;display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--muted);font-size:11px;background:var(--s1)}
+.section{display:flex;align-items:center;justify-content:space-between;margin:14px 2px 8px;color:var(--muted);font-size:9px;letter-spacing:.1em;font-weight:700}
+.thread{display:flex;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid var(--line);color:var(--ink);font-size:12px}
+.thread .pin{color:var(--muted);font-size:13px}
+.thread time{margin-left:auto;color:var(--muted);font-size:9px}
+.thread-meta{display:flex;gap:3px;margin-left:14px;padding-bottom:8px}
+.avatar{width:17px;height:17px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:7px;font-weight:700}
+.a{background:#2563eb}.b{background:#e11d48}.c{background:#7c3aed}.d{background:#0891b2}
+.swipe-wrap{position:relative;overflow:hidden}
+.swipe-track{display:flex;width:200%;transition:transform .25s ease}
+.swipe-page{width:50%;flex:none}
+.peek{position:absolute;inset:0 0 0 auto;width:28px;background:linear-gradient(90deg,transparent,rgba(219,234,254,.9));pointer-events:none}
+.swipe-tip{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 13px;border-radius:999px;background:rgba(15,23,42,.82);color:#fff;font-size:11px;white-space:nowrap;box-shadow:var(--shadow)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status"><span>9:41</span><span>◔ ◔ ▰</span></div>
+  <div class="top"><button class="menu">☰</button><span class="brand">SUPERAGENTTEAM</span><span class="theme">☾</span></div>
+  <div class="tabs"><a class="tab" href="#">Threads</a><a class="tab on" href="#">Schedule</a><a class="tab" href="#">Settings</a></div>
+  <div class="content">
+    <div class="hero">
+      <div class="kicker">SUPERAGENTTEAM · LOCAL WORKSPACE</div>
+      <h1>Schedule</h1>
+      <p>到点向指定 thread 发消息并唤醒目标 agent。它不是 hold，也不是一次性的自唤醒。</p>
+      <button class="cta">＋ 新建定时任务</button>
+      <div class="stats"><div><b>2</b>任务</div><div><b>1</b>启用</div><div><b>1</b>暂停</div></div>
+    </div>
+    <div class="hint">← 左右滑动切换页面 →</div>
+    <div class="dots"><i></i><i class="on"></i><i></i></div>
+  </div>
+  <div class="drawer-backdrop"></div>
+  <aside class="drawer">
+    <div class="drawer-head"><h2>Threads</h2><button class="x">✕</button></div>
+    <div class="nav-label">导航</div>
+    <div class="primary-nav">
+      <a class="nav-card" href="#"><span class="ico">◫</span><span>Threads</span></a>
+      <a class="nav-card on" href="#"><span class="ico">◷</span><span>Schedule</span></a>
+      <a class="nav-card" href="#"><span class="ico">⚙</span><span>Settings</span></a>
+    </div>
+    <div class="nav-label">更多</div>
+    <div class="secondary-nav">
+      <div class="soon"><span class="ico">☰</span><span>Tasks</span><span>尚未开放</span></div>
+      <div class="soon"><span class="ico">◌</span><span>Memory</span><span>尚未开放</span></div>
+    </div>
+    <button class="new-thread">＋ 新对话</button>
+    <div class="search"><span>⌕</span><span>搜索已加载的对话</span></div>
+    <div class="section"><span>THREADS</span><span>7</span></div>
+    <div class="thread"><span class="pin">⚲</span><span>hold ball测试</span><time>3时前</time></div>
+    <div class="thread-meta"><i class="avatar a">A</i></div>
+    <div class="thread"><span class="pin">⚲</span><span>a2a-测试2</span><time>4天前</time></div>
+    <div class="thread-meta"><i class="avatar d">D</i><i class="avatar b">B</i><i class="avatar a">A</i><i class="avatar c">C</i></div>
+    <div class="thread"><span class="pin">⚲</span><span>queue-测试</span><time>3天前</time></div>
+    <div class="thread-meta"><i class="avatar a">A</i><i class="avatar b">B</i><i class="avatar d">D</i><i class="avatar c">C</i></div>
+  </aside>
+</div>
+<script>
+if (new URLSearchParams(location.search).get("view") === "swipe") {
+  document.querySelector(".drawer-backdrop").style.display = "none";
+  document.querySelector(".drawer").style.display = "none";
+}
+</script>
+</body>
+</html>

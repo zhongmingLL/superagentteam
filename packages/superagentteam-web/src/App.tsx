@@ -6,6 +6,7 @@ import { useSessionStore } from "@/domains/session/store";
 import { consumeReturnTo, rememberReturnTo } from "@/lib/return-to";
 import { HomePage } from "./app/HomePage";
 import { ReloginPage } from "./app/ReloginPage";
+import { ScheduledPage } from "./app/ScheduledPage";
 import { SettingsPage } from "./app/SettingsPage";
 import { ThreadPage } from "./app/ThreadPage";
 
@@ -52,6 +53,7 @@ export function App() {
 			<Route element={<AppShell />}>
 				<Route index element={<HomePage />} />
 				<Route path="thread/:threadId" element={<ThreadPage />} />
+				<Route path="scheduled" element={<ScheduledPage />} />
 				<Route path="settings" element={<SettingsPage />} />
 			</Route>
 			<Route path="*" element={<Navigate to="/" replace />} />

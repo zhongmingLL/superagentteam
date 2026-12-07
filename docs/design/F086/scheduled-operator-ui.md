@@ -1,6 +1,6 @@
 # F086 Scheduled operator create API + Hub UI
 
-Status: design review
+Status: implemented (P1 API #439 + P2 Hub UI)
 Mock: `scheduled-operator-ui.html` · list `scheduled-list-1440.png` / `-390.png` · create `scheduled-create-1440.png` / `-390.png`
 
 ## Goal
@@ -127,6 +127,15 @@ Drawer from a row: trigger definition + latest 20 runs (time, status, error, del
 1. **P1 API**: shared create/preview types, route validation, deterministic idempotency, tests (once/cron, owner, invalid cron/tz, disabled agent, limit, replay/conflict, pause/resume/delete).
 2. **P2 Hub**: `/scheduled` page, create dialog, list actions, run drawer, store + component tests.
 3. **P3 acceptance**: Playwright create → list → pause/resume → delete at 1440/390; one integration test that a created trigger fires through `message_wake` into the queue.
+
+## Implemented evidence
+
+- API: `POST /api/scheduler/triggers`, `POST /api/scheduler/preview`, owner filter; see F086 §7.3.
+- Hub: `/scheduled` page, create dialog, preview, pause/resume/delete, run drawer; see F086 §7.4.
+- Tests: `f086-scheduler-api.test.ts`, `scheduler-store.test.ts`, `scheduled-page.test.tsx`,
+  Playwright `f086-scheduled.spec.ts` (create/preview/pause, 1440/390).
+- Real screenshots: `scheduled-page-1440.png`, `scheduled-dialog-1440.png`, `scheduled-page-390.png`,
+  `scheduled-dialog-390.png`.
 
 ## Open decisions for review
 

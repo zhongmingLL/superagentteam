@@ -252,7 +252,7 @@ export class SchedulerStore {
 		const row = this.db
 			.prepare(
 				`SELECT COUNT(*) AS n FROM scheduled_triggers
-				 WHERE status = 'active'
+				 WHERE status IN ('active', 'paused')
 				   AND json_extract(owner_json, '$.kind') = 'operator'
 				   AND json_extract(owner_json, '$.userId') = ?`,
 			)

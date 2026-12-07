@@ -3,7 +3,7 @@ feature_ids: [F087]
 related_features: [F086, F018, F008, F010, F075]
 topics: [hold-ball, wait, wake, managed-command, thread-first]
 doc_kind: spec
-status: review
+status: done
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-06
 updated: 2026-12-07
@@ -19,11 +19,12 @@ source_mission: "F086 Hold Ball 调研与设计（renumbered to F087；F086=sche
 > 本设计不得与 0007 的 thread-first / InvocationQueue / TurnExecution 契约冲突；
 > 若冲突，先改 0007 或本设计，不在代码里另造语义。
 >
-> **状态：review（H1-H4 merged）。** F086 scheduler merged into
+> **状态：done（H1-H4 + fullstack E2E merged）。** F086 scheduler merged into
 > `superagentteam-work` at `f3ec041d` (PR #427, reviewed head `769a3c131`, CI 7/7).
 > F087 H1 merged at `e6592d5b`; H2 at `24730a4d`; H3 at `682d4e86`; H4 managed command at
-> `1e23e020` (PR #432, reviewed head `f4b3c81f8`, CI 7/7). Fullstack command E2E landed in
-> `f087-hold-command-e2e.test.ts`; event (H5) remains optional/pending.
+> `1e23e020` (PR #432, reviewed head `f4b3c81f8`, CI 7/7); fullstack command E2E at
+> `4493ace0` (PR #434, head `8a6209bd4`, CI 7/7). H5 event is deferred: no real source
+> adapter exists, so no idle capability is built.
 >
 > **编号/依赖（2026-12-07）**：F086 现在是 Scheduled Trigger Engine；本文件是 F087 Hold Ball。
 > F087 消费 F086 scheduler：timer 通过 F086 的 once trigger 触发；本文原专用 `HoldScheduler` 段落
@@ -684,7 +685,7 @@ DELETE 幂等：已 cancelled 返回原状态；已 woken/expired 返回 409 `ho
 - [x] AC-7: daemon 重启：SLA 内补发（带 lateness）、SLA 外 expired、无重复 wake（H1 recovery sweep）。
 - [x] AC-8: thread 删除/agent disabled 有 typed terminal 结果（H1 wake + H3 thread delete wiring）。
 - [x] AC-9: 时间线 HoldCard 1440/390 可读可取消；不显示成 generic timer（H3 e2e）。
-- [ ] AC-10: 单测 + restart E2E + Hub E2E 通过；证据记录在 feature/report。
+- [x] AC-10: 单测 + restart-path 集成（H1 recovery / H4 queued→lost）+ Hub E2E + fullstack pi-worker command E2E 通过；证据见 §8/AC-E2E。
 
 ### Phase 2 — managed command hold
 
@@ -706,9 +707,9 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 
 **AC**
 
-- [ ] AC-16: 没有 source adapter 时拒绝 arm；不建空转 hold。
-- [ ] AC-17: 同一 event 只 wake 一次；deadline 到期 expired。
-- [ ] AC-18: event source 失败不伪造 matched；可见 degraded 状态。
+- [ ] AC-16: 没有 source adapter 时拒绝 arm；不建空转 hold。（H5 deferred：未启用，不适用于本次 done 范围）
+- [ ] AC-17: 同一 event 只 wake 一次；deadline 到期 expired。（H5 deferred：未启用）
+- [ ] AC-18: event source 失败不伪造 matched；可见 degraded 状态。（H5 deferred：未启用）
 
 ### 明确不做
 
@@ -719,7 +720,7 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 
 - B: implemented (H1): `packages/superagentteam-daemon/test/f087-hold-service.test.ts`（arm/wake/cancel/recovery/quota/单槽/auto-retire）
 - U: implemented (H3): `packages/superagentteam-web/e2e/tests/f087-hold-card.spec.ts` + `packages/superagentteam-web/test/hold-card.test.tsx`（active/cancel；1440/390）
-- P: planned: `packages/superagentteam-daemon/test/f087-hold-wake-e2e.test.ts`（真实 pi worker + mock provider；无 provider 成功路径变化）
+- P: implemented (H4): `packages/superagentteam-daemon/test/f087-hold-command-e2e.test.ts`（真实 daemon + 真实 pi worker + mock provider：agent command tool call → execute → wake → worker ack；不碰 3005/3014）
 
 ## 7.1 H1 progress（2026-12-07）
 

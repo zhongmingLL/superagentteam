@@ -291,7 +291,16 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
 - 校验：thread 属于 owner、agent enabled/有 account、once ≥ now+5s、cron/timezone 合法。
 - 测试：`f086-scheduler-api.test.ts` 覆盖 create once/cron、replay/conflict、preview、
   past fireAt、missing thread、missing agent，3/3；定向 scheduler 18/18。
-- Hub UI（`/scheduled` 页面 + 创建弹窗 + run history）在 P2 实现。
+### 7.4 Operator Hub UI（post-done 2026-12-07）
+
+- `/scheduled` route + nav item; operator list with status tabs, next fire, pause/resume,
+  delete confirmation, and run-history drawer.
+- Create dialog: thread/agent/content, once/daily/weekly/custom cron, live preview of the
+  next 3 fires, message preview; sends the P1 create request with one idempotency key.
+- Listing uses `?owner=operator` so system/hold_wake triggers never appear.
+- Verification: web full suite 312/312; Playwright `f086-scheduled.spec.ts` covers create,
+  preview, pause, 1440/390; screenshots in `docs/design/F086/`.
+- `GET /api/scheduler/preview` is the only cron math path; the Hub never recomputes slots.
 
 ## 8. 风险
 

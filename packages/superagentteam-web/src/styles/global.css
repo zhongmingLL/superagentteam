@@ -10500,7 +10500,7 @@ svg {
 }
 
 /* F086 operator scheduled tasks. */
-.st-mobile-schedule-nav {
+.st-mobile-hub-nav {
 	display: none;
 }
 
@@ -10945,7 +10945,7 @@ svg {
 }
 
 @media (max-width: 900px) {
-	.st-mobile-schedule-nav {
+	.st-mobile-hub-nav {
 		display: flex;
 		align-items: center;
 		gap: 4px;
@@ -10956,7 +10956,7 @@ svg {
 		overflow-x: auto;
 	}
 
-	.st-mobile-schedule-nav a {
+	.st-mobile-hub-nav a {
 		height: 30px;
 		padding: 0 12px;
 		border-radius: 8px;
@@ -10969,7 +10969,7 @@ svg {
 		white-space: nowrap;
 	}
 
-	.st-mobile-schedule-nav a.is-active {
+	.st-mobile-hub-nav a.is-active {
 		background: var(--st-primary-soft);
 		color: var(--st-primary);
 	}

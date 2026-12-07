@@ -133,10 +133,12 @@ Drawer from a row: trigger definition + latest 20 runs (time, status, error, del
 - API: `POST /api/scheduler/triggers`, `POST /api/scheduler/preview`, owner filter; see F086 §7.3.
 - Hub: `/scheduled` page is a standalone surface (nav rail only, no thread sidebar/topbar),
   create dialog, preview, pause/resume/delete, run drawer; see F086 §7.4.
+- Mobile: nav rail is hidden, so `/`, `/scheduled`, and `/settings` get a compact
+  Threads / Schedule / Settings nav; Schedule is reachable from the mobile landing page.
 - Tests: `f086-scheduler-api.test.ts`, `scheduler-store.test.ts`, `scheduled-page.test.tsx`,
   Playwright `f086-scheduled.spec.ts` (create/preview/pause, 1440/390).
 - Real screenshots: `scheduled-page-1440.png`, `scheduled-dialog-1440.png`, `scheduled-page-390.png`,
-  `scheduled-dialog-390.png`.
+  `scheduled-dialog-390.png`, `scheduled-mobile-landing-390.png`.
 
 ## Open decisions for review
 

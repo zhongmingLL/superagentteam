@@ -487,6 +487,65 @@ function seedQueueThread(thread) {
 	db.close();
 }
 
+function seedHoldMessageThread(thread) {
+	const db = openDb();
+	const now = Date.now();
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 1,
+		authorKind: "system",
+		authorId: "hold-ball",
+		body: "等待中：Hub 验证 timer\n条件：timer（hub-test / manual）\n之后：看到唤醒后回复 HOLD_WAKE_OK",
+		createdAt: now - 60_000,
+		extra: {
+			hold: {
+				holdId: "hold:f087-timer",
+				kind: "waiting",
+				mode: "timer",
+				status: "active",
+				agentId: "a2a-agent-a",
+				reason: "Hub 验证 timer",
+				nextStep: "看到唤醒后回复 HOLD_WAKE_OK",
+				waitFor: { subject: "hub-test", expectedSignal: "manual" },
+				wakeAt: now + 5 * 60_000,
+				deadlineAt: now + 30 * 60_000,
+				cancelable: true,
+			},
+		},
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 2,
+		authorKind: "system",
+		authorId: "hold-ball",
+		body: "等待中：跑一次本地构建检查\n命令：node -e console.log('HOLD_CMD_OK')\n之后：读取输出后继续",
+		createdAt: now - 30_000,
+		extra: {
+			hold: {
+				holdId: "hold:f087-command",
+				kind: "waiting",
+				mode: "command",
+				status: "active",
+				agentId: "a2a-agent-a",
+				reason: "跑一次本地构建检查",
+				nextStep: "读取输出后继续",
+				commandJobId: "command:f087",
+				command: {
+					argv: ["node", "-e", "console.log('HOLD_CMD_OK')"],
+					cwd: "/home/ming/agent/project",
+					timeoutMs: 10_000,
+					status: "running",
+				},
+				wakeAt: now + 10 * 60_000,
+				deadlineAt: now + 20 * 60_000,
+				cancelable: true,
+			},
+		},
+	});
+	updateThreadActivity(db, thread.id, now - 30_000);
+	db.close();
+}
+
 function seedAttachmentThread(thread) {
 	const db = openDb();
 	const bytes = Buffer.from(
@@ -938,6 +997,15 @@ async function main() {
 	seedSessionThread(sessionThread);
 	const queueThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F053 Queue Steer E2E"]);
 	seedQueueThread(queueThread);
+	const holdMessageThread = jsonCli([
+		"thread",
+		"create",
+		"--project-path",
+		repoRoot,
+		"--title",
+		"F087 Hold Message E2E",
+	]);
+	seedHoldMessageThread(holdMessageThread);
 	const composerThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F079 Composer E2E"]);
 	seedAttachmentThread(composerThread);
 	const actionsThread = jsonCli([

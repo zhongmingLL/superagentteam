@@ -45,6 +45,10 @@ export interface HoldMessageExtra {
 	kind: "waiting" | "wake" | "terminal";
 	mode: HoldMode;
 	status?: HoldStatus;
+	agentId?: string;
+	reason?: string;
+	nextStep?: string;
+	waitFor?: HoldWaitFor;
 	wakeAt?: number;
 	deadlineAt?: number;
 	commandJobId?: string;
@@ -59,6 +63,7 @@ export interface HoldMessageExtra {
 		outputTruncated?: boolean;
 		logPath?: string | null;
 	};
+	terminalReason?: string | null;
 	cancelable?: boolean;
 }
 

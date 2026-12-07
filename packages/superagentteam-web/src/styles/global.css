@@ -10018,3 +10018,463 @@ svg {
 		gap: 2px;
 	}
 }
+
+/* F087 hold message — timeline-native connector card. */
+.st-hold-message {
+	max-width: 760px;
+}
+
+.st-hold-msg-head {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 0 2px;
+	margin-bottom: 5px;
+}
+
+.st-hold-msg-icon {
+	width: 21px;
+	height: 21px;
+	border-radius: 7px;
+	display: grid;
+	place-items: center;
+	background: linear-gradient(145deg, #e0f2fe, #dbeafe);
+	border: 1px solid #bae6fd;
+	color: var(--st-info);
+	font-size: 12px;
+	font-weight: 700;
+}
+
+.st-hold-msg-name {
+	color: var(--st-ink);
+	font-size: var(--st-text-value);
+	font-weight: 650;
+}
+
+.st-hold-msg-agent {
+	color: var(--st-muted);
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+}
+
+.st-hold-msg-time {
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+}
+
+.st-hold-msg-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 20px;
+	padding: 0 8px;
+	border-radius: 999px;
+	border: 1px solid transparent;
+	font-size: var(--st-text-caption);
+	font-weight: 650;
+	white-space: nowrap;
+}
+
+.st-hold-msg-status.is-active {
+	background: var(--st-primary-soft);
+	border-color: color-mix(in srgb, var(--st-primary) 22%, transparent);
+	color: var(--st-primary);
+}
+
+.st-hold-msg-status.is-active i {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--st-primary);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-primary) 14%, transparent);
+	animation: st-hold-pulse 1.8s ease-out infinite;
+}
+
+.st-hold-msg-status.is-success {
+	background: color-mix(in srgb, var(--st-success) 12%, var(--st-surface-1));
+	border-color: color-mix(in srgb, var(--st-success) 25%, transparent);
+	color: var(--st-success);
+}
+
+.st-hold-msg-status.is-muted {
+	background: var(--st-surface-2);
+	border-color: var(--st-hairline);
+	color: var(--st-muted);
+}
+
+.st-hold-msg-status.is-warning {
+	background: color-mix(in srgb, var(--st-warning) 12%, var(--st-surface-1));
+	border-color: color-mix(in srgb, var(--st-warning) 25%, transparent);
+	color: var(--st-warning);
+}
+
+.st-hold-msg-status.is-danger {
+	background: color-mix(in srgb, var(--st-danger) 10%, var(--st-surface-1));
+	border-color: color-mix(in srgb, var(--st-danger) 25%, transparent);
+	color: var(--st-danger);
+}
+
+.st-hold-msg-bubble {
+	background: var(--st-surface-1);
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-xl);
+	box-shadow: var(--st-shadow-soft);
+	overflow: hidden;
+}
+
+.st-hold-msg-main {
+	padding: 14px 16px 12px;
+}
+
+.st-hold-msg-title {
+	margin: 0;
+	color: var(--st-ink);
+	font-size: var(--st-text-title);
+	font-weight: 650;
+	line-height: 1.35;
+	letter-spacing: -0.01em;
+}
+
+.st-hold-msg-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 8px;
+}
+
+.st-hold-msg-chip {
+	display: inline-flex;
+	align-items: center;
+	height: 21px;
+	padding: 0 8px;
+	border-radius: var(--st-radius-sm);
+	border: 1px solid var(--st-hairline);
+	background: var(--st-surface-2);
+	color: var(--st-body);
+	font-size: var(--st-text-caption);
+	font-weight: 550;
+	white-space: nowrap;
+}
+
+.st-hold-msg-chip.is-mode {
+	background: color-mix(in srgb, var(--st-info) 8%, var(--st-surface-1));
+	border-color: color-mix(in srgb, var(--st-info) 24%, transparent);
+	color: var(--st-info);
+}
+
+.st-hold-msg-countdown {
+	margin-top: 14px;
+	padding: 10px 12px;
+	border-radius: var(--st-radius-lg);
+	border: 1px solid color-mix(in srgb, var(--st-primary) 18%, transparent);
+	background: linear-gradient(180deg, var(--st-surface-1), color-mix(in srgb, var(--st-primary-soft) 46%, var(--st-surface-1)));
+}
+
+.st-hold-msg-count-row {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 10px;
+}
+
+.st-hold-msg-count-main {
+	color: var(--st-ink);
+	font-size: var(--st-text-body);
+	font-weight: 650;
+}
+
+.st-hold-msg-count-main b {
+	color: var(--st-primary);
+	font-variant-numeric: tabular-nums;
+	font-weight: 750;
+}
+
+.st-hold-msg-count-side {
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+	white-space: nowrap;
+}
+
+.st-hold-msg-bar {
+	height: 4px;
+	margin-top: 9px;
+	border-radius: 99px;
+	background: color-mix(in srgb, var(--st-primary) 14%, var(--st-surface-2));
+	overflow: hidden;
+}
+
+.st-hold-msg-bar i {
+	display: block;
+	height: 100%;
+	border-radius: 99px;
+	background: linear-gradient(90deg, color-mix(in srgb, var(--st-primary) 65%, white), var(--st-primary));
+	transition: width 0.8s linear;
+}
+
+.st-hold-msg-code {
+	margin-top: 12px;
+	border-radius: var(--st-radius-lg);
+	border: 1px solid color-mix(in srgb, var(--st-ink) 18%, transparent);
+	background: color-mix(in srgb, var(--st-ink) 94%, #0b1220);
+	color: #dbeafe;
+	overflow: hidden;
+}
+
+.st-hold-msg-code-head {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 7px 10px;
+	border-bottom: 1px solid color-mix(in srgb, var(--st-ink) 28%, transparent);
+	color: #93c5fd;
+	font-size: var(--st-text-caption);
+	font-weight: 600;
+	letter-spacing: 0.04em;
+}
+
+.st-hold-msg-code-body {
+	padding: 9px 11px;
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-meta);
+	line-height: 1.55;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.st-hold-msg-code-status {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 11px;
+	border-top: 1px solid color-mix(in srgb, var(--st-ink) 28%, transparent);
+	color: #cbd5e1;
+	font-size: var(--st-text-caption);
+}
+
+.st-hold-msg-spinner {
+	width: 11px;
+	height: 11px;
+	border-radius: 50%;
+	border: 1.5px solid color-mix(in srgb, #60a5fa 35%, transparent);
+	border-top-color: #60a5fa;
+	animation: st-hold-spin 1s linear infinite;
+}
+
+.st-hold-msg-result {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+	margin-top: 10px;
+	padding: 10px 12px;
+	border-radius: var(--st-radius-lg);
+	border: 1px solid var(--st-hairline);
+	background: var(--st-surface-2);
+	color: var(--st-body);
+	font-size: var(--st-text-meta);
+}
+
+.st-hold-msg-result.is-success {
+	background: color-mix(in srgb, var(--st-success) 8%, var(--st-surface-1));
+	border-color: color-mix(in srgb, var(--st-success) 22%, transparent);
+	color: color-mix(in srgb, var(--st-success) 82%, var(--st-ink));
+}
+
+.st-hold-msg-result.is-warning {
+	background: color-mix(in srgb, var(--st-warning) 9%, var(--st-surface-1));
+	border-color: color-mix(in srgb, var(--st-warning) 24%, transparent);
+}
+
+.st-hold-msg-result.is-danger {
+	background: color-mix(in srgb, var(--st-danger) 8%, var(--st-surface-1));
+	border-color: color-mix(in srgb, var(--st-danger) 22%, transparent);
+}
+
+.st-hold-msg-result-mark {
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+	flex: none;
+	background: color-mix(in srgb, currentColor 12%, transparent);
+	font-size: 10px;
+	font-weight: 800;
+}
+
+.st-hold-msg-result b {
+	display: block;
+	color: var(--st-ink);
+	font-size: var(--st-text-value);
+	margin-bottom: 2px;
+}
+
+.st-hold-msg-result-note {
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+}
+
+.st-hold-msg-output {
+	margin-top: 6px;
+}
+
+.st-hold-msg-output summary {
+	cursor: pointer;
+	color: var(--st-info);
+	font-size: var(--st-text-caption);
+	font-weight: 600;
+}
+
+.st-hold-msg-output pre {
+	margin: 6px 0 0;
+	padding: 8px 10px;
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-2);
+	border: 1px solid var(--st-hairline);
+	color: var(--st-body);
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	max-height: 180px;
+	overflow: auto;
+}
+
+.st-hold-msg-next {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+	margin: 12px 0 0;
+	color: var(--st-muted);
+	font-size: var(--st-text-meta);
+	line-height: 1.5;
+}
+
+.st-hold-msg-next b {
+	color: var(--st-body);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.st-hold-msg-next span {
+	color: var(--st-ink);
+	opacity: 0.82;
+}
+
+.st-hold-msg-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 9px 14px;
+	border-top: 1px solid var(--st-hairline);
+	background: color-mix(in srgb, var(--st-surface-1) 82%, var(--st-surface-2));
+}
+
+.st-hold-msg-meta {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--st-muted);
+	font-family: var(--st-font-mono);
+	font-size: 9.5px;
+}
+
+.st-hold-msg-actions {
+	display: flex;
+	align-items: center;
+	flex: none;
+}
+
+.st-hold-msg-confirm {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+}
+
+.st-hold-msg-confirm span {
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+}
+
+.st-hold-msg-btn {
+	height: 27px;
+	padding: 0 10px;
+	border-radius: var(--st-radius-md);
+	border: 1px solid var(--st-hairline);
+	background: var(--st-surface-1);
+	color: var(--st-body);
+	font-size: var(--st-text-caption);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.st-hold-msg-btn:hover {
+	background: var(--st-surface-2);
+}
+
+.st-hold-msg-btn.is-danger {
+	background: color-mix(in srgb, var(--st-danger) 4%, var(--st-surface-1));
+	border-color: color-mix(in srgb, var(--st-danger) 30%, transparent);
+	color: var(--st-danger);
+}
+
+.st-hold-msg-btn.is-danger:hover {
+	background: color-mix(in srgb, var(--st-danger) 9%, var(--st-surface-1));
+}
+
+.st-hold-msg-btn:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.st-hold-msg-ended {
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+	white-space: nowrap;
+}
+
+@keyframes st-hold-pulse {
+	0% {
+		box-shadow: 0 0 0 0 color-mix(in srgb, var(--st-primary) 25%, transparent);
+	}
+	70% {
+		box-shadow: 0 0 0 6px transparent;
+	}
+	100% {
+		box-shadow: 0 0 0 0 transparent;
+	}
+}
+
+@keyframes st-hold-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.st-hold-msg-status.is-active i,
+	.st-hold-msg-spinner {
+		animation: none;
+	}
+}
+
+@media (max-width: 600px) {
+	.st-hold-msg-main {
+		padding: 12px;
+	}
+	.st-hold-msg-count-row {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 2px;
+	}
+	.st-hold-msg-foot {
+		padding: 8px 10px;
+	}
+	.st-hold-msg-confirm {
+		gap: 6px;
+	}
+	.st-hold-msg-confirm span {
+		font-size: var(--st-text-caption);
+	}
+}

@@ -783,6 +783,23 @@ output tail/log + command cancel + lost recovery + UI command 状态。
   covers real pi worker + mock provider: agent tool call → queued/launch → command completion →
   wake message → same worker acknowledges the output. H5 event remains optional.
 
+## 7.5 Hold message UI refinement（post-done 2026-12-07）
+
+- Replaced the duplicated top `HoldCard` + raw waiting text with an inline
+  `HoldMessage` in the message stream. Active holds join by `holdId`; the timeline
+  message is the single visual object for a hold.
+- Timer shows countdown/progress/deadline; command shows argv, running state and
+  elapsed time; wake/terminal show result/output/status; cancel stays in the footer
+  with an inline confirmation.
+- `HoldMessageExtra` now carries `agentId` / `reason` / `nextStep` / `waitFor` /
+  `terminalReason` (additive) so UI states do not parse free text.
+- `HoldCard` remains only as the fallback strip for active holds whose waiting message
+  is outside the loaded page.
+- Verification: `hold-message.test.tsx` 5/5; `thread-page.test.tsx` 10/10;
+  `hold-card.test.tsx` 4/4; `hold-store.test.ts` 3/3; Playwright
+  `f087-hold-message.spec.ts` 1440/390 + `f087-hold-card.spec.ts` fallback both pass.
+  Evidence: `docs/design/F087/f087-hold-message-1440.png`, `-390.png`.
+
 ## 8. 测试与验证
 
 ### 8.1 单元

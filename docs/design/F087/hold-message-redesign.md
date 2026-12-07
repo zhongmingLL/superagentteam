@@ -1,6 +1,6 @@
 # F087 hold-ball message redesign
 
-Status: design review
+Status: implemented (F087 post-done UI refinement)
 Mock: `hold-message-redesign.html` · 1440 `hold-message-redesign-1440.png` · 390 `hold-message-redesign-390.png`
 
 ## Current problems
@@ -56,8 +56,20 @@ At 390px: countdown stacks, chips wrap, footer keeps one cancel action; no horiz
 - Tests: hold message states (timer/command/confirm/terminal), `MessageList` integration, 1440/390 browser e2e screenshots.
 - Keep `HoldCard` component only if the fallback strip needs it; otherwise delete to avoid two designs.
 
-## Open questions for review
+## Implemented
 
-1. Keep a slim active-hold strip when the waiting message is outside the loaded page, or only rely on the timeline?
-2. Should terminal wake messages collapse the output tail by default (expand for full tail), or show it open?
-3. Is `hold:<id>` in the footer useful, or should it be replaced with "单槽 / 1/1" capacity only?
+- `HoldMessage.tsx` renders the inline card; `MessageList` detects `extra.hold` and
+  uses active holds by `holdId`.
+- `ThreadPage` no longer renders the full top card for holds with a visible waiting
+  message; `HoldCard` remains only as the fallback strip for holds outside the loaded page.
+- Backend `HoldMessageExtra` now carries `agentId`, `reason`, `nextStep`, `waitFor`
+  and `terminalReason` (additive) so all states render without parsing free text.
+- Evidence: `hold-message.test.tsx` 5/5, `thread-page.test.tsx` 10/10,
+  `f087-hold-message.spec.ts` 1440/390, `f087-hold-card.spec.ts` fallback still green.
+- Real screenshots: `f087-hold-message-1440.png`, `f087-hold-message-390.png`.
+
+## Resolved review decisions
+
+1. Keep the slim active-hold strip only when the waiting message is outside the loaded page; otherwise the timeline is the single object.
+2. Terminal output tail is collapsed by default and expands on demand.
+3. The footer shows a short id plus mode/capacity (`timer · 单槽` / `command · ...`); the full id stays out of the primary reading path.

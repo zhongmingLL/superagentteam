@@ -38,6 +38,8 @@ export function AppShell() {
 	const activeThreadId = threadIdFromPath(location.pathname);
 	const activeThread = detail?.id === activeThreadId ? detail : threads.find((thread) => thread.id === activeThreadId);
 	const isSettings = location.pathname.startsWith("/settings");
+	const isScheduled = location.pathname.startsWith("/scheduled");
+	const isStandalone = isSettings || isScheduled;
 
 	usePolling(refresh, { intervalMs: 10_000 });
 	usePolling(refreshAgents, { intervalMs: 10_000 });
@@ -66,10 +68,10 @@ export function AppShell() {
 	return (
 		<div className="st-shell">
 			<NavRail theme={theme} onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")} />
-			{isSettings ? null : (
+			{isStandalone ? null : (
 				<ThreadSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 			)}
-			{!isSettings && sidebarOpen ? (
+			{!isStandalone && sidebarOpen ? (
 				<button
 					type="button"
 					className="st-sidebar-backdrop"
@@ -77,8 +79,8 @@ export function AppShell() {
 					onClick={() => setSidebarOpen(false)}
 				/>
 			) : null}
-			<main className={`st-main${isSettings ? " is-settings" : ""}`}>
-				{isSettings ? null : (
+			<main className={`st-main${isSettings ? " is-settings" : isScheduled ? " is-standalone" : " is-thread-layout"}`}>
+				{isStandalone ? null : (
 					<header className="st-topbar">
 						<div className="st-topbar-main">
 							<button

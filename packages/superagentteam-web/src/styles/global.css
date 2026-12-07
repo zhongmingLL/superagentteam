@@ -10510,10 +10510,6 @@ svg {
 }
 
 /* F086 operator scheduled tasks. */
-.st-mobile-hub-nav {
-	display: none;
-}
-
 .st-scheduled-page {
 	height: 100%;
 	overflow: auto;
@@ -10952,37 +10948,6 @@ svg {
 	border-radius: 8px;
 	color: var(--st-body);
 	font-size: var(--st-text-caption);
-}
-
-@media (max-width: 900px) {
-	.st-mobile-hub-nav {
-		display: flex;
-		align-items: center;
-		gap: 4px;
-		flex: none;
-		padding: 8px 12px;
-		border-bottom: 1px solid var(--st-hairline);
-		background: var(--st-surface-1);
-		overflow-x: auto;
-	}
-
-	.st-mobile-hub-nav a {
-		height: 30px;
-		padding: 0 12px;
-		border-radius: 8px;
-		display: inline-flex;
-		align-items: center;
-		color: var(--st-muted);
-		font-size: var(--st-text-value);
-		font-weight: 600;
-		text-decoration: none;
-		white-space: nowrap;
-	}
-
-	.st-mobile-hub-nav a.is-active {
-		background: var(--st-primary-soft);
-		color: var(--st-primary);
-	}
 }
 
 @media (max-width: 760px) {

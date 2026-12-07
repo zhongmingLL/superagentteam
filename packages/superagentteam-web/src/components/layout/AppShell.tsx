@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useThreadStore } from "@/domains/thread/store";
 import { useNewThreadDialog } from "@/domains/thread/dialog-store";
@@ -80,27 +80,6 @@ export function AppShell() {
 				/>
 			) : null}
 			<main className={`st-main${isSettings ? " is-settings" : isScheduled ? " is-standalone" : " is-thread-layout"}`}>
-				{activeThreadId === undefined ? (
-					<nav className="st-mobile-hub-nav" aria-label="移动端页面导航">
-						<Link to="/" className={!isSettings && !isScheduled ? "is-active" : ""} aria-current={!isSettings && !isScheduled ? "page" : undefined}>
-							Threads
-						</Link>
-						<Link
-							to="/scheduled"
-							className={isScheduled ? "is-active" : ""}
-							aria-current={isScheduled ? "page" : undefined}
-						>
-							Schedule
-						</Link>
-						<Link
-							to="/settings"
-							className={isSettings ? "is-active" : ""}
-							aria-current={isSettings ? "page" : undefined}
-						>
-							Settings
-						</Link>
-					</nav>
-				) : null}
 				{isStandalone ? null : (
 					<header className="st-topbar">
 						<div className="st-topbar-main">

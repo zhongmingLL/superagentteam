@@ -300,8 +300,10 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
 - Create dialog: thread/agent/content, once/daily/weekly/custom cron, live preview of the
   next 3 fires, message preview; sends the P1 create request with one idempotency key.
 - Listing uses `?owner=operator` so system/hold_wake triggers never appear.
-- Verification: web full suite 312/312; Playwright `f086-scheduled.spec.ts` covers create,
-  preview, pause, 1440/390; screenshots in `docs/design/F086/`.
+- Mobile drawer keeps the original compact icon row: four icons visible at a time,
+  Schedule included, horizontal touch scroll reveals the remaining entries.
+- Verification: web full suite 313/313; Playwright `f086-scheduled.spec.ts` covers create,
+  preview, pause, mobile nav, 1440/390; screenshots in `docs/design/F086/`.
 - `GET /api/scheduler/preview` is the only cron math path; the Hub never recomputes slots.
 - Preview rows render in the selected IANA timezone (not the browser timezone); daily/weekly
   modes expose the timezone field too, so the entered schedule and preview agree.

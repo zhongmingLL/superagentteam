@@ -795,6 +795,9 @@ output tail/log + command cancel + lost recovery + UI command 状态。
   `terminalReason` (additive) so UI states do not parse free text.
 - `HoldCard` remains only as the fallback strip for active holds whose waiting message
   is outside the loaded page.
+- Timeline hold cards are 50% of the message column on desktop, start at the agent
+  bubble content offset (38px avatar gutter), and expand to full width minus the
+  gutter on mobile.
 - Verification: `hold-message.test.tsx` 5/5; `thread-page.test.tsx` 10/10;
   `hold-card.test.tsx` 4/4; `hold-store.test.ts` 3/3; Playwright
   `f087-hold-message.spec.ts` 1440/390 + `f087-hold-card.spec.ts` fallback both pass.

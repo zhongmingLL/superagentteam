@@ -10020,8 +10020,20 @@ svg {
 }
 
 /* F087 hold message — timeline-native connector card. */
+.st-message.is-hold-message {
+	justify-content: flex-start;
+}
+
+.st-message.is-hold-message .st-message-stack {
+	flex: 0 1 50%;
+	width: 50%;
+	max-width: 50%;
+	margin-left: 38px;
+}
+
 .st-hold-message {
-	max-width: 760px;
+	width: 100%;
+	max-width: 100%;
 }
 
 .st-hold-msg-head {
@@ -10456,6 +10468,14 @@ svg {
 	.st-hold-msg-status.is-active i,
 	.st-hold-msg-spinner {
 		animation: none;
+	}
+}
+
+@media (max-width: 900px) {
+	.st-message.is-hold-message .st-message-stack {
+		flex: 0 1 calc(100% - 38px);
+		width: calc(100% - 38px);
+		max-width: calc(100% - 38px);
 	}
 }
 

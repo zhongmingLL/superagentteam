@@ -66,6 +66,8 @@ At 390px: countdown stacks, chips wrap, footer keeps one cancel action; no horiz
   and `terminalReason` (additive) so all states render without parsing free text.
 - Evidence: `hold-message.test.tsx` 5/5, `thread-page.test.tsx` 10/10,
   `f087-hold-message.spec.ts` 1440/390, `f087-hold-card.spec.ts` fallback still green.
+- Card width is 50% of the message column at ≥900px and starts at the agent bubble's
+  content offset (38px avatar gutter); below 900px it becomes full width minus that gutter.
 - Real screenshots: `f087-hold-message-1440.png`, `f087-hold-message-390.png`.
 
 ## Resolved review decisions

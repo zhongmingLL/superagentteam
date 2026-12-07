@@ -117,6 +117,13 @@ test("F087 HoldMessage renders inline hold cards, cancels, and fits 1440/390", a
 	await expect(timerCard).toContainText("hub-test");
 	await expect(timerCard).toContainText("看到唤醒后回复 HOLD_WAKE_OK");
 	await expect(commandCard).toContainText("node -e");
+	const scrollBox = await page.locator(".st-message-scroll").boundingBox();
+	const cardBox = await timerCard.boundingBox();
+	expect(scrollBox).not.toBeNull();
+	expect(cardBox).not.toBeNull();
+	expect(cardBox!.width).toBeGreaterThan(scrollBox!.width * 0.45);
+	expect(cardBox!.width).toBeLessThan(scrollBox!.width * 0.55);
+	expect(Math.abs(cardBox!.x - (scrollBox!.x + 40))).toBeLessThanOrEqual(3);
 	await page.screenshot({ path: resolve(shotDir, "f087-hold-message-1440.png") });
 
 	await page.setViewportSize({ width: 390, height: 844 });

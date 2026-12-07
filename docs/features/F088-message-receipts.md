@@ -105,6 +105,12 @@ operator 的截图明确指向 Clowder 的两处交互：
 - [x] AC-E2E：Playwright 在当前 worktree 的隔离 stack 跑真实 thread 页面，断言 receipt
   文案、`看回复` 跳转和 `跳到原文` 跳转；unit 只作补充。
 
+## AC-E2E（0021；新 feature 必填，不可删除）
+
+- B: n/a — 纯 web 投影，不改 daemon/runtime/queue/settlement。
+- U: implemented: `packages/superagentteam-web/e2e/tests/f088-message-receipts.spec.ts` + `packages/superagentteam-web/test/message-list.test.tsx`（receipt + 跳转；1440/390）。
+- P: n/a — 无 provider/worker 链路；E2E 使用隔离 test stack。
+
 ## 风险与回滚
 
 - **呈现变更**：只改 Hub 投影层，不改 message / dispatchRefs / settlement 真相；

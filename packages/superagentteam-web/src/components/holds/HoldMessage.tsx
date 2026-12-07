@@ -6,6 +6,7 @@ import type { HoldView } from "@/domains/holds/api.ts";
 export interface HoldMessageProps {
 	extra: HoldMessageExtra;
 	hold?: HoldView | null;
+	content?: string;
 	timestamp: number;
 	cancelingId?: string | null;
 	onCancel?: (holdId: string) => void;
@@ -24,6 +25,29 @@ const deadlineFormatter = new Intl.DateTimeFormat("zh-CN", {
 	minute: "2-digit",
 	hour12: false,
 });
+
+function parseHoldContent(content?: string): {
+	reason?: string;
+	nextStep?: string;
+	waitFor?: { subject: string; expectedSignal: string };
+	terminalReason?: string;
+} {
+	const lines = (content ?? "").split("\n");
+	const lineValue = (prefix: string): string | undefined => {
+		const line = lines.find((item) => item.startsWith(prefix));
+		return line?.slice(prefix.length).trim() || undefined;
+	};
+	const first = lines.find((line) => /^等待(?:中|结束|已结束)：/u.test(line));
+	const reason = first?.slice(first.indexOf("：") + 1).trim() || undefined;
+	const condition = lineValue("条件：");
+	const conditionMatch = condition?.match(/^[^（(]*[（(](.+?)\s*\/\s*(.+?)[）)]$/u);
+	return {
+		reason,
+		nextStep: lineValue("之后："),
+		waitFor: conditionMatch ? { subject: conditionMatch[1]!.trim(), expectedSignal: conditionMatch[2]!.trim() } : undefined,
+		terminalReason: lineValue("原因："),
+	};
+}
 
 function formatClock(value: number): string {
 	return clockFormatter.format(new Date(value));
@@ -125,14 +149,15 @@ function commandTitle(command: { status?: string; exitCode?: number | null; time
 	return `命令 ${COMMAND_STATUS_LABELS[command.status ?? ""] ?? command.status ?? "结束"}`;
 }
 
-export function HoldMessage({ extra, hold, timestamp, cancelingId, onCancel }: HoldMessageProps) {
+export function HoldMessage({ extra, hold, content, timestamp, cancelingId, onCancel }: HoldMessageProps) {
+	const parsed = parseHoldContent(content);
 	const [now, setNow] = useState(() => Date.now());
 	const [confirming, setConfirming] = useState(false);
 	const live = hold ?? null;
 	const mode = live?.mode ?? extra.mode;
-	const reason = live?.reason ?? extra.reason ?? "等待中";
-	const nextStep = live?.nextStep ?? extra.nextStep ?? "";
-	const waitFor = live?.waitFor ?? extra.waitFor;
+	const reason = live?.reason ?? extra.reason ?? parsed.reason ?? "等待中";
+	const nextStep = live?.nextStep ?? extra.nextStep ?? parsed.nextStep ?? "";
+	const waitFor = live?.waitFor ?? extra.waitFor ?? parsed.waitFor;
 	const wakeAt = live?.wakeAt ?? extra.wakeAt;
 	const deadlineAt = live?.deadlineAt ?? extra.deadlineAt;
 	const command = live?.command ?? extra.command ?? null;
@@ -152,7 +177,8 @@ export function HoldMessage({ extra, hold, timestamp, cancelingId, onCancel }: H
 			? Math.max(0, now - ((live?.command?.startedAt ?? createdAt ?? timestamp) || timestamp))
 			: null;
 	const shortId = extra.holdId.replace(/^hold:/u, "").slice(0, 6);
-	const terminalReason = extra.terminalReason ? (TERMINAL_REASON_LABELS[extra.terminalReason] ?? extra.terminalReason) : null;
+	const terminalReasonKey = extra.terminalReason ?? parsed.terminalReason ?? null;
+	const terminalReason = terminalReasonKey ? (TERMINAL_REASON_LABELS[terminalReasonKey] ?? terminalReasonKey) : null;
 
 	useEffect(() => {
 		if (!active) return;

@@ -460,6 +460,7 @@ const MessageRow = memo(function MessageRow({
 					<HoldMessage
 						extra={holdExtra}
 						hold={liveHold}
+						content={message.content}
 						timestamp={message.timestamp}
 						cancelingId={cancelingHoldId}
 						onCancel={onCancelHold}

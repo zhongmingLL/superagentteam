@@ -118,6 +118,8 @@ test("F086 Scheduled page creates, previews, pauses and fits 1440/390", async ({
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/scheduled");
 	await expect(page.getByRole("heading", { name: "Scheduled" })).toBeVisible();
+	await expect(page.locator(".st-sidebar")).toHaveCount(0);
+	await expect(page.locator(".st-topbar")).toHaveCount(0);
 	await expect(page.getByText("每日站会提醒")).toBeVisible();
 	await expect(page.getByText("每天 09:00")).toBeVisible();
 	await page.screenshot({ path: resolve(shotDir, "scheduled-page-1440.png") });

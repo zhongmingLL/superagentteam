@@ -293,8 +293,10 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
   past fireAt、missing thread、missing agent，3/3；定向 scheduler 18/18。
 ### 7.4 Operator Hub UI（post-done 2026-12-07）
 
-- `/scheduled` route + nav item; operator list with status tabs, next fire, pause/resume,
-  delete confirmation, and run-history drawer.
+- `/scheduled` is a standalone page: it hides the thread sidebar/topbar and keeps only
+  the left nav rail, so it does not look like a thread page with “choose a thread”.
+  Operator list with status tabs, next fire, pause/resume, delete confirmation, and
+  run-history drawer.
 - Create dialog: thread/agent/content, once/daily/weekly/custom cron, live preview of the
   next 3 fires, message preview; sends the P1 create request with one idempotency key.
 - Listing uses `?owner=operator` so system/hold_wake triggers never appear.

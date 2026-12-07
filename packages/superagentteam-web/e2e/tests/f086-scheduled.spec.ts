@@ -127,6 +127,7 @@ test("F086 Scheduled page creates, previews, pauses and fits 1440/390", async ({
 	await page.getByPlaceholder(/每日站会/).fill("新的每日提醒");
 	await expect(page.getByTestId("schedule-preview")).toContainText("接下来 3 次");
 	await expect(page.getByTestId("schedule-preview")).toContainText("h 后");
+	await expect(page.getByTestId("schedule-preview-zone")).toHaveText(/\S+/u);
 	await page.screenshot({ path: resolve(shotDir, "scheduled-dialog-1440.png") });
 	await page.getByRole("button", { name: "创建任务" }).click();
 	await expect(page.getByTestId("scheduled-row-sched:op:2")).toContainText("新的每日提醒");

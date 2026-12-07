@@ -301,6 +301,8 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
 - Verification: web full suite 312/312; Playwright `f086-scheduled.spec.ts` covers create,
   preview, pause, 1440/390; screenshots in `docs/design/F086/`.
 - `GET /api/scheduler/preview` is the only cron math path; the Hub never recomputes slots.
+- Preview rows render in the selected IANA timezone (not the browser timezone); daily/weekly
+  modes expose the timezone field too, so the entered schedule and preview agree.
 
 ## 8. 风险
 

@@ -10823,10 +10823,18 @@ svg {
 }
 
 .st-schedule-preview strong {
-	display: block;
+	display: inline-block;
 	margin-bottom: 5px;
 	color: var(--st-ink);
 	font-size: var(--st-text-caption);
+}
+
+.st-schedule-preview-zone {
+	display: inline-block;
+	margin-left: 6px;
+	color: var(--st-muted);
+	font-family: var(--st-font-mono);
+	font-size: 9.5px;
 }
 
 .st-schedule-preview-line {

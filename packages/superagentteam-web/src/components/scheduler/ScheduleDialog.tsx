@@ -35,7 +35,7 @@ function cronFor(mode: ScheduleMode, time: string, weekday: string, custom: stri
 	return null;
 }
 
-function formatNext(value: number): string {
+function formatNext(value: number, timeZone?: string): string {
 	return new Intl.DateTimeFormat("zh-CN", {
 		month: "2-digit",
 		day: "2-digit",
@@ -43,6 +43,7 @@ function formatNext(value: number): string {
 		hour: "2-digit",
 		minute: "2-digit",
 		hour12: false,
+		...(timeZone ? { timeZone } : {}),
 	}).format(new Date(value));
 }
 
@@ -71,6 +72,7 @@ export function ScheduleDialog({ threads, agents, onClose, onCreate }: ScheduleD
 	const [idempotencyKey] = useState(() => globalThis.crypto?.randomUUID?.() ?? `schedule-${Date.now()}`);
 
 	const expression = useMemo(() => cronFor(mode, time, weekday, custom), [mode, time, weekday, custom]);
+	const previewTimezone = mode === "once" ? undefined : customTimezone;
 	const previewInput = useMemo(() => {
 		if (mode === "once") {
 			const fireAt = new Date(`${date}T${time}:00`).getTime();
@@ -226,6 +228,7 @@ export function ScheduleDialog({ threads, agents, onClose, onCreate }: ScheduleD
 									<label><span>星期</span><select value={weekday} onChange={(event) => setWeekday(event.target.value)}><option value="1">周一</option><option value="2">周二</option><option value="3">周三</option><option value="4">周四</option><option value="5">周五</option><option value="6">周六</option><option value="0">周日</option></select></label>
 								) : null}
 								<label><span>时间</span><input type="time" value={time} onChange={(event) => setTime(event.target.value)} /></label>
+								<label><span>IANA 时区</span><input value={customTimezone} onChange={(event) => setCustomTimezone(event.target.value)} placeholder="Asia/Shanghai" /></label>
 							</div>
 						) : null}
 						{mode === "custom" ? (
@@ -237,8 +240,11 @@ export function ScheduleDialog({ threads, agents, onClose, onCreate }: ScheduleD
 					</div>
 					<div className="st-schedule-preview" data-testid="schedule-preview">
 						<strong>接下来 3 次</strong>
+						<span className="st-schedule-preview-zone" data-testid="schedule-preview-zone">
+							{previewTimezone ?? "本地时间"}
+						</span>
 						{previewError ? <p className="st-schedule-error">{previewError}</p> : null}
-						{preview?.next.map((value) => <div className="st-schedule-preview-line" key={value}><span>{formatNext(value)}</span><span>{Math.max(0, Math.round((value - Date.now()) / 3_600_000))}h 后</span></div>)}
+						{preview?.next.map((value) => <div className="st-schedule-preview-line" key={value}><span>{formatNext(value, previewTimezone)}</span><span>{Math.max(0, Math.round((value - Date.now()) / 3_600_000))}h 后</span></div>)}
 						{content.trim() ? <div className="st-schedule-message-preview">{content.trim()}</div> : null}
 					</div>
 					{error ? <p className="st-schedule-error" role="alert">{error}</p> : null}

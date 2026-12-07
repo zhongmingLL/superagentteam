@@ -22,8 +22,8 @@ source_mission: "F086 Hold Ball 调研与设计（renumbered to F087；F086=sche
 > **状态：review（H1-H4 merged）。** F086 scheduler merged into
 > `superagentteam-work` at `f3ec041d` (PR #427, reviewed head `769a3c131`, CI 7/7).
 > F087 H1 merged at `e6592d5b`; H2 at `24730a4d`; H3 at `682d4e86`; H4 managed command at
-> `1e23e020` (PR #432, reviewed head `f4b3c81f8`, CI 7/7). fullstack command E2E is the
-> remaining follow-up; event (H5) remains optional/pending.
+> `1e23e020` (PR #432, reviewed head `f4b3c81f8`, CI 7/7). Fullstack command E2E landed in
+> `f087-hold-command-e2e.test.ts`; event (H5) remains optional/pending.
 >
 > **编号/依赖（2026-12-07）**：F086 现在是 Scheduled Trigger Engine；本文件是 F087 Hold Ball。
 > F087 消费 F086 scheduler：timer 通过 F086 的 once trigger 触发；本文原专用 `HoldScheduler` 段落
@@ -778,7 +778,9 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 - Verification: command runner 13/13; control tool 6/6; hold API 4/4; hold service 12/12;
   targeted daemon 9 files/75 tests; web HoldCard/store/thread-page 3 files/16 tests;
   daemon build + web build/typecheck pass; CI 7/7 at `f4b3c81f8`.
-- Merged at `1e23e020` (PR #432). Remaining: fullstack command E2E. H5 event is optional.
+- Merged at `1e23e020` (PR #432). Fullstack command E2E (`f087-hold-command-e2e.test.ts`)
+  covers real pi worker + mock provider: agent tool call → queued/launch → command completion →
+  wake message → same worker acknowledges the output. H5 event remains optional.
 
 ## 8. 测试与验证
 
@@ -803,8 +805,9 @@ output tail/log + command cancel + lost recovery + UI command 状态。
 
 ### 8.3 E2E
 
-- 隔离 daemon + 真实 pi worker + mock provider：arm timer → wake → agent 收到
-  wake message 并继续；不碰 3005/3014。
+- 隔离 daemon + 真实 pi worker + mock provider：arm timer/command → wake → agent 收到
+  wake message 并继续；不碰 3005/3014。command 证据：
+  `packages/superagentteam-daemon/test/f087-hold-command-e2e.test.ts`。
 - Hub 浏览器 E2E：waiting card、command 状态、cancel、terminal message；1440/390。
 - 证据路径写入 feature/report；不用 passing unit test 冒充 live/UI 验收。
 

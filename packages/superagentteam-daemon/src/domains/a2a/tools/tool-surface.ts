@@ -115,7 +115,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_hold_ball",
 		description:
-			"Declare a bounded self-wake for an external condition the harness cannot see. Timer is available now; command/event return typed unavailable errors until their phases. NOT for waiting for the operator or another cat, review/approval, status updates, or hesitation. Single slot per (thread, agent): a second call replaces the previous hold. Max 1 hour; timer holds count toward a default 3-per-rolling-hour quota. Wake enqueues through invocation_queue; the thread does not need to be idle first.",
+			"Declare a bounded self-wake for an external condition the harness cannot see. Timer and managed command are available now; event returns a typed unavailable error. Command runs a local argv command after the turn with an allowlisted env, projectPath cwd, timeout, and bounded output; it is not a sandbox. NOT for waiting for the operator or another cat, review/approval, status updates, or hesitation. Single slot per (thread, agent): a second call replaces the previous hold. Max 1 hour; timer holds count toward a default 3-per-rolling-hour quota; commands use a separate 4 global / 1 per-agent capacity. Wake enqueues through invocation_queue; the thread does not need to be idle first.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -170,7 +170,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_get_hold_status",
 		description:
-			"Read the current active hold or an exact hold in your thread. Read-only: it never wakes, retries, or executes a stale nextStep. Command output is not available in v1.",
+			"Read the current active hold or an exact hold in your thread. Read-only: it never wakes, retries, or executes a stale nextStep. Command results include status, exit code, and a bounded output tail; the full log stays operator-only.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,

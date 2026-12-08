@@ -1875,7 +1875,19 @@ svg {
 	font-size: 9.5px;
 }
 
-.st-message-reply span {
+.st-message-reply-head {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+
+.st-message-reply-label {
+	color: var(--st-muted);
+	font-size: 9.5px;
+}
+
+.st-message-reply-snippet {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -2117,9 +2129,73 @@ svg {
 }
 
 .st-message-reply .st-receipt-link {
-	align-self: flex-end;
-	margin-top: 1px;
+	align-self: center;
+	margin-top: 0;
+	margin-left: auto;
 	font-size: 9px;
+}
+
+.st-message-reply-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	max-width: 360px;
+	padding: 2px 7px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 999px;
+	background: var(--st-surface-1);
+	color: var(--st-muted);
+	font-size: 9.5px;
+	cursor: pointer;
+}
+
+.st-message-reply-pill strong {
+	color: var(--st-ink);
+	white-space: nowrap;
+}
+
+.st-message-reply-pill-text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-message-reply-block {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	width: 100%;
+	min-width: 0;
+	padding: 5px 8px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-2);
+	color: var(--st-muted);
+	font-size: 10px;
+	cursor: pointer;
+}
+
+.st-message-reply-block-text {
+	flex: 1 1 auto;
+	min-width: 0;
+	margin: 0;
+	line-height: 1.45;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.st-message-reply-block-text strong {
+	color: var(--st-ink);
+}
+
+.st-message-reply-block-jump {
+	flex: none;
+	align-self: flex-start;
+	margin-left: auto;
+	font-size: 9px;
+	white-space: nowrap;
 }
 
 .st-message.is-jump-highlight .st-message-body,

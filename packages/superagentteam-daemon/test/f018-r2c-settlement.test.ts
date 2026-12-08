@@ -331,6 +331,7 @@ describe("T1/T2 full flow (0007 §3.6/§3.9)", () => {
 		expect(attempt.deliveryState).toBe("handled");
 		// T2: R terminal with the draft body, draft deleted, settled.
 		const response = w.messages.get(attempt.responseMessageId!)!;
+		expect(response.replyTo).toBe(submitted.message.id);
 		expect(response.lifecycle?.kind).toBe("response");
 		if (response.lifecycle?.kind === "response") {
 			expect(response.lifecycle.status).toBe("completed");

@@ -105,6 +105,10 @@ operator 的截图明确指向 Clowder 的两处交互：
 - [x] AC-7：同 thread 的 agent response 若产生 `post_message`，handoff 回执显示在
   源 agent response 下方（`extra.producerTurnExecutionId` 链接）；源 response 在当前
   窗口时 private A2A 气泡不重复显示；cross-thread `cross_post` 保留自身回执。
+- [x] AC-8：agent response 在头部显示来源 pill（`回复 <sender>: <snippet>`），
+  位于 name/time 之后、操作工具栏之前；点击展开为气泡上方的完整来源块，右侧
+  `跳到原文`，再点来源块收起。新 response 写 `reply_to`，历史 response 由 migration
+  016 从 `invocation_records.source_record_id` 回填。
 - [x] AC-E2E：Playwright 在当前 worktree 的隔离 stack 跑真实 thread 页面，断言 receipt
   文案、`看回复` 跳转和 `跳到原文` 跳转；unit 只作补充。
 
@@ -128,6 +132,18 @@ A2A input 气泡上显示回执。follow-up：
   回执（跨 thread 聚合留后续）。
 - 验证：daemon A2A 8/8、web message-list 40/40、E2E `f088-message-receipts` 1/1；
   截图 `f088-receipts-1440.png` 已显示源 agent response 下方的 `交给 ...`。
+
+## Post-done follow-up #2 2026-12-08 — agent response source pill/block
+
+co-creator 要求 agent 消息显示「回复了谁的消息」，形态对齐 Clowder：
+
+- 收起态：agent 头部 name/time 后、操作工具栏前显示来源 pill `↩ <sender>: <snippet>`；
+  点击 pill 展开。
+- 展开态：完整来源块出现在头部下方、气泡上方，右侧 `跳到原文`；点击来源块收起。
+- 数据：Phase B 创建 response 时写 `replyTo: prepared.sourceMessageId ?? prepared.sourceRecordId`；
+  migration 016 用 `invocation_records.source_record_id` 回填历史 response。
+- 验证：daemon migration/response 测试 42/42；web 56 files / 319 tests；E2E F080 6/6 +
+  F088 1/1；截图 `f088-agent-source-collapsed-1440.png` / `f088-agent-source-expanded-1440.png`。
 
 ## 风险与回滚
 
@@ -170,3 +186,6 @@ A2A input 气泡上显示回执。follow-up：
   部署 `bdd8c3e72`（bootSequence 224）；真实 `a2a-测试2` 新 post_message 验证：
   源 Agent B response 下方显示 `交给 Agent A 收到，已回复`，private A2A 气泡不重复；
   截图 `f088-live-agent-handoff-receipt-1440.png`。
+- 2026-12-08：co-creator 要求 agent 消息显示「回复了谁」，按 Clowder 两态实现：
+  头部来源 pill → 点击展开为气泡上方完整来源块；Phase B 写 response `reply_to`，
+  migration 016 回填历史 response；daemon 42/42 + web 319 + E2E 7/7。待 PR/部署。

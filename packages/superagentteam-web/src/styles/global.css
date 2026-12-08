@@ -2006,6 +2006,13 @@ svg {
 	color: var(--st-ink);
 	font-weight: 600;
 	font-size: 10px;
+	white-space: nowrap;
+	flex: none;
+}
+
+.st-message-meta time {
+	white-space: nowrap;
+	flex: none;
 }
 
 .st-message-badges {

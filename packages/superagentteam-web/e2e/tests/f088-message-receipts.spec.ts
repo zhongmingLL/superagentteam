@@ -27,6 +27,17 @@ test("F088 shows per-target receipts and jumps to the reply and quoted source", 
 	await receipt.getByRole("button", { name: "看回复 ↓" }).click();
 	await expect(replyRow).toHaveClass(/is-jump-highlight/);
 
+	const sourceRow = page.locator(`article[data-message-id="msg:${threadId}:2"]`);
+	const handoffReceipt = sourceRow.getByTestId("message-receipts");
+	await expect(handoffReceipt).toContainText("交给");
+	await expect(handoffReceipt).toContainText("F064 Agent");
+	await expect(handoffReceipt).toContainText("收到，已回复");
+	const handoffTargetRow = page.locator(`article[data-message-id="msg:${threadId}:5"]`);
+	await handoffReceipt.getByRole("button", { name: "看回复 ↓" }).click();
+	await expect(handoffTargetRow).toHaveClass(/is-jump-highlight/);
+	const a2aRow = page.locator(`article[data-message-id="msg:${threadId}:4"]`);
+	await expect(a2aRow.getByTestId("message-receipts")).toHaveCount(0);
+
 	await expect(quoteRow.getByTestId("message-reply-quote")).toContainText("请给我一条消息回执");
 	await quoteRow.getByRole("button", { name: "跳到原文" }).click();
 	await expect(userRow).toHaveClass(/is-jump-highlight/);

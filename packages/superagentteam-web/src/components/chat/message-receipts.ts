@@ -101,3 +101,18 @@ export function projectMessageReceipts(
 export function receiptStateLabel(state: MessageReceiptState): string {
 	return STATE_LABELS[state];
 }
+
+/** A2A input messages produced by this agent response's turn (same thread). */
+export function producedHandoffMessages(
+	message: MessageView,
+	messages: readonly MessageView[],
+): MessageView[] {
+	if (message.lifecycle?.kind !== "response" || message.from.kind !== "agent") return [];
+	const producerTurnExecutionId = message.lifecycle.turnExecutionId;
+	return messages.filter(
+		(candidate) =>
+			candidate.lifecycle?.kind === "input" &&
+			candidate.from.kind === "agent" &&
+			candidate.extra?.producerTurnExecutionId === producerTurnExecutionId,
+	);
+}

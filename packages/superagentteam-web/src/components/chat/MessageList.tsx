@@ -23,6 +23,7 @@ import { MessageHoverActions } from "./MessageHoverActions";
 import { MessageSelectionBar, type SelectionBusy } from "./MessageSelectionBar";
 import { MessageContent } from "./MessageContent";
 import { MessageReceipts } from "./MessageReceipts";
+import { producedHandoffMessages } from "./message-receipts";
 import { RichBlocks, type RichBlockRespondHandler } from "./RichBlocks";
 import { Icon } from "@/components/ui/Icon";
 
@@ -449,6 +450,7 @@ const MessageRow = memo(function MessageRow({
 	const senderName = senderLabel(message, agentLabel);
 	const agentId = message.from.kind === "agent" ? message.from.agentId : null;
 	const privateRecipients = privateA2ARecipients(message);
+	const producedHandoffs = producedHandoffMessages(message, messages);
 	const liveText = processing && message.content === "" ? live?.text : undefined;
 	const retry = async (): Promise<void> => {
 		if (!invocationId || retrying || !onRetryInvocation) return;
@@ -535,6 +537,13 @@ const MessageRow = memo(function MessageRow({
 	}
 	if (privateRecipients.length > 0) {
 		const recipientLabel = privateRecipients.map((targetId) => agentLabel?.(targetId) ?? targetId).join("、");
+		const producerResponse = message.extra?.producerTurnExecutionId
+			? messages.find(
+					(candidate) =>
+						candidate.lifecycle?.kind === "response" &&
+						candidate.lifecycle.turnExecutionId === message.extra?.producerTurnExecutionId,
+				)
+			: undefined;
 		return (
 			<article
 				className={`st-message is-agent is-agent-column is-a2a-private${highlighted ? " is-jump-highlight" : ""}`}
@@ -556,13 +565,15 @@ const MessageRow = memo(function MessageRow({
 						<div className="st-a2a-private-divider" role="separator" />
 						<MessageContent content={message.content} collapsible />
 					</div>
-					<MessageReceipts
-						message={message}
-						messages={messages}
-						agentLabel={agentLabel}
-						onJumpToMessage={onJumpToMessage}
-						prefix="私人消息 · "
-					/>
+					{producerResponse ? null : (
+						<MessageReceipts
+							message={message}
+							messages={messages}
+							agentLabel={agentLabel}
+							onJumpToMessage={onJumpToMessage}
+							prefix="私人消息 · "
+						/>
+					)}
 				</div>
 			</article>
 		);
@@ -707,6 +718,15 @@ const MessageRow = memo(function MessageRow({
 						align={sender === "user" ? "end" : "start"}
 					/>
 				) : null}
+				{producedHandoffs.map((handoff) => (
+					<MessageReceipts
+						key={handoff.id}
+						message={handoff}
+						messages={messages}
+						agentLabel={agentLabel}
+						onJumpToMessage={onJumpToMessage}
+					/>
+				))}
 			</div>
 			{sender === "user" ? (
 				<span className="st-message-avatar is-operator" aria-hidden="true">

@@ -162,6 +162,7 @@ describe("F018 R3-a post_message", () => {
 		expect(result.message.threadId).toBe("t1");
 		expect(result.message.content).toBe("hello @a2");
 		expect(result.message.extra?.targetAgentIds).toEqual(["a2"]);
+		expect(result.message.extra?.producerTurnExecutionId).toBe("te1");
 		expect(result.message.lifecycle).toMatchObject({ kind: "input", dispatchRefs: [] });
 		expect(w.queue.listQueued("t1")).toHaveLength(1);
 		expect(w.queue.listQueued("t1")[0]).toMatchObject({
@@ -300,6 +301,7 @@ describe("F018 R3-a cross_post_message", () => {
 			sourceThreadId: "t1",
 			sourceTriggerMessageId: "m-trigger",
 		});
+		expect(result.message.extra?.producerTurnExecutionId).toBe("te1");
 		expect(result.message.extra?.targetAgentIds).toBeUndefined();
 		expect(result.queueEntryId).toBeTruthy();
 		expect(w.queue.listQueued("t2")).toHaveLength(1);

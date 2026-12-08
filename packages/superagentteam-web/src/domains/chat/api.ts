@@ -44,6 +44,7 @@ export interface MessageView {
 			allFailed?: boolean;
 		};
 		targetAgentIds?: string[];
+		producerTurnExecutionId?: string;
 		attachments?: MessageAttachment[];
 	} & Record<string, unknown>;
 }

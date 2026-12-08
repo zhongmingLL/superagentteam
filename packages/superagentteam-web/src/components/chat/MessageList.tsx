@@ -277,10 +277,113 @@ function ReplyQuote({
 				: quoted.from.service;
 	return (
 		<div className="st-message-reply" data-testid="message-reply-quote">
-			<strong>{sender}</strong>
-			<span>{quoted.content.replace(/\s+/g, " ").slice(0, 140) || "（无文字内容）"}</span>
+			<div className="st-message-reply-head">
+				<Icon name="reply" size={12} />
+				<span className="st-message-reply-label">回复</span>
+				<strong>{sender}</strong>
+				{onJumpToMessage ? (
+					<button type="button" className="st-receipt-link" onClick={() => onJumpToMessage(message.replyTo!)}>
+						跳到原文
+					</button>
+				) : null}
+			</div>
+			<span className="st-message-reply-snippet">
+				{quoted.content.replace(/\s+/g, " ").slice(0, 140) || "（无文字内容）"}
+			</span>
+		</div>
+	);
+}
+
+interface ReplySourceInfo {
+	replyTo: string;
+	sender: string;
+	snippet: string;
+	full: string;
+}
+
+function replySourceInfo(
+	message: MessageView,
+	messagesById: ReadonlyMap<string, MessageView>,
+	agentLabel?: (agentId: string) => string,
+): ReplySourceInfo | null {
+	if (!message.replyTo) return null;
+	const quoted = messagesById.get(message.replyTo);
+	if (!quoted) return null;
+	const sender =
+		quoted.from.kind === "user"
+			? "operator"
+			: quoted.from.kind === "agent"
+				? (agentLabel?.(quoted.from.agentId) ?? quoted.from.agentId)
+				: quoted.from.service;
+	const text = quoted.content.replace(/\s+/g, " ").trim();
+	return {
+		replyTo: message.replyTo,
+		sender,
+		snippet: text.slice(0, 140) || "（无文字内容）",
+		full: text.slice(0, 800) || "（无文字内容）",
+	};
+}
+
+function ReplySourcePill({
+	info,
+	onExpand,
+}: {
+	info: ReplySourceInfo;
+	onExpand: () => void;
+}) {
+	return (
+		<button
+			type="button"
+			className="st-message-reply-pill"
+			data-testid="message-reply-source-pill"
+			onClick={onExpand}
+			title="展开回复来源"
+		>
+			<Icon name="reply" size={11} />
+			<strong>{info.sender}</strong>
+			<span className="st-message-reply-pill-text">{info.snippet}</span>
+			<Icon name="chevron" size={11} />
+		</button>
+	);
+}
+
+function ReplySourceBlock({
+	info,
+	onCollapse,
+	onJumpToMessage,
+}: {
+	info: ReplySourceInfo;
+	onCollapse: () => void;
+	onJumpToMessage?: (messageId: string) => void;
+}) {
+	return (
+		<div
+			className="st-message-reply-block"
+			data-testid="message-reply-source-block"
+			role="button"
+			tabIndex={0}
+			onClick={onCollapse}
+			onKeyDown={(event) => {
+				if (event.key === "Enter" || event.key === " ") {
+					event.preventDefault();
+					onCollapse();
+				}
+			}}
+		>
+			<Icon name="reply" size={12} />
+			<p className="st-message-reply-block-text">
+				<strong>{info.sender}：</strong>
+				{info.full}
+			</p>
 			{onJumpToMessage ? (
-				<button type="button" className="st-receipt-link" onClick={() => onJumpToMessage(message.replyTo!)}>
+				<button
+					type="button"
+					className="st-receipt-link st-message-reply-block-jump"
+					onClick={(event) => {
+						event.stopPropagation();
+						onJumpToMessage(info.replyTo);
+					}}
+				>
 					跳到原文
 				</button>
 			) : null}
@@ -445,12 +548,14 @@ const MessageRow = memo(function MessageRow({
 	const [retrying, setRetrying] = useState(false);
 	const [retryState, setRetryState] = useState<"idle" | "queued" | "error">("idle");
 	const [retryError, setRetryError] = useState<string | undefined>();
+	const [replySourceExpanded, setReplySourceExpanded] = useState(false);
 	const crossPost = message.extra?.crossPost;
 	const multiMention = message.extra?.multiMention;
 	const senderName = senderLabel(message, agentLabel);
 	const agentId = message.from.kind === "agent" ? message.from.agentId : null;
 	const privateRecipients = privateA2ARecipients(message);
 	const producedHandoffs = producedHandoffMessages(message, messages);
+	const replySource = replySourceInfo(message, messagesById, agentLabel);
 	const liveText = processing && message.content === "" ? live?.text : undefined;
 	const retry = async (): Promise<void> => {
 		if (!invocationId || retrying || !onRetryInvocation) return;
@@ -596,6 +701,9 @@ const MessageRow = memo(function MessageRow({
 			{sender === "user" ? hoverActions : null}
 			<span className="st-message-sender">{senderName}</span>
 			<time dateTime={new Date(message.timestamp).toISOString()}>{formatRelative(message.timestamp)}</time>
+			{sender === "agent" && replySource && !replySourceExpanded ? (
+				<ReplySourcePill info={replySource} onExpand={() => setReplySourceExpanded(true)} />
+			) : null}
 			{sender !== "user" ? hoverActions : null}
 			{!selectionMode && onOpenActions ? (
 				<button
@@ -618,12 +726,14 @@ const MessageRow = memo(function MessageRow({
 						<span className="st-message-badge is-mention">提到了你</span>
 					</div>
 				) : null}
-				<ReplyQuote
-					message={message}
-					messagesById={messagesById}
-					agentLabel={agentLabel}
-					onJumpToMessage={onJumpToMessage}
-				/>
+				{sender === "user" ? (
+					<ReplyQuote
+						message={message}
+						messagesById={messagesById}
+						agentLabel={agentLabel}
+						onJumpToMessage={onJumpToMessage}
+					/>
+				) : null}
 				{agentId !== null && (message.thinking || (message.toolEvents?.length ?? 0) > 0 || live) ? (
 					<MessageExecutionRecord
 						thinking={message.thinking}
@@ -708,6 +818,13 @@ const MessageRow = memo(function MessageRow({
 			) : null}
 			<div className={`st-message-stack${sender === "user" ? " is-user" : ""}`}>
 				{sender !== "system" ? meta : null}
+				{sender === "agent" && replySource && replySourceExpanded ? (
+					<ReplySourceBlock
+						info={replySource}
+						onCollapse={() => setReplySourceExpanded(false)}
+						onJumpToMessage={onJumpToMessage}
+					/>
+				) : null}
 				{body}
 				{sender !== "system" ? (
 					<MessageReceipts

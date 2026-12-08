@@ -245,6 +245,7 @@ export class InvokeSingleAgent {
 							status: "processing",
 							startedAt: now,
 						},
+						replyTo: prepared.sourceMessageId ?? prepared.sourceRecordId,
 						now,
 					});
 				});

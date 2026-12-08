@@ -1132,6 +1132,37 @@ describe("message receipts", () => {
 		expect(a2a.querySelector('[data-testid="message-receipts"]')).toBeNull();
 	});
 
+	it("shows the reply source pill on an agent response and expands it", () => {
+		const source = message({ id: "msg:source", content: "please reply", timestamp: 1_000 });
+		const response = message({
+			id: "msg:source-response",
+			type: "assistant",
+			from: { kind: "agent", agentId: "agent:1" },
+			content: "the reply",
+			timestamp: 2_000,
+			replyTo: "msg:source",
+			lifecycle: {
+				kind: "response",
+				parentInvocationId: "inv:source",
+				turnExecutionId: "turn:source",
+				target: { kind: "agent", id: "agent:1" },
+				status: "completed",
+				startedAt: 1_500,
+				endedAt: 2_000,
+			},
+		});
+		const { container } = renderList({ messages: [source, response], agentLabel });
+		const row = container.querySelector('article[data-message-id="msg:source-response"]')!;
+		const pill = row.querySelector('[data-testid="message-reply-source-pill"]');
+		expect(pill).toHaveTextContent("operator");
+		expect(pill).toHaveTextContent("please reply");
+		fireEvent.click(pill!);
+		const block = row.querySelector('[data-testid="message-reply-source-block"]');
+		expect(block).toHaveTextContent("please reply");
+		fireEvent.click(block!);
+		expect(row.querySelector('[data-testid="message-reply-source-pill"]')).not.toBeNull();
+	});
+
 	it("jumps from a reply quote to the original message", () => {
 		const { container } = renderList({
 			messages: [

@@ -166,4 +166,7 @@ A2A input 气泡上显示回执。follow-up：
 - 2026-12-08：co-creator 指出 agent 消息回执应显示在源 agent response 下方
   （Clowder 截图）。follow-up：A2A input 写 `extra.producerTurnExecutionId`；
   Hub 在源 response 下渲染 handoff 回执并抑制 private 气泡重复；daemon A2A 8/8、
-  web message-list 40/40、E2E F088 1/1。待 PR/部署。
+  web message-list 40/40、E2E F088 1/1。PR #450 merged `bdd8c3e72`；runtime
+  部署 `bdd8c3e72`（bootSequence 224）；真实 `a2a-测试2` 新 post_message 验证：
+  源 Agent B response 下方显示 `交给 Agent A 收到，已回复`，private A2A 气泡不重复；
+  截图 `f088-live-agent-handoff-receipt-1440.png`。

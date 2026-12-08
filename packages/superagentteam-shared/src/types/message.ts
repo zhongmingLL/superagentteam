@@ -187,6 +187,8 @@ export interface StoredMessage {
 	deletedBy?: string;
 	extra?: {
 		targetAgentIds?: string[];
+		/** F088: the agent response turn that produced this A2A input message. */
+		producerTurnExecutionId?: string;
 		rich?: RichMessageExtra;
 		crossPost?: { sourceThreadId: string; sourceTriggerMessageId?: string };
 		/** F086: scheduler-originated wake provenance. */

@@ -380,9 +380,13 @@ export class A2AToolService {
 									sourceThreadId: ctx.threadId,
 									...(ctx.triggerMessageId ? { sourceTriggerMessageId: ctx.triggerMessageId } : {}),
 								},
+								producerTurnExecutionId: ctx.callerTurnExecutionId,
 							}
 						: targets.length > 0
-							? { targetAgentIds: targets.map((target) => target.id) }
+							? {
+									targetAgentIds: targets.map((target) => target.id),
+									producerTurnExecutionId: ctx.callerTurnExecutionId,
+								}
 							: undefined,
 					now,
 				});

@@ -102,14 +102,32 @@ operator 的截图明确指向 Clowder 的两处交互：
   和现有消息操作不回归。
 - [x] AC-6：web typecheck / unit / build 全绿；Playwright E2E 覆盖用户回执 + 跳转；
   1440/390 截图存 `docs/design/F088/`。
+- [x] AC-7：同 thread 的 agent response 若产生 `post_message`，handoff 回执显示在
+  源 agent response 下方（`extra.producerTurnExecutionId` 链接）；源 response 在当前
+  窗口时 private A2A 气泡不重复显示；cross-thread `cross_post` 保留自身回执。
 - [x] AC-E2E：Playwright 在当前 worktree 的隔离 stack 跑真实 thread 页面，断言 receipt
   文案、`看回复` 跳转和 `跳到原文` 跳转；unit 只作补充。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
-- B: n/a — 纯 web 投影，不改 daemon/runtime/queue/settlement。
+- B: implemented: `packages/superagentteam-daemon/test/f018-r3-a-post-cross-post.test.ts`（A2A `producerTurnExecutionId` 链接）。
 - U: implemented: `packages/superagentteam-web/e2e/tests/f088-message-receipts.spec.ts` + `packages/superagentteam-web/test/message-list.test.tsx`（receipt + 跳转；1440/390）。
 - P: n/a — 无 provider/worker 链路；E2E 使用隔离 test stack。
+
+## Post-done follow-up 2026-12-08 — agent response handoff receipt
+
+co-creator 指出 Clowder 参考截图里的回执位于**源 agent 消息**下方；第一版只在独立的
+A2A input 气泡上显示回执。follow-up：
+
+- A2A `post_message` / `cross_post_message` 在 input message 的 `extra` 写入
+  `producerTurnExecutionId`（caller turn execution）。
+- Hub 对同一 thread、由某个 response turn 产出的 A2A input，把 handoff 回执渲染在
+  源 response 下方；源 response 可见时 private A2A 气泡抑制重复回执，源 response
+  不在窗口时仍回退到 A2A 气泡。
+- cross-thread `cross_post` 的源 response 在另一个 thread，保留 cross-post 气泡自身
+  回执（跨 thread 聚合留后续）。
+- 验证：daemon A2A 8/8、web message-list 40/40、E2E `f088-message-receipts` 1/1；
+  截图 `f088-receipts-1440.png` 已显示源 agent response 下方的 `交给 ...`。
 
 ## 风险与回滚
 
@@ -145,3 +163,7 @@ operator 的截图明确指向 Clowder 的两处交互：
   runtime 部署 `ec7a2abab`（bootSequence 222）；真实 thread `hold ball测试`
   3× `收到，已回复` + 1× `已送达`；实机点击 `看回复` 后 DOM 确认
   `is-jump-highlight` 命中 exact response。F088 done。
+- 2026-12-08：co-creator 指出 agent 消息回执应显示在源 agent response 下方
+  （Clowder 截图）。follow-up：A2A input 写 `extra.producerTurnExecutionId`；
+  Hub 在源 response 下渲染 handoff 回执并抑制 private 气泡重复；daemon A2A 8/8、
+  web message-list 40/40、E2E F088 1/1。待 PR/部署。

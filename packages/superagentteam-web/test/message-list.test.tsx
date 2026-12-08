@@ -1069,6 +1069,69 @@ describe("message receipts", () => {
 		expect(a2a).toHaveTextContent("收到，已回复");
 	});
 
+	it("shows the handoff receipt under the source agent response", () => {
+		const sourceResponse = message({
+			id: "msg:source-response",
+			type: "assistant",
+			from: { kind: "agent", agentId: "agent:1" },
+			content: "handoff done",
+			timestamp: 4_000,
+			lifecycle: {
+				kind: "response",
+				parentInvocationId: "inv:source",
+				turnExecutionId: "turn:source",
+				target: { kind: "agent", id: "agent:1" },
+				status: "completed",
+				startedAt: 3_000,
+				endedAt: 4_000,
+			},
+		});
+		const handoff = message({
+			id: "msg:handoff",
+			type: "assistant",
+			from: { kind: "agent", agentId: "agent:1" },
+			content: "to agent B",
+			timestamp: 4_100,
+			extra: { targetAgentIds: ["agent:2"], producerTurnExecutionId: "turn:source" },
+			lifecycle: {
+				kind: "input",
+				dispatchRefs: [
+					{
+						target: { kind: "agent", id: "agent:2" },
+						queueEntryId: "queue:handoff",
+						attempt: 1,
+						phase: "settled",
+						turnExecutionId: "turn:target",
+						at: 4_100,
+					},
+				],
+			},
+		});
+		const targetResponse = responseMessage({
+			id: "msg:target-response",
+			from: { kind: "agent", agentId: "agent:2" },
+			content: "target reply",
+			timestamp: 5_000,
+			lifecycle: {
+				kind: "response",
+				parentInvocationId: "inv:target",
+				turnExecutionId: "turn:target",
+				target: { kind: "agent", id: "agent:2" },
+				status: "completed",
+				startedAt: 4_200,
+				endedAt: 5_000,
+			},
+		});
+		const { container } = renderList({ messages: [sourceResponse, handoff, targetResponse], agentLabel });
+		const sourceRow = container.querySelector('article[data-message-id="msg:source-response"]')!;
+		const sourceReceipt = sourceRow.querySelector('[data-testid="message-receipts"]');
+		expect(sourceReceipt).toHaveTextContent("交给");
+		expect(sourceReceipt).toHaveTextContent("Agent B");
+		expect(sourceReceipt).toHaveTextContent("收到，已回复");
+		const a2a = screen.getByTestId("message-a2a-private");
+		expect(a2a.querySelector('[data-testid="message-receipts"]')).toBeNull();
+	});
+
 	it("jumps from a reply quote to the original message", () => {
 		const { container } = renderList({
 			messages: [

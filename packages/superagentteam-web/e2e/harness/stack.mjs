@@ -139,6 +139,45 @@ function seedReceiptThread(thread) {
 		createdAt: base + 63_000,
 		replyTo: userMessageId,
 	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 4,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "把这条消息交给同一位 agent 处理",
+		createdAt: base + 64_000,
+		extra: { targetAgentIds: ["f064-agent"], producerTurnExecutionId: "turn:f088:1" },
+		lifecycle: {
+			kind: "input",
+			dispatchRefs: [
+				{
+					target: { kind: "agent", id: "f064-agent" },
+					queueEntryId: "queue:f088:2",
+					attempt: 1,
+					phase: "settled",
+					turnExecutionId: "turn:f088:2",
+					at: base + 64_100,
+				},
+			],
+		},
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 5,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "收到，这是交接后的回复。",
+		createdAt: base + 65_000,
+		lifecycle: {
+			kind: "response",
+			parentInvocationId: "inv:f088:2",
+			turnExecutionId: "turn:f088:2",
+			target: { kind: "agent", id: "f064-agent" },
+			status: "completed",
+			startedAt: base + 64_500,
+			endedAt: base + 65_000,
+		},
+	});
 	updateThreadActivity(db, thread.id, base + 63_000);
 	db.close();
 }

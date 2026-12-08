@@ -144,6 +144,18 @@ co-creator 要求 agent 消息显示「回复了谁的消息」，形态对齐 C
   migration 016 用 `invocation_records.source_record_id` 回填历史 response。
 - 验证：daemon migration/response 测试 42/42；web 56 files / 319 tests；E2E F080 6/6 +
   F088 1/1；截图 `f088-agent-source-collapsed-1440.png` / `f088-agent-source-expanded-1440.png`。
+- PR #453 merged `5c5e13cc1`；runtime 3005/3014 部署 `5c5e13cc1`（bootSequence 226，
+  health `runningRevision` 一致）。实机 `a2a-测试2` 验证：46 条 agent response 显示来源 pill；
+  收起态 `↪ operator @agentB ...` 在头部、操作工具栏前；点击展开完整来源块；`跳到原文`
+  命中源消息并出现 `is-jump-highlight`；点击来源块可收回。
+- 实机 390 发现来源 pill 挤压 sender/time 换行；follow-up #3 加
+  `.st-message-sender` / `.st-message-meta time` 不收缩规则，390 收起态名称与时间保持单行。
+  实机截图：`f088-live-3005-agent-source-collapsed-1440.png`、
+  `f088-live-3005-agent-source-expanded-1440.png`、
+  `f088-live-3005-agent-source-collapsed-390.png`（修复后，修复前对照
+  `f088-live-3005-agent-source-collapsed-390-before.png`）。
+- review P3：migration 016 down 会清空 live Phase B 已写的 `reply_to`；已在 migration
+  头注释记录 down 只与旧 revision 配套使用的边界。
 
 ## 风险与回滚
 
@@ -189,3 +201,6 @@ co-creator 要求 agent 消息显示「回复了谁的消息」，形态对齐 C
 - 2026-12-08：co-creator 要求 agent 消息显示「回复了谁」，按 Clowder 两态实现：
   头部来源 pill → 点击展开为气泡上方完整来源块；Phase B 写 response `reply_to`，
   migration 016 回填历史 response；daemon 42/42 + web 319 + E2E 7/7。待 PR/部署。
+- 2026-12-08：PR #453 merged `5c5e13cc1`；runtime 部署（bootSequence 226）；真实
+  `a2a-测试2` 46 pills，展开/收起/跳到原文/highlight 全部 verified。实机 390 发现
+  sender/time 被 pill 挤压换行，follow-up #3（PR pending）修复并补 down migration 边界注释。

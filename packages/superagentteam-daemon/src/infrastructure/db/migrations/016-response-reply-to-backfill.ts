@@ -4,6 +4,10 @@ import type { ControlMigration } from "./index.ts";
  * F088 follow-up: link historical agent response messages to the input message
  * that triggered their invocation. New responses write replyTo at Phase B;
  * this one-time backfill covers messages created before that link existed.
+ *
+ * Down boundary: down clears every response reply_to, including links written
+ * by the live Phase B path. It is only safe while the running revision predates
+ * that write path; do not run it in isolation against a newer live deployment.
  */
 export const RESPONSE_REPLY_TO_BACKFILL_UP = [
 	`UPDATE messages

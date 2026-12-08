@@ -1,0 +1,205 @@
+---
+title: "F089 base collaboration skill vs development SOP skill — 清单与映射"
+doc_kind: note
+status: draft
+created: 2026-12-08
+updated: 2026-12-08
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+related_features: [F089]
+---
+
+# F089 base vs development SOP skills
+
+> **用途：** 定义哪些 skill 属于“所有 SOP 共用的基础协作层”，哪些属于
+> `development` SOP 专属层，哪些暂不加载。平台设计见
+> [`../../architecture/0022-sop-platform.md`](../../architecture/0022-sop-platform.md)。
+>
+> **不重做迁移矩阵。** 每个 skill 的 R / A / W / D / X 决策与 must-survive
+> 仍以 `docs/architecture/skill-migration.md` 为准；本文只增加“层归属 +
+> 加载策略 + 目标 stage”这一轴。
+
+## 1. 分层规则
+
+| 层 | 判定问题 | 加载 | 例子 |
+|---|---|---|---|
+| **L0 宪章** | 不做就会失去身份 / 安全 / 证据底线？ | 始终在 system prompt | 身份常量、生产数据边界 |
+| **base core** | 所有 SOP 都用得到，且不做就会破坏协作？ | 每个 worker 都注入 | 身份、A2A、决策、证据、安全、上下文 |
+| **base presentation** | 跨 SOP 的回复表现能力？ | 每个 worker 都可用 | rich messaging |
+| **SOP skill** | 只有某类工作流才需要？ | 绑定该 SOP 时注入 | tdd、merge-gate、acceptance |
+| **task skill** | 只属于某个 thread / task？ | 显式附加；thread 结束失效 | 一次性迁移脚本说明（v2） |
+| **deferred / re-scope** | 目标能力还没落地，或与 thread-first 冲突？ | 不注入 | custody / handoff 旧族 |
+| **drop** | Clowder 产品面 / 生活面 / 媒体面？ | 永不进入 catalog | 迁移矩阵 X 行 |
+
+**优先级：** `L0 > base core > base presentation > SOP > task`。低层不能放宽高层。
+
+## 2. base core skill（新增，6 个）
+
+| skill（目标名） | 覆盖 | 内容锚点 | 与 L0 的分工 |
+|---|---|---|---|
+| `superagentteam-identity` | 身份与团队 | 身份常量、签名、禁止冒充、role / team、项目命名（SuperAgentTeam vs codeteam） | L0 只写“我是谁 / 不能冒充”；skill 写 roster、签名格式、命名迁移 |
+| `superagentteam-a2a` | A2A 协作 | post / cross / multi_mention / thread_context、queue、hold、@ 路由、loop guard、投递回执、cross-thread 规则 | L0 只写工具契约与“文本 @ 不路由”；skill 写场景与失败处理 |
+| `superagentteam-decision` | 决策 | 决策漏斗、可逆性、接 / 退 / 升、Push Back、Decision Packet、何时找 operator | L0 只写“不可逆 / 愿景 / 僵局找 operator”；skill 写判断步骤 |
+| `superagentteam-evidence` | 证据 | fresh command run、implemented→accepted 状态、source audit、claim 边界、memory / recall 路由 | L0 只写“无证据不宣称完成”；skill 写证据阶梯与报告格式 |
+| `superagentteam-safety` | 安全 | 生产数据边界、secret、不可逆操作、runtime 单实例、工具策略、权限 | L0 只写铁律；skill 写检查清单与升级路径 |
+| `superagentteam-context` | 上下文 | session / context 管理、压缩、handoff、memory 路由、skill 加载规则 | L0 只写“先读真相源”；skill 写 handoff / 压缩 / 技能路由方法 |
+
+**base core 的准入标准：**
+
+1. 所有 SOP 都会用到。
+2. 不加载会直接破坏协作 / 安全 / 证据。
+3. 内容短、稳定、不依赖具体领域工具。
+4. 不重复 L0；只展开“怎么做”。
+5. 不引用某个 SOP 的 gate / artifact。
+
+## 3. base presentation skill
+
+| skill | 归属 | 说明 |
+|---|---|---|
+| `superagentteam-rich-messaging` | base presentation | 已有；跨 SOP 的结构化回复能力。不是协作底线，但所有 worker 可用。 |
+
+**不放进 base core 的原因：** 纯文本回复仍然合法；rich messaging 是表现层，
+不是每个 turn 都必须使用。
+
+## 4. development SOP skill
+
+### 4.1 现有 repo-local skill
+
+| skill | 层 | 目标 stage | 说明 |
+|---|---|---|---|
+| `superagentteam-verify` | SOP-dev | `quality_gate` | 验证阶梯；命令按 SAT 项目实际 |
+| `superagentteam-review` | SOP-dev | `review` | 非作者 review 检查清单；finding 必须 severity + stance |
+| `superagentteam-rich-messaging` | base presentation | 任意 | 见 §3 |
+
+### 4.2 从冻结迁移矩阵进入开发 SOP 的 skill
+
+> 决策列沿用 `docs/architecture/skill-migration.md`；`target` 列是本文新增的
+> SOP 层 / stage 归属。没有列的 skill 保持矩阵原决策，不自动进入 catalog。
+
+| skill | 矩阵决策 | SOP 层 | 目标 stage | 备注 |
+|---|---|---|---|---|
+| `feat-lifecycle` | A | SOP-dev | `kickoff` / `completion` | 迁移时必须保留 MS-LIFE-1；F 编号 / BACKLOG 真相 |
+| `writing-plans` | R | SOP-dev | `plan` | 保留计划 / 验收 / 工作单元方法 |
+| `worktree` | A | SOP-dev | `impl` | 只教 worktree 内纪律；创建 / 销毁归 daemon / operator CLI（MS-WT-1） |
+| `tdd` | R | SOP-dev | `impl` | dry-run 必须真跑 RED→GREEN |
+| `debugging` | A | SOP-dev | `impl` | 取证链换成 SAT 的 run_events / pi session / trajectory |
+| `quality-gate` | A | SOP-dev | `quality_gate` | 保留 spec 合规 + 愿景对照；命令换 SAT（MS-QUAL-1） |
+| `fresh-context-review` | A | SOP-dev | `fresh_context` | finding generator，不是 approval |
+| `request-review` | A | SOP-dev | `review` | reviewer 选择 / review packet；MS-REVIEW-1..5 |
+| `receive-review` | A | SOP-dev | `review` | Red→Green + 收口；MS-REVIEW-1..5 |
+| `merge-gate` | W | SOP-dev | `merge` | merge-owner runbook + operator 硬门；MS-MERGE-1..8 |
+| `co-creation-docs` | A | SOP-dev | `kickoff` / `merge` | docs lane；按项目 docs 规则适配 |
+| `source-audit` | R | SOP-dev | `kickoff` / `review` | 外部高风险 claim 审计 |
+| `self-evolution` | A | SOP-dev | `completion` / 事后 | 复盘 / 蒸馏；不接能力进化产品入口 |
+| `code-as-harness` | A | SOP-dev | 任意（重复摩擦） | 证据确认重复摩擦后修 harness |
+| `collaborative-thinking` | R | SOP-dev | `kickoff` / `plan` | brainstorm / 收敛 |
+| `vision-rescue` | R | SOP-dev | 任意（绝境） | 五步突破框架 |
+| `incident-response` | A | SOP-dev | 任意（事故） | 止损 / 复盘 |
+| `plain-language` | A | SOP-dev | `kickoff` / `acceptance` / `completion` | 讲给没跟进的人；消费者验证 |
+| `tech-writing` | A | SOP-dev | `plan` / 文档交付 | 对外文章；不是所有 feature 都需要 |
+| `writing-skills` | A | SOP-dev | 元风险 / skill 变更 | 软硬同重；不写模型已知的通用教程 |
+| `acceptance`（新） | N | SOP-dev | `acceptance` | 隔离验收环境、真实入口、对照 AC；见 §4.4 |
+
+**注意：** 上表是“目标归属”，不是“已经迁移”。每个 skill 进入 catalog 仍需
+过 `skill-migration.md` §6 六门（矩阵行 / 源快照 / 静态检查 / 非作者 review /
+dry-run / 路由对账）。
+
+### 4.3 需要 re-scope 的旧多 Agent skill
+
+以下 skill 来自 task-first 时代，不能直接按原矩阵进入 thread-first SOP：
+
+| skill | 原矩阵决策 | 建议 | 原因 |
+|---|---|---|---|
+| `custody-recognition` | A | re-scope 到 F018 A2A 能力 | task-first custody 已冻结；thread-first 没有 Task 锚 |
+| `receive-handoff-grounding` | A | re-scope | 旧 handoff / waits；需映射到 A2A dispatch / receipt / provenance |
+| `cross-cat-handoff` | D | re-scope | 与 post / cross_post / action carrier 的关系需重定义 |
+| `cross-thread-sync` | D | re-scope（可能升 base） | 跨 thread 通知是 A2A 基础能力，不一定属于某个 SOP |
+| `thread-orchestration` | D | re-scope | sub-thread / parallel orchestration 需按 F018 多线程能力重写 |
+| `expert-panel` | D | re-scope | 多猫辩论依赖 multi_mention / parallel；先确认产品形态 |
+| `schedule-tasks` | D | re-scope | F086 scheduler 已落地；skill 需按 SAT 实际工具重写 |
+
+**处理原则：** 这些 skill 不进入开发 SOP 的 v1 catalog；在 F089.2 / F089.3
+时逐项 re-scope。不要为了“矩阵看起来完整”而先加载不可执行的 skill。
+
+### 4.4 新增 `acceptance` skill 的范围
+
+`acceptance` 是开发 SOP 的 stage skill，不是独立 SOP。内容建议：
+
+- 已合入改动：在隔离验收环境（alpha / acceptance checkout）验证；
+- 未合入改动：在 feature checkout 验证；
+- 真实入口、真实交互、对照 AC；
+- 记录 environment、commit SHA、操作步骤、结果、gap；
+- 明确 `implemented / verified locally / merged / live / accepted` 的区别；
+- 不把生产用户数据当第一次测试。
+
+是否新增这个 skill、还是复用 `feat-lifecycle` 的 acceptance 段，留给 operator
+review（见 §7）。
+
+## 5. 不加载 / 永不加载
+
+| skill 组 | 处理 | 原因 |
+|---|---|---|
+| 迁移矩阵 X 行（媒体 / IM / 生活 / Collective / 内容制作） | 永不进入 catalog | Clowder 产品面 / 生活面，不属于 SAT code agent |
+| 迁移矩阵 D 行（UI / browser / guide / rich UI 等） | 目标 W 落地后再评估 | 依赖尚不存在的 Hub / Console 面 |
+| memory-navigation / memory-search-best-practices | defer 到 message source connector | 没有 message-mode 检索源时不可执行 |
+| task-first custody / handoff / dispatch 旧族 | 不按原样迁移 | 与 F018 thread-first 冲突 |
+
+## 6. Catalog 元数据建议
+
+在现有 `packages/superagentteam-skills/manifest.yaml` 条目上增加：
+
+```yaml
+- skillId: superagentteam-a2a
+  path: skills/superagentteam-a2a
+  sourceKind: repo-local
+  category: collaboration
+  layer: base
+  sops: []
+  load: always
+  not_for: [...]
+  output: "..."
+  next: superagentteam-decision
+  sop_step: null
+```
+
+规则：
+
+- `layer: base | sop`；缺省 `sop` 兼容现有条目。
+- `sops: []` + `layer: base` = base core。
+- `sops: [development]` = 开发 SOP 专属。
+- 一个 skill 可以属于多个 SOP（未来 `[development, novel-writing]`）。
+- `load: always`（v1 唯一实现）；`stage` 是 v2 预留。
+- base skill 不能被 SOP 覆盖；同一 skill 不能同时是 base 和 SOP。
+- 现有 `not_for` / `output` / `next` / `sop_step` 保留；`sop_step` 与 SOP
+  stage id 的一致性由校验器检查。
+
+## 7. 加载顺序与冲突（与平台设计一致）
+
+```text
+L0 → base core → base presentation → SOP skills → task skills
+```
+
+- 同 id 多层：高优先级胜出，低层副本丢弃；v1 不允许显式覆盖。
+- 同层重复：保留第一次出现；编译期 warning。
+- SOP 内两个 skill 冲突：定义必须声明裁决；默认“更严格者优先”。
+- task skill 不能放宽 base / SOP / 安全边界。
+
+## 8. 待 operator review
+
+1. base core 是否就是 6 个（identity / a2a / decision / evidence / safety /
+   context）+ rich-messaging？还是把 plain-language / source-audit 也升 base？
+   （推荐：先 6+1，保持 base 小；其他按 SOP 显式引用。）
+2. `acceptance` 是新增 skill，还是复用 `feat-lifecycle` 的 acceptance 段？
+   （推荐：先复用；只有当 acceptance 步骤稳定且足够长时再拆 skill。）
+3. `cross-thread-sync` 是否应升为 base core（跨 thread 协作是所有 SOP 共用）？
+   （推荐：F089.3 时按实际使用频率再定；v1 先放 re-scope。）
+4. 是否允许一个 skill 同时属于多个 SOP？（推荐：允许，但 base / SOP 不能混；
+   多 SOP 归属需在 catalog 校验中列明。）
+
+## 9. 参考
+
+- `docs/architecture/skill-migration.md` — 冻结矩阵与 must-survive
+- `docs/architecture/0022-sop-platform.md` — 平台设计
+- `docs/features/F089/development.sop.draft.yaml` — 开发 SOP 机器定义
+- `packages/superagentteam-skills/manifest.yaml` — 现有 catalog
+
+[宪宪/deepseek-flash🐾]

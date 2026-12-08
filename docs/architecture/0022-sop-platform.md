@@ -1,0 +1,723 @@
+---
+title: "SuperAgentTeam SOP platform — definition, layering, isolation, runtime"
+doc_kind: architecture
+status: draft-for-review
+created: 2026-12-08
+updated: 2026-12-08
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+related_features: [F089, F018, F019]
+source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开发 SOP 覆盖代码开发、review、验收，后续 SOP 是其他领域（如小说撰写，未定），不是 review/release/docs 各自成为 SOP"
+---
+
+# SuperAgentTeam SOP platform
+
+> **Status: draft-for-review。** 本文是 F089 的设计交付；设计通过前不写产品
+> 代码、不改 `docs/SOP.md` 的 canonical 语义。
+>
+> **本文回答什么。** SOP 定义模型、三层 skill 架构、SOP 绑定与隔离、daemon /
+> worker 运行时接入、版本 / 迁移 / 评估。**不回答**某个具体 skill 的正文怎么写；
+> 那属于后续 skill 迁移与内容 review。
+>
+> **真相源边界。** 当前 `docs/SOP.md` 仍是人类可读基线；本文提出未来
+> `sop-definitions/*.yaml` 成为机器真相、`docs/SOP.md` 成为人类叙事/摘要。
+> 在 operator 批准与 F089.1 落地前，不改变现有真相源。
+
+## 0. 结论先行
+
+1. **SOP 是领域工作流定义，不是单个阶段。** 第一份 SOP 是 `development`；
+   它本身覆盖代码开发、代码 review、需求验收、合入与 close。未来其他 SOP 是
+   别的领域工作流（例如小说撰写，尚不确定），不是把 review / release / docs /
+   research 各自拆成一个 SOP。
+2. **三层 skill 架构。** `L0 宪章`（始终在 system prompt）→ `基础协作 skill`
+   （所有 SOP 共用，始终可用）→ `SOP 专属 skill`（按 thread 绑定的 SOP 加载）
+   → `任务临时 skill`（thread 级显式附加，最低优先级）。规则优先级：
+   `L0 > base > SOP > task`。
+3. **SOP 绑定在 thread 上。** Thread 是 A2A 执行聚合根；feature / project /
+   task 是工作作用域，不是执行上下文。未绑定 thread 只加载 base 层，不隐式
+   套用开发 SOP。v1 一个 thread 只有一个 active SOP；跨领域工作新开 thread。
+4. **版本 pin。** Thread 绑定 `sopId@version@revision`；每轮记录 skill plan 与
+   skill 内容 hash。默认 pin 定义 + 观测 skill hash；strict 内容 pin 作为高保障
+   SOP 的 opt-in，不在 v1 强制。
+5. **复用现有 catalog。** 不新建第二套 skill registry；在
+   `packages/superagentteam-skills/manifest.yaml` 增加 `layer` / `sops` /
+   `load` 元数据，复用现有 path containment、frontmatter、secret scan 与
+   `next` 校验。
+6. **运行时只走显式 allowlist。** daemon 解析 skill plan 后把显式路径交给
+   pi worker；worker 保持 `--no-skills`，不做 HOME / 目录发现。工具权限仍由
+   `InvocationCredential.allowedTools` 决定；skill 不能注册工具、不能放宽权限。
+7. **渐进迁移。** P0 设计（本文件）→ P1 机器定义 + 校验 → P2 base skill +
+   catalog 分层 → P3 thread 绑定 + worker 注入 + trace → P4 dogfood + eval +
+   close。不搞大爆炸。
+
+## 1. 现状与缺口
+
+### 1.1 SuperAgentTeam 当前真相
+
+| 面 | 当前状态 | 证据 |
+|---|---|---|
+| SOP 文本 | `docs/SOP.md` 是 208 行通用开发基线，项目事实在 `AGENTS.md`；没有机器定义 | `docs/SOP.md` |
+| skill catalog | `packages/superagentteam-skills` 有 manifest + 3 个 skill + 校验器；manifest 只有路由元数据 | `manifest.yaml`、`src/catalog.ts` |
+| worker skill 注入 | A2A worker 以 `--no-skills` 启动，只显式注入 `rich-messaging` 一个 skill | `pi-spawn.ts` 的 `richMessagingSkillPath` |
+| pi-adapter | `resource-loader` 支持 `additionalSkillPaths`；`createAgentSessionWithL0` 支持 `curatedSkillPaths` | `resource-loader.ts`、`session.ts` |
+| L0 | L0 compiler 在 pi-adapter 内（coder/reviewer/verifier 模板），A2A daemon worker 路径未使用 | `l0/compiler.ts`；daemon 中未发现 `compileL0` 调用 |
+| SOP 运行时状态 | `workflow_sops` / `backlog_items` 在 thread-first v1 中 deferred；SOP/backlog 真相是 docs + skills | `docs/reuse/sop-bulletin.md` |
+| A2A 底座 | thread / invocation / queue / turn / worker / credential / scheduler / hold 已 durable | `0005`、`0019` |
+
+**结论：** SAT 已经有“执行底座”和“skill 允许清单”，缺少的是“按 SOP 组合
+skill、隔离状态、并在运行时证明用了哪个 SOP / skill”的平台层。
+
+**历史输入边界：** F007（W4 SOP gates）已 moved 到
+`docs/legacy/task-first/F007-w4-sop-gates.md`；它的 SOP gate 语义只作历史
+输入，不作为 thread-first runtime 基线。本设计不恢复 task-first 的
+`backlog_items` / `workflow_sops` / custody 坐标。
+
+### 1.2 Clowder 参考形状
+
+Clowder 的开发 SOP 由四层组成：
+
+1. **机器定义**：`sop-definitions/development.yaml`（top-level YAML 进入
+   runtime codegen）；stage 是告示牌 lane，不是强制串行流水线；每条 hard rule /
+   pitfall 有 `severity` + `predicate`（`manual_only` / `command_pattern` /
+   `changed_files_require_command` / `git_state_predicate` / `handle_check` 等）。
+2. **生成类型**：`packages/shared/src/types/sop-definition.generated.ts`，由
+   `pnpm gen:sop-definitions` 生成，`check:sop-definitions` 拒绝漂移。
+3. **人类叙事**：`docs/SOP.md` 解释风险车道、review、merge gate、例外路径；
+   与机器定义冲突时先修机器源再同步叙事。
+4. **skill 路由**：`cat-cafe-skills/manifest.yaml` 定义 category / triggers /
+   not_for / output / next / sop_step；skill 内容由各 `SKILL.md` 承载。
+
+Clowder 的隔离主要靠“文档 + 告示牌 + manifest 路由”，skill 是全局挂载的，
+没有按 SOP 做运行时 skill 分层。SAT 要支持多团队 / 多 SOP，需要比 Clowder
+更强的**运行时分层与绑定**；但可以复用它的定义模型、predicate 词汇、
+codegen / check 思路和 must-survive 治理。
+
+### 1.3 缺口清单
+
+| ID | 缺口 | 后果 |
+|---|---|---|
+| G1 | 没有机器可读 SOP 定义 | stage / skill / gate 只存在于文字，无法校验、无法观测 |
+| G2 | 没有 base vs SOP 分层 | 开发 SOP 只能写进全局 base，未来 SOP 互相污染 |
+| G3 | 没有 thread 级 SOP 绑定 | 无法回答“这个 thread 用哪个 SOP / 哪些 skill” |
+| G4 | 没有 skill plan 解析与注入 | worker 只拿到 rich-messaging；curated catalog 未接入 |
+| G5 | 没有隔离矩阵 | 状态 / 上下文 / 记忆 / 产物 / 工具 / gate 边界不清 |
+| G6 | 没有 SOP 级观测与评测 | 无法证明用了哪个 SOP / skill，也无法发现漂移 |
+
+## 2. 领域模型
+
+### 2.1 概念与作用域
+
+| 概念 | 定义 | 作用域 | 不是 |
+|---|---|---|---|
+| **SOP** | 一个领域工作流的完整定义，例如 `development` | 定义是 repo 级；运行绑定是 thread 级 | 不是单个 stage，不是单个 skill |
+| **Stage** | SOP 内的一个工作车道，例如 kickoff / impl / review / acceptance | SOP 定义内 | 不是必须串行经过的状态机 |
+| **Gate** | 在某个 stage 上要求证据的检查点 | SOP 定义内 + 运行记录 | 不是权限系统；不能绕过授权 |
+| **Skill** | 可复用的方法 / 检查 / 工具使用说明 | catalog（repo）级 | 不是权限载体，不能注册工具 |
+| **Artifact** | 工作产物，例如 feature doc / PR / review verdict | feature / thread / repo | 不是 SOP 状态 |
+| **Role** | SOP 内的能力槽位，例如 owner / author / reviewer / operator | SOP 定义内 | 不是 AgentConfig 身份；`roleId` 只是 workflow key |
+
+**开发 SOP 的范围（按 operator 2026-12-08 纠正）：** `development` 覆盖
+代码开发、代码 review、需求验收、合入与 close。Review / acceptance 是
+development 内的 stage，不是独立 SOP。
+
+### 2.2 SOP definition schema v1
+
+机器定义建议使用 `sop-definitions/<id>.yaml`，schema 如下（示意）：
+
+```yaml
+schema: superagentteam/sop-definition@v1
+id: development
+domain: engineering
+label: Development SOP
+description: >
+  风险车道驱动的开发工作流。Stage 是告示牌车道，不是强制串行流水线。
+version: 0.1.0
+status: draft                  # draft | active | retired
+extends: base-collaboration    # 必填；base 层不可被覆盖
+
+roles:
+  - id: operator
+    description: 硬门 / 愿景 / 不可逆操作
+  - id: owner
+    description: feature 责任人与真相同步
+  - id: author
+    description: 实现者
+  - id: reviewer
+    description: 非作者独立验证
+  - id: vision_guardian
+    description: 用户可见 / 愿景变化的独立守护
+
+artifacts:
+  - id: feature_doc
+    path: docs/features/Fxxx-*.md
+  - id: backlog_row
+    path: BACKLOG.md
+  - id: review_verdict
+  - id: acceptance_record
+
+gates:
+  - id: design_gate
+    stage: kickoff
+    evidence: [accepted_design, open_questions_resolved]
+    authority: owner + operator
+    evaluator: manual
+  - id: quality_gate
+    stage: quality_gate
+    evidence: [command_runs, vision_coverage]
+    authority: author
+    evaluator: manual + command_pattern
+  - id: review_gate
+    stage: review
+    evidence: [non_author_verdict, exact_head, findings_with_stance]
+    authority: reviewer
+    evaluator: manual
+  - id: merge_gate
+    stage: merge
+    evidence: [risk_axes, verification, review_or_fast_lane, truth_check]
+    authority: merge owner
+    evaluator: manual + command_pattern
+  - id: acceptance_gate
+    stage: acceptance
+    evidence: [isolated_environment, user_visible_result]
+    authority: owner / operator
+    evaluator: manual
+  - id: completion_gate
+    stage: completion
+    evidence: [ac_evidence, backlog_truth, vision_guard]
+    authority: owner + vision guardian
+    evaluator: manual
+
+stages:
+  - id: kickoff
+    label: 立项与设计门
+    mode: lane                 # required | optional | lane
+    skills: [superagentteam-feat-lifecycle]
+    artifacts: [feature_doc, backlog_row]
+    gates: [design_gate]
+    hard_rules:
+      - id: kickoff-f-number
+        text: 实现前分配 F 编号、创建 feature doc、添加 BACKLOG 行
+        severity: blocker
+        owner: { type: role, role: owner }
+        predicate:
+          type: manual_only
+          reason: F 编号与 feature doc 路径是动态的，v1 由 owner / reviewer 人工核对。
+    pitfalls:
+      - id: kickoff-unconfirmed-implementation
+        text: 没有确认愿景 / 设计就直接开始实现
+        severity: warn
+        predicate:
+          type: manual_only
+          reason: 愿景确认是对话意图，v1 无可信机器事件。
+```
+
+**字段说明：**
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `schema` | 是 | `superagentteam/sop-definition@v1`；未来 breaking change 升 v2 |
+| `id` | 是 | 全局唯一；`development`、未来的 `novel-writing` 等 |
+| `domain` | 是 | 领域标签；用于发现与展示，不参与权限 |
+| `label` / `description` | 是 | 人类可读名称 / 摘要 |
+| `version` | 是 | semver；内容语义变化必须升版本 |
+| `status` | 是 | `draft` / `active` / `retired`；只有 `active` 可绑定 |
+| `extends` | 是 | v1 固定 `base-collaboration`；SOP 不能覆盖 base |
+| `roles[]` | 否 | 能力槽位；实际身份仍由 AgentConfig 解析 |
+| `artifacts[]` | 否 | 产物类型；用于 stage 引用与观测 |
+| `gates[]` | 否 | gate 注册表；stage 通过 id 引用 |
+| `stages[]` | 是 | 车道目录；至少一个 |
+| `stage.mode` | 是 | `required`（必须处置）/ `optional`（可选）/ `lane`（按风险触发） |
+| `stage.skills[]` | 否 | 该 stage 建议加载的 SOP 专属 skill；v1 只做指引，不做过滤 |
+| `stage.hard_rules[]` | 否 | 必须遵守的规则；`severity` + `predicate` |
+| `stage.pitfalls[]` | 否 | 常见错误；可阻断或提醒 |
+| `rule.owner` | 否 | 规则责任槽位 / skill；缺省为该 stage 的第一个 skill |
+| `rule.predicate` | 是 | 机器 / 人工判定方式；见 §2.3 |
+
+### 2.3 Predicate 词汇
+
+v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
+
+| predicate | v1 状态 | 用途 |
+|---|---|---|
+| `manual_only` | 实现 | 语义判断；必须写清 reason，不能假装机器已验 |
+| `command_pattern` | 实现 | 检查命令是否被记录 / 匹配（如 `npm run build:offline`） |
+| `changed_files_require_command` | 实现 | 改了某些路径必须跑某个命令 / 检查（如 upstream 文件 → `UPSTREAM.md`） |
+| `git_state` | 实现 | 分支匹配 / ahead-behind / 受保护分支检查（v1 支持 `branch_matches`、`ahead_zero`、`behind_zero`、`not_protected_branch`） |
+| `path_exists` | 实现 | feature doc、BACKLOG 行、artifact 是否存在 |
+| `command_sequence` | 设计保留 | 未来做事故模式检查 |
+| `env_check` / `handle_check` / `sha_dedup` | 设计保留 | 未来做环境 / 角色 / SHA 去重检查 |
+| `design_gate_evidence` | 设计保留 | 未来做 consumer delta 检查 |
+| `manual_only` 以外的未实现 predicate | 编译期可存在，评估期返回 `unsupported`，不得静默当 pass | 诚实降级 |
+
+**诚实原则：** 机器没实现的规则必须标 `manual_only` 或 `unsupported`；不能
+把人工判断包装成机器 gate。
+
+### 2.4 机器真相 vs 人类叙事
+
+| 层 | 载体 | 真相级别 | 维护方式 |
+|---|---|---|---|
+| 机器定义 | `sop-definitions/*.yaml` | stage / skill / gate / rule 的单一机器真相 | 手写 + `check:sop-definitions` |
+| 生成类型 | `packages/superagentteam-shared/src/types/sop-definition.generated.ts`（目标路径） | 从机器定义生成，不手改 | `gen:sop-definitions` |
+| 人类叙事 | `docs/SOP.md` | 解释“为什么 / 怎么判断”，不定义 id 集合 | 与机器定义同步；drift 检查 |
+| 项目事实 | `AGENTS.md` / `docs/plans/` | 项目命令、分支、环境、约束 | 项目维护；只覆盖项目事实 |
+
+**迁移后的规则：**
+
+- stage id、skill 引用、gate 引用、rule id 以 YAML 为准。
+- `docs/SOP.md` 保留叙事、例子、判断方法；不重复定义 id 集合。
+- `check:sop-definitions` 校验 YAML；`check:sop-doc-sync`（未来）校验
+  `docs/SOP.md` 引用的 stage / skill 不存在漂移。
+- `AGENTS.md` 仍是项目事实的最高优先级；但安全 / 身份 / review / 不可逆边界
+  不允许因项目规则放宽。
+
+### 2.5 编译期校验规则
+
+一个 SOP 定义只有同时满足以下条件才允许进入 catalog / runtime：
+
+1. YAML schema 合法；未知 key 报错。
+2. `id` 全局唯一；`version` 是合法 semver；`status=active` 才能被绑定。
+3. `extends` 必须是 `base-collaboration`；v1 不允许 SOP 继承 SOP。
+4. stage id 唯一；至少一个 stage；`mode` 合法。
+5. stage 引用的 skill 必须存在于 catalog；base skill 必须存在于 base 层。
+6. stage 引用的 artifact / gate 必须在顶层注册表中存在。
+7. rule id 全局唯一；`severity` ∈ `blocker|warn|info`；predicate 类型合法。
+8. 不允许引用不存在的 `next` / gate / artifact。
+9. 禁止 secret-shaped 内容（复用 catalog 的 secret scan）。
+10. 规范化后计算 `revision = sha256(canonical_json)`；同内容必须同 revision。
+
+## 3. 三层 skill 架构
+
+### 3.1 层定义
+
+| 层 | 作用 | 加载策略 | 优先级 | 谁能改 |
+|---|---|---|---|---|
+| **L0 宪章** | 身份、安全、证据底线、A2A 工具契约、决策底线 | 始终注入 system prompt；短、少、稳定 | 最高 | 平台维护者；SOP 不能改 |
+| **基础协作 skill** | 所有 SOP 共用的协作方法：身份、A2A、决策、证据、安全、上下文 | 始终可用；未绑定 SOP 也加载 | 高 | 平台维护者；SOP 不能改 |
+| **SOP 专属 skill** | 领域工作流方法：dev 的 tdd / review / merge / acceptance 等 | 按 thread 绑定的 SOP 加载 | 中 | SOP owner + 非作者 review |
+| **任务临时 skill** | 某个 thread / task 的一次性方法 | 显式附加，thread 结束失效 | 低 | 当前 thread owner；不能覆盖上层 |
+
+### 3.2 L0 与 base skill 的分工
+
+- **L0 只放“底线”**：不做长流程教学。目标 ≤ ~1.5k tokens，保证每个 worker
+  都带身份、安全、证据、A2A 工具契约与决策底线。
+- **base skill 放“做法”**：详细步骤、例子、升级路径、常见错误。它们可以
+  展开 L0，但不能削弱 L0。
+- **不要把 base skill 全塞进 L0**：token 成本、更新频率、冲突面都会爆炸。
+- **不要把 L0 全塞进 base skill**：如果 worker 不加载 skill，底线就丢了。
+
+### 3.3 base collaboration skill 清单（设计）
+
+| skill（目标名） | 覆盖 | 主要内容锚点 |
+|---|---|---|
+| `superagentteam-identity` | 身份与团队 | 身份常量、签名、禁止冒充、role/team、项目命名 |
+| `superagentteam-a2a` | 协作原语 | post / cross / multi_mention / thread_context、queue、hold、@ 路由、loop guard、投递回执 |
+| `superagentteam-decision` | 决策 | 决策漏斗、可逆性判断、接 / 退 / 升、Push Back、Decision Packet、何时找 operator |
+| `superagentteam-evidence` | 证据 | fresh command run、implemented/verified/merged/live/accepted、source audit、claim 边界 |
+| `superagentteam-safety` | 安全 | 生产数据边界、secret、不可逆操作、权限、工具策略、runtime 单实例 |
+| `superagentteam-context` | 上下文 | session / context 管理、压缩、handoff、memory 路由、skill 加载规则 |
+
+现有 3 个 skill 的归属：
+
+| 现有 skill | 归属 | 理由 |
+|---|---|---|
+| `superagentteam-verify` | 开发 SOP 专属 | 验证阶梯是开发 stage 的方法 |
+| `superagentteam-review` | 开发 SOP 专属 | 代码 review 是开发 stage 的方法 |
+| `superagentteam-rich-messaging` | base 表现层 | 任何 SOP 都可能需要结构化回复；不绑定领域 |
+
+### 3.4 加载顺序与冲突
+
+**解析顺序：**
+
+```text
+1. L0（system prompt，始终）
+2. base skills（canonical 顺序）
+3. SOP skills（definition 中声明的顺序；同一 skill 去重）
+4. task skills（显式附加顺序；去重）
+```
+
+**规则：**
+
+- 同一 `skillId` 出现在多层时，保留最高层，低层副本丢弃；v1 不允许显式覆盖。
+- 同层重复只保留第一次出现；catalog 编译期报 warning。
+- 两个 SOP skill 规则冲突时，SOP 定义必须在 `conflicts` 中声明裁决；否则
+  编译期报 error。v1 的默认裁决是“更严格者优先”（更严的安全 / 证据要求）。
+- 规则优先级：`L0 > base > SOP > task`。task skill 不能放宽 base / SOP。
+- 任何层都不能放宽身份、安全、review、不可逆操作边界。
+
+### 3.5 懒加载
+
+- **v1：注入全部 base + SOP skill 的路径**。数量小（base 6 + dev ~15），
+  先保证可预测性；pi 的 skill 内容仍是按需读取，不是全部塞进 prompt。
+- **v2：stage-scoped plan**。如果 SOP skill 数量变大，daemon 可按当前 stage
+  只注入该 stage 的 `skills[]` + base；stage 状态来自未来的 SOP bulletin。
+- **任务临时 skill**：v2 再开放；v1 只允许 catalog 内 skill，避免任意路径注入。
+
+### 3.6 Catalog 扩展（不建第二套 registry）
+
+在现有 `packages/superagentteam-skills/manifest.yaml` 条目上增加：
+
+```yaml
+- skillId: superagentteam-review
+  path: skills/superagentteam-review
+  sourceKind: repo-local
+  category: review
+  layer: sop                 # base | sop
+  sops: [development]        # 为空表示 base；v1 只允许一个或多个 SOP id
+  load: always               # always | stage；v1 只实现 always
+  not_for: [...]
+  output: "..."
+  next: null
+  sop_step: review
+```
+
+- `layer` 缺省为 `sop`，兼容现有条目。
+- `sops: []` + `layer: base` 表示 base skill。
+- `sops: [development]` 表示开发 SOP 专属。
+- 一个 skill 可以属于多个 SOP（例如 `plain-language` 可能跨领域）；但 base
+  与 SOP 不能同时声明。
+- `load: stage` 是 v2 预留；v1 只实现 `always`。
+- catalog 校验增加：layer 合法、sops 引用存在于 `sop-definitions/`、base
+  skill 不被 SOP 覆盖、skill 内容 hash 可计算。
+
+## 4. 隔离模型
+
+### 4.1 SOP 绑定在哪一级
+
+**推荐：thread 级。**
+
+理由：
+
+1. Thread 是 A2A 执行聚合根；`InvocationRecord` / `TurnExecution` /
+   `AgentSession` 都以 thread 为锚。
+2. `AgentSession` 是 thread × agent；SOP 影响的是 worker 的 system context /
+   skill plan，属于 session 级执行上下文。
+3. Feature / project / task 是工作作用域。一个 thread 可以服务一个 feature，
+   但也可以跨多个小 task；把 SOP 绑到 feature 会导致换 feature 就要换 session。
+4. 同一 project 下不同 thread 可以跑不同 SOP；同一 team 可以服务多个领域。
+
+**绑定对象：**
+
+```ts
+interface ThreadSopBinding {
+  threadId: string;
+  sopDefinitionId: string;
+  sopVersion: string;        // semver
+  sopRevision: string;       // sha256(canonical definition)
+  boundAt: number;
+  boundBy: string;           // user / CLI / agent（需授权）
+  status: "active" | "detached";
+  rebindReason?: string;
+}
+```
+
+- 一个 thread 最多一条 `active` 绑定。
+- `detached` = 曾经绑定，现在回到 base-only；保留历史。
+- 绑定变更必须显式；审计记录 `boundBy` / `rebindReason`。
+- 存储：F089.3 实现时优先用专用 `thread_sop_bindings` 表（单行 per thread +
+  历史事件）；如果当时 thread metadata 更合适，再改设计，不预埋第二套状态机。
+- **不引入 stage 状态机**：v1 的绑定只回答“这个 thread 用哪个 SOP / 哪些
+  skills”；stage 是告示牌，未来需要时再加，不与绑定混在一起。
+
+**未绑定 thread：** 只加载 L0 + base skills；不加载任何 SOP 专属 skill。
+这保证开发 SOP 不会成为全局 base。
+
+### 4.2 隔离矩阵
+
+| 维度 | 作用域 | 隔离机制 | v1 边界 |
+|---|---|---|---|
+| SOP 绑定 / 状态 | thread | `ThreadSopBinding`；一个 active | 不引入 stage 状态机 |
+| 上下文 / session | thread × agent | `AgentSession` 已有隔离；重绑 SOP 时 seal 旧 session、新建 `seq+1` | 防止旧 SOP 的 skill 文本留在上下文 |
+| 记忆 | 全局读 + SOP 命名空间写 | 记忆读取可共享；SOP 专属教训 / 产物写 `docs/lessons/<sop>/` 或 tagged ref | 不做自动跨 SOP 记忆写入 |
+| 产物 | feature / thread / repo | artifact ref 带 `sopDefinitionId`；开发 SOP 产物放 `docs/features` / BACKLOG / PR | 不把产物存进 SOP 定义 |
+| 工具策略 | invocation | `InvocationCredential.allowedTools` 是权威；SOP 只能收紧（v2） | skill 不能注册工具、不能放宽权限 |
+| Gate | SOP 定义 + 运行记录 | gate 由 SOP 定义；base gate 不可关闭 | 机器 evaluator 只实现子集 |
+| Schedule | thread | 定时任务携带 `sopDefinitionId`；触发时优先使用 thread 绑定 | SOP 不匹配时拒绝隐式切换 |
+| Hold | thread | hold 是 thread 级；`waitSourceRef` 不按 SOP 分命名空间 | SOP 不改变 hold 语义 |
+| 观测 | turn | 每轮记录 `sopTrace` + `skillPlanHash` | 不建第二套审计库 |
+
+### 4.3 同一 thread / 团队跑多个 SOP
+
+- **同一 team 多个 thread**：允许，每个 thread 各自绑定；成员可以跨 thread
+  协作，但每个 thread 的 SOP 独立。
+- **同一 thread 多个 SOP**：v1 不允许。跨领域工作新开 thread；如果必须复用
+  单个 stage，v2 提供 `sop.import`（显式导入一个 stage 的 skill + gate，仍只有
+  一个 primary SOP，导入项不得覆盖 base / primary SOP 的安全规则）。
+- **禁止隐式混合**：不在一个 worker 里同时注入两个 SOP 的专属 skill 集合；
+  不根据消息内容自动切换 SOP。
+
+### 4.4 版本 pin 与运行中变更
+
+| 对象 | 是否 pin | 机制 |
+|---|---|---|
+| SOP definition | 是 | thread 绑定 `version + revision`；每轮使用绑定 revision 的编译产物 |
+| SOP skill 内容 | 默认观测，strict 可 pin | 每轮记录 `skillId@contentHash`；内容变化发 `sop.drift_detected`；strict 模式要求重绑 |
+| base skill 内容 | 否（平台级） | 平台更新在下一轮生效；记录 hash 供审计 |
+| task skill | 是（thread 生命周期） | 随 thread 结束失效；v2 |
+
+**重绑语义：**
+
+1. 显式 `rebind`：seal 当前 AgentSession（保留历史），新建 fresh session；
+   新 turn 使用新 plan。
+2. 未重绑：即使 repo 里的 SOP 定义更新，thread 仍使用绑定 revision；如果
+   编译产物被删除，fail closed 到 base-only + `sop.plan_invalid`，不能静默
+   切到新版本。
+3. `detach`：回到 base-only；seal 当前 session。
+
+### 4.5 不隔离什么
+
+- 全局身份、安全、权限、operator 权威、共享 repo / memory 读、A2A thread
+  路由。这些是平台底线，不属于任何 SOP。
+- 隔离不是沙箱：SOP 不能替代 `InvocationCredential` / 工具策略 / 进程隔离。
+
+## 5. 运行时接入
+
+### 5.1 解析链
+
+```text
+Thread
+  → ThreadSopBinding（可空）
+  → SopDefinition（编译产物，pinned revision）
+  → SkillPlan
+       baseSkills[]  （catalog layer=base）
+       sopSkills[]   （catalog sops contains sopId）
+       taskSkills[]  （v2；v1 空）
+  → PiWorkerSpawnOptions.skillPaths[]
+  → pi worker（--no-skills + 显式 --skill）
+  → TurnExecution.sopTrace（记录 plan + hashes）
+```
+
+### 5.2 Daemon 责任
+
+| 责任 | 行为 |
+|---|---|
+| 解析绑定 | 读 `ThreadSopBinding`；无绑定 → base-only |
+| 校验定义 | 检查 `status=active`、revision 存在、catalog 合法 |
+| 生成 plan | base → SOP → task；去重；计算 `planHash` |
+| 失败降级 | SOP 无效 → base-only + `sop.plan_invalid`；base 无效 → 拒绝 turn（部署错误） |
+| 注入 worker | 把显式路径写入 spawn 参数；base 在前 |
+| 记录 trace | 写 `TurnExecution.sopTrace` / 事件；不建第二套审计库 |
+| 不做什么 | 不做运行时 skill 内容拼接、不下载 skill、不扫描 HOME、不动态发现 |
+
+### 5.3 Worker 契约
+
+- 保持 `--no-skills`；不使用 HOME / 项目目录自动发现。
+- 每个 plan 里的 skill 用显式 `--skill <path>` 传入；base 路径在 SOP 路径之前。
+- `--no-extensions` 保持；A2A 工具只来自受控 extension。
+- worker 环境不增加任意 skill 路径；`skillPaths` 只来自 daemon 的 catalog 解析。
+- pi 的 `DefaultResourceLoader` 只接受 `additionalSkillPaths`；不挂载其他目录。
+
+### 5.4 工具策略
+
+- `InvocationCredential.allowedTools` 仍是唯一工具授权真相。
+- SOP 定义可以声明 `tool_policy.deny`（v2）；只能收紧，不能增加 `allowedTools`。
+- skill 正文不能注册工具、不能修改 tool policy、不能伪造命令。
+- 任何“skill 说你可以用 X 工具”都不构成授权。
+
+### 5.5 可观测
+
+每轮至少记录：
+
+```ts
+interface SopTurnTrace {
+  sopDefinitionId: string | null;
+  sopVersion: string | null;
+  sopRevision: string | null;
+  planHash: string;
+  baseSkillIds: string[];
+  sopSkillIds: string[];
+  taskSkillIds: string[];
+  skillContentHashes: Record<string, string>;
+  stageHint?: string;          // 未来 bulletin；v1 可空
+  degraded?: "sop_invalid" | "task_invalid";
+}
+```
+
+- 挂在 `TurnExecution` 的 typed extra / trace 上；不新增第二套 SOP 运行账本。
+- 事件：`sop.binding_resolved`、`sop.plan_resolved`、`sop.plan_invalid`、
+  `sop.drift_detected`、`sop.rebound`。
+- 读模型：trajectory / invocation detail 显示“SOP + skills + hash”，方便
+  operator 审计“这轮到底用了什么”。
+- 隐私：只记录 id / hash / 路径，不记录 skill 正文或用户数据。
+
+### 5.6 失败模式
+
+| 失败 | 行为 |
+|---|---|
+| thread 绑定指向不存在的 SOP | base-only + `sop.plan_invalid`；不阻塞对话 |
+| SOP 定义 status=draft / retired | 拒绝绑定；已绑定则 base-only + 警告 |
+| catalog 中 SOP skill 缺失 | 编译期 error；运行期 base-only + 警告 |
+| base skill 缺失 / catalog 根不可读 | 拒绝 turn（`skill_plan_invalid`），因为 base 是协作底线 |
+| skill 路径逃逸 / 符号链接逃逸 | catalog 拒绝加载；不传给 worker |
+| plan 冲突（同 id 多层） | 高优先级胜出；记录 warning；不静默丢 base |
+| revision 漂移 | 默认 `drift_detected`；strict 模式拒绝并提示 rebind |
+| task skill 非法 | 丢弃 task skill + warning；base/SOP 继续 |
+
+### 5.7 安全边界
+
+- **路径**：manifest 只允许相对路径；realpath 必须在 catalog root 内；拒绝
+  `..`、绝对路径、逃逸符号链接（复用 `src/catalog.ts`）。
+- **内容**：frontmatter name == directory/skillId；secret scan；大小上限。
+- **供应链**：v1 不运行时下载 skill；catalog 随 repo / 安装包发布。
+- **权限**：skill 不能改 `allowedTools`；不能写审计；不能绕过 gate。
+- **可逆**：`detach` 回到 base-only；保留绑定历史与旧 session。
+
+## 6. 第一份开发 SOP
+
+### 6.1 范围
+
+`development` 覆盖：
+
+- 需求 / 立项 / 设计门
+- 计划
+- 代码开发（worktree、TDD / debugging、upstream divergence）
+- 自检（验证阶梯）
+- 代码 review（非作者、风险路由、exact HEAD）
+- 合入（merge gate、受保护分支、main vs live）
+- 需求验收（隔离验收环境、用户可见结果）
+- feature close（AC 证据、BACKLOG 真相同步、愿景守护）
+
+Review / acceptance 是 stage，不是独立 SOP。
+
+### 6.2 stages / lanes
+
+| stage | 模式 | 触发 | 主要 skill | 产物 / gate |
+|---|---|---|---|---|
+| `kickoff` | lane | 新 feature / 方向未定 / 价值取舍 | `feat-lifecycle` | feature doc、BACKLOG 行、design gate |
+| `plan` | optional | 跨组件 / 状态 / 依赖不清 | `writing-plans` | plan doc |
+| `impl` | required | 代码 / skill / 脚本 / 执行面 | `worktree`、`tdd`、`debugging` | worktree、RED/GREEN、upstream 记录 |
+| `quality_gate` | required | 所有交付 | `quality-gate` / `superagentteam-verify` | 验证命令 + 输出、愿景覆盖 |
+| `fresh_context` | optional | 作者判断上下文盲点高 | `fresh-context-review` | findings（非 approval） |
+| `review` | required（处置） | 风险路由选择独立 review | `request-review` / `receive-review` / `superagentteam-review` | verdict、exact HEAD、finding stance |
+| `merge` | required | 进入受保护分支 | `merge-gate` | PR、风险轴、验证、review / fast lane 证据 |
+| `acceptance` | lane | 用户可见 / merged 改动 | `acceptance`（新） | 隔离环境、真实操作、结果 |
+| `completion` | required（feature close） | feature close | `feat-lifecycle` + 愿景守护 | AC 证据、BACKLOG 状态、closeout |
+
+**stage 不是串行状态机。** `required` 表示“必须处置”，不表示“必须按顺序
+全部执行”；小改动可以走产品快车道 / docs lane，但必须在对应 stage 记录
+“跳过了什么、为什么”。
+
+### 6.3 五轴风险路由
+
+| 风险轴 | 命中信号 | 最低动作 |
+|---|---|---|
+| 行为面 | 用户可见行为、runtime 逻辑、bug 回归 | 可观察 RED + targeted 验证；方向未定才进 design gate |
+| 数据面 | 持久化、迁移、生产数据语义 | 持久化 / 迁移验证 + 独立高风险 review；生产数据另走授权 |
+| 安全面 | auth、权限、secret、注入、DoS / 资源边界 | 安全边界测试 + context-blind 扫描 / 本地语义 review |
+| 契约面 | API / MCP schema、事件格式、外部依赖 | 契约及受影响 consumer 测试 + 对应独立 review |
+| 不可逆 | 删除、force push、合第三方 PR、close feature、受保护状态 | 先拿明确授权；机器门禁照常 |
+
+**元风险：** 改 SOP 定义、skill catalog、gate / harness、风险 classifier 自身
+→ high-assurance，必须由非作者 reviewer 覆盖最终实质内容；改门者不能自己
+放宽审判自己的门。
+
+### 6.4 must-survive 规则
+
+开发 SOP 必须继承 `docs/architecture/skill-migration.md` 的 must-survive：
+
+| ID | 在开发 SOP 中的落点 |
+|---|---|
+| `MS-LIFE-1` | kickoff / completion：生命周期与真相对照 |
+| `MS-WT-1` | impl：worktree 隔离 / 收尾纪律（创建 / 销毁归 daemon / operator CLI） |
+| `MS-QUAL-1` | quality_gate：无匹配验证证据不得宣称完成 |
+| `MS-REVIEW-1..5` | review：风险触发、finding 归属、report 载体、clean-stop、非作者 |
+| `MS-MERGE-1..8` | merge：exact HEAD / provenance / continuity / 封板 / 循环改写 / E1–E5 / operator 硬门 |
+| `MS-SKILL-1` | 元风险：skill / SOP 自身变更必须非作者 review |
+
+### 6.5 与 F 编号 / BACKLOG / AGENTS 的映射
+
+| 对象 | 开发 SOP 中的位置 | 规则 |
+|---|---|---|
+| F 编号 | `kickoff` | 实现前分配下一个 Fxxx；创建 `docs/features/Fxxx-*.md` |
+| BACKLOG | `kickoff` + `completion` | 实现前加行；close 保留 done 行并更新状态（项目 override，不删除） |
+| `AGENTS.md` | 全局项目事实 | 项目命令 / 分支 / 环境 / 约束；与 `docs/SOP.md` 冲突时项目事实优先，但安全 / 身份 / review / 不可逆边界不放宽 |
+| `docs/SOP.md` | 人类叙事基线 | 迁移前保持现状；迁移后成为机器定义的摘要 / 解释 |
+| `docs/plans/` | `plan` | 跨组件 / 状态 / 依赖时写计划 |
+| `UPSTREAM.md` | `impl` | 任何 upstream 文件变化记录 divergence |
+| `KERNEL_GAPS.md` | `impl` | kernel patch 必须记录可复现失败 |
+| `BACKLOG.md` | `kickoff` / `completion` | 全量 feature index；done 行保留 |
+
+## 7. 迁移、版本与评估
+
+### 7.1 迁移阶段
+
+| Phase | 内容 | 出口 | 不改什么 |
+|---|---|---|---|
+| P0（本文） | 设计 + 开发 SOP 草案 + skill 清单 | operator review | 产品代码、`docs/SOP.md` |
+| P1 | `sop-definitions/development.yaml` + schema 校验 + codegen / check | `check:sop-definitions` 通过；非法定义被拒 | worker 注入 |
+| P2 | base skills 落地 + manifest 分层元数据 + 静态校验 | base / SOP skill 归属可校验 | thread 绑定 |
+| P3 | thread 绑定 + skill plan + worker 注入 + `sopTrace` | 绑定 / 未绑定 thread 的 plan 可观测 | 旧 thread 默认行为（base-only） |
+| P4 | 开发 SOP dogfood + compliance eval + close | 一个真实开发 thread 走完；AC 证据齐全 | 不强制全量 SOP |
+
+**不搞大爆炸：**
+
+- 现有 3 个 skill 继续可用；P2 只加层元数据，不改内容语义。
+- P3 之前 worker 仍只注入 rich-messaging；P3 之后未绑定 thread 也只加载 base，
+  不会突然获得开发 SOP skill。
+- `docs/SOP.md` 在 P4 之前保持现状；P4 才决定是“生成摘要”还是“保留叙事 +
+  drift 检查”。
+
+### 7.2 版本
+
+| 对象 | 版本策略 |
+|---|---|
+| SOP definition | semver + `sha256(canonical yaml)` revision；语义变化升 version |
+| catalog | `version: 1`；新增 skill 是 minor；删除 / 改名是 breaking |
+| skill | 内容 hash；`skillId@hash` 记录在 plan trace |
+| thread binding | pin `sopVersion + sopRevision`；重绑显式 |
+
+### 7.3 评估
+
+| 层 | 评估 | 时机 |
+|---|---|---|
+| 编译期 | schema / 引用 / 分层 / 冲突 / secret / revision | P1 |
+| 运行期 | plan 解析 / base 在场 / 路径安全 / 降级行为 | P3 |
+| SOP compliance | `manual_only` + `command_pattern` + `changed_files_require_command` + `git_state` + `path_exists` | P4 起 |
+| 观测量 | 绑定率、plan 失败率、base skill 缺失、SOP skill 触发率、gate 违规按 rule id | P3 / P4 |
+
+**SOP compliance eval 的边界：**
+
+- 只自动判断有稳定机器证据的 predicate；语义规则保持 `manual_only`。
+- 不因为“eval 绿”就宣称完成；eval 不是 acceptance。
+- 不把 Clowder 的 predicate 全量搬过来；先实现 SAT 真正需要的子集。
+
+### 7.4 回滚
+
+- `detach` thread 绑定 → base-only；保留历史与旧 session。
+- 删除 / 禁用某个 SOP skill → 编译期阻止；已绑定 thread 降级 base-only +
+  `sop.plan_invalid`，不静默换版本。
+- 回滚 catalog 版本 → 重新部署；thread 绑定 revision 不可用则 base-only。
+- 不删除历史 trace；审计需要知道当时用了什么。
+
+## 8. 非目标
+
+- 不在本 feature 实现产品代码、数据库迁移、worker 改造、Hub UI。
+- Clowder 只读参考；不引入其包 / 数据 / 凭据，不把其命令当 SAT runtime 基线。
+- 不新建第二套 skill registry、第二套 backlog、第二套 SOP 状态机。
+- 不把开发 SOP 写进全局 base；未绑定 thread 不隐式获得开发 SOP。
+- 不引入 task-first / custody / Clowder 命令作为 runtime 基线。
+- 不自动同步 Clowder skill；只做显式 upstream review。
+- 不把 SOP 当权限系统；授权仍由 credential / approval / operator 硬门负责。
+
+## 9. 待 operator review 的价值取舍
+
+| DP | 问题 | 推荐 | 另一条路的代价 |
+|---|---|---|---|
+| DP-SOP-1 | SOP 绑定层级：thread / feature / project | **thread** | feature 级会让换 feature 就换 session；project 级会让同项目多 SOP 无法共存 |
+| DP-SOP-2 | 未绑定 thread 默认 | **base-only** | 隐式 development 会让开发 SOP 变成全局 base，未来 SOP 被污染 |
+| DP-SOP-3 | 同一 thread 多 SOP | **v1 一 thread 一主 SOP，跨领域新开 thread；import 放 v2** | 允许混合会让 skill / gate / 上下文冲突不可审计 |
+| DP-SOP-4 | 运行中版本 | **pin 定义 + 观测 skill hash；strict 内容 pin opt-in** | 强制全量内容 pin 需要 skill 快照 / 部署复杂度；完全不 pin 会静默漂移 |
+| DP-SOP-5 | 机器定义位置 | **`sop-definitions/`（repo 根，与 Clowder 对齐）** | 放 `docs/` 会让文档与运行时真相混在一起 |
+| DP-SOP-6 | 开发 SOP 是否包含 acceptance stage | **包含**（代码开发 / review / 验收同属 development） | 拆成独立 SOP 会让“一次开发”跨两个 SOP，绑定与交接成本更高 |
+
+## 10. 参考
+
+- `docs/SOP.md` — 当前人类可读开发基线
+- `docs/architecture/skill-migration.md` — 冻结的 skill 迁移矩阵与 must-survive
+- `docs/architecture/0005-thread-first-runtime.md` — thread-first 方向
+- `docs/architecture/0019-a2a-runtime-chain-as-built.md` — 当前实现真相
+- `docs/reuse/sop-bulletin.md` — SOP bulletin deferred 结论
+- `packages/superagentteam-skills/manifest.yaml` — 现有 curated catalog
+- `packages/superagentteam-pi-adapter/src/session/resource-loader.ts` — 显式 skill path
+- `packages/superagentteam-daemon/src/domains/workers/pi-spawn.ts` — worker skill 注入
+- Clowder：`docs/SOP.md`、`sop-definitions/development.yaml`、`cat-cafe-skills/manifest.yaml`
+
+[宪宪/deepseek-flash🐾]

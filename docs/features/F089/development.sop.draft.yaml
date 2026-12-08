@@ -1,0 +1,553 @@
+# F089 development SOP — machine definition draft.
+# Status: draft. This file is NOT runtime truth until F089.1 is approved and
+# the canonical location becomes sop-definitions/development.yaml.
+schema: superagentteam/sop-definition@v1
+id: development
+domain: engineering
+label: Development SOP
+description: >
+  风险车道驱动的开发工作流。覆盖需求 / 设计门、计划、代码开发、自检、代码
+  review、合入、需求验收与 feature close。Stage 是告示牌车道，不是必须串行
+  经过的状态机；按行为、数据、安全、契约、不可逆五轴选择真实需要的车道。
+version: 0.1.0
+status: draft
+extends: base-collaboration
+
+roles:
+  - id: operator
+    description: 硬门、愿景、不可逆操作与跨猫僵局的最终拍板者。
+    maps_to: human operator
+  - id: owner
+    description: feature 责任人；对 AC、真相同步与最终结果负责。
+    maps_to: AgentConfig.roleId
+  - id: author
+    description: 实现者；负责 RED/GREEN、验证证据与 PR。
+    maps_to: AgentConfig.roleId
+  - id: reviewer
+    description: 非作者独立验证者；给出 severity + stance。
+    maps_to: AgentConfig.roleId
+  - id: vision_guardian
+    description: 用户可见 / 愿景变化的独立守护者。
+    maps_to: AgentConfig.roleId
+
+artifacts:
+  - id: feature_doc
+    description: docs/features/Fxxx-*.md；Why / What / AC / AC-E2E / Risk。
+  - id: backlog_row
+    description: BACKLOG.md 中的 feature 索引行；close 时保留 done 行。
+  - id: plan_doc
+    description: docs/plans/ 下的实施计划；跨组件 / 状态 / 依赖时使用。
+  - id: worktree
+    description: 隔离开发工位；代码 / skill / 脚本 / 执行面改动使用。
+  - id: verification_evidence
+    description: 命令、cwd、commit、退出码、输出摘要与 gap。
+  - id: review_verdict
+    description: 非作者 verdict；覆盖 exact HEAD；findings 带 severity + stance。
+  - id: acceptance_record
+    description: 隔离验收环境中的真实操作与结果；不得用生产用户数据。
+  - id: closeout
+    description: feature close 的 AC 证据、BACKLOG 状态与愿景守护记录。
+
+gates:
+  - id: design_gate
+    stage: kickoff
+    evidence: [accepted_design, open_questions_resolved]
+    authority: owner + operator
+    evaluator: manual
+    must_survive: [MS-LIFE-1]
+  - id: quality_gate
+    stage: quality_gate
+    evidence: [command_runs, vision_coverage]
+    authority: author
+    evaluator: manual + command_pattern
+    must_survive: [MS-QUAL-1]
+  - id: review_gate
+    stage: review
+    evidence: [non_author_verdict, exact_head, findings_with_stance]
+    authority: reviewer
+    evaluator: manual
+    must_survive: [MS-REVIEW-1, MS-REVIEW-2, MS-REVIEW-3, MS-REVIEW-4, MS-REVIEW-5]
+  - id: merge_gate
+    stage: merge
+    evidence: [risk_axes, verification, review_or_fast_lane, truth_check]
+    authority: merge owner
+    evaluator: manual + command_pattern
+    must_survive: [MS-MERGE-1, MS-MERGE-2, MS-MERGE-3, MS-MERGE-4, MS-MERGE-5, MS-MERGE-6, MS-MERGE-7, MS-MERGE-8]
+  - id: acceptance_gate
+    stage: acceptance
+    evidence: [isolated_environment, user_visible_result]
+    authority: owner / operator
+    evaluator: manual
+  - id: completion_gate
+    stage: completion
+    evidence: [ac_evidence, backlog_truth, vision_guard]
+    authority: owner + vision_guardian
+    evaluator: manual
+    must_survive: [MS-LIFE-1]
+
+lanes:
+  - id: docs_fast_lane
+    trigger: 纯文档、可逆、无已知冲突、单 commit 可回滚
+    effect: 允许 direct push；跳过 worktree / 独立 review / full gate
+    forbidden_when: 文档属于治理面 / SOP / skill / 架构契约，或存在真实冲突
+  - id: product_fast_lane
+    trigger: 方向已确认、影响局部、一个 commit 可回滚
+    effect: 作者实现 + 真实入口自检 + 受影响检查；默认不选独立 review
+    forbidden_when: 共享底座、生产数据、持久化 / 迁移、auth / 权限 / secret、API / MCP / 事件契约、不可逆操作
+  - id: hotfix
+    trigger: fix/hotfix/quick fix/minimal fix/band-aid/temp/workaround
+    effect: 非作者 review，不允许 self-merge；两周内做 keep / tune / rollback 升级 review
+    forbidden_when: 试图用 hotfix 绕过正常风险门禁
+  - id: kernel_gap
+    trigger: 需要改 pi kernel
+    effect: 先在 KERNEL_GAPS.md 记录可复现失败与最小补丁理由
+    forbidden_when: 无记录或可用 extension / adapter 解决
+  - id: reuse
+    trigger: 复用 Clowder 能力
+    effect: 先读 docs/reuse/REUSE-MATRIX.md 与对应卡片；记录 intentional divergence
+    forbidden_when: 卡片缺失 / 过期时直接发明新实现
+  - id: external_contribution
+    trigger: 外部 PR / issue / 社区贡献
+    effect: 走 opensource-ops；不把外部作者的修复球自动派给家猫
+    forbidden_when: 未做 author / custody grounding
+  - id: meta_risk
+    trigger: 改 SOP 定义、skill catalog、gate / harness、风险 classifier 自身
+    effect: high-assurance；非作者 reviewer 覆盖最终实质内容
+    forbidden_when: 改门者自判 light 或自己批准自己
+
+stages:
+  - id: kickoff
+    label: 立项与设计门
+    mode: lane
+    description: 把原始诉求变成可验收的 feature 结果；方向未定时先过设计门。
+    skills: [superagentteam-feat-lifecycle]
+    artifacts: [feature_doc, backlog_row]
+    gates: [design_gate]
+    hard_rules:
+      - id: kickoff-f-number
+        text: 实现前分配下一个 F 编号、创建 docs/features/Fxxx-*.md、添加 BACKLOG 行
+        severity: blocker
+        owner: { type: role, role: owner }
+        predicate:
+          type: manual_only
+          reason: F 编号与 feature 文件路径是动态的；v1 由 owner / reviewer 对照 BACKLOG 与 docs/features 人工核对。
+      - id: kickoff-ac-checklist
+        text: Feature doc 必须有 AC、需求点 checklist 与 AC-E2E 段
+        severity: blocker
+        owner: { type: role, role: owner }
+        predicate:
+          type: manual_only
+          reason: AC 完整性与 AC-E2E 的分层证据是语义判断；0021 模板提供结构，不自动判断内容是否足够。
+      - id: kickoff-design-gate
+        text: 新 feature、UX / 架构方向未定或价值取舍未决时，先拿设计决定再实现
+        severity: blocker
+        owner: { type: role, role: owner }
+        predicate:
+          type: manual_only
+          reason: 方向是否已确认是对话 / 设计证据，v1 无可信机器事件。
+      - id: kickoff-reuse-card
+        text: 复用 Clowder 能力前先读 REUSE-MATRIX 与对应 reuse card，并记录 intentional divergence
+        severity: blocker
+        owner: { type: role, role: owner }
+        predicate:
+          type: manual_only
+          reason: 卡片适用性与 divergence 的语义判断需要 owner / reviewer 阅读上下文。
+    pitfalls:
+      - id: kickoff-unconfirmed-implementation
+        text: 没有确认愿景 / 设计就直接开始实现
+        severity: warn
+        predicate:
+          type: manual_only
+          reason: 愿景确认是对话意图，v1 无稳定机器事件。
+      - id: kickoff-skip-backlog
+        text: 先写代码，后补 F 编号 / feature doc / BACKLOG
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 补登记时间点无法从文本可靠推断；由 owner / reviewer 核对。
+
+  - id: plan
+    label: 实施计划
+    mode: optional
+    description: 跨组件、状态对象、依赖或实现顺序不清时，先写可执行计划。
+    skills: [superagentteam-writing-plans]
+    artifacts: [plan_doc]
+    hard_rules:
+      - id: plan-for-cross-cutting
+        text: 跨组件 / 状态对象 / 依赖或实施顺序不清时，先写计划再写代码
+        severity: warn
+        owner: { type: role, role: owner }
+        predicate:
+          type: manual_only
+          reason: “是否足够复杂”是语义判断；不以 diff 行数自动触发。
+
+  - id: impl
+    label: 实现隔离
+    mode: required
+    description: 在隔离工位实现；行为变化先红后绿；upstream / kernel 变化必须留记录。
+    skills: [superagentteam-worktree, superagentteam-tdd, superagentteam-debugging]
+    artifacts: [worktree]
+    hard_rules:
+      - id: impl-worktree
+        text: 代码、skill、脚本或第一方执行面改动使用隔离 worktree，不在共享 checkout 上直接改
+        severity: blocker
+        owner: { type: role, role: author }
+        predicate:
+          type: manual_only
+          reason: worktree 隔离需要比较 cwd 与 git common dir；v1 由 author / reviewer 核对，后续可加 git_state 机器检查。
+      - id: impl-branch-target
+        text: 开发分支目标是 superagentteam-work，不是 main 或其他受保护分支
+        severity: blocker
+        owner: { type: role, role: author }
+        predicate:
+          type: git_state
+          branch: superagentteam-work
+          checks: [branch_matches, not_protected_branch]
+          reason: 直接向 main / 受保护分支提交会绕过 review 与 release 边界。
+      - id: impl-kernel-readonly
+        text: 不改 pi kernel；除非 KERNEL_GAPS.md 记录了可复现失败与最小补丁理由
+        severity: blocker
+        owner: { type: role, role: author }
+        predicate:
+          type: changed_files_require_command
+          include_globs:
+            - packages/coding-agent/**
+            - packages/agent/**
+            - packages/ai/**
+          must_match: KERNEL_GAPS.md
+          reason: kernel 是 downstream baseline；无记录的 patch 会让 upstream 对账失真。
+      - id: impl-upstream-divergence
+        text: 改任何 upstream 文件时在 UPSTREAM.md 记录 downstream divergence
+        severity: blocker
+        owner: { type: role, role: author }
+        predicate:
+          type: changed_files_require_command
+          include_globs:
+            - packages/agent/**
+            - packages/ai/**
+            - packages/chord/**
+            - packages/codemode/**
+            - packages/coding-agent/**
+            - packages/durable/**
+            - packages/env/**
+            - packages/mcp/**
+            - packages/telemetry/**
+            - packages/tui/**
+          must_match: UPSTREAM.md
+          reason: upstream 文件变化是 downstream divergence；记录后才能审计与升级。
+      - id: impl-isolated-data
+        text: 只用隔离开发 / 测试数据；不把实验指向生产用户数据
+        severity: blocker
+        owner: { type: role, role: author }
+        predicate:
+          type: manual_only
+          reason: 数据边界是运行时事实；v1 由 author / reviewer 核对 env 与数据源。
+      - id: impl-behavior-red
+        text: 新行为、bug 或未被现有精确检查覆盖的逻辑，先有可观察 RED 再实现
+        severity: blocker
+        owner: { type: role, role: author }
+        predicate:
+          type: manual_only
+          reason: RED 的真实性与覆盖质量是语义判断；命令成功不等于测试有价值。
+    pitfalls:
+      - id: impl-production-data
+        text: 用生产用户数据做开发或测试
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 需要查看实际 env / 数据源；不能从文件名自动判断。
+      - id: impl-kernel-patch-without-record
+        text: 未记录 KERNEL_GAPS 就改 kernel
+        severity: blocker
+        predicate:
+          type: changed_files_require_command
+          include_globs:
+            - packages/coding-agent/**
+            - packages/agent/**
+            - packages/ai/**
+          must_match: KERNEL_GAPS.md
+          reason: 无记录 patch 会破坏 downstream 可升级性。
+      - id: impl-worktree-pollution
+        text: 在共享 checkout / 主分支上做未隔离改动
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 共享 checkout 上的改动会与并行 session / 主仓状态互相污染；v1 人工核对 cwd 与 git common dir。
+
+  - id: quality_gate
+    label: 自检
+    mode: required
+    description: 按影响面跑验证阶梯；没有 fresh 证据不得宣称完成。
+    skills: [superagentteam-quality-gate, superagentteam-verify]
+    artifacts: [verification_evidence]
+    gates: [quality_gate]
+    hard_rules:
+      - id: quality-evidence
+        text: 宣称完成必须有 fresh command run + 输出；不能用 plan、旧结果或无关 passing test 代替
+        severity: blocker
+        owner: { type: role, role: author }
+        predicate:
+          type: command_pattern
+          must_match: npm run build:offline|npm run check|npm test|npm run test|/test\.sh|node --test
+          reason: 证据必须来自本次执行的命令；匹配命令名只是最低机械检查，语义覆盖由 author / reviewer 判断。
+      - id: quality-ladder
+        text: 按影响面选择验证：targeted package tests → build → check；targeted 覆盖不了风险才 full gate
+        severity: blocker
+        owner: { type: role, role: author }
+        predicate:
+          type: manual_only
+          reason: 验证深度与风险匹配是语义判断；不以“跑了全套”代替。
+      - id: quality-vision-coverage
+        text: 用户可见 / 愿景变化的自检报告必须包含愿景覆盖度
+        severity: blocker
+        owner: { type: role, role: author }
+        predicate:
+          type: manual_only
+          reason: 愿景覆盖度是语义报告；v1 无可信机器 artifact。
+      - id: quality-test-value
+        text: 本次确认的同根低价值测试必须保留并修正、合并、降层或删除，附承接覆盖与检测力证据
+        severity: blocker
+        owner: { type: role, role: author }
+        predicate:
+          type: manual_only
+          reason: 测试刺激、观察与检测力需要 author / selected reviewer 判断。
+    pitfalls:
+      - id: quality-claim-without-evidence
+        text: 声称完成但没有与影响面匹配的验证证据
+        severity: blocker
+        predicate:
+          type: command_pattern
+          must_match: npm run build:offline|npm run check|npm test|npm run test|/test\.sh|node --test
+          reason: 至少要有本次执行的命令记录；更深语义由 reviewer 判断。
+      - id: quality-full-gate-ritual
+        text: 把 full gate 当仪式，或反过来用无关 passing test 掩盖未验证风险
+        severity: warn
+        predicate:
+          type: manual_only
+          reason: 是否覆盖真实风险是语义判断。
+
+  - id: fresh_context
+    label: Fresh-context 预审
+    mode: optional
+    description: 作者判断当前上下文盲点高时，做一次 fresh-context finding 扫描。
+    skills: [superagentteam-fresh-context-review]
+    hard_rules: []
+    pitfalls:
+      - id: fresh-context-not-approval
+        text: Fresh-context 是 finding generator，不是 approval authority；不产出 verdict
+        severity: warn
+        predicate:
+          type: manual_only
+          reason: fresh-context 输出是自由文本 findings，不是结构化 verdict。
+
+  - id: review
+    label: 独立验证
+    mode: required
+    description: 按风险选择独立验证源；作者不能审自己；verdict 覆盖最终实质 HEAD。
+    skills: [superagentteam-request-review, superagentteam-receive-review, superagentteam-review]
+    artifacts: [review_verdict]
+    gates: [review_gate]
+    hard_rules:
+      - id: review-non-author
+        text: 一旦选择 review，作者不能 review 自己；reviewer 必须是独立个体
+        severity: blocker
+        owner: { type: role, role: reviewer }
+        predicate:
+          type: manual_only
+          reason: 个体独立性需要按 AgentConfig / session 核对；v1 无稳定 reviewer receipt。
+      - id: review-risk-routing
+        text: review 由风险 / 来源选择，不由“开了 PR”或“写了代码”自动触发
+        severity: blocker
+        owner: { type: role, role: owner }
+        predicate:
+          type: manual_only
+          reason: 风险路由是语义判断；动作类型不是触发器（MS-REVIEW-1）。
+      - id: review-exact-head
+        text: verdict 必须覆盖最终实质 HEAD；SHA-only / 可证明机械变化用 continuityProof，不重开 reviewer
+        severity: blocker
+        owner: { type: role, role: reviewer }
+        predicate:
+          type: manual_only
+          reason: 最终实质内容与 continuity 判断是语义边界；v1 无结构化 Review Provenance Matrix。
+      - id: review-finding-stance
+        text: 每个 finding 必须有 severity + stance；P1/P2 必须修复并由提出 finding 的 active source 覆盖
+        severity: blocker
+        owner: { type: role, role: reviewer }
+        predicate:
+          type: manual_only
+          reason: finding 内容与修复覆盖是语义判断。
+      - id: review-report-carrier
+        text: verdict 之后、merge 之前，不得向被审分支提交 review report / handoff 文档
+        severity: blocker
+        owner: { type: role, role: reviewer }
+        predicate:
+          type: manual_only
+          reason: 载体纪律需要检查 commit 时机；v1 由 reviewer / merge owner 核对（MS-REVIEW-3）。
+    pitfalls:
+      - id: review-self-approve
+        text: 作者自审、共享账号 self-approve，或把 subagent findings 当独立 review
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 独立性是身份判断，不能只看 GitHub login。
+      - id: review-retrigger-after-p1
+        text: P1/P2 修复后的实质内容未被原 review source 覆盖
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 最终 HEAD 覆盖与 continuity 是语义判断。
+      - id: review-report-in-branch
+        text: 把 review report 提交进被审分支，制造 SHA 自噬环
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 需要检查 commit 内容与时机（MS-MERGE-3 / MS-REVIEW-3）。
+
+  - id: merge
+    label: 合入
+    mode: required
+    description: 合入受保护分支前满足 merge gate；不 force push；main 与 live 分开声明。
+    skills: [superagentteam-merge-gate]
+    gates: [merge_gate]
+    hard_rules:
+      - id: merge-gate-five
+        text: PR 写清五轴风险与验证 / review 来源；P1/P2 已修复；truth 不夸大；验证与影响面匹配
+        severity: blocker
+        owner: { type: role, role: author }
+        predicate:
+          type: manual_only
+          reason: 五条 merge gate 条件是语义判断；v1 由 merge owner 核对（MS-MERGE-6）。
+      - id: merge-no-force
+        text: 不 force push、不改写 main / 受保护分支
+        severity: blocker
+        owner: { type: role, role: author }
+        predicate:
+          type: manual_only
+          reason: 需要检查 git 操作历史；机器门禁应另行实现，v1 人工核对。
+      - id: merge-main-vs-live
+        text: 触及 live surface 时分开声明 main 与 live；激活前拿明确授权
+        severity: blocker
+        owner: { type: role, role: operator }
+        predicate:
+          type: manual_only
+          reason: runtime 激活状态与授权是外部事实；merged ≠ live。
+      - id: merge-canonical
+        text: 使用项目 canonical merge 命令；项目要求非作者 review 就满足，不绕过
+        severity: blocker
+        owner: { type: role, role: author }
+        predicate:
+          type: command_pattern
+          must_match: gh pr merge|git merge
+          reason: 载体应可审计；命令匹配只是最低检查。
+    pitfalls:
+      - id: merge-local-squash-close
+        text: 本地 squash + push + close PR，导致 PR 显示 closed 而不是 merged
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 需要核对 PR 终态与 merge commit。
+      - id: merge-runtime-update
+        text: 合入后擅自更新 runtime / 重启生产
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: runtime 生命周期需要 operator 授权。
+      - id: merge-old-approval
+        text: 旧 approval 批准新的实质 HEAD
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: exact HEAD / provenance 是语义边界（MS-MERGE-1）。
+
+  - id: acceptance
+    label: 需求验收
+    mode: lane
+    description: 在隔离验收环境验证用户可见结果；不对生产用户做第一次测试。
+    skills: [superagentteam-acceptance]
+    artifacts: [acceptance_record]
+    gates: [acceptance_gate]
+    hard_rules:
+      - id: acceptance-isolated
+        text: 已合入改动在隔离验收环境验证；未合入改动在 feature checkout 验证；不使用生产用户数据
+        severity: blocker
+        owner: { type: role, role: owner }
+        predicate:
+          type: manual_only
+          reason: 环境隔离是运行时事实；v1 由 owner / operator 核对。
+      - id: acceptance-user-visible
+        text: 需求验收必须走真实入口、真实交互并对照 AC；读代码不等于看效果
+        severity: blocker
+        owner: { type: role, role: owner }
+        predicate:
+          type: manual_only
+          reason: 用户可见结果需要实际操作证据；v1 无自动验收器。
+      - id: acceptance-main-live
+        text: 区分 implemented / verified locally / merged / live / accepted；不把 merged 当 accepted
+        severity: blocker
+        owner: { type: role, role: owner }
+        predicate:
+          type: manual_only
+          reason: 状态是证据结论，不是代码状态。
+    pitfalls:
+      - id: acceptance-runtime-as-target
+        text: 用 runtime 当验收靶子，或让用户承担首轮 QA
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 需要核对验收环境与用户操作记录。
+      - id: acceptance-no-real-entry
+        text: 只看测试绿或代码，不打开真实入口
+        severity: warn
+        predicate:
+          type: manual_only
+          reason: 真实入口操作是语义证据。
+
+  - id: completion
+    label: Feature close
+    mode: required
+    description: 每条 AC 有证据与处置；用户可见 / 愿景变化需独立愿景守护；保留 BACKLOG done 行。
+    skills: [superagentteam-feat-lifecycle]
+    artifacts: [closeout]
+    gates: [completion_gate]
+    hard_rules:
+      - id: completion-ac-evidence
+        text: 每条 AC 都有证据与处置；不能因为 PR merged 就 close
+        severity: blocker
+        owner: { type: role, role: owner }
+        predicate:
+          type: manual_only
+          reason: AC 证据映射是语义判断。
+      - id: completion-backlog-row
+        text: close 时保留 BACKLOG done 行并更新状态；不按通用 feat-lifecycle 删除 done 行
+        severity: blocker
+        owner: { type: role, role: owner }
+        predicate:
+          type: manual_only
+          reason: 项目 override 要求保留 done 行；v1 人工核对。
+      - id: completion-vision-guard
+        text: 用户可见或愿景变化的 feature close 前必须有独立愿景守护
+        severity: blocker
+        owner: { type: role, role: vision_guardian }
+        predicate:
+          type: manual_only
+          reason: 守护身份与签核是 thread / 对话证据；v1 无结构化事件。
+      - id: completion-truth-sync
+        text: feature doc / BACKLOG 真相与代码现实一致；不过度声称
+        severity: blocker
+        owner: { type: role, role: owner }
+        predicate:
+          type: manual_only
+          reason: 真相同步是语义核对。
+    pitfalls:
+      - id: completion-pr-equals-done
+        text: 把 PR merged 当 feature done，不验结果
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 结果验证与 merge 是不同事实。
+      - id: completion-remove-backlog
+        text: 按通用 skill 删除 BACKLOG done 行，违反项目 override
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 项目规则与通用 skill 冲突时以 AGENTS.md 为准。

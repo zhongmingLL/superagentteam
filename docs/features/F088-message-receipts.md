@@ -148,8 +148,11 @@ co-creator 要求 agent 消息显示「回复了谁的消息」，形态对齐 C
   health `runningRevision` 一致）。实机 `a2a-测试2` 验证：46 条 agent response 显示来源 pill；
   收起态 `↪ operator @agentB ...` 在头部、操作工具栏前；点击展开完整来源块；`跳到原文`
   命中源消息并出现 `is-jump-highlight`；点击来源块可收回。
-- 实机 390 发现来源 pill 挤压 sender/time 换行；follow-up #3 加
+- 实机 390 发现来源 pill 挤压 sender/time 换行；follow-up #3（PR #454 merged `8ab86c582`）加
   `.st-message-sender` / `.st-message-meta time` 不收缩规则，390 收起态名称与时间保持单行。
+  runtime 3005/3014 部署 `8ab86c582`（bootSequence 227，`runningRevision` 一致）；
+  390 实机 computed style 确认 sender/time `white-space: nowrap; flex: none`，
+  snippet `overflow:hidden / text-overflow:ellipsis`，最终部署包截图已更新。
   实机截图：`f088-live-3005-agent-source-collapsed-1440.png`、
   `f088-live-3005-agent-source-expanded-1440.png`、
   `f088-live-3005-agent-source-collapsed-390.png`（修复后，修复前对照
@@ -204,3 +207,5 @@ co-creator 要求 agent 消息显示「回复了谁的消息」，形态对齐 C
 - 2026-12-08：PR #453 merged `5c5e13cc1`；runtime 部署（bootSequence 226）；真实
   `a2a-测试2` 46 pills，展开/收起/跳到原文/highlight 全部 verified。实机 390 发现
   sender/time 被 pill 挤压换行，follow-up #3（PR pending）修复并补 down migration 边界注释。
+- 2026-12-08：follow-up #3 PR #454 merged `8ab86c582`；runtime 部署（bootSequence 227）；
+  390 最终部署包复验：名称/时间单行、pill 摘要 ellipsis；1440 展开/跳转/highlight 回归通过。

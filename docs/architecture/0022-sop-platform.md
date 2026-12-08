@@ -224,13 +224,16 @@ stages:
 | `roles[]` | 否 | 能力槽位；实际身份仍由 AgentConfig 解析 |
 | `artifacts[]` | 否 | 产物类型；用于 stage 引用与观测 |
 | `gates[]` | 否 | gate 注册表；stage 通过 id 引用 |
+| `lanes[]` | 否 | 横切车道（docs / hotfix / kernel_gap / reuse / meta_risk 等）；描述触发与效果 |
 | `stages[]` | 是 | 车道目录；至少一个 |
 | `stage.mode` | 是 | `required`（必须处置）/ `optional`（可选）/ `lane`（按风险触发） |
+| `stage.description` | 否 | 该 stage 的意图与边界 |
 | `stage.skills[]` | 否 | 该 stage 建议加载的 SOP 专属 skill；v1 只做指引，不做过滤 |
 | `stage.hard_rules[]` | 否 | 必须遵守的规则；`severity` + `predicate` |
 | `stage.pitfalls[]` | 否 | 常见错误；可阻断或提醒 |
 | `rule.owner` | 否 | 规则责任槽位 / skill；缺省为该 stage 的第一个 skill |
 | `rule.predicate` | 是 | 机器 / 人工判定方式；见 §2.3 |
+| `gate.must_survive` | 否 | 引用冻结矩阵的 must-survive ID；非作者 review 逐条确认 |
 
 ### 2.3 Predicate 词汇
 
@@ -347,6 +350,9 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 
 - **v1：注入全部 base + SOP skill 的路径**。数量小（base 6 + dev ~15），
   先保证可预测性；pi 的 skill 内容仍是按需读取，不是全部塞进 prompt。
+- **v1 不按 SOP role 过滤 skill**：同一 thread 的所有 agent 收到同一
+  base + SOP skill 集合；SOP role 只决定责任与 gate authority。role-scoped
+  plan 在 v2 评估，避免 v1 把 role 与 skill 权限混在一起。
 - **v2：stage-scoped plan**。如果 SOP skill 数量变大，daemon 可按当前 stage
   只注入该 stage 的 `skills[]` + base；stage 状态来自未来的 SOP bulletin。
 - **任务临时 skill**：v2 再开放；v1 只允许 catalog 内 skill，避免任意路径注入。

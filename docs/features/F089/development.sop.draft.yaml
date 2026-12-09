@@ -36,6 +36,14 @@ roles:
       roleDescription: 负责实现、RED/GREEN、验证证据与 PR。
       strengths: [implementation, testing, debugging]
       restrictions: [不审自己的变更]
+  - id: verifier
+    label: Verifier
+    description: 独立验证行为 / 证据 / 契约；在 acceptance 阶段执行验证。
+    maps_to: thread_assignment
+    agent_template:
+      roleDescription: 独立验证行为、证据与契约；报告可复现的验证结果。
+      strengths: [verification, e2e, evidence]
+      restrictions: [不替代 author 的实现责任]
   - id: reviewer
     label: Reviewer
     description: 非作者独立验证者；给出 severity + stance。
@@ -504,7 +512,7 @@ stages:
     label: 需求验收
     mode: lane
     description: 在隔离验收环境验证用户可见结果；不对生产用户做第一次测试。
-    required_roles: [owner]
+    required_roles: [owner, verifier]
     skills: [superagentteam-acceptance]
     artifacts: [acceptance_record]
     gates: [acceptance_gate]

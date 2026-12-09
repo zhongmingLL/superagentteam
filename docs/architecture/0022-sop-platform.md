@@ -151,6 +151,12 @@ roles:
       restrictions: [不替代非作者 review]
   - id: author
     description: 实现者
+  - id: verifier
+    description: 独立验证行为 / 证据 / 契约
+    agent_template:
+      roleDescription: 独立验证行为、证据与契约；报告可复现的验证结果。
+      strengths: [verification, e2e, evidence]
+      restrictions: [不替代 author 的实现责任]
   - id: reviewer
     description: 非作者独立验证
     constraints: [not_same_as_author]
@@ -432,6 +438,7 @@ interface AgentConfig {
 |---|---|---|
 | `owner-agent` | `[{development, owner}]` | feature 责任 / 真相同步 |
 | `author-agent` | `[{development, author}]` | 实现 / 自检 |
+| `verifier-agent` | `[{development, verifier}]` | 独立验收验证 |
 | `reviewer-agent` | `[{development, reviewer}]` | 非作者独立 review |
 | `vision-agent` | `[{development, vision_guardian}]` | close 时独立守护 |
 
@@ -447,7 +454,7 @@ vision_guardian: vision-agent, merge_owner: "human:operator"（D6）}`；
 | quality_gate | author-agent | author | 作者自检 |
 | review | reviewer-agent | reviewer | reviewer-agent ≠ author-agent；独立 session |
 | merge | merge_owner（D6） | merge_owner | operator 守硬门 |
-| acceptance | owner-agent + operator | owner | 真实入口 / 隔离环境 |
+| acceptance | owner-agent + verifier-agent | owner + verifier | 真实入口 / 隔离环境；operator 验收 |
 | completion | owner-agent + vision-agent | owner + vision_guardian | vision-agent 独立于 author-agent |
 
 **一句话：** `roleId` 是 workflow 分组提示；`sopRoleBindings` 是 agent 被

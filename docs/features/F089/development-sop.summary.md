@@ -47,7 +47,7 @@ related_features: [F089]
 
 SOP role 是 first-class，不是 `AgentConfig.roleId` 的别名：
 
-- 按 SOP role 创建 / 配置 agent：`owner`、`author`、`reviewer`、
+- 按 SOP role 创建 / 配置 agent：`owner`、`author`、`verifier`、`reviewer`、
   `vision_guardian`、`merge_owner`；`operator` 只能是 human。
 - `AgentConfig.sopRoleBindings` 记录 agent 是按哪个 SOP role 创建的；
   `roleId` 只是 workflow 分组提示，不授予 gate / 工具权限。

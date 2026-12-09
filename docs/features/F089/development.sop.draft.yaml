@@ -15,22 +15,54 @@ extends: base-collaboration
 
 roles:
   - id: operator
+    label: Operator
     description: 硬门、愿景、不可逆操作与跨猫僵局的最终拍板者。
     maps_to: human
+    human_only: true
   - id: owner
+    label: Feature Owner
     description: feature 责任人；对 AC、真相同步与最终结果负责。
     maps_to: thread_assignment
+    allow_human: true
+    agent_template:
+      roleDescription: 负责 feature 的愿景、AC、真相同步与最终结果。
+      strengths: [feature framing, acceptance, truth sync]
+      restrictions: [不替代非作者 review]
   - id: author
+    label: Author
     description: 实现者；负责 RED/GREEN、验证证据与 PR。
     maps_to: derived_turn_author
+    agent_template:
+      roleDescription: 负责实现、RED/GREEN、验证证据与 PR。
+      strengths: [implementation, testing, debugging]
+      restrictions: [不审自己的变更]
   - id: reviewer
+    label: Reviewer
     description: 非作者独立验证者；给出 severity + stance。
     maps_to: thread_assignment
-    constraint: not_same_as_author
+    constraints: [not_same_as_author]
+    agent_template:
+      roleDescription: 独立验证变更；findings 带 severity + stance。
+      strengths: [code review, security, contract analysis]
+      restrictions: [不修改被审变更; 不批准自己的变更]
   - id: vision_guardian
+    label: Vision Guardian
     description: 用户可见 / 愿景变化的独立守护者。
     maps_to: thread_assignment
-    constraint: independent_at_close
+    constraints: [independent_at_close]
+    agent_template:
+      roleDescription: 在 feature close 前独立验证愿景与用户结果。
+      strengths: [vision audit, acceptance, user journey]
+      restrictions: [不替代 author 的实现责任]
+  - id: merge_owner
+    label: Merge Owner
+    description: 执行合入的显式责任人；D6 决定是 agent 还是 human。
+    maps_to: thread_assignment
+    allow_human: true
+    agent_template:
+      roleDescription: 按 merge gate 证据执行合入；operator 守硬门。
+      strengths: [merge gate, provenance, release hygiene]
+      restrictions: [不绕过 review / 授权]
 
 artifacts:
   - id: feature_doc
@@ -122,6 +154,7 @@ stages:
     label: 立项与设计门
     mode: lane
     description: 把原始诉求变成可验收的 feature 结果；方向未定时先过设计门。
+    required_roles: [owner]
     skills: [superagentteam-feat-lifecycle]
     artifacts: [feature_doc, backlog_row]
     gates: [design_gate]
@@ -172,6 +205,7 @@ stages:
     label: 实施计划
     mode: optional
     description: 跨组件、状态对象、依赖或实现顺序不清时，先写可执行计划。
+    required_roles: [owner]
     skills: [superagentteam-writing-plans]
     artifacts: [plan_doc]
     hard_rules:
@@ -187,6 +221,7 @@ stages:
     label: 实现隔离
     mode: required
     description: 在隔离工位实现；行为变化先红后绿；upstream / kernel 变化必须留记录。
+    required_roles: [author]
     skills: [superagentteam-worktree, superagentteam-tdd, superagentteam-debugging]
     artifacts: [worktree]
     hard_rules:
@@ -280,6 +315,7 @@ stages:
     label: 自检
     mode: required
     description: 按影响面跑验证阶梯；没有 fresh 证据不得宣称完成。
+    required_roles: [author]
     skills: [superagentteam-quality-gate]
     artifacts: [verification_evidence]
     gates: [quality_gate]
@@ -332,6 +368,7 @@ stages:
     label: Fresh-context 预审
     mode: optional
     description: 作者判断当前上下文盲点高时，做一次 fresh-context finding 扫描。
+    required_roles: [author]
     skills: [superagentteam-fresh-context-review]
     hard_rules: []
     pitfalls:
@@ -346,6 +383,7 @@ stages:
     label: 独立验证
     mode: required
     description: 按风险选择独立验证源；作者不能审自己；verdict 覆盖最终实质 HEAD。
+    required_roles: [author, reviewer]
     skills: [superagentteam-request-review, superagentteam-receive-review]
     artifacts: [review_verdict]
     gates: [review_gate]
@@ -409,6 +447,7 @@ stages:
     label: 合入
     mode: required
     description: 合入受保护分支前满足 merge gate；不 force push；main 与 live 分开声明。
+    required_roles: [merge_owner]
     skills: [superagentteam-merge-gate]
     gates: [merge_gate]
     hard_rules:
@@ -465,6 +504,7 @@ stages:
     label: 需求验收
     mode: lane
     description: 在隔离验收环境验证用户可见结果；不对生产用户做第一次测试。
+    required_roles: [owner]
     skills: [superagentteam-acceptance]
     artifacts: [acceptance_record]
     gates: [acceptance_gate]
@@ -508,6 +548,7 @@ stages:
     label: Feature close
     mode: required
     description: 每条 AC 有证据与处置；用户可见 / 愿景变化需独立愿景守护；保留 BACKLOG done 行。
+    required_roles: [owner, vision_guardian]
     skills: [superagentteam-feat-lifecycle]
     artifacts: [closeout]
     gates: [completion_gate]

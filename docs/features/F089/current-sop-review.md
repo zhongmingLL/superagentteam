@@ -36,10 +36,11 @@ related_features: [F089]
 - **最大缺口：acceptance。** 当前 SOP 没有“需求验收”车道；开发 SOP 必须
   包含它（operator 2026-12-08 纠正）。
 - **角色映射缺口：** `AgentConfig.roleId` 只是 workflow 分组 key（0008 §4），
-  当前 UI 新建 agent 默认 `worker`；不能直接当 SOP role。F089 设计新增
-  thread 级 `roleAssignments`：gate-bearing roles（owner / reviewer /
-  vision_guardian / merge_owner）显式指派，author 从 turn / PR 派生，
-  operator 只能是 human。
+  当前 UI 新建 agent 默认 `worker`；不能直接当 SOP role。目标模型是
+  **SOP role first-class**：agent 按 role 创建并记录 `sopRoleBindings`，
+  stage 声明 `required_roles`，thread `roleAssignments` 从已绑定该 role 的
+  agent 中选人；author 从 turn / PR 派生，operator 只能是 human。当前
+  A/B/C/D 只是 V1 测试成员，不是目标模型。
 
 ## 1. 逐节 review
 
@@ -240,7 +241,7 @@ related_features: [F089]
 | D6 | merge owner / 谁执行 merge | A：作者在非作者 review 后合入；B：daemon merge service / operator；推荐先按项目现状（作者 + review + 保护分支），后续再自动化 | merge gate 没有责任主体 |
 | D7 | hotfix 两周升级 review 是否沿用 | A：沿用；B：按 SAT 节奏改；推荐 A，先沿用 proven 规则 | hotfix 治理断档 |
 | D8 | “用户可见结果”是否改成“约定的可验证结果” | 推荐改；内部 runtime / 契约 feature 也需要完成定义 | 基础设施 feature 无法用“用户可见”验收 |
-| D9 | AgentConfig.roleId 如何映射 SOP role | A：gate-bearing roles 用 thread 级显式 assignment，roleId 只做 hint / 候选过滤；B：直接把 roleId 当 SOP role；推荐 A | 当前 UI 默认 `worker`，B 会让所有 agent 变成同一角色；gate 无法审计 |
+| D9 | AgentConfig.roleId 如何映射 SOP role | A：SOP role first-class；agent 按 role 创建并记录 `sopRoleBindings`，thread assignment 从绑定角色中选人，roleId 只做 hint；B：直接把 roleId 当 SOP role；推荐 A | 当前 UI 默认 `worker`，B 会让所有 agent 变成同一角色；gate 无法审计 |
 
 ## 3. 建议的下一步
 

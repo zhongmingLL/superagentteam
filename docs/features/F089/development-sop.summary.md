@@ -43,6 +43,22 @@ related_features: [F089]
 6. **真相同步。** Feature doc / BACKLOG 与代码现实一致；close 时保留 BACKLOG
    done 行并更新状态（项目 override）。
 
+## 角色模型
+
+SOP role 是 first-class，不是 `AgentConfig.roleId` 的别名：
+
+- 按 SOP role 创建 / 配置 agent：`owner`、`author`、`reviewer`、
+  `vision_guardian`、`merge_owner`；`operator` 只能是 human。
+- `AgentConfig.sopRoleBindings` 记录 agent 是按哪个 SOP role 创建的；
+  `roleId` 只是 workflow 分组提示，不授予 gate / 工具权限。
+- 每个 stage 声明 `required_roles`；thread 绑定的 `roleAssignments` 从已绑定
+  该 role 的 agent 中选人。缺 role → `sop_role_unfilled` + 候选列表，不静默
+  按 `roleId` 挑人。
+- `author` 仍从实际 `TurnExecution` / PR 作者派生；reviewer 必须是非作者；
+  vision guardian 必须独立；operator 不能由 agent 担任。
+- 当前 A / B / C / D 只是 V1 测试成员；目标模型是为各 role 创建匹配 agent，
+  不要把测试成员写进 SOP。
+
 ## 九个 stage
 
 | Stage | 什么时候用 | 关键产物 |

@@ -142,14 +142,28 @@ extends: base-collaboration    # 必填；base 层不可被覆盖
 roles:
   - id: operator
     description: 硬门 / 愿景 / 不可逆操作
+    human_only: true
   - id: owner
     description: feature 责任人与真相同步
+    agent_template:
+      roleDescription: 负责 feature 的愿景、AC、真相同步与最终结果。
+      strengths: [feature framing, acceptance]
+      restrictions: [不替代非作者 review]
   - id: author
     description: 实现者
   - id: reviewer
     description: 非作者独立验证
+    constraints: [not_same_as_author]
+    agent_template:
+      roleDescription: 独立验证变更；findings 带 severity + stance。
+      strengths: [code review, security]
+      restrictions: [不修改被审变更]
   - id: vision_guardian
     description: 用户可见 / 愿景变化的独立守护
+    constraints: [independent_at_close]
+  - id: merge_owner
+    description: 执行合入的显式责任人
+    allow_human: true
 
 artifacts:
   - id: feature_doc
@@ -195,6 +209,7 @@ stages:
   - id: kickoff
     label: 立项与设计门
     mode: lane                 # required | optional | lane
+    required_roles: [owner]
     skills: [superagentteam-feat-lifecycle]
     artifacts: [feature_doc, backlog_row]
     gates: [design_gate]
@@ -226,13 +241,17 @@ stages:
 | `version` | 是 | semver；内容语义变化必须升版本 |
 | `status` | 是 | `draft` / `active` / `retired`；只有 `active` 可绑定 |
 | `extends` | 是 | v1 固定 `base-collaboration`；SOP 不能覆盖 base |
-| `roles[]` | 否 | 能力槽位；实际身份仍由 AgentConfig 解析 |
+| `roles[]` | 否 | SOP role 定义；agent 按 role 创建 / 绑定，gate-bearing role 必须显式 assignment |
+| `roles[].agent_template` | 否 | 创建匹配 agent 的预填模板：`roleDescription` / `strengths[]` / `restrictions[]` |
+| `roles[].human_only` / `allow_human` | 否 | 该 role 是否只能由人 / 是否允许人承担；`operator` 必须 human-only |
+| `roles[].constraints[]` | 否 | 分离职责：`not_same_as_author`、`independent_at_close` 等 |
 | `artifacts[]` | 否 | 产物类型；用于 stage 引用与观测 |
 | `gates[]` | 否 | gate 注册表；stage 通过 id 引用 |
 | `lanes[]` | 否 | 横切车道（docs / hotfix / kernel_gap / reuse / meta_risk 等）；描述触发与效果 |
 | `stages[]` | 是 | 车道目录；至少一个 |
 | `stage.mode` | 是 | `required`（必须处置）/ `optional`（可选）/ `lane`（按风险触发） |
 | `stage.description` | 否 | 该 stage 的意图与边界 |
+| `stage.required_roles[]` | 否 | 该 stage 需要哪些 SOP role 已 assignment；缺失时 fail closed |
 | `stage.skills[]` | 否 | 该 stage 建议加载的 SOP 专属 skill；v1 只做指引，不做过滤 |
 | `stage.hard_rules[]` | 否 | 必须遵守的规则；`severity` + `predicate` |
 | `stage.pitfalls[]` | 否 | 常见错误；可阻断或提醒 |
@@ -291,6 +310,10 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 8. 不允许引用不存在的 `next` / gate / artifact。
 9. 禁止 secret-shaped 内容（复用 catalog 的 secret scan）。
 10. 规范化后计算 `revision = sha256(canonical_json)`；同内容必须同 revision。
+11. role id 唯一；`stage.required_roles[]` 必须引用存在的 role；
+    `roles[].agent_template` 字段合法；`operator` 必须 `human_only: true`。
+12. `roles[].constraints[]` 只允许已定义约束（`not_same_as_author` /
+    `independent_at_close` 等）；未知约束报错。
 
 ### 2.6 角色映射（AgentConfig vs SOP roles）
 
@@ -303,6 +326,20 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 | SOP role slot | `SOP definition.roles[]` | 这类工作需要哪些责任（owner / author / reviewer / …） | 不是 agent 身份 |
 | Turn actor | `TurnExecution` + `SopTurnTrace.actingRole` | 这一轮谁在扮演哪个 SOP role | 不是永久身份 |
 
+**目标模型（operator 2026-12-09 确认）：** SOP role 是 first-class。
+agent 按 SOP role **创建 / 绑定**；每个 stage 声明 `required_roles`，由对应
+role 的 agent 执行。当前 A / B / C / D 只是 V1 测试成员，不是目标模型；
+不要把测试成员写进 SOP。
+
+```text
+SOP definition.roles[].agent_template
+  → operator 创建 / 配置 agent（account / model / 名称）
+  → AgentConfig.sopRoleBindings += {sopDefinitionId, roleId}
+  → thread binding roleAssignments 从已绑定该 role 的 agent 中选人
+  → stage required_roles 校验；缺 role → sop_role_unfilled + 候选列表
+  → TurnExecution.actingRole = 该 agent 在本轮承担的 SOP role
+```
+
 **当前真相：**
 
 - `AgentConfig.roleId` 目前只是 config 字段；v1 没有 workflow-triggers
@@ -312,6 +349,9 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
   用，否则所有 agent 都会变成同一个角色。
 - `0008-agent-config.md` §4 明确：`roleId` 是 workflow 分组 key，不是旧
   execution role。SOP role 必须另建映射。
+- 当前 A / B / C / D 是 V1 测试成员，没有 `sopRoleBindings`；它们可以被
+  临时 assignment 用于测试，但产品目标是为 owner / author / reviewer /
+  vision_guardian 等 role 创建匹配的 agent。
 
 **映射规则：**
 
@@ -320,7 +360,9 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 2. **Gate-bearing roles 必须显式 assignment**，不能靠 roleId 自动推断：
    - `operator`：只能是 human operator，不能指派给 agent。
    - `owner`：thread / feature 的显式责任人（agent 或 human）。
-   - `author`：从实际产生变更的 `TurnExecution` / PR 作者派生，不读 roleId。
+   - `author`：从实际产生变更的 `TurnExecution` / PR 作者派生，不读 roleId；
+     `roleAssignments.author` 是默认执行者，gate 检查 actual author 与
+     assignment / `sopRoleBindings` 一致。
    - `reviewer`：显式指派的非作者 agent；必须与 author 不同个体 / session。
    - `vision_guardian`：close 时显式指派的独立 agent。
    - `merge_owner`：显式指派（见 D6）；不能由作者自封。
@@ -330,15 +372,31 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
    停在当前 stage，请 owner / operator 指派；不能按 roleId 静默挑一个 agent。
 5. Gate evaluator 检查 `actingRole` + agent identity；`roleId` 只用于候选
    过滤 / 默认建议，不作为批准依据。
+6. `AgentConfig` 增加 optional `sopRoleBindings: [{sopDefinitionId, roleId}]`：
+   表示这个 agent 是按哪个 SOP role 创建 / 配置的。它不改变 `roleId` 的
+   workflow 分组语义，也不授予工具权限。
+7. `stage.required_roles[]` 声明该 stage 需要哪些 role；daemon 在执行前校验
+   这些 role 已在 thread 绑定中 assignment，且被指派的 agent 有对应
+   `sopRoleBindings`。缺失时返回 `sop_role_unfilled`，并列出该 role 的候选
+   agent，不静默用 `roleId` 匹配。
+8. `roles[].agent_template` 提供创建匹配 agent 的模板：`roleDescription`、
+   `strengths[]`、`restrictions[]`。operator 仍选择 account / model /
+   displayName；模板只是预填，不是权限。
+9. `roles[].human_only` / `allow_human` 声明哪些 role 只能由人承担：
+   `operator` 必须 `human_only: true`；`merge_owner` 是否允许 human 由 D6
+   决定；author / reviewer / vision_guardian 默认 agent。
 
 **绑定对象扩展：**
 
 ```ts
+interface AgentSopRoleBinding {
+  sopDefinitionId: string;
+  roleId: string;
+}
+
 interface SopRoleAssignments {
-  owner?: string;          // agent id or human id
-  reviewer?: string;       // non-author agent id
-  visionGuardian?: string; // independent agent id (close)
-  mergeOwner?: string;     // agent id or human id (D6)
+  /** roleId -> agent id, or "human:operator" */
+  [roleId: string]: string;
 }
 
 interface ThreadSopBinding {
@@ -354,22 +412,42 @@ interface ThreadSopBinding {
 }
 ```
 
-**开发 SOP 示例：** thread participants = A / B / C；A 与 C 的
-`AgentConfig.roleId=worker`，B 的 `roleId=reviewer`；binding 显式设
-`owner=A`、`reviewer=B`、`visionGuardian=C`。
+`AgentConfig` 的目标扩展（F089.3 实现时更新 0008）：
+
+```ts
+interface AgentConfig {
+  // ... existing fields ...
+  sopRoleBindings?: AgentSopRoleBinding[];
+}
+```
+
+**开发 SOP 目标示例：** 为开发 SOP 创建 role-matched agents：
+
+| agent | `sopRoleBindings` | 说明 |
+|---|---|---|
+| `owner-agent` | `[{development, owner}]` | feature 责任 / 真相同步 |
+| `author-agent` | `[{development, author}]` | 实现 / 自检 |
+| `reviewer-agent` | `[{development, reviewer}]` | 非作者独立 review |
+| `vision-agent` | `[{development, vision_guardian}]` | close 时独立守护 |
+
+thread 绑定把 role assignment 指向这些 agent，例如
+`{owner: owner-agent, author: author-agent, reviewer: reviewer-agent,
+vision_guardian: vision-agent, merge_owner: "human:operator"（D6）}`；
+`author` 仍从实际 `TurnExecution` / PR 作者派生，不由 assignment 代替。
 
 | stage | 谁 acting | SOP role | 约束 |
 |---|---|---|---|
-| kickoff | A | owner | operator 拍方向 / 不可逆边界 |
-| impl | A | author | 从 A 的 TurnExecution 派生 |
-| quality_gate | A | author | 作者自检 |
-| review | B | reviewer | B ≠ A；独立 session |
-| merge | mergeOwner（D6） | merge_owner | operator 守硬门 |
-| acceptance | A + operator | owner | 真实入口 / 隔离环境 |
-| completion | A + C | owner + vision_guardian | C 独立于 A |
+| kickoff | owner-agent | owner | operator 拍方向 / 不可逆边界 |
+| impl | author-agent | author | 从 author-agent 的 TurnExecution 派生 |
+| quality_gate | author-agent | author | 作者自检 |
+| review | reviewer-agent | reviewer | reviewer-agent ≠ author-agent；独立 session |
+| merge | merge_owner（D6） | merge_owner | operator 守硬门 |
+| acceptance | owner-agent + operator | owner | 真实入口 / 隔离环境 |
+| completion | owner-agent + vision-agent | owner + vision_guardian | vision-agent 独立于 author-agent |
 
-**一句话：** agent 的 `roleId` 是“他适合哪类工作”的提示；SOP role 是“这一
-轮谁承担什么责任”的显式 assignment。前者不能替代后者，更不能替代权限。
+**一句话：** `roleId` 是 workflow 分组提示；`sopRoleBindings` 是 agent 被
+创建来承担哪个 SOP role；`roleAssignments` 是 thread 上谁实际承担；`actingRole`
+是这一轮谁在做什么。四者不能互相替代，更不能替代权限。
 
 ## 3. 三层 skill 架构
 

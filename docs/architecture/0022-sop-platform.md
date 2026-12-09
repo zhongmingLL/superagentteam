@@ -45,7 +45,12 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 6. **运行时只走显式 allowlist。** daemon 解析 skill plan 后把显式路径交给
    pi worker；worker 保持 `--no-skills`，不做 HOME / 目录发现。工具权限仍由
    `InvocationCredential.allowedTools` 决定；skill 不能注册工具、不能放宽权限。
-7. **渐进迁移。** P0 设计（本文件）→ P1 机器定义 + 校验 → P2 base skill +
+7. **角色是责任，不是身份。** `AgentConfig.roleId` 只是 workflow 分组 key，
+   不是 SOP role；owner / reviewer / vision_guardian / merge_owner 等
+   gate-bearing roles 在 thread 绑定上显式 assignment，author 从实际
+   TurnExecution / PR 派生，operator 只能是 human。`roleId` 只做 hint /
+   候选过滤，不能授予 gate 或工具权限。
+8. **渐进迁移。** P0 设计（本文件）→ P1 机器定义 + 校验 → P2 base skill +
    catalog 分层 → P3 thread 绑定 + worker 注入 + trace → P4 dogfood + eval +
    close。不搞大爆炸。
 
@@ -287,6 +292,85 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 9. 禁止 secret-shaped 内容（复用 catalog 的 secret scan）。
 10. 规范化后计算 `revision = sha256(canonical_json)`；同内容必须同 revision。
 
+### 2.6 角色映射（AgentConfig vs SOP roles）
+
+**先分清四层，不能混用：**
+
+| 层 | 载体 | 回答什么 | 不是什么 |
+|---|---|---|---|
+| Agent identity | `AgentConfig` | 这个 agent 是谁、模型 / 账号 / 能力标签 | 不是 SOP 责任 |
+| Agent workflow key | `AgentConfig.roleId` | 共享 workflow 触发段的分组 key | **不是 SOP role**；不授予 gate / 工具 |
+| SOP role slot | `SOP definition.roles[]` | 这类工作需要哪些责任（owner / author / reviewer / …） | 不是 agent 身份 |
+| Turn actor | `TurnExecution` + `SopTurnTrace.actingRole` | 这一轮谁在扮演哪个 SOP role | 不是永久身份 |
+
+**当前真相：**
+
+- `AgentConfig.roleId` 目前只是 config 字段；v1 没有 workflow-triggers
+  loader，也没有 runtime SOP role 解析。路由仍靠 thread participants +
+  typed targets。
+- UI 新建 agent 时 `roleId` 默认 `worker`；因此不能把 `roleId` 当 SOP role
+  用，否则所有 agent 都会变成同一个角色。
+- `0008-agent-config.md` §4 明确：`roleId` 是 workflow 分组 key，不是旧
+  execution role。SOP role 必须另建映射。
+
+**映射规则：**
+
+1. `AgentConfig.roleId` 只是 **hint / default**；它不能单独授予 gate
+   authority、工具权限或 review 资格。
+2. **Gate-bearing roles 必须显式 assignment**，不能靠 roleId 自动推断：
+   - `operator`：只能是 human operator，不能指派给 agent。
+   - `owner`：thread / feature 的显式责任人（agent 或 human）。
+   - `author`：从实际产生变更的 `TurnExecution` / PR 作者派生，不读 roleId。
+   - `reviewer`：显式指派的非作者 agent；必须与 author 不同个体 / session。
+   - `vision_guardian`：close 时显式指派的独立 agent。
+   - `merge_owner`：显式指派（见 D6）；不能由作者自封。
+3. Role assignment 只能引用 thread participants（或 operator）；A2A 路由仍按
+   agent id，role assignment 只增加责任 / gate 资格，不改变路由语义。
+4. 需要 gate-bearing role 但未 assignment / 有歧义时，**fail closed**：
+   停在当前 stage，请 owner / operator 指派；不能按 roleId 静默挑一个 agent。
+5. Gate evaluator 检查 `actingRole` + agent identity；`roleId` 只用于候选
+   过滤 / 默认建议，不作为批准依据。
+
+**绑定对象扩展：**
+
+```ts
+interface SopRoleAssignments {
+  owner?: string;          // agent id or human id
+  reviewer?: string;       // non-author agent id
+  visionGuardian?: string; // independent agent id (close)
+  mergeOwner?: string;     // agent id or human id (D6)
+}
+
+interface ThreadSopBinding {
+  threadId: string;
+  sopDefinitionId: string;
+  sopVersion: string;
+  sopRevision: string;
+  roleAssignments: SopRoleAssignments;
+  boundAt: number;
+  boundBy: string;
+  status: "active" | "detached";
+  rebindReason?: string;
+}
+```
+
+**开发 SOP 示例：** thread participants = A / B / C；A 与 C 的
+`AgentConfig.roleId=worker`，B 的 `roleId=reviewer`；binding 显式设
+`owner=A`、`reviewer=B`、`visionGuardian=C`。
+
+| stage | 谁 acting | SOP role | 约束 |
+|---|---|---|---|
+| kickoff | A | owner | operator 拍方向 / 不可逆边界 |
+| impl | A | author | 从 A 的 TurnExecution 派生 |
+| quality_gate | A | author | 作者自检 |
+| review | B | reviewer | B ≠ A；独立 session |
+| merge | mergeOwner（D6） | merge_owner | operator 守硬门 |
+| acceptance | A + operator | owner | 真实入口 / 隔离环境 |
+| completion | A + C | owner + vision_guardian | C 独立于 A |
+
+**一句话：** agent 的 `roleId` 是“他适合哪类工作”的提示；SOP role 是“这一
+轮谁承担什么责任”的显式 assignment。前者不能替代后者，更不能替代权限。
+
 ## 3. 三层 skill 架构
 
 ### 3.1 层定义
@@ -410,6 +494,7 @@ interface ThreadSopBinding {
   sopDefinitionId: string;
   sopVersion: string;        // semver
   sopRevision: string;       // sha256(canonical definition)
+  roleAssignments: SopRoleAssignments;
   boundAt: number;
   boundBy: string;           // user / CLI / agent（需授权）
   status: "active" | "detached";
@@ -529,6 +614,7 @@ interface SopTurnTrace {
   sopDefinitionId: string | null;
   sopVersion: string | null;
   sopRevision: string | null;
+  actingRole: string | null; // 本轮承担的 SOP role；无法解析时 null + degraded
   planHash: string;
   baseSkillIds: string[];
   sopSkillIds: string[];

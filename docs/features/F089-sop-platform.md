@@ -86,7 +86,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
   `packages/superagentteam-skills` catalog，不新建第二套 skill registry。
 - [ ] AC-4：设计明确回答“SOP 绑定在哪一级”“同一 thread / 团队跑多个 SOP
   怎么办”“运行中是否 pin 版本”“如何保证 base 先于 SOP”“如何观测用了哪个
-  SOP / skill”。
+  SOP / skill”“AgentConfig.roleId 如何映射 SOP role”。
 - [ ] AC-5：迁移方案是渐进的，不搞大爆炸；设计通过前 `docs/SOP.md` 保持
   现状，产品代码零改动。
 - [ ] AC-6：operator review 通过后，才进入 F089.1 实现阶段。

@@ -16,19 +16,21 @@ extends: base-collaboration
 roles:
   - id: operator
     description: 硬门、愿景、不可逆操作与跨猫僵局的最终拍板者。
-    maps_to: human operator
+    maps_to: human
   - id: owner
     description: feature 责任人；对 AC、真相同步与最终结果负责。
-    maps_to: AgentConfig.roleId
+    maps_to: thread_assignment
   - id: author
     description: 实现者；负责 RED/GREEN、验证证据与 PR。
-    maps_to: AgentConfig.roleId
+    maps_to: derived_turn_author
   - id: reviewer
     description: 非作者独立验证者；给出 severity + stance。
-    maps_to: AgentConfig.roleId
+    maps_to: thread_assignment
+    constraint: not_same_as_author
   - id: vision_guardian
     description: 用户可见 / 愿景变化的独立守护者。
-    maps_to: AgentConfig.roleId
+    maps_to: thread_assignment
+    constraint: independent_at_close
 
 artifacts:
   - id: feature_doc

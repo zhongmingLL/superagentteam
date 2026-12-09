@@ -386,6 +386,11 @@ SOP definition.roles[].agent_template
    `operator` 必须 `human_only: true`；`merge_owner` 是否允许 human 由 D6
    决定；author / reviewer / vision_guardian 默认 agent。
 
+**执行边界：** `required_roles` 是执行准入，不是自动状态机。v1 不自动唤醒
+下一 stage 的 role agent；下一棒仍由 owner / current agent 显式 A2A 触发。
+自动 role-based handoff 是 v2。v1 一个 role 对应一个 agent；同一 role 的
+多 agent 候选放 v2。
+
 **绑定对象扩展：**
 
 ```ts

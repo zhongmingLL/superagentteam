@@ -58,6 +58,8 @@ SOP role 是 first-class，不是 `AgentConfig.roleId` 的别名：
   vision guardian 必须独立；operator 不能由 agent 担任。
 - 当前 A / B / C / D 只是 V1 测试成员；目标模型是为各 role 创建匹配 agent，
   不要把测试成员写进 SOP。
+- v1 一个 role 对应一个 agent；`required_roles` 是执行准入，不自动推进
+  stage；下一棒仍由 owner / current agent 显式 A2A 触发。
 
 ## 九个 stage
 

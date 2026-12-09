@@ -56,7 +56,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 | 面 | 当前状态 | 证据 |
 |---|---|---|
 | SOP 文本 | `docs/SOP.md` 是 208 行通用开发基线，项目事实在 `AGENTS.md`；没有机器定义 | `docs/SOP.md` |
-| skill catalog | `packages/superagentteam-skills` 有 manifest + 3 个 skill + 校验器；manifest 只有路由元数据 | `manifest.yaml`、`src/catalog.ts` |
+| skill catalog | `packages/superagentteam-skills` 有 manifest + 校验器；F089 清理后 shipped catalog 只保留 `rich-messaging`（两个 W0a 占位已删除） | `manifest.yaml`、`src/catalog.ts` |
 | worker skill 注入 | A2A worker 以 `--no-skills` 启动，只显式注入 `rich-messaging` 一个 skill | `pi-spawn.ts` 的 `richMessagingSkillPath` |
 | pi-adapter | `resource-loader` 支持 `additionalSkillPaths`；`createAgentSessionWithL0` 支持 `curatedSkillPaths` | `resource-loader.ts`、`session.ts` |
 | L0 | L0 compiler 在 pi-adapter 内（coder/reviewer/verifier 模板），A2A daemon worker 路径未使用 | `l0/compiler.ts`；daemon 中未发现 `compileL0` 调用 |
@@ -318,13 +318,15 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 | `superagentteam-safety` | 安全 | 生产数据边界、secret、不可逆操作、权限、工具策略、runtime 单实例 |
 | `superagentteam-context` | 上下文 | session / context 管理、压缩、handoff、memory 路由、skill 加载规则 |
 
-现有 3 个 skill 的归属：
+F089 cleanup 后的 catalog 归属：
 
-| 现有 skill | 归属 | 理由 |
+| skill | 归属 | 说明 |
 |---|---|---|
-| `superagentteam-verify` | 开发 SOP 专属 | 验证阶梯是开发 stage 的方法 |
-| `superagentteam-review` | 开发 SOP 专属 | 代码 review 是开发 stage 的方法 |
-| `superagentteam-rich-messaging` | base 表现层 | 任何 SOP 都可能需要结构化回复；不绑定领域 |
+| `superagentteam-rich-messaging` | base presentation | 任何 SOP 都可能需要结构化回复；不绑定领域 |
+| `superagentteam-verify` / `superagentteam-review` | 已删除 | F002 W0a 的 catalog 占位；无 daemon / worker / UI 消费者，内容被开发 SOP 的 quality / review 车道取代 |
+
+删除依据见 `docs/features/F089/base-vs-sop-skills.md` §4.1；开发 SOP 不再引用这两个
+占位，改用 `quality-gate` / `request-review` / `receive-review` 等目标 skill。
 
 ### 3.4 加载顺序与冲突
 
@@ -362,17 +364,17 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 在现有 `packages/superagentteam-skills/manifest.yaml` 条目上增加：
 
 ```yaml
-- skillId: superagentteam-review
-  path: skills/superagentteam-review
+- skillId: superagentteam-quality-gate
+  path: skills/superagentteam-quality-gate
   sourceKind: repo-local
-  category: review
+  category: delivery
   layer: sop                 # base | sop
   sops: [development]        # 为空表示 base；v1 只允许一个或多个 SOP id
   load: always               # always | stage；v1 只实现 always
   not_for: [...]
   output: "..."
   next: null
-  sop_step: review
+  sop_step: quality_gate
 ```
 
 - `layer` 缺省为 `sop`，兼容现有条目。
@@ -590,9 +592,9 @@ Review / acceptance 是 stage，不是独立 SOP。
 | `kickoff` | lane | 新 feature / 方向未定 / 价值取舍 | `feat-lifecycle` | feature doc、BACKLOG 行、design gate |
 | `plan` | optional | 跨组件 / 状态 / 依赖不清 | `writing-plans` | plan doc |
 | `impl` | required | 代码 / skill / 脚本 / 执行面 | `worktree`、`tdd`、`debugging` | worktree、RED/GREEN、upstream 记录 |
-| `quality_gate` | required | 所有交付 | `quality-gate` / `superagentteam-verify` | 验证命令 + 输出、愿景覆盖 |
+| `quality_gate` | required | 所有交付 | `quality-gate` | 验证命令 + 输出、愿景覆盖 |
 | `fresh_context` | optional | 作者判断上下文盲点高 | `fresh-context-review` | findings（非 approval） |
-| `review` | required（处置） | 风险路由选择独立 review | `request-review` / `receive-review` / `superagentteam-review` | verdict、exact HEAD、finding stance |
+| `review` | required（处置） | 风险路由选择独立 review | `request-review` / `receive-review` | verdict、exact HEAD、finding stance |
 | `merge` | required | 进入受保护分支 | `merge-gate` | PR、风险轴、验证、review / fast lane 证据 |
 | `acceptance` | lane | 用户可见 / merged 改动 | `acceptance`（新） | 隔离环境、真实操作、结果 |
 | `completion` | required（feature close） | feature close | `feat-lifecycle` + 愿景守护 | AC 证据、BACKLOG 状态、closeout |
@@ -717,6 +719,7 @@ Review / acceptance 是 stage，不是独立 SOP。
 ## 10. 参考
 
 - `docs/SOP.md` — 当前人类可读开发基线
+- `docs/features/F089/current-sop-review.md` — 当前 SOP 逐节 review 与待拍板
 - `docs/architecture/skill-migration.md` — 冻结的 skill 迁移矩阵与 must-survive
 - `docs/architecture/0005-thread-first-runtime.md` — thread-first 方向
 - `docs/architecture/0019-a2a-runtime-chain-as-built.md` — 当前实现真相

@@ -62,13 +62,20 @@ related_features: [F089]
 
 ## 4. development SOP skill
 
-### 4.1 现有 repo-local skill
+### 4.1 现有 repo-local skill（F089 cleanup 后）
 
 | skill | 层 | 目标 stage | 说明 |
 |---|---|---|---|
-| `superagentteam-verify` | SOP-dev | `quality_gate` | 验证阶梯；命令按 SAT 项目实际 |
-| `superagentteam-review` | SOP-dev | `review` | 非作者 review 检查清单；finding 必须 severity + stance |
 | `superagentteam-rich-messaging` | base presentation | 任意 | 见 §3 |
+
+**已删除：** `superagentteam-verify` / `superagentteam-review` 是 F002 W0a
+为验证 curated allowlist 写的 catalog 占位（N1/N2），不是 task-first runtime
+代码；它们没有 daemon / worker / UI 消费者，内容被开发 SOP 的
+`quality_gate` / `review` 车道取代。F089 清理它们，避免 catalog 继续展示
+“看起来可用、实际未注入”的 dev skill。
+
+**开发 SOP 的目标 skill** 不是这两个占位，而是 §4.2 的迁移 skill 与
+`quality-gate` / `request-review` / `receive-review` / `merge-gate` 等。
 
 ### 4.2 从冻结迁移矩阵进入开发 SOP 的 skill
 

@@ -278,7 +278,7 @@ stages:
     label: 自检
     mode: required
     description: 按影响面跑验证阶梯；没有 fresh 证据不得宣称完成。
-    skills: [superagentteam-quality-gate, superagentteam-verify]
+    skills: [superagentteam-quality-gate]
     artifacts: [verification_evidence]
     gates: [quality_gate]
     hard_rules:
@@ -344,7 +344,7 @@ stages:
     label: 独立验证
     mode: required
     description: 按风险选择独立验证源；作者不能审自己；verdict 覆盖最终实质 HEAD。
-    skills: [superagentteam-request-review, superagentteam-receive-review, superagentteam-review]
+    skills: [superagentteam-request-review, superagentteam-receive-review]
     artifacts: [review_verdict]
     gates: [review_gate]
     hard_rules:

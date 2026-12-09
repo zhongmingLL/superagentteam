@@ -36,8 +36,9 @@ credential，以及 scheduler 与 hold。下一步不是再加一个协作原语
 
 1. **SOP 没有机器可读定义。** `docs/SOP.md` 是一份人类可读的精简基线，
    项目事实散落在 `AGENTS.md`，skill 路由只在 skill 正文和人的记忆里。
-2. **skill 没有分层。** 现有 curated catalog 只有 3 个 skill，A2A worker 实际
-   只注入 `rich-messaging`；没有“所有 SOP 共用的基础协作层”，也没有
+2. **skill 没有分层。** 现有 curated catalog 有 3 个 skill（其中两个是 W0a
+   占位，F089 清理删除），A2A worker 实际只注入 `rich-messaging`；没有
+   “所有 SOP 共用的基础协作层”，也没有
    “只属于某个 SOP 的专属层”。
 3. **SOP 没有执行边界。** 没有定义 SOP 绑定在 thread / feature / task /
    project 哪一级，状态、上下文、记忆、产物、工具策略、gate、schedule / hold
@@ -104,6 +105,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 | 开发 SOP 机器定义草案 | [`docs/features/F089/development.sop.draft.yaml`](F089/development.sop.draft.yaml) | draft |
 | 开发 SOP 人类摘要 | [`docs/features/F089/development-sop.summary.md`](F089/development-sop.summary.md) | draft |
 | base vs SOP skill 清单 / 映射 | [`docs/features/F089/base-vs-sop-skills.md`](F089/base-vs-sop-skills.md) | draft |
+| 当前 SOP 逐节 review / 待拍板 | [`docs/features/F089/current-sop-review.md`](F089/current-sop-review.md) | draft |
 
 ## Phases（设计通过后）
 

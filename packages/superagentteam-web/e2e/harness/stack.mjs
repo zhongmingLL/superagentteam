@@ -121,6 +121,7 @@ function seedReceiptThread(thread) {
 		authorId: "f064-agent",
 		body: "收到，这是回执回复。",
 		createdAt: base + 62_000,
+		replyTo: userMessageId,
 		lifecycle: {
 			kind: "response",
 			parentInvocationId: "inv:f088:1",

@@ -13,6 +13,7 @@ import { agentThinkingLevelMigration } from "./012-agent-thinking-level.ts";
 import { scheduledTriggerMigration } from "./013-scheduled-triggers.ts";
 import { holdMigration } from "./014-holds.ts";
 import { holdCommandMigration } from "./015-hold-commands.ts";
+import { responseReplyToBackfillMigration } from "./016-response-reply-to-backfill.ts";
 
 /**
  * F018 migration unit. 0005 §4.2 defines the v1 table set; migrations are
@@ -41,6 +42,7 @@ export const F018_MIGRATIONS: readonly ControlMigration[] = [
 	scheduledTriggerMigration,
 	holdMigration,
 	holdCommandMigration,
+	responseReplyToBackfillMigration,
 ];
 
 export function assertF018MigrationSet(migrations: readonly ControlMigration[]): void {

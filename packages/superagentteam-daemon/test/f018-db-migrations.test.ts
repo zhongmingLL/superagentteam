@@ -5,6 +5,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { F018Database } from "../src/infrastructure/db/database.ts";
 import { F018_MIGRATIONS } from "../src/infrastructure/db/migrations/index.ts";
+import { RESPONSE_REPLY_TO_BACKFILL_UP } from "../src/infrastructure/db/migrations/016-response-reply-to-backfill.ts";
+import { InvocationRecordStore } from "../src/domains/invocation/records/store.ts";
+import { MessageStore } from "../src/domains/messages/store.ts";
+import { ThreadStore } from "../src/domains/threads/store.ts";
 
 const dirs: string[] = [];
 
@@ -69,7 +73,7 @@ describe("F018 greenfield migration harness", () => {
 
 	it("applies pending migrations and is idempotent on re-run", () => {
 		const { db } = makeDb();
-		expect(db.migrateUp()).toBe(15);
+		expect(db.migrateUp()).toBe(16);
 		expect(db.migrateUp()).toBe(0);
 		expect(db.appliedVersions().map((row) => row.name)).toEqual([
 			"core",
@@ -87,6 +91,7 @@ describe("F018 greenfield migration harness", () => {
 			"scheduled-triggers",
 			"holds",
 			"hold-commands",
+			"response-reply-to-backfill",
 		]);
 	});
 
@@ -109,6 +114,7 @@ describe("F018 greenfield migration harness", () => {
 			"scheduled-triggers",
 			"holds",
 			"hold-commands",
+			"response-reply-to-backfill",
 		];
 		for (let length = names.length; length > 0; length -= 1) {
 			expect(db.appliedVersions().map((row) => row.name)).toEqual(names.slice(0, length));
@@ -127,7 +133,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).not.toContain("holds");
 		expect(tables).not.toContain("hold_events");
 		expect(tables).not.toContain("hold_commands");
-		expect(db.migrateUp()).toBe(15);
+		expect(db.migrateUp()).toBe(16);
 	});
 
 	it("adds rich_blocks_json to response_drafts with an empty-array default", () => {
@@ -164,6 +170,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).toContain("multi_mention_requests");
 		expect(tables).toContain("multi_mention_responses");
 		expect(tables).toContain("multi_mention_callbacks");
+		expect(db.migrateDown()).toBe(true); // response-reply-to-backfill
 		expect(db.migrateDown()).toBe(true); // hold-commands
 		expect(db.migrateDown()).toBe(true); // holds
 		expect(db.migrateDown()).toBe(true); // scheduled-triggers
@@ -186,6 +193,49 @@ describe("F018 greenfield migration harness", () => {
 		expect(after).not.toContain("thread_read_state");
 		expect(after).not.toContain("scheduled_triggers");
 		expect(after).not.toContain("scheduled_runs");
+	});
+
+	it("backfills historical response reply_to from invocation_records", () => {
+		const { db } = makeDb();
+		db.migrateUp();
+		const threads = new ThreadStore(db.db);
+		threads.create({ id: "t1", projectPath: "/p", createdBy: "u1", now: 1 });
+		const messages = new MessageStore(db.db);
+		messages.append({
+			id: "src1",
+			threadId: "t1",
+			from: { kind: "user", userId: "u1" },
+			content: "source",
+			now: 2,
+		});
+		new InvocationRecordStore(db.db).create({
+			invocationId: "inv1",
+			threadId: "t1",
+			userId: "u1",
+			sourceRecordId: "src1",
+			userMessageId: "src1",
+			targetAgentIds: ["a1"],
+			now: 3,
+		});
+		messages.append({
+			id: "resp1",
+			threadId: "t1",
+			from: { kind: "agent", agentId: "a1" },
+			content: "reply",
+			lifecycle: {
+				kind: "response",
+				parentInvocationId: "inv1",
+				turnExecutionId: "te1",
+				target: { kind: "agent", id: "a1" },
+				status: "completed",
+				startedAt: 3,
+				endedAt: 4,
+			},
+			now: 4,
+		});
+		expect(messages.get("resp1")?.replyTo ?? null).toBeNull();
+		db.db.exec(RESPONSE_REPLY_TO_BACKFILL_UP[0]);
+		expect(messages.get("resp1")?.replyTo).toBe("src1");
 	});
 
 	it("maps messages physical columns per 0007 §3.1.1 (author columns, mentions index)", () => {

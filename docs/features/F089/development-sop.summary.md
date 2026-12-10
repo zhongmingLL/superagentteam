@@ -43,23 +43,35 @@ related_features: [F089]
 6. **真相同步。** Feature doc / BACKLOG 与代码现实一致；close 时保留 BACKLOG
    done 行并更新状态（项目 override）。
 
-## 角色模型
+## 角色模型（agent-first）
 
-SOP role 是 first-class，不是 `AgentConfig.roleId` 的别名：
-
-- 按 SOP role 创建 / 配置 agent：`owner`、`author`、`verifier`、`reviewer`、
-  `vision_guardian`、`merge_owner`；`operator` 只能是 human。
-- `AgentConfig.sopRoleBindings` 记录 agent 是按哪个 SOP role 创建的；
-  `roleId` 只是 workflow 分组提示，不授予 gate / 工具权限。
-- 每个 stage 声明 `required_roles`；thread 绑定的 `roleAssignments` 从已绑定
-  该 role 的 agent 中选人。缺 role → `sop_role_unfilled` + 候选列表，不静默
-  按 `roleId` 挑人。
-- `author` 仍从实际 `TurnExecution` / PR 作者派生；reviewer 必须是非作者；
-  vision guardian 必须独立；operator 不能由 agent 担任。
-- 当前 A / B / C / D 只是 V1 测试成员；目标模型是为各 role 创建匹配 agent，
-  不要把测试成员写进 SOP。
+- **Agent 先绑 SOP**：`AgentConfig.sopRoleBindings = {sopDefinitionId, roleId}`。
+  没有绑定 = generic agent，只使用 base 协作层 + 平台 A2A 能力。
+- **开发 SOP 五角色**：架构师 `architect`、编码 `coder`、检视 `reviewer`、
+  测试 `tester`、验收 `acceptor`。`operator` 是 human-only 平台硬门；merge
+  是平台 gate，不占第六个 SOP 角色。
+- **Thread 不强制绑定 SOP**：SOP context 从 SOP-bound participants 派生；
+  generic-only thread 没有 SOP context；混合 SOP 需显式 primary（v1）。
+- 每个 stage 声明 `required_roles`；agent 从自己的 SOP binding 进入 role
+  候选池。缺 role → `sop_role_unfilled` + 候选列表，不静默按 `roleId` 挑人。
+- reviewer 必须非 coder；tester / acceptor 独立于 coder；operator 不能由
+  agent 担任。`roleId` 只是 workflow 分组提示，不授予 gate / 工具权限。
+- A / B / C / D 是 V1 测试成员，已退役；目标模型是按 role 创建匹配 agent。
 - v1 一个 role 对应一个 agent；`required_roles` 是执行准入，不自动推进
-  stage；下一棒仍由 owner / current agent 显式 A2A 触发。
+  stage；下一棒仍由当前 agent 显式 A2A 触发。
+
+**Stage → required_roles（建议）**
+
+| stage | required_roles |
+|---|---|
+| kickoff / plan | architect |
+| impl | coder |
+| quality_gate | coder + tester |
+| fresh_context | coder |
+| review | coder + reviewer |
+| merge | coder（operator 平台硬门） |
+| acceptance | tester + acceptor |
+| completion | architect + acceptor |
 
 ## 九个 stage
 
@@ -106,12 +118,12 @@ docs / product fast lane，但必须记录跳过了什么、为什么。
 
 | Gate | 证据 | 谁负责 |
 |---|---|---|
-| `design_gate` | 已接受的设计 / 决定、开放问题处置 | owner + operator |
-| `quality_gate` | 本次命令 + 输出、愿景覆盖、测试价值处置 | author |
+| `design_gate` | 已接受的设计 / 决定、开放问题处置 | architect + operator |
+| `quality_gate` | 本次命令 + 输出、愿景覆盖、测试价值处置 | coder + tester |
 | `review_gate` | 非作者 verdict、exact HEAD、finding stance | reviewer |
-| `merge_gate` | 五轴风险、验证、review / fast lane、truth check | merge owner |
-| `acceptance_gate` | 隔离环境、真实入口、对照 AC 的结果 | owner / operator |
-| `completion_gate` | 每条 AC 证据、BACKLOG 状态、愿景守护 | owner + vision guardian |
+| `merge_gate` | 五轴风险、验证、review / fast lane、truth check | coder + operator |
+| `acceptance_gate` | 隔离环境、真实入口、对照 AC 的结果 | tester + acceptor |
+| `completion_gate` | 每条 AC 证据、BACKLOG 状态、设计真相 | architect + acceptor |
 
 **诚实原则：** 机器没实现的规则必须标 `manual_only` 或 `unsupported`；
 不能把人工判断包装成机器 gate。
@@ -145,7 +157,7 @@ docs / product fast lane，但必须记录跳过了什么、为什么。
 
 - 当前 `docs/SOP.md` 继续有效；本草案不替换它。
 - 本草案把当前 SOP 的“风险车道 + review + merge gate + 例外路径”扩展为：
-  机器定义、分层 skill、thread 绑定、运行观测、验收 stage。
+  机器定义、分层 skill、agent-first SOP binding、运行观测、验收 stage。
 - 迁移后：
   - YAML 是 stage / skill / gate / rule 的机器真相；
   - `docs/SOP.md` 保留叙事、判断方法与例子；
@@ -154,10 +166,13 @@ docs / product fast lane，但必须记录跳过了什么、为什么。
 
 ## 怎么用（迁移完成后）
 
-1. Thread 显式绑定 `development@<version>@<revision>`。
-2. Worker 自动获得 base collaboration skills + development SOP skills。
-3. 按五轴选择本次真实需要的 stage；不需要的 stage 记录“跳过 / 原因”。
-4. 每个 gate 留证据；verdict / acceptance / closeout 进入 thread 与 feature doc。
-5. 换 SOP 或升级 SOP：显式 rebind；旧 session seal，新 session 用新 plan。
+1. 按开发 SOP 的五个 role 创建 / 配置 agent，记录 `sopRoleBindings`。
+2. Thread 的 SOP context 从 SOP-bound participants 派生；generic agent 只拿
+   base + 平台能力，不获得 SOP skill。
+3. Worker 按 acting agent 的 binding 获得 base + 对应 SOP skills。
+4. 按五轴选择本次真实需要的 stage；每个 stage 由 required role agent 执行，
+   不需要的 stage 记录“跳过 / 原因”。
+5. 每个 gate 留证据；verdict / acceptance / closeout 进入 thread 与 feature doc。
+6. 换 SOP role / 升级 revision：显式重绑；旧 session seal，新 session 用新 plan。
 
 [宪宪/deepseek-flash🐾]

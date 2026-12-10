@@ -56,7 +56,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
    - SOP definition schema（id / domain / version / stages / skills / hard rules /
      pitfalls / artifacts / gates / roles）
    - 三层 skill 架构：基础协作层 → SOP 专属层 → 任务临时层
-   - 隔离模型：thread 级绑定、状态 / 上下文 / 记忆 / 产物 / 工具策略 / gate /
+   - 隔离模型：agent-first SOP binding + optional thread context、状态 / 上下文 / 记忆 / 产物 / 工具策略 / gate /
      schedule / hold 的边界
    - 运行时接入：daemon 解析 → worker 显式 skill 路径 → 可观测
    - 版本、迁移、评估与回滚
@@ -84,9 +84,10 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
   gate、must-survive 规则，以及与 F 编号 / BACKLOG / AGENTS 的映射。
 - [ ] AC-3：基础协作 skill vs 开发 SOP 专属 skill 清单完整；明确复用现有
   `packages/superagentteam-skills` catalog，不新建第二套 skill registry。
-- [ ] AC-4：设计明确回答“SOP 绑定在哪一级”“同一 thread / 团队跑多个 SOP
-  怎么办”“运行中是否 pin 版本”“如何保证 base 先于 SOP”“如何观测用了哪个
-  SOP / skill”“AgentConfig.roleId 如何映射 SOP role”。
+- [ ] AC-4：设计明确回答“SOP 绑定在哪一级（agent / thread）”“thread 是否
+  绑定 SOP”“同一 thread / 团队跑多个 SOP 怎么办”“运行中是否 pin 版本”
+  “如何保证 base 先于 SOP”“如何观测用了哪个 SOP / skill”
+  “AgentConfig.roleId 如何映射 SOP role”“开发 SOP 五角色如何映射 stage”。
 - [ ] AC-5：迁移方案是渐进的，不搞大爆炸；设计通过前 `docs/SOP.md` 保持
   现状，产品代码零改动。
 - [ ] AC-6：operator review 通过后，才进入 F089.1 实现阶段。
@@ -113,7 +114,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 |---|---|---|
 | F089.1 | 机器定义 + schema 校验 + compile/check 脚本；`docs/SOP.md` 仍为人类基线 | `check:sop-definitions` 能拒绝非法定义；docs 与 machine 无静默漂移 |
 | F089.2 | 基础协作 skill 落地 + catalog 增加 `layer/sops/load` 元数据；静态校验 | base skill 全部过 catalog 校验；worker 尚未按 SOP 注入 |
-| F089.3 | thread 级 SOP 绑定 + skill plan 解析 + worker 注入 + turn trace | 绑定/未绑定 thread 的 worker 收到的 skill 集合可观测且符合分层 |
+| F089.3 | agent SOP binding + optional thread context + skill plan 解析 + worker 注入 + turn trace | generic / SOP-bound agent 的 skill 集合可观测且符合分层 |
 | F089.4 | 开发 SOP dogfood + compliance eval + close | 至少一个真实开发 thread 按开发 SOP 走完；AC 证据齐全 |
 
 ## Dependencies
@@ -144,8 +145,8 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
    thread？（设计推荐 v1 一 thread 一主 SOP，import 放 v2。）
 3. SOP definition 的 canonical 路径：`sop-definitions/*.yaml` 还是
    `docs/sop-definitions/*.yaml`？（设计推荐 `sop-definitions/`，与 Clowder 对齐。）
-4. 版本 pin 粒度：thread 级 pin 是否足够，还是 feature 级也要 pin？
-  （设计推荐 thread 级 pin；feature 级只记录引用。）
+4. 版本 pin 粒度：agent binding 存 `sopId + roleId`，thread context pin revision
+  是否足够，还是 feature 级也要 pin？（设计推荐 thread context pin；feature 级只记录引用。）
 5. 开发 SOP 的 `acceptance` 是否对所有内部改动强制，还是只对用户可见 /
    merged 改动强制？（设计推荐按五轴 + 用户可见性触发。）
 

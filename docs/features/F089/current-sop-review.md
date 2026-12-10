@@ -37,10 +37,9 @@ related_features: [F089]
   包含它（operator 2026-12-08 纠正）。
 - **角色映射缺口：** `AgentConfig.roleId` 只是 workflow 分组 key（0008 §4），
   当前 UI 新建 agent 默认 `worker`；不能直接当 SOP role。目标模型是
-  **SOP role first-class**：agent 按 role 创建并记录 `sopRoleBindings`，
-  stage 声明 `required_roles`，thread `roleAssignments` 从已绑定该 role 的
-  agent 中选人；author 从 turn / PR 派生，operator 只能是 human。当前
-  A/B/C/D 只是 V1 测试成员，不是目标模型。
+  **agent-first**：agent 先绑 SOP 并记录 `sopRoleBindings`；开发 SOP 五角色
+  是架构师 / 编码 / 检视 / 测试 / 验收；没有 SOP 绑定的 generic agent 只用
+  平台通用能力；thread 的 SOP context 可选 / 派生；A/B/C/D 已退役。
 
 ## 1. 逐节 review
 
@@ -156,7 +155,7 @@ related_features: [F089]
 | 用项目 canonical merge 命令；项目要求非作者 review 就满足，不绕 | `K` | 保留；正好支持 D1 选择 AGENTS 优先。 |
 | 合入后在隔离验收环境验证；不要拿线上用户数据做第一次测试 | `A` | 补“未合入改动在 feature checkout 验证”；与 acceptance 车道 / SAT 铁律 4 对齐。 |
 | 缺失：exact HEAD / provenance / continuity / report carrier | `+` | 与 §5 交叉引用；MS-MERGE-1..3。 |
-| 缺失：merge owner / 谁执行 merge | `?` | 需要定义：作者在 review 后合入？daemon merge service？operator 守硬门？见 §2 D6。 |
+| 缺失：merge 由谁执行 | `?` | coder + operator 硬门？architect？daemon merge service？见 §2 D6。 |
 | 缺失：operator 硬门 / 不可逆授权 | `+` | 把 AGENTS 的硬门清单（第三方 PR / 不可逆 Git / close feat / 生产数据 / runtime / 凭证 / 外部发布）写进 merge gate 的项目层。 |
 
 ### §7 Feature 生命周期（L149–L159）
@@ -238,14 +237,15 @@ related_features: [F089]
 | D3 | SAT 没有 cloud review / context-blind 自动扫描 | A：定义“本地独立 reviewer / 外部扫描”等效来源；B：标 deferred，安全 / 数据 / 契约风险先只用本地 reviewer；推荐 A | 安全面规则不可执行，或逼 agent 写假 cloud 命令 |
 | D4 | SAT 没有 convention graph | A：用 `rg` / LSP / 现有 check scripts + 显式 references；B：先补 convention graph；推荐 A（先可用，后增强） | §9 变成不可执行条款 |
 | D5 | SOP 叙事用 unprefixed skill 名，catalog 用 `superagentteam-*` ID | A：逻辑名 + 映射表；B：统一用 catalog ID；推荐 A（叙事可读，runtime 用 ID） | skill 引用两套名字，路由 / 校验容易漂移 |
-| D6 | merge owner / 谁执行 merge | A：作者在非作者 review 后合入；B：daemon merge service / operator；推荐先按项目现状（作者 + review + 保护分支），后续再自动化 | merge gate 没有责任主体 |
+| D6 | merge 由谁执行 | A：coder 在非作者 review 后执行合入 + operator 硬门；B：architect / operator；C：daemon merge service；推荐 A，不新增第六个 SOP role | merge gate 没有责任主体 |
 | D7 | hotfix 两周升级 review 是否沿用 | A：沿用；B：按 SAT 节奏改；推荐 A，先沿用 proven 规则 | hotfix 治理断档 |
 | D8 | “用户可见结果”是否改成“约定的可验证结果” | 推荐改；内部 runtime / 契约 feature 也需要完成定义 | 基础设施 feature 无法用“用户可见”验收 |
-| D9 | AgentConfig.roleId 如何映射 SOP role | A：SOP role first-class；agent 按 role 创建并记录 `sopRoleBindings`，thread assignment 从绑定角色中选人，roleId 只做 hint；B：直接把 roleId 当 SOP role；推荐 A | 当前 UI 默认 `worker`，B 会让所有 agent 变成同一角色；gate 无法审计 |
+| D9 | AgentConfig.roleId 如何映射 SOP role | A：agent-first；agent 先绑 SOP + role，记录 `sopRoleBindings`；开发 SOP 五角色；roleId 只做 workflow hint；B：直接把 roleId 当 SOP role；推荐 A | 当前 UI 默认 `worker`，B 会让所有 agent 变成同一角色；gate 无法审计 |
+| D10 | Thread 是否要绑定 SOP | A：thread SOP context 可选 / 从 SOP-bound participants 派生；generic-only thread 无 context；B：thread 强制绑定 SOP；推荐 A | 强制绑定会挡住 generic agent 和混合团队；完全无 context 则 gate 归属不清 |
 
 ## 3. 建议的下一步
 
-1. operator 先拍 D1 / D2 / D3 / D4 / D5 / D6 / D7 / D8。
+1. operator 先拍 D1 / D2 / D3 / D4 / D5 / D6 / D7 / D8 / D9 / D10。
 2. 拍完后，F089.1 按这些决定写 `sop-definitions/development.yaml` 与新版
    `docs/SOP.md` 叙事；机器定义与叙事同步检查。
 3. 本次 F089 设计 PR 只更新设计 / review ledger，不直接改 `docs/SOP.md`；

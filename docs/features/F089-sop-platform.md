@@ -1,0 +1,154 @@
+---
+feature_ids: [F089]
+related_features: [F018, F019, F007]
+topics: [sop, sop-platform, skill-layering, isolation, development-sop]
+doc_kind: spec
+status: design
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+created: 2026-12-08
+updated: 2026-12-08
+source_decision: "operator 2026-12-08: 调研 Clowder 开发 SOP，产出 SAT 的 SOP 平台设计 + 第一份开发 SOP 定义，交 operator review；设计通过前不做实现。Operator correction: 开发 SOP 本身覆盖代码开发、代码 review、需求验收；未来其他 SOP 是别的领域（如小说撰写，尚不确定），不是 review/release/docs/research 各自独立成 SOP。"
+---
+
+# F089: SOP 平台化 — 定义模型、分层隔离与第一份开发 SOP
+
+> **Status: design（等 operator review）。** 本 feature 当前只产出设计文档。
+> 设计通过前不写产品代码、不改 `docs/SOP.md` 的 canonical 语义，也不接入
+> daemon / worker 的运行时 skill 解析。
+>
+> **执行边界：** 本设计在隔离 worktree 完成；Clowder 只读参考，不引入其包 /
+> 数据 / 凭据；不接触 runtime 3005 / 3014。
+>
+> **Runtime feature mandatory pre-read：** 实现前先读
+> `docs/architecture/0005-thread-first-runtime.md`、
+> `docs/architecture/0019-a2a-runtime-chain-as-built.md`、F018/F089 设计。
+> 本 feature 不得在 runtime 内另造第二套 SOP 状态机、第二套 skill registry 或
+> 与 thread-first 冲突的执行锚。
+
+## Why
+
+SuperAgentTeam 的 A2A 底座已经具备 thread / invocation / queue / turn / worker /
+credential，以及 scheduler 与 hold。下一步不是再加一个协作原语，而是让团队
+可以“按某类工作的工作流”协作：同一套 A2A runtime 上，开发团队按开发 SOP
+工作，未来其他领域团队按自己的 SOP 工作。
+
+当前缺三件事：
+
+1. **SOP 没有机器可读定义。** `docs/SOP.md` 是一份人类可读的精简基线，
+   项目事实散落在 `AGENTS.md`，skill 路由只在 skill 正文和人的记忆里。
+2. **skill 没有分层。** 现有 curated catalog 有 3 个 skill（其中两个是 W0a
+   占位，F089 清理删除），A2A worker 实际只注入 `rich-messaging`；没有
+   “所有 SOP 共用的基础协作层”，也没有
+   “只属于某个 SOP 的专属层”。
+3. **SOP 没有执行边界。** 没有定义 SOP 绑定在 thread / feature / task /
+   project 哪一级，状态、上下文、记忆、产物、工具策略、gate、schedule / hold
+   如何隔离；同一 thread / 团队跑多个 SOP 时没有冲突规则。
+
+如果直接把开发 SOP 写进全局 base，后续任何领域 SOP 都会互相污染；如果每个
+SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平台层，再给出
+第一份开发 SOP 定义。
+
+## What
+
+交付三份设计物（均在 `docs/`，不是产品代码）：
+
+1. **平台设计**：`docs/architecture/0022-sop-platform.md`
+   - SOP definition schema（id / domain / version / stages / skills / hard rules /
+     pitfalls / artifacts / gates / roles）
+   - 三层 skill 架构：基础协作层 → SOP 专属层 → 任务临时层
+   - 隔离模型：agent-first SOP binding + optional thread context、状态 / 上下文 / 记忆 / 产物 / 工具策略 / gate /
+     schedule / hold 的边界
+   - 运行时接入：daemon 解析 → worker 显式 skill 路径 → 可观测
+   - 版本、迁移、评估与回滚
+2. **第一份开发 SOP 草案**：
+   - 机器定义：`docs/features/F089/development.sop.draft.yaml`
+   - 人类摘要：`docs/features/F089/development-sop.summary.md`
+3. **基础协作 skill vs SOP 专属 skill 清单 / 映射**：
+   - `docs/features/F089/base-vs-sop-skills.md`
+
+## 范围
+
+- **在范围内**：SOP 平台的设计边界、schema、分层、隔离、运行时方案、迁移
+  阶段、开发 SOP 草案、skill 清单与映射、与 F 编号 / BACKLOG / AGENTS 的映射。
+- **不在范围内**：产品代码、数据库迁移、daemon / worker 改造、Hub SOP UI、
+  真实 SOP compliance evaluator、`docs/SOP.md` 的正式迁移。
+- **不重复**已冻结的 8R / 20A / 1W / 18D / 14X skill 迁移矩阵；平台层建在
+  `docs/architecture/skill-migration.md` 之上，只补“分层 + 加载 + 隔离”这一层。
+
+## Acceptance Criteria
+
+- [ ] AC-1：平台设计覆盖 SOP schema、三层 skill 架构、隔离模型、运行时接入、
+  版本 / 迁移 / 评估 / 回滚，并区分机器真相与人类叙事。
+- [ ] AC-2：开发 SOP 草案同时提供机器定义与人类摘要；覆盖代码开发、代码
+  review、需求验收、合入与 close；包含 stages / lanes、五轴风险路由、证据 /
+  gate、must-survive 规则，以及与 F 编号 / BACKLOG / AGENTS 的映射。
+- [ ] AC-3：基础协作 skill vs 开发 SOP 专属 skill 清单完整；明确复用现有
+  `packages/superagentteam-skills` catalog，不新建第二套 skill registry。
+- [ ] AC-4：设计明确回答“SOP 绑定在哪一级（agent / thread）”“thread 是否
+  绑定 SOP”“同一 thread / 团队跑多个 SOP 怎么办”“运行中是否 pin 版本”
+  “如何保证 base 先于 SOP”“如何观测用了哪个 SOP / skill”
+  “AgentConfig.roleId 如何映射 SOP role”“开发 SOP 五角色如何映射 stage”。
+- [ ] AC-5：迁移方案是渐进的，不搞大爆炸；设计通过前 `docs/SOP.md` 保持
+  现状，产品代码零改动。
+- [ ] AC-6：operator review 通过后，才进入 F089.1 实现阶段。
+
+## AC-E2E
+
+- B: n/a — 本 feature 只产出设计文档，未改 daemon 行为，无后端 E2E 证据可采。
+- U: n/a — 本 feature 只产出设计文档，未改 Hub 交互，无用户界面证据可采。
+- P: n/a — 本 feature 只产出设计文档，无产品运行路径；实现阶段再按 0021 补齐。
+
+## 交付物
+
+| 交付物 | 路径 | 状态 |
+|---|---|---|
+| 平台设计 | [`docs/architecture/0022-sop-platform.md`](../architecture/0022-sop-platform.md) | draft-for-review |
+| 开发 SOP 机器定义草案 | [`docs/features/F089/development.sop.draft.yaml`](F089/development.sop.draft.yaml) | draft |
+| 开发 SOP 人类摘要 | [`docs/features/F089/development-sop.summary.md`](F089/development-sop.summary.md) | draft |
+| base vs SOP skill 清单 / 映射 | [`docs/features/F089/base-vs-sop-skills.md`](F089/base-vs-sop-skills.md) | draft |
+| 当前 SOP 逐节 review / 待拍板 | [`docs/features/F089/current-sop-review.md`](F089/current-sop-review.md) | draft |
+| Decision Packet（D1–D11） | [`docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md`](../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) | pending |
+
+## Phases（设计通过后）
+
+| Phase | 内容 | 出口 |
+|---|---|---|
+| F089.1 | 机器定义 + schema 校验 + compile/check 脚本；`docs/SOP.md` 仍为人类基线 | `check:sop-definitions` 能拒绝非法定义；docs 与 machine 无静默漂移 |
+| F089.2 | 基础协作 skill 落地 + catalog 增加 `layer/sops/load` 元数据；静态校验 | base skill 全部过 catalog 校验；worker 尚未按 SOP 注入 |
+| F089.3 | agent SOP binding + optional thread context + skill plan 解析 + worker 注入 + turn trace | generic / SOP-bound agent 的 skill 集合可观测且符合分层 |
+| F089.4 | 开发 SOP dogfood + compliance eval + close | 至少一个真实开发 thread 按开发 SOP 走完；AC 证据齐全 |
+
+## Dependencies
+
+- F018 thread-first runtime（thread / invocation / session / worker / credential）
+- F019 platform / team / SOP 分层命名
+- `docs/architecture/skill-migration.md` 的冻结矩阵与 must-survive registry
+- `packages/superagentteam-skills` 现有 catalog / manifest / 校验器
+- pi `DefaultResourceLoader` 的显式 skill path 注入能力
+
+## Risks
+
+- **P1：把 SOP 写成串行状态机。** 缓解：stage 是告示牌 lane，不是强制流水线；
+  设计明确“按风险选 lane”。
+- **P1：SOP 技能污染 base。** 缓解：base > SOP > task 的加载与优先级；未绑定
+  thread 只加载 base。
+- **P1：运行中定义漂移。** 缓解：thread pin `sopId@revision`；每轮快照 skill
+  plan；重绑必须显式。
+- **P2：skill 越权。** 缓解：skill 不能注册工具或改工具策略；工具权限仍由
+  InvocationCredential 决定；catalog 路径做 realpath containment。
+- **P2：迁移大爆炸。** 缓解：P0–P4 分阶段；先 docs / 静态校验，再运行时。
+
+## Open Questions
+
+1. SOP 绑定默认值：未绑定 thread 是否永远 base-only，还是允许 project 级默认
+   SOP？（设计推荐 base-only + 显式绑定。）
+2. 同一 thread 多 SOP：v1 是否允许 `sop.import` 单 stage 导入，还是必须新开
+   thread？（设计推荐 v1 一 thread 一主 SOP，import 放 v2。）
+3. SOP definition 的 canonical 路径：`sop-definitions/*.yaml` 还是
+   `docs/sop-definitions/*.yaml`？（设计推荐 `sop-definitions/`，与 Clowder 对齐。）
+4. 版本 pin 粒度：agent binding 存 `sopId + roleId`，thread context pin revision
+  是否足够，还是 feature 级也要 pin？（设计推荐 thread context pin；feature 级只记录引用。）
+5. 开发 SOP 的 `acceptance` 是否对所有内部改动强制，还是只对用户可见 /
+   merged 改动强制？（设计推荐按五轴 + 用户可见性触发。）
+
+[宪宪/deepseek-flash🐾]

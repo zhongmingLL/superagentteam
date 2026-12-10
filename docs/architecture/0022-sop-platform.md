@@ -558,7 +558,36 @@ SOP definition.roles[].agent_template
 - **Thread SOP context**：可选。SOP-bound participants 全部同一 SOP 时可自动
   派生；混合 SOP 或需要固定版本时显式声明。generic-only thread 无 context。
 
-#### 2.7.6 待讨论
+#### 2.7.6 Clowder 猫猫职能对照与角色合理性
+
+Clowder 的猫猫是“一个 agent 可能覆盖多个职能”，不是一猫一角。对照公开的
+cat-template / roster 证据：
+
+| Clowder 职能（证据） | 对应开发 SOP role | 说明 |
+|---|---|---|
+| 布偶猫：主架构师和核心开发者（architecture / backend / mcp） | architect + coder | 同一 agent 可覆盖设计与实现 |
+| 缅因猫：代码审查、安全分析、测试覆盖 | reviewer + tester | review 与 testing 可同一 agent，但五角色把它们分开 |
+| 梵花猫：编码、文档、任务验收 | coder + acceptor | 文档 / 验收是横切能力 |
+| 小鲸鱼：分析、编码、交叉验证 | tester + coder | 交叉验证对应 tester |
+| 暹罗猫：视觉 / UI/UX / 创意 | design review overlay | 不是第六个开发 role；UI 风险触发 visual/design review lane |
+| 缅因猫Pro：高阶判断、跨族 review、设计方向 | architect / reviewer | 对应高阶 reviewer / design gate |
+
+**合理性结论：**
+
+- 五角色 sufficient for 开发 SOP：架构、实现、检视、测试、验收覆盖了代码
+  工作流的关键职责；与 Clowder 的实际猫猫职能可以对上。
+- **角色 ≠ 猫**：Clowder 的布偶猫同时是架构师 + 核心开发者；缅因猫同时做
+  review + 测试覆盖。SAT 的五角色是**功能槽位**，一个 agent 可以按一个 role
+  创建，也可以由同一模型创建多个 role agent；不要把猫名/模型写进 role。
+- **视觉/UX 是 overlay，不是第六角色**：UI / 视觉风险触发 design review
+  lane（可请暹罗猫这类视觉专长 agent），但不把 `designer` 变成开发 SOP 的
+  核心 stage role。
+- **安全是 reviewer / tester 的专长**，不是独立核心 role；高风险安全变更
+  选具备安全能力的 reviewer，并加对应验证。
+- **文档/写作是横切能力**：由 coder / acceptor 或 docs lane 承担，不新增
+  `writer` 核心 role。
+
+#### 2.7.7 待讨论
 
 - **D10：** thread 是否要绑定 SOP？推荐“可选 / 派生 context”，不强制。强制
   binding 简单但会挡住 generic agent 和混合团队；完全无 context 则 gate 归属
@@ -1016,6 +1045,7 @@ acceptor）；测试可临时绑定旧成员，但不能把 A/B/C/D 写进 SOP �
 
 - `docs/SOP.md` — 当前人类可读开发基线
 - `docs/features/F089/current-sop-review.md` — 当前 SOP 逐节 review 与待拍板
+- `docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md` — F089 待拍板 Decision Packet
 - `docs/architecture/skill-migration.md` — 冻结的 skill 迁移矩阵与 must-survive
 - `docs/architecture/0005-thread-first-runtime.md` — thread-first 方向
 - `docs/architecture/0019-a2a-runtime-chain-as-built.md` — 当前实现真相

@@ -107,6 +107,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 | 开发 SOP 人类摘要 | [`docs/features/F089/development-sop.summary.md`](F089/development-sop.summary.md) | draft |
 | base vs SOP skill 清单 / 映射 | [`docs/features/F089/base-vs-sop-skills.md`](F089/base-vs-sop-skills.md) | draft |
 | 当前 SOP 逐节 review / 待拍板 | [`docs/features/F089/current-sop-review.md`](F089/current-sop-review.md) | draft |
+| Decision Packet（D1–D11） | [`docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md`](../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) | pending |
 
 ## Phases（设计通过后）
 

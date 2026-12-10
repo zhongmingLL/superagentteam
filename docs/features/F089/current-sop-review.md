@@ -230,6 +230,9 @@ related_features: [F089]
 
 ## 2. 跨节待 operator 拍板
 
+> 这些决策已打包到 [`DP-F089`](../../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md)；
+> 本表是逐节 review 的证据，不替代 Decision Packet。
+
 | ID | 问题 | 选项 / 推荐 | 不拍的后果 |
 |---|---|---|---|
 | D1 | 产品快车道“默认不选独立 review” vs `AGENTS.md` “code changes need non-author review” | A：AGENTS 优先，代码改动至少一个风险匹配的非作者 review；B：SOP 优先，低风险代码可作者合入；推荐 A（安全 / review 边界不放宽） | 同一条代码改动有两个相反规则；reviewer 与作者都会困惑 |

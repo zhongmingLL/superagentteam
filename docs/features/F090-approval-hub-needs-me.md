@@ -585,7 +585,10 @@ ThreadPage 用：返回该 thread 的 approvals（open + 最近 settled），供
 - classic Hub 的 `/api/approval-hub/pending|settled` **保持诚实空读/disabled**；
   不把 native approvals 伪装成 classic item，避免 classic Hub 因 shape/authority 不同
   而误渲染。native Hub 只走 `/api/needs-me` 与 `/api/approvals`。
-- 从 `LEGACY_WRITE_PREFIXES` 移除 `/api/approvals`，让新 decision route 生效。
+- 新 approvals routes 在 `browser.ts` 中注册在 `legacyRoutes` 之前，先处理
+  `/api/approvals`；`legacy.ts` 的 `LEGACY_WRITE_PREFIXES` 保留 `/api/approvals`
+  作为未匹配路径的兜底 501。这比“移除前缀”更安全：已知 native 路径由新 route 命中，
+  未知/不支持的方法仍诚实 501。
 - classic Hub 的 producer 注册/UI 兼容不做；文档明确。
 
 ## 9. Decision / Receipt / Wake 语义
@@ -920,6 +923,7 @@ v1 的 “revoke” 只指 **requester 撤回 open request**（withdraw）。`ac
 
 ### Review findings（砚砚 pre-review, 2026-12-11）
 
+- **R1（P3）已修**：§8.8 改为“新 routes 前置 + legacy 兜底”，与实现一致。
 - **F1/F2（P2）已修**：`expireDue` 扩为 `sweep`，启动 + 周期 + list/get/decide 前同时
   检查 expiry 与 source；card/thread 不可用关闭为 `source_unavailable`（无 receipt）。
   counts/list 使用同一 eligibility（thread 未删除 + card message 存在），测试覆盖删卡/

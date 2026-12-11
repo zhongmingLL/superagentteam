@@ -17,13 +17,13 @@ updated: 2026-12-11
 > 流程承担，`approval` rich block 明确禁止（F031）。等 runtime approval store 重新立项
 > 再复用。详见 `../reports/2026-11-24-reuse-thread-first-revalidation.md`。
 
-> **F090 revalidation (2026-12-11, design only).** SAT 重新立项 F090：只复用
+> **F090 revalidation (2026-12-11, implemented).** SAT 重新立项 F090：只复用
 > producer-owned decision、`originRef` + `approvalCardRef` 双锚、operator-only decide、
 > read-through projection 与 decision receipt 的契约；**不**建 Clowder proposal 总表，
 > **不**引入 task/custody/action lease。v1 producer 是通用 `approval.request`，
 > canonical store 归它自己；Needs Me 无表，只做读投影。详见
-> `../features/F090-approval-hub-needs-me.md`。本卡此前 deferred 状态由本次设计覆盖，
-> 但实现/验收尚未发生；是否转 implemented 以实现证据为准。
+> `../features/F090-approval-hub-needs-me.md`。实现已合入 `df0eb182b`（PR #456）；
+> 当前状态 implemented/merged，未部署、live acceptance 未声明。
 
 > **DP-MERGE-1=D 影响注（2026-10-25）**：Q3 已冻结——approval decide（operator-only）与 merge:execute（daemon service principal，无 MCP/REST 暴露）是两个 auth 面。详见 `../architecture/merge-authority-drift-audit.md` §9。
 
@@ -31,7 +31,7 @@ updated: 2026-12-11
 
 | 项 | 值 |
 |---|---|
-| decision | **R0/R1 契约复用；F090 只接 generic `approval.request`（design，未实现）** |
+| decision | **R0/R1 契约复用；F090 只接 generic `approval.request`（v1 implemented `df0eb182b`；live acceptance pending）** |
 | priority | **P0** |
 | codeteam W | W4 / W7 |
 | 一句话 | producer 拥有决定真相；operator 是唯一 decide 身份；Hub 只做统一投影、精确来源与回执。 |
@@ -50,7 +50,7 @@ updated: 2026-12-11
 - **代码面**：`ApprovalPanel`、`ApprovalItemCard`、`ApprovalProvenanceLinks`、`F306ApprovalAdapter`、`DispatchProposalStore`、`F139ApprovalAdapter`。
 - **不采用**：聊天里的 approval rich block、agent 通过正文伪造审批、approved 但无 effect proof、中央 proposal 总表、把 Task/custody 当审批前置。
 
-## F090 design delta（2026-12-11，design only）
+## F090 design delta（2026-12-11；v1 implemented `df0eb182b`）
 
 | Clowder 契约 | SAT F090 v1 | 说明 |
 |---|---|---|
@@ -67,6 +67,11 @@ updated: 2026-12-11
 **不复制**：Clowder 的 11-producer registry、task-first approvals 表、custody/action lease、
 classic Hub 兼容。**复用**：双锚、producer-owned truth、operator-only decide、
 read-through projection、coverage/unavailable 语义、receipt 与 exact return。
+
+**Implementation record (2026-12-11)**：`approval_requests` 表（migration 017）、
+approvals service/store、browser routes、Needs Me 读投影与 A2A tools 已随 PR #456
+合入 `df0eb182b`；review 修复 F1/F2/F4/R1 一并合入。未部署 runtime，live acceptance
+仍未声明；Deferred 项见 feature doc。
 
 ## Historical task-first mapping (superseded; not v1)
 

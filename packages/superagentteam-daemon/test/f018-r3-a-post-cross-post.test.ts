@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { LoopGuardService } from "../src/domains/a2a/loop-guard.ts";
 import { type A2AToolContext, A2AToolError, A2AToolService } from "../src/domains/a2a/tools/tool-service.ts";
 import { buildRegistry } from "../src/domains/agents/registry.ts";
+import { ApprovalService, ApprovalStore } from "../src/domains/approvals/index.ts";
 import { InvocationCredentialStore } from "../src/domains/credentials/store.ts";
 import { InvocationRecordStore, TurnExecutionStore } from "../src/domains/invocation/index.ts";
 import { MessageStore } from "../src/domains/messages/store.ts";
@@ -100,7 +101,24 @@ function makeWorld(allowedTools: string[] = ["post_message", "cross_post_message
 		now: 4,
 	});
 	const loopGuard = new LoopGuardService({ turns, messages, drafts });
-	const service = new A2AToolService({ db: fd.db, registry, threads, messages, queue, credentials, loopGuard });
+	const approvals = new ApprovalService({
+		db: fd.db,
+		store: new ApprovalStore(fd.db),
+		threads,
+		messages,
+		queue,
+		registry,
+	});
+	const service = new A2AToolService({
+		db: fd.db,
+		registry,
+		threads,
+		messages,
+		queue,
+		credentials,
+		loopGuard,
+		approvals,
+	});
 	return { fd, threads, messages, queue, credentials, service };
 }
 

@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 
 import type { Hold, InvocationCredential, ThreadContextInput, TurnExecution } from "@superagentteam/shared/types";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../../observability/runtime-telemetry.ts";
+import { ApprovalError } from "../../approvals/index.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
 import type { HoldCommandRunner } from "../../holds/command-runner.ts";
 import { HoldError } from "../../holds/index.ts";
@@ -235,7 +236,8 @@ export class A2AControlServer {
 				error instanceof A2AControlError ||
 				error instanceof A2AToolError ||
 				error instanceof RichBlockError ||
-				error instanceof HoldError
+				error instanceof HoldError ||
+				error instanceof ApprovalError
 			) {
 				this.reply(socket, { id: request.id, ok: false, error: { code: error.code, message: error.message } });
 				return;
@@ -356,6 +358,15 @@ export class A2AControlServer {
 					break;
 				case "superagentteam_get_hold_status":
 					result = this.handleGetHoldStatus(credential, input);
+					break;
+				case "superagentteam_request_approval":
+					result = this.deps.a2aTools.requestApproval(ctx, input);
+					break;
+				case "superagentteam_get_approval":
+					result = this.deps.a2aTools.getApproval(ctx, input);
+					break;
+				case "superagentteam_withdraw_approval":
+					result = this.deps.a2aTools.withdrawApproval(ctx, input);
 					break;
 			}
 			span?.setStatus("ok");

@@ -287,11 +287,14 @@ describe("F018 R5-a A2A control bridge", () => {
 		expect([...tools.keys()].sort()).toEqual([
 			"superagentteam_create_rich_block",
 			"superagentteam_cross_post_message",
+			"superagentteam_get_approval",
 			"superagentteam_get_hold_status",
 			"superagentteam_hold_ball",
 			"superagentteam_multi_mention",
 			"superagentteam_post_message",
+			"superagentteam_request_approval",
 			"superagentteam_thread_context",
+			"superagentteam_withdraw_approval",
 		]);
 		const executed = await tools.get("superagentteam_post_message")!.execute("tc-1", {
 			bodyMd: "extension hello",

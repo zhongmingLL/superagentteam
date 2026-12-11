@@ -386,11 +386,14 @@ describe("F018 R3-b multi_mention create", () => {
 				[
 					"cross_post_message",
 					"create_rich_block",
+					"get_approval",
 					"get_hold_status",
 					"hold_ball",
 					"multi_mention",
 					"post_message",
+					"request_approval",
 					"thread_context",
+					"withdraw_approval",
 				].sort(),
 			);
 		}

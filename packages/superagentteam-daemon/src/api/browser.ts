@@ -7,6 +7,7 @@ import type { RuntimeTelemetry } from "../observability/runtime-telemetry.ts";
 import { verifyConsoleToken } from "./console-link.ts";
 import { sendError, sendJson } from "./http.ts";
 import { type AgentRoutes, createAgentRoutes } from "./routes/agents.ts";
+import { type ApprovalRoutes, createApprovalRoutes } from "./routes/approvals.ts";
 import { type ArtifactRoutes, createArtifactRoutes } from "./routes/artifacts.ts";
 import { type AttachmentRoutes, createAttachmentRoutes } from "./routes/attachments.ts";
 import type { ApiRouteContext } from "./routes/context.ts";
@@ -18,6 +19,7 @@ import { createLegacyRoutes, type LegacyRoutes } from "./routes/legacy.ts";
 import { createLiveRoutes, type LiveRoutes } from "./routes/live.ts";
 import { createMessageActionRoutes, type MessageActionRoutes } from "./routes/message-actions.ts";
 import { createMessageRoutes, type MessageRoutes } from "./routes/messages.ts";
+import { createNeedsMeRoutes, type NeedsMeRoutes } from "./routes/needs-me.ts";
 import { createProjectRoutes, type ProjectRoutes } from "./routes/projects.ts";
 import { createQueueRoutes, type QueueRoutes } from "./routes/queue.ts";
 import { createSchedulerRoutes, type SchedulerRoutes } from "./routes/scheduler.ts";
@@ -106,6 +108,12 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 		: null;
 	const messageActionRoutes: MessageActionRoutes | null = options.a2a
 		? createMessageActionRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus, clock })
+		: null;
+	const approvalRoutes: ApprovalRoutes | null = options.a2a
+		? createApprovalRoutes({ runtime: options.a2a.runtime })
+		: null;
+	const needsMeRoutes: NeedsMeRoutes | null = options.a2a
+		? createNeedsMeRoutes({ runtime: options.a2a.runtime })
 		: null;
 	const workspaceRoutes: WorkspaceRoutes | null = options.a2a
 		? createWorkspaceRoutes({ runtime: options.a2a.runtime })
@@ -290,6 +298,8 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (queueRoutes && (await queueRoutes.handle(request, response, url, context))) return true;
 			if (schedulerRoutes && (await schedulerRoutes.handle(request, response, url, context))) return true;
 			if (holdRoutes && (await holdRoutes.handle(request, response, url, context))) return true;
+			if (approvalRoutes && (await approvalRoutes.handle(request, response, url, context))) return true;
+			if (needsMeRoutes && (await needsMeRoutes.handle(request, response, url, context))) return true;
 			if (sessionRoutes && (await sessionRoutes.handle(request, response, url, context))) return true;
 			if (telemetryRoutes && (await telemetryRoutes.handle(request, response, url, context))) return true;
 			if (liveRoutes?.handle(request, response, url, context)) return true;
@@ -307,6 +317,8 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 				!labelRoutes ||
 				!messageRoutes ||
 				!messageActionRoutes ||
+				!approvalRoutes ||
+				!needsMeRoutes ||
 				!workspaceRoutes ||
 				!attachmentRoutes ||
 				!artifactRoutes ||

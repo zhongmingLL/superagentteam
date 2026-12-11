@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import { MAX_A2A_DEPTH, type StoredMessage } from "@superagentteam/shared/types";
+import { type ApprovalRequestInput, MAX_A2A_DEPTH, type StoredMessage } from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
 import type { ChangeBus } from "../../../infrastructure/events/bus.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
+import type { ApprovalService } from "../../approvals/index.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
@@ -25,6 +26,9 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"thread_context",
 	"hold_ball",
 	"get_hold_status",
+	"request_approval",
+	"get_approval",
+	"withdraw_approval",
 ] as const;
 
 export type A2ACredentialTool = (typeof A2A_CREDENTIAL_TOOL_NAMES)[number];
@@ -131,6 +135,7 @@ export interface A2AToolServiceDeps {
 	queue: QueueLedgerStore;
 	credentials: InvocationCredentialStore;
 	loopGuard: LoopGuardService;
+	approvals: ApprovalService;
 	changeBus?: ChangeBus;
 	/** F075: kick the daemon drain immediately after a targeted tool admission. */
 	onQueueAdmitted?: (threadId: string) => void;
@@ -239,6 +244,53 @@ export class A2AToolService {
 			targetThreadId: admitted.targetThreadId,
 			...(admitted.warnPingPong ? { warnPingPong: true } : {}),
 		};
+	}
+
+	requestApproval(ctx: A2AToolContext, input: Record<string, unknown>): Record<string, unknown> {
+		const result = this.deps.approvals.request(input as unknown as ApprovalRequestInput, {
+			userId: ctx.userId,
+			agentId: ctx.callerAgentId,
+			threadId: ctx.threadId,
+			turnExecutionId: ctx.callerTurnExecutionId,
+			toolCallId: ctx.piExtToolCallId,
+			triggerMessageId: ctx.triggerMessageId ?? null,
+		});
+		return {
+			status: "open",
+			approvalId: result.approval.approval_id,
+			revision: result.approval.revision,
+			cardMessageId: result.approval.card_message_id,
+			expiresAt: result.approval.expires_at,
+			deduped: result.deduped,
+			replayed: result.replayed,
+		};
+	}
+
+	getApproval(ctx: A2AToolContext, input: Record<string, unknown>): unknown {
+		const approvalId = typeof input.approvalId === "string" ? input.approvalId.trim() : "";
+		const subjectRef = typeof input.subjectRef === "string" ? input.subjectRef.trim() : "";
+		if (approvalId !== "" && subjectRef !== "") {
+			fail("invalid_input", "approvalId and subjectRef are mutually exclusive");
+		}
+		if (approvalId === "" && subjectRef === "") {
+			fail("invalid_input", "approvalId or subjectRef is required");
+		}
+		return approvalId !== ""
+			? this.deps.approvals.getForAgent(ctx.userId, ctx.threadId, approvalId)
+			: this.deps.approvals.getForAgentBySubject(ctx.userId, ctx.threadId, ctx.callerAgentId, subjectRef);
+	}
+
+	withdrawApproval(ctx: A2AToolContext, input: Record<string, unknown>): unknown {
+		const approvalId = typeof input.approvalId === "string" ? input.approvalId.trim() : "";
+		const expectedRevision = input.expectedRevision;
+		if (approvalId === "") fail("invalid_input", "approvalId is required");
+		if (typeof expectedRevision !== "number" || !Number.isInteger(expectedRevision) || expectedRevision < 1) {
+			fail("invalid_input", "expectedRevision must be a positive integer");
+		}
+		return this.deps.approvals.withdraw(ctx.userId, ctx.threadId, ctx.callerAgentId, {
+			approvalId,
+			expectedRevision,
+		});
 	}
 
 	private admit(

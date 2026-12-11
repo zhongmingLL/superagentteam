@@ -2,13 +2,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-
-import { F018Database } from "../src/infrastructure/db/database.ts";
-import { F018_MIGRATIONS } from "../src/infrastructure/db/migrations/index.ts";
-import { RESPONSE_REPLY_TO_BACKFILL_UP } from "../src/infrastructure/db/migrations/016-response-reply-to-backfill.ts";
 import { InvocationRecordStore } from "../src/domains/invocation/records/store.ts";
 import { MessageStore } from "../src/domains/messages/store.ts";
 import { ThreadStore } from "../src/domains/threads/store.ts";
+import { F018Database } from "../src/infrastructure/db/database.ts";
+import { RESPONSE_REPLY_TO_BACKFILL_UP } from "../src/infrastructure/db/migrations/016-response-reply-to-backfill.ts";
+import { F018_MIGRATIONS } from "../src/infrastructure/db/migrations/index.ts";
 
 const dirs: string[] = [];
 
@@ -65,6 +64,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).toContain("holds");
 		expect(tables).toContain("hold_events");
 		expect(tables).toContain("hold_commands");
+		expect(tables).toContain("approval_requests");
 		// Greenfield guarantee: no task-first tables.
 		for (const legacyTable of ["tasks", "runs", "handoffs", "custody_events", "budgets", "reviews", "merges"]) {
 			expect(tables).not.toContain(legacyTable);
@@ -73,7 +73,7 @@ describe("F018 greenfield migration harness", () => {
 
 	it("applies pending migrations and is idempotent on re-run", () => {
 		const { db } = makeDb();
-		expect(db.migrateUp()).toBe(16);
+		expect(db.migrateUp()).toBe(17);
 		expect(db.migrateUp()).toBe(0);
 		expect(db.appliedVersions().map((row) => row.name)).toEqual([
 			"core",
@@ -92,6 +92,7 @@ describe("F018 greenfield migration harness", () => {
 			"holds",
 			"hold-commands",
 			"response-reply-to-backfill",
+			"approvals",
 		]);
 	});
 
@@ -115,6 +116,7 @@ describe("F018 greenfield migration harness", () => {
 			"holds",
 			"hold-commands",
 			"response-reply-to-backfill",
+			"approvals",
 		];
 		for (let length = names.length; length > 0; length -= 1) {
 			expect(db.appliedVersions().map((row) => row.name)).toEqual(names.slice(0, length));
@@ -133,7 +135,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).not.toContain("holds");
 		expect(tables).not.toContain("hold_events");
 		expect(tables).not.toContain("hold_commands");
-		expect(db.migrateUp()).toBe(16);
+		expect(db.migrateUp()).toBe(17);
 	});
 
 	it("adds rich_blocks_json to response_drafts with an empty-array default", () => {
@@ -170,6 +172,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).toContain("multi_mention_requests");
 		expect(tables).toContain("multi_mention_responses");
 		expect(tables).toContain("multi_mention_callbacks");
+		expect(db.migrateDown()).toBe(true); // approvals
 		expect(db.migrateDown()).toBe(true); // response-reply-to-backfill
 		expect(db.migrateDown()).toBe(true); // hold-commands
 		expect(db.migrateDown()).toBe(true); // holds

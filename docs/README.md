@@ -3,7 +3,7 @@ title: "SuperAgentTeam 文档索引"
 doc_kind: index
 status: active
 created: 2026-10-21
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 
 # SuperAgentTeam 文档
@@ -146,6 +146,7 @@ updated: 2026-12-08
 | [`features/F086-scheduled-trigger-engine.md`](features/F086-scheduled-trigger-engine.md) | F086：Scheduled Trigger Engine v1（once/cron、fire admission、message+queue delivery、run ledger、recovery） |
 | [`features/F087-hold-ball.md`](features/F087-hold-ball.md) | F087：Agent hold ball（F086 scheduler consumer；有界自唤醒等待；timer/command/event 分期） |
 | [`features/F088-message-receipts.md`](features/F088-message-receipts.md) | F088：Message receipts（Clowder-style per-target delivery/reply receipt；用户/agent 消息回执 + 看回复/跳到原文） |
+| [`features/F090-approval-hub-needs-me.md`](features/F090-approval-hub-needs-me.md) | F090：Approval Hub / Needs Me（Clowder F246/F310 调研；通用 approval.request producer、operator-only decide、receipt、Needs Me 读投影；design gate） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

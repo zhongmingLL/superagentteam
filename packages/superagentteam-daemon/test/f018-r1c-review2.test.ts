@@ -352,6 +352,7 @@ describe("004 down rebuilds attempts without session/worker FKs", () => {
 		dirs.push(dir);
 		const db = new F018Database({ path: join(dir, "f018.db"), noMigrate: true });
 		db.migrateUp();
+		db.migrateDown(); // drops 017 (approvals)
 		db.migrateDown(); // drops 016 (response reply-to backfill)
 		db.migrateDown(); // drops 015 (hold commands)
 		db.migrateDown(); // drops 014 (holds)

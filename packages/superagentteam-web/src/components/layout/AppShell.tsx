@@ -5,11 +5,13 @@ import { useThreadStore } from "@/domains/thread/store";
 import { useNewThreadDialog } from "@/domains/thread/dialog-store";
 import { projectDisplayName } from "@/domains/thread/projects";
 import { useAgentStore } from "@/domains/agent/store";
+import { useApprovalsStore } from "@/domains/approvals/store";
 import { applyTheme, readTheme, type Theme } from "@/lib/theme";
 import { ThreadSidebar } from "@/components/threads/ThreadSidebar";
 import { NewThreadDialog } from "@/components/threads/NewThreadDialog";
 import { NavRail } from "@/components/layout/NavRail";
 import { RightRailButton } from "@/components/layout/RightRailButton";
+import { NeedsMeTopbarButton } from "@/components/approvals/NeedsMeTopbarButton";
 import { Icon } from "@/components/ui/Icon";
 import { usePolling } from "@/lib/polling";
 
@@ -29,6 +31,7 @@ export function AppShell() {
 	const detail = useThreadStore((state) => state.detail);
 	const loadAgents = useAgentStore((state) => state.load);
 	const refreshAgents = useAgentStore((state) => state.refresh);
+	const refreshNeedsMeSummary = useApprovalsStore((state) => state.refreshSummary);
 	const location = useLocation();
 	const navigate = useNavigate();
 	const dialogOpen = useNewThreadDialog((state) => state.open);
@@ -39,10 +42,12 @@ export function AppShell() {
 	const activeThread = detail?.id === activeThreadId ? detail : threads.find((thread) => thread.id === activeThreadId);
 	const isSettings = location.pathname.startsWith("/settings");
 	const isScheduled = location.pathname.startsWith("/scheduled");
-	const isStandalone = isSettings || isScheduled;
+	const isNeedsMe = location.pathname.startsWith("/needs-me");
+	const isStandalone = isSettings || isScheduled || isNeedsMe;
 
 	usePolling(refresh, { intervalMs: 10_000 });
 	usePolling(refreshAgents, { intervalMs: 10_000 });
+	usePolling(async () => (await refreshNeedsMeSummary()) !== null, { intervalMs: 15_000 });
 
 	useEffect(() => {
 		void loadAgents();
@@ -79,7 +84,7 @@ export function AppShell() {
 					onClick={() => setSidebarOpen(false)}
 				/>
 			) : null}
-			<main className={`st-main${isSettings ? " is-settings" : isScheduled ? " is-standalone" : " is-thread-layout"}`}>
+			<main className={`st-main${isSettings ? " is-settings" : isStandalone ? " is-standalone" : " is-thread-layout"}`}>
 				{isStandalone ? null : (
 					<header className="st-topbar">
 						<div className="st-topbar-main">
@@ -108,6 +113,7 @@ export function AppShell() {
 								)}
 							</div>
 							<div className="st-topbar-actions">
+								<NeedsMeTopbarButton />
 								<RightRailButton threadId={activeThreadId} />
 								<button
 									type="button"

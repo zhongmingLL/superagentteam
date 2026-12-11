@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { NeedsMeNavItem } from "@/components/approvals/NeedsMeNavItem";
 import type { Theme } from "@/lib/theme";
 
 export interface NavRailProps {
@@ -65,6 +66,7 @@ export function NavRail({ theme, onToggleTheme }: NavRailProps) {
 				<Icon name="clock" size={18} />
 				<span className="st-nav-item-label">Schedule</span>
 			</Link>
+			<NeedsMeNavItem />
 			<RailButton icon="tasks" label="Tasks" disabled title="Tasks 页面尚未实现" />
 			<RailButton icon="memory" label="Memory" disabled title="Memory 页面尚未实现" />
 			<span className="st-nav-spacer" />

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import type { ApprovalItem } from "@superagentteam/shared/types";
 
 import { Composer } from "@/components/chat/Composer";
 import { MessageList } from "@/components/chat/MessageList";
@@ -11,6 +12,7 @@ import { useA2AStore } from "@/domains/a2a/store";
 import { useAgentStore } from "@/domains/agent/store";
 import type { MessageView } from "@/domains/chat/api";
 import { useChatStore } from "@/domains/chat/store";
+import { useApprovalsStore } from "@/domains/approvals/store";
 import type { ChangeTopic } from "@/domains/events/client";
 import { useExecutionStore } from "@/domains/events/execution-store";
 import { useEventStore } from "@/domains/events/store";
@@ -24,6 +26,7 @@ import { usePolling } from "@/lib/polling";
 import { onWorkspaceOpen } from "@/lib/workspace-events";
 
 const EMPTY_HOLDS: HoldView[] = [];
+const EMPTY_APPROVALS: ApprovalItem[] = [];
 
 export function ThreadPage() {
 	const { threadId } = useParams<{ threadId: string }>();
@@ -56,6 +59,11 @@ export function ThreadPage() {
 	const replyTo = useChatStore((state) => state.replyTo);
 	const setReplyTo = useChatStore((state) => state.setReplyTo);
 	const respondToRichBlock = useChatStore((state) => state.respondToRichBlock);
+	const threadApprovals = useApprovalsStore((state) =>
+		state.threadId === threadId ? state.threadApprovals : EMPTY_APPROVALS,
+	);
+	const loadThreadApprovals = useApprovalsStore((state) => state.loadThread);
+	const decideApproval = useApprovalsStore((state) => state.decide);
 	const reset = useChatStore((state) => state.reset);
 	const a2aThreadId = useA2AStore((state) => state.threadId);
 	const a2aQueue = useA2AStore((state) => state.queue);
@@ -234,14 +242,16 @@ export function ThreadPage() {
 			if (topics.includes("messages")) {
 				void refresh();
 				void refreshHolds();
+				if (threadId) void loadThreadApprovals(threadId);
 			}
 			if (topics.includes("queue") || topics.includes("live")) void refreshA2A();
 			if (topics.includes("thread") && threadId) {
 				void loadDetail(threadId);
 				void refreshThreads();
+				void loadThreadApprovals(threadId);
 			}
 		},
-		[refresh, refreshHolds, refreshA2A, loadDetail, refreshThreads, threadId],
+		[refresh, refreshHolds, refreshA2A, loadDetail, refreshThreads, loadThreadApprovals, threadId],
 	);
 	useLayoutEffect(() => {
 		if (!threadId) return;
@@ -264,6 +274,7 @@ export function ThreadPage() {
 		void loadLatest(threadId);
 		void loadA2A(threadId);
 		void loadHolds(threadId);
+		void loadThreadApprovals(threadId);
 		return () => {
 			reset();
 			resetA2A();
@@ -271,7 +282,21 @@ export function ThreadPage() {
 			const workspace = useWorkspaceStore.getState();
 			if (workspace.threadId === threadId) workspace.close();
 		};
-	}, [threadId, loadDetail, loadLatest, loadA2A, loadHolds, reset, resetA2A, resetHolds]);
+	}, [threadId, loadDetail, loadLatest, loadA2A, loadHolds, loadThreadApprovals, reset, resetA2A, resetHolds]);
+
+	const approvalsMap = useMemo(
+		() => new Map(threadApprovals.map((approval) => [approval.approvalId, approval])),
+		[threadApprovals],
+	);
+	const handleDecideApproval = useCallback(
+		async (approvalId: string, decision: "accepted" | "rejected", reason?: string) => {
+			await decideApproval(approvalId, decision, reason);
+			if (threadId) await loadThreadApprovals(threadId);
+			await refresh();
+		},
+		[decideApproval, loadThreadApprovals, refresh, threadId],
+	);
+	const openNeedsMe = useCallback(() => navigate("/needs-me"), [navigate]);
 
 	useEffect(() => {
 		if (!threadId || !a2aMatches || a2aDrafts.length === 0) return;
@@ -446,6 +471,9 @@ export function ThreadPage() {
 				holds={activeHolds}
 				cancelingHoldId={cancelingHoldId}
 				onCancelHold={deleted ? undefined : handleCancelHoldAction}
+				approvals={approvalsMap}
+				onDecideApproval={deleted ? undefined : handleDecideApproval}
+				onOpenNeedsMe={openNeedsMe}
 			/>
 			{a2aMatches && (a2aStatus === "error" || a2aError !== undefined) ? (
 				<p className="st-a2a-degraded" role="status">

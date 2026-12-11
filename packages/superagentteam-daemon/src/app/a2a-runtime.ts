@@ -9,6 +9,7 @@ import { A2AControlServer } from "../domains/a2a/tools/control.ts";
 import { ThreadContextService } from "../domains/a2a/tools/thread-context.ts";
 import { A2AToolService } from "../domains/a2a/tools/tool-service.ts";
 import type { AgentRegistry } from "../domains/agents/registry.ts";
+import { ApprovalService, ApprovalStore } from "../domains/approvals/index.ts";
 import { AttachmentStore } from "../domains/attachments/store.ts";
 import { HistoryAssembler } from "../domains/context/assembler.ts";
 import { InvocationCredentialStore } from "../domains/credentials/store.ts";
@@ -79,6 +80,8 @@ export interface A2ARuntime {
 	credentials: InvocationCredentialStore;
 	drafts: ResponseDraftStore;
 	multiMention: MultiMentionStore;
+	approvalStore: ApprovalStore;
+	approvals: ApprovalService;
 	a2aTools: A2AToolService;
 	threadContext: ThreadContextService;
 	multiMentionOrchestrator: MultiMentionOrchestrator;
@@ -184,6 +187,18 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		changeBus: deps.changeBus,
 	});
 	const loopGuard = new LoopGuardService({ turns, messages, drafts });
+	const approvalStore = new ApprovalStore(db);
+	const approvals = new ApprovalService({
+		db,
+		store: approvalStore,
+		threads,
+		messages,
+		queue,
+		registry: deps.registry,
+		changeBus: deps.changeBus,
+		onQueueAdmitted: deps.onQueueAdmitted,
+		clock,
+	});
 	const a2aTools = new A2AToolService({
 		db,
 		registry: deps.registry,
@@ -192,6 +207,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		queue,
 		credentials,
 		loopGuard,
+		approvals,
 		changeBus: deps.changeBus,
 		onQueueAdmitted: deps.onQueueAdmitted,
 		clock,
@@ -360,6 +376,8 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		credentials,
 		drafts,
 		multiMention,
+		approvalStore,
+		approvals,
 		a2aTools,
 		threadContext,
 		multiMentionOrchestrator,

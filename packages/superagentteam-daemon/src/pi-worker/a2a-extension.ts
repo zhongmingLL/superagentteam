@@ -229,7 +229,7 @@ export default function superagentteamA2AExtension(pi: ExtensionAPI): void {
 		promptGuidelines: [
 			"Create a rich block only when it helps the reader scan the answer; 1-3 blocks is usually enough.",
 			"interactive is display-only in v1; never imply that its options can be clicked.",
-			"Never create approval or permission cards; use text and ask the operator instead.",
+			"Never create approval or permission cards; use superagentteam_request_approval for a real operator decision.",
 		],
 		parameters: Type.Unsafe(RICH_BLOCK_TOOL_SPEC.inputSchema),
 		async execute(toolCallId, params) {

@@ -1,0 +1,834 @@
+import { randomUUID } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+
+import {
+	APPROVAL_DEFAULT_EXPIRY_MS,
+	APPROVAL_IMPACT_MAX,
+	APPROVAL_MAX_EXPIRY_MS,
+	APPROVAL_MIN_EXPIRY_MS,
+	APPROVAL_OPEN_PER_REQUESTER_MAX,
+	APPROVAL_OPEN_PER_THREAD_MAX,
+	APPROVAL_PLAN_MAX,
+	APPROVAL_PRODUCER_ID,
+	APPROVAL_REASON_MAX,
+	APPROVAL_SUBJECT_REF_MAX,
+	APPROVAL_SUMMARY_MAX,
+	APPROVAL_TARGET_REF_MAX,
+	APPROVAL_TARGET_REFS_MAX,
+	APPROVAL_TITLE_MAX,
+	type ApprovalActionKind,
+	type ApprovalClosedReason,
+	type ApprovalDecisionInput,
+	type ApprovalDecisionResult,
+	type ApprovalItem,
+	type ApprovalRequestInput,
+	type ApprovalRequestKind,
+	type ApprovalResolution,
+	type ApprovalRisk,
+	type ApprovalWakeResult,
+	approvalRiskFloor,
+	maxApprovalRisk,
+} from "@superagentteam/shared/types";
+
+import { runInTransaction } from "../../infrastructure/db/database.ts";
+import type { ChangeBus } from "../../infrastructure/events/bus.ts";
+import type { AgentRegistry } from "../agents/registry.ts";
+import type { MessageStore } from "../messages/store.ts";
+import type { QueueLedgerStore } from "../queue/ledger/store.ts";
+import type { ThreadStore } from "../threads/store.ts";
+import { ApprovalError } from "./errors.ts";
+import type { ApprovalRow, ApprovalStore } from "./store.ts";
+
+const SYSTEM_TERMINAL_BY = "system:approval";
+
+function isUniqueConstraintError(error: unknown): boolean {
+	return error instanceof Error && /UNIQUE constraint failed/iu.test(error.message);
+}
+
+export interface ApprovalRequester {
+	userId: string;
+	agentId: string;
+	threadId: string;
+	turnExecutionId: string;
+	toolCallId: string;
+	triggerMessageId?: string | null;
+}
+
+export interface ApprovalOperator {
+	kind: "operator";
+	userId: string;
+}
+
+export interface ApprovalRequestResult {
+	approval: ApprovalRow;
+	deduped: boolean;
+	replayed: boolean;
+}
+
+export interface ApprovalServiceDeps {
+	db: DatabaseSync;
+	store: ApprovalStore;
+	threads: ThreadStore;
+	messages: MessageStore;
+	queue: QueueLedgerStore;
+	registry: AgentRegistry;
+	changeBus?: ChangeBus;
+	onQueueAdmitted?: (threadId: string) => void;
+	clock?: () => number;
+}
+
+interface NormalizedRequest {
+	subjectRef: string;
+	title: string;
+	summary: string;
+	impact: string;
+	requestKind: ApprovalRequestKind;
+	actionKind: ApprovalActionKind;
+	risk: ApprovalRisk;
+	planMd: string | null;
+	targetRefs: string[];
+	expiresAt: number | null;
+	supersedesApprovalId: string | null;
+}
+
+type DecideTxResult =
+	| { outcome: "decided"; row: ApprovalRow }
+	| { outcome: "replay"; row: ApprovalRow }
+	| { outcome: "expired"; row: ApprovalRow }
+	| { outcome: "source_unavailable"; row: ApprovalRow };
+
+type WithdrawTxResult =
+	| { outcome: "withdrawn"; row: ApprovalRow }
+	| { outcome: "replay"; row: ApprovalRow }
+	| { outcome: "source_unavailable"; row: ApprovalRow };
+
+const SECRET_PATTERNS: readonly RegExp[] = [
+	/-----BEGIN [A-Z ]*PRIVATE KEY-----/u,
+	/\bsk-[A-Za-z0-9_-]{20,}\b/u,
+	/\bgh[pousr]_[A-Za-z0-9]{20,}\b/u,
+	/\bBearer\s+[A-Za-z0-9._~+/=-]{20,}\b/u,
+	/\bAKIA[0-9A-Z]{16}\b/u,
+	/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/u,
+];
+
+function fail(code: ConstructorParameters<typeof ApprovalError>[0], message: string): never {
+	throw new ApprovalError(code, message);
+}
+
+function requireString(value: unknown, field: string, max: number): string {
+	if (typeof value !== "string") fail("approval_invalid_input", `${field} must be a string`);
+	const trimmed = value.trim();
+	if (trimmed === "") fail("approval_invalid_input", `${field} must not be empty`);
+	if (trimmed.length > max) fail("approval_invalid_input", `${field} must be at most ${max} characters`);
+	return trimmed;
+}
+
+function optionalString(value: unknown, field: string, max: number): string | null {
+	if (value === undefined || value === null) return null;
+	if (typeof value !== "string") fail("approval_invalid_input", `${field} must be a string`);
+	const trimmed = value.trim();
+	if (trimmed === "") return null;
+	if (trimmed.length > max) fail("approval_invalid_input", `${field} must be at most ${max} characters`);
+	return trimmed;
+}
+
+function readRequestKind(value: unknown): ApprovalRequestKind {
+	if (value !== "action" && value !== "plan") fail("approval_invalid_input", "requestKind must be action or plan");
+	return value;
+}
+
+function readActionKind(value: unknown): ApprovalActionKind {
+	if (value !== "read_only" && value !== "write" && value !== "destructive" && value !== "external") {
+		fail("approval_invalid_input", "actionKind must be read_only, write, destructive, or external");
+	}
+	return value;
+}
+
+function readRisk(value: unknown): ApprovalRisk | undefined {
+	if (value === undefined || value === null) return undefined;
+	if (value !== "low" && value !== "medium" && value !== "high") {
+		fail("approval_invalid_input", "risk must be low, medium, or high");
+	}
+	return value;
+}
+
+function readTargetRefs(value: unknown): string[] {
+	if (value === undefined || value === null) return [];
+	if (!Array.isArray(value)) fail("approval_invalid_input", "targetRefs must be an array");
+	if (value.length > APPROVAL_TARGET_REFS_MAX) {
+		fail("approval_invalid_input", `targetRefs must contain at most ${APPROVAL_TARGET_REFS_MAX} items`);
+	}
+	const refs: string[] = [];
+	for (const item of value) {
+		const ref = requireString(item, "targetRefs item", APPROVAL_TARGET_REF_MAX);
+		if (!refs.includes(ref)) refs.push(ref);
+	}
+	return refs;
+}
+
+function readExpiry(value: unknown, now: number): number | null {
+	if (value === undefined || value === null) return now + APPROVAL_DEFAULT_EXPIRY_MS;
+	if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value)) {
+		fail("approval_invalid_input", "expiresInMs must be an integer");
+	}
+	if (value < APPROVAL_MIN_EXPIRY_MS || value > APPROVAL_MAX_EXPIRY_MS) {
+		fail(
+			"approval_invalid_input",
+			`expiresInMs must be between ${APPROVAL_MIN_EXPIRY_MS} and ${APPROVAL_MAX_EXPIRY_MS}`,
+		);
+	}
+	return now + value;
+}
+
+function assertNoSecret(field: string, value: string | null): void {
+	if (value === null) return;
+	if (SECRET_PATTERNS.some((pattern) => pattern.test(value))) {
+		throw new ApprovalError(
+			"approval_secret_detected",
+			`${field} appears to contain a secret; reference it by name instead of pasting the value`,
+		);
+	}
+}
+
+function receiptMessageId(
+	approvalId: string,
+	resolution: ApprovalResolution,
+	closedReason?: ApprovalClosedReason,
+): string {
+	return resolution === "closed_without_decision"
+		? `msg:approval-receipt:${approvalId}:closed:${closedReason ?? "closed"}`
+		: `msg:approval-receipt:${approvalId}:${resolution}`;
+}
+
+function cardContent(input: Pick<NormalizedRequest, "title" | "summary" | "impact">): string {
+	return `审批请求：${input.title}\n\n${input.summary}\n\n批准后的影响：${input.impact}`;
+}
+
+function receiptContent(row: ApprovalRow, reason: string | null): string {
+	switch (row.resolution) {
+		case "accepted":
+			return `审批结果：已批准「${row.title}」。这只是 operator 的决定，不代表动作已执行；请 requester 自行核对后执行。`;
+		case "rejected":
+			return `审批结果：已拒绝「${row.title}」。${reason ? `拒绝理由：${reason}` : ""}`;
+		case "closed_without_decision":
+			switch (row.closed_reason) {
+				case "expired":
+					return `审批已关闭：「${row.title}」（已过期，未作出决定）。`;
+				case "withdrawn":
+					return `审批已撤回：「${row.title}」（requester 主动撤回）。`;
+				case "superseded":
+					return `审批已关闭：「${row.title}」（已被新的请求替代）。`;
+				case "source_unavailable":
+					return `审批已关闭：「${row.title}」（来源已不可用）。`;
+				default:
+					return `审批已关闭：「${row.title}」。`;
+			}
+		case "open":
+			return `审批仍待决定：「${row.title}」。`;
+	}
+}
+
+function decodeCursor(cursor: string | null | undefined): number {
+	if (cursor === null || cursor === undefined || cursor === "") return 0;
+	try {
+		const decoded = Number(Buffer.from(cursor, "base64").toString("utf8"));
+		if (!Number.isInteger(decoded) || decoded < 0) return 0;
+		return decoded;
+	} catch {
+		return 0;
+	}
+}
+
+function encodeCursor(offset: number): string {
+	return Buffer.from(String(offset), "utf8").toString("base64");
+}
+
+export class ApprovalService {
+	private readonly db: DatabaseSync;
+	private readonly store: ApprovalStore;
+	private readonly threads: ThreadStore;
+	private readonly messages: MessageStore;
+	private readonly queue: QueueLedgerStore;
+	private readonly registry: AgentRegistry;
+	private readonly changeBus?: ChangeBus;
+	private readonly onQueueAdmitted?: (threadId: string) => void;
+	private readonly clock: () => number;
+
+	constructor(deps: ApprovalServiceDeps) {
+		this.db = deps.db;
+		this.store = deps.store;
+		this.threads = deps.threads;
+		this.messages = deps.messages;
+		this.queue = deps.queue;
+		this.registry = deps.registry;
+		this.changeBus = deps.changeBus;
+		this.onQueueAdmitted = deps.onQueueAdmitted;
+		this.clock = deps.clock ?? Date.now;
+	}
+
+	request(input: ApprovalRequestInput, requester: ApprovalRequester): ApprovalRequestResult {
+		const now = this.clock();
+		this.sweep(now);
+		const normalized = this.normalizeRequest(input, now);
+		const thread = this.threads.get(requester.threadId);
+		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) {
+			fail("approval_thread_unavailable", "approval thread is unavailable");
+		}
+		if (thread.createdBy !== requester.userId) {
+			fail("approval_forbidden", "approval thread belongs to another user");
+		}
+		const agent = this.registry.agents.get(requester.agentId);
+		if (!agent || !agent.enabled) fail("approval_thread_unavailable", "requester agent is unavailable");
+
+		const byToolCall = this.store.getByToolCallId(requester.toolCallId);
+		if (byToolCall) {
+			if (byToolCall.subject_ref !== normalized.subjectRef) {
+				fail("approval_operation_conflict", "tool call already created a different approval subject");
+			}
+			return { approval: byToolCall, deduped: false, replayed: true };
+		}
+
+		const existing = this.store.findOpenBySubject(requester.userId, requester.agentId, normalized.subjectRef);
+		if (existing && existing.approval_id !== normalized.supersedesApprovalId) {
+			if (normalized.supersedesApprovalId) {
+				fail("approval_operation_conflict", "another open approval already uses this subjectRef");
+			}
+			return { approval: existing, deduped: true, replayed: false };
+		}
+
+		const approvalId = `appr_${randomUUID()}`;
+		const cardMessageId = `msg:approval-card:${approvalId}`;
+		let result: { row: ApprovalRow; deduped: boolean; replayed: boolean };
+		try {
+			result = runInTransaction(this.db, () => {
+				if (!normalized.supersedesApprovalId) {
+					const openForRequester = this.store.countOpenForRequester(requester.userId, requester.agentId, now);
+					if (openForRequester >= APPROVAL_OPEN_PER_REQUESTER_MAX) {
+						fail("approval_capacity", "too many open approvals for this requester in this thread");
+					}
+					if (this.store.countOpen(requester.userId, now) >= APPROVAL_OPEN_PER_THREAD_MAX) {
+						fail("approval_capacity", "too many open approvals in this thread");
+					}
+					const raced = this.store.findOpenBySubject(requester.userId, requester.agentId, normalized.subjectRef);
+					if (raced) return { row: raced, deduped: true, replayed: false };
+				} else {
+					const old = this.store.get(normalized.supersedesApprovalId);
+					if (!old || old.owner_user_id !== requester.userId || old.requester_agent_id !== requester.agentId) {
+						fail("approval_not_found", "approval to supersede was not found");
+					}
+					if (old.subject_ref !== normalized.subjectRef) {
+						fail("approval_operation_conflict", "superseded approval has a different subjectRef");
+					}
+					if (old.resolution === "open") {
+						if (!this.sourceAvailable(old)) {
+							this.closeSourceUnavailable(old, now);
+						} else {
+							const receipt = receiptMessageId(old.approval_id, "closed_without_decision", "superseded");
+							const closed = this.store.close({
+								approvalId: old.approval_id,
+								expectedRevision: old.revision,
+								closedReason: "superseded",
+								terminalAt: now,
+								terminalBy: SYSTEM_TERMINAL_BY,
+								receiptMessageId: receipt,
+								now,
+							});
+							if (!closed) fail("approval_stale", "approval to supersede changed");
+							this.appendReceipt(closed, null);
+						}
+					} else if (
+						!(old.resolution === "closed_without_decision" && old.closed_reason === "source_unavailable")
+					) {
+						fail("approval_already_terminal", "approval to supersede is terminal");
+					}
+				}
+
+				const message = this.messages.append({
+					id: cardMessageId,
+					threadId: requester.threadId,
+					from: { kind: "agent", agentId: requester.agentId },
+					content: cardContent(normalized),
+					replyTo: requester.triggerMessageId ?? undefined,
+					extra: { approval: { v: 1, approvalId } },
+					now,
+				});
+				const row = this.store.insert({
+					approvalId,
+					ownerUserId: requester.userId,
+					requesterAgentId: requester.agentId,
+					sourceThreadId: requester.threadId,
+					sourceMessageId: requester.triggerMessageId ?? null,
+					sourceTurnExecutionId: requester.turnExecutionId,
+					cardMessageId: message.id,
+					cardMessageSeq: message.seq,
+					requestToolCallId: requester.toolCallId,
+					subjectRef: normalized.subjectRef,
+					title: normalized.title,
+					summary: normalized.summary,
+					impact: normalized.impact,
+					requestKind: normalized.requestKind,
+					actionKind: normalized.actionKind,
+					risk: normalized.risk,
+					planMd: normalized.planMd,
+					targetRefs: normalized.targetRefs,
+					expiresAt: normalized.expiresAt,
+					now,
+				});
+				return { row, deduped: false, replayed: false };
+			});
+		} catch (error) {
+			if (isUniqueConstraintError(error)) {
+				const byTool = this.store.getByToolCallId(requester.toolCallId);
+				if (byTool) {
+					if (byTool.subject_ref !== normalized.subjectRef) {
+						fail("approval_operation_conflict", "tool call already created a different approval subject");
+					}
+					return { approval: byTool, deduped: false, replayed: true };
+				}
+				const raced = this.store.findOpenBySubject(requester.userId, requester.agentId, normalized.subjectRef);
+				if (raced) return { approval: raced, deduped: true, replayed: false };
+			}
+			throw error;
+		}
+		this.changeBus?.publish(requester.threadId, ["messages", "thread"], now);
+		return { approval: result.row, deduped: result.deduped, replayed: result.replayed };
+	}
+
+	getForAgent(ownerUserId: string, threadId: string, approvalId: string): ApprovalItem {
+		this.sweep(this.clock());
+		const row = this.store.get(approvalId);
+		if (!row || row.owner_user_id !== ownerUserId || row.source_thread_id !== threadId) {
+			fail("approval_not_found", "approval not found");
+		}
+		const thread = this.threads.get(row.source_thread_id);
+		const readState = this.threads.getReadState(ownerUserId, row.source_thread_id);
+		return this.buildItem(row, thread?.title ?? null, readState?.lastReadSeq ?? 0);
+	}
+
+	getForAgentBySubject(ownerUserId: string, threadId: string, agentId: string, subjectRef: string): ApprovalItem {
+		this.sweep(this.clock());
+		const row = this.store.findLatestBySubject(ownerUserId, agentId, subjectRef);
+		if (!row || row.owner_user_id !== ownerUserId || row.source_thread_id !== threadId) {
+			fail("approval_not_found", "approval not found");
+		}
+		const thread = this.threads.get(row.source_thread_id);
+		const readState = this.threads.getReadState(ownerUserId, row.source_thread_id);
+		return this.buildItem(row, thread?.title ?? null, readState?.lastReadSeq ?? 0);
+	}
+
+	withdraw(
+		ownerUserId: string,
+		threadId: string,
+		agentId: string,
+		input: { approvalId: string; expectedRevision: number },
+	): ApprovalItem {
+		const now = this.clock();
+		this.sweep(now);
+		const result = runInTransaction(this.db, (): WithdrawTxResult => {
+			const row = this.store.get(input.approvalId);
+			if (!row || row.owner_user_id !== ownerUserId || row.source_thread_id !== threadId) {
+				fail("approval_not_found", "approval not found");
+			}
+			if (row.requester_agent_id !== agentId) fail("approval_forbidden", "only the requester may withdraw");
+			if (row.resolution !== "open") {
+				if (row.resolution === "closed_without_decision" && row.closed_reason === "withdrawn") {
+					return { outcome: "replay", row };
+				}
+				fail("approval_already_terminal", "approval is already terminal");
+			}
+			if (row.revision !== input.expectedRevision) fail("approval_stale", "approval revision changed");
+			if (!this.sourceAvailable(row)) {
+				const closed = this.closeSourceUnavailable(row, now);
+				return { outcome: "source_unavailable", row: closed };
+			}
+			const receipt = receiptMessageId(row.approval_id, "closed_without_decision", "withdrawn");
+			const closed = this.store.close({
+				approvalId: row.approval_id,
+				expectedRevision: row.revision,
+				closedReason: "withdrawn",
+				terminalAt: now,
+				terminalBy: `agent:${agentId}`,
+				receiptMessageId: receipt,
+				now,
+			});
+			if (!closed) fail("approval_stale", "approval changed");
+			this.appendReceipt(closed, null);
+			return { outcome: "withdrawn", row: closed };
+		});
+		if (result.outcome === "source_unavailable") {
+			fail("approval_source_unavailable", "approval source is unavailable");
+		}
+		this.changeBus?.publish(threadId, ["messages", "thread"], now);
+		return this.buildItem(
+			result.row,
+			this.threads.get(result.row.source_thread_id)?.title ?? null,
+			this.threads.getReadState(ownerUserId, result.row.source_thread_id)?.lastReadSeq ?? 0,
+		);
+	}
+
+	decide(operator: ApprovalOperator, input: ApprovalDecisionInput): ApprovalDecisionResult {
+		if (operator.kind !== "operator") fail("approval_forbidden", "operator principal required");
+		const now = this.clock();
+		this.sweep(now);
+		const reason = optionalString(input.reason, "reason", APPROVAL_REASON_MAX);
+		if (input.decision === "rejected" && reason === null) {
+			fail("approval_reason_required", "a rejection reason is required");
+		}
+		const result = runInTransaction(this.db, (): DecideTxResult => {
+			const row = this.store.get(input.approvalId);
+			if (!row || row.owner_user_id !== operator.userId) fail("approval_not_found", "approval not found");
+			if (row.resolution !== "open") {
+				if (row.resolution === "closed_without_decision" && row.closed_reason === "expired") {
+					fail("approval_expired", "approval has expired");
+				}
+				if (
+					row.resolution === input.decision &&
+					row.decision_operation_id === input.operationId &&
+					(row.decision_reason ?? null) === reason
+				) {
+					return { outcome: "replay", row };
+				}
+				if (row.decision_operation_id === input.operationId) {
+					fail("approval_operation_conflict", "operationId was already used for a different decision");
+				}
+				fail("approval_already_terminal", "approval is already terminal");
+			}
+			if (row.revision !== input.expectedRevision) fail("approval_stale", "approval revision changed");
+			if (!this.sourceAvailable(row)) {
+				const closed = this.closeSourceUnavailable(row, now);
+				return { outcome: "source_unavailable", row: closed };
+			}
+			const receipt = receiptMessageId(row.approval_id, input.decision);
+			const updated = this.store.updateDecision({
+				approvalId: row.approval_id,
+				expectedRevision: row.revision,
+				resolution: input.decision,
+				terminalAt: now,
+				terminalBy: operator.userId,
+				reason,
+				operationId: input.operationId,
+				receiptMessageId: receipt,
+				now,
+			});
+			if (!updated) fail("approval_stale", "approval changed");
+			this.appendReceipt(updated, reason);
+			return { outcome: "decided", row: updated };
+		});
+		if (result.outcome === "source_unavailable") {
+			fail("approval_source_unavailable", "approval source is unavailable");
+		}
+		if (result.outcome === "replay") {
+			return {
+				approval: this.buildItem(
+					result.row,
+					this.threads.get(result.row.source_thread_id)?.title ?? null,
+					this.threads.getReadState(operator.userId, result.row.source_thread_id)?.lastReadSeq ?? 0,
+				),
+				receiptMessageId:
+					result.row.receipt_message_id ?? receiptMessageId(result.row.approval_id, result.row.resolution),
+				wake: { state: "skipped", reason: "already_decided" },
+			};
+		}
+		const wake = this.enqueueWake(result.row);
+		this.changeBus?.publish(result.row.source_thread_id, ["messages", "thread"], now);
+		return {
+			approval: this.buildItem(
+				result.row,
+				this.threads.get(result.row.source_thread_id)?.title ?? null,
+				this.threads.getReadState(operator.userId, result.row.source_thread_id)?.lastReadSeq ?? 0,
+			),
+			receiptMessageId: result.row.receipt_message_id!,
+			wake,
+		};
+	}
+
+	notify(operator: ApprovalOperator, approvalId: string): ApprovalWakeResult {
+		const row = this.store.get(approvalId);
+		if (!row || row.owner_user_id !== operator.userId) fail("approval_not_found", "approval not found");
+		if (row.resolution !== "accepted" && row.resolution !== "rejected") {
+			fail("approval_wake_unavailable", "only a decided approval can notify its requester");
+		}
+		return this.enqueueWake(row);
+	}
+
+	listNeedsMe(
+		ownerUserId: string,
+		options: { limit?: number; cursor?: string | null; includeSettled?: boolean } = {},
+	): {
+		items: ApprovalItem[];
+		counts: { open: number; unread: number; settled: number };
+		coverage: { state: "complete" | "partial"; unavailableSources: string[] };
+		nextCursor: string | null;
+	} {
+		const now = this.clock();
+		this.sweep(now);
+		const limit = Math.max(1, Math.min(100, options.limit ?? 50));
+		const offset = decodeCursor(options.cursor);
+		const rows = this.store.listOpen(ownerUserId, now, limit + 1, offset);
+		const hasMore = rows.length > limit;
+		const openRows = hasMore ? rows.slice(0, limit) : rows;
+		const items = openRows.map((row) => this.buildItem(row, row.thread_title, row.last_read_seq));
+		if (options.includeSettled) {
+			const settled = this.store.listSettled(ownerUserId, limit);
+			items.push(...settled.map((row) => this.buildItem(row, row.thread_title, row.last_read_seq)));
+		}
+		return {
+			items,
+			counts: {
+				open: this.store.countOpen(ownerUserId, now),
+				unread: this.store.countUnread(ownerUserId, now),
+				settled: this.store.countSettled(ownerUserId),
+			},
+			coverage: { state: "complete", unavailableSources: [] },
+			nextCursor: hasMore ? encodeCursor(offset + limit) : null,
+		};
+	}
+
+	summary(ownerUserId: string): {
+		open: number;
+		unread: number;
+		settled: number;
+		coverage: { state: "complete" | "partial"; unavailableSources: string[] };
+	} {
+		const now = this.clock();
+		this.sweep(now);
+		return {
+			open: this.store.countOpen(ownerUserId, now),
+			unread: this.store.countUnread(ownerUserId, now),
+			settled: this.store.countSettled(ownerUserId),
+			coverage: { state: "complete", unavailableSources: [] },
+		};
+	}
+
+	getForOperator(ownerUserId: string, approvalId: string): ApprovalItem {
+		const now = this.clock();
+		this.sweep(now);
+		const row = this.store.get(approvalId);
+		if (!row || row.owner_user_id !== ownerUserId) fail("approval_not_found", "approval not found");
+		const thread = this.threads.get(row.source_thread_id);
+		const readState = this.threads.getReadState(ownerUserId, row.source_thread_id);
+		return this.buildItem(row, thread?.title ?? null, readState?.lastReadSeq ?? 0);
+	}
+
+	listForThread(ownerUserId: string, threadId: string, includeSettled: boolean, limit = 100): ApprovalItem[] {
+		const thread = this.threads.get(threadId);
+		if (!thread || thread.createdBy !== ownerUserId) fail("approval_thread_unavailable", "thread is unavailable");
+		this.sweep(this.clock());
+		return this.store
+			.listByThread(threadId, includeSettled, Math.max(1, Math.min(200, limit)))
+			.map((row) => this.buildItem(row, row.thread_title, row.last_read_seq));
+	}
+
+	markSeen(ownerUserId: string, approvalId: string): { approvalId: string; unread: false } {
+		const now = this.clock();
+		const row = this.store.get(approvalId);
+		if (!row || row.owner_user_id !== ownerUserId) fail("approval_not_found", "approval not found");
+		this.threads.markRead(ownerUserId, row.source_thread_id, row.card_message_seq, now);
+		return { approvalId, unread: false };
+	}
+
+	sweep(now = this.clock()): number {
+		let changed = 0;
+		for (const candidate of this.store.listOpenForSweep()) {
+			const didClose = runInTransaction(this.db, () => {
+				const row = this.store.get(candidate.approval_id);
+				if (!row || row.resolution !== "open") return false;
+				if (!this.sourceAvailable(row)) {
+					this.closeSourceUnavailable(row, now);
+					return true;
+				}
+				if (row.expires_at === null || row.expires_at > now) return false;
+				const receipt = receiptMessageId(row.approval_id, "closed_without_decision", "expired");
+				const closed = this.store.close({
+					approvalId: row.approval_id,
+					expectedRevision: row.revision,
+					closedReason: "expired",
+					terminalAt: now,
+					terminalBy: SYSTEM_TERMINAL_BY,
+					receiptMessageId: receipt,
+					now,
+				});
+				if (!closed) return false;
+				this.appendReceipt(closed, null);
+				return true;
+			});
+			if (didClose) {
+				this.changeBus?.publish(candidate.source_thread_id, ["messages", "thread"], now);
+				changed += 1;
+			}
+		}
+		return changed;
+	}
+
+	private normalizeRequest(input: ApprovalRequestInput, now: number): NormalizedRequest {
+		const subjectRef = requireString(input.subjectRef, "subjectRef", APPROVAL_SUBJECT_REF_MAX);
+		const title = requireString(input.title, "title", APPROVAL_TITLE_MAX);
+		const summary = requireString(input.summary, "summary", APPROVAL_SUMMARY_MAX);
+		const impact = requireString(input.impact, "impact", APPROVAL_IMPACT_MAX);
+		const planMd = optionalString(input.planMd, "planMd", APPROVAL_PLAN_MAX);
+		const requestKind = readRequestKind(input.requestKind);
+		const actionKind = readActionKind(input.actionKind);
+		const requestedRisk = readRisk(input.risk);
+		const risk = maxApprovalRisk(approvalRiskFloor(actionKind), requestedRisk ?? "low");
+		const targetRefs = readTargetRefs(input.targetRefs);
+		const supersedesApprovalId = optionalString(input.supersedesApprovalId, "supersedesApprovalId", 200);
+		assertNoSecret("subjectRef", subjectRef);
+		assertNoSecret("title", title);
+		assertNoSecret("summary", summary);
+		assertNoSecret("impact", impact);
+		assertNoSecret("planMd", planMd);
+		for (const ref of targetRefs) assertNoSecret("targetRefs", ref);
+		return {
+			subjectRef,
+			title,
+			summary,
+			impact,
+			requestKind,
+			actionKind,
+			risk,
+			planMd,
+			targetRefs,
+			expiresAt: readExpiry(input.expiresInMs, now),
+			supersedesApprovalId,
+		};
+	}
+
+	private sourceAvailable(row: ApprovalRow): boolean {
+		const thread = this.threads.get(row.source_thread_id);
+		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) return false;
+		const card = this.messages.get(row.card_message_id);
+		return card !== null;
+	}
+
+	private closeSourceUnavailable(row: ApprovalRow, now: number): ApprovalRow {
+		const closed = this.store.close({
+			approvalId: row.approval_id,
+			expectedRevision: row.revision,
+			closedReason: "source_unavailable",
+			terminalAt: now,
+			terminalBy: SYSTEM_TERMINAL_BY,
+			receiptMessageId: null,
+			now,
+		});
+		if (!closed) fail("approval_stale", "approval changed while closing unavailable source");
+		return closed;
+	}
+
+	private appendReceipt(row: ApprovalRow, reason: string | null): string {
+		if (row.resolution === "open") throw new Error("cannot append a decision receipt for an open approval");
+		const id = receiptMessageId(row.approval_id, row.resolution, row.closed_reason ?? undefined);
+		const existing = this.messages.get(id);
+		if (existing) return id;
+		const terminal = row.terminal_at ?? this.clock();
+		this.messages.append({
+			id,
+			threadId: row.source_thread_id,
+			from: { kind: "system", service: "approval" },
+			content: receiptContent(row, reason),
+			replyTo: row.card_message_id,
+			extra: {
+				approvalDecision: {
+					v: 1,
+					approvalId: row.approval_id,
+					resolution: row.resolution,
+					...(row.closed_reason ? { closedReason: row.closed_reason } : {}),
+					...(reason ? { reason } : {}),
+					terminalAt: terminal,
+					terminalBy: row.terminal_by ?? SYSTEM_TERMINAL_BY,
+				},
+			},
+			now: terminal,
+		});
+		return id;
+	}
+
+	private enqueueWake(row: ApprovalRow): ApprovalWakeResult {
+		const receiptId = row.receipt_message_id;
+		if (!receiptId) return { state: "skipped", reason: "receipt_missing" };
+		const thread = this.threads.get(row.source_thread_id);
+		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) {
+			return { state: "skipped", reason: "thread_unavailable" };
+		}
+		const agent = this.registry.agents.get(row.requester_agent_id);
+		if (!agent || !agent.enabled) return { state: "skipped", reason: "agent_unavailable" };
+		const existing = this.queue.getBySource(row.source_thread_id, receiptId, 1);
+		if (existing) return { state: "enqueued", queueEntryId: existing.queueEntryId };
+		const receipt = this.messages.get(receiptId);
+		const content = receipt?.content ?? `审批结果：${row.title}`;
+		try {
+			const enqueued = this.queue.enqueue({
+				threadId: row.source_thread_id,
+				sourceRecordId: receiptId,
+				messageId: receiptId,
+				attempt: 1,
+				owner: { kind: "system", service: "approval" },
+				kind: "message_wake",
+				from: { kind: "system", service: "approval" },
+				content,
+				targets: [{ kind: "agent", id: row.requester_agent_id }],
+				priority: "normal",
+				execution: {
+					a2aParentTurnExecutionId: null,
+					a2aTriggerMessageId: receiptId,
+					a2aDepth: 0,
+					multiMentionRequestId: null,
+					multiMentionCallbackDepth: null,
+				},
+			});
+			if (enqueued.outcome === "conflict") return { state: "skipped", reason: "queue_conflict" };
+			if (enqueued.outcome === "replayed") {
+				return enqueued.entry
+					? { state: "enqueued", queueEntryId: enqueued.entry.queueEntryId }
+					: { state: "skipped", reason: "already_admitted" };
+			}
+			this.onQueueAdmitted?.(row.source_thread_id);
+			return { state: "enqueued", queueEntryId: enqueued.entry.queueEntryId };
+		} catch (error) {
+			const text = error instanceof Error ? error.message : String(error);
+			if (text.startsWith("queue_full")) return { state: "skipped", reason: "queue_full" };
+			return { state: "skipped", reason: "enqueue_failed" };
+		}
+	}
+
+	private buildItem(row: ApprovalRow, threadTitle: string | null, lastReadSeq: number): ApprovalItem {
+		const requester = this.registry.agents.get(row.requester_agent_id);
+		return {
+			kind: "approval",
+			approvalId: row.approval_id,
+			producerId: APPROVAL_PRODUCER_ID,
+			requester: {
+				agentId: row.requester_agent_id,
+				...(requester?.displayName ? { displayName: requester.displayName } : {}),
+			},
+			source: {
+				threadId: row.source_thread_id,
+				threadTitle,
+				messageId: row.source_message_id,
+			},
+			card: { messageId: row.card_message_id, seq: row.card_message_seq },
+			title: row.title,
+			summary: row.summary,
+			impact: row.impact,
+			requestKind: row.request_kind,
+			actionKind: row.action_kind,
+			risk: row.risk,
+			...(row.plan_md ? { planMd: row.plan_md } : {}),
+			targetRefs: this.store.targetRefs(row),
+			resolution: row.resolution,
+			...(row.closed_reason ? { closedReason: row.closed_reason } : {}),
+			...(row.terminal_at !== null ? { terminalAt: row.terminal_at } : {}),
+			...(row.terminal_by ? { terminalBy: row.terminal_by } : {}),
+			...(row.decision_reason ? { decisionReason: row.decision_reason } : {}),
+			unread: row.resolution === "open" && row.card_message_seq > lastReadSeq,
+			revision: row.revision,
+			createdAt: row.created_at,
+			...(row.expires_at !== null ? { expiresAt: row.expires_at } : {}),
+			navigation: {
+				threadId: row.source_thread_id,
+				messageId: row.card_message_id,
+				...(row.source_message_id ? { originMessageId: row.source_message_id } : {}),
+			},
+			...(row.receipt_message_id ? { receiptMessageId: row.receipt_message_id } : {}),
+		};
+	}
+}

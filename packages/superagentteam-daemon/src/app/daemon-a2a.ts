@@ -184,6 +184,11 @@ export class A2ADaemonControlPlane {
 			const recovery = this.runtime.startup.recover(this.clock());
 			this.recoveredInterruptedRuns = recovery.childrenInterrupted;
 			try {
+				this.runtime.approvals.sweep(this.clock());
+			} catch (error) {
+				this.recordLoopError(error);
+			}
+			try {
 				this.runtime.holdCommands?.recover(this.clock());
 			} catch (error) {
 				this.recordLoopError(error);
@@ -302,6 +307,11 @@ export class A2ADaemonControlPlane {
 		if (this.sweeping) return this.sweeping;
 		this.sweeping = (async () => {
 			await this.runtime.reaper.runOnce(this.clock());
+			try {
+				this.runtime.approvals.sweep(this.clock());
+			} catch (error) {
+				this.recordLoopError(error);
+			}
 			this.sweepWorkerDirs();
 			this.lastSweepAt = this.clock();
 			if (this.runtime.queue.countQueuedAll() > 0) this.requestDrain();

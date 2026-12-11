@@ -183,6 +183,118 @@ function seedReceiptThread(thread) {
 	db.close();
 }
 
+function seedApprovalThread(thread) {
+	const db = openDb();
+	const now = Date.now();
+	const triggerId = `msg:${thread.id}:1`;
+	const settledCardId = `msg:${thread.id}:2`;
+	const settledReceiptId = `msg:${thread.id}:3`;
+	const openCardId = `msg:${thread.id}:4`;
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 1,
+		authorId: thread.createdBy,
+		body: "请审批这次发布，先看方案再决定。",
+		createdAt: now - 10 * 60_000,
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 2,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "审批请求：昨天的发布\n\n确认昨天构建已通过验收。\n\n批准后的影响：仅记录决定，不自动执行。",
+		createdAt: now - 9 * 60_000,
+		extra: { approval: { v: 1, approvalId: "appr:f090-settled" } },
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 3,
+		authorKind: "system",
+		authorId: "approval",
+		body: "审批结果：已批准「昨天的发布」。这只是 operator 的决定，不代表动作已执行；请 requester 自行核对后执行。",
+		createdAt: now - 8 * 60_000,
+		extra: {
+			targetAgentIds: ["f064-agent"],
+			approvalDecision: {
+				v: 1,
+				approvalId: "appr:f090-settled",
+				resolution: "accepted",
+				terminalAt: now - 8 * 60_000,
+				terminalBy: thread.createdBy,
+			},
+		},
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 4,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "审批请求：发布 F090 到生产\n\n部署 F090 到生产环境。\n\n批准后的影响：生产环境会收到新构建，不做数据库迁移。",
+		createdAt: now - 6 * 60_000,
+		extra: { approval: { v: 1, approvalId: "appr:f090-open" } },
+	});
+	db.prepare(
+		`INSERT INTO approval_requests (
+			approval_id, producer_id, owner_user_id, requester_agent_id, source_thread_id, source_message_id,
+			source_turn_execution_id, card_message_id, card_message_seq, request_tool_call_id, subject_ref,
+			title, summary, impact, request_kind, action_kind, risk, plan_md, target_refs_json,
+			resolution, closed_reason, terminal_at, terminal_by, decision_reason, decision_operation_id,
+			receipt_message_id, revision, expires_at, created_at, updated_at
+		) VALUES (?, 'approval.request', ?, 'f064-agent', ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 'action', 'write', 'medium', NULL, '[]', ?, NULL, ?, ?, NULL, NULL, ?, ?, ?, ?, ?)`,
+	).run(
+		"appr:f090-settled",
+		thread.createdBy,
+		thread.id,
+		triggerId,
+		settledCardId,
+		2,
+		"tool:f090-settled",
+		"release:yesterday",
+		"昨天的发布",
+		"确认昨天构建已通过验收。",
+		"仅记录决定，不自动执行。",
+		"accepted",
+		now - 8 * 60_000,
+		thread.createdBy,
+		settledReceiptId,
+		2,
+		now + 7 * 24 * 60 * 60_000,
+		now - 9 * 60_000,
+		now - 8 * 60_000,
+	);
+	db.prepare(
+		`INSERT INTO approval_requests (
+			approval_id, producer_id, owner_user_id, requester_agent_id, source_thread_id, source_message_id,
+			source_turn_execution_id, card_message_id, card_message_seq, request_tool_call_id, subject_ref,
+			title, summary, impact, request_kind, action_kind, risk, plan_md, target_refs_json,
+			resolution, closed_reason, terminal_at, terminal_by, decision_reason, decision_operation_id,
+			receipt_message_id, revision, expires_at, created_at, updated_at
+		) VALUES (?, 'approval.request', ?, 'f064-agent', ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 'action', 'write', 'medium', ?, '[]', 'open', NULL, NULL, NULL, NULL, NULL, NULL, 1, ?, ?, ?)`,
+	).run(
+		"appr:f090-open",
+		thread.createdBy,
+		thread.id,
+		triggerId,
+		openCardId,
+		4,
+		"tool:f090-open",
+		"release:f090",
+		"发布 F090 到生产",
+		"部署 F090 到生产环境。",
+		"生产环境会收到新构建，不做数据库迁移。",
+		"Step 1: build\nStep 2: deploy\nStep 3: verify",
+		now + 7 * 24 * 60 * 60_000,
+		now - 6 * 60_000,
+		now - 6 * 60_000,
+	);
+	db.prepare("INSERT INTO thread_participants (thread_id, agent_id, joined_at) VALUES (?, 'f064-agent', ?)").run(
+		thread.id,
+		now - 10 * 60_000,
+	);
+	updateThreadActivity(db, thread.id, now - 6 * 60_000);
+	db.close();
+}
+
 function seedWorkspaceFixture(dir) {
 	mkdirSync(join(dir, "docs"), { recursive: true });
 	mkdirSync(join(dir, "src"), { recursive: true });
@@ -1132,6 +1244,15 @@ async function main() {
 		"F088 Message Receipts E2E",
 	]);
 	seedReceiptThread(receiptThread);
+	const approvalThread = jsonCli([
+		"thread",
+		"create",
+		"--project-path",
+		repoRoot,
+		"--title",
+		"F090 Approval Needs Me E2E",
+	]);
+	seedApprovalThread(approvalThread);
 	const liveThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F060 Live Stream E2E"]);
 	seedLiveThread(liveThread);
 	const a2aSourceThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F037 A2A Source E2E"]);

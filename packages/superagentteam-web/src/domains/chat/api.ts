@@ -1,4 +1,6 @@
 import type {
+	ApprovalCardExtra,
+	ApprovalDecisionExtra,
 	MessageAttachment,
 	MessageAttachmentInput,
 	MessageContent,
@@ -27,6 +29,8 @@ export interface MessageView {
 	updatedAt: number;
 	thinking?: string;
 	extra?: {
+		approval?: ApprovalCardExtra;
+		approvalDecision?: ApprovalDecisionExtra;
 		rich?: RichMessageExtra;
 		crossPost?: { sourceThreadId: string; sourceTriggerMessageId?: string };
 		multiMention?: {

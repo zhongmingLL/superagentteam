@@ -3,7 +3,7 @@ title: "clowder feature 复用矩阵"
 doc_kind: matrix
 status: approved
 created: 2026-10-24
-updated: 2026-11-24
+updated: 2026-12-11
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 ---
 
@@ -58,7 +58,7 @@ owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 | `ball-custody` | 球权、wait、action lease、managed hold | F167, F233, F254, F280 | W1/W5 | **R1** | `Handoff`/`custody_events` 映射；状态真相在 handoffs |
 | `bubble-pipeline` | provider event → visible bubble / dispatchRefs / terminal | F177, F183, F254, F264, F322 | W1/W7 | **R1** | W1 需要 response bubble/terminal 投影 |
 | `identity-session` | Agent identity、session、context continuity、thread access | F032, F088, F136, F171, F183, F211, F231, F262, F291, F296, F299, F320, F322 | W0/W1/W7 | **R0/R1** | AgentProfile/AgentSession/L0；P0 只取身份/session/role，F231/F296 个人 lane 不在卡内 |
-| `approval-index` | operator approval aggregation / producer registry | F246 | W4/W7 | **R0/R1** | approval decide operator-only；routine merge 按 `DP-MERGE-1=D` 走 merge-owner capability；双锚 |
+| `approval-index` | operator approval aggregation / producer registry | F246 | W4/W7 | **R0/R1 (F090 design)** | approval decide operator-only；双锚；F090 v1 只接 generic `approval.request`，Needs Me 无第二 store；routine merge 按 `DP-MERGE-1=D` 走 merge-owner capability |
 | `harness-eval` | harness contract、review verdict、eval/repair | F192, F266, F267, F278, F313 | W3/W6 | **R1** | P0 只取 verdict envelope/finding/lifecycle；F266/F267/F278 R2，F311 不进 |
 | `callback-auth` | invocation credential / agent-key / callback principal | F174, F178 | W2 | **R1** | per-invocation tool capability / 零 secret |
 | `managed-work` | admission / attempt identity | F275 | W1/W5 | **R1** | 映射 Task/Run identity；不新建 work surface；F073 主题归属在此，SOP 契约本体见 `sop-bulletin` slice |
@@ -91,7 +91,7 @@ owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 | `plugin` | **current** | `@superagentteam/skills` curated catalog + pi explicit skill path。 |
 | `ball-custody` | **deferred** | v1 不做 custody/handoff/wait；等 full A2A custody 重新立项。 |
 | `managed-work` | **deferred** | v1 不做 Task/Run/work admission；Invocation/Attempt 身份归 `dispatch`。 |
-| `approval-index` | **deferred** | v1 无 approvals 表；审批走 operator/human 流程；approval rich block 禁止。 |
+| `approval-index` | **design (F090)** | 2026-12-11 重新立项：v1 只接通用 `approval.request` producer；`approval_requests` 是该 producer 自己的 canonical store，不是 Hub 总表；Needs Me 无表；operator-only decide + receipt；未实现。approval rich block 仍禁止。 |
 | `sop-bulletin` | **deferred** | v1 的 SOP/backlog 真相是 `BACKLOG.md` + `docs/SOP.md` + skills，不是 runtime 表。 |
 | `harness-eval` | **deferred** | v1 不做 code delivery/review/merge/eval；等 code delivery 重新立项。 |
 

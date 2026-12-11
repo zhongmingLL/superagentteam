@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { HoldMessageExtra } from "@superagentteam/shared/types";
+import type { ApprovalItem } from "@superagentteam/shared/types";
 import { isImageAttachmentMimeType } from "@superagentteam/shared/types";
 
 import type { LiveInvocationView } from "@/domains/a2a/api";
@@ -8,6 +9,7 @@ import type { MessageView } from "@/domains/chat/api";
 import type { HoldView } from "@/domains/holds/api";
 import type { LiveExecutionMap, LiveExecutionState } from "@/domains/events/execution-store";
 import { HoldMessage } from "@/components/holds/HoldMessage";
+import { ApprovalCard, type ApprovalDecisionChoice } from "@/components/approvals/ApprovalCard";
 import type { ThreadView } from "@/domains/thread/api";
 import { initialForName, toneFor } from "@/lib/identity";
 import { formatElapsed, formatRelative } from "@/lib/time";
@@ -104,6 +106,13 @@ export interface MessageListProps {
 	holds?: readonly HoldView[];
 	cancelingHoldId?: string | null;
 	onCancelHold?: (holdId: string) => void;
+	approvals?: ReadonlyMap<string, ApprovalItem>;
+	onDecideApproval?: (
+		approvalId: string,
+		decision: ApprovalDecisionChoice,
+		reason?: string,
+	) => Promise<void>;
+	onOpenNeedsMe?: () => void;
 }
 
 function senderLabel(message: MessageView, agentLabel?: (agentId: string) => string): string {
@@ -487,6 +496,9 @@ const MessageRow = memo(function MessageRow({
 	holds,
 	cancelingHoldId,
 	onCancelHold,
+	approvals,
+	onDecideApproval,
+	onOpenNeedsMe,
 }: {
 	message: MessageView;
 	messagesById: ReadonlyMap<string, MessageView>;
@@ -513,6 +525,13 @@ const MessageRow = memo(function MessageRow({
 	holds?: readonly HoldView[];
 	cancelingHoldId?: string | null;
 	onCancelHold?: (holdId: string) => void;
+	approvals?: ReadonlyMap<string, ApprovalItem>;
+	onDecideApproval?: (
+		approvalId: string,
+		decision: ApprovalDecisionChoice,
+		reason?: string,
+	) => Promise<void>;
+	onOpenNeedsMe?: () => void;
 }) {
 	const sender = message.from.kind;
 	const holdExtra = message.extra?.hold as HoldMessageExtra | undefined;
@@ -533,6 +552,66 @@ const MessageRow = memo(function MessageRow({
 						cancelingId={cancelingHoldId}
 						onCancel={onCancelHold}
 					/>
+				</div>
+			</article>
+		);
+	}
+	const approvalRef = message.extra?.approval as { approvalId?: string } | undefined;
+	if (approvalRef?.approvalId) {
+		const approval = approvals?.get(approvalRef.approvalId);
+		return (
+			<article
+				className={`st-message is-system is-agent-column is-approval-message${highlighted ? " is-jump-highlight" : ""}`}
+				data-message-id={message.id}
+				data-testid="message-approval-card"
+			>
+				<div className="st-message-stack">
+					{approval ? (
+						<ApprovalCard
+							approval={approval}
+							variant="thread"
+							onDecide={
+								onDecideApproval
+									? (decision, reason) => onDecideApproval(approval.approvalId, decision, reason)
+									: undefined
+							}
+							onOpenNeedsMe={onOpenNeedsMe}
+							onJumpToMessage={onJumpToMessage}
+						/>
+					) : (
+						<div className="st-approval-fallback">
+							<strong>审批请求</strong>
+							<MessageContent content={message.content} />
+							{onOpenNeedsMe ? (
+								<button type="button" className="st-link-button" onClick={onOpenNeedsMe}>
+									打开 Needs Me
+								</button>
+							) : null}
+						</div>
+					)}
+				</div>
+			</article>
+		);
+	}
+	const decision = message.extra?.approvalDecision as { approvalId?: string } | undefined;
+	if (decision?.approvalId) {
+		const approval = approvals?.get(decision.approvalId);
+		return (
+			<article
+				className={`st-message is-system is-approval-receipt${highlighted ? " is-jump-highlight" : ""}`}
+				data-message-id={message.id}
+				data-testid="message-approval-receipt"
+			>
+				<div className="st-message-stack">
+					<div className="st-approval-receipt">
+						<strong>审批结果</strong>
+						<p>{message.content}</p>
+						{approval && onJumpToMessage ? (
+							<button type="button" className="st-link-button" onClick={() => onJumpToMessage(approval.card.messageId)}>
+								查看审批卡
+							</button>
+						) : null}
+					</div>
 				</div>
 			</article>
 		);
@@ -881,6 +960,9 @@ export function MessageList({
 	holds,
 	cancelingHoldId,
 	onCancelHold,
+	approvals,
+	onDecideApproval,
+	onOpenNeedsMe,
 }: MessageListProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const positionedThread = useRef<string | null>(null);
@@ -1172,6 +1254,9 @@ export function MessageList({
 					holds={holds}
 					cancelingHoldId={cancelingHoldId}
 					onCancelHold={onCancelHold}
+					approvals={approvals}
+					onDecideApproval={onDecideApproval}
+					onOpenNeedsMe={onOpenNeedsMe}
 					live={
 						message.lifecycle?.kind === "response" && message.lifecycle.status === "processing"
 							? liveExecutions[message.lifecycle.turnExecutionId]

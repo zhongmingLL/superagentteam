@@ -893,7 +893,7 @@ v1 的 “revoke” 只指 **requester 撤回 open request**（withdraw）。`ac
 - [x] AC-15：unit/API/tool/fullstack E2E + Playwright 1440/390 + 真实页面证据全绿；
       docs/BACKLOG/reuse 真相同步。
 
-## 14. AC-E2E（0021；新 feature 必填，不可删除）
+## AC-E2E（0021；新 feature 必填，不可删除）
 
 - B: implemented `packages/superagentteam-daemon/test/f090-approval-fullstack.test.ts` —
   真实 worker/agent 调用 `superagentteam_request_approval`，operator API decide，

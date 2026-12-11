@@ -3,7 +3,7 @@ feature_ids: [F090]
 related_features: [F018, F022, F031, F056, F080, F088]
 topics: [approval, needs-me, operator-decision, thread-first, hub, exact-return]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-11
 updated: 2026-12-11
@@ -920,6 +920,16 @@ v1 的 “revoke” 只指 **requester 撤回 open request**（withdraw）。`ac
   `node scripts/check-doc-index.mjs`、`git diff --check`：pass。
 - 未跑：root full `npm run check` / 独立 review / merge。当前是本地实现证据，不是
   merged/live/accepted 声明。
+
+### Post-merge record（2026-12-11）
+
+- PR #456 merged `df0eb182b08e02a9c7750a6c073abd06c77b7fb1` into
+  `superagentteam-work`；merge head `ccb4776a5`。
+- CI 全绿：changes / verify / tests / build-check-test / e2e-browser /
+  mcp-conformance / supply-chain。
+- Post-merge baseline：`origin/superagentteam-work` @ `df0eb182b`。本 feature 未部署到
+  runtime 3005/3014；live acceptance 仍未声明。
+- 状态：implemented/merged；下一步是 operator 真机验收与 live 记录（如需）。
 
 ### Review findings（砚砚 pre-review, 2026-12-11）
 

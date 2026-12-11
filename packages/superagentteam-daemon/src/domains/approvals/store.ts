@@ -189,6 +189,11 @@ export class ApprovalStore {
 				   ON rs.thread_id = a.source_thread_id AND rs.user_id = a.owner_user_id
 				 WHERE a.owner_user_id = ? AND a.resolution = 'open'
 				   AND (a.expires_at IS NULL OR a.expires_at > ?)
+				   AND t.id IS NOT NULL AND t.deleted_at IS NULL
+				   AND EXISTS (
+				     SELECT 1 FROM messages m
+				     WHERE m.id = a.card_message_id AND m.deleted_at IS NULL
+				   )
 				 ORDER BY CASE a.risk WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
 				          a.created_at ASC, a.approval_id ASC
 				 LIMIT ? OFFSET ?`,
@@ -220,28 +225,37 @@ export class ApprovalStore {
 				 LEFT JOIN thread_read_state rs
 				   ON rs.thread_id = a.source_thread_id AND rs.user_id = a.owner_user_id
 				 WHERE a.source_thread_id = ? ${includeSettled ? "" : "AND a.resolution = 'open'"}
+				   AND EXISTS (
+				     SELECT 1 FROM messages m
+				     WHERE m.id = a.card_message_id AND m.deleted_at IS NULL
+				   )
 				 ORDER BY a.created_at ASC, a.approval_id ASC
 				 LIMIT ?`,
 			)
 			.all(threadId, limit) as unknown as ApprovalListRow[];
 	}
 
-	listDue(now: number, limit: number): ApprovalRow[] {
+	listOpenForSweep(): ApprovalRow[] {
 		return this.db
 			.prepare(
 				`SELECT * FROM approval_requests
-				 WHERE resolution = 'open' AND expires_at IS NOT NULL AND expires_at <= ?
-				 ORDER BY expires_at ASC, approval_id ASC LIMIT ?`,
+				 WHERE resolution = 'open'
+				 ORDER BY created_at ASC, approval_id ASC`,
 			)
-			.all(now, limit) as unknown as ApprovalRow[];
+			.all() as unknown as ApprovalRow[];
 	}
 
 	countOpen(ownerUserId: string, now: number): number {
 		const row = this.db
 			.prepare(
-				`SELECT COUNT(*) AS count FROM approval_requests
-				 WHERE owner_user_id = ? AND resolution = 'open'
-				   AND (expires_at IS NULL OR expires_at > ?)`,
+				`SELECT COUNT(*) AS count FROM approval_requests a
+				 JOIN threads t ON t.id = a.source_thread_id AND t.deleted_at IS NULL
+				 WHERE a.owner_user_id = ? AND a.resolution = 'open'
+				   AND (a.expires_at IS NULL OR a.expires_at > ?)
+				   AND EXISTS (
+				     SELECT 1 FROM messages m
+				     WHERE m.id = a.card_message_id AND m.deleted_at IS NULL
+				   )`,
 			)
 			.get(ownerUserId, now) as { count: number };
 		return row.count;
@@ -250,9 +264,14 @@ export class ApprovalStore {
 	countOpenForRequester(ownerUserId: string, requesterAgentId: string, now: number): number {
 		const row = this.db
 			.prepare(
-				`SELECT COUNT(*) AS count FROM approval_requests
-				 WHERE owner_user_id = ? AND requester_agent_id = ? AND resolution = 'open'
-				   AND (expires_at IS NULL OR expires_at > ?)`,
+				`SELECT COUNT(*) AS count FROM approval_requests a
+				 JOIN threads t ON t.id = a.source_thread_id AND t.deleted_at IS NULL
+				 WHERE a.owner_user_id = ? AND a.requester_agent_id = ? AND a.resolution = 'open'
+				   AND (a.expires_at IS NULL OR a.expires_at > ?)
+				   AND EXISTS (
+				     SELECT 1 FROM messages m
+				     WHERE m.id = a.card_message_id AND m.deleted_at IS NULL
+				   )`,
 			)
 			.get(ownerUserId, requesterAgentId, now) as { count: number };
 		return row.count;
@@ -262,10 +281,15 @@ export class ApprovalStore {
 		const row = this.db
 			.prepare(
 				`SELECT COUNT(*) AS count FROM approval_requests a
+				 JOIN threads t ON t.id = a.source_thread_id AND t.deleted_at IS NULL
 				 LEFT JOIN thread_read_state rs
 				   ON rs.thread_id = a.source_thread_id AND rs.user_id = a.owner_user_id
 				 WHERE a.owner_user_id = ? AND a.resolution = 'open'
 				   AND (a.expires_at IS NULL OR a.expires_at > ?)
+				   AND EXISTS (
+				     SELECT 1 FROM messages m
+				     WHERE m.id = a.card_message_id AND m.deleted_at IS NULL
+				   )
 				   AND a.card_message_seq > COALESCE(rs.last_read_seq, 0)`,
 			)
 			.get(ownerUserId, now) as { count: number };

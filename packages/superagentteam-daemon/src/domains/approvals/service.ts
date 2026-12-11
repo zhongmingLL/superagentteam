@@ -39,6 +39,12 @@ import type { ThreadStore } from "../threads/store.ts";
 import { ApprovalError } from "./errors.ts";
 import type { ApprovalRow, ApprovalStore } from "./store.ts";
 
+const SYSTEM_TERMINAL_BY = "system:approval";
+
+function isUniqueConstraintError(error: unknown): boolean {
+	return error instanceof Error && /UNIQUE constraint failed/iu.test(error.message);
+}
+
 export interface ApprovalRequester {
 	userId: string;
 	agentId: string;
@@ -262,7 +268,7 @@ export class ApprovalService {
 
 	request(input: ApprovalRequestInput, requester: ApprovalRequester): ApprovalRequestResult {
 		const now = this.clock();
-		this.expireDue(now);
+		this.sweep(now);
 		const normalized = this.normalizeRequest(input, now);
 		const thread = this.threads.get(requester.threadId);
 		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) {
@@ -292,79 +298,104 @@ export class ApprovalService {
 
 		const approvalId = `appr_${randomUUID()}`;
 		const cardMessageId = `msg:approval-card:${approvalId}`;
-		const result = runInTransaction(this.db, () => {
-			if (!normalized.supersedesApprovalId) {
-				const openForRequester = this.store.countOpenForRequester(requester.userId, requester.agentId, now);
-				if (openForRequester >= APPROVAL_OPEN_PER_REQUESTER_MAX) {
-					fail("approval_capacity", "too many open approvals for this requester in this thread");
+		let result: { row: ApprovalRow; deduped: boolean; replayed: boolean };
+		try {
+			result = runInTransaction(this.db, () => {
+				if (!normalized.supersedesApprovalId) {
+					const openForRequester = this.store.countOpenForRequester(requester.userId, requester.agentId, now);
+					if (openForRequester >= APPROVAL_OPEN_PER_REQUESTER_MAX) {
+						fail("approval_capacity", "too many open approvals for this requester in this thread");
+					}
+					if (this.store.countOpen(requester.userId, now) >= APPROVAL_OPEN_PER_THREAD_MAX) {
+						fail("approval_capacity", "too many open approvals in this thread");
+					}
+					const raced = this.store.findOpenBySubject(requester.userId, requester.agentId, normalized.subjectRef);
+					if (raced) return { row: raced, deduped: true, replayed: false };
+				} else {
+					const old = this.store.get(normalized.supersedesApprovalId);
+					if (!old || old.owner_user_id !== requester.userId || old.requester_agent_id !== requester.agentId) {
+						fail("approval_not_found", "approval to supersede was not found");
+					}
+					if (old.subject_ref !== normalized.subjectRef) {
+						fail("approval_operation_conflict", "superseded approval has a different subjectRef");
+					}
+					if (old.resolution === "open") {
+						if (!this.sourceAvailable(old)) {
+							this.closeSourceUnavailable(old, now);
+						} else {
+							const receipt = receiptMessageId(old.approval_id, "closed_without_decision", "superseded");
+							const closed = this.store.close({
+								approvalId: old.approval_id,
+								expectedRevision: old.revision,
+								closedReason: "superseded",
+								terminalAt: now,
+								terminalBy: SYSTEM_TERMINAL_BY,
+								receiptMessageId: receipt,
+								now,
+							});
+							if (!closed) fail("approval_stale", "approval to supersede changed");
+							this.appendReceipt(closed, null);
+						}
+					} else if (
+						!(old.resolution === "closed_without_decision" && old.closed_reason === "source_unavailable")
+					) {
+						fail("approval_already_terminal", "approval to supersede is terminal");
+					}
 				}
-				if (this.store.countOpen(requester.userId, now) >= APPROVAL_OPEN_PER_THREAD_MAX) {
-					fail("approval_capacity", "too many open approvals in this thread");
-				}
-				const raced = this.store.findOpenBySubject(requester.userId, requester.agentId, normalized.subjectRef);
-				if (raced) return { row: raced, deduped: true, replayed: false };
-			} else {
-				const old = this.store.get(normalized.supersedesApprovalId);
-				if (!old || old.owner_user_id !== requester.userId || old.requester_agent_id !== requester.agentId) {
-					fail("approval_not_found", "approval to supersede was not found");
-				}
-				if (old.resolution !== "open") fail("approval_already_terminal", "approval to supersede is terminal");
-				if (old.subject_ref !== normalized.subjectRef) {
-					fail("approval_operation_conflict", "superseded approval has a different subjectRef");
-				}
-				const receipt = receiptMessageId(old.approval_id, "closed_without_decision", "superseded");
-				const closed = this.store.close({
-					approvalId: old.approval_id,
-					expectedRevision: old.revision,
-					closedReason: "superseded",
-					terminalAt: now,
-					terminalBy: `system:${APPROVAL_PRODUCER_ID}`,
-					receiptMessageId: receipt,
+
+				const message = this.messages.append({
+					id: cardMessageId,
+					threadId: requester.threadId,
+					from: { kind: "agent", agentId: requester.agentId },
+					content: cardContent(normalized),
+					replyTo: requester.triggerMessageId ?? undefined,
+					extra: { approval: { v: 1, approvalId } },
 					now,
 				});
-				if (!closed) fail("approval_stale", "approval to supersede changed");
-				this.appendReceipt(closed, null);
+				const row = this.store.insert({
+					approvalId,
+					ownerUserId: requester.userId,
+					requesterAgentId: requester.agentId,
+					sourceThreadId: requester.threadId,
+					sourceMessageId: requester.triggerMessageId ?? null,
+					sourceTurnExecutionId: requester.turnExecutionId,
+					cardMessageId: message.id,
+					cardMessageSeq: message.seq,
+					requestToolCallId: requester.toolCallId,
+					subjectRef: normalized.subjectRef,
+					title: normalized.title,
+					summary: normalized.summary,
+					impact: normalized.impact,
+					requestKind: normalized.requestKind,
+					actionKind: normalized.actionKind,
+					risk: normalized.risk,
+					planMd: normalized.planMd,
+					targetRefs: normalized.targetRefs,
+					expiresAt: normalized.expiresAt,
+					now,
+				});
+				return { row, deduped: false, replayed: false };
+			});
+		} catch (error) {
+			if (isUniqueConstraintError(error)) {
+				const byTool = this.store.getByToolCallId(requester.toolCallId);
+				if (byTool) {
+					if (byTool.subject_ref !== normalized.subjectRef) {
+						fail("approval_operation_conflict", "tool call already created a different approval subject");
+					}
+					return { approval: byTool, deduped: false, replayed: true };
+				}
+				const raced = this.store.findOpenBySubject(requester.userId, requester.agentId, normalized.subjectRef);
+				if (raced) return { approval: raced, deduped: true, replayed: false };
 			}
-
-			const message = this.messages.append({
-				id: cardMessageId,
-				threadId: requester.threadId,
-				from: { kind: "agent", agentId: requester.agentId },
-				content: cardContent(normalized),
-				replyTo: requester.triggerMessageId ?? undefined,
-				extra: { approval: { v: 1, approvalId } },
-				now,
-			});
-			const row = this.store.insert({
-				approvalId,
-				ownerUserId: requester.userId,
-				requesterAgentId: requester.agentId,
-				sourceThreadId: requester.threadId,
-				sourceMessageId: requester.triggerMessageId ?? null,
-				sourceTurnExecutionId: requester.turnExecutionId,
-				cardMessageId: message.id,
-				cardMessageSeq: message.seq,
-				requestToolCallId: requester.toolCallId,
-				subjectRef: normalized.subjectRef,
-				title: normalized.title,
-				summary: normalized.summary,
-				impact: normalized.impact,
-				requestKind: normalized.requestKind,
-				actionKind: normalized.actionKind,
-				risk: normalized.risk,
-				planMd: normalized.planMd,
-				targetRefs: normalized.targetRefs,
-				expiresAt: normalized.expiresAt,
-				now,
-			});
-			return { row, deduped: false, replayed: false };
-		});
+			throw error;
+		}
 		this.changeBus?.publish(requester.threadId, ["messages", "thread"], now);
 		return { approval: result.row, deduped: result.deduped, replayed: result.replayed };
 	}
 
 	getForAgent(ownerUserId: string, threadId: string, approvalId: string): ApprovalItem {
-		this.expireDue(this.clock());
+		this.sweep(this.clock());
 		const row = this.store.get(approvalId);
 		if (!row || row.owner_user_id !== ownerUserId || row.source_thread_id !== threadId) {
 			fail("approval_not_found", "approval not found");
@@ -375,7 +406,7 @@ export class ApprovalService {
 	}
 
 	getForAgentBySubject(ownerUserId: string, threadId: string, agentId: string, subjectRef: string): ApprovalItem {
-		this.expireDue(this.clock());
+		this.sweep(this.clock());
 		const row = this.store.findLatestBySubject(ownerUserId, agentId, subjectRef);
 		if (!row || row.owner_user_id !== ownerUserId || row.source_thread_id !== threadId) {
 			fail("approval_not_found", "approval not found");
@@ -392,6 +423,7 @@ export class ApprovalService {
 		input: { approvalId: string; expectedRevision: number },
 	): ApprovalItem {
 		const now = this.clock();
+		this.sweep(now);
 		const result = runInTransaction(this.db, (): WithdrawTxResult => {
 			const row = this.store.get(input.approvalId);
 			if (!row || row.owner_user_id !== ownerUserId || row.source_thread_id !== threadId) {
@@ -437,7 +469,7 @@ export class ApprovalService {
 	decide(operator: ApprovalOperator, input: ApprovalDecisionInput): ApprovalDecisionResult {
 		if (operator.kind !== "operator") fail("approval_forbidden", "operator principal required");
 		const now = this.clock();
-		this.expireDue(now);
+		this.sweep(now);
 		const reason = optionalString(input.reason, "reason", APPROVAL_REASON_MAX);
 		if (input.decision === "rejected" && reason === null) {
 			fail("approval_reason_required", "a rejection reason is required");
@@ -529,7 +561,7 @@ export class ApprovalService {
 		nextCursor: string | null;
 	} {
 		const now = this.clock();
-		this.expireDue(now);
+		this.sweep(now);
 		const limit = Math.max(1, Math.min(100, options.limit ?? 50));
 		const offset = decodeCursor(options.cursor);
 		const rows = this.store.listOpen(ownerUserId, now, limit + 1, offset);
@@ -559,7 +591,7 @@ export class ApprovalService {
 		coverage: { state: "complete" | "partial"; unavailableSources: string[] };
 	} {
 		const now = this.clock();
-		this.expireDue(now);
+		this.sweep(now);
 		return {
 			open: this.store.countOpen(ownerUserId, now),
 			unread: this.store.countUnread(ownerUserId, now),
@@ -570,7 +602,7 @@ export class ApprovalService {
 
 	getForOperator(ownerUserId: string, approvalId: string): ApprovalItem {
 		const now = this.clock();
-		this.expireDue(now);
+		this.sweep(now);
 		const row = this.store.get(approvalId);
 		if (!row || row.owner_user_id !== ownerUserId) fail("approval_not_found", "approval not found");
 		const thread = this.threads.get(row.source_thread_id);
@@ -581,7 +613,7 @@ export class ApprovalService {
 	listForThread(ownerUserId: string, threadId: string, includeSettled: boolean, limit = 100): ApprovalItem[] {
 		const thread = this.threads.get(threadId);
 		if (!thread || thread.createdBy !== ownerUserId) fail("approval_thread_unavailable", "thread is unavailable");
-		this.expireDue(this.clock());
+		this.sweep(this.clock());
 		return this.store
 			.listByThread(threadId, includeSettled, Math.max(1, Math.min(200, limit)))
 			.map((row) => this.buildItem(row, row.thread_title, row.last_read_seq));
@@ -595,26 +627,24 @@ export class ApprovalService {
 		return { approvalId, unread: false };
 	}
 
-	expireDue(now = this.clock()): number {
-		let expired = 0;
-		const due = this.store.listDue(now, 100);
-		for (const candidate of due) {
-			const didExpire = runInTransaction(this.db, () => {
+	sweep(now = this.clock()): number {
+		let changed = 0;
+		for (const candidate of this.store.listOpenForSweep()) {
+			const didClose = runInTransaction(this.db, () => {
 				const row = this.store.get(candidate.approval_id);
-				if (!row || row.resolution !== "open" || row.expires_at === null || row.expires_at > now) {
-					return false;
-				}
+				if (!row || row.resolution !== "open") return false;
 				if (!this.sourceAvailable(row)) {
 					this.closeSourceUnavailable(row, now);
 					return true;
 				}
+				if (row.expires_at === null || row.expires_at > now) return false;
 				const receipt = receiptMessageId(row.approval_id, "closed_without_decision", "expired");
 				const closed = this.store.close({
 					approvalId: row.approval_id,
 					expectedRevision: row.revision,
 					closedReason: "expired",
 					terminalAt: now,
-					terminalBy: `system:${APPROVAL_PRODUCER_ID}`,
+					terminalBy: SYSTEM_TERMINAL_BY,
 					receiptMessageId: receipt,
 					now,
 				});
@@ -622,12 +652,12 @@ export class ApprovalService {
 				this.appendReceipt(closed, null);
 				return true;
 			});
-			if (didExpire) {
+			if (didClose) {
 				this.changeBus?.publish(candidate.source_thread_id, ["messages", "thread"], now);
-				expired += 1;
+				changed += 1;
 			}
 		}
-		return expired;
+		return changed;
 	}
 
 	private normalizeRequest(input: ApprovalRequestInput, now: number): NormalizedRequest {
@@ -676,7 +706,7 @@ export class ApprovalService {
 			expectedRevision: row.revision,
 			closedReason: "source_unavailable",
 			terminalAt: now,
-			terminalBy: `system:${APPROVAL_PRODUCER_ID}`,
+			terminalBy: SYSTEM_TERMINAL_BY,
 			receiptMessageId: null,
 			now,
 		});
@@ -697,7 +727,6 @@ export class ApprovalService {
 			content: receiptContent(row, reason),
 			replyTo: row.card_message_id,
 			extra: {
-				targetAgentIds: [row.requester_agent_id],
 				approvalDecision: {
 					v: 1,
 					approvalId: row.approval_id,
@@ -705,7 +734,7 @@ export class ApprovalService {
 					...(row.closed_reason ? { closedReason: row.closed_reason } : {}),
 					...(reason ? { reason } : {}),
 					terminalAt: terminal,
-					terminalBy: row.terminal_by ?? `system:${APPROVAL_PRODUCER_ID}`,
+					terminalBy: row.terminal_by ?? SYSTEM_TERMINAL_BY,
 				},
 			},
 			now: terminal,

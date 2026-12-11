@@ -148,7 +148,6 @@ describe("F090 approval service", () => {
 		expect(result.wake.state).toBe("enqueued");
 		const receipt = world.messages.get(result.receiptMessageId)!;
 		expect(receipt.content).toContain("不代表动作已执行");
-		expect(receipt.extra?.targetAgentIds).toEqual(["a1"]);
 		expect(receipt.extra?.approvalDecision).toMatchObject({
 			approvalId: created.approval.approval_id,
 			resolution: "accepted",
@@ -252,6 +251,81 @@ describe("F090 approval service", () => {
 			),
 		).toThrowError(ApprovalError);
 		expect(world.store.get(created.approval.approval_id)!.closed_reason).toBe("source_unavailable");
+	});
+
+	it("sweeps card-deleted approvals and keeps Needs Me counts/list consistent", () => {
+		const world = makeWorld();
+		const created = world.service.request(requestInput(), requester("call-1"));
+		world.messages.softDelete(created.approval.card_message_id, "u1", world.now());
+		const needsMe = world.service.listNeedsMe("u1");
+		expect(needsMe.items).toHaveLength(0);
+		expect(needsMe.counts).toEqual({ open: 0, unread: 0, settled: 1 });
+		expect(world.store.get(created.approval.approval_id)!.closed_reason).toBe("source_unavailable");
+		expect(
+			world.messages.get(`msg:approval-receipt:${created.approval.approval_id}:closed:source_unavailable`),
+		).toBeNull();
+	});
+
+	it("sweeps thread-deleted approvals instead of leaving open ghosts", () => {
+		const world = makeWorld();
+		const created = world.service.request(requestInput(), requester("call-1"));
+		world.threads.softDelete("t1", world.now());
+		const summary = world.service.summary("u1");
+		expect(summary.open).toBe(0);
+		expect(world.store.get(created.approval.approval_id)!.closed_reason).toBe("source_unavailable");
+	});
+
+	it("allows a replacement to supersede an already source_unavailable approval", () => {
+		const world = makeWorld();
+		const first = world.service.request(requestInput(), requester("call-1"));
+		world.messages.softDelete(first.approval.card_message_id, "u1", world.now());
+		world.service.summary("u1");
+		const replacement = world.service.request(
+			{ ...requestInput(), title: "Deploy F090 v2", supersedesApprovalId: first.approval.approval_id },
+			requester("call-2"),
+		);
+		expect(replacement.deduped).toBe(false);
+		expect(replacement.approval.resolution).toBe("open");
+		expect(world.store.get(first.approval.approval_id)!.closed_reason).toBe("source_unavailable");
+	});
+
+	it("validates supersedes owner, requester, subjectRef, and terminal state", () => {
+		const world = makeWorld();
+		const first = world.service.request(requestInput(), requester("call-1"));
+		const second = world.service.request(requestInput({ subjectRef: "deploy:a2" }), {
+			...requester("call-2"),
+			agentId: "a2",
+		});
+		expect(() =>
+			world.service.request(
+				{
+					...requestInput({ subjectRef: "deploy:a2" }),
+					supersedesApprovalId: second.approval.approval_id,
+				},
+				requester("call-3"),
+			),
+		).toThrowError(ApprovalError);
+		expect(() =>
+			world.service.request(
+				{ ...requestInput({ subjectRef: "other" }), supersedesApprovalId: first.approval.approval_id },
+				requester("call-4"),
+			),
+		).toThrowError(ApprovalError);
+		world.service.decide(
+			{ kind: "operator", userId: "u1" },
+			{
+				approvalId: first.approval.approval_id,
+				decision: "accepted",
+				expectedRevision: first.approval.revision,
+				operationId: "op-supersede-terminal",
+			},
+		);
+		expect(() =>
+			world.service.request(
+				{ ...requestInput(), supersedesApprovalId: first.approval.approval_id },
+				requester("call-5"),
+			),
+		).toThrowError(ApprovalError);
 	});
 
 	it("enforces the risk floor and rejects obvious secrets", () => {

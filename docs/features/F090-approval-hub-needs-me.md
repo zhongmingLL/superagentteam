@@ -301,9 +301,9 @@ approvalDecision?: ApprovalDecisionExtra;
   `extra.approval = { v:1, approvalId }`，`replyTo = sourceMessageId`（若有）。
   不 target 任何 agent（卡片对 thread 广播），operator 和 agent 都能在时间线看到。
 - Decision receipt 消息：system 作者（`service: "approval"`），
-  `extra.targetAgentIds = [requesterAgentId]`，`replyTo = cardMessageId`，
-  `extra.approvalDecision = {...}`。operator 在 Hub 能看到；其他 agent 不会在 history 里
-  看到（除非显式读 thread context）。
+  `replyTo = cardMessageId`，`extra.approvalDecision = {...}`。它是 thread-level
+  system message：SAT 的 history 读路径没有 per-agent 可见性过滤，所以 thread 参与者都能
+  看到；wake 由 queue 单独定向 requester，不靠 message visibility 实现。
 - 卡片消息是 `approvalCardRef`；`sourceMessageId` 是触发原文。两者都进 DTO。
 
 ### 5.4 Invariants
@@ -353,6 +353,10 @@ v1 `NeedsMeItem` 只有 `kind:'approval'`。未来 producer 若拥有自己的�
 - `owner_user_id = operator`；
 - card message 仍存在；
 - approval 是通过显式 `superagentteam_request_approval` 创建的。
+
+`sweep`（启动 + 周期 + 每次 list/get/decide 前）会关闭来源不可用的 open approval；
+counts 和 list 使用同一 eligibility（thread 未删除 + card message 存在 + 未过期），
+所以不会出现“列表看不到但 badge 还计数”的幽灵项。
 
 **不进入**：普通 `@operator` mention、agent 普通消息、hold、scheduler run、failure retry、
 runtime question/elicitation。v1 不从正文推断“可能需要你”。
@@ -590,8 +594,9 @@ ThreadPage 用：返回该 thread 的 approvals（open + 最近 settled），供
 
 `ApprovalService.decide()` 在一个 SQLite 事务内：
 
-1. 读 approval + thread + card message；owner/thread/deleted 检查；
-2. 若 open 且已过期：更新为 expired + 写 receipt（不唤醒），返回 409；
+1. `sweep` 已在事务前关闭来源不可用/过期；事务内读 approval + thread + card message，
+   owner/thread/deleted 检查；
+2. 事务内若行已不是 open：返回 expired/terminal typed error；
 3. 校验 `expectedRevision`、decision、reason、operationId；
 4. CAS 更新 approval 行：resolution/terminal_at/terminal_by/decision_reason/
    decision_operation_id/receipt_message_id/revision+1；
@@ -632,8 +637,9 @@ receipt 带 `extra.approvalDecision`，UI 渲染为 system notice，不显示 Ap
   - 事务内崩溃 → 全部回滚；
   - 事务后、wake 前崩溃 → 决定 + receipt 已持久化，重试决定走 replay；notify 可补 wake；
   - 事务后、响应丢失 → 客户端用同 operationId 重试，拿到同一结果。
-- expiry：启动 + 每次 list/get/decide 前 `expireDue(now)`；投影也按 `expiresAt` 过滤，
-  即使未持久化也不会出现在 open 列表。
+- sweep：启动 + 周期 + 每次 list/get/decide 前执行 `sweep(now)`；它同时检查
+  `expiresAt` 和 source 可用性。来源不可用 → `source_unavailable`（无 receipt）；
+  已过期 → `expired` + 不唤醒 receipt；投影/store 查询也按同一 eligibility 过滤。
 
 ### 9.4 No self-approve
 
@@ -899,9 +905,9 @@ v1 的 “revoke” 只指 **requester 撤回 open request**（withdraw）。`ac
 
 ### Local verification（2026-12-11）
 
-- `npm --workspace @superagentteam/daemon test`：120 files passed / 4 skipped；
-  764 tests passed / 5 skipped。
-- `npm --workspace @superagentteam/web test`：56 files / 319 tests passed。
+- `npm --workspace @superagentteam/daemon test`：121 files passed / 4 skipped；
+  771 tests passed / 5 skipped。
+- `npm --workspace @superagentteam/web test`：57 files / 324 tests passed。
 - `npm --workspace @superagentteam/web run e2e -- f090-needs-me`：1/1 passed；
   screenshots `docs/design/F090/f090-needs-me-1440.png` / `f090-needs-me-390.png` /
   `f090-approval-card-1440.png`。
@@ -911,6 +917,19 @@ v1 的 “revoke” 只指 **requester 撤回 open request**（withdraw）。`ac
   `node scripts/check-doc-index.mjs`、`git diff --check`：pass。
 - 未跑：root full `npm run check` / 独立 review / merge。当前是本地实现证据，不是
   merged/live/accepted 声明。
+
+### Review findings（砚砚 pre-review, 2026-12-11）
+
+- **F1/F2（P2）已修**：`expireDue` 扩为 `sweep`，启动 + 周期 + list/get/decide 前同时
+  检查 expiry 与 source；card/thread 不可用关闭为 `source_unavailable`（无 receipt）。
+  counts/list 使用同一 eligibility（thread 未删除 + card message 存在），测试覆盖删卡/
+  删 thread / supersede source_unavailable。
+- **F3（P3）按 (a) 修文档**：receipt 是 thread-level system message；SAT 当前没有
+  per-agent history 过滤，不声称“其他 agent 看不到”。wake 仍由 queue 定向 requester。
+- **F4（P3）已补**：`supersedesApprovalId` 显式校验 owner/requester/subjectRef/open；
+  跨 subject/他人/终态 → typed error；UNIQUE 冲突映射为 dedupe/ replay，不 500。
+- 小项：decision route 在 legacy route 之前（API 测试覆盖）；`terminal_by` 系统值统一为
+  `system:approval`；`counts.settled` 无界增长 v1 接受。
 
 ## 15. Dependencies
 

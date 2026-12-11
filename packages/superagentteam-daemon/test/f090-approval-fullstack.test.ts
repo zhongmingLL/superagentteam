@@ -224,7 +224,7 @@ describe("F090 approval full-stack E2E", () => {
 		expect(decided.wake.state).toBe("enqueued");
 		const receipt = runtime.messages.get(decided.receiptMessageId)!;
 		expect(receipt.content).toContain("不代表动作已执行");
-		expect(receipt.extra?.targetAgentIds).toEqual(["a1"]);
+		expect(receipt.extra?.approvalDecision).toMatchObject({ resolution: "accepted" });
 
 		const finalMessages = await waitFor(async () => {
 			const list = await messages(base, cookie, threadId);

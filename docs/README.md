@@ -146,6 +146,7 @@ updated: 2026-12-11
 | [`features/F086-scheduled-trigger-engine.md`](features/F086-scheduled-trigger-engine.md) | F086：Scheduled Trigger Engine v1（once/cron、fire admission、message+queue delivery、run ledger、recovery） |
 | [`features/F087-hold-ball.md`](features/F087-hold-ball.md) | F087：Agent hold ball（F086 scheduler consumer；有界自唤醒等待；timer/command/event 分期） |
 | [`features/F088-message-receipts.md`](features/F088-message-receipts.md) | F088：Message receipts（Clowder-style per-target delivery/reply receipt；用户/agent 消息回执 + 看回复/跳到原文） |
+| [`features/F089-sop-platform.md`](features/F089-sop-platform.md) | F089：SOP 平台化（agent-first SOP binding、五角色、Clowder 7 stage、acceptance completion gate、DP-F089；设计通过前不写产品代码） |
 | [`features/F090-approval-hub-needs-me.md`](features/F090-approval-hub-needs-me.md) | F090：Approval Hub / Needs Me（Clowder F246/F310 调研；通用 approval.request producer、operator-only decide、receipt、Needs Me 读投影；design gate） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
@@ -175,6 +176,7 @@ updated: 2026-12-11
 | [`architecture/0018-v1-global-design-review.md`](architecture/0018-v1-global-design-review.md) | A2A v1 全局设计 review（2026-11-14）：已修复的 22 项冲突、R1/R2/R3 gate、D-0/D-1/D-2/D-3 已按 `BBBA` 拍板 |
 | [`architecture/0019-a2a-runtime-chain-as-built.md`](architecture/0019-a2a-runtime-chain-as-built.md) | A2A runtime as-built：QueueProcessor + RunAgentTurn（T1/T2）、F043 并发/快照/auto-delivery、deviation register + 整改决策 |
 | [`architecture/0021-e2e-acceptance-standard.md`](architecture/0021-e2e-acceptance-standard.md) | **E2E 验收标准（F044 方法）**：真实前后端/真实 provider、B/U/P 分层、隔离与证据包；F037 后续与 F044–F051 的 `AC-E2E` 强制引用 |
+| [`architecture/0022-sop-platform.md`](architecture/0022-sop-platform.md) | **SOP 平台设计（F089 draft）**：agent-first binding、五角色、Clowder 7 stage、thread context、运行时 plan / 观测、DP-F089 |
 | [`architecture/0020-daemon-module-layout.md`](architecture/0020-daemon-module-layout.md) | Daemon module layout（proposed）：Clowder-aligned domain-first 目录、composition root 外置、F051 迁移映射 |
 | [`plans/0005-plan-review-resolutions.md`](plans/0005-plan-review-resolutions.md) | 三猫计划评审 P1/P2 处置与已修正项 |
 | [`plans/0007-architecture-plan-coverage.md`](plans/0007-architecture-plan-coverage.md) | 架构卡 / Decision Packet → W 任务/验收/风险覆盖矩阵与缺口修复记录；三猫 accept，冻结为 DP→plans 唯一对账索引 |

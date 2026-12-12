@@ -11,6 +11,7 @@ related_features: [F089]
 # 开发 SOP 人类摘要（草案）
 
 > 机器定义：[`development.sop.draft.yaml`](development.sop.draft.yaml)
+> 角色 workflow / prompt 草案：[`workflow-triggers.draft.yaml`](workflow-triggers.draft.yaml)
 > 平台设计：[`../../architecture/0022-sop-platform.md`](../../architecture/0022-sop-platform.md)
 > **状态：draft。** 本摘要解释开发 SOP 怎么用；id / skill / gate / rule 的
 > 机器真相以 YAML 为准。当前 `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP /
@@ -48,8 +49,9 @@ related_features: [F089]
 
 ## 角色模型（agent-first）
 
-- **Agent 先绑 SOP**：`AgentConfig.sopRoleBindings = {sopDefinitionId, roleId}`。
-  没有绑定 = generic agent，只使用 base 协作层 + 平台 A2A 能力。
+- **Agent 先绑 SOP**：`AgentConfig.sopDefinitionId + roleId`；先选 SOP，再用
+  `roleId` 指向该 SOP 的具体 role。没有绑定 = generic agent，只使用 base
+  协作层 + 平台 A2A 能力。
 - **开发 SOP 四角色**：架构师 `architect`、编码 `coder`、检视 `reviewer`、
   验收 `acceptor`。`operator` 是 human-only 平台硬门；merge 是平台 gate，
   不占 SOP 角色；tester 暂不需要（coder / reviewer 承担测试）。
@@ -59,22 +61,26 @@ related_features: [F089]
 - 每个 stage 声明 `required_roles`；agent 从自己的 SOP binding 进入 role
   候选池。缺 role → `sop_role_unfilled` + 候选列表，不静默按 `roleId` 挑人。
 - reviewer 必须非 coder；acceptor 独立于 coder；operator 不能由 agent 担任。
-  `roleId` 只是 workflow 分组提示，不授予 gate / 工具权限。
+  有 `sopDefinitionId` 时 `roleId` 指向 SOP role；无绑定时仍只是 generic
+  workflow hint。两种情况都不授予 gate / 工具权限。
 - A / B / C / D 是 V1 测试成员，已退役；目标模型是按 role 创建匹配 agent。
 - v1 一个 role 对应一个 agent；`required_roles` 是执行准入，不自动推进
   stage；下一棒仍由当前 agent 显式 A2A 触发。
 
 **角色定义与 prompt 资产：**
 
-- 角色目录在 SOP YAML 的 `roles[]`；`AgentConfig.sopRoleBindings` 只记录
-  agent 绑定；`roleDescription` 是实例展示字段，不作为运行时权威。
-- role prompt 在 `sop-assets/develop-sop/roles/<role-id>.md`；daemon 按
-  thread SOP + agent role 显式加载，worker 不做目录发现。
+- 角色目录在 SOP YAML 的 `roles[]`；`AgentConfig.sopDefinitionId + roleId`
+  记录 agent 绑定；`roleDescription` 是 role 之上的 agent overlay。
+- role base prompt / workflow / next_role 在
+  `sop-assets/develop-sop/workflow-triggers.yaml`；长文可放
+  `roles/<role-id>.md` 由 `base_prompt_file` 引用。daemon 按 thread SOP +
+  agent role 显式加载，worker 不做目录发现。
 - 角色间 workflow 由 stage `required_roles` + gate + 显式 A2A 决定；
-  Clowder 的 `workflow-triggers.yaml` 只是 prompt 片段，不是状态机。
+  `workflow-triggers.yaml` 里的 workflow / next_role 只是 prompt 提示。
 - 新 SOP 只需加 `sop-definitions/<slug>.yaml` + `docs/sop/<slug>.md` +
-  `sop-assets/<slug>/` + catalog skill，不改 daemon；catalog 的 `sops` 用
-  机器 `id`（如 `development`），路径用 `slug`（如 `develop-sop`）。
+  `sop-assets/<slug>/workflow-triggers.yaml` + catalog skill，不改 daemon；
+  catalog 的 `sops` 用机器 `id`（如 `development`），路径用 `slug`（如
+  `develop-sop`）。
 
 **Stage → required_roles（建议）**
 
@@ -194,10 +200,11 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 
 ## 怎么用（迁移完成后）
 
-1. 按开发 SOP 的四个 role 创建 / 配置 agent，记录 `sopRoleBindings`。
+1. 按开发 SOP 的四个 role 创建 / 配置 agent，记录 `sopDefinitionId + roleId`。
 2. Thread 显式绑定 SOP；system prompt 注入对应 `sop.md`。SOP-bound agent 必须
    与 thread 绑定一致；generic agent 只拿 base + 平台能力，不占 SOP gate。
-3. Worker 按 acting agent 的 binding 获得 base + 对应 SOP skills。
+3. Worker 按 acting agent 的 binding 获得 base + role prompt + 对应 SOP
+   skills；`roleDescription` 作为 agent overlay 追加，不覆盖 role 约束。
 4. 按五轴选择本次真实需要的 stage；每个 stage 由 required role agent 执行，
    不需要的 stage 记录“跳过 / 原因”。
 5. 每个 gate 留证据；verdict / acceptance / closeout 进入 thread 与 feature doc。

@@ -35,8 +35,8 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
    （所有 SOP 共用，始终可用）→ `SOP 专属 skill`（按 thread 绑定 +
    agent SOP role 加载）→ `任务临时 skill`（thread 级显式附加，最低优先级）。
    规则优先级：`L0 > base > SOP > task`。
-3. **绑定分两层：agent-first + thread 显式绑定。** `AgentConfig.sopRoleBindings`
-   决定 agent 承担哪个 SOP role；thread 显式绑定决定本轮注入哪份 `sop.md`
+3. **绑定分两层：agent-first + thread 显式绑定。** `AgentConfig.sopDefinitionId`
+   + `roleId` 决定 agent 属于哪个 SOP、承担哪个 role；thread 显式绑定决定本轮注入哪份 `sop.md`
    与哪些 SOP skill。Thread 是 A2A 执行聚合根；feature / project / task 是
    工作作用域，不是执行上下文。未绑定 thread 只加载 base 层，不隐式套用开发
    SOP。v1 一个 thread 只有一个 active SOP；跨领域工作新开 thread。
@@ -50,11 +50,11 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 6. **运行时只走显式 allowlist。** daemon 解析 skill plan 后把显式路径交给
    pi worker；worker 保持 `--no-skills`，不做 HOME / 目录发现。工具权限仍由
    `InvocationCredential.allowedTools` 决定；skill 不能注册工具、不能放宽权限。
-7. **Agent 先绑 SOP。** `AgentConfig.sopRoleBindings` 是主绑定；开发 SOP
+7. **Agent 先绑 SOP。** `AgentConfig.sopDefinitionId + roleId` 是主绑定；开发 SOP
    四角色是架构师 / 编码 / 检视 / 验收。无绑定 agent 只用 base +
    平台能力；thread 显式绑定 SOP，system prompt 才注入对应 `sop.md`；
-   `operator` 是 human-only 平台硬门，`roleId` 只是 workflow hint，不能授予
-   gate 或工具权限。
+   `operator` 是 human-only 平台硬门；`roleDescription` 只是 role 之上的 agent
+   overlay，不能授予 gate 或工具权限。
 8. **渐进迁移。** P0 设计（本文件）→ P1 机器定义 + 校验 → P2 base skill +
    catalog 分层 → P3 agent binding + worker 注入 + trace → P4 dogfood +
    eval + close。不搞大爆炸。
@@ -126,7 +126,7 @@ codegen / check 思路和 must-survive 治理。
 | **Gate** | 在某个 stage 上要求证据的检查点 | SOP 定义内 + 运行记录 | 不是权限系统；不能绕过授权 |
 | **Skill** | 可复用的方法 / 检查 / 工具使用说明 | catalog（repo）级 | 不是权限载体，不能注册工具 |
 | **Artifact** | 工作产物，例如 feature doc / PR / review verdict | feature / thread / repo | 不是 SOP 状态 |
-| **Role** | SOP 内的能力槽位，例如 architect / coder / reviewer / acceptor | SOP 定义内 | 不是 AgentConfig 身份；`roleId` 只是 workflow key |
+| **Role** | SOP 内的能力槽位，例如 architect / coder / reviewer / acceptor | SOP 定义内 | 不是 AgentConfig 身份；有 `sopDefinitionId` 时 `roleId` 指向它 |
 
 **开发 SOP 的范围（按 operator 2026-12-08 纠正）：** `development` 覆盖
 代码开发、代码 review、需求验收、合入与 close。Review / acceptance 是
@@ -152,6 +152,7 @@ roles:
   - id: architect
     description: 设计 / 架构 / 计划 / AC / 设计真相
     agent_template:
+      # AgentConfig.roleDescription 的默认 seed；不是 role base prompt
       roleDescription: 负责设计、架构、计划、AC 与设计真相。
       strengths: [architecture, design, planning]
       restrictions: [不替代 coder 实现]
@@ -259,7 +260,7 @@ stages:
 | `extends` | 是 | v1 固定 `base-collaboration`；SOP 不能覆盖 base |
 | `roles[]` | 否 | 开发 SOP 四角色见 §2.7；其他 SOP 各自定义；agent 按 role 创建 / 绑定 |
 | `platform_authorities[]` | 否 | 平台角色（如 `operator`）；human-only 硬门，不计入 SOP 四角色 |
-| `roles[].agent_template` | 否 | 创建匹配 agent 的预填模板：`roleDescription` / `strengths[]` / `restrictions[]` |
+| `roles[].agent_template` | 否 | 创建匹配 agent 的预填模板：`roleDescription`（agent overlay 默认值）/ `strengths[]` / `restrictions[]` |
 | `roles[].constraints[]` | 否 | 分离职责：`not_same_as_coder`、`independent_from_coder` 等 |
 | `artifacts[]` | 否 | 产物类型；用于 stage 引用与观测 |
 | `gates[]` | 否 | gate 注册表；stage 通过 id 引用 |
@@ -341,6 +342,8 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 > agent 先绑定 SOP；agent 可以不选 SOP、只用平台通用能力；thread 是否绑定
 > SOP 待讨论；开发 SOP 角色应为架构师 / 编码 / 检视 / 测试 / 验收五个。
 > 当前模型见 §2.7；本节保留为 2026-12-09 草案，便于追溯，不作为实现基线。
+> **2026-12-13 update：** `sopRoleBindings[]` 已收敛为
+> `AgentConfig.sopDefinitionId + roleId`；下方历史条目保留原样，不复用。
 
 **先分清四层，不能混用：**
 
@@ -490,15 +493,15 @@ vision_guardian: vision-agent, merge_owner: "human:operator"（D6）}`；
 | 层 | 载体 | 回答什么 | 不是什么 |
 |---|---|---|---|
 | Agent identity | `AgentConfig` | 这个 agent 是谁、模型 / 账号 / 能力标签 | 不是 SOP 责任 |
-| Agent SOP binding | `AgentConfig.sopRoleBindings[]` | agent 按哪个 SOP role 创建；空 = generic | 不是永久权限 |
+| Agent SOP binding | `AgentConfig.sopDefinitionId + roleId` | agent 属于哪个 SOP、承担哪个 role；`sopDefinitionId` 空 = generic | 不是永久权限 |
 | Thread SOP binding | `ThreadSopBinding`（显式） | 这个 thread 注入哪份 `sop.md` / 哪些 gate | 不是 agent role |
 | Turn actor | `TurnExecution` + `SopTurnTrace.actingRole` | 这一轮谁在扮演哪个 SOP role | 不是永久身份 |
 
 **Agent-first：**
 
-- `AgentConfig.sopRoleBindings` 是主绑定。agent 创建时选择 SOP + role；
-  `sopRoleBindings` 记录 `{sopDefinitionId, roleId}`。
-- 没有 `sopRoleBindings` 的 agent 是 **generic agent**：只加载 base 协作层 +
+- `AgentConfig.sopDefinitionId + roleId` 是主绑定。agent 创建时先选 SOP，
+  再选该 SOP 的 role；`roleId` 必须匹配 `roles[].id`。
+- 没有 `sopDefinitionId` 的 agent 是 **generic agent**：只加载 base 协作层 +
   平台能力（A2A / thread / hold / rich messaging），不获得任何 SOP 专属 skill。
 - Thread 显式绑定 SOP；绑定后才注入对应 `sop.md`。未绑定 thread 只走 base。
 - SOP-bound agent 必须加入绑定同一 SOP 的 thread；不匹配 →
@@ -563,7 +566,7 @@ check:features + 独立守护 + AC/acceptance 证据；merge 是代码集成，�
 ```text
 SOP definition.roles[].agent_template
   → operator 创建 / 配置 agent（account / model / name）
-  → AgentConfig.sopRoleBindings += {sopDefinitionId, roleId}
+  → AgentConfig.sopDefinitionId = <sop-id>; AgentConfig.roleId = <role-id>
   → agent 进入该 SOP role 的候选池
   → thread 的 stage required_roles 从参与者中解析
   → 缺 role → sop_role_unfilled；多个候选 → 显式选择
@@ -572,21 +575,25 @@ SOP definition.roles[].agent_template
 - 一个 agent 在 v1 只绑定一个 SOP role；同一 role 多 agent 候选放 v2。
 - Generic agent 也可以加入任何 thread，但只拿 base + platform 能力；不会因为
   thread 有 SOP 就自动获得 SOP skill。
-- `roleId` 仍是 workflow 分组 hint，不是 SOP role；不授予 gate / 工具权限。
+- 有 `sopDefinitionId` 时，`roleId` 指向该 SOP 的 role；无 `sopDefinitionId`
+  时，`roleId` 仍只是 generic workflow 分组 hint。两种情况都不授予 gate /
+  工具权限。
 - A / B / C / D 是 V1 测试成员，已退役；不要写进 SOP 或新测试基线。
 
 #### 2.7.5 Skill plan / gate / 版本
 
-- **System prompt**：`L0 base + thread 绑定的 sop.md + agent SOP role skill plan`。
-  未绑定 thread 只有 L0 + base。
+- **System prompt / prompt plan**：`L0 base + thread 绑定的 sop.md + role base
+  prompt（workflow-triggers.yaml）+ roleDescription overlay + agent SOP role
+  skill plan`。未绑定 thread 只有 L0 + base。
 - **Skill plan 按 agent 解析**：`base skills + agent 绑定的 SOP role skills +
   task skills`；generic agent 只拿 base + thread `sop.md`，不拿 SOP role skill。
 - **Gate 归属**：thread SOP binding + acting agent 的 SOP role binding +
   stage required role 三者一致才允许 gate-bearing 动作；缺一即 fail closed
   （`sop_thread_binding_mismatch` / `sop_role_unfilled`）。
 - **版本**：thread binding pin `sopVersion + sopRevision`；agent binding 存
-  `{sopDefinitionId, roleId}`；每轮 `SopTurnTrace` 记录 thread binding、
-  agent role、plan。SOP 定义更新不自动改已创建 agent；重绑是显式动作。
+  `sopDefinitionId + roleId`；每轮 `SopTurnTrace` 记录 thread binding、
+  agent role、prompt / skill plan。SOP 定义更新不自动改已创建 agent；重绑是
+  显式动作。
 
 #### 2.7.6 Clowder 猫猫职能对照与角色合理性
 
@@ -632,20 +639,32 @@ review，docs / 机械改动可走 fast lane。
 | 层 | 载体 | 作用 | 是否真相源 |
 |---|---|---|---|
 | SOP role catalog | `sop-definitions/<slug>.yaml` → `roles[]` | role id / label / description / constraints / agent_template | 是 |
-| Agent instance | `AgentConfig.sopRoleBindings[]` + `roleDescription` / `strengths` / `restrictions` | 这个 agent 绑定哪个 SOP role；展示字段可从模板复制 | 绑定是；展示字段不是 |
+| Agent SOP binding | `AgentConfig.sopDefinitionId` + `roleId` | agent 属于哪个 SOP、承担哪个 role；`sopDefinitionId` 空 = generic | 是（绑定） |
+| Agent overlay | `AgentConfig.roleDescription` / `strengths` / `restrictions` | 在 role base prompt 上增加当前 agent 的特点 | 否；不能削弱 role / gate |
 | Thread assignment | `ThreadSopBinding.roleAssignments` | 本 thread 谁实际承担 role | 运行时状态 |
 | Turn actor | `SopTurnTrace.actingRole` | 这一轮谁在扮演哪个 role | 审计 |
 
+**语义（operator 2026-12-13 收敛）：**
+
+- **agent 先绑 SOP**：`AgentConfig.sopDefinitionId` 是 SOP 绑定；空 = generic。
+- **再用 `roleId` 指 SOP role**：`sopDefinitionId` 非空时，`roleId` 必须匹配该
+  SOP `roles[].id`；它不再只是 workflow 分组 key。
+- **`roleDescription` 是 role 之上的 agent overlay**：补充当前 agent 的风格 /
+  强项 / 特点；不能覆盖 role 硬约束、gate 义务或工具权限。
+- **兼容旧 agent**：未设置 `sopDefinitionId` 时，`roleId` 仍只是 workflow
+  分组 hint；不获得 SOP prompt。F089.3 迁移时保持 generic 行为不变。
+- `SopTurnTrace` 必须记录 `sopDefinitionId@version + roleId` 以及实际使用的
+  role prompt / overlay 来源，证明运行时真的按这个 role 工作。
+
 **现状边界（代码事实）：**
 
-- `AgentConfig.roleId` 的注释是 “workflow trigger-group key; NOT the legacy
-  execution role”，不能当 SOP role 用。
+- `AgentConfig.roleId` 现在的注释是 “workflow trigger-group key; NOT the legacy
+  execution role”；F089.3 要把语义改成“有 `sopDefinitionId` 时 = SOP role，
+  否则 = generic workflow hint”，并同步 shared type / 0008 / API validation。
 - `AgentConfig.roleDescription` 目前只存 catalog / API；A2A worker 的
   `buildThreadPrompt` 只注入 thread / participants / known agents，没有注入
   roleDescription 或 SOP prompt。因此 F089.3 之前，角色描述只是目录 / UI
   元数据，不是运行时行为约束。
-- F089.3 的 `SopTurnTrace` 必须记录 `sopDefinitionId@version + roleId`，证明
-  这一轮实际用了哪个 role / prompt，而不是只看 AgentConfig 展示字段。
 
 #### 2.8.2 角色之间的工作流怎么决定
 
@@ -654,17 +673,49 @@ S6 **prompt 片段**：`compile-system-prompt-l0.mjs` / `SystemPromptBuilder`
 把它注入 L0；它不是运行时状态机。D14 `sopStageHint` 是 per-turn 提示，同样
 不是自动推进器。
 
-SAT 的权威链保持三条：
+SAT 对应为**每个 SOP 一份** `sop-assets/<slug>/workflow-triggers.yaml`，按
+`roleId` 组织，承载：
+
+- role 的 base prompt（inline 或 `base_prompt_file` 指向长文）；
+- role 的 workflow 提示（做完哪个 stage 后建议找谁）；
+- `next_role` 默认下一棒提示。
+
+示意：
+
+```yaml
+# sop-assets/develop-sop/workflow-triggers.yaml
+roles:
+  architect:
+    base_prompt: |
+      你是开发 SOP 的架构师：负责设计、架构、计划、AC 与设计真相。
+    workflow:
+      - after_stage: kickoff
+        next_role: coder
+    next_role: coder
+  coder:
+    base_prompt_file: roles/coder.md
+    workflow:
+      - after_stage: quality_gate
+        next_role: reviewer
+        when: independent_review_required
+      - after_stage: merge
+        next_role: acceptor
+    next_role: reviewer
+```
+
+`base_prompt_file` 是相对 `sop-assets/<slug>/` 的路径；`workflow[].when` 是
+prompt 提示文本，v1 不把它解析成 predicate。
+
+SAT 的权威链仍是三条：
 
 1. `stages[].required_roles` 定义谁有资格执行该 stage。
 2. `gates[]` 定义阶段出口需要什么证据。
 3. 当前 role 用 `post_message` / `multi_mention` 显式发起下一棒；runtime
    不自动推进 stage，也不引入 WorkflowSop 状态机。
 
-角色 prompt 里可以写“做完 X 找 Y”的 workflow 提示，但它只是提示；真正的
-球权迁移仍是显式 A2A。v1 不新增 `workflow.handoffs[]` 字段；如果未来需要
-结构化 handoff 提示，再加 `workflow.handoffs[]` 作为 advisory 元数据，不能
-替代 gate / A2A。
+`workflow-triggers.yaml` 的 `workflow` / `next_role` 只注入 role prompt，
+是提示；真正的球权迁移仍是显式 A2A。提示与实际 gate 冲突时，以 gate / A2A
+为准，`SopTurnTrace` 记录实际 `actingRole`。
 
 #### 2.8.3 SOP assets / prompt 加载
 
@@ -677,43 +728,52 @@ SAT 的权威链保持三条：
 ```text
 sop-definitions/<slug>.yaml                     # 机器真相：roles / stages / skills / gates
 docs/sop/<slug>.md                              # 人类叙事（thread 绑定时注入）
-sop-assets/<slug>/roles/<role-id>.md            # role prompt（角色职责 / 限制 / workflow 提示）
-sop-assets/<slug>/workflow.md                   # 可选：跨角色协作说明
+sop-assets/<slug>/workflow-triggers.yaml        # role base prompt / workflow / next_role
+sop-assets/<slug>/roles/<role-id>.md            # 可选：长文 base prompt（base_prompt_file 指向）
 sop-assets/<slug>/stages/<stage-id>.md          # 可选：stage hint（v2）
 ```
 
+F089 草案实物：`docs/features/F089/workflow-triggers.draft.yaml`。
+
 base prompt / base skill 是平台资产，不属于任何 SOP bundle；SOP 不能覆盖
-base。开发 SOP 的第一份 role prompt 在 F089.2 落地，路径为
-`sop-assets/develop-sop/roles/{architect,coder,reviewer,acceptor}.md`。
+base。开发 SOP 的 `workflow-triggers.yaml` 在 F089.2 落地，role base prompt
+可以 inline，也可以放 `sop-assets/develop-sop/roles/<role-id>.md` 由
+`base_prompt_file` 引用。
 
 **每轮 prompt plan（daemon 解析，worker 不自动发现）：**
 
 1. thread binding 解析 `sopId@version`；daemon 由 definition 读出 `slug`；
-   agent binding 解析 `roleId`。
-2. daemon 组装：`L0 + base + docs/sop/<slug>.md + role prompt
-   + optional workflow/stage hint + thread snapshot`。
-3. 路径校验：必须在 repo / SOP asset root 内，拒绝绝对路径、symlink escape、
+   agent binding 解析 `sopDefinitionId + roleId`。
+2. daemon 读取 `workflow-triggers.yaml` 的 `roleId` 条目，解析 role base
+   prompt（inline 或 `base_prompt_file`）、workflow / next_role 提示。
+3. daemon 组装：`L0 + base + docs/sop/<slug>.md + role base prompt
+   + roleDescription overlay + workflow/next hint + thread snapshot`。
+4. 路径校验：必须在 repo / SOP asset root 内，拒绝绝对路径、symlink escape、
    跨 SOP 引用；缺失 → `sop_prompt_asset_missing`，不静默回退到开发 SOP。
-4. 注入：v1 worker 仍以 `--no-prompt-templates --no-skills` 启动，daemon 把
+5. 注入：v1 worker 仍以 `--no-prompt-templates --no-skills` 启动，daemon 把
    plan 文本通过 RPC prompt 发送。pi-adapter 已有 `systemPromptOverride`，
    但 A2A daemon worker 当前未走它；后续接 pi-adapter L0 loader 时再切到
    system prompt，不在 v1 引入第二套注入路径。worker 不做 HOME / 目录发现。
-5. `SopTurnTrace.promptPlan[]` 记录 `{layer, sourcePath, sha256,
+6. `SopTurnTrace.promptPlan[]` 记录 `{layer, sourcePath, sha256,
    injectedInto}`；generic agent 只有 L0 + base。
 
-**不要把 `roleDescription` 当权威 prompt。** 它是 operator 可编辑的实例
-元数据，不随 SOP 版本化；角色 prompt 以 `sop-assets/<slug>/roles/<role-id>.md`
-为准，agent 创建时从 `agent_template` 复制展示字段即可。
+**roleDescription overlay 的边界：** 它排在 role base prompt 之后，用于补充
+当前 agent 的风格 / 强项 / 特点；不能删除或放宽 role base prompt 里的硬约束、
+gate 义务或工具权限。若 roleDescription 为空，就不注入 overlay。它不随 SOP
+版本化，权威角色定义仍是 `workflow-triggers.yaml` + SOP YAML。
 
 #### 2.8.4 多 SOP 通用性
 
 - loader 以 `sopId` 查找 definition，再按 definition 的 `slug` 解析 docs /
   assets；daemon 不出现 `development` 分支。
 - 新增一个 SOP 只需要：`sop-definitions/<slug>.yaml` + `docs/sop/<slug>.md` +
-  `sop-assets/<slug>/` + catalog 中声明 `sops: [<id>]` 的 skill；不改 daemon。
-- 校验器对每个 `sop-definitions/*.yaml` 检查：role prompt 存在、stage
-  required_roles 都能在 `roles[]` 找到、skill 引用能落到 catalog、docs 路径
-  存在、没有跨 SOP 路径。
+  `sop-assets/<slug>/workflow-triggers.yaml`（+ optional roles / stages）+
+  catalog 中声明 `sops: [<id>]` 的 skill；不改 daemon。
+- 校验器对每个 `sop-definitions/*.yaml` 检查：每个 role 都有
+  `workflow-triggers.yaml` 条目；`base_prompt_file` 存在；workflow / next_role
+  引用的 role 都能在 `roles[]` 或 `platform_authorities[]` 找到；stage
+  required_roles 都在 `roles[]`；
+  skill 引用能落到 catalog；docs 路径存在；没有跨 SOP 路径。
 - v1 一个 thread 一个 active SOP；generic agent 只拿 L0 + base；跨 SOP
   协作新开 thread（`sop.import` v2）。
 - 测试按所有 `sop-definitions/*.yaml` 参数化，避免只测 development。
@@ -722,8 +782,8 @@ base。开发 SOP 的第一份 role prompt 在 F089.2 落地，路径为
 
 | Clowder | SAT 对应 | 说明 |
 |---|---|---|
-| cat config / dossier 的 `roleDescription` / `strengths` / `restrictions` + SystemPromptBuilder roster | `sop-definitions/<slug>.yaml` `roles[]` + `AgentConfig.sopRoleBindings` + role prompt | SAT 把 role catalog 放进 SOP，支持多 SOP；agent 实例字段只做展示 / 绑定 |
-| `assets/prompt-templates/workflow-triggers.yaml`（按 breedId，S6） | 每个 SOP 的 role prompt / optional `workflow.md`；由 SOP YAML 的 stage / role 元数据生成 | 不做全局 per-breed 文件，避免第二套 workflow 真相 |
+| cat config / dossier 的 `roleDescription` / `strengths` / `restrictions` + SystemPromptBuilder roster | `sop-definitions/<slug>.yaml` `roles[]` + `AgentConfig.sopDefinitionId + roleId` + workflow-triggers | SAT 把 role catalog 放进 SOP，支持多 SOP；`roleDescription` 只做 agent overlay |
+| `assets/prompt-templates/workflow-triggers.yaml`（按 breedId，S6） | 每个 SOP 的 `sop-assets/<slug>/workflow-triggers.yaml`（base prompt / workflow / next_role） | 不做全局 per-breed 文件；workflow / next 只是 prompt 提示，不是状态机 |
 | D14 `sopStageHint` per-turn hook | thread SOP binding + role / stage prompt plan | v1 不依赖 Mission Hub workflow-sop 状态 |
 | `assets/system-prompts/` + `assets/prompt-templates/` + `assets/prompt-hooks/` + compile script | daemon 显式 prompt plan + `sop-assets/<slug>/` | 不做全局自动发现；SOP 资产按 slug 隔离 |
 
@@ -863,10 +923,10 @@ interface ThreadSopBinding {
 
 **Agent 绑定：**
 
-- `AgentConfig.sopRoleBindings = [{sopDefinitionId, roleId}]`；agent 创建时
-  按 SOP role 选择模板。
-- 没有绑定的 agent 是 generic：只加载 L0 + base + 平台 A2A 能力；可加入任何
-  thread，但不占 SOP gate role。
+- `AgentConfig.sopDefinitionId + roleId`；agent 创建时先选 SOP，再选该 SOP
+  的 role 模板。`roleDescription` 是 agent 个体 overlay，不是 role 定义。
+- 没有 `sopDefinitionId` 的 agent 是 generic：只加载 L0 + base + 平台 A2A
+  能力；可加入任何 thread，但不占 SOP gate role。
 - SOP-bound agent 必须加入绑定同一 SOP 的 thread；不匹配 →
   `sop_thread_binding_mismatch`。v1 一个 agent 只绑定一个 SOP role。
 - **不引入 stage 状态机**：thread binding 回答“注入哪份 SOP / 哪些 gate”，
@@ -877,18 +937,20 @@ interface ThreadSopBinding {
 ```text
 L0 base（身份 / 安全 / 证据 / A2A）
   + thread 绑定的 sop.md（叙事 / 执行说明）
+  + workflow-triggers.yaml 的 role base prompt
+  + AgentConfig.roleDescription overlay（agent 个体特点）
   + agent SOP role 的 skill plan
   + task skills（v2）
 ```
 
-generic agent 在 SOP thread 里也会看到 `sop.md`，但没有 SOP role skill / gate
-资格；它不因 thread binding 自动成为某个 SOP role。
+generic agent 在 SOP thread 里也会看到 `sop.md`，但没有 SOP role prompt /
+skill / gate 资格；它不因 thread binding 自动成为某个 SOP role。
 
 ### 4.2 隔离矩阵
 
 | 维度 | 作用域 | 隔离机制 | v1 边界 |
 |---|---|---|---|
-| SOP 绑定 / 状态 | thread + agent | `ThreadSopBinding`（显式）+ `AgentConfig.sopRoleBindings` | 不引入 stage 状态机 |
+| SOP 绑定 / 状态 | thread + agent | `ThreadSopBinding`（显式）+ `AgentConfig.sopDefinitionId + roleId` | 不引入 stage 状态机 |
 | 上下文 / session | thread × agent | `AgentSession` 已有隔离；thread 重绑 / agent 改 SOP role 时 seal 受影响 session、新建 `seq+1` | 防止旧 SOP 的 skill 文本留在上下文 |
 | 记忆 | 全局读 + SOP 命名空间写 | 记忆读取可共享；SOP 专属教训 / 产物写 `docs/lessons/<sop>/` 或 tagged ref | 不做自动跨 SOP 记忆写入 |
 | 产物 | feature / thread / repo | artifact ref 带 `sopDefinitionId`；开发 SOP 产物放 `docs/features` / BACKLOG / PR | 不把产物存进 SOP 定义 |
@@ -937,38 +999,47 @@ generic agent 在 SOP thread 里也会看到 `sop.md`，但没有 SOP role skill
 ### 5.1 解析链
 
 > **2026-12-12 revision：** thread 显式绑定 SOP；绑定后注入对应 `sop.md`。
-> Agent role binding 决定 skill plan；未绑定 thread 只走 base。
+> Agent `sopDefinitionId + roleId` 决定 role prompt / skill plan；未绑定 thread
+> 只走 base。
 
 ```text
 ThreadSopBinding（required for SOP work；null → base-only）
   → load sop.md（pinned revision）
-  + Acting AgentConfig.sopRoleBindings（generic → null）
+  + Acting AgentConfig.sopDefinitionId + roleId（generic → null）
   → SopDefinition（编译产物，pinned revision）
+  → PromptPlan
+       sopNarrative（docs/sop/<slug>.md）
+       roleBasePrompt（workflow-triggers.yaml base_prompt / base_prompt_file）
+       roleOverlay（AgentConfig.roleDescription）
+       workflowHints（workflow / next_role）
   → SkillPlan
        baseSkills[]  （catalog layer=base）
        sopSkills[]   （agent 绑定的 SOP role；generic → []）
        taskSkills[]  （v2；v1 空）
-  → PiWorkerSpawnOptions.skillPaths[]
+  → PiWorkerSpawnOptions.prompt + skillPaths[]
   → pi worker（--no-skills + 显式 --skill）
-  → TurnExecution.sopTrace（thread binding + agent role + plan + hashes）
+  → TurnExecution.sopTrace（thread binding + agent role + prompt / skill plan + hashes）
 ```
 
 ### 5.2 Daemon 责任
 
 | 责任 | 行为 |
 |---|---|
-| 解析绑定 | 读 thread 的 `ThreadSopBinding`；未绑定 → base-only；读 acting agent 的 `sopRoleBindings`；SOP 不匹配 → `sop_thread_binding_mismatch` |
+| 解析绑定 | 读 thread 的 `ThreadSopBinding`；未绑定 → base-only；读 acting agent 的 `sopDefinitionId + roleId`；SOP / role 不匹配 → `sop_thread_binding_mismatch` / `sop_role_unknown` |
 | 校验定义 | 检查 `status=active`、revision 存在、catalog 合法；required role 已绑定 |
-| 生成 plan | base + thread `sop.md`（system prompt）+ agent SOP role skills + task；去重；计算 `planHash` |
+| 生成 plan | base + thread `sop.md` + role base prompt + `roleDescription` overlay + agent SOP role skills + task；去重；计算 `promptHash` / `planHash` |
 | 失败降级 | SOP 无效 → base-only + `sop.plan_invalid`；缺 thread binding / role / 不匹配 → gate 动作 fail closed；base 无效 → 拒绝 turn |
-| 注入 worker | 把显式路径写入 spawn 参数；base 在前 |
+| 注入 worker | 把 prompt plan 文本 + 显式 skill 路径写入 spawn / RPC prompt；base 在前 |
 | 记录 trace | 写 `TurnExecution.sopTrace`（thread binding + agent role + plan）/ 事件；不建第二套审计库 |
 | 不做什么 | 不做运行时 skill 内容拼接、不下载 skill、不扫描 HOME、不动态发现 |
 
 ### 5.3 Worker 契约
 
-- 保持 `--no-skills`；不使用 HOME / 项目目录自动发现。
+- 保持 `--no-skills` / `--no-prompt-templates`；不使用 HOME / 项目目录自动发现。
 - 每个 plan 里的 skill 用显式 `--skill <path>` 传入；base 路径在 SOP 路径之前。
+- role base prompt / workflow-triggers / `roleDescription` overlay 由 daemon
+  组成 prompt plan 文本；v1 通过 RPC prompt 发送，worker 不自行读取 SOP
+  asset 目录。
 - `--no-extensions` 保持；A2A 工具只来自受控 extension。
 - worker 环境不增加任意 skill 路径；`skillPaths` 只来自 daemon 的 catalog 解析。
 - pi 的 `DefaultResourceLoader` 只接受 `additionalSkillPaths`；不挂载其他目录。
@@ -992,6 +1063,9 @@ interface SopTurnTrace {
   actingRole: string | null; // 本轮承担的 SOP role；无法解析时 null + degraded
   agentSopDefinitionId: string | null; // acting agent 的 SOP binding；generic 为 null
   agentSopRoleId: string | null; // acting agent 的 SOP binding role；generic 为 null
+  promptPlanHash: string;
+  roleBasePromptHash: string | null; // workflow-triggers.yaml base_prompt / base_prompt_file
+  roleOverlayHash: string | null; // AgentConfig.roleDescription overlay
   planHash: string;
   baseSkillIds: string[];
   sopSkillIds: string[];
@@ -1014,8 +1088,11 @@ interface SopTurnTrace {
 | 失败 | 行为 |
 |---|---|
 | thread 未绑定 SOP，但有 SOP-bound agent 参与 | gate-bearing 动作 `sop_thread_binding_mismatch`；generic 仍 base-only |
-| agent SOP binding 与 thread binding 不一致 | gate-bearing 动作 `sop_thread_binding_mismatch` |
+| agent `sopDefinitionId + roleId` 与 thread binding 不一致 | gate-bearing 动作 `sop_thread_binding_mismatch` |
+| agent `roleId` 不在 SOP `roles[]` | 拒绝绑定 / `sop_role_unknown` |
 | stage required role 未绑定 | gate-bearing 动作 `sop_role_unfilled` + 候选列表 |
+| `workflow-triggers.yaml` 缺 role 条目 | fail closed `sop_workflow_trigger_missing`；不回退到其他 SOP |
+| `base_prompt_file` 缺失 / 路径逃逸 | fail closed `sop_prompt_asset_missing`；不静默用空 prompt |
 | SOP 定义 status=draft / retired | 拒绝绑定；已绑定 agent base-only + 警告 |
 | catalog 中 SOP skill 缺失 | 编译期 error；运行期 base-only + 警告 |
 | base skill 缺失 / catalog 根不可读 | 拒绝 turn（`skill_plan_invalid`），因为 base 是协作底线 |
@@ -1137,8 +1214,8 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 |---|---|---|---|
 | P0（本文） | 设计 + 开发 SOP 草案 + skill 清单 | operator review | 产品代码、`docs/SOP.md`、`docs/sop/develop-sop.md` |
 | P1 | `sop-definitions/develop-sop.yaml` + schema 校验 + codegen / check | `check:sop-definitions` 通过；非法定义被拒 | worker 注入 |
-| P2 | base skills 落地 + manifest 分层元数据 + 静态校验 | base / SOP skill 归属可校验 | agent SOP binding |
-| P3 | agent SOP binding + thread context + skill plan + worker 注入 + `sopTrace` | generic / SOP-bound agent 的 plan 可观测；缺 role fail closed | 旧 thread 默认行为（base-only） |
+| P2 | base skills 落地 + manifest 分层元数据 + `sop-assets/develop-sop/workflow-triggers.yaml` + 静态校验 | base / SOP skill、role base prompt、workflow / next_role 可校验 | agent SOP binding |
+| P3 | `AgentConfig.sopDefinitionId + roleId` + thread context + prompt / skill plan + worker 注入 + `sopTrace` | generic / SOP-bound agent 的 prompt / skill plan 可观测；缺 role / prompt asset fail closed | 旧 thread 默认行为（base-only） |
 | P4 | 开发 SOP dogfood（四角色 agents）+ compliance eval + close | 一个真实开发 thread 走完；AC 证据齐全 | 不强制全量 SOP |
 
 **不搞大爆炸：**

@@ -20,6 +20,11 @@ decision_state: "15 decided / 0 open / 0 confirm"
 > SAT 后续加载的 SOP 统一放 `docs/sop/*.md`（开发 SOP 目标
 > `docs/sop/develop-sop.md`）；机器定义统一放 `sop-definitions/*.yaml`
 > （开发 SOP 目标文件 `sop-definitions/develop-sop.yaml`，id 仍为 `development`）。
+>
+> **2026-12-13 role refinement：** agent 先绑 SOP（`AgentConfig.sopDefinitionId`），
+> 再用 `roleId` 指向该 SOP 的 role；`roleDescription` 是 role 之上的 agent
+> overlay；每个 SOP 用 `sop-assets/<slug>/workflow-triggers.yaml` 承载 role
+> base prompt / workflow / next_role。
 
 ## 0. 当前状态
 
@@ -41,7 +46,7 @@ decision_state: "15 decided / 0 open / 0 confirm"
 | DP-SOP-1 | review 边界 | AGENTS 优先：SAT 代码改动至少一个非作者 review；docs / 机械改动可走 fast lane | operator 2026-12-13：`docs/SOP.md` 是 Clowder 猫猫开发 SAT 的 SOP（迁移源），SAT 的 `docs/sop/develop-sop.md` 服从 SAT `AGENTS.md` |
 | DP-SOP-2 | acceptance 位置 | completion 内 gate；不单独成 stage | operator 2026-12-12：completion 由 acceptor 负责，coder / reviewer 提供 acceptance 证据 |
 | DP-SOP-3 | context-blind review 来源 | GitHub Actions 自建 cloud review；本地独立 reviewer 作为未配置前的 fallback | operator 2026-12-12：基于 GitHub Action 自建 cloud review |
-| DP-SOP-4 | SOP 绑定层级 | agent-first；`AgentConfig.sopRoleBindings`；generic agent 允许 | operator 2026-12-10 |
+| DP-SOP-4 | SOP 绑定层级 | agent-first；`AgentConfig.sopDefinitionId + roleId`；generic agent 允许 | operator 2026-12-10；2026-12-13 收敛 roleId = SOP role，roleDescription 为 agent overlay |
 | DP-SOP-5 | 开发 SOP 角色集 | architect / coder / reviewer / acceptor；tester 暂不需要 | operator 2026-12-12 |
 | DP-SOP-6 | stage → role | kickoff=architect；impl=quality_gate=coder；review=reviewer；merge=coder；completion=acceptor | operator 2026-12-12 / 2026-12-13 |
 | DP-SOP-7 | thread 是否绑定 SOP | thread 显式绑定 SOP；system prompt 注入对应 `sop.md` | operator 2026-12-12 A |

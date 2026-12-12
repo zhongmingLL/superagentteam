@@ -37,11 +37,11 @@ related_features: [F089]
 - **最大缺口：acceptance。** 当前 SOP 没有明确的 acceptance gate；开发 SOP
   把它放在 completion 内（不新增 stage），保留 operator 2026-12-08 的
   “需求验收”要求。
-- **角色映射缺口：** `AgentConfig.roleId` 只是 workflow 分组 key（0008 §4），
-  当前 UI 新建 agent 默认 `worker`；不能直接当 SOP role。目标模型是
-  **agent-first**：agent 先绑 SOP 并记录 `sopRoleBindings`；开发 SOP 四角色
-  是架构师 / 编码 / 检视 / 测试 / 验收；没有 SOP 绑定的 generic agent 只用
-  平台通用能力；thread 显式绑定 SOP 并注入 `sop.md`；A/B/C/D 已退役。
+- **角色映射（2026-12-13 收敛）：** `AgentConfig.sopDefinitionId + roleId`；
+  agent 先绑 SOP，再用 `roleId` 指向该 SOP 的具体 role；`roleDescription`
+  是 role 之上的 agent overlay。开发 SOP 四角色是架构师 / 编码 / 检视 /
+  验收；没有 SOP 绑定的 generic agent 只用平台通用能力；thread 显式绑定 SOP
+  并注入 `sop.md`；A/B/C/D 已退役。
 
 ## 1. 逐节 review
 

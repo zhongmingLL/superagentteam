@@ -70,6 +70,8 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 2. **第一份开发 SOP 草案**：
    - 机器定义：`docs/features/F089/development.sop.draft.yaml`
    - 人类摘要：`docs/features/F089/development-sop.summary.md`
+   - 角色 workflow / prompt 草案：
+     `docs/features/F089/workflow-triggers.draft.yaml`
 3. **基础协作 skill vs SOP 专属 skill 清单 / 映射**：
    - `docs/features/F089/base-vs-sop-skills.md`
 
@@ -94,7 +96,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 - [ ] AC-4：设计明确回答“SOP 绑定在哪一级（agent / thread）”“thread 是否
   绑定 SOP”“同一 thread / 团队跑多个 SOP 怎么办”“运行中是否 pin 版本”
   “如何保证 base 先于 SOP”“如何观测用了哪个 SOP / skill”
-  “AgentConfig.roleId 如何映射 SOP role”“开发 SOP 四角色如何映射 stage”。
+  “AgentConfig.sopDefinitionId + roleId 如何映射 SOP role”“开发 SOP 四角色如何映射 stage”。
 - [ ] AC-5：迁移方案是渐进的，不搞大爆炸；设计通过前 `docs/SOP.md` 保持
   现状，`docs/sop/develop-sop.md` 不提前落文件，产品代码零改动。
 - [ ] AC-6：operator review 通过后，才进入 F089.1 实现阶段。
@@ -115,6 +117,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 | 平台设计 | [`docs/architecture/0022-sop-platform.md`](../architecture/0022-sop-platform.md) | draft-for-review |
 | 开发 SOP 机器定义草案 | [`docs/features/F089/development.sop.draft.yaml`](F089/development.sop.draft.yaml) | draft |
 | 开发 SOP 人类摘要 | [`docs/features/F089/development-sop.summary.md`](F089/development-sop.summary.md) | draft |
+| 角色 workflow / prompt 草案 | [`docs/features/F089/workflow-triggers.draft.yaml`](F089/workflow-triggers.draft.yaml) | draft |
 | base vs SOP skill 清单 / 映射 | [`docs/features/F089/base-vs-sop-skills.md`](F089/base-vs-sop-skills.md) | draft |
 | 当前 SOP 逐节 review / 适配结论 | [`docs/features/F089/current-sop-review.md`](F089/current-sop-review.md) | draft |
 | Decision Packet（D1–D15） | [`docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md`](../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) | 15 decided / 0 open / 0 confirm |
@@ -124,7 +127,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 | Phase | 内容 | 出口 |
 |---|---|---|
 | F089.1 | 机器定义 + schema 校验 + compile/check 脚本；校验 role / stage / asset 引用；`docs/SOP.md` 仍是 Clowder 迁移源，SAT 叙事目标 `docs/sop/develop-sop.md` | `check:sop-definitions` 能拒绝非法定义；docs 与 machine 无静默漂移 |
-| F089.2 | 基础协作 skill + catalog `layer/sops/load` + `sop-assets/develop-sop/roles/*.md` + `workflow.md`；静态校验 | base / SOP skill 与 role prompt 全部可校验；worker 尚未按 SOP 注入 |
+| F089.2 | 基础协作 skill + catalog `layer/sops/load` + `sop-assets/develop-sop/workflow-triggers.yaml`（+ optional roles/*.md）；静态校验 | base / SOP skill、role base prompt、workflow / next_role 全部可校验；worker 尚未按 SOP 注入 |
 | F089.3 | agent SOP binding + thread 显式绑定 + skill / prompt plan 解析 + worker 注入 + turn trace | generic / SOP-bound agent 的 skill / prompt 集合可观测且符合分层 |
 | F089.4 | 开发 SOP dogfood + compliance eval + close | 至少一个真实开发 thread 按开发 SOP 走完；AC 证据齐全 |
 
@@ -144,9 +147,9 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
   thread 只加载 base。
 - **P1：运行中定义漂移。** 缓解：thread pin `sopId@revision`；每轮快照 skill
   plan；重绑必须显式。
-- **P1：角色定义漂移。** `roleDescription` 是实例展示字段，不随 SOP 版本化；
-  缓解：角色真相放 SOP YAML，role prompt 放 `sop-assets/<slug>/roles/`，
-  每轮 trace 记录来源与 hash。
+- **P1：角色定义漂移。** `roleDescription` 是 agent overlay，不随 SOP 版本化；
+  缓解：角色真相放 SOP YAML + `workflow-triggers.yaml`，每轮 trace 记录
+  role base prompt / overlay 来源与 hash。
 - **P1：全局 workflow 文件变成第二套真相。** 缓解：workflow 由
   `stages[].required_roles` + gate + 显式 A2A 决定；Clowder 式
   `workflow-triggers.yaml` 只作为 prompt 内容，不作为 runtime authority。
@@ -162,11 +165,13 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
   fast lane。`docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP / 迁移源；
   SAT 的 `docs/sop/develop-sop.md` 服从 SAT `AGENTS.md`（D1）。
 - **角色 / prompt 落点**：角色目录在 `sop-definitions/<slug>.yaml` 的
-  `roles[]`；role prompt 在 `sop-assets/<slug>/roles/<role-id>.md`；
-  workflow 由 stage required_roles + gate + 显式 A2A 决定；loader 按 `sopId`
-  查 definition、按 `slug` 解析路径，新增 SOP 不改 daemon。
+  `roles[]`；role base prompt / workflow / next_role 在
+  `sop-assets/<slug>/workflow-triggers.yaml`；`roleDescription` 是 agent
+  overlay。workflow 由 stage required_roles + gate + 显式 A2A 决定；loader 按
+  `sopId` 查 definition、按 `slug` 解析路径，新增 SOP 不改 daemon。
 - **绑定默认值**：未绑定 SOP 的 thread 只加载 base 层；不做 project 级隐式
-  SOP；SOP 必须由 agent 的 `sopRoleBindings` 与 thread 显式绑定共同启用（D4 / D7）。
+  SOP；SOP 必须由 agent 的 `sopDefinitionId + roleId` 与 thread 显式绑定
+  共同启用（D4 / D7）。
 - **同一 thread 多 SOP**：v1 一个 thread 只有一个 active SOP；跨领域工作新开
   thread；`sop.import` 放 v2（非阻塞设计选择）。
 - **canonical 路径**：机器定义 `sop-definitions/*.yaml`（repo 根），开发 SOP

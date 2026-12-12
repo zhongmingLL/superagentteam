@@ -3,7 +3,7 @@ feature_ids: [F089]
 related_features: [F018, F019, F007]
 topics: [sop, sop-platform, skill-layering, isolation, development-sop]
 doc_kind: spec
-status: design
+status: in-progress
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-08
 updated: 2026-12-13
@@ -12,11 +12,11 @@ source_decision: "operator 2026-12-08: 调研 Clowder 开发 SOP，产出 SAT �
 
 # F089: SOP 平台化 — 定义模型、分层隔离与第一份开发 SOP
 
-> **Status: design（D1–D15 已拍板，等 operator 最终确认）。** 本 feature 以设计
-> 为主；唯一产品代码改动是 operator 已授权的 catalog 占位清理
-> （`superagentteam-verify` / `superagentteam-review`），无 daemon / worker /
-> runtime 行为改动。不修改 `docs/SOP.md`，也不创建 / 改写
-> `docs/sop/develop-sop.md`，不接入运行时 skill 解析。
+> **Status: in-progress — F089.1 done。** D1–D15 已拍板；design PR #452 已合并
+> `4b6fd5f2`，F089.1 实现 PR #463 已合并 `5d6156bc8`。Canonical machine
+> definition 是 `sop-definitions/develop-sop.yaml`，由 `check:sop-definitions`
+> 校验；legacy orphan 已删除。F089.2 是下一阶段。设计分支唯一产品代码改动是
+> operator 已授权的 catalog 占位清理，无 daemon / worker / runtime 行为改动。
 >
 > **执行边界：** 本设计在隔离 worktree 完成；Clowder 只读参考，不引入其包 /
 > 数据 / 凭据；不接触 runtime 3005 / 3014。
@@ -143,6 +143,10 @@ operator 在 thread 中明确授权：“这两个 skill 是之前 task-first �
 | F089.2 | 基础协作 skill + catalog `layer/sops/load` + `sop-assets/develop-sop/workflow-triggers.yaml`（+ optional roles/*.md）；静态校验 | base / SOP skill、role base prompt、workflow / next_role 全部可校验；worker 尚未按 SOP 注入 |
 | F089.3 | agent SOP binding + thread 显式绑定 + skill / prompt plan 解析 + worker 注入 + turn trace | generic / SOP-bound agent 的 skill / prompt 集合可观测且符合分层 |
 | F089.4 | 开发 SOP dogfood + compliance eval + close | 至少一个真实开发 thread 按开发 SOP 走完；AC 证据齐全 |
+
+**Phase status（2026-12-13）：** F089.1 done（PR #463 / merge `5d6156bc8`）；
+F089.2 next — catalog layering + `sop-assets/develop-sop/workflow-triggers.yaml`
++ secret scan + catalog membership validation。
 
 ## Dependencies
 

@@ -1,4 +1,6 @@
-# F089 development SOP — machine definition draft.
+# F089 development SOP — historical machine definition draft.
+# Canonical machine definition: sop-definitions/develop-sop.yaml (F089.1).
+# Validated by npm run check:sop-definitions; this file is kept for design traceability.
 # 6 stages: kickoff / impl / quality_gate / review / merge / completion.
 # fresh_context and plan are optional skills/lanes; acceptance is a gate inside completion.
 # D15: result = agreed verifiable result (user-visible, or internal contract/behavior).
@@ -7,8 +9,6 @@
 # agent_template.roleDescription is the default seed; AgentConfig.roleDescription is the per-agent overlay.
 # Role workflow text is advisory; runtime advances only via explicit A2A.
 # completion follows merge because it is feature close (PR merged + check:features + guardian + acceptance).
-# Status: draft. This file is NOT runtime truth until F089.1 is approved and
-# the canonical location becomes sop-definitions/develop-sop.yaml.
 schema: superagentteam/sop-definition@v1
 id: development
 slug: develop-sop

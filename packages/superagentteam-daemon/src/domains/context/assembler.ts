@@ -205,6 +205,7 @@ export function buildThreadPrompt(input: BuildThreadPromptInput): string {
 			? `You are ${promptText(self.displayName)} (agent id ${promptText(self.id)}); your @-mention handles: ${self.mentionPatterns.join(", ")}. A leading @ is addressing syntax, not part of your name.`
 			: `You are agent ${promptText(selfAgentId)}. A leading @ in messages is addressing syntax, not part of your name.`,
 		"Your ordinary final response is committed to this thread automatically; use superagentteam_post_message only for a separate proactive message or to wake another agent.",
+		"To get the operator's attention, put @operator at the start of a line in your ordinary final response; this is an attention marker, not A2A routing, and no tool call is needed.",
 		"",
 		...rosterLines,
 		...(thread.goal?.objective ? ["## Thread goal", `Status: ${thread.goal.status}`, thread.goal.objective, ""] : []),

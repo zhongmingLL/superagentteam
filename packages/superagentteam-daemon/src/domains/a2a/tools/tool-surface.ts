@@ -27,7 +27,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
 	"After a hold wake, re-evaluate nextStep against the current thread and user instructions; do not blindly execute a stale instruction.",
 	"Use superagentteam_request_approval when a concrete action or plan needs an operator decision. Never fabricate approval cards with rich blocks or plain text; text asking for approval is not a durable request.",
-	"Use a line-start @operator when you need the operator's attention or reply but not a binary decision; it appears in Needs Me. An @ mention inside ordinary prose does not create an attention item.",
+	"To get the operator's attention, put @operator at the start of a line in your ordinary final response; it appears in Needs Me. This is an attention marker, not A2A routing, and no tool call is needed. An @ mention inside ordinary prose does not create an attention item.",
 	"An approval is a decision request, not a Task, custody, or action lease. Acceptance is not execution: verify the decision receipt and execute the action yourself.",
 	"Do not request approval for status updates, ordinary questions, or permissions you already have.",
 ] as const;

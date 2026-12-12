@@ -8,6 +8,7 @@ import type { AgentRegistry } from "../../agents/registry.ts";
 import type { ApprovalService } from "../../approvals/index.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
 import type { MessageStore } from "../../messages/store.ts";
+import { hasLineStartOperatorMention } from "../../messages/user-mention.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
 import { buildSchedulerProposalApproval, SchedulerProposalError } from "../../scheduler/proposal.ts";
 import type { SchedulerStore } from "../../scheduler/store.ts";
@@ -175,12 +176,6 @@ export function normalizeTargets(raw: readonly A2ATarget[] | undefined): A2ATarg
 		targets.push({ kind: "agent", id: target.id });
 	}
 	return targets;
-}
-
-function hasLineStartOperatorMention(body: string): boolean {
-	// v1 tolerates horizontal whitespace before @operator; "line-start" means
-	// the first non-space token on a line.
-	return /^[ \t]*@operator(?=\s|$)/m.test(body);
 }
 
 /** 0007 §3.7: the invocation credential owns the A2A tool allowlist. */

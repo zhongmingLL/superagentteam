@@ -290,6 +290,8 @@ export class MessageStore {
 			thinking: string | null;
 			toolEvents: readonly StoredToolEvent[];
 			richBlocks?: readonly RichBlock[];
+			/** F090: parsed from the final response body; undefined preserves the current value. */
+			mentionsUser?: boolean;
 		},
 		now: number,
 	): boolean {
@@ -304,7 +306,7 @@ export class MessageStore {
 		return (
 			this.db
 				.prepare(
-					"UPDATE messages SET body_md = ?, thinking = ?, tool_events_json = ?, content_json = ?, extra_json = COALESCE(?, extra_json), updated_at = ? WHERE id = ?",
+					"UPDATE messages SET body_md = ?, thinking = ?, tool_events_json = ?, content_json = ?, extra_json = COALESCE(?, extra_json), mentions_user = COALESCE(?, mentions_user), updated_at = ? WHERE id = ?",
 				)
 				.run(
 					payload.content,
@@ -312,6 +314,7 @@ export class MessageStore {
 					JSON.stringify(payload.toolEvents),
 					JSON.stringify([{ type: "text", text: payload.content }]),
 					extra ? JSON.stringify(extra) : null,
+					payload.mentionsUser === undefined ? null : payload.mentionsUser ? 1 : 0,
 					now,
 					id,
 				).changes > 0

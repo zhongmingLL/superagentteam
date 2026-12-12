@@ -5,6 +5,7 @@ import type { MultiMentionStore } from "../../a2a/multi-mention/store.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
 import { foldOlderFailedResponses } from "../../messages/fold-failed-responses.ts";
 import type { AgentReadStateStore, MessageStore } from "../../messages/store.ts";
+import { hasLineStartOperatorMention } from "../../messages/user-mention.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
 import type { AgentSessionStore } from "../../sessions/store.ts";
 import type { ResponseDraftStore } from "../../streaming/store.ts";
@@ -208,9 +209,10 @@ export class RouteResponseCommitter {
 				const thinking = draft?.thinking ?? input.thinking ?? null;
 				const toolEvents = draft?.toolEvents ?? [];
 				const richBlocks = draft?.richBlocks ?? [];
+				const mentionsUser = status === "completed" && hasLineStartOperatorMention(body);
 				this.deps.messages.updateResponseContent(
 					response.id,
-					{ content: body, thinking, toolEvents, richBlocks },
+					{ content: body, thinking, toolEvents, richBlocks, mentionsUser },
 					now,
 				);
 				this.deps.messages.updateLifecycle(

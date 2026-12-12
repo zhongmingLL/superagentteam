@@ -3,7 +3,7 @@ feature_ids: [F090]
 related_features: [F018, F022, F031, F056, F080, F088]
 topics: [approval, needs-me, operator-decision, thread-first, hub, exact-return]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-11
 updated: 2026-12-12
@@ -1119,7 +1119,7 @@ operator 决定重开 F090，v1 已合入的部分保持不回退：
 - R4：wake 失败 reason 映射为用户语言，原始技术值保留诊断。
 - R5：未知异常返回 500；真正的 source-unavailable 仍 503，避免 bug 伪装成源不可用。
 
-### v2 implementation record（2026-12-12，worktree）
+### v2 implementation record（2026-12-12，merged）
 
 - **Phase 5 已实现**：Needs Me 增加“提到我”section；mention 使用
   `messages.mentions_user` + operator reply 的读投影，不建表；新增
@@ -1134,7 +1134,12 @@ operator 决定重开 F090，v1 已合入的部分保持不回退：
 - **验证**：daemon 122 files / 780 tests；web 58 files / 328 tests；Playwright
   `f090-needs-me` 2/2（approve/reject/mention/scheduler proposal/503/1440+390）；
   `build:offline`、doc index、ts imports、legacy boundary、changed-file biome 全绿。
-- **尚未发生**：PR、非作者 review、merge、runtime 部署；状态保持 `in-progress`。
+- **Review**：砚砚 PASS @ `4515a337c`；P3 follow-ups R7（`in_progress` 超时恢复）、
+  R8（mentions settled 增长/命名）、R9（scheduler create 跨 thread 目标）不阻塞。
+- **Merge**：PR #459 merged `b73aab792`（2026-12-12；head `4515a337c`）。
+  `origin/superagentteam-work` baseline = `b73aab792`。
+- **Live acceptance**：runtime 3005/3014 仍是 v1 `1fba4c60`；v2 的 mention /
+  scheduler proposal live 验收尚未声明，部署与验收是独立下一步。
 
 ## 20. Sources
 

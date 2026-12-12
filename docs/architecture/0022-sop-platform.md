@@ -46,7 +46,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
    pi worker；worker 保持 `--no-skills`，不做 HOME / 目录发现。工具权限仍由
    `InvocationCredential.allowedTools` 决定；skill 不能注册工具、不能放宽权限。
 7. **Agent 先绑 SOP。** `AgentConfig.sopRoleBindings` 是主绑定；开发 SOP
-   四角色是架构师 / 编码 / 检视 / 测试（测试含验收）。无绑定 agent 只用 base +
+   四角色是架构师 / 编码 / 检视 / 验收。无绑定 agent 只用 base +
    平台能力；thread context 可选 / 派生；`operator` 是 human-only 平台
    硬门，`roleId` 只是 workflow hint，不能授予 gate 或工具权限。
 8. **渐进迁移。** P0 设计（本文件）→ P1 机器定义 + 校验 → P2 base skill +
@@ -117,7 +117,7 @@ codegen / check 思路和 must-survive 治理。
 | **Gate** | 在某个 stage 上要求证据的检查点 | SOP 定义内 + 运行记录 | 不是权限系统；不能绕过授权 |
 | **Skill** | 可复用的方法 / 检查 / 工具使用说明 | catalog（repo）级 | 不是权限载体，不能注册工具 |
 | **Artifact** | 工作产物，例如 feature doc / PR / review verdict | feature / thread / repo | 不是 SOP 状态 |
-| **Role** | SOP 内的能力槽位，例如 architect / coder / reviewer / tester | SOP 定义内 | 不是 AgentConfig 身份；`roleId` 只是 workflow key |
+| **Role** | SOP 内的能力槽位，例如 architect / coder / reviewer / acceptor | SOP 定义内 | 不是 AgentConfig 身份；`roleId` 只是 workflow key |
 
 **开发 SOP 的范围（按 operator 2026-12-08 纠正）：** `development` 覆盖
 代码开发、代码 review、需求验收、合入与 close。Review / acceptance 是
@@ -158,13 +158,13 @@ roles:
       roleDescription: 独立验证变更；findings 带 severity + stance。
       strengths: [code review, security]
       restrictions: [不修改被审变更]
-  - id: tester
-    description: 独立测试 + 验收证据（合并原 acceptor）
+  - id: acceptor
+    description: 需求验收与 feature close；coder / reviewer 提供 acceptance 证据
     constraints: [independent_from_coder]
     agent_template:
-      roleDescription: 独立验证行为、证据与契约，并对照 AC 提供验收证据。
-      strengths: [verification, e2e, evidence, acceptance]
-      restrictions: [不替代 coder 的实现责任; 不替代 architect 的 close 责任]
+      roleDescription: 对照 AC 与用户结果完成验收与 feature close；收集 coder / reviewer 的 acceptance 证据。
+      strengths: [acceptance, user journey, vision]
+      restrictions: [不替代 coder 实现; 不替代 reviewer 检视]
 
 platform_authorities:
   - id: operator
@@ -203,13 +203,13 @@ gates:
     evaluator: manual + command_pattern
   - id: acceptance_gate
     stage: completion
-    evidence: [isolated_environment, user_visible_result]
-    authority: tester
+    evidence: [coder_evidence, reviewer_evidence, isolated_environment, user_visible_result]
+    authority: acceptor
     evaluator: manual
   - id: completion_gate
     stage: completion
     evidence: [ac_evidence, backlog_truth, vision_guard]
-    authority: architect
+    authority: acceptor
     evaluator: manual
 
 stages:
@@ -497,10 +497,10 @@ vision_guardian: vision-agent, merge_owner: "human:operator"（D6）}`；
 
 | role | label | 责任 | 主要 stage |
 |---|---|---|---|
-| `architect` | 架构师 | 设计、架构、计划、AC、设计真相、feature close | kickoff / completion（close 负责人） |
+| `architect` | 架构师 | 设计、架构、计划、AC、设计真相 | kickoff / completion（设计真相输入） |
 | `coder` | 编码 | 实现、自检、修复、merge 执行 | impl / quality_gate / review（被审作者）/ merge |
 | `reviewer` | 检视 | 非作者代码检视，可自行运行测试；severity + stance | review |
-| `tester` | 测试 / 验收 | 独立测试 + 验收证据（合并原 acceptor） | completion（acceptance 证据输入） |
+| `acceptor` | 验收 | 需求验收与 feature close；收集 coder / reviewer acceptance 证据 | completion（唯一 accountable） |
 
 **平台角色，不占开发 SOP 四角色：**
 
@@ -518,25 +518,25 @@ vision_guardian: vision-agent, merge_owner: "human:operator"（D6）}`；
 | quality_gate | coder | coder 自检（Clowder quality-gate 语义） |
 | review | reviewer | reviewer 检视并可自行运行测试；coder 是被审作者 |
 | merge | coder | coder / merge owner 执行；operator 只在硬门触发 |
-| completion | architect | architect 负责 feature close；tester 提供 acceptance 证据 |
+| completion | acceptor | acceptor 负责 feature close；coder / reviewer 提供 acceptance 证据 |
 
 **职责澄清：**
 
 - `fresh_context` 不是 stage：Clowder 也标 optional；它是 author-triggered
   finding generator，不是 approval，也没有稳定效果证据。SAT 保留
   `fresh-context-review` skill / lane，可选使用，不占 stage。
-- `quality_gate` 是 **coder 自检**（Clowder quality-gate 语义）；reviewer 可以
-  在 review 中自行运行测试，不需要另设 tester co-reviewer。
+- `quality_gate` 是 **coder 自检**（Clowder quality-gate 语义）；coder 和
+  reviewer 都可以跑测试，不需要单独的 tester 角色。
 - `review` 由 **reviewer** 执行：代码检视 + 自行跑测试；**coder 是被审作者，
   不是 co-reviewer**。
-- **acceptor 已并入 tester**：tester 负责独立测试 + 验收证据；不再保留
-  acceptor 第五角色。
+- **tester 暂不需要**：coder / reviewer 承担测试；acceptor 负责验收。
 - `merge` 由 **coder / merge owner** 执行；operator 只在硬门触发（第三方 PR、
   不可逆 Git、close feature、runtime 激活、凭证、外部发布），不是每次合入都
   需要 operator。
 - `completion` 是 **feature close**（AC 证据、BACKLOG / feature truth、
-  user-visible 披露、独立愿景守护、closeout），由 **architect 唯一负责**；
-  tester 提供 acceptance 证据；独立守护从 roster / operator 选，不新增角色。
+  user-visible 披露、独立愿景守护、closeout），由 **acceptor 唯一负责**；
+  coder / reviewer 提供 acceptance 证据；独立守护从 roster / operator 选，
+  不新增角色。
 
 **与 Clowder 对齐：** 保留 kickoff / impl / quality_gate / review / merge /
 completion 6 个 stage；`fresh_context` 降为可选 skill / lane；`plan` 是
@@ -583,15 +583,15 @@ cat-template / roster 证据：
 | Clowder 职能（证据） | 对应开发 SOP role | 说明 |
 |---|---|---|
 | 布偶猫：主架构师和核心开发者（architecture / backend / mcp） | architect + coder | 同一 agent 可覆盖设计与实现 |
-| 缅因猫：代码审查、安全分析、测试覆盖 | reviewer + tester | reviewer 可自行跑测试；tester 负责独立测试/验收证据 |
-| 梵花猫：编码、文档、任务验收 | coder + tester / architect close | 文档 / 验收是横切能力；acceptor 已并入 tester |
-| 小鲸鱼：分析、编码、交叉验证 | tester + coder | 交叉验证对应 tester |
+| 缅因猫：代码审查、安全分析、测试覆盖 | reviewer | reviewer 可自行跑测试 |
+| 梵花猫：编码、文档、任务验收 | coder + acceptor | 文档 / 验收是横切能力；acceptor 负责验收/close |
+| 小鲸鱼：分析、编码、交叉验证 | coder + reviewer | 交叉验证由 coder / reviewer 承担 |
 | 暹罗猫：视觉 / UI/UX / 创意 | design review overlay | 不是第六个开发 role；UI 风险触发 visual/design review lane |
 | 缅因猫Pro：高阶判断、跨族 review、设计方向 | architect / reviewer | 对应高阶 reviewer / design gate |
 
 **合理性结论：**
 
-- 四角色 sufficient for 开发 SOP：架构、实现、检视、测试（含验收）覆盖了
+- 四角色 sufficient for 开发 SOP：架构、实现、检视、验收覆盖了
   代码工作流的关键职责；与 Clowder 的实际猫猫职能可以对上。
 - **角色 ≠ 猫**：Clowder 的布偶猫同时是架构师 + 核心开发者；缅因猫同时做
   review + 测试覆盖。SAT 的四角色是**功能槽位**，一个 agent 可以按一个 role
@@ -599,7 +599,7 @@ cat-template / roster 证据：
 - **视觉/UX 是 overlay，不是第六角色**：UI / 视觉风险触发 design review
   lane（可请暹罗猫这类视觉专长 agent），但不把 `designer` 变成开发 SOP 的
   核心 stage role。
-- **安全是 reviewer / tester 的专长**，不是独立核心 role；高风险安全变更
+- **安全是 reviewer 的专长**，不是独立核心 role；高风险安全变更
   选具备安全能力的 reviewer，并加对应验证。
 - **文档/写作是横切能力**：由 coder / architect（close）或 docs lane 承担，不新增
   `writer` 核心 role。
@@ -930,9 +930,9 @@ Review / acceptance 是 stage，不是独立 SOP。
 | `kickoff` | lane | 新 feature / 方向未定 / 价值取舍 | architect | `feat-lifecycle` | feature doc、BACKLOG 行、design gate |
 | `impl` | required | 代码 / skill / 脚本 / 执行面 | coder | `worktree`、`tdd`、`debugging` | worktree、RED/GREEN、upstream 记录 |
 | `quality_gate` | required | 所有交付 | coder | `quality-gate` | 验证命令 + 输出、愿景覆盖 |
-| `review` | required（处置） | 风险路由选择独立 review | reviewer | `request-review` / `receive-review` | verdict、test evidence、exact HEAD、finding stance |
+| `review` | required（处置） | 风险路由选择独立 review | reviewer | `request-review` / `receive-review` | verdict、reviewer test evidence、exact HEAD、finding stance |
 | `merge` | required | 进入受保护分支 | coder（operator 只硬门） | `merge-gate` | PR、风险轴、验证、review / fast lane 证据 |
-| `completion` | required（feature close） | feature close / acceptance / 真相同步 | architect（tester acceptance 证据） | `feat-lifecycle` + 验收 | acceptance gate、AC 证据、BACKLOG 状态、closeout |
+| `completion` | required（feature close） | feature close / acceptance / 真相同步 | acceptor（coder / reviewer acceptance 证据） | `feat-lifecycle` + 验收 | acceptance gate、AC 证据、BACKLOG 状态、closeout |
 
 **与 Clowder 对齐：** stage 集合保持 kickoff / impl / quality_gate / review /
 merge / completion 6 个；`fresh_context` 降为可选 skill / lane（Clowder 也标
@@ -943,8 +943,8 @@ optional，且无稳定效果证据）；`plan` 是 `writing-plans` skill / lane
 
 **职责澄清：** quality_gate = coder 自检；review = reviewer（可自行跑测试；
 coder 是被审作者）；merge = coder / merge owner，operator 只在硬门触发；
-completion = architect 负责（tester 提供 acceptance 证据）；acceptor 已并入
-tester；fresh_context 是可选 skill/lane，不是 stage。
+completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；tester
+暂不需要；fresh_context 是可选 skill/lane，不是 stage。
 
 **stage 不是串行状态机。** `required` 表示“必须处置”，不表示“必须按顺序
 全部执行”；小改动可以走产品快车道 / docs lane，但必须在对应 stage 记录
@@ -1011,7 +1011,7 @@ tester；fresh_context 是可选 skill/lane，不是 stage。
   drift 检查”。
 
 **A/B/C/D 退役：** 它们是 V1 测试成员，不再作为目标 fixture。P4 dogfood
-前按四个开发 role 创建 role agents（architect / coder / reviewer / tester）；测试可临时绑定旧成员，但不能把 A/B/C/D 写进 SOP 或长期 catalog。
+前按四个开发 role 创建 role agents（architect / coder / reviewer / acceptor）；测试可临时绑定旧成员，但不能把 A/B/C/D 写进 SOP 或长期 catalog。
 
 ### 7.2 版本
 

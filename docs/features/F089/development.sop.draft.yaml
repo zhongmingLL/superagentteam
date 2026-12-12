@@ -27,30 +27,30 @@ roles:
       restrictions: [不替代 coder 实现]
   - id: coder
     label: 编码
-    description: 负责实现、自检、修复与 merge 执行。
+    description: 负责实现、自检、测试、修复与 merge 执行。
     maps_to: agent_sop_binding
     agent_template:
-      roleDescription: 负责实现、自检、修复与 merge 执行。
+      roleDescription: 负责实现、自检、测试、修复与 merge 执行。
       strengths: [implementation, testing, debugging]
       restrictions: [不审自己的变更]
   - id: reviewer
     label: 检视
-    description: 非作者代码检视；给出 severity + stance。
+    description: 非作者代码检视，可自行运行测试；给出 severity + stance。
     maps_to: agent_sop_binding
     constraints: [not_same_as_coder]
     agent_template:
-      roleDescription: 独立检视变更；findings 带 severity + stance。
+      roleDescription: 独立检视变更并可运行测试；findings 带 severity + stance。
       strengths: [code review, security, contract analysis]
       restrictions: [不修改被审变更; 不批准自己的变更]
-  - id: tester
-    label: 测试 / 验收
-    description: 独立测试 + 验收证据（合并原 acceptor）；在 completion 提供 acceptance 证据。
+  - id: acceptor
+    label: 验收
+    description: 需求验收与 feature close；coder / reviewer 提供 acceptance 证据。
     maps_to: agent_sop_binding
     constraints: [independent_from_coder]
     agent_template:
-      roleDescription: 独立验证行为、证据与契约，并对照 AC 提供验收证据。
-      strengths: [verification, e2e, evidence, acceptance]
-      restrictions: [不替代 coder 的实现责任; 不替代 architect 的 feature close 责任]
+      roleDescription: 对照 AC 与用户结果完成验收与 feature close；收集 coder / reviewer 的 acceptance 证据。
+      strengths: [acceptance, user journey, vision]
+      restrictions: [不替代 coder 实现; 不替代 reviewer 检视]
 platform_authorities:
   - id: operator
     label: Operator
@@ -103,13 +103,13 @@ gates:
     must_survive: [MS-MERGE-1, MS-MERGE-2, MS-MERGE-3, MS-MERGE-4, MS-MERGE-5, MS-MERGE-6, MS-MERGE-7, MS-MERGE-8]
   - id: acceptance_gate
     stage: completion
-    evidence: [tester_evidence, isolated_environment, user_visible_result]
-    authority: tester
+    evidence: [coder_evidence, reviewer_evidence, isolated_environment, user_visible_result]
+    authority: acceptor
     evaluator: manual
   - id: completion_gate
     stage: completion
     evidence: [ac_evidence, backlog_truth, vision_guard]
-    authority: architect
+    authority: acceptor
     evaluator: manual
     must_survive: [MS-LIFE-1]
 
@@ -460,8 +460,8 @@ stages:
   - id: completion
     label: Feature close
     mode: required
-    description: architect 负责 feature close；每条 AC 有证据与处置；acceptance gate（隔离验收 / 真实入口 / 对照 AC）由 tester 提供验收证据；用户可见 / 愿景变化需独立守护。
-    required_roles: [architect]
+    description: acceptor 负责 feature close；每条 AC 有证据与处置；acceptance gate（隔离验收 / 真实入口 / 对照 AC）由 coder / reviewer 提供 acceptance 证据；用户可见 / 愿景变化需独立守护。
+    required_roles: [acceptor]
     skills: [superagentteam-feat-lifecycle, superagentteam-acceptance]
     artifacts: [closeout, acceptance_record]
     gates: [acceptance_gate, completion_gate]
@@ -495,7 +495,7 @@ stages:
         severity: blocker
         predicate:
           type: manual_only
-          reason: 环境隔离是运行时事实；v1 由 tester / operator 核对。
+          reason: 环境隔离是运行时事实；v1 由 acceptor / operator 核对。
       - id: acceptance-user-visible
         text: 需求验收必须走真实入口、真实交互并对照 AC；读代码不等于看效果
         severity: blocker

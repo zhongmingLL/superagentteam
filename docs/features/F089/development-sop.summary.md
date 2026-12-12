@@ -48,13 +48,13 @@ related_features: [F089]
 - **Agent 先绑 SOP**：`AgentConfig.sopRoleBindings = {sopDefinitionId, roleId}`。
   没有绑定 = generic agent，只使用 base 协作层 + 平台 A2A 能力。
 - **开发 SOP 四角色**：架构师 `architect`、编码 `coder`、检视 `reviewer`、
-  测试 / 验收 `tester`（acceptor 已并入 tester）。`operator` 是 human-only
-  平台硬门；merge 是平台 gate，不占 SOP 角色。
+  验收 `acceptor`。`operator` 是 human-only 平台硬门；merge 是平台 gate，
+  不占 SOP 角色；tester 暂不需要（coder / reviewer 承担测试）。
 - **Thread 不强制绑定 SOP**：SOP context 从 SOP-bound participants 派生；
   generic-only thread 没有 SOP context；混合 SOP 需显式 primary（v1）。
 - 每个 stage 声明 `required_roles`；agent 从自己的 SOP binding 进入 role
   候选池。缺 role → `sop_role_unfilled` + 候选列表，不静默按 `roleId` 挑人。
-- reviewer 必须非 coder；tester 独立于 coder；operator 不能由 agent 担任。
+- reviewer 必须非 coder；acceptor 独立于 coder；operator 不能由 agent 担任。
   `roleId` 只是 workflow 分组提示，不授予 gate / 工具权限。
 - A / B / C / D 是 V1 测试成员，已退役；目标模型是按 role 创建匹配 agent。
 - v1 一个 role 对应一个 agent；`required_roles` 是执行准入，不自动推进
@@ -69,7 +69,7 @@ related_features: [F089]
 | quality_gate | coder（自检） |
 | review | reviewer（可自行跑测试；coder 是被审作者） |
 | merge | coder（operator 只在硬门触发） |
-| completion | architect（tester 提供 acceptance 证据） |
+| completion | acceptor（coder / reviewer 提供 acceptance 证据） |
 
 ## 六个 stage
 
@@ -78,9 +78,9 @@ related_features: [F089]
 | `kickoff` | 新 feature、方向未定、价值取舍 | feature doc、BACKLOG 行、design decision |
 | `impl` | 代码、skill、脚本、执行面改动 | 隔离 worktree、RED/GREEN、UPSTREAM / KERNEL_GAPS 记录 |
 | `quality_gate` | 所有交付 | coder 自检、验证命令 + 输出、愿景覆盖 |
-| `review` | 按风险选择独立验证 | reviewer verdict + tester 独立测试证据、exact HEAD、severity + stance |
+| `review` | 按风险选择独立验证 | reviewer verdict + reviewer 测试证据、exact HEAD、severity + stance |
 | `merge` | 进入受保护分支 | PR、五轴风险、验证 / review 证据、truth check |
-| `completion` | feature close / acceptance / 真相同步 | architect 负责；tester 提供 acceptance 证据；acceptance gate、AC 证据、BACKLOG 状态、愿景守护、closeout |
+| `completion` | feature close / acceptance / 真相同步 | acceptor 负责；coder / reviewer 提供 acceptance 证据；acceptance gate、AC 证据、BACKLOG 状态、愿景守护、closeout |
 
 `required` 表示“必须处置”，不表示“必须按顺序执行”。小改动可以走
 docs / product fast lane，但必须记录跳过了什么、为什么。
@@ -94,8 +94,8 @@ merge 只是代码集成。
 
 **职责澄清：** quality_gate = coder 自检；review = reviewer（可自行跑测试；
 coder 是被审作者）；merge = coder / merge owner，operator 只在硬门触发；
-completion = architect 负责（tester 提供 acceptance 证据）；acceptor 已并入
-tester；fresh_context 是可选 skill/lane，不是 stage。
+completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；tester
+暂不需要；fresh_context 是可选 skill/lane，不是 stage。
 
 ## 五轴风险路由
 
@@ -129,8 +129,8 @@ tester；fresh_context 是可选 skill/lane，不是 stage。
 | `quality_gate` | 本次命令 + 输出、愿景覆盖、测试价值处置 | coder |
 | `review_gate` | 非作者 verdict、reviewer 测试证据、exact HEAD、finding stance | reviewer |
 | `merge_gate` | 五轴风险、验证、review / fast lane、truth check | coder（operator 只在硬门触发） |
-| `acceptance_gate`（completion 内） | tester 证据、隔离环境、真实入口、对照 AC 的结果 | tester |
-| `completion_gate` | 每条 AC 证据、BACKLOG 状态、设计真相 | architect（tester acceptance 证据输入） |
+| `acceptance_gate`（completion 内） | coder / reviewer 证据、隔离环境、真实入口、对照 AC 的结果 | acceptor |
+| `completion_gate` | 每条 AC 证据、BACKLOG 状态、设计真相 | acceptor（coder / reviewer acceptance 证据输入） |
 
 **诚实原则：** 机器没实现的规则必须标 `manual_only` 或 `unsupported`；
 不能把人工判断包装成机器 gate。

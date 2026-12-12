@@ -3,7 +3,7 @@ title: "SuperAgentTeam SOP platform — definition, layering, isolation, runtime
 doc_kind: architecture
 status: draft-for-review
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-13
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related_features: [F089, F018, F019]
 source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开发 SOP 覆盖代码开发、review、验收，后续 SOP 是其他领域（如小说撰写，未定），不是 review/release/docs 各自成为 SOP"
@@ -29,12 +29,14 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
    别的领域工作流（例如小说撰写，尚不确定），不是把 review / release / docs /
    research 各自拆成一个 SOP。
 2. **三层 skill 架构。** `L0 宪章`（始终在 system prompt）→ `基础协作 skill`
-   （所有 SOP 共用，始终可用）→ `SOP 专属 skill`（按 thread 绑定的 SOP 加载）
-   → `任务临时 skill`（thread 级显式附加，最低优先级）。规则优先级：
-   `L0 > base > SOP > task`。
-3. **SOP 绑定在 thread 上。** Thread 是 A2A 执行聚合根；feature / project /
-   task 是工作作用域，不是执行上下文。未绑定 thread 只加载 base 层，不隐式
-   套用开发 SOP。v1 一个 thread 只有一个 active SOP；跨领域工作新开 thread。
+   （所有 SOP 共用，始终可用）→ `SOP 专属 skill`（按 thread 绑定 +
+   agent SOP role 加载）→ `任务临时 skill`（thread 级显式附加，最低优先级）。
+   规则优先级：`L0 > base > SOP > task`。
+3. **绑定分两层：agent-first + thread 显式绑定。** `AgentConfig.sopRoleBindings`
+   决定 agent 承担哪个 SOP role；thread 显式绑定决定本轮注入哪份 `sop.md`
+   与哪些 SOP skill。Thread 是 A2A 执行聚合根；feature / project / task 是
+   工作作用域，不是执行上下文。未绑定 thread 只加载 base 层，不隐式套用开发
+   SOP。v1 一个 thread 只有一个 active SOP；跨领域工作新开 thread。
 4. **版本 pin。** Thread 绑定 `sopId@version@revision`；每轮记录 skill plan 与
    skill 内容 hash。默认 pin 定义 + 观测 skill hash；strict 内容 pin 作为高保障
    SOP 的 opt-in，不在 v1 强制。
@@ -930,7 +932,7 @@ interface SopTurnTrace {
 - 需求验收（隔离验收环境、用户可见结果）
 - feature close（AC 证据、BACKLOG 真相同步、愿景守护）
 
-Review / acceptance 是 stage，不是独立 SOP。
+Review 是 stage；acceptance 是 completion 内的 gate，两者都不是独立 SOP。
 
 ### 6.2 stages / lanes
 

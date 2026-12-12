@@ -6,7 +6,7 @@ doc_kind: spec
 status: design
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-13
 source_decision: "operator 2026-12-08: 调研 Clowder 开发 SOP，产出 SAT 的 SOP 平台设计 + 第一份开发 SOP 定义，交 operator review；设计通过前不做实现。Operator correction: 开发 SOP 本身覆盖代码开发、代码 review、需求验收；未来其他 SOP 是别的领域（如小说撰写，尚不确定），不是 review/release/docs/research 各自独立成 SOP。"
 ---
 
@@ -56,7 +56,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
    - SOP definition schema（id / domain / version / stages / skills / hard rules /
      pitfalls / artifacts / gates / roles）
    - 三层 skill 架构：基础协作层 → SOP 专属层 → 任务临时层
-   - 隔离模型：agent-first SOP binding + optional thread context、状态 / 上下文 / 记忆 / 产物 / 工具策略 / gate /
+   - 隔离模型：agent-first SOP binding + thread 显式绑定、状态 / 上下文 / 记忆 / 产物 / 工具策略 / gate /
      schedule / hold 的边界
    - 运行时接入：daemon 解析 → worker 显式 skill 路径 → 可观测
    - 版本、迁移、评估与回滚
@@ -115,7 +115,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 |---|---|---|
 | F089.1 | 机器定义 + schema 校验 + compile/check 脚本；`docs/SOP.md` 仍为人类基线 | `check:sop-definitions` 能拒绝非法定义；docs 与 machine 无静默漂移 |
 | F089.2 | 基础协作 skill 落地 + catalog 增加 `layer/sops/load` 元数据；静态校验 | base skill 全部过 catalog 校验；worker 尚未按 SOP 注入 |
-| F089.3 | agent SOP binding + optional thread context + skill plan 解析 + worker 注入 + turn trace | generic / SOP-bound agent 的 skill 集合可观测且符合分层 |
+| F089.3 | agent SOP binding + thread 显式绑定 + skill plan 解析 + worker 注入 + turn trace | generic / SOP-bound agent 的 skill 集合可观测且符合分层 |
 | F089.4 | 开发 SOP dogfood + compliance eval + close | 至少一个真实开发 thread 按开发 SOP 走完；AC 证据齐全 |
 
 ## Dependencies
@@ -138,17 +138,20 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
   InvocationCredential 决定；catalog 路径做 realpath containment。
 - **P2：迁移大爆炸。** 缓解：P0–P4 分阶段；先 docs / 静态校验，再运行时。
 
-## Open Questions
+## Resolved design choices
 
-1. SOP 绑定默认值：未绑定 thread 是否永远 base-only，还是允许 project 级默认
-   SOP？（设计推荐 base-only + 显式绑定。）
-2. 同一 thread 多 SOP：v1 是否允许 `sop.import` 单 stage 导入，还是必须新开
-   thread？（设计推荐 v1 一 thread 一主 SOP，import 放 v2。）
-3. SOP definition 的 canonical 路径：`sop-definitions/*.yaml` 还是
-   `docs/sop-definitions/*.yaml`？（设计推荐 `sop-definitions/`，与 Clowder 对齐。）
-4. 版本 pin 粒度：agent binding 存 `sopId + roleId`，thread context pin revision
-  是否足够，还是 feature 级也要 pin？（设计推荐 thread context pin；feature 级只记录引用。）
-5. 开发 SOP 的 `acceptance` 是否对所有内部改动强制，还是只对用户可见 /
-   merged 改动强制？（设计推荐按五轴 + 用户可见性触发。）
+- **绑定默认值**：未绑定 SOP 的 thread 只加载 base 层；不做 project 级隐式
+  SOP；SOP 必须由 agent 的 `sopRoleBindings` 与 thread 显式绑定共同启用（D4 / D7）。
+- **同一 thread 多 SOP**：v1 一个 thread 只有一个 active SOP；跨领域工作新开
+  thread；`sop.import` 放 v2（非阻塞设计选择）。
+- **canonical 路径**：`sop-definitions/*.yaml`（repo 根），开发 SOP 目标为
+  `sop-definitions/develop-sop.yaml`（D11）。
+- **版本 pin 粒度**：thread 绑定 pin `sopId@version@revision`；每轮记录 skill
+  plan 与内容 hash；feature / task 只记录引用，不重复 pin（非阻塞设计选择）。
+- **acceptance 范围**：acceptance 是 completion 内的 gate，不新增 stage；
+  强制范围按五轴风险 + 结果类型路由（D2 / D6）。
+
+剩余待拍 / 待确认统一见
+[`DP-F089`](../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md)。
 
 [宪宪/deepseek-flash🐾]

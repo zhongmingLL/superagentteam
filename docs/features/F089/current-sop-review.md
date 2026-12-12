@@ -32,7 +32,7 @@ related_features: [F089]
 - **最大冲突：产品快车道 vs AGENTS 的 review 要求。** 当前 SOP §4 说产品
   快车道“默认不选独立 review”；`AGENTS.md` 说 “Code changes need
   risk-matched verification and non-author review”。两者不能同时成立，必须
-  由 operator 拍板（见 §2 D1）。
+  由 operator 拍板（见 DP-SOP-1）。
 - **最大缺口：acceptance。** 当前 SOP 没有明确的 acceptance gate；开发 SOP
   把它放在 completion 内（不新增 stage），保留 operator 2026-12-08 的
   “需求验收”要求。
@@ -112,12 +112,12 @@ related_features: [F089]
 | 自检 → `quality-gate` | `K` | 保留。 |
 | Fresh-context → `fresh-context-review` | `K` | 保留为可选 skill/lane，不是 stage；finding generator，不是 approval。 |
 | 本地 review → `request-review` | `A` | “家里语境”改成“团队 / 项目语义”；reviewer 选择写进项目层。 |
-| 云端 review → cloud review | `?` | SAT 没有 cloud review 能力；见 §2 D3。先标“context-blind 等效来源”或 deferred，不写假命令。 |
+| 云端 review → cloud review | `?` | SAT 没有 cloud review 能力；见 DP-SOP-3。先标“context-blind 等效来源”或 deferred，不写假命令。 |
 | 合入 → `merge-gate` | `K` | 保留。 |
 | 愿景守护 → `feat-lifecycle` | `A` | 改成“独立愿景守护（用户可见 / 愿景变化）”；角色在项目层定义。 |
 | 缺失：acceptance / 需求验收 | `+` | 放在 completion 内：隔离验收环境、真实入口、对照 AC；这是 operator 2026-12-08 纠正的核心，但不新增第八个 stage。 |
 | 缺失：docs fast lane / hotfix / kernel gap / reuse / external contribution | `+` | 从产品快车道 / §10 / AGENTS 补成车道或例外路径。 |
-| skill 名称：SOP 用 unprefixed 名，catalog 用 `superagentteam-*` ID | `?` | 需要一套映射：SOP 叙事用逻辑名，catalog / runtime 用 ID；或统一 ID。见 §2 D5。 |
+| skill 名称：SOP 用 unprefixed 名，catalog 用 `superagentteam-*` ID | `?` | 需要一套映射：SOP 叙事用逻辑名，catalog / runtime 用 ID；或统一 ID。见 DP-SOP-12。 |
 
 ### §4 产品快车道（L97–L107）
 
@@ -125,10 +125,10 @@ related_features: [F089]
 |---|---|---|
 | 只在方向已确认、影响局部、一个 commit 可回滚时使用 | `K` | 保留。 |
 | 作者实现 + 真实入口 + 关键交互 + 真实证据 + 受影响检查 + 合入 | `K` | 保留。 |
-| **默认不选独立 review，不跑 full gate** | `?` | **与 `AGENTS.md` “Code changes need risk-matched verification and non-author review” 冲突。** 见 §2 D1。 |
+| **默认不选独立 review，不跑 full gate** | `?` | **与 `AGENTS.md` “Code changes need risk-matched verification and non-author review” 冲突。** 见 DP-SOP-1。 |
 | 共享底座 / 生产数据 / 持久化 / 受保护运行态 / auth / secret / 契约 / 不可逆仍加严 | `K` | 保留；补“SOP / skill / gate 自身变更”进排除项。 |
 | hotfix 跨猫 review + 元风险规则继续有效 | `K` | 保留。 |
-| “开了 PR / 写了代码 / 改了普通 package”不是加 review 或跑全套 gate 的理由 | `K` | 保留；但若 D1 选择 AGENTS 优先，则这句话要改成“动作类型不是自动全套，但代码改动仍需风险匹配的非作者 review”。 |
+| “开了 PR / 写了代码 / 改了普通 package”不是加 review 或跑全套 gate 的理由 | `K` | 保留；但若 DP-SOP-1 选择 AGENTS 优先，则这句话要改成“动作类型不是自动全套，但代码改动仍需风险匹配的非作者 review”。 |
 
 ### §5 Review（L109–L127）
 
@@ -153,10 +153,10 @@ related_features: [F089]
 | 五条必须同时成立：风险 / review / P1P2 / truth / 验证匹配 | `K` | 保留。 |
 | 不 force push，不改写受保护分支 | `K` | 保留。 |
 | 合入 main ≠ 部署；live surface 分开声明，激活前授权 | `K` | 保留。 |
-| 用项目 canonical merge 命令；项目要求非作者 review 就满足，不绕 | `K` | 保留；正好支持 D1 选择 AGENTS 优先。 |
+| 用项目 canonical merge 命令；项目要求非作者 review 就满足，不绕 | `K` | 保留；正好支持 DP-SOP-1 选择 AGENTS 优先。 |
 | 合入后在隔离验收环境验证；不要拿线上用户数据做第一次测试 | `A` | 补“未合入改动在 feature checkout 验证”；与 completion 内 acceptance gate / SAT 铁律 4 对齐。 |
 | 缺失：exact HEAD / provenance / continuity / report carrier | `+` | 与 §5 交叉引用；MS-MERGE-1..3。 |
-| 缺失：merge 由谁执行 | `?` | coder / merge owner 执行；operator 只在硬门触发。见 §2 D6。 |
+| 缺失：merge 由谁执行 | `?` | coder / merge owner 执行；operator 只在硬门触发。见 DP-SOP-8。 |
 | 缺失：operator 硬门 / 不可逆授权 | `+` | 把 AGENTS 的硬门清单（第三方 PR / 不可逆 Git / close feat / 生产数据 / runtime / 凭证 / 外部发布）写进 merge gate 的项目层。 |
 
 ### §7 Feature 生命周期（L149–L159）
@@ -189,7 +189,7 @@ related_features: [F089]
 
 | 点 | 处置 | 建议 |
 |---|---|---|
-| 改 MCP tool / skill manifest / route / workflow callback 前跑 convention graph / consumer census；stale 先 reindex | `A` / `?` | SAT 没有 convention graph；改成“用仓库可用的 consumer census（rg / LSP / check scripts）”；没有自动图时用显式引用 + 说明。见 §2 D4。 |
+| 改 MCP tool / skill manifest / route / workflow callback 前跑 convention graph / consumer census；stale 先 reindex | `A` / `?` | SAT 没有 convention graph；改成“用仓库可用的 consumer census（rg / LSP / check scripts）”；没有自动图时用显式引用 + 说明。见 DP-SOP-13。 |
 | 架构 / 契约 delta 记录：canonical source / consumer evidence / claim guard | `K` | 保留；这是高价值模板。 |
 | 证据缺失停在 Design Gate，不把首次验证转嫁给 reviewer | `K` | 保留。 |
 | 缺失：upstream divergence / kernel read-only | `+` | SAT 项目层已有（UPSTREAM.md / KERNEL_GAPS.md）；开发 SOP 的 impl 节应引用。 |
@@ -200,7 +200,7 @@ related_features: [F089]
 
 | 点 | 处置 | 建议 |
 |---|---|---|
-| Hotfix 必须非作者 review；不允许 self-merge；两周后升级 review：keep / tune / rollback | `K` / `?` | 原则保留；“两周”是 Clowder 政策，SAT 是否沿用需确认（见 §2 D7）。 |
+| Hotfix 必须非作者 review；不允许 self-merge；两周后升级 review：keep / tune / rollback | `K` / `?` | 原则保留；“两周”是 Clowder 政策，SAT 是否沿用需确认（见 DP-SOP-14）。 |
 | Fallback：同一文件新增 ≥3 层 → 坐标系自检；评估替代方案；解释每层为什么不能去掉 | `K` | 保留；这是防“钛合金裤衩子”的规则。 |
 | 不用临时脚手架掩盖缺失结果；授权原型按原型交付 | `K` | 保留。 |
 | 缺失：hotfix 定义（fix/hotfix/quick fix/...） | `+` | 补定义或链接 shared rules，否则“hotfix”会被滥用。 |
@@ -234,11 +234,14 @@ related_features: [F089]
 本表不再维护第二套 D 编号；所有待拍 / 待确认项统一见
 [`DP-F089`](../../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md)。
 
-- 已定：D2 acceptance in completion、D3 GitHub Actions cloud review、D4 agent-first、
-  D5 四角色、D6 stage-role、D7 thread 绑定 SOP + 注入 SOP.md、D8 routine merge
-  不需要 operator、D9 fresh_context、D10 A/B/C/D 退役、D11 SOP 定义位置。
-- 真待拍：D1 产品快车道 vs AGENTS review。
-- 待确认：D12 skill 命名、D13 convention graph、D14 hotfix、D15 结果定义。
+- 已定：DP-SOP-2 acceptance in completion、DP-SOP-3 GitHub Actions cloud
+  review、DP-SOP-4 agent-first、DP-SOP-5 四角色、DP-SOP-6 stage-role、
+  DP-SOP-7 thread 绑定 SOP + 注入 SOP.md、DP-SOP-8 routine merge 不需要
+  operator、DP-SOP-9 fresh_context、DP-SOP-10 A/B/C/D 退役、DP-SOP-11 SOP
+  定义位置。
+- 真待拍：DP-SOP-1 产品快车道 vs AGENTS review。
+- 待确认：DP-SOP-12 skill 命名、DP-SOP-13 convention graph、DP-SOP-14
+  hotfix、DP-SOP-15 结果定义。
 
 ## 3. 建议的下一步
 

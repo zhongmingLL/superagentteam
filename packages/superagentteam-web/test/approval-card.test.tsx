@@ -92,4 +92,33 @@ describe("F090 ApprovalCard", () => {
 		expect(screen.getAllByText("已过期").length).toBeGreaterThan(0);
 		expect(screen.queryByRole("button", { name: "批准" })).toBeNull();
 	});
+
+	it("renders a scheduler proposal and retries a failed materialization", async () => {
+		const onMaterialize = vi.fn(async () => undefined);
+		render(
+			<ApprovalCard
+				variant="detail"
+				approval={approval({
+					resolution: "accepted",
+					terminalAt: Date.now(),
+					proposal: {
+						kind: "scheduler",
+						action: "create",
+						threadId: "t1",
+						targetAgentId: "a1",
+						content: "daily CI digest",
+						trigger: { kind: "cron", expression: "0 9 * * *", timezone: "Asia/Shanghai" },
+						nextFires: [Date.now() + 86_400_000],
+					},
+					materialization: { state: "failed", error: "scheduler unavailable" },
+				})}
+				onMaterialize={onMaterialize}
+			/>,
+		);
+		expect(screen.getByText("定时任务提案")).toBeInTheDocument();
+		expect(screen.getByText(/daily CI digest/)).toBeInTheDocument();
+		expect(screen.getByText(/执行失败/)).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "重试执行" }));
+		await waitFor(() => expect(onMaterialize).toHaveBeenCalledTimes(1));
+	});
 });

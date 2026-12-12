@@ -15,7 +15,7 @@ import { F018Database } from "../src/infrastructure/db/database.ts";
 const dirs: string[] = [];
 const runtimes: A2ARuntime[] = [];
 const ACCOUNT: AccountConfig = { ref: "main", provider: "pi", apiKeyRef: "KEY", models: ["m1"] };
-const ALLOWED = ["request_approval", "get_approval", "withdraw_approval"];
+const ALLOWED = ["request_approval", "get_approval", "withdraw_approval", "propose_schedule"];
 
 function agentConfig(id: string): AgentConfig {
 	return {
@@ -153,6 +153,7 @@ describe("F090 approval tool surface", () => {
 		expect(names).toContain("superagentteam_request_approval");
 		expect(names).toContain("superagentteam_get_approval");
 		expect(names).toContain("superagentteam_withdraw_approval");
+		expect(names).toContain("superagentteam_propose_schedule");
 		expect(names.some((name) => name.includes("decide") || name.includes("approve_approval"))).toBe(false);
 	});
 
@@ -207,5 +208,39 @@ describe("F090 approval tool surface", () => {
 		});
 		expect(withdrawn.ok).toBe(true);
 		expect((withdrawn.result as { closedReason: string }).closedReason).toBe("withdrawn");
+	});
+
+	it("creates a scheduler proposal through the credential-scoped control bridge", async () => {
+		const world = makeWorld();
+		runtimes.push(world.runtime);
+		await world.runtime.control!.start();
+		const created = await call(world.socketPath, {
+			type: "a2a_call",
+			workerId: world.workerId,
+			token: world.token,
+			toolName: "superagentteam_propose_schedule",
+			input: {
+				action: "create",
+				rationale: "每天汇总 CI 失败",
+				content: "CI 失败汇总：请检查最新失败项。",
+				trigger: { kind: "once", fireAt: 120_000 },
+			},
+			piExtToolCallId: "scheduler-call-1",
+		});
+		expect(created.ok).toBe(true);
+		const result = created.result as { approvalId: string; proposal: { action: string } };
+		expect(result.approvalId).toMatch(/^appr_/u);
+		expect(result.proposal.action).toBe("create");
+
+		const read = await call(world.socketPath, {
+			type: "a2a_call",
+			workerId: world.workerId,
+			token: world.token,
+			toolName: "superagentteam_get_approval",
+			input: { approvalId: result.approvalId },
+			piExtToolCallId: "scheduler-call-2",
+		});
+		expect(read.ok).toBe(true);
+		expect((read.result as { proposal?: { action: string } }).proposal?.action).toBe("create");
 	});
 });

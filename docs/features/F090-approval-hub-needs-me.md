@@ -3,10 +3,10 @@ feature_ids: [F090]
 related_features: [F018, F022, F031, F056, F080, F088]
 topics: [approval, needs-me, operator-decision, thread-first, hub, exact-return]
 doc_kind: spec
-status: implemented
+status: in-progress
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-12
 source_decision: "operator 2026-12-10/11 mission: 调研 Clowder F246/F310，设计并在 SAT 实现 F090；设计 gate 通过后再写产品代码"
 ---
 
@@ -1074,7 +1074,69 @@ v1 的 “revoke” 只指 **requester 撤回 open request**（withdraw）。`ac
 - 不做 push/email/IM 通知。
 - 不做 approval rich block。
 
-## 19. Sources
+## 19. v2 — Needs Me umbrella + L1 + L3（2026-12-12 operator 决策）
+
+operator 决定重开 F090，v1 已合入的部分保持不回退：
+
+- **一个 Needs Me umbrella 页面**；Approval Hub 是其中的 approvals section，不新开
+  独立页面（D1 维持）。页面语义从“审批收件箱”升级为“需要我收件箱”。
+- **Phase 5**：L1 mention producer + R2–R5 hardening。
+- **Phase 6**：L3 scheduler proposal（create/pause/resume/cancel）。
+- **L2 hold exception 推迟**；独立 Approval Hub 页面、post-accept revoke/effect tracking
+  继续 deferred。
+
+### L1 mention producer（Phase 5）
+
+- **Eligibility**：agent-authored message 带行首 `@operator`（`messages.mentions_user=1`），
+  thread 未删除、message 未删除，且同一 thread 内其后没有 operator（`author_kind='user'`）
+  消息。Needs Me 只投影这种显式注意力请求，不投影普通 unread 或 @其他猫。
+- **状态**：open 直到 operator 在同 thread 回复；unread 复用现有
+  `thread_read_state.last_read_seq`；不建第二注意力 store。v2 不做显式 dismiss，
+  回复即解决（避免“看过=处理”的假完成）。
+- **API**：`GET /api/needs-me/mentions`、`POST /api/needs-me/mentions/:messageId/seen`；
+  `/api/needs-me/summary` 增加 `mentions` 计数，approval 字段保持兼容。
+- **UI**：Needs Me 增加“提到我”section；mention card 只提供“打开 thread 回复”和
+  “标记已读”，不提供 approve/reject。exact return 继续复用 `?message=`。
+- **Agent guidance**：行首 `@operator` 是注意力请求，不是审批；需要 binary decision
+  仍用 `superagentteam_request_approval`。
+
+### L3 scheduler proposal（Phase 6）
+
+- 在 `approval_requests` 上增加 typed `schedulerProposal` payload（migration 018），
+  支持 `create | pause | resume | cancel`；proposal 仍是 `approval.request` 的一种
+  concrete action，不新建第二套审批表。
+- 新增 agent tool `superagentteam_propose_schedule`；operator 仍在同一个 Needs Me /
+  ApprovalCard 里决定。
+- **accepted ≠ executed 继续成立**：决定与 materialization 分开记录
+  （`not_started | in_progress | succeeded | failed`），accepted 后由 scheduler service
+  执行；失败可重试，不能把 accepted 当成功执行。schedule 的 owner 仍是 operator，
+  proposal 保留 requester/approvalId 审计链。
+
+### R2–R5（Phase 5）
+
+- R2：web 按 approval + decision intent 复用 `operationId`，响应丢失后的重试不再生成新 id。
+- R3：Playwright 补 reject 流程与 503 错误态。
+- R4：wake 失败 reason 映射为用户语言，原始技术值保留诊断。
+- R5：未知异常返回 500；真正的 source-unavailable 仍 503，避免 bug 伪装成源不可用。
+
+### v2 implementation record（2026-12-12，worktree）
+
+- **Phase 5 已实现**：Needs Me 增加“提到我”section；mention 使用
+  `messages.mentions_user` + operator reply 的读投影，不建表；新增
+  `GET /api/needs-me/mentions`、`POST /api/needs-me/mentions/:id/seen`，summary
+  增加 mentions 计数；badge 合并 approvals + mentions；R2/R4/R5 已落代码，R3 已补
+  Playwright reject + 503。
+- **Phase 6 已实现**：migration 018 增加 `proposal_json` 与
+  `materialization_state/error/ref/at`；新增 `superagentteam_propose_schedule`
+  tool（create/pause/resume/cancel）；accepted proposal 由 scheduler executor
+  materialize，失败可重试；`POST /api/approvals/:id/materialize` 提供 retry；
+  启动/周期 sweep 恢复 `not_started` 的 accepted proposal。
+- **验证**：daemon 122 files / 780 tests；web 58 files / 328 tests；Playwright
+  `f090-needs-me` 2/2（approve/reject/mention/scheduler proposal/503/1440+390）；
+  `build:offline`、doc index、ts imports、legacy boundary、changed-file biome 全绿。
+- **尚未发生**：PR、非作者 review、merge、runtime 部署；状态保持 `in-progress`。
+
+## 20. Sources
 
 - Clowder `docs/features/F246-approval-hub.md`
 - Clowder `docs/features/F310-growing-real-delegation.md`

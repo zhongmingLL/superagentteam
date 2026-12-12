@@ -368,6 +368,9 @@ export class A2AControlServer {
 				case "superagentteam_withdraw_approval":
 					result = this.deps.a2aTools.withdrawApproval(ctx, input);
 					break;
+				case "superagentteam_propose_schedule":
+					result = this.deps.a2aTools.proposeSchedule(ctx, input);
+					break;
 			}
 			span?.setStatus("ok");
 			return result;

@@ -11356,6 +11356,49 @@ svg {
 	overflow-wrap: anywhere;
 }
 
+.st-approval-proposal,
+.st-approval-materialization {
+	border-top: 1px solid var(--st-hairline);
+	padding-top: 8px;
+	color: var(--st-body);
+	font-size: var(--st-text-ui);
+}
+
+.st-approval-proposal h4,
+.st-approval-materialization h4 {
+	margin: 0 0 3px;
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+
+.st-approval-proposal p,
+.st-approval-materialization p {
+	margin: 4px 0 0;
+	overflow-wrap: anywhere;
+}
+
+.st-approval-proposal-content {
+	margin: 6px 0 0;
+	padding: 8px 10px;
+	border-radius: var(--st-radius-md);
+	background: var(--st-canvas);
+	color: var(--st-body);
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.st-approval-materialization .is-success {
+	color: var(--st-success);
+}
+
+.st-approval-materialization .is-error {
+	color: var(--st-danger);
+}
+
 .st-approval-plan {
 	border-top: 1px solid var(--st-hairline);
 	padding-top: 8px;
@@ -11605,6 +11648,19 @@ svg {
 	padding: 0 4px;
 	color: var(--st-muted);
 	font-size: var(--st-text-caption);
+}
+
+.st-needs-me-section-title {
+	margin: 10px 4px 2px;
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.st-needs-me-section-title:first-child {
+	margin-top: 0;
 }
 
 .st-needs-me-item {

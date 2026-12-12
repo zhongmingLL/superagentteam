@@ -12,6 +12,7 @@ const APPROVALS_PATH = "/api/approvals";
 const APPROVAL_PATH = /^\/api\/approvals\/([^/]+)$/;
 const DECISION_PATH = /^\/api\/approvals\/([^/]+)\/decision$/;
 const NOTIFY_PATH = /^\/api\/approvals\/([^/]+)\/notify$/;
+const MATERIALIZE_PATH = /^\/api\/approvals\/([^/]+)\/materialize$/;
 
 export interface ApprovalRoutes {
 	handle(request: IncomingMessage, response: ServerResponse, url: URL, context: ApiRouteContext): Promise<boolean>;
@@ -40,12 +41,7 @@ function failApproval(response: ServerResponse, error: unknown): true {
 		sendError(response, error.status, error.code, error.message);
 		return true;
 	}
-	sendError(
-		response,
-		503,
-		"approval_source_unavailable",
-		error instanceof Error ? error.message : "approval source is unavailable",
-	);
+	sendError(response, 500, "approval_internal_error", "approval request failed unexpectedly");
 	return true;
 }
 
@@ -196,6 +192,30 @@ export function createApprovalRoutes(options: ApprovalRoutesOptions): ApprovalRo
 				try {
 					const wake = runtime.approvals.notify({ kind: "operator", userId: context.session.userId }, approvalId);
 					sendJson(response, 200, { wake });
+				} catch (error) {
+					failApproval(response, error);
+				}
+				return true;
+			}
+
+			const materializeMatch = MATERIALIZE_PATH.exec(url.pathname);
+			if (request.method === "POST" && materializeMatch) {
+				if (!requireCsrf(context.session, csrfOf(request))) {
+					sendError(response, 403, "csrf_failed", "invalid CSRF token");
+					return true;
+				}
+				const approvalId = decodePathPart(materializeMatch[1]!);
+				if (!approvalId) {
+					sendError(response, 400, "invalid_input", "invalid approval id");
+					return true;
+				}
+				try {
+					sendJson(response, 200, {
+						approval: runtime.approvals.materialize(
+							{ kind: "operator", userId: context.session.userId },
+							approvalId,
+						),
+					});
 				} catch (error) {
 					failApproval(response, error);
 				}

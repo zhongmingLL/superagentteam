@@ -28,6 +28,11 @@ export interface ApprovalRow {
 	risk: ApprovalRisk;
 	plan_md: string | null;
 	target_refs_json: string;
+	proposal_json: string | null;
+	materialization_state: "not_started" | "in_progress" | "succeeded" | "failed";
+	materialization_error: string | null;
+	materialized_ref: string | null;
+	materialized_at: number | null;
 	resolution: ApprovalResolution;
 	closed_reason: ApprovalClosedReason | null;
 	terminal_at: number | null;
@@ -65,6 +70,7 @@ export interface InsertApprovalInput {
 	risk: ApprovalRisk;
 	planMd: string | null;
 	targetRefs: string[];
+	proposalJson: string | null;
 	expiresAt: number | null;
 	now: number;
 }
@@ -115,8 +121,8 @@ export class ApprovalStore {
 					source_thread_id, source_message_id, source_turn_execution_id,
 					card_message_id, card_message_seq, request_tool_call_id, subject_ref,
 					title, summary, impact, request_kind, action_kind, risk, plan_md,
-					target_refs_json, resolution, expires_at, created_at, updated_at
-				) VALUES (?, 'approval.request', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
+					target_refs_json, proposal_json, resolution, expires_at, created_at, updated_at
+				) VALUES (?, 'approval.request', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
 			)
 			.run(
 				input.approvalId,
@@ -137,6 +143,7 @@ export class ApprovalStore {
 				input.risk,
 				input.planMd,
 				JSON.stringify(input.targetRefs),
+				input.proposalJson,
 				input.expiresAt,
 				input.now,
 				input.now,
@@ -149,6 +156,57 @@ export class ApprovalStore {
 			| ApprovalRow
 			| undefined;
 		return row ?? null;
+	}
+
+	markMaterializationInProgress(approvalId: string, now: number): boolean {
+		return (
+			this.db
+				.prepare(
+					`UPDATE approval_requests
+					 SET materialization_state = 'in_progress', materialization_error = NULL, updated_at = ?
+					 WHERE approval_id = ?
+					   AND resolution = 'accepted'
+					   AND proposal_json IS NOT NULL
+					   AND materialization_state IN ('not_started', 'failed')`,
+				)
+				.run(now, approvalId).changes > 0
+		);
+	}
+
+	markMaterializationSucceeded(approvalId: string, ref: string, now: number): ApprovalRow | null {
+		this.db
+			.prepare(
+				`UPDATE approval_requests
+				 SET materialization_state = 'succeeded', materialized_ref = ?, materialization_error = NULL,
+				     materialized_at = ?, updated_at = ?
+				 WHERE approval_id = ? AND materialization_state = 'in_progress'`,
+			)
+			.run(ref, now, now, approvalId);
+		return this.get(approvalId);
+	}
+
+	markMaterializationFailed(approvalId: string, error: string, now: number): ApprovalRow | null {
+		this.db
+			.prepare(
+				`UPDATE approval_requests
+				 SET materialization_state = 'failed', materialization_error = ?, materialized_at = ?, updated_at = ?
+				 WHERE approval_id = ? AND materialization_state = 'in_progress'`,
+			)
+			.run(error, now, now, approvalId);
+		return this.get(approvalId);
+	}
+
+	listPendingMaterializations(limit = 5): ApprovalRow[] {
+		return this.db
+			.prepare(
+				`SELECT * FROM approval_requests
+				 WHERE resolution = 'accepted'
+				   AND proposal_json IS NOT NULL
+				   AND materialization_state = 'not_started'
+				 ORDER BY created_at ASC, approval_id ASC
+				 LIMIT ?`,
+			)
+			.all(Math.max(1, Math.min(limit, 20))) as unknown as ApprovalRow[];
 	}
 
 	getByToolCallId(toolCallId: string): ApprovalRow | null {

@@ -28,6 +28,7 @@ import {
 	type ApprovalWakeResult,
 	approvalRiskFloor,
 	maxApprovalRisk,
+	type SchedulerProposal,
 } from "@superagentteam/shared/types";
 
 import { runInTransaction } from "../../infrastructure/db/database.ts";
@@ -35,6 +36,12 @@ import type { ChangeBus } from "../../infrastructure/events/bus.ts";
 import type { AgentRegistry } from "../agents/registry.ts";
 import type { MessageStore } from "../messages/store.ts";
 import type { QueueLedgerStore } from "../queue/ledger/store.ts";
+import {
+	executeSchedulerProposal,
+	readSchedulerProposal,
+	type SchedulerProposalDeps,
+	SchedulerProposalError,
+} from "../scheduler/proposal.ts";
 import type { ThreadStore } from "../threads/store.ts";
 import { ApprovalError } from "./errors.ts";
 import type { ApprovalRow, ApprovalStore } from "./store.ts";
@@ -75,6 +82,7 @@ export interface ApprovalServiceDeps {
 	changeBus?: ChangeBus;
 	onQueueAdmitted?: (threadId: string) => void;
 	clock?: () => number;
+	schedulerProposals?: SchedulerProposalDeps;
 }
 
 interface NormalizedRequest {
@@ -87,6 +95,7 @@ interface NormalizedRequest {
 	risk: ApprovalRisk;
 	planMd: string | null;
 	targetRefs: string[];
+	proposal: SchedulerProposal | null;
 	expiresAt: number | null;
 	supersedesApprovalId: string | null;
 }
@@ -207,6 +216,9 @@ function cardContent(input: Pick<NormalizedRequest, "title" | "summary" | "impac
 function receiptContent(row: ApprovalRow, reason: string | null): string {
 	switch (row.resolution) {
 		case "accepted":
+			if (row.proposal_json) {
+				return `审批结果：已批准「${row.title}」。决定已记录；系统将执行定时任务变更，结果会随后写入本 thread。`;
+			}
 			return `审批结果：已批准「${row.title}」。这只是 operator 的决定，不代表动作已执行；请 requester 自行核对后执行。`;
 		case "rejected":
 			return `审批结果：已拒绝「${row.title}」。${reason ? `拒绝理由：${reason}` : ""}`;
@@ -243,6 +255,15 @@ function encodeCursor(offset: number): string {
 	return Buffer.from(String(offset), "utf8").toString("base64");
 }
 
+function parseProposalJson(raw: string | null): SchedulerProposal | undefined {
+	if (!raw) return undefined;
+	try {
+		return readSchedulerProposal(JSON.parse(raw));
+	} catch {
+		return undefined;
+	}
+}
+
 export class ApprovalService {
 	private readonly db: DatabaseSync;
 	private readonly store: ApprovalStore;
@@ -253,6 +274,7 @@ export class ApprovalService {
 	private readonly changeBus?: ChangeBus;
 	private readonly onQueueAdmitted?: (threadId: string) => void;
 	private readonly clock: () => number;
+	private readonly schedulerProposals?: SchedulerProposalDeps;
 
 	constructor(deps: ApprovalServiceDeps) {
 		this.db = deps.db;
@@ -264,6 +286,7 @@ export class ApprovalService {
 		this.changeBus = deps.changeBus;
 		this.onQueueAdmitted = deps.onQueueAdmitted;
 		this.clock = deps.clock ?? Date.now;
+		this.schedulerProposals = deps.schedulerProposals;
 	}
 
 	request(input: ApprovalRequestInput, requester: ApprovalRequester): ApprovalRequestResult {
@@ -371,6 +394,7 @@ export class ApprovalService {
 					risk: normalized.risk,
 					planMd: normalized.planMd,
 					targetRefs: normalized.targetRefs,
+					proposalJson: normalized.proposal ? JSON.stringify(normalized.proposal) : null,
 					expiresAt: normalized.expiresAt,
 					now,
 				});
@@ -529,17 +553,42 @@ export class ApprovalService {
 				wake: { state: "skipped", reason: "already_decided" },
 			};
 		}
-		const wake = this.enqueueWake(result.row);
-		this.changeBus?.publish(result.row.source_thread_id, ["messages", "thread"], now);
+		const decidedRow =
+			result.row.resolution === "accepted" && result.row.proposal_json
+				? this.materializeSchedulerProposal(result.row, operator.userId, now)
+				: result.row;
+		const wake = this.enqueueWake(decidedRow);
+		this.changeBus?.publish(decidedRow.source_thread_id, ["messages", "thread"], now);
 		return {
 			approval: this.buildItem(
-				result.row,
-				this.threads.get(result.row.source_thread_id)?.title ?? null,
-				this.threads.getReadState(operator.userId, result.row.source_thread_id)?.lastReadSeq ?? 0,
+				decidedRow,
+				this.threads.get(decidedRow.source_thread_id)?.title ?? null,
+				this.threads.getReadState(operator.userId, decidedRow.source_thread_id)?.lastReadSeq ?? 0,
 			),
-			receiptMessageId: result.row.receipt_message_id!,
+			receiptMessageId: decidedRow.receipt_message_id!,
 			wake,
 		};
+	}
+
+	materialize(operator: ApprovalOperator, approvalId: string): ApprovalItem {
+		if (operator.kind !== "operator") fail("approval_forbidden", "operator principal required");
+		const now = this.clock();
+		const row = this.store.get(approvalId);
+		if (!row || row.owner_user_id !== operator.userId) fail("approval_not_found", "approval not found");
+		if (row.resolution !== "accepted" || !row.proposal_json) {
+			fail("approval_source_unavailable", "approval has no accepted materializable proposal");
+		}
+		if (row.materialization_state === "in_progress") {
+			fail("approval_operation_conflict", "materialization is already in progress");
+		}
+		const updated =
+			row.materialization_state === "succeeded" ? row : this.materializeSchedulerProposal(row, operator.userId, now);
+		this.changeBus?.publish(updated.source_thread_id, ["messages", "thread"], now);
+		return this.buildItem(
+			updated,
+			this.threads.get(updated.source_thread_id)?.title ?? null,
+			this.threads.getReadState(operator.userId, updated.source_thread_id)?.lastReadSeq ?? 0,
+		);
 	}
 
 	notify(operator: ApprovalOperator, approvalId: string): ApprovalWakeResult {
@@ -657,6 +706,13 @@ export class ApprovalService {
 				changed += 1;
 			}
 		}
+		for (const pending of this.store.listPendingMaterializations(5)) {
+			const updated = this.materializeSchedulerProposal(pending, pending.terminal_by ?? pending.owner_user_id, now);
+			if (updated.materialization_state !== "not_started") {
+				this.changeBus?.publish(updated.source_thread_id, ["messages", "thread"], now);
+				changed += 1;
+			}
+		}
 		return changed;
 	}
 
@@ -671,6 +727,17 @@ export class ApprovalService {
 		const requestedRisk = readRisk(input.risk);
 		const risk = maxApprovalRisk(approvalRiskFloor(actionKind), requestedRisk ?? "low");
 		const targetRefs = readTargetRefs(input.targetRefs);
+		let proposal: SchedulerProposal | null = null;
+		if (input.proposal !== undefined) {
+			try {
+				proposal = readSchedulerProposal(input.proposal);
+			} catch (error) {
+				if (error instanceof SchedulerProposalError) {
+					fail("approval_invalid_input", error.message);
+				}
+				throw error;
+			}
+		}
 		const supersedesApprovalId = optionalString(input.supersedesApprovalId, "supersedesApprovalId", 200);
 		assertNoSecret("subjectRef", subjectRef);
 		assertNoSecret("title", title);
@@ -678,6 +745,11 @@ export class ApprovalService {
 		assertNoSecret("impact", impact);
 		assertNoSecret("planMd", planMd);
 		for (const ref of targetRefs) assertNoSecret("targetRefs", ref);
+		if (proposal?.action === "create") {
+			assertNoSecret("proposal.content", proposal.content);
+			if (proposal.trigger.kind === "cron")
+				assertNoSecret("proposal.trigger.expression", proposal.trigger.expression);
+		}
 		return {
 			subjectRef,
 			title,
@@ -688,6 +760,7 @@ export class ApprovalService {
 			risk,
 			planMd,
 			targetRefs,
+			proposal,
 			expiresAt: readExpiry(input.expiresInMs, now),
 			supersedesApprovalId,
 		};
@@ -790,8 +863,83 @@ export class ApprovalService {
 		}
 	}
 
+	private materializeSchedulerProposal(row: ApprovalRow, operatorUserId: string, now: number): ApprovalRow {
+		if (!row.proposal_json) return row;
+		let proposal: SchedulerProposal;
+		try {
+			proposal = readSchedulerProposal(JSON.parse(row.proposal_json));
+		} catch (error) {
+			this.store.markMaterializationInProgress(row.approval_id, now);
+			const reason = (error instanceof Error ? error.message : String(error)).slice(0, 1_000);
+			const failed = this.store.markMaterializationFailed(row.approval_id, reason, now) ?? row;
+			this.appendMaterializationMessage(failed, "failed", null, reason);
+			return failed;
+		}
+		if (!this.schedulerProposals) {
+			this.store.markMaterializationInProgress(row.approval_id, now);
+			const reason = "scheduler proposal executor is unavailable";
+			const failed = this.store.markMaterializationFailed(row.approval_id, reason, now) ?? row;
+			this.appendMaterializationMessage(failed, "failed", null, reason);
+			return failed;
+		}
+		if (!this.store.markMaterializationInProgress(row.approval_id, now)) {
+			return this.store.get(row.approval_id) ?? row;
+		}
+		try {
+			const result = executeSchedulerProposal({
+				proposal,
+				operatorUserId,
+				approvalId: row.approval_id,
+				deps: this.schedulerProposals,
+				now,
+			});
+			const updated = this.store.markMaterializationSucceeded(row.approval_id, result.ref, now) ?? row;
+			this.appendMaterializationMessage(updated, "succeeded", result.ref, null);
+			return updated;
+		} catch (error) {
+			const reason = (error instanceof Error ? error.message : String(error)).slice(0, 1_000);
+			const updated = this.store.markMaterializationFailed(row.approval_id, reason, now) ?? row;
+			this.appendMaterializationMessage(updated, "failed", null, reason);
+			return updated;
+		}
+	}
+
+	private appendMaterializationMessage(
+		row: ApprovalRow,
+		state: "succeeded" | "failed",
+		ref: string | null,
+		error: string | null,
+	): void {
+		const id = `msg:approval-materialization:${row.approval_id}:${state}`;
+		if (this.messages.get(id)) return;
+		const at = row.materialized_at ?? this.clock();
+		const content =
+			state === "succeeded"
+				? `审批执行结果：定时任务变更已完成（${ref ?? "unknown"}）。`
+				: `审批执行结果：定时任务变更失败（${error ?? "unknown"}）。决定已保留，可在 Needs Me 重试执行。`;
+		this.messages.append({
+			id,
+			threadId: row.source_thread_id,
+			from: { kind: "system", service: "approval" },
+			content,
+			replyTo: row.receipt_message_id ?? row.card_message_id,
+			extra: {
+				approvalMaterialization: {
+					v: 1,
+					approvalId: row.approval_id,
+					state,
+					...(ref ? { ref } : {}),
+					...(error ? { error } : {}),
+					at,
+				},
+			},
+			now: at,
+		});
+	}
+
 	private buildItem(row: ApprovalRow, threadTitle: string | null, lastReadSeq: number): ApprovalItem {
 		const requester = this.registry.agents.get(row.requester_agent_id);
+		const proposal = parseProposalJson(row.proposal_json);
 		return {
 			kind: "approval",
 			approvalId: row.approval_id,
@@ -829,6 +977,17 @@ export class ApprovalService {
 				...(row.source_message_id ? { originMessageId: row.source_message_id } : {}),
 			},
 			...(row.receipt_message_id ? { receiptMessageId: row.receipt_message_id } : {}),
+			...(proposal
+				? {
+						proposal,
+						materialization: {
+							state: row.materialization_state,
+							...(row.materialization_error ? { error: row.materialization_error } : {}),
+							...(row.materialized_ref ? { ref: row.materialized_ref } : {}),
+							...(row.materialized_at !== null ? { at: row.materialized_at } : {}),
+						},
+					}
+				: {}),
 		};
 	}
 }

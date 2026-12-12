@@ -23,6 +23,7 @@ import {
 	TurnExecutionStartupReconciler,
 } from "../domains/invocation/recovery/index.ts";
 import { ResponseRecoveryService, RouteResponseCommitter } from "../domains/invocation/settlement/index.ts";
+import { MentionService, MentionStore } from "../domains/mentions/index.ts";
 import { AgentReadStateStore, MessageStore } from "../domains/messages/store.ts";
 import { QueueLedgerStore } from "../domains/queue/ledger/store.ts";
 import { QueueProcessor } from "../domains/queue/processor/index.ts";
@@ -82,6 +83,7 @@ export interface A2ARuntime {
 	multiMention: MultiMentionStore;
 	approvalStore: ApprovalStore;
 	approvals: ApprovalService;
+	mentions: MentionService;
 	a2aTools: A2AToolService;
 	threadContext: ThreadContextService;
 	multiMentionOrchestrator: MultiMentionOrchestrator;
@@ -188,6 +190,13 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 	});
 	const loopGuard = new LoopGuardService({ turns, messages, drafts });
 	const approvalStore = new ApprovalStore(db);
+	const mentionStore = new MentionStore(db);
+	const mentions = new MentionService({
+		store: mentionStore,
+		threads,
+		registry: deps.registry,
+		clock,
+	});
 	const approvals = new ApprovalService({
 		db,
 		store: approvalStore,
@@ -198,6 +207,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		changeBus: deps.changeBus,
 		onQueueAdmitted: deps.onQueueAdmitted,
 		clock,
+		schedulerProposals: { store: schedulerStore, threads, registry: deps.registry },
 	});
 	const a2aTools = new A2AToolService({
 		db,
@@ -208,6 +218,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		credentials,
 		loopGuard,
 		approvals,
+		schedulerStore,
 		changeBus: deps.changeBus,
 		onQueueAdmitted: deps.onQueueAdmitted,
 		clock,
@@ -378,6 +389,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		multiMention,
 		approvalStore,
 		approvals,
+		mentions,
 		a2aTools,
 		threadContext,
 		multiMentionOrchestrator,

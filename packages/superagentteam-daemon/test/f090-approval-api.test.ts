@@ -2,11 +2,19 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { AccountConfig, AgentCatalog, AgentConfig } from "@superagentteam/shared/types";
+import type {
+	AccountConfig,
+	AgentCatalog,
+	AgentConfig,
+	MentionListResponse,
+	NeedsMeSummaryResponse,
+} from "@superagentteam/shared/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createConsoleToken } from "../src/api/console-link.ts";
 import { initOperatorCredential } from "../src/domains/access/operator.ts";
+import { ApprovalError } from "../src/domains/approvals/errors.ts";
+import { buildSchedulerProposalApproval } from "../src/domains/scheduler/proposal.ts";
 import { type DaemonHandle, startDaemon } from "../src/index.ts";
 
 const HUB_ORIGIN = "http://localhost:3000";
@@ -228,15 +236,148 @@ describe("F090 approval API", () => {
 		expect(stale.status).toBe(409);
 	});
 
-	it("returns 503 instead of an empty list when the approval source is unavailable", async () => {
+	it("returns 500 instead of an empty list when the approval source fails unexpectedly", async () => {
 		const runtime = daemon!.a2aControlPlane!.runtime;
 		const spy = vi.spyOn(runtime.approvals, "listNeedsMe").mockImplementation(() => {
 			throw new Error("approval_store_unavailable");
+		});
+		const response = await fetch(`${base}/api/needs-me`, { headers: headers(false) });
+		expect(response.status).toBe(500);
+		const body = (await response.json()) as { error: string };
+		expect(body.error).toBe("approval_internal_error");
+		spy.mockRestore();
+	});
+
+	it("returns 500 for an unexpected decision error", async () => {
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		const created = createApproval("release:unexpected", "Unexpected decision error");
+		const spy = vi.spyOn(runtime.approvals, "decide").mockImplementation(() => {
+			throw new Error("unexpected decision failure");
+		});
+		const response = await fetch(
+			`${base}/api/approvals/${encodeURIComponent(created.approval.approval_id)}/decision`,
+			{
+				method: "POST",
+				headers: headers(),
+				body: JSON.stringify({
+					decision: "accepted",
+					expectedRevision: created.approval.revision,
+					operationId: "op-unexpected",
+				}),
+			},
+		);
+		expect(response.status).toBe(500);
+		const body = (await response.json()) as { error: string };
+		expect(body.error).toBe("approval_internal_error");
+		spy.mockRestore();
+	});
+
+	it("keeps 503 for a typed source-unavailable error", async () => {
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		const spy = vi.spyOn(runtime.approvals, "listNeedsMe").mockImplementation(() => {
+			throw new ApprovalError("approval_source_unavailable", "approval source is unavailable", 503);
 		});
 		const response = await fetch(`${base}/api/needs-me`, { headers: headers(false) });
 		expect(response.status).toBe(503);
 		const body = (await response.json()) as { error: string };
 		expect(body.error).toBe("approval_source_unavailable");
 		spy.mockRestore();
+	});
+
+	it("projects explicit @operator mentions, marks them seen, and settles them on reply", async () => {
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		const mention = runtime.messages.append({
+			id: "msg:mention:1",
+			threadId,
+			from: { kind: "agent", agentId: "a1" },
+			content: "@operator 这个迁移窗口选周五还是周六？",
+			mentionsUser: true,
+			now: Date.now(),
+		});
+
+		const listResponse = await fetch(`${base}/api/needs-me/mentions`, { headers: headers(false) });
+		expect(listResponse.status).toBe(200);
+		const list = (await listResponse.json()) as MentionListResponse;
+		expect(list.items).toHaveLength(1);
+		expect(list.items[0]!.state).toBe("open");
+		expect(list.items[0]!.unread).toBe(true);
+		expect(list.counts).toEqual({ open: 1, unread: 1, settled: 0 });
+
+		const summaryResponse = await fetch(`${base}/api/needs-me/summary`, { headers: headers(false) });
+		const summary = (await summaryResponse.json()) as NeedsMeSummaryResponse;
+		expect(summary.mentions).toEqual({ open: 1, unread: 1, settled: 0 });
+
+		const seen = await fetch(`${base}/api/needs-me/mentions/${encodeURIComponent(mention.id)}/seen`, {
+			method: "POST",
+			headers: headers(),
+		});
+		expect(seen.status).toBe(200);
+		const afterSeen = (await (
+			await fetch(`${base}/api/needs-me/mentions`, { headers: headers(false) })
+		).json()) as MentionListResponse;
+		expect(afterSeen.counts.unread).toBe(0);
+
+		const reply = runtime.messages.append({
+			id: "msg:mention:reply",
+			threadId,
+			from: { kind: "user", userId: auth.userId },
+			content: "周五晚，留足回滚窗口。",
+			now: Date.now() + 1,
+		});
+		const settled = (await (
+			await fetch(`${base}/api/needs-me/mentions?includeSettled=1`, { headers: headers(false) })
+		).json()) as MentionListResponse;
+		expect(settled.counts).toEqual({ open: 0, unread: 0, settled: 1 });
+		expect(settled.items[0]!.state).toBe("replied");
+		expect(settled.items[0]!.replyMessageId).toBe(reply.id);
+	});
+
+	it("materializes an accepted scheduler proposal through the API", async () => {
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		const draft = buildSchedulerProposalApproval(
+			{
+				action: "create",
+				rationale: "daily CI digest",
+				content: "CI digest: check the latest failures.",
+				trigger: { kind: "once", fireAt: Date.now() + 60_000 },
+			},
+			{ threadId, userId: auth.userId, callerAgentId: "a1" },
+			{ store: runtime.schedulerStore, threads: runtime.threads, registry: runtime.registry },
+			Date.now(),
+		);
+		const created = runtime.approvals.request(draft.input, {
+			userId: auth.userId,
+			agentId: "a1",
+			threadId,
+			turnExecutionId: "turn:scheduler-api",
+			toolCallId: "call:scheduler-api",
+			triggerMessageId: null,
+		});
+		const decision = await fetch(
+			`${base}/api/approvals/${encodeURIComponent(created.approval.approval_id)}/decision`,
+			{
+				method: "POST",
+				headers: headers(),
+				body: JSON.stringify({
+					decision: "accepted",
+					expectedRevision: created.approval.revision,
+					operationId: "op-api-scheduler",
+				}),
+			},
+		);
+		expect(decision.status).toBe(200);
+		const decided = (await decision.json()) as {
+			approval: { materialization?: { state: string; ref?: string } };
+		};
+		expect(decided.approval.materialization?.state).toBe("succeeded");
+		expect(decided.approval.materialization?.ref).toMatch(/^sched:/u);
+
+		const retry = await fetch(
+			`${base}/api/approvals/${encodeURIComponent(created.approval.approval_id)}/materialize`,
+			{ method: "POST", headers: headers() },
+		);
+		expect(retry.status).toBe(200);
+		const retried = (await retry.json()) as { approval: { materialization?: { state: string } } };
+		expect(retried.approval.materialization?.state).toBe("succeeded");
 	});
 });

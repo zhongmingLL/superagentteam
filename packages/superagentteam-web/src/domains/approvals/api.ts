@@ -22,6 +22,7 @@ export interface ApprovalApi {
 	listThread(threadId: string, includeSettled?: boolean): Promise<{ approvals: ApprovalItem[] }>;
 	decide(approvalId: string, input: Omit<ApprovalDecisionInput, "approvalId">): Promise<ApprovalDecisionResult>;
 	notify(approvalId: string): Promise<{ wake: ApprovalWakeResult }>;
+	materialize(approvalId: string): Promise<{ approval: ApprovalItem }>;
 }
 
 export function createApprovalApi(client: Pick<ApiClient, "get" | "post">): ApprovalApi {
@@ -58,6 +59,12 @@ export function createApprovalApi(client: Pick<ApiClient, "get" | "post">): Appr
 		notify(approvalId) {
 			return client.post<{ wake: ApprovalWakeResult }>(
 				`/api/approvals/${encodeURIComponent(approvalId)}/notify`,
+				{},
+			);
+		},
+		materialize(approvalId) {
+			return client.post<{ approval: ApprovalItem }>(
+				`/api/approvals/${encodeURIComponent(approvalId)}/materialize`,
 				{},
 			);
 		},

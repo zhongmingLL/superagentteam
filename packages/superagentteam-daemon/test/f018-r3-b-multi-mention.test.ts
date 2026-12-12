@@ -391,6 +391,7 @@ describe("F018 R3-b multi_mention create", () => {
 					"hold_ball",
 					"multi_mention",
 					"post_message",
+					"propose_schedule",
 					"request_approval",
 					"thread_context",
 					"withdraw_approval",

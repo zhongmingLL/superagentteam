@@ -1,6 +1,7 @@
 # F089 development SOP — machine definition draft.
 # 6 stages: kickoff / impl / quality_gate / review / merge / completion.
 # fresh_context and plan are optional skills/lanes; acceptance is a gate inside completion.
+# D15: result = agreed verifiable result (user-visible, or internal contract/behavior).
 # completion follows merge because it is feature close (PR merged + check:features + guardian + acceptance).
 # Status: draft. This file is NOT runtime truth until F089.1 is approved and
 # the canonical location becomes sop-definitions/develop-sop.yaml.
@@ -48,7 +49,7 @@ roles:
     maps_to: agent_sop_binding
     constraints: [independent_from_coder]
     agent_template:
-      roleDescription: 对照 AC 与用户结果完成验收与 feature close；收集 coder / reviewer 的 acceptance 证据。
+      roleDescription: 对照 AC 与约定的可验证结果完成验收与 feature close；收集 coder / reviewer 的 acceptance 证据。
       strengths: [acceptance, user journey, vision]
       restrictions: [不替代 coder 实现; 不替代 reviewer 检视]
 platform_authorities:
@@ -103,7 +104,7 @@ gates:
     must_survive: [MS-MERGE-1, MS-MERGE-2, MS-MERGE-3, MS-MERGE-4, MS-MERGE-5, MS-MERGE-6, MS-MERGE-7, MS-MERGE-8]
   - id: acceptance_gate
     stage: completion
-    evidence: [coder_evidence, reviewer_evidence, isolated_environment, user_visible_result]
+    evidence: [coder_evidence, reviewer_evidence, isolated_environment, agreed_verifiable_result]
     authority: acceptor
     evaluator: manual
   - id: completion_gate
@@ -496,12 +497,12 @@ stages:
         predicate:
           type: manual_only
           reason: 环境隔离是运行时事实；v1 由 acceptor / operator 核对。
-      - id: acceptance-user-visible
-        text: 需求验收必须走真实入口、真实交互并对照 AC；读代码不等于看效果
+      - id: acceptance-agreed-result
+        text: 需求验收必须对照约定的可验证结果：用户可见结果走真实入口与真实交互；基础设施 / 契约结果走 E2E、契约或行为验证；读代码不等于看效果
         severity: blocker
         predicate:
           type: manual_only
-          reason: 用户可见结果需要实际操作证据；v1 无自动验收器。
+          reason: 结果类型不同，但都必须有 fresh 证据；v1 无自动验收器。
       - id: acceptance-main-live
         text: 区分 implemented / verified locally / merged / live / accepted；不把 merged 当 accepted
         severity: blocker

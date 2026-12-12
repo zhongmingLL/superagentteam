@@ -3,7 +3,7 @@ title: "开发 SOP 人类摘要（F089 草案）"
 doc_kind: note
 status: draft
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-13
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related_features: [F089]
 ---
@@ -30,8 +30,9 @@ related_features: [F089]
 
 ## 核心原则
 
-1. **从结果出发。** Feature 只有在约定结果达成时才算完成；PR merged、
-   测试绿、代码写完都不是完成。
+1. **从结果出发（D15）。** Feature 只有在“约定的可验证结果”达成时才算完成：
+   用户可见结果走真实入口；基础设施 / 契约结果走 E2E、契约或行为验证。
+   PR merged、测试绿、代码写完都不是完成。
 2. **风险路由，不是固定流水线。** Stage 是告示牌车道；只选真实风险支持的
    车道，不按“动作类型”机械叠加流程。
 3. **证据优先。** 没有 fresh command run + 输出，不作完成声明；区分
@@ -130,7 +131,7 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 | `quality_gate` | 本次命令 + 输出、愿景覆盖、测试价值处置 | coder |
 | `review_gate` | 非作者 verdict、reviewer 测试证据、exact HEAD、finding stance | reviewer |
 | `merge_gate` | 五轴风险、验证、review / fast lane、truth check | coder（operator 只在硬门触发） |
-| `acceptance_gate`（completion 内） | coder / reviewer 证据、隔离环境、真实入口、对照 AC 的结果 | acceptor |
+| `acceptance_gate`（completion 内） | coder / reviewer 证据、隔离环境、约定的可验证结果（真实入口，或契约 / 行为验证）、对照 AC | acceptor |
 | `completion_gate` | 每条 AC 证据、BACKLOG 状态、设计真相 | acceptor（coder / reviewer acceptance 证据输入） |
 
 **诚实原则：** 机器没实现的规则必须标 `manual_only` 或 `unsupported`；

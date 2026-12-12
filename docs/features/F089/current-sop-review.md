@@ -3,7 +3,7 @@ title: "F089 当前开发 SOP 逐节 review"
 doc_kind: note
 status: draft
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-13
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related_features: [F089]
 ---
@@ -69,7 +69,7 @@ related_features: [F089]
 
 | 点 | 处置 | 建议 |
 |---|---|---|
-| feature 只有约定用户可见结果达成才算完成 | `A` | “用户可见”太窄；改成“约定的可验证结果（用户可见或内部契约 / 行为）”。 |
+| feature 只有约定用户可见结果达成才算完成 | `A` | 已定（D15）：改成“约定的可验证结果（用户可见或内部契约 / 行为）”。 |
 | 不因代码写完 / 测试通过 / PR 存在宣布完成 | `K` | 保留；这是 evidence 的核心。 |
 | 方向 / 范围 / 体验不清楚时先澄清结果 | `K` | 保留。 |
 | 实现不再服务原结果时暂停重校准 | `K` | 保留。 |
@@ -117,7 +117,7 @@ related_features: [F089]
 | 愿景守护 → `feat-lifecycle` | `A` | 改成“独立愿景守护（用户可见 / 愿景变化）”；角色在项目层定义。 |
 | 缺失：acceptance / 需求验收 | `+` | 放在 completion 内：隔离验收环境、真实入口、对照 AC；这是 operator 2026-12-08 纠正的核心，但不新增第八个 stage。 |
 | 缺失：docs fast lane / hotfix / kernel gap / reuse / external contribution | `+` | 从产品快车道 / §10 / AGENTS 补成车道或例外路径。 |
-| skill 名称：SOP 用 unprefixed 名，catalog 用 `superagentteam-*` ID | `?` | 需要一套映射：SOP 叙事用逻辑名，catalog / runtime 用 ID；或统一 ID。见 DP-SOP-12。 |
+| skill 名称：SOP 用 unprefixed 名，catalog 用 `superagentteam-*` ID | `?` | 已定（D12）：catalog / SOP 定义 / runtime 统一 `superagentteam-*` 稳定 ID；不维护逻辑名映射表，短名只作阅读别名。 |
 
 ### §4 产品快车道（L97–L107）
 
@@ -189,7 +189,7 @@ related_features: [F089]
 
 | 点 | 处置 | 建议 |
 |---|---|---|
-| 改 MCP tool / skill manifest / route / workflow callback 前跑 convention graph / consumer census；stale 先 reindex | `A` / `?` | SAT 没有 convention graph；改成“用仓库可用的 consumer census（rg / LSP / check scripts）”；没有自动图时用显式引用 + 说明。见 DP-SOP-13。 |
+| 改 MCP tool / skill manifest / route / workflow callback 前跑 convention graph / consumer census；stale 先 reindex | `A` / `?` | 已定（D13）：F089 用仓库可用的 consumer census（`rg` / LSP / check scripts）+ 显式 references；convention graph 单独 future feature 推进，不阻塞。 |
 | 架构 / 契约 delta 记录：canonical source / consumer evidence / claim guard | `K` | 保留；这是高价值模板。 |
 | 证据缺失停在 Design Gate，不把首次验证转嫁给 reviewer | `K` | 保留。 |
 | 缺失：upstream divergence / kernel read-only | `+` | SAT 项目层已有（UPSTREAM.md / KERNEL_GAPS.md）；开发 SOP 的 impl 节应引用。 |
@@ -200,7 +200,7 @@ related_features: [F089]
 
 | 点 | 处置 | 建议 |
 |---|---|---|
-| Hotfix 必须非作者 review；不允许 self-merge；两周后升级 review：keep / tune / rollback | `K` / `?` | 原则保留；“两周”是 Clowder 政策，SAT 是否沿用需确认（见 DP-SOP-14）。 |
+| Hotfix 必须非作者 review；不允许 self-merge；两周后升级 review：keep / tune / rollback | `K` / `?` | 已定（D14）：沿用；hotfix 非作者 review，两周内做 keep / tune / rollback 升级 review。 |
 | Fallback：同一文件新增 ≥3 层 → 坐标系自检；评估替代方案；解释每层为什么不能去掉 | `K` | 保留；这是防“钛合金裤衩子”的规则。 |
 | 不用临时脚手架掩盖缺失结果；授权原型按原型交付 | `K` | 保留。 |
 | 缺失：hotfix 定义（fix/hotfix/quick fix/...） | `+` | 补定义或链接 shared rules，否则“hotfix”会被滥用。 |
@@ -238,14 +238,14 @@ related_features: [F089]
   review、DP-SOP-4 agent-first、DP-SOP-5 四角色、DP-SOP-6 stage-role、
   DP-SOP-7 thread 绑定 SOP + 注入 SOP.md、DP-SOP-8 routine merge 不需要
   operator、DP-SOP-9 fresh_context、DP-SOP-10 A/B/C/D 退役、DP-SOP-11 SOP
-  定义位置。
+  定义位置、DP-SOP-12 skill 稳定 ID、DP-SOP-13 convention graph 推迟、
+  DP-SOP-14 hotfix 两周 review、DP-SOP-15 约定可验证结果。
 - 真待拍：DP-SOP-1 产品快车道 vs AGENTS review。
-- 待确认：DP-SOP-12 skill 命名、DP-SOP-13 convention graph、DP-SOP-14
-  hotfix、DP-SOP-15 结果定义。
+- 待确认：无。
 
 ## 3. 建议的下一步
 
-1. operator 先拍 DP-F089 的 D1–D15；本表 D1–D10 是逐节 review 的子集。
+1. DP-F089 只剩 D1 待拍；D12–D15 已定。
 2. 拍完后，F089.1 按这些决定写 `sop-definitions/develop-sop.yaml` 与新版
    `docs/develop-sop.md` 叙事；机器定义与叙事同步检查。
 3. 本次 F089 设计 PR 只更新设计 / review ledger，不直接改 `docs/SOP.md`；

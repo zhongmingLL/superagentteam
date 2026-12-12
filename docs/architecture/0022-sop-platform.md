@@ -165,7 +165,7 @@ roles:
     description: 需求验收与 feature close；coder / reviewer 提供 acceptance 证据
     constraints: [independent_from_coder]
     agent_template:
-      roleDescription: 对照 AC 与用户结果完成验收与 feature close；收集 coder / reviewer 的 acceptance 证据。
+      roleDescription: 对照 AC 与约定的可验证结果完成验收与 feature close；收集 coder / reviewer 的 acceptance 证据。
       strengths: [acceptance, user journey, vision]
       restrictions: [不替代 coder 实现; 不替代 reviewer 检视]
 
@@ -206,7 +206,7 @@ gates:
     evaluator: manual + command_pattern
   - id: acceptance_gate
     stage: completion
-    evidence: [coder_evidence, reviewer_evidence, isolated_environment, user_visible_result]
+    evidence: [coder_evidence, reviewer_evidence, isolated_environment, agreed_verifiable_result]
     authority: acceptor
     evaluator: manual
   - id: completion_gate
@@ -611,8 +611,9 @@ cat-template / roster 证据：
 #### 2.7.7 剩余决策
 
 剩余待拍项见 [`DP-F089`](decision-packets/2026-12-10-dp-f089-sop-platform.md)：
-D1（产品快车道 vs AGENTS review）仍待拍；D12–D15（skill 命名 / convention
-graph / hotfix / 结果定义）待确认。D7 thread binding、D8 merge 执行者已定。
+D1（产品快车道 vs AGENTS review）仍待拍；D12–D15 已于 2026-12-13 拍板
+（skill 稳定 ID / convention graph 单独 feature 推迟 / hotfix 两周 review /
+约定的可验证结果）。D7 thread binding、D8 merge 执行者已定。
 
 ## 3. 三层 skill 架构
 
@@ -688,6 +689,9 @@ F089 cleanup 后的 catalog 归属：
 - **v2：stage-scoped plan**。如果 SOP skill 数量变大，daemon 可按当前 stage
   只注入该 stage 的 `skills[]` + base；stage 状态来自未来的 SOP bulletin。
 - **任务临时 skill**：v2 再开放；v1 只允许 catalog 内 skill，避免任意路径注入。
+- **skill 引用统一稳定 ID**：SOP 定义 `skills[]`、catalog、runtime 都使用
+  `superagentteam-*`；不维护逻辑名到 runtime 的映射表。文档中的短名只作阅读
+  别名（D12）。
 
 ### 3.6 Catalog 扩展（不建第二套 registry）
 
@@ -929,7 +933,7 @@ interface SopTurnTrace {
 - 自检（验证阶梯）
 - 代码 review（非作者、风险路由、exact HEAD）
 - 合入（merge gate、受保护分支、main vs live）
-- 需求验收（隔离验收环境、用户可见结果）
+- 需求验收（隔离验收环境、约定的可验证结果：用户可见或内部契约 / 行为）
 - feature close（AC 证据、BACKLOG 真相同步、愿景守护）
 
 Review 是 stage；acceptance 是 completion 内的 gate，两者都不是独立 SOP。

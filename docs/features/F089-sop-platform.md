@@ -107,7 +107,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 | 开发 SOP 人类摘要 | [`docs/features/F089/development-sop.summary.md`](F089/development-sop.summary.md) | draft |
 | base vs SOP skill 清单 / 映射 | [`docs/features/F089/base-vs-sop-skills.md`](F089/base-vs-sop-skills.md) | draft |
 | 当前 SOP 逐节 review / 待拍板 | [`docs/features/F089/current-sop-review.md`](F089/current-sop-review.md) | draft |
-| Decision Packet（D1–D15） | [`docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md`](../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) | 10 decided / 1 open / 4 confirm |
+| Decision Packet（D1–D15） | [`docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md`](../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) | 14 decided / 1 open / 0 confirm |
 
 ## Phases（设计通过后）
 
@@ -150,6 +150,12 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
   plan 与内容 hash；feature / task 只记录引用，不重复 pin（非阻塞设计选择）。
 - **acceptance 范围**：acceptance 是 completion 内的 gate，不新增 stage；
   强制范围按五轴风险 + 结果类型路由（D2 / D6）。
+- **skill 标识**：catalog / runtime / SOP 定义统一 `superagentteam-*` 稳定 ID；
+  不维护逻辑名映射表（D12）。
+- **convention graph**：单独 future feature 推进，推迟；排期时按 BACKLOG 规则
+  分配 F 编号；F089 先用 `rg` / LSP / check scripts + 显式 references（D13）。
+- **hotfix**：非作者 review；两周内做 keep / tune / rollback 升级 review（D14）。
+- **结果定义**：约定的可验证结果——用户可见结果，或可验证的内部契约 / 行为（D15）。
 
 剩余待拍 / 待确认统一见
 [`DP-F089`](../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md)。

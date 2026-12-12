@@ -3,7 +3,7 @@ title: "F089 base collaboration skill vs development SOP skill — 清单与映�
 doc_kind: note
 status: draft
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-13
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related_features: [F089]
 ---
@@ -31,6 +31,11 @@ related_features: [F089]
 | **drop** | Clowder 产品面 / 生活面 / 媒体面？ | 永不进入 catalog | 迁移矩阵 X 行 |
 
 **优先级：** `L0 > base core > base presentation > SOP > task`。低层不能放宽高层。
+
+> **D12 命名口径（2026-12-13）：** 本表正文中的短名（如 `quality-gate`、
+> `merge-gate`）是 Clowder 源 skill 的对照名；SAT 的 SOP 定义、catalog 与
+> runtime 一律使用 `superagentteam-*` 稳定 ID，不维护逻辑名到 runtime 的
+> 第二套映射。短名只作阅读别名。
 
 ## 2. base core skill（新增，6 个）
 

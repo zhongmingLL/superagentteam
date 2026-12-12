@@ -7,13 +7,13 @@ updated: 2026-12-13
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related: ../0022-sop-platform.md
 related_features: [F089]
-decision_state: "10 decided / 1 open / 4 confirm"
+decision_state: "14 decided / 1 open / 0 confirm"
 ---
 
 # DP-F089: SOP platform / agent-first binding / development SOP 拍板包
 
 > **2026-12-13 status update。** operator 已确认的项不再重复询问；本 packet
-> 现在只剩 **1 个真待拍 + 4 个待确认**，已定项集中在 §1。
+> 现在只剩 **1 个真待拍（D1）**；D12–D15 已于 2026-12-13 拍板，已定项集中在 §1。
 >
 > 路径说明：当前通用基线是 repo 内 `docs/SOP.md`；后续 SAT 开发 SOP 按
 > operator 命名用 `docs/develop-sop.md`；机器定义统一放
@@ -26,14 +26,16 @@ decision_state: "10 decided / 1 open / 4 confirm"
 - D2 acceptance 在 completion 内；D3 GitHub Actions 自建 cloud review；
   D4 agent-first；D5 四角色；D6 stage-role 映射；D7 thread 绑定 SOP 并注入
   SOP.md；D8 routine merge 不需要 operator；D9 fresh_context 可选；
-  D10 A/B/C/D 在 F089.1 后退役；D11 `sop-definitions/*.yaml`。
+  D10 A/B/C/D 在 F089.1 后退役；D11 `sop-definitions/*.yaml`；
+  D12 skill 稳定 ID；D13 convention graph 推迟；D14 hotfix 两周 review；
+  D15 约定的可验证结果。
 
 **真待拍（1 项）：**
 - D1：产品快车道 vs AGENTS 非作者 review。
 
-**待确认（4 项）：**
-- D12 skill 命名；D13 convention graph 替代；D14 hotfix 两周 review；
-  D15 结果定义。
+**已确认（2026-12-13）：**
+- D12 统一 `superagentteam-*` 稳定 ID；D13 convention graph 单独 feature
+  推进；D14 沿用 hotfix 两周升级 review；D15 约定可验证结果。
 
 ## 1. 已定（不再拍）
 
@@ -49,6 +51,10 @@ decision_state: "10 decided / 1 open / 4 confirm"
 | DP-SOP-9 | fresh_context | 可选 skill / lane，不占 stage | operator 2026-12-12 |
 | DP-SOP-10 | A/B/C/D 退役时机 | F089.1 创建 role agents 后退役 | operator 2026-12-12 B |
 | DP-SOP-11 | 机器定义位置 | `sop-definitions/*.yaml`（repo 根）；开发 SOP 目标 `sop-definitions/develop-sop.yaml` | operator 2026-12-12 |
+| DP-SOP-12 | skill 命名 | catalog / SOP 定义 / runtime 统一 `superagentteam-*` 稳定 ID；不维护逻辑名映射表 | operator 2026-12-13 |
+| DP-SOP-13 | convention graph | F089 用 `rg` / LSP / check scripts + 显式 references；convention graph 由单独 future feature 推进，推迟，不阻塞 | operator 2026-12-13 |
+| DP-SOP-14 | hotfix 两周 review | 沿用：hotfix 必须非作者 review；两周内做 keep / tune / rollback 升级 review | operator 2026-12-13 |
+| DP-SOP-15 | 结果定义 | “约定的可验证结果”：用户可见结果，或可验证的内部契约 / 行为 | operator 2026-12-13 |
 
 ## 2. 真待拍（1 项）
 
@@ -65,9 +71,13 @@ decision_state: "10 decided / 1 open / 4 confirm"
 
 不拍：同一条代码改动有两个相反规则。
 
-## 3. 待确认（4 项，详细展开）
+## 3. 已确认（D12–D15，2026-12-13）
 
 ### DP-SOP-12：skill 命名
+
+**结论（2026-12-13）：** catalog / runtime / SOP 定义的 `skills[]` 统一使用
+`superagentteam-*` 稳定 ID；不建逻辑名到 runtime 的映射表。文档中的短名
+只作阅读别名。
 
 **问题是什么：** SOP 文档里写 `quality-gate`、`request-review`、`merge-gate`
 这样的逻辑名；catalog / runtime 里 skill ID 是
@@ -82,13 +92,17 @@ decision_state: "10 decided / 1 open / 4 confirm"
 **选项：**
 - A（推荐）：SOP 叙事用逻辑名；catalog / runtime 用 `superagentteam-*` ID；
   维护映射表 + 校验器检查每个引用。
-- B：全部统一 `superagentteam-*`，叙事可读性下降。
+- **B（已选，2026-12-13）：** 全部统一 `superagentteam-*`；机器引用可读性靠
+  稳定 ID 与 `sop_step` 补充，不在 runtime 维护第二套名字。
 - C：两套名字各自维护，不建映射，路由 / 校验会漂移。
 
 **不确认的后果：** skill 加载与 SOP 文档对不上，agent 按文档执行但 runtime
 没有对应 skill。
 
 ### DP-SOP-13：convention graph 替代
+
+**结论（2026-12-13）：** convention graph 作为单独 future feature 推进，
+推迟；F089 先用 `rg` / LSP / check scripts + 显式 references，不阻塞交付。
 
 **问题是什么：** Clowder 有一个 convention graph / consumer census，用来在改
 MCP tool、skill manifest、route 时查“谁在消费它”。SAT 目前没有这个图。
@@ -98,13 +112,17 @@ MCP tool、skill manifest、route 时查“谁在消费它”。SAT 目前没有
 - 未来：convention graph 自动给出 consumers。
 
 **选项：**
-- A（推荐）：先用 `rg` / LSP / check scripts + 显式 references；图以后补。
+- **A（已选，2026-12-13）：** 先用 `rg` / LSP / check scripts + 显式
+  references；convention graph 作为单独 future feature 推进。
 - B：先实现 convention graph 再做 SOP——阻塞交付。
 - C：不做影响面检查——约定面改动容易漏 consumer。
 
 **不确认的后果：** SOP §9 的约定面规则没有可执行工具，agent 只能靠猜或跳过。
 
 ### DP-SOP-14：hotfix 两周升级 review
+
+**结论（2026-12-13）：** 沿用 proven 规则。hotfix 必须非作者 review；
+两周内做 keep / tune / rollback 升级 review。
 
 **问题是什么：** hotfix 是为了快速止血，但容易永久化。Clowder 的规则是：
 hotfix 必须由非作者 review；两周后做一次升级 review，三选一：
@@ -114,13 +132,16 @@ keep（保留）/ tune（调整）/ rollback（回滚）。
 不能让它无声变成永久架构。
 
 **选项：**
-- A（推荐）：沿用 proven 规则。
+- **A（已选，2026-12-13）：** 沿用 proven 规则。
 - B：按 SAT 节奏改周期——还没有证据支撑新周期。
 - C：取消升级 review——hotfix 永久化 / 债累积。
 
 **不确认的后果：** hotfix 治理断档，临时方案无声永久化。
 
 ### DP-SOP-15：结果定义
+
+**结论（2026-12-13）：** 采用“约定的可验证结果”——用户可见结果，或可验证的
+内部契约 / 行为；基础设施 feature 不再因“用户不可见”无法 close。
 
 **问题是什么：** 当前 SOP 说“用户可见结果”才算完成；但很多基础设施 feature
 （A2A queue、runtime、契约）不是用户直接可见，却仍然需要完成定义。
@@ -129,7 +150,7 @@ keep（保留）/ tune（调整）/ rollback（回滚）。
 验证；它应该算“完成”，不能因为不是用户可见就永远无法 close。
 
 **选项：**
-- A（推荐）：“约定的可验证结果”（用户可见或内部契约 / 行为）。
+- **A（已选，2026-12-13）：** “约定的可验证结果”（用户可见或内部契约 / 行为）。
 - B：只认用户可见结果——基础设施 feature 无法完成。
 - C：任何代码改动都算结果——失去结果导向。
 
@@ -138,20 +159,16 @@ keep（保留）/ tune（调整）/ rollback（回滚）。
 ## 4. 落点
 
 - 设计：`../0022-sop-platform.md` §2.7（agent-first / 四角色 / Clowder 对照）
-- 当前 SOP review：`../../features/F089/current-sop-review.md` D1–D10
+- 当前 SOP review：`../../features/F089/current-sop-review.md`
 - 开发 SOP 草案：`../../features/F089/development.sop.draft.yaml`
 - F089：`../../features/F089-sop-platform.md`
 - 实现阶段：F089.1–F089.4（见 0022 §7）
 
 ## 5. 拍板记录
 
-请回复：
-
-```text
-DP-SOP-1 = ?
-DP-SOP-12 / 13 / 14 / 15 = confirm / 修改
-```
-
-已定项 D2–D11 不再询问；D12–D15 是最后 4 个确认项。
+- 2026-12-12：D2–D11 已定（见 §1）。
+- 2026-12-13：D12 = 稳定 ID；D13 = 单独 future feature 推迟；D14 = 沿用
+  hotfix 两周升级 review；D15 = 约定可验证结果。
+- 仍待拍：D1（产品快车道 vs AGENTS 非作者 review，推荐 A）。
 
 [宪宪/deepseek-flash🐾]

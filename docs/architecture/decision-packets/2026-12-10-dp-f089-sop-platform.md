@@ -1,46 +1,44 @@
 ---
 title: "DP-F089: SOP platform / agent-first binding / development SOP 拍板包"
 doc_kind: decision-packet
-status: pending
+status: decided
 created: 2026-12-10
 updated: 2026-12-13
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related: ../0022-sop-platform.md
 related_features: [F089]
-decision_state: "14 decided / 1 open / 0 confirm"
+decision_state: "15 decided / 0 open / 0 confirm"
 ---
 
 # DP-F089: SOP platform / agent-first binding / development SOP 拍板包
 
-> **2026-12-13 status update。** operator 已确认的项不再重复询问；本 packet
-> 现在只剩 **1 个真待拍（D1）**；D12–D15 已于 2026-12-13 拍板，已定项集中在 §1。
+> **2026-12-13 status update。** D1–D15 已全部拍板；本 packet 不再有待拍项。
+> D1 由 operator 当日 scope 澄清定案：`docs/SOP.md` 是 Clowder 猫猫开发 SAT
+> 的工作 SOP（迁移源），SAT 自己的 `docs/sop/develop-sop.md` 服从 SAT `AGENTS.md`。
 >
-> 路径说明：当前通用基线是 repo 内 `docs/SOP.md`；后续 SAT 开发 SOP 按
-> operator 命名用 `docs/develop-sop.md`；机器定义统一放
-> `sop-definitions/*.yaml`（开发 SOP 目标文件 `sop-definitions/develop-sop.yaml`，
-> id 仍为 `development`）。
+> 路径说明：当前 `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP / 迁移源；
+> SAT 后续加载的 SOP 统一放 `docs/sop/*.md`（开发 SOP 目标
+> `docs/sop/develop-sop.md`）；机器定义统一放 `sop-definitions/*.yaml`
+> （开发 SOP 目标文件 `sop-definitions/develop-sop.yaml`，id 仍为 `development`）。
 
 ## 0. 当前状态
 
-**已定（不再重复拍）：**
-- D2 acceptance 在 completion 内；D3 GitHub Actions 自建 cloud review；
+**已定（D1–D15，不再重复拍）：**
+- D1 AGENTS 优先：SAT 代码改动至少一个非作者 review；docs / 机械改动可走
+  fast lane；D2 acceptance 在 completion 内；D3 GitHub Actions 自建 cloud review；
   D4 agent-first；D5 四角色；D6 stage-role 映射；D7 thread 绑定 SOP 并注入
   SOP.md；D8 routine merge 不需要 operator；D9 fresh_context 可选；
   D10 A/B/C/D 在 F089.1 后退役；D11 `sop-definitions/*.yaml`；
   D12 skill 稳定 ID；D13 convention graph 推迟；D14 hotfix 两周 review；
   D15 约定的可验证结果。
 
-**真待拍（1 项）：**
-- D1：产品快车道 vs AGENTS 非作者 review。
-
-**已确认（2026-12-13）：**
-- D12 统一 `superagentteam-*` 稳定 ID；D13 convention graph 单独 feature
-  推进；D14 沿用 hotfix 两周升级 review；D15 约定可验证结果。
+（无待拍项。）
 
 ## 1. 已定（不再拍）
 
 | ID | 决策 | 结论 | 依据 |
 |---|---|---|---|
+| DP-SOP-1 | review 边界 | AGENTS 优先：SAT 代码改动至少一个非作者 review；docs / 机械改动可走 fast lane | operator 2026-12-13：`docs/SOP.md` 是 Clowder 猫猫开发 SAT 的 SOP（迁移源），SAT 的 `docs/sop/develop-sop.md` 服从 SAT `AGENTS.md` |
 | DP-SOP-2 | acceptance 位置 | completion 内 gate；不单独成 stage | operator 2026-12-12：completion 由 acceptor 负责，coder / reviewer 提供 acceptance 证据 |
 | DP-SOP-3 | context-blind review 来源 | GitHub Actions 自建 cloud review；本地独立 reviewer 作为未配置前的 fallback | operator 2026-12-12：基于 GitHub Action 自建 cloud review |
 | DP-SOP-4 | SOP 绑定层级 | agent-first；`AgentConfig.sopRoleBindings`；generic agent 允许 | operator 2026-12-10 |
@@ -56,16 +54,21 @@ decision_state: "14 decided / 1 open / 0 confirm"
 | DP-SOP-14 | hotfix 两周 review | 沿用：hotfix 必须非作者 review；两周内做 keep / tune / rollback 升级 review | operator 2026-12-13 |
 | DP-SOP-15 | 结果定义 | “约定的可验证结果”：用户可见结果，或可验证的内部契约 / 行为 | operator 2026-12-13 |
 
-## 2. 真待拍（1 项）
+## 2. 已定（DP-SOP-1，2026-12-13）
 
 ### DP-SOP-1：产品快车道 vs AGENTS 非作者 review
+
+**结论（2026-12-13）：** 选项 A。按 operator scope 澄清，`docs/SOP.md` 是
+Clowder 猫猫开发 SAT 的工作 SOP（迁移源），不是 SAT 产品 SOP；SAT 自己的
+`docs/sop/develop-sop.md` 服从 SAT `AGENTS.md`。因此 SAT 代码改动保留风险匹配
+的非作者 review；docs / 机械改动可走 fast lane。
 
 现状冲突：`docs/SOP.md` §4 产品快车道“默认不选独立 review”；`AGENTS.md`
 “Code changes need risk-matched verification and non-author review”。
 
 | 选项 | 行为 | 价值 | 代价 |
 |---|---|---|---|
-| **A（推荐）** | AGENTS 优先：代码改动至少一个非作者 review；docs / 机械改动可走 fast lane | review 边界一致 | 低风险代码也要一次 review |
+| **A（已选，2026-12-13）** | AGENTS 优先：代码改动至少一个非作者 review；docs / 机械改动可走 fast lane | review 边界一致 | 低风险代码也要一次 review |
 | B | SOP 优先：低风险代码作者可合入 | 更快 | 与 AGENTS 冲突 |
 | C | operator 逐次裁决 | 灵活 | 没有稳定规则 |
 
@@ -162,6 +165,7 @@ keep（保留）/ tune（调整）/ rollback（回滚）。
 - 当前 SOP review：`../../features/F089/current-sop-review.md`
 - 开发 SOP 草案：`../../features/F089/development.sop.draft.yaml`
 - F089：`../../features/F089-sop-platform.md`
+- SAT 开发 SOP 目标叙事：`docs/sop/develop-sop.md`（迁移源 `docs/SOP.md`）
 - 实现阶段：F089.1–F089.4（见 0022 §7）
 
 ## 5. 拍板记录
@@ -169,6 +173,7 @@ keep（保留）/ tune（调整）/ rollback（回滚）。
 - 2026-12-12：D2–D11 已定（见 §1）。
 - 2026-12-13：D12 = 稳定 ID；D13 = 单独 future feature 推迟；D14 = 沿用
   hotfix 两周升级 review；D15 = 约定可验证结果。
-- 仍待拍：D1（产品快车道 vs AGENTS 非作者 review，推荐 A）。
+- 2026-12-13：D1 = A；`docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP /
+  迁移源；SAT 的 `docs/sop/develop-sop.md` 服从 SAT `AGENTS.md`。
 
 [宪宪/deepseek-flash🐾]

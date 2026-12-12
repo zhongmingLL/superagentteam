@@ -13,7 +13,9 @@ related_features: [F089]
 > 机器定义：[`development.sop.draft.yaml`](development.sop.draft.yaml)
 > 平台设计：[`../../architecture/0022-sop-platform.md`](../../architecture/0022-sop-platform.md)
 > **状态：draft。** 本摘要解释开发 SOP 怎么用；id / skill / gate / rule 的
-> 机器真相以 YAML 为准。operator review 通过前不迁移当前 `docs/SOP.md`；迁移后开发 SOP 叙事在 `docs/develop-sop.md`。
+> 机器真相以 YAML 为准。当前 `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP /
+> 迁移源；operator review 通过前不迁移它。SAT 开发 SOP 叙事目标为
+> `docs/sop/develop-sop.md`。
 
 ## 一句话
 
@@ -155,23 +157,28 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
   `docs/features/Fxxx-*.md`；在 `BACKLOG.md` 加行。
 - **BACKLOG**：实现前有行；close 时保留 done 行并更新状态（项目 override，
   不删除）。
-- **AGENTS.md**：项目命令 / 分支 / 环境 / 约束的最高优先级；与
-  `docs/SOP.md` 冲突时只覆盖项目事实，安全 / 身份 / review / 不可逆边界不放宽。
-- **docs/develop-sop.md**：迁移后的开发 SOP 人类叙事；当前基线仍是
-  `docs/SOP.md`，迁移后不再作为 id 集合的真相源。
+- **AGENTS.md**：项目命令 / 分支 / 环境 / 约束的最高优先级；与迁移源
+  `docs/SOP.md` 的流程规则冲突时以 SAT `AGENTS.md` 为准；SAT 叙事按此适配；
+  安全 / 身份 / review / 不可逆边界不放宽。
+- **docs/sop/develop-sop.md**：SAT 开发 SOP 的人类叙事目标；从
+  `docs/SOP.md` 迁移适配；迁移后 `docs/SOP.md` 不再作为 SAT id 集合的真相源。
 - **UPSTREAM.md / KERNEL_GAPS.md**：impl 阶段改 upstream / kernel 时必须记录。
 - **docs/reuse/**：复用 Clowder 前读对应卡片。
 
 ## 和当前 docs/SOP.md 的关系
 
-- 当前 `docs/SOP.md` 继续有效；本草案不替换它。
+- 当前 `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP，继续作为迁移源；
+  本草案不替换它。
 - 本草案把当前 SOP 的“风险车道 + review + merge gate + 例外路径”扩展为：
   机器定义、分层 skill、agent-first SOP binding、运行观测、验收 gate。
 - 迁移后：
   - YAML 是 stage / skill / gate / rule 的机器真相；
-  - `docs/SOP.md` 保留叙事、判断方法与例子；
-  - 两者用 `check:sop-doc-sync` 防漂移（F089.1 之后）。
-- operator review 通过前，不修改 `docs/SOP.md` 的 canonical 语义。
+  - `docs/sop/develop-sop.md` 保留 SAT 叙事、判断方法与例子；
+  - `docs/SOP.md` 保持迁移源角色，不作为 SAT 运行真相；
+  - YAML 与 `docs/sop/develop-sop.md` 用 `check:sop-doc-sync` 防漂移
+    （F089.1 之后）。
+- operator review 通过前，不修改 `docs/SOP.md`，也不创建 / 改写
+  `docs/sop/develop-sop.md`。
 
 ## 怎么用（迁移完成后）
 

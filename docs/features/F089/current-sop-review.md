@@ -10,7 +10,9 @@ related_features: [F089]
 
 # 当前开发 SOP 逐节 review
 
-> **对象：** `docs/SOP.md`（208 行，2026-10-26 精简自 Clowder AI）。
+> **对象：** `docs/SOP.md`（208 行，2026-10-26 精简自 Clowder AI）——这是
+> Clowder 猫猫开发 SAT 的工作 SOP，不是 SAT 产品 SOP；它是 SAT
+> `docs/sop/develop-sop.md` 的迁移源。
 > **目的：** operator 说“当前 SOP 每一点都值得过一过”；本文把每一节拆成
 > 可拍板的点，给处置建议，作为 F089.1 写机器定义 / 新叙事前的 review ledger。
 >
@@ -29,10 +31,9 @@ related_features: [F089]
 - **需要改的不是原则，是坐标系。** 当前文本仍是 Clowder 快照：面向
   “Clowder AI agent”、skills 名单未分层、cloud review / convention graph
   在 SAT 没有对应能力、`docs/SOP.md` 自己还是“精简快照”而不是机器真相。
-- **最大冲突：产品快车道 vs AGENTS 的 review 要求。** 当前 SOP §4 说产品
-  快车道“默认不选独立 review”；`AGENTS.md` 说 “Code changes need
-  risk-matched verification and non-author review”。两者不能同时成立，必须
-  由 operator 拍板（见 DP-SOP-1）。
+- **review 边界（DP-SOP-1 已定）。** 迁移源 §4 的产品快车道属于 Clowder 工作
+  SOP；SAT 的 `docs/sop/develop-sop.md` 服从 SAT `AGENTS.md`：代码改动至少
+  一个非作者 review，docs / 机械改动可走 fast lane。
 - **最大缺口：acceptance。** 当前 SOP 没有明确的 acceptance gate；开发 SOP
   把它放在 completion 内（不新增 stage），保留 operator 2026-12-08 的
   “需求验收”要求。
@@ -51,7 +52,7 @@ related_features: [F089]
 | “面向 Clowder AI agent 的通用 SOP” | `A` | 改成 SAT-native：“面向 SuperAgentTeam agent 的通用开发 SOP”；Clowder 只作为参考源，不写进适用范围。 |
 | 项目覆盖层：项目事实以 `AGENTS.md` / `docs/plans/` 为准；安全 / 身份 / review / 不可逆不放宽 | `K` | 保留。与 SAT `AGENTS.md` 一致。 |
 | 可选 skills：flat list（feat-lifecycle…opensource-ops） | `A` / `M` | 改成“base collaboration skills + development SOP skills”的分层引用；具体 skill 名单由 catalog 决定，不在 SOP 里维护 flat list。 |
-| 维护：“这是精简快照，不是 Clowder 原版；源文件有实质变化时重新精简” | `A` | F089 之后机器定义是真相，`docs/SOP.md` 是叙事 / 摘要；过渡期保留“精简快照”说明。 |
+| 维护：“这是精简快照，不是 Clowder 原版；源文件有实质变化时重新精简” | `A` | F089 之后机器定义是真相，SAT 叙事在 `docs/sop/develop-sop.md`；`docs/SOP.md` 保留为 Clowder 迁移源。 |
 | frontmatter `status: active` / `updated: 2026-10-26` | `A` | 加 owner；F089.1 迁移时更新 updated / source；不要在本次设计 PR 改 active 语义。 |
 
 ### §0 30 秒决策卡（L27–L35）
@@ -125,10 +126,10 @@ related_features: [F089]
 |---|---|---|
 | 只在方向已确认、影响局部、一个 commit 可回滚时使用 | `K` | 保留。 |
 | 作者实现 + 真实入口 + 关键交互 + 真实证据 + 受影响检查 + 合入 | `K` | 保留。 |
-| **默认不选独立 review，不跑 full gate** | `?` | **与 `AGENTS.md` “Code changes need risk-matched verification and non-author review” 冲突。** 见 DP-SOP-1。 |
+| **默认不选独立 review，不跑 full gate** | `?` | 已定（DP-SOP-1）：这是 Clowder 工作 SOP 的 fast lane；SAT 的 `docs/sop/develop-sop.md` 服从 `AGENTS.md`——代码改动至少一个非作者 review，docs / 机械改动可 fast lane。 |
 | 共享底座 / 生产数据 / 持久化 / 受保护运行态 / auth / secret / 契约 / 不可逆仍加严 | `K` | 保留；补“SOP / skill / gate 自身变更”进排除项。 |
 | hotfix 跨猫 review + 元风险规则继续有效 | `K` | 保留。 |
-| “开了 PR / 写了代码 / 改了普通 package”不是加 review 或跑全套 gate 的理由 | `K` | 保留；但若 DP-SOP-1 选择 AGENTS 优先，则这句话要改成“动作类型不是自动全套，但代码改动仍需风险匹配的非作者 review”。 |
+| “开了 PR / 写了代码 / 改了普通 package”不是加 review 或跑全套 gate 的理由 | `K` | 保留；SAT 版本改为“动作类型不是自动全套，但代码改动仍需风险匹配的非作者 review”。 |
 
 ### §5 Review（L109–L127）
 
@@ -153,7 +154,7 @@ related_features: [F089]
 | 五条必须同时成立：风险 / review / P1P2 / truth / 验证匹配 | `K` | 保留。 |
 | 不 force push，不改写受保护分支 | `K` | 保留。 |
 | 合入 main ≠ 部署；live surface 分开声明，激活前授权 | `K` | 保留。 |
-| 用项目 canonical merge 命令；项目要求非作者 review 就满足，不绕 | `K` | 保留；正好支持 DP-SOP-1 选择 AGENTS 优先。 |
+| 用项目 canonical merge 命令；项目要求非作者 review 就满足，不绕 | `K` | 保留；与 DP-SOP-1 的结论一致。 |
 | 合入后在隔离验收环境验证；不要拿线上用户数据做第一次测试 | `A` | 补“未合入改动在 feature checkout 验证”；与 completion 内 acceptance gate / SAT 铁律 4 对齐。 |
 | 缺失：exact HEAD / provenance / continuity / report carrier | `+` | 与 §5 交叉引用；MS-MERGE-1..3。 |
 | 缺失：merge 由谁执行 | `?` | coder / merge owner 执行；operator 只在硬门触发。见 DP-SOP-8。 |
@@ -231,31 +232,33 @@ related_features: [F089]
 
 ## 2. 跨节决策（以 DP-F089 为准）
 
-本表不再维护第二套 D 编号；所有待拍 / 待确认项统一见
+本表不再维护第二套 D 编号；所有决策统一见
 [`DP-F089`](../../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md)。
 
-- 已定：DP-SOP-2 acceptance in completion、DP-SOP-3 GitHub Actions cloud
-  review、DP-SOP-4 agent-first、DP-SOP-5 四角色、DP-SOP-6 stage-role、
-  DP-SOP-7 thread 绑定 SOP + 注入 SOP.md、DP-SOP-8 routine merge 不需要
-  operator、DP-SOP-9 fresh_context、DP-SOP-10 A/B/C/D 退役、DP-SOP-11 SOP
-  定义位置、DP-SOP-12 skill 稳定 ID、DP-SOP-13 convention graph 推迟、
-  DP-SOP-14 hotfix 两周 review、DP-SOP-15 约定可验证结果。
-- 真待拍：DP-SOP-1 产品快车道 vs AGENTS review。
+- 已定：DP-SOP-1 AGENTS 优先 + `docs/sop/develop-sop.md` scope、DP-SOP-2
+  acceptance in completion、DP-SOP-3 GitHub Actions cloud review、DP-SOP-4
+  agent-first、DP-SOP-5 四角色、DP-SOP-6 stage-role、DP-SOP-7 thread 绑定
+  SOP + 注入 SOP.md、DP-SOP-8 routine merge 不需要 operator、DP-SOP-9
+  fresh_context、DP-SOP-10 A/B/C/D 退役、DP-SOP-11 SOP 定义位置、DP-SOP-12
+  skill 稳定 ID、DP-SOP-13 convention graph 推迟、DP-SOP-14 hotfix 两周
+  review、DP-SOP-15 约定可验证结果。
+- 真待拍：无。
 - 待确认：无。
 
 ## 3. 建议的下一步
 
-1. DP-F089 只剩 D1 待拍；D12–D15 已定。
-2. 拍完后，F089.1 按这些决定写 `sop-definitions/develop-sop.yaml` 与新版
-   `docs/develop-sop.md` 叙事；机器定义与叙事同步检查。
-3. 本次 F089 设计 PR 只更新设计 / review ledger，不直接改 `docs/SOP.md`；
-   避免在 operator 拍板前改变 canonical 语义。
+1. DP-F089 D1–D15 已全部拍板；设计待 operator 最终确认。
+2. F089.1 按这些决定写 `sop-definitions/develop-sop.yaml` 与新版
+   `docs/sop/develop-sop.md` 叙事；机器定义与叙事同步检查。
+3. 本次 F089 设计 PR 只更新设计 / review ledger，不直接改 `docs/SOP.md`，
+   也不创建 / 改写 `docs/sop/develop-sop.md`。
 4. 逐节 review 中 `K` 的点直接进新 SOP；`A` / `+` / `M` 的点按 D 决定落地；
    `-` 的点（如有）在 F089.1 删除。
 
 ## 4. 参考
 
-- `docs/SOP.md` — 被 review 的当前基线
+- `docs/SOP.md` — Clowder 猫猫开发 SAT 的工作 SOP / 迁移源
+- `docs/sop/develop-sop.md` — SAT 开发 SOP 目标叙事（F089.1 迁移）
 - `docs/architecture/0022-sop-platform.md` — 平台设计
 - `docs/features/F089/development.sop.draft.yaml` — 开发 SOP 机器定义草案
 - `AGENTS.md` — 项目事实与 review / merge / upstream 边界

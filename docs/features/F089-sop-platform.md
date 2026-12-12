@@ -12,9 +12,9 @@ source_decision: "operator 2026-12-08: 调研 Clowder 开发 SOP，产出 SAT �
 
 # F089: SOP 平台化 — 定义模型、分层隔离与第一份开发 SOP
 
-> **Status: design（等 operator review）。** 本 feature 当前只产出设计文档。
-> 设计通过前不写产品代码、不改 `docs/SOP.md` 的 canonical 语义，也不接入
-> daemon / worker 的运行时 skill 解析。
+> **Status: design（D1–D15 已拍板，等 operator 最终确认）。** 本 feature 当前只产出设计文档。
+> 设计通过前不写产品代码、不修改 `docs/SOP.md`，也不创建 / 改写
+> `docs/sop/develop-sop.md`，不接入 daemon / worker 的运行时 skill 解析。
 >
 > **执行边界：** 本设计在隔离 worktree 完成；Clowder 只读参考，不引入其包 /
 > 数据 / 凭据；不接触 runtime 3005 / 3014。
@@ -34,8 +34,10 @@ credential，以及 scheduler 与 hold。下一步不是再加一个协作原语
 
 当前缺三件事：
 
-1. **SOP 没有机器可读定义。** `docs/SOP.md` 是一份人类可读的精简基线，
-   项目事实散落在 `AGENTS.md`，skill 路由只在 skill 正文和人的记忆里。
+1. **SOP 没有机器可读定义。** 当前 `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的
+   工作 SOP（迁移源），项目事实散落在 `AGENTS.md`；SAT 目标叙事
+   `docs/sop/develop-sop.md` 还没有迁移落地，skill 路由只在 skill 正文和人的
+   记忆里。
 2. **skill 没有分层。** 现有 curated catalog 有 3 个 skill（其中两个是 W0a
    占位，F089 清理删除），A2A worker 实际只注入 `rich-messaging`；没有
    “所有 SOP 共用的基础协作层”，也没有
@@ -71,7 +73,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 - **在范围内**：SOP 平台的设计边界、schema、分层、隔离、运行时方案、迁移
   阶段、开发 SOP 草案、skill 清单与映射、与 F 编号 / BACKLOG / AGENTS 的映射。
 - **不在范围内**：产品代码、数据库迁移、daemon / worker 改造、Hub SOP UI、
-  真实 SOP compliance evaluator、`docs/SOP.md` 的正式迁移。
+  真实 SOP compliance evaluator、`docs/sop/develop-sop.md` 的正式迁移。
 - **不重复**已冻结的 8R / 20A / 1W / 18D / 14X skill 迁移矩阵；平台层建在
   `docs/architecture/skill-migration.md` 之上，只补“分层 + 加载 + 隔离”这一层。
 
@@ -89,7 +91,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
   “如何保证 base 先于 SOP”“如何观测用了哪个 SOP / skill”
   “AgentConfig.roleId 如何映射 SOP role”“开发 SOP 四角色如何映射 stage”。
 - [ ] AC-5：迁移方案是渐进的，不搞大爆炸；设计通过前 `docs/SOP.md` 保持
-  现状，产品代码零改动。
+  现状，`docs/sop/develop-sop.md` 不提前落文件，产品代码零改动。
 - [ ] AC-6：operator review 通过后，才进入 F089.1 实现阶段。
 
 ## AC-E2E
@@ -106,14 +108,14 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 | 开发 SOP 机器定义草案 | [`docs/features/F089/development.sop.draft.yaml`](F089/development.sop.draft.yaml) | draft |
 | 开发 SOP 人类摘要 | [`docs/features/F089/development-sop.summary.md`](F089/development-sop.summary.md) | draft |
 | base vs SOP skill 清单 / 映射 | [`docs/features/F089/base-vs-sop-skills.md`](F089/base-vs-sop-skills.md) | draft |
-| 当前 SOP 逐节 review / 待拍板 | [`docs/features/F089/current-sop-review.md`](F089/current-sop-review.md) | draft |
-| Decision Packet（D1–D15） | [`docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md`](../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) | 14 decided / 1 open / 0 confirm |
+| 当前 SOP 逐节 review / 适配结论 | [`docs/features/F089/current-sop-review.md`](F089/current-sop-review.md) | draft |
+| Decision Packet（D1–D15） | [`docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md`](../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) | 15 decided / 0 open / 0 confirm |
 
 ## Phases（设计通过后）
 
 | Phase | 内容 | 出口 |
 |---|---|---|
-| F089.1 | 机器定义 + schema 校验 + compile/check 脚本；`docs/SOP.md` 仍为人类基线 | `check:sop-definitions` 能拒绝非法定义；docs 与 machine 无静默漂移 |
+| F089.1 | 机器定义 + schema 校验 + compile/check 脚本；`docs/SOP.md` 仍是 Clowder 迁移源，SAT 叙事目标 `docs/sop/develop-sop.md` | `check:sop-definitions` 能拒绝非法定义；docs 与 machine 无静默漂移 |
 | F089.2 | 基础协作 skill 落地 + catalog 增加 `layer/sops/load` 元数据；静态校验 | base skill 全部过 catalog 校验；worker 尚未按 SOP 注入 |
 | F089.3 | agent SOP binding + thread 显式绑定 + skill plan 解析 + worker 注入 + turn trace | generic / SOP-bound agent 的 skill 集合可观测且符合分层 |
 | F089.4 | 开发 SOP dogfood + compliance eval + close | 至少一个真实开发 thread 按开发 SOP 走完；AC 证据齐全 |
@@ -140,12 +142,16 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 
 ## Resolved design choices
 
+- **review 边界**：SAT 代码改动至少一个非作者 review；docs / 机械改动可走
+  fast lane。`docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP / 迁移源；
+  SAT 的 `docs/sop/develop-sop.md` 服从 SAT `AGENTS.md`（D1）。
 - **绑定默认值**：未绑定 SOP 的 thread 只加载 base 层；不做 project 级隐式
   SOP；SOP 必须由 agent 的 `sopRoleBindings` 与 thread 显式绑定共同启用（D4 / D7）。
 - **同一 thread 多 SOP**：v1 一个 thread 只有一个 active SOP；跨领域工作新开
   thread；`sop.import` 放 v2（非阻塞设计选择）。
-- **canonical 路径**：`sop-definitions/*.yaml`（repo 根），开发 SOP 目标为
-  `sop-definitions/develop-sop.yaml`（D11）。
+- **canonical 路径**：机器定义 `sop-definitions/*.yaml`（repo 根），开发 SOP
+  目标为 `sop-definitions/develop-sop.yaml`（D11）；SAT 人类叙事目标为
+  `docs/sop/develop-sop.md`，迁移源 `docs/SOP.md`。
 - **版本 pin 粒度**：thread 绑定 pin `sopId@version@revision`；每轮记录 skill
   plan 与内容 hash；feature / task 只记录引用，不重复 pin（非阻塞设计选择）。
 - **acceptance 范围**：acceptance 是 completion 内的 gate，不新增 stage；
@@ -157,7 +163,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 - **hotfix**：非作者 review；两周内做 keep / tune / rollback 升级 review（D14）。
 - **结果定义**：约定的可验证结果——用户可见结果，或可验证的内部契约 / 行为（D15）。
 
-剩余待拍 / 待确认统一见
+D1–D15 已全部拍板，详见
 [`DP-F089`](../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md)。
 
 [宪宪/deepseek-flash🐾]

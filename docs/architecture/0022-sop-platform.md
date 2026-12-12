@@ -11,16 +11,19 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 
 # SuperAgentTeam SOP platform
 
-> **Status: draft-for-review。** 本文是 F089 的设计交付；设计通过前不写产品
-> 代码、不改 `docs/SOP.md` 的 canonical 语义。
+> **Status: draft-for-review。** 本文是 F089 的设计交付；D1–D15 已在
+> DP-F089 收齐，待 operator 最终确认。设计通过前不写产品代码、不修改
+> `docs/SOP.md`。
 >
 > **本文回答什么。** SOP 定义模型、三层 skill 架构、SOP 绑定与隔离、daemon /
 > worker 运行时接入、版本 / 迁移 / 评估。**不回答**某个具体 skill 的正文怎么写；
 > 那属于后续 skill 迁移与内容 review。
 >
-> **真相源边界。** 当前 `docs/SOP.md` 仍是人类可读基线；本文提出未来
-> `sop-definitions/*.yaml` 成为机器真相、`docs/SOP.md` 成为人类叙事/摘要。
-> 在 operator 批准与 F089.1 落地前，不改变现有真相源。
+> **真相源边界。** 当前 `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP /
+> 迁移源；SAT 后续加载的 SOP 统一放 `docs/sop/*.md`（开发 SOP 目标
+> `docs/sop/develop-sop.md`）。本文提出未来 `sop-definitions/*.yaml` 成为
+> 机器真相、`docs/sop/develop-sop.md` 成为 SAT 人类叙事 / 摘要。在 operator
+> 批准与 F089.1 落地前，不改变现有真相源。
 
 ## 0. 结论先行
 
@@ -62,7 +65,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 
 | 面 | 当前状态 | 证据 |
 |---|---|---|
-| SOP 文本 | `docs/SOP.md` 是 208 行通用开发基线，项目事实在 `AGENTS.md`；没有机器定义 | `docs/SOP.md` |
+| SOP 文本 | 当前 `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP（208 行，迁移源），项目事实在 `AGENTS.md`；SAT 目标叙事是 `docs/sop/develop-sop.md`；没有机器定义 | `docs/SOP.md` |
 | skill catalog | `packages/superagentteam-skills` 有 manifest + 校验器；F089 清理后 shipped catalog 只保留 `rich-messaging`（两个 W0a 占位已删除） | `manifest.yaml`、`src/catalog.ts` |
 | worker skill 注入 | A2A worker 以 `--no-skills` 启动，只显式注入 `rich-messaging` 一个 skill | `pi-spawn.ts` 的 `richMessagingSkillPath` |
 | pi-adapter | `resource-loader` 支持 `additionalSkillPaths`；`createAgentSessionWithL0` 支持 `curatedSkillPaths` | `resource-loader.ts`、`session.ts` |
@@ -88,8 +91,9 @@ Clowder 的开发 SOP 由四层组成：
    `changed_files_require_command` / `git_state_predicate` / `handle_check` 等）。
 2. **生成类型**：`packages/shared/src/types/sop-definition.generated.ts`，由
    `pnpm gen:sop-definitions` 生成，`check:sop-definitions` 拒绝漂移。
-3. **人类叙事**：`docs/SOP.md` 解释风险车道、review、merge gate、例外路径；
-   与机器定义冲突时先修机器源再同步叙事。
+3. **人类叙事**：Clowder 的 `docs/SOP.md` 解释风险车道、review、merge gate、
+   例外路径；SAT 迁移适配到 `docs/sop/develop-sop.md`，与机器定义冲突时先修
+   机器源再同步叙事。
 4. **skill 路由**：`cat-cafe-skills/manifest.yaml` 定义 category / triggers /
    not_for / output / next / sop_step；skill 内容由各 `SKILL.md` 承载。
 
@@ -294,15 +298,17 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 |---|---|---|---|
 | 机器定义 | `sop-definitions/*.yaml` | stage / skill / gate / rule 的单一机器真相 | 手写 + `check:sop-definitions` |
 | 生成类型 | `packages/superagentteam-shared/src/types/sop-definition.generated.ts`（目标路径） | 从机器定义生成，不手改 | `gen:sop-definitions` |
-| 人类叙事 | `docs/develop-sop.md`（迁移后；当前基线仍是 `docs/SOP.md`） | 解释“为什么 / 怎么判断”，不定义 id 集合 | 与机器定义同步；drift 检查 |
+| 人类叙事 | `docs/sop/develop-sop.md`（SAT 目标；迁移源 `docs/SOP.md`） | 解释“为什么 / 怎么判断”，不定义 id 集合 | 与机器定义同步；drift 检查 |
 | 项目事实 | `AGENTS.md` / `docs/plans/` | 项目命令、分支、环境、约束 | 项目维护；只覆盖项目事实 |
 
 **迁移后的规则：**
 
 - stage id、skill 引用、gate 引用、rule id 以 YAML 为准。
-- `docs/SOP.md` 保留叙事、例子、判断方法；不重复定义 id 集合。
+- `docs/sop/develop-sop.md` 保留 SAT 叙事、例子、判断方法；不重复定义 id 集合。
+- `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP / 迁移源，不直接作为 SAT
+  运行真相。
 - `check:sop-definitions` 校验 YAML；`check:sop-doc-sync`（未来）校验
-  `docs/SOP.md` 引用的 stage / skill 不存在漂移。
+  `docs/sop/develop-sop.md` 引用的 stage / skill 不存在漂移。
 - `AGENTS.md` 仍是项目事实的最高优先级；但安全 / 身份 / review / 不可逆边界
   不允许因项目规则放宽。
 
@@ -608,12 +614,13 @@ cat-template / roster 证据：
 - **文档/写作是横切能力**：由 coder / architect（close）或 docs lane 承担，不新增
   `writer` 核心 role。
 
-#### 2.7.7 剩余决策
+#### 2.7.7 决策状态
 
-剩余待拍项见 [`DP-F089`](decision-packets/2026-12-10-dp-f089-sop-platform.md)：
-D1（产品快车道 vs AGENTS review）仍待拍；D12–D15 已于 2026-12-13 拍板
-（skill 稳定 ID / convention graph 单独 feature 推迟 / hotfix 两周 review /
-约定的可验证结果）。D7 thread binding、D8 merge 执行者已定。
+D1–D15 已全部拍板，详见
+[`DP-F089`](decision-packets/2026-12-10-dp-f089-sop-platform.md)。D1 的 scope
+结论：`docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP（迁移源），SAT 自己的
+`docs/sop/develop-sop.md` 服从 SAT `AGENTS.md`；代码改动保留风险匹配的非作者
+review，docs / 机械改动可走 fast lane。
 
 ## 3. 三层 skill 架构
 
@@ -744,7 +751,7 @@ interface ThreadSopBinding {
 ```
 
 - 一个 thread 最多一条 `active` 绑定；未绑定 thread 只加载 L0 + base skills。
-- 绑定后，daemon 把对应 `sop.md`（如 `docs/develop-sop.md`）注入 system
+- 绑定后，daemon 把对应 `sop.md`（如 `docs/sop/develop-sop.md`）注入 system
   prompt；机器 YAML 仍是 stage / skill / gate 的真相源，`sop.md` 是叙事 /
   执行说明。
 - 绑定必须显式；变更 / detach 记录 `boundBy` / `rebindReason`。
@@ -1009,8 +1016,9 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 |---|---|---|
 | F 编号 | `kickoff` | 实现前分配下一个 Fxxx；创建 `docs/features/Fxxx-*.md` |
 | BACKLOG | `kickoff` + `completion` | 实现前加行；close 保留 done 行并更新状态（项目 override，不删除） |
-| `AGENTS.md` | 全局项目事实 | 项目命令 / 分支 / 环境 / 约束；与 `docs/SOP.md` 冲突时项目事实优先，但安全 / 身份 / review / 不可逆边界不放宽 |
-| `docs/SOP.md` | 人类叙事基线 | 迁移前保持现状；迁移后成为机器定义的摘要 / 解释 |
+| `AGENTS.md` | 全局项目事实 | 项目命令 / 分支 / 环境 / 约束；与迁移源 `docs/SOP.md` 的流程规则冲突时以 SAT `AGENTS.md` 为准；SAT 叙事按此适配；安全 / 身份 / review / 不可逆边界不放宽 |
+| `docs/SOP.md` | Clowder 猫猫开发 SAT 的工作 SOP / 迁移源 | 保持现状；流程适配到 `docs/sop/develop-sop.md`，不作为 SAT 运行真相 |
+| `docs/sop/develop-sop.md` | SAT 人类叙事基线 | 从 `docs/SOP.md` 迁移适配；与机器定义同步；drift 检查 |
 | `docs/plans/` | `plan` | 跨组件 / 状态 / 依赖时写计划 |
 | `UPSTREAM.md` | `impl` | 任何 upstream 文件变化记录 divergence |
 | `KERNEL_GAPS.md` | `impl` | kernel patch 必须记录可复现失败 |
@@ -1022,7 +1030,7 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 
 | Phase | 内容 | 出口 | 不改什么 |
 |---|---|---|---|
-| P0（本文） | 设计 + 开发 SOP 草案 + skill 清单 | operator review | 产品代码、`docs/SOP.md` |
+| P0（本文） | 设计 + 开发 SOP 草案 + skill 清单 | operator review | 产品代码、`docs/SOP.md`、`docs/sop/develop-sop.md` |
 | P1 | `sop-definitions/develop-sop.yaml` + schema 校验 + codegen / check | `check:sop-definitions` 通过；非法定义被拒 | worker 注入 |
 | P2 | base skills 落地 + manifest 分层元数据 + 静态校验 | base / SOP skill 归属可校验 | agent SOP binding |
 | P3 | agent SOP binding + thread context + skill plan + worker 注入 + `sopTrace` | generic / SOP-bound agent 的 plan 可观测；缺 role fail closed | 旧 thread 默认行为（base-only） |
@@ -1034,7 +1042,7 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 - P3 之前 worker 仍只注入 rich-messaging；P3 之后 generic agent 只加载 base，
   SOP-bound agent 才加载对应 SOP skill。
 - `docs/SOP.md` 在 P4 之前保持现状；P4 把开发 SOP 叙事迁到
-  `docs/develop-sop.md`，并决定是“生成摘要”还是“保留叙事 + drift 检查”。
+  `docs/sop/develop-sop.md`，并决定是“生成摘要”还是“保留叙事 + drift 检查”。
 
 **A/B/C/D 退役：** 它们是 V1 测试成员，不再作为目标 fixture。P4 dogfood
 前按四个开发 role 创建 role agents（architect / coder / reviewer / acceptor）；测试可临时绑定旧成员，但不能把 A/B/C/D 写进 SOP 或长期 catalog。
@@ -1092,9 +1100,9 @@ acceptance 是 completion gate；merge 由 coder / merge owner 执行，operator
 
 ## 10. 参考
 
-- `docs/SOP.md` — 当前人类可读开发基线；迁移目标 `docs/develop-sop.md`
-- `docs/features/F089/current-sop-review.md` — 当前 SOP 逐节 review 与待拍板
-- `docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md` — F089 待拍板 Decision Packet
+- `docs/SOP.md` — Clowder 猫猫开发 SAT 的工作 SOP / 迁移源；SAT 目标叙事 `docs/sop/develop-sop.md`
+- `docs/features/F089/current-sop-review.md` — 当前 SOP 逐节 review 与适配结论
+- `docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md` — F089 Decision Packet（已拍板）
 - `docs/architecture/skill-migration.md` — 冻结的 skill 迁移矩阵与 must-survive
 - `docs/architecture/0005-thread-first-runtime.md` — thread-first 方向
 - `docs/architecture/0019-a2a-runtime-chain-as-built.md` — 当前实现真相

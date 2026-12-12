@@ -1089,7 +1089,9 @@ operator 决定重开 F090，v1 已合入的部分保持不回退：
 
 - **Eligibility**：agent-authored message 带行首 `@operator`（`messages.mentions_user=1`），
   thread 未删除、message 未删除，且同一 thread 内其后没有 operator（`author_kind='user'`）
-  消息。Needs Me 只投影这种显式注意力请求，不投影普通 unread 或 @其他猫。
+  消息。普通**最终回复**是默认路径（T2 commit 时解析）；显式 A2A message 也可以。
+  `superagentteam_post_message` 不是 mention 的必要条件。Needs Me 只投影这种显式
+  注意力请求，不投影普通 unread 或 @其他猫。
 - **状态**：open 直到 operator 在同 thread 回复；unread 复用现有
   `thread_read_state.last_read_seq`；不建第二注意力 store。v2 不做显式 dismiss，
   回复即解决（避免“看过=处理”的假完成）。
@@ -1097,8 +1099,9 @@ operator 决定重开 F090，v1 已合入的部分保持不回退：
   `/api/needs-me/summary` 增加 `mentions` 计数，approval 字段保持兼容。
 - **UI**：Needs Me 增加“提到我”section；mention card 只提供“打开 thread 回复”和
   “标记已读”，不提供 approve/reject。exact return 继续复用 `?message=`。
-- **Agent guidance**：行首 `@operator` 是注意力请求，不是审批；需要 binary decision
-  仍用 `superagentteam_request_approval`。
+- **Agent guidance**：普通最终回复行首 `@operator` 即可产生注意力请求；不需要
+  `superagentteam_post_message`（它只用于 mid-turn 主动消息或唤醒 agent）。行首
+  `@operator` 不是审批；需要 binary decision 仍用 `superagentteam_request_approval`。
 
 ### L3 scheduler proposal（Phase 6）
 
@@ -1143,6 +1146,19 @@ operator 决定重开 F090，v1 已合入的部分保持不回退：
   mentions `open:1/settled:3`，Hub 三栏可见。
 - **Live acceptance**：进行中。mention 投影已有真实 open item，等待 operator 回复
   settle；scheduler proposal 的 create/pause live 实测仍待执行。
+
+### Direct final-response mention fix（2026-12-12，v2.1）
+
+- v2 初版只在 A2A `post_message` 设置 `mentions_user`；普通最终回复的 T2 commit 没有
+  设置，导致 agent 直接行首 `@operator` 不进 Needs Me。`superagentteam_post_message`
+  只是临时 workaround，不是产品路径。
+- Clowder 参考：`detectUserMention` 在最终回复 commit 时写入 `mentionsUser`；Needs Me
+  读取该标记，不需要工具调用。
+- SAT 修复：共享 `hasLineStartOperatorMention`（忽略 fenced code、行首、大小写不敏感、
+  token boundary、允许 CJK 标点/紧邻文本）；T2 `RouteResponseCommitter` 在 completed
+  response 上写 `messages.mentions_user`。只写注意力标记，不创建 routing/wake。
+  A2A `post_message` 继续共用同一 detector。
+- 测试：detector 单测 + T2 settlement 测试（line-start true；inline/token/fenced false）。
 
 ## 20. Sources
 

@@ -47,15 +47,15 @@ related_features: [F089]
 
 - **Agent 先绑 SOP**：`AgentConfig.sopRoleBindings = {sopDefinitionId, roleId}`。
   没有绑定 = generic agent，只使用 base 协作层 + 平台 A2A 能力。
-- **开发 SOP 五角色**：架构师 `architect`、编码 `coder`、检视 `reviewer`、
-  测试 `tester`、验收 `acceptor`。`operator` 是 human-only 平台硬门；merge
-  是平台 gate，不占第六个 SOP 角色。
+- **开发 SOP 四角色**：架构师 `architect`、编码 `coder`、检视 `reviewer`、
+  测试 / 验收 `tester`（acceptor 已并入 tester）。`operator` 是 human-only
+  平台硬门；merge 是平台 gate，不占 SOP 角色。
 - **Thread 不强制绑定 SOP**：SOP context 从 SOP-bound participants 派生；
   generic-only thread 没有 SOP context；混合 SOP 需显式 primary（v1）。
 - 每个 stage 声明 `required_roles`；agent 从自己的 SOP binding 进入 role
   候选池。缺 role → `sop_role_unfilled` + 候选列表，不静默按 `roleId` 挑人。
-- reviewer 必须非 coder；tester / acceptor 独立于 coder；operator 不能由
-  agent 担任。`roleId` 只是 workflow 分组提示，不授予 gate / 工具权限。
+- reviewer 必须非 coder；tester 独立于 coder；operator 不能由 agent 担任。
+  `roleId` 只是 workflow 分组提示，不授予 gate / 工具权限。
 - A / B / C / D 是 V1 测试成员，已退役；目标模型是按 role 创建匹配 agent。
 - v1 一个 role 对应一个 agent；`required_roles` 是执行准入，不自动推进
   stage；下一棒仍由当前 agent 显式 A2A 触发。
@@ -67,9 +67,9 @@ related_features: [F089]
 | kickoff | architect |
 | impl | coder |
 | quality_gate | coder（自检） |
-| review | reviewer + tester（coder 是被审作者） |
+| review | reviewer（可自行跑测试；coder 是被审作者） |
 | merge | coder（operator 只在硬门触发） |
-| completion | acceptor（architect / tester 提供输入） |
+| completion | architect（tester 提供 acceptance 证据） |
 
 ## 六个 stage
 
@@ -80,7 +80,7 @@ related_features: [F089]
 | `quality_gate` | 所有交付 | coder 自检、验证命令 + 输出、愿景覆盖 |
 | `review` | 按风险选择独立验证 | reviewer verdict + tester 独立测试证据、exact HEAD、severity + stance |
 | `merge` | 进入受保护分支 | PR、五轴风险、验证 / review 证据、truth check |
-| `completion` | feature close / acceptance / 真相同步 | acceptor 负责；acceptance gate、AC 证据、BACKLOG 状态、愿景守护、closeout |
+| `completion` | feature close / acceptance / 真相同步 | architect 负责；tester 提供 acceptance 证据；acceptance gate、AC 证据、BACKLOG 状态、愿景守护、closeout |
 
 `required` 表示“必须处置”，不表示“必须按顺序执行”。小改动可以走
 docs / product fast lane，但必须记录跳过了什么、为什么。
@@ -92,10 +92,10 @@ optional，且无稳定效果证据）；`plan` 是 `writing-plans` skill / lane
 feature close（PR merged + check:features + 独立守护 + AC/acceptance 证据），
 merge 只是代码集成。
 
-**职责澄清：** quality_gate = coder 自检；review = reviewer + tester（coder
-是被审作者）；merge = coder / merge owner，operator 只在硬门触发；completion =
-acceptor 负责，architect / tester 提供输入；fresh_context 是可选 skill/lane，
-不是 stage。
+**职责澄清：** quality_gate = coder 自检；review = reviewer（可自行跑测试；
+coder 是被审作者）；merge = coder / merge owner，operator 只在硬门触发；
+completion = architect 负责（tester 提供 acceptance 证据）；acceptor 已并入
+tester；fresh_context 是可选 skill/lane，不是 stage。
 
 ## 五轴风险路由
 
@@ -127,10 +127,10 @@ acceptor 负责，architect / tester 提供输入；fresh_context 是可选 skil
 |---|---|---|
 | `design_gate` | 已接受的设计 / 决定、开放问题处置 | architect + operator |
 | `quality_gate` | 本次命令 + 输出、愿景覆盖、测试价值处置 | coder |
-| `review_gate` | 非作者 verdict、tester 独立测试证据、exact HEAD、finding stance | reviewer + tester |
+| `review_gate` | 非作者 verdict、reviewer 测试证据、exact HEAD、finding stance | reviewer |
 | `merge_gate` | 五轴风险、验证、review / fast lane、truth check | coder（operator 只在硬门触发） |
-| `acceptance_gate`（completion 内） | tester 证据、隔离环境、真实入口、对照 AC 的结果 | acceptor |
-| `completion_gate` | 每条 AC 证据、BACKLOG 状态、设计真相 | acceptor（architect / tester 输入） |
+| `acceptance_gate`（completion 内） | tester 证据、隔离环境、真实入口、对照 AC 的结果 | tester |
+| `completion_gate` | 每条 AC 证据、BACKLOG 状态、设计真相 | architect（tester acceptance 证据输入） |
 
 **诚实原则：** 机器没实现的规则必须标 `manual_only` 或 `unsupported`；
 不能把人工判断包装成机器 gate。
@@ -164,7 +164,7 @@ acceptor 负责，architect / tester 提供输入；fresh_context 是可选 skil
 
 - 当前 `docs/SOP.md` 继续有效；本草案不替换它。
 - 本草案把当前 SOP 的“风险车道 + review + merge gate + 例外路径”扩展为：
-  机器定义、分层 skill、agent-first SOP binding、运行观测、验收 stage。
+  机器定义、分层 skill、agent-first SOP binding、运行观测、验收 gate。
 - 迁移后：
   - YAML 是 stage / skill / gate / rule 的机器真相；
   - `docs/SOP.md` 保留叙事、判断方法与例子；
@@ -173,7 +173,7 @@ acceptor 负责，architect / tester 提供输入；fresh_context 是可选 skil
 
 ## 怎么用（迁移完成后）
 
-1. 按开发 SOP 的五个 role 创建 / 配置 agent，记录 `sopRoleBindings`。
+1. 按开发 SOP 的四个 role 创建 / 配置 agent，记录 `sopRoleBindings`。
 2. Thread 的 SOP context 从 SOP-bound participants 派生；generic agent 只拿
    base + 平台能力，不获得 SOP skill。
 3. Worker 按 acting agent 的 binding 获得 base + 对应 SOP skills。

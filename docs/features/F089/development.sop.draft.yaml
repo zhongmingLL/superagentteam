@@ -43,24 +43,14 @@ roles:
       strengths: [code review, security, contract analysis]
       restrictions: [不修改被审变更; 不批准自己的变更]
   - id: tester
-    label: 测试
-    description: 独立验证行为 / 证据 / 契约；在 review 与 acceptance 执行测试。
+    label: 测试 / 验收
+    description: 独立测试 + 验收证据（合并原 acceptor）；在 completion 提供 acceptance 证据。
     maps_to: agent_sop_binding
     constraints: [independent_from_coder]
     agent_template:
-      roleDescription: 独立验证行为、证据与契约；报告可复现的测试结果。
-      strengths: [verification, e2e, evidence]
-      restrictions: [不替代 coder 的实现责任]
-  - id: acceptor
-    label: 验收
-    description: 需求验收与 close；对照 AC 与用户结果。
-    maps_to: agent_sop_binding
-    constraints: [independent_from_coder]
-    agent_template:
-      roleDescription: 对照 AC 与用户结果完成验收与 close。
-      strengths: [acceptance, user journey, vision]
-      restrictions: [不替代 coder 的实现责任]
-
+      roleDescription: 独立验证行为、证据与契约，并对照 AC 提供验收证据。
+      strengths: [verification, e2e, evidence, acceptance]
+      restrictions: [不替代 coder 的实现责任; 不替代 architect 的 feature close 责任]
 platform_authorities:
   - id: operator
     label: Operator
@@ -101,7 +91,7 @@ gates:
   - id: review_gate
     stage: review
     evidence: [non_author_verdict, test_evidence, exact_head, findings_with_stance]
-    authority: reviewer + tester
+    authority: reviewer
     evaluator: manual
     must_survive: [MS-REVIEW-1, MS-REVIEW-2, MS-REVIEW-3, MS-REVIEW-4, MS-REVIEW-5]
   - id: merge_gate
@@ -114,12 +104,12 @@ gates:
   - id: acceptance_gate
     stage: completion
     evidence: [tester_evidence, isolated_environment, user_visible_result]
-    authority: acceptor
+    authority: tester
     evaluator: manual
   - id: completion_gate
     stage: completion
     evidence: [ac_evidence, backlog_truth, vision_guard]
-    authority: acceptor
+    authority: architect
     evaluator: manual
     must_survive: [MS-LIFE-1]
 
@@ -351,8 +341,8 @@ stages:
   - id: review
     label: 独立验证
     mode: required
-    description: reviewer 做代码检视，tester 做独立行为/证据验证；coder 是被审作者（不是 co-reviewer）；verdict 覆盖最终实质 HEAD。
-    required_roles: [reviewer, tester]
+    description: reviewer 做代码检视，并可自行运行测试验证；coder 是被审作者（不是 co-reviewer）；verdict 覆盖最终实质 HEAD。
+    required_roles: [reviewer]
     skills: [superagentteam-request-review, superagentteam-receive-review]
     artifacts: [review_verdict]
     gates: [review_gate]
@@ -470,8 +460,8 @@ stages:
   - id: completion
     label: Feature close
     mode: required
-    description: acceptor 负责 feature close；每条 AC 有证据与处置；acceptance gate（隔离验收 / 真实入口 / 对照 AC）由 tester 提供证据、acceptor 判定；architect 提供设计真相输入；用户可见 / 愿景变化需独立守护。
-    required_roles: [acceptor]
+    description: architect 负责 feature close；每条 AC 有证据与处置；acceptance gate（隔离验收 / 真实入口 / 对照 AC）由 tester 提供验收证据；用户可见 / 愿景变化需独立守护。
+    required_roles: [architect]
     skills: [superagentteam-feat-lifecycle, superagentteam-acceptance]
     artifacts: [closeout, acceptance_record]
     gates: [acceptance_gate, completion_gate]
@@ -505,7 +495,7 @@ stages:
         severity: blocker
         predicate:
           type: manual_only
-          reason: 环境隔离是运行时事实；v1 由 acceptor / operator 核对。
+          reason: 环境隔离是运行时事实；v1 由 tester / operator 核对。
       - id: acceptance-user-visible
         text: 需求验收必须走真实入口、真实交互并对照 AC；读代码不等于看效果
         severity: blocker

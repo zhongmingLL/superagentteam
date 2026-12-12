@@ -87,7 +87,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 - [ ] AC-4：设计明确回答“SOP 绑定在哪一级（agent / thread）”“thread 是否
   绑定 SOP”“同一 thread / 团队跑多个 SOP 怎么办”“运行中是否 pin 版本”
   “如何保证 base 先于 SOP”“如何观测用了哪个 SOP / skill”
-  “AgentConfig.roleId 如何映射 SOP role”“开发 SOP 五角色如何映射 stage”。
+  “AgentConfig.roleId 如何映射 SOP role”“开发 SOP 四角色如何映射 stage”。
 - [ ] AC-5：迁移方案是渐进的，不搞大爆炸；设计通过前 `docs/SOP.md` 保持
   现状，产品代码零改动。
 - [ ] AC-6：operator review 通过后，才进入 F089.1 实现阶段。

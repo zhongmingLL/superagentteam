@@ -21,7 +21,7 @@ related_features: [F089]
 ## 0. 一句话
 
 SOP 平台采用 **agent-first**（agent 先绑 SOP role；generic agent 只用平台
-能力）、开发 SOP **五角色**（架构师 / 编码 / 检视 / 测试 / 验收）、thread
+能力）、开发 SOP **四角色**（架构师 / 编码 / 检视 / 测试-验收）、thread
 SOP context **可选 / 派生**；其余 review / acceptance / merge / hotfix /
 skill 命名等 11 项按本 packet 拍板后进入 F089.1。
 
@@ -37,12 +37,13 @@ skill 命名等 11 项按本 packet 拍板后进入 F089.1。
 | DP-SOP-6 merge 执行者 | **A** | coder / merge owner 执行；operator 只在硬门触发 |
 | DP-SOP-7 hotfix 两周升级 review | **A** | 沿用 proven 规则 |
 | DP-SOP-8 结果定义 | **A** | “用户可见结果”放宽为“约定的可验证结果” |
-| DP-SOP-9 agent-first binding + 五角色 | **A** | agent 先绑 SOP role；五角色；generic agent 允许 |
+| DP-SOP-9 agent-first binding + 角色 | **A** | agent 先绑 SOP role；开发 SOP 四角色；generic agent 允许 |
 | DP-SOP-10 thread SOP binding | **A** | thread context 可选 / 派生，不强制 |
 | DP-SOP-11 A/B/C/D 退役时机 | **B** | F089.1 创建 role agents 后退役；不在设计期动 runtime |
 | DP-SOP-12 fresh_context | **A** | 降为可选 skill / lane，不占 stage |
-| DP-SOP-13 quality_gate / review 角色 | **A** | quality_gate=coder 自检；review=reviewer+tester |
-| DP-SOP-14 completion 负责 | **A** | acceptor 唯一负责；architect / tester 提供输入 |
+| DP-SOP-13 quality_gate / review 角色 | **A** | quality_gate=coder 自检；review=reviewer（可跑测试） |
+| DP-SOP-14 completion 负责 | **A** | architect 负责；tester 提供 acceptance 证据 |
+| DP-SOP-15 acceptor 并入 tester | **A** | 合并为测试/验收角色，不再保留第五角色 |
 
 ## 2. 逐项决策
 
@@ -66,7 +67,7 @@ review”。两者不能同时成立。
 
 | 选项 | 行为 | 价值 | 代价 |
 |---|---|---|---|
-| **A（推荐）** | acceptance 作为 completion 内的 gate；用户可见 / merged 改动必须有验收证据；内部纯文档可 `n/a + reason` | 对齐 Clowder 核心 stage；需求验收有落点；close 有证据 | completion 变重；需要 tester + acceptor |
+| **A（推荐）** | acceptance 作为 completion 内的 gate；用户可见 / merged 改动必须有验收证据；内部纯文档可 `n/a + reason` | 对齐 Clowder 核心 stage；需求验收有落点；close 有证据 | completion 变重；需要 tester |
 | B | acceptance 独立成 stage | 验收更显眼 | 偏离 Clowder 核心 stage；stage 数量膨胀 |
 | C | 不做 acceptance | 最轻 | 继续靠口头；close 无法证明 |
 
@@ -138,17 +139,17 @@ operator 只守硬门，不是每次合入都审批。
 
 **推荐 A。** “用户可见”保留为强触发，但不是唯一完成定义。
 
-### DP-SOP-9：agent-first binding + 五角色
+### DP-SOP-9：agent-first binding + 四角色
 
 > operator 2026-12-10 已明确方向；本项是确认 / 记录，不再讨论“要不要”。
 
 | 选项 | 行为 | 价值 | 代价 |
 |---|---|---|---|
-| **A（推荐）** | agent 先绑 SOP role；`AgentConfig.sopRoleBindings`；开发 SOP 五角色；generic agent 允许 | 匹配 agent 创建；generic 可用平台能力 | 需要 role agents / 绑定校验 |
+| **A（推荐）** | agent 先绑 SOP role；`AgentConfig.sopRoleBindings`；开发 SOP 四角色；generic agent 允许 | 匹配 agent 创建；generic 可用平台能力 | 需要 role agents / 绑定校验 |
 | B | thread-first binding | gate 归属简单 | generic agent 与混合团队被挡住 |
 | C | 直接复用 `roleId` 当 SOP role | 改动小 | UI 默认 `worker`，所有 agent 同角色 |
 
-**推荐 A。** 五角色：architect / coder / reviewer / tester / acceptor；
+**推荐 A。** 四角色：architect / coder / reviewer / tester（测试 + 验收）；
 operator 是 human-only 平台硬门；merge 是平台 gate。A/B/C/D 是 V1 测试
 fixture，不写进 SOP。
 
@@ -173,8 +174,7 @@ fixture，不写进 SOP。
 | **B（推荐）** | F089.1 创建 role agents 后退役 | 有替代 fixture 再删；不动当前 runtime | 旧成员多留一段时间 |
 | C | 保留到 V1 回归全部结束 | 最安全 | catalog 继续有测试成员 |
 
-**推荐 B。** 先让 F089.1 产出 architect/coder/reviewer/tester/acceptor
-role agents，再退役 A/B/C/D；不在设计 PR 里动 runtime 3005/3014。
+**推荐 B。** 先让 F089.1 产出 architect/coder/reviewer/tester role agents，再退役 A/B/C/D；不在设计 PR 里动 runtime 3005/3014。
 
 ### DP-SOP-12：fresh_context 是否保留为 stage
 
@@ -198,36 +198,50 @@ evidence）；独立测试属于 review/verification，不属于 quality-gate。
 
 | 选项 | 行为 | 价值 | 代价 |
 |---|---|---|---|
-| **A（推荐）** | quality_gate=coder 自检；review=reviewer+tester；coder 是被审作者 | 对齐 Clowder；self-check 与独立验证分开 | review 需要两个角色（reviewer + tester） |
-| B | quality_gate=coder+tester | 测试更早介入 | 与 Clowder 语义不同；self-check 与独立测试混在一起 |
+| **A（推荐）** | quality_gate=coder 自检；review=reviewer（reviewer 可自行跑测试）；coder 是被审作者 | 对齐 Clowder；review 不再拆两个角色 | reviewer 需要能跑测试 |
+| B | quality_gate=coder+tester | 测试更早介入 | self-check 与独立测试混在一起 |
 | C | quality_gate=tester | 质量更独立 | coder 没有自检门；tester 变成质量 gate 的唯一 owner |
 
-**推荐 A。** quality_gate 是 coder 自检；review 由 reviewer（代码检视）+
-tester（独立行为/证据验证）执行；coder 是作者，不是 co-reviewer。
+**推荐 A。** quality_gate 是 coder 自检；review 由 reviewer 执行代码检视，
+reviewer 可自行运行测试；coder 是作者，不是 co-reviewer。
 
 ### DP-SOP-14：completion 谁负责
 
 **调研结论：** Clowder completion 是 feature close / vision guardian；
-需要单一 accountable owner。SAT 五角色里，acceptor 最自然承担 close。
+需要单一 accountable owner。SAT 四角色里，architect 作为 feature owner 承担 close，tester 提供 acceptance 证据。
 
 | 选项 | 行为 | 价值 | 代价 |
 |---|---|---|---|
-| **A（推荐）** | acceptor 唯一负责 completion；architect 提供设计真相输入，tester 提供 acceptance 证据 | 责任清晰，不出现三猫共同背锅 | acceptor 需要吸收输入并做最终判断 |
-| B | architect + tester + acceptor 共同负责 | 覆盖全 | 没有单一责任人；出问题无法追责 |
-| C | architect 负责 completion | 设计真相强 | 验收/close 不是 architect 的核心职责 |
+| **A（推荐）** | architect 负责 completion；tester 提供 acceptance 证据；独立守护从 roster / operator 选 | 责任清晰；completion 是 feature close，不是测试阶段 | architect 需要吸收 acceptance 证据并做 close 判断 |
+| B | architect + tester 共同负责 | 覆盖全 | 没有单一责任人；出问题无法追责 |
+| C | tester 负责 completion | 验收视角强 | feature truth / BACKLOG close 不是 tester 的核心职责 |
 
-**推荐 A。** completion 只有一个 accountable role：acceptor；architect /
-tester 是输入提供者，不是 co-owner。
+**推荐 A。** completion 只有一个 accountable role：architect（feature
+owner）；tester 提供 acceptance 证据，独立守护是外部 signoff，不是 co-owner。
+
+### DP-SOP-15：acceptor 是否并入 tester
+
+**调研结论：** Clowder 没有独立的 acceptor 猫角色；任务验收由 feature owner /
+vision guardian / 验收流程承担。SAT 四角色里 tester 可同时承担测试 + 验收；原 acceptor 职责与 tester 高度重叠。
+
+| 选项 | 行为 | 价值 | 代价 |
+|---|---|---|---|
+| **A（推荐）** | acceptor 并入 tester；tester 负责独立测试 + 验收证据；completion 由 architect close | 角色更少；测试/验收一体 | tester 需要同时具备测试与验收判断 |
+| B | 保留 acceptor 独立角色 | 验收更显眼 | 角色过多；tester 与 acceptor 职责重叠 |
+| C | 取消验收职责 | 最轻 | 需求验收回到口头 |
+
+**推荐 A。** 合并为 tester（测试/验收）；completion 仍由 architect 负责
+feature close，tester 提供 acceptance 证据。
 
 ## 3. 已定 / 不需拍
 
-- **五角色**（operator 2026-12-10）：architect / coder / reviewer / tester /
-  acceptor；operator 是 human-only 平台硬门；merge 是平台 gate，不新增第六
-  个 role。
+- **四角色**（operator 2026-12-10 revised）：architect / coder / reviewer /
+  tester（测试 + 验收，acceptor 已并入）；operator 是 human-only 平台硬门；
+  merge 是平台 gate，不新增 role。
 - **Clowder 对照合理**：布偶猫=架构+核心开发，缅因猫=审查+安全+测试覆盖，
   梵花猫=编码+文档+验收，小鲸鱼=交叉验证，暹罗猫=视觉/创意 overlay。角色
   是功能槽位，不是猫身份；视觉/UX、安全、文档是 overlay / 专长，不是核心
-  第六角色。
+  开发角色。
 - **agent-first binding**（operator 2026-12-10）：agent 先绑 SOP；generic
   agent 只用 base + 平台能力；A/B/C/D 不写进 SOP。
 - **Stage model**：保留 kickoff / impl / quality_gate / review / merge /
@@ -237,13 +251,13 @@ tester 是输入提供者，不是 co-owner。
   独立守护 + AC/acceptance 证据）。
 - **Stage → role 映射**（建议，随 DP-SOP-2/6/9 一起确认）：
   kickoff=architect；impl=coder；quality_gate=coder（自检）；
-  review=reviewer+tester（coder 是被审作者）；merge=coder（operator 只硬门）；
-  completion=acceptor（architect / tester 提供输入）。
+  review=reviewer（reviewer 可跑测试；coder 是被审作者）；merge=coder（operator
+  只硬门）；completion=architect（tester 提供 acceptance 证据）。
 
 ## 4. 落点
 
-- 设计：`../0022-sop-platform.md` §2.7（agent-first / 五角色 / Clowder 对照）
-- 当前 SOP review：`../../features/F089/current-sop-review.md` D1–D10
+- 设计：`../0022-sop-platform.md` §2.7（agent-first / 四角色 / Clowder 对照）
+- 当前 SOP review：`../../features/F089/current-sop-review.md` D1–D10（D11–D15 见本 packet）
 - 开发 SOP 草案：`../../features/F089/development.sop.draft.yaml`
 - F089：`../../features/F089-sop-platform.md`
 - 实现阶段：F089.1–F089.4（见 0022 §7）
@@ -263,9 +277,10 @@ tester 是输入提供者，不是 co-owner。
 - DP-SOP-12 不拍：fresh_context 继续占 stage 但效果不明显。
 - DP-SOP-13 不拍：quality_gate / review 的 coder、reviewer、tester 职责继续混淆。
 - DP-SOP-14 不拍：completion 没有单一负责人，close 无法追责。
+- DP-SOP-15 不拍：acceptor / tester 职责继续重叠，角色数量膨胀。
 
 ## 6. 拍板记录
 
-待 operator 回复：`DP-SOP-1..14 = ?`。
+待 operator 回复：`DP-SOP-1..15 = ?`。
 
 [宪宪/deepseek-flash🐾]

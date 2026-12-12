@@ -38,7 +38,7 @@ related_features: [F089]
   “需求验收”要求。
 - **角色映射缺口：** `AgentConfig.roleId` 只是 workflow 分组 key（0008 §4），
   当前 UI 新建 agent 默认 `worker`；不能直接当 SOP role。目标模型是
-  **agent-first**：agent 先绑 SOP 并记录 `sopRoleBindings`；开发 SOP 五角色
+  **agent-first**：agent 先绑 SOP 并记录 `sopRoleBindings`；开发 SOP 四角色
   是架构师 / 编码 / 检视 / 测试 / 验收；没有 SOP 绑定的 generic agent 只用
   平台通用能力；thread 的 SOP context 可选 / 派生；A/B/C/D 已退役。
 
@@ -244,10 +244,10 @@ related_features: [F089]
 | D6 | merge 由谁执行 | A：coder / merge owner 执行；operator 只在硬门触发（第三方 PR / 不可逆 Git / close / runtime / 凭证 / 外部发布）；B：operator 每次合入；C：daemon merge service；推荐 A | 每次合入都找 operator 会把 operator 变 merge queue |
 | D7 | hotfix 两周升级 review 是否沿用 | A：沿用；B：按 SAT 节奏改；推荐 A，先沿用 proven 规则 | hotfix 治理断档 |
 | D8 | “用户可见结果”是否改成“约定的可验证结果” | 推荐改；内部 runtime / 契约 feature 也需要完成定义 | 基础设施 feature 无法用“用户可见”验收 |
-| D9 | AgentConfig.roleId 如何映射 SOP role | A：agent-first；agent 先绑 SOP + role，记录 `sopRoleBindings`；开发 SOP 五角色；roleId 只做 workflow hint；B：直接把 roleId 当 SOP role；推荐 A | 当前 UI 默认 `worker`，B 会让所有 agent 变成同一角色；gate 无法审计 |
+| D9 | AgentConfig.roleId 如何映射 SOP role | A：agent-first；agent 先绑 SOP + role，记录 `sopRoleBindings`；开发 SOP 四角色；roleId 只做 workflow hint；B：直接把 roleId 当 SOP role；推荐 A | 当前 UI 默认 `worker`，B 会让所有 agent 变成同一角色；gate 无法审计 |
 | D10 | Thread 是否要绑定 SOP | A：thread SOP context 可选 / 从 SOP-bound participants 派生；generic-only thread 无 context；B：thread 强制绑定 SOP；推荐 A | 强制绑定会挡住 generic agent 和混合团队；完全无 context 则 gate 归属不清 |
 
-> D11–D14（fresh_context / quality_gate / review / completion 的职责澄清）见 [`DP-F089`](../../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) §2；本表只保留当前 SOP 逐节 review 的决策。
+> D11–D15（fresh_context / quality_gate / review / completion / acceptor 合并的职责澄清）见 [`DP-F089`](../../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) §2；本表只保留当前 SOP 逐节 review 的决策。
 
 ## 3. 建议的下一步
 

@@ -247,7 +247,7 @@ related_features: [F089]
 | D9 | AgentConfig.roleId 如何映射 SOP role | A：agent-first；agent 先绑 SOP + role，记录 `sopRoleBindings`；开发 SOP 四角色；roleId 只做 workflow hint；B：直接把 roleId 当 SOP role；推荐 A | 当前 UI 默认 `worker`，B 会让所有 agent 变成同一角色；gate 无法审计 |
 | D10 | Thread 是否要绑定 SOP | A：thread SOP context 可选 / 从 SOP-bound participants 派生；generic-only thread 无 context；B：thread 强制绑定 SOP；推荐 A | 强制绑定会挡住 generic agent 和混合团队；完全无 context 则 gate 归属不清 |
 
-> D11–D15（fresh_context / quality_gate / review / completion / tester 移除的职责澄清）见 [`DP-F089`](../../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) §2；本表只保留当前 SOP 逐节 review 的决策。
+> DP-F089 已按状态重排：D2/D4/D5/D6/D9 已定；D1/D7/D8/D10 真待拍；D3/D11–D15 待确认。本表只保留当前 SOP 逐节 review 的决策。
 
 ## 3. 建议的下一步
 

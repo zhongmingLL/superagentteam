@@ -1,7 +1,7 @@
 // F018 v1 shared contract types — StoredMessage (0007 §3.1) and AgentConfig
 // family (0008). Dual-generation rule applies (see types/index.ts header).
 
-import type { ApprovalCardExtra, ApprovalDecisionExtra } from "./approval.ts";
+import type { ApprovalCardExtra, ApprovalDecisionExtra, ApprovalMaterializationExtra } from "./approval.ts";
 import type { MessageAttachment } from "./attachment.ts";
 import type { HoldMessageExtra } from "./hold.ts";
 import type { ProviderFailureDiagnostics } from "./provider-diagnostics.ts";
@@ -200,6 +200,8 @@ export interface StoredMessage {
 		approval?: ApprovalCardExtra;
 		/** F090: terminal decision receipt for the request card. */
 		approvalDecision?: ApprovalDecisionExtra;
+		/** F090 v2: scheduler proposal materialization result. */
+		approvalMaterialization?: ApprovalMaterializationExtra;
 		multiMention?: MultiMentionExtra;
 		/** F079: operator-uploaded images for this message. */
 		attachments?: MessageAttachment[];

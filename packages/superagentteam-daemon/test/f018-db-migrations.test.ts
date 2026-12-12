@@ -73,7 +73,7 @@ describe("F018 greenfield migration harness", () => {
 
 	it("applies pending migrations and is idempotent on re-run", () => {
 		const { db } = makeDb();
-		expect(db.migrateUp()).toBe(17);
+		expect(db.migrateUp()).toBe(18);
 		expect(db.migrateUp()).toBe(0);
 		expect(db.appliedVersions().map((row) => row.name)).toEqual([
 			"core",
@@ -93,6 +93,7 @@ describe("F018 greenfield migration harness", () => {
 			"hold-commands",
 			"response-reply-to-backfill",
 			"approvals",
+			"approval-materialization",
 		]);
 	});
 
@@ -117,6 +118,7 @@ describe("F018 greenfield migration harness", () => {
 			"hold-commands",
 			"response-reply-to-backfill",
 			"approvals",
+			"approval-materialization",
 		];
 		for (let length = names.length; length > 0; length -= 1) {
 			expect(db.appliedVersions().map((row) => row.name)).toEqual(names.slice(0, length));
@@ -135,7 +137,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).not.toContain("holds");
 		expect(tables).not.toContain("hold_events");
 		expect(tables).not.toContain("hold_commands");
-		expect(db.migrateUp()).toBe(17);
+		expect(db.migrateUp()).toBe(18);
 	});
 
 	it("adds rich_blocks_json to response_drafts with an empty-array default", () => {
@@ -172,6 +174,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).toContain("multi_mention_requests");
 		expect(tables).toContain("multi_mention_responses");
 		expect(tables).toContain("multi_mention_callbacks");
+		expect(db.migrateDown()).toBe(true); // approval-materialization
 		expect(db.migrateDown()).toBe(true); // approvals
 		expect(db.migrateDown()).toBe(true); // response-reply-to-backfill
 		expect(db.migrateDown()).toBe(true); // hold-commands

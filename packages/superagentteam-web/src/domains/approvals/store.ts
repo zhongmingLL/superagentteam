@@ -2,6 +2,7 @@ import type {
 	ApprovalDecisionResult,
 	ApprovalItem,
 	ApprovalWakeResult,
+	MentionCounts,
 	NeedsMeCounts,
 	NeedsMeCoverage,
 	NeedsMeSummaryResponse,
@@ -13,11 +14,13 @@ import { type ApprovalApi, approvalApi } from "./api.ts";
 export type ApprovalsStatus = "idle" | "loading" | "ready" | "error";
 
 const EMPTY_COUNTS: NeedsMeCounts = { open: 0, unread: 0, settled: 0 };
+const EMPTY_MENTION_COUNTS: MentionCounts = { open: 0, unread: 0, settled: 0 };
 const EMPTY_COVERAGE: NeedsMeCoverage = { state: "complete", unavailableSources: [] };
 
 export interface ApprovalsState {
 	items: ApprovalItem[];
 	counts: NeedsMeCounts;
+	mentionCounts: MentionCounts;
 	coverage: NeedsMeCoverage;
 	nextCursor: string | null;
 	status: ApprovalsStatus;
@@ -35,6 +38,7 @@ export interface ApprovalsState {
 	setIncludeSettled(value: boolean): Promise<boolean>;
 	decide(approvalId: string, decision: "accepted" | "rejected", reason?: string): Promise<ApprovalDecisionResult>;
 	notify(approvalId: string): Promise<ApprovalWakeResult>;
+	materialize(approvalId: string): Promise<ApprovalItem>;
 	markSeen(approvalId: string): Promise<void>;
 	reset(): void;
 }
@@ -44,9 +48,13 @@ function message(error: unknown, fallback: string): string {
 }
 
 export function createApprovalsStore(deps: {
-	api: Pick<ApprovalApi, "needsMe" | "summary" | "listThread" | "decide" | "notify" | "markSeen">;
+	api: Pick<ApprovalApi, "needsMe" | "summary" | "listThread" | "decide" | "notify" | "markSeen" | "materialize">;
 }) {
 	return create<ApprovalsState>((set, get) => {
+		const pendingDecisions = new Map<
+			string,
+			{ operationId: string; decision: "accepted" | "rejected"; reason: string; expectedRevision: number }
+		>();
 		const replaceItem = (approval: ApprovalItem): void => {
 			set((state) => ({
 				items: state.items.map((item) => (item.approvalId === approval.approvalId ? approval : item)),
@@ -59,6 +67,7 @@ export function createApprovalsStore(deps: {
 		return {
 			items: [],
 			counts: EMPTY_COUNTS,
+			mentionCounts: EMPTY_MENTION_COUNTS,
 			coverage: EMPTY_COVERAGE,
 			nextCursor: null,
 			status: "idle",
@@ -117,7 +126,11 @@ export function createApprovalsStore(deps: {
 			async refreshSummary() {
 				try {
 					const summary = await deps.api.summary();
-					set({ counts: summary, coverage: summary.coverage });
+					set({
+						counts: summary,
+						mentionCounts: summary.mentions ?? EMPTY_MENTION_COUNTS,
+						coverage: summary.coverage,
+					});
 					return summary;
 				} catch {
 					return null;
@@ -153,12 +166,27 @@ export function createApprovalsStore(deps: {
 					get().items.find((candidate) => candidate.approvalId === approvalId) ??
 					get().threadApprovals.find((candidate) => candidate.approvalId === approvalId);
 				if (!item) throw new Error("审批不存在或已变化");
+				const reasonText = reason?.trim() ?? "";
+				const pending = pendingDecisions.get(approvalId);
+				const sameIntent =
+					pending !== undefined &&
+					pending.decision === decision &&
+					pending.reason === reasonText &&
+					pending.expectedRevision === item.revision;
+				const operationId = sameIntent ? pending.operationId : crypto.randomUUID();
+				pendingDecisions.set(approvalId, {
+					operationId,
+					decision,
+					reason: reasonText,
+					expectedRevision: item.revision,
+				});
 				const result = await deps.api.decide(approvalId, {
 					decision,
-					...(reason && reason.trim() !== "" ? { reason: reason.trim() } : {}),
+					...(reasonText !== "" ? { reason: reasonText } : {}),
 					expectedRevision: item.revision,
-					operationId: crypto.randomUUID(),
+					operationId,
 				});
+				pendingDecisions.delete(approvalId);
 				replaceItem(result.approval);
 				set((state) => ({
 					counts: {
@@ -177,6 +205,13 @@ export function createApprovalsStore(deps: {
 				return result.wake;
 			},
 
+			async materialize(approvalId) {
+				const result = await deps.api.materialize(approvalId);
+				replaceItem(result.approval);
+				void get().refreshSummary();
+				return result.approval;
+			},
+
 			async markSeen(approvalId) {
 				await deps.api.markSeen(approvalId);
 				const item = get().items.find((candidate) => candidate.approvalId === approvalId);
@@ -185,9 +220,11 @@ export function createApprovalsStore(deps: {
 			},
 
 			reset() {
+				pendingDecisions.clear();
 				set({
 					items: [],
 					counts: EMPTY_COUNTS,
+					mentionCounts: EMPTY_MENTION_COUNTS,
 					coverage: EMPTY_COVERAGE,
 					nextCursor: null,
 					status: "idle",

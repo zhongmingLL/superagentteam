@@ -6,20 +6,23 @@ import { useApprovalsStore } from "@/domains/approvals/store";
 export function NeedsMeNavItem() {
 	const { pathname } = useLocation();
 	const counts = useApprovalsStore((state) => state.counts);
+	const mentionCounts = useApprovalsStore((state) => state.mentionCounts);
+	const open = counts.open + mentionCounts.open;
+	const unread = counts.unread + mentionCounts.unread;
 	const active = pathname.startsWith("/needs-me");
 	return (
 		<Link
 			className={`st-nav-item${active ? " is-active" : ""}`}
 			to="/needs-me"
 			aria-current={active ? "page" : undefined}
-			title={counts.unread > 0 ? `Needs Me · ${counts.open} 项待决定 · ${counts.unread} 项未读` : `Needs Me · ${counts.open} 项待决定`}
+			title={unread > 0 ? `Needs Me · ${open} 项待处理 · ${unread} 项未读` : `Needs Me · ${open} 项待处理`}
 			data-testid="needs-me-nav"
 		>
 			<Icon name="inbox" size={18} />
 			<span className="st-nav-item-label">Needs Me</span>
-			{counts.open > 0 ? (
-				<span className={`st-nav-badge${counts.unread > 0 ? " is-unread" : ""}`} aria-label={`${counts.open} 项待决定`}>
-					{counts.open > 99 ? "99+" : counts.open}
+			{open > 0 ? (
+				<span className={`st-nav-badge${unread > 0 ? " is-unread" : ""}`} aria-label={`${open} 项待处理`}>
+					{open > 99 ? "99+" : open}
 				</span>
 			) : null}
 		</Link>

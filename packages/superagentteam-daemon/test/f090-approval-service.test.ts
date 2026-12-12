@@ -11,6 +11,9 @@ import { ApprovalService } from "../src/domains/approvals/service.ts";
 import { ApprovalStore } from "../src/domains/approvals/store.ts";
 import { MessageStore } from "../src/domains/messages/store.ts";
 import { QueueLedgerStore } from "../src/domains/queue/ledger/store.ts";
+import { createOperatorSchedule } from "../src/domains/scheduler/operator.ts";
+import { buildSchedulerProposalApproval } from "../src/domains/scheduler/proposal.ts";
+import { SchedulerStore } from "../src/domains/scheduler/store.ts";
 import { ThreadStore } from "../src/domains/threads/store.ts";
 import { F018Database } from "../src/infrastructure/db/database.ts";
 
@@ -42,6 +45,7 @@ function makeWorld() {
 	const messages = new MessageStore(fd.db);
 	const queue = new QueueLedgerStore(fd.db);
 	const store = new ApprovalStore(fd.db);
+	const schedulerStore = new SchedulerStore(fd.db);
 	const catalog: AgentCatalog = { version: 1, agents: [agentConfig("a1"), agentConfig("a2")] };
 	const registry = buildRegistry(catalog, [ACCOUNT]);
 	threads.create({ id: "t1", projectPath: "/p", createdBy: "u1", now: 1 });
@@ -56,6 +60,7 @@ function makeWorld() {
 		queue,
 		registry,
 		clock: () => now,
+		schedulerProposals: { store: schedulerStore, threads, registry },
 	});
 	return {
 		fd,
@@ -63,7 +68,9 @@ function makeWorld() {
 		messages,
 		queue,
 		store,
+		schedulerStore,
 		service,
+		registry,
 		advance: (ms: number) => {
 			now += ms;
 		},
@@ -120,6 +127,87 @@ describe("F090 approval service", () => {
 		expect(needsMe.items).toHaveLength(1);
 		expect(needsMe.items[0]!.unread).toBe(true);
 		expect(needsMe.counts).toEqual({ open: 1, unread: 1, settled: 0 });
+	});
+
+	it("materializes an accepted scheduler proposal into a real schedule", () => {
+		const world = makeWorld();
+		const draft = buildSchedulerProposalApproval(
+			{
+				action: "create",
+				rationale: "每天汇总 CI 失败",
+				content: "CI 失败汇总：请检查最新失败项。",
+				trigger: { kind: "once", fireAt: world.now() + 60_000 },
+			},
+			{ threadId: "t1", userId: "u1", callerAgentId: "a1" },
+			{ store: world.schedulerStore, threads: world.threads, registry: world.registry },
+			world.now(),
+		);
+		const created = world.service.request(draft.input, requester("call-scheduler-create"));
+		const decided = world.service.decide(
+			{ kind: "operator", userId: "u1" },
+			{
+				approvalId: created.approval.approval_id,
+				decision: "accepted",
+				expectedRevision: created.approval.revision,
+				operationId: "op-scheduler-create",
+			},
+		);
+		expect(decided.approval.materialization?.state).toBe("succeeded");
+		expect(decided.approval.proposal?.action).toBe("create");
+		const ref = decided.approval.materialization?.ref;
+		expect(ref).toMatch(/^sched:/u);
+		const trigger = world.schedulerStore.get(ref!);
+		expect(trigger?.owner).toEqual({ kind: "operator", userId: "u1" });
+		expect(trigger?.payload).toMatchObject({
+			threadId: "t1",
+			targetAgentId: "a1",
+			content: "CI 失败汇总：请检查最新失败项。",
+		});
+		expect(
+			world.messages.get(`msg:approval-materialization:${created.approval.approval_id}:succeeded`)?.content,
+		).toContain("定时任务变更已完成");
+	});
+
+	it("marks materialization failed when the proposed schedule changed before decision", () => {
+		const world = makeWorld();
+		const schedule = createOperatorSchedule(
+			{
+				kind: "once",
+				fireAt: world.now() + 60_000,
+				threadId: "t1",
+				targetAgentId: "a1",
+				content: "scheduled ping",
+				idempotencyKey: "seed-schedule",
+			},
+			"u1",
+			{ store: world.schedulerStore, threads: world.threads, registry: world.registry },
+			world.now(),
+		);
+		const draft = buildSchedulerProposalApproval(
+			{
+				action: "pause",
+				rationale: "release freeze",
+				triggerId: schedule.trigger.triggerId,
+			},
+			{ threadId: "t1", userId: "u1", callerAgentId: "a1" },
+			{ store: world.schedulerStore, threads: world.threads, registry: world.registry },
+			world.now(),
+		);
+		const created = world.service.request(draft.input, requester("call-scheduler-pause"));
+		world.schedulerStore.cancelTrigger(schedule.trigger.triggerId, world.now());
+		const decided = world.service.decide(
+			{ kind: "operator", userId: "u1" },
+			{
+				approvalId: created.approval.approval_id,
+				decision: "accepted",
+				expectedRevision: created.approval.revision,
+				operationId: "op-scheduler-pause",
+			},
+		);
+		expect(decided.approval.materialization?.state).toBe("failed");
+		expect(decided.approval.materialization?.error).toContain("terminal");
+		const retried = world.service.materialize({ kind: "operator", userId: "u1" }, created.approval.approval_id);
+		expect(retried.materialization?.state).toBe("failed");
 	});
 
 	it("marks seen through the existing thread read cursor", () => {

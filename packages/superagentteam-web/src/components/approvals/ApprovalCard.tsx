@@ -13,6 +13,7 @@ export interface ApprovalCardProps {
 	onOpenNeedsMe?: () => void;
 	onJumpToMessage?: (messageId: string) => void;
 	onNotify?: () => Promise<string>;
+	onMaterialize?: () => Promise<void>;
 }
 
 const REQUEST_KIND_LABEL = { action: "动作", plan: "方案" } as const;
@@ -56,12 +57,15 @@ export function ApprovalCard({
 	onOpenNeedsMe,
 	onJumpToMessage,
 	onNotify,
+	onMaterialize,
 }: ApprovalCardProps) {
 	const [mode, setMode] = useState<"idle" | "approve" | "reject">("idle");
 	const [reason, setReason] = useState("");
 	const [submitting, setSubmitting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [notifyState, setNotifyState] = useState<string | null>(null);
+	const [materializing, setMaterializing] = useState(false);
+	const [materializeError, setMaterializeError] = useState<string | null>(null);
 	const open = approval.resolution === "open";
 	const decided = approval.resolution === "accepted" || approval.resolution === "rejected";
 	const requester = approval.requester.displayName ?? approval.requester.agentId;
@@ -97,6 +101,19 @@ export function ApprovalCard({
 		}
 	};
 
+	const materialize = async (): Promise<void> => {
+		if (!onMaterialize || materializing) return;
+		setMaterializing(true);
+		setMaterializeError(null);
+		try {
+			await onMaterialize();
+		} catch (cause) {
+			setMaterializeError(cause instanceof Error ? cause.message : "重试执行失败");
+		} finally {
+			setMaterializing(false);
+		}
+	};
+
 	return (
 		<article
 			className={`st-approval-card is-${variant} is-${statusTone(approval)}`}
@@ -121,6 +138,65 @@ export function ApprovalCard({
 				<h4>批准后会怎样</h4>
 				<p>{approval.impact}</p>
 			</section>
+			{approval.proposal ? (
+				<section className="st-approval-proposal">
+					<h4>定时任务提案</h4>
+					{approval.proposal.action === "create" ? (
+						<>
+							<p>
+								创建 · thread {approval.proposal.threadId} · 目标 {approval.proposal.targetAgentId}
+							</p>
+							<p>
+								{approval.proposal.trigger.kind === "once"
+									? `一次性 · ${new Date(approval.proposal.trigger.fireAt).toLocaleString("zh-CN", { hour12: false })}`
+									: `Cron · ${approval.proposal.trigger.expression} (${approval.proposal.trigger.timezone})`}
+							</p>
+							{approval.proposal.nextFires.length > 0 ? (
+								<p>
+									提交时预计下次：{approval.proposal.nextFires
+										.map((fireAt) => new Date(fireAt).toLocaleString("zh-CN", { hour12: false }))
+										.join(" / ")}
+								</p>
+							) : null}
+							<pre className="st-approval-proposal-content">{approval.proposal.content}</pre>
+						</>
+					) : (
+						<p>
+							{approval.proposal.action === "pause" ? "暂停" : approval.proposal.action === "resume" ? "恢复" : "取消"} ·{" "}
+							{approval.proposal.triggerId}
+						</p>
+					)}
+				</section>
+			) : null}
+			{approval.proposal && (approval.resolution === "accepted" || approval.materialization?.state === "failed") ? (
+				<section className="st-approval-materialization" aria-live="polite">
+					<h4>执行结果</h4>
+					{approval.materialization?.state === "succeeded" ? (
+						<p className="is-success">已执行 · {approval.materialization.ref ?? "done"}</p>
+					) : approval.materialization?.state === "failed" ? (
+						<>
+							<p className="is-error">执行失败：{approval.materialization.error ?? "unknown"}</p>
+							{onMaterialize ? (
+								<button type="button" className="st-button" disabled={materializing} onClick={() => void materialize()}>
+									{materializing ? "重试中…" : "重试执行"}
+								</button>
+							) : null}
+						</>
+					) : approval.materialization?.state === "not_started" ? (
+						<>
+							<p>执行尚未开始。</p>
+							{onMaterialize ? (
+								<button type="button" className="st-button" disabled={materializing} onClick={() => void materialize()}>
+									{materializing ? "执行中…" : "执行"}
+								</button>
+							) : null}
+						</>
+					) : (
+						<p>执行中…</p>
+					)}
+					{materializeError ? <p className="st-error">{materializeError}</p> : null}
+				</section>
+			) : null}
 			{variant === "detail" && approval.planMd ? (
 				<details className="st-approval-plan">
 					<summary>完整方案</summary>

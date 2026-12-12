@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-test("F090 Needs Me approves an item, returns to the exact card, and fits 1440/390", async ({ page }) => {
+test("F090 Needs Me covers approve, reject, mentions, exact return, and 1440/390", async ({ page }) => {
 	const shotDir = resolve(process.cwd(), "../../docs/design/F090");
 	mkdirSync(shotDir, { recursive: true });
 
@@ -11,7 +11,16 @@ test("F090 Needs Me approves an item, returns to the exact card, and fits 1440/3
 	await page.goto("/needs-me");
 	await expect(page.getByTestId("needs-me-page")).toBeVisible();
 	await expect(page.getByText("发布 F090 到生产")).toBeVisible();
+	await expect(page.getByText("拒绝流程测试")).toBeVisible();
 	await page.screenshot({ path: resolve(shotDir, "f090-needs-me-1440.png") });
+
+	await page.getByTestId("needs-me-item-appr:f090-reject").click();
+	await expect(page.getByTestId("needs-me-detail")).toContainText("验证拒绝必须填写理由。");
+	await page.getByTestId("approval-card").getByRole("button", { name: "拒绝", exact: true }).click();
+	await page.getByPlaceholder("拒绝理由（必填）").fill("测试拒绝");
+	await page.getByRole("button", { name: "确认拒绝" }).click();
+	await expect(page.getByTestId("needs-me-detail")).toContainText("已拒绝");
+	await expect(page.getByTestId("needs-me-detail")).toContainText("理由：测试拒绝");
 
 	await page.getByTestId("needs-me-item-appr:f090-open").click();
 	await expect(page.getByTestId("needs-me-detail")).toContainText("部署 F090 到生产环境。");
@@ -20,8 +29,24 @@ test("F090 Needs Me approves an item, returns to the exact card, and fits 1440/3
 	await page.getByRole("button", { name: "确认批准" }).click();
 	await expect(page.getByTestId("needs-me-detail")).toContainText("已批准");
 
+	await page.getByRole("tab", { name: /提到我/ }).click();
+	await expect(page.getByText("发布窗口选周五还是周六")).toBeVisible();
+	await page
+		.getByTestId(/needs-me-mention-/)
+		.first()
+		.click();
+	await expect(page.getByTestId("mention-card")).toContainText("发布窗口");
+	await page.getByRole("button", { name: "打开 thread 回复" }).click();
+	await expect(page).toHaveURL(/\/thread\/.+[?]message=/u);
+
+	await page.goto("/needs-me");
 	await page.getByRole("tab", { name: /已处理/ }).click();
 	await expect(page.getByText("昨天的发布")).toBeVisible();
+	await expect(page.getByText("这条已经回复过了")).toBeVisible();
+	await expect(page.getByText("定时任务提案：每日 CI 汇总")).toBeVisible();
+	await page.getByTestId("needs-me-item-appr:f090-scheduler").click();
+	await expect(page.getByTestId("needs-me-detail")).toContainText("定时任务提案");
+	await expect(page.getByTestId("needs-me-detail")).toContainText("已执行");
 	await page.getByTestId("needs-me-item-appr:f090-open").click();
 	await page.getByRole("button", { name: "查看审批卡" }).click();
 	await expect(page).toHaveURL(/\/thread\/.+[?]message=/u);
@@ -30,8 +55,8 @@ test("F090 Needs Me approves an item, returns to the exact card, and fits 1440/3
 	await page.screenshot({ path: resolve(shotDir, "f090-approval-card-1440.png") });
 
 	await page.goto("/needs-me");
-	await page.getByRole("tab", { name: /待决定/ }).click();
-	await expect(page.getByText("现在没有需要你决定的事")).toBeVisible();
+	await page.getByRole("tab", { name: /待批准/ }).click();
+	await expect(page.getByText("现在没有待批准的审批")).toBeVisible();
 
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.getByRole("tab", { name: /已处理/ }).click();
@@ -40,4 +65,43 @@ test("F090 Needs Me approves an item, returns to the exact card, and fits 1440/3
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 	expect(overflow).toBeLessThanOrEqual(1);
 	await page.screenshot({ path: resolve(shotDir, "f090-needs-me-390.png") });
+});
+
+test("F090 Needs Me shows a 503 error instead of a fake empty list", async ({ page }) => {
+	await page.route("**/api/needs-me/summary", (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({
+				open: 0,
+				unread: 0,
+				settled: 0,
+				coverage: { state: "complete", unavailableSources: [] },
+				mentions: { open: 0, unread: 0, settled: 0 },
+			}),
+		}),
+	);
+	await page.route("**/api/needs-me/mentions**", (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({
+				items: [],
+				counts: { open: 0, unread: 0, settled: 0 },
+				coverage: { state: "complete", unavailableSources: [] },
+				nextCursor: null,
+			}),
+		}),
+	);
+	await page.route(/\/api\/needs-me(\?.*)?$/, (route) =>
+		route.fulfill({
+			status: 503,
+			contentType: "application/json",
+			body: JSON.stringify({ error: "approval_source_unavailable", message: "approval source is unavailable" }),
+		}),
+	);
+
+	await page.goto("/needs-me");
+	await expect(page.getByRole("alert")).toBeVisible();
+	await expect(page.getByRole("alert")).toContainText("重试");
 });

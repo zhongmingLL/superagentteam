@@ -1,3 +1,5 @@
+import type { ScheduleTriggerSpec } from "./schedule.ts";
+
 // F090: operator approval inbox shared contracts.
 //
 // The v1 producer is the generic `approval.request`; its canonical decision
@@ -27,6 +29,36 @@ export type ApprovalRisk = "low" | "medium" | "high";
 export type ApprovalResolution = "open" | "accepted" | "rejected" | "closed_without_decision";
 export type ApprovalClosedReason = "expired" | "withdrawn" | "superseded" | "source_unavailable";
 
+export type SchedulerProposalAction = "create" | "pause" | "resume" | "cancel";
+
+export interface SchedulerCreateProposal {
+	kind: "scheduler";
+	action: "create";
+	threadId: string;
+	targetAgentId: string;
+	content: string;
+	trigger: ScheduleTriggerSpec;
+	/** Preview computed when the proposal was created; may be stale by decision time. */
+	nextFires: number[];
+}
+
+export interface SchedulerMutationProposal {
+	kind: "scheduler";
+	action: "pause" | "resume" | "cancel";
+	triggerId: string;
+}
+
+export type SchedulerProposal = SchedulerCreateProposal | SchedulerMutationProposal;
+
+export type ApprovalMaterializationState = "not_started" | "in_progress" | "succeeded" | "failed";
+
+export interface ApprovalMaterialization {
+	state: ApprovalMaterializationState;
+	error?: string;
+	ref?: string;
+	at?: number;
+}
+
 /** Agent-facing request shape; all strings are bounded by the service. */
 export interface ApprovalRequestInput {
 	subjectRef: string;
@@ -40,6 +72,8 @@ export interface ApprovalRequestInput {
 	targetRefs?: string[];
 	expiresInMs?: number;
 	supersedesApprovalId?: string;
+	/** Typed scheduler change; when present, an accepted decision materializes it. */
+	proposal?: SchedulerProposal;
 }
 
 /** Typed link on the approval card message (`messages.extra.approval`). */
@@ -57,6 +91,15 @@ export interface ApprovalDecisionExtra {
 	reason?: string;
 	terminalAt: number;
 	terminalBy: string;
+}
+
+export interface ApprovalMaterializationExtra {
+	v: 1;
+	approvalId: string;
+	state: "succeeded" | "failed";
+	ref?: string;
+	error?: string;
+	at: number;
 }
 
 /** Owner-scoped Needs Me item. v1 has exactly one kind. */
@@ -86,7 +129,26 @@ export interface ApprovalItem {
 	expiresAt?: number;
 	navigation: { threadId: string; messageId: string; originMessageId?: string };
 	receiptMessageId?: string;
+	proposal?: SchedulerProposal;
+	materialization?: ApprovalMaterialization;
 }
+
+/** Explicit operator attention request (`@operator`), not a binary approval. */
+export interface MentionItem {
+	kind: "mention";
+	mentionId: string;
+	source: { threadId: string; threadTitle: string | null; messageId: string; messageSeq: number };
+	author: { agentId: string; displayName?: string };
+	excerpt: string;
+	state: "open" | "replied";
+	unread: boolean;
+	createdAt: number;
+	replyMessageId?: string;
+	replyAt?: number;
+	navigation: { threadId: string; messageId: string };
+}
+
+export type NeedsMeItem = ApprovalItem | MentionItem;
 
 export interface NeedsMeCounts {
 	open: number;
@@ -108,6 +170,21 @@ export interface NeedsMeListResponse {
 
 export interface NeedsMeSummaryResponse extends NeedsMeCounts {
 	coverage: NeedsMeCoverage;
+	/** Optional for version skew with a v1 daemon that predates L1. */
+	mentions?: MentionCounts;
+}
+
+export interface MentionCounts {
+	open: number;
+	unread: number;
+	settled: number;
+}
+
+export interface MentionListResponse {
+	items: MentionItem[];
+	counts: MentionCounts;
+	coverage: NeedsMeCoverage;
+	nextCursor: string | null;
 }
 
 export interface ApprovalDecisionInput {

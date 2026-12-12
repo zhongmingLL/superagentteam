@@ -9,6 +9,8 @@ import type { ApprovalService } from "../../approvals/index.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
+import { buildSchedulerProposalApproval, SchedulerProposalError } from "../../scheduler/proposal.ts";
+import type { SchedulerStore } from "../../scheduler/store.ts";
 import type { ThreadStore } from "../../threads/store.ts";
 import type { LoopGuardService } from "../loop-guard.ts";
 
@@ -29,6 +31,7 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"request_approval",
 	"get_approval",
 	"withdraw_approval",
+	"propose_schedule",
 ] as const;
 
 export type A2ACredentialTool = (typeof A2A_CREDENTIAL_TOOL_NAMES)[number];
@@ -136,6 +139,7 @@ export interface A2AToolServiceDeps {
 	credentials: InvocationCredentialStore;
 	loopGuard: LoopGuardService;
 	approvals: ApprovalService;
+	schedulerStore?: SchedulerStore;
 	changeBus?: ChangeBus;
 	/** F075: kick the daemon drain immediately after a targeted tool admission. */
 	onQueueAdmitted?: (threadId: string) => void;
@@ -291,6 +295,47 @@ export class A2AToolService {
 			approvalId,
 			expectedRevision,
 		});
+	}
+
+	proposeSchedule(ctx: A2AToolContext, input: Record<string, unknown>): Record<string, unknown> {
+		const schedulerStore = this.deps.schedulerStore;
+		if (!schedulerStore) {
+			fail("invalid_input", "scheduler proposal surface is unavailable");
+		}
+		let draft: ReturnType<typeof buildSchedulerProposalApproval>;
+		try {
+			draft = buildSchedulerProposalApproval(
+				input,
+				{ threadId: ctx.threadId, userId: ctx.userId, callerAgentId: ctx.callerAgentId },
+				{
+					store: schedulerStore,
+					threads: this.deps.threads,
+					registry: this.deps.registry,
+				},
+				ctx.now ?? this.clock(),
+			);
+		} catch (error) {
+			if (error instanceof SchedulerProposalError) fail("invalid_input", error.message);
+			throw error;
+		}
+		const result = this.deps.approvals.request(draft.input, {
+			userId: ctx.userId,
+			agentId: ctx.callerAgentId,
+			threadId: ctx.threadId,
+			turnExecutionId: ctx.callerTurnExecutionId,
+			toolCallId: ctx.piExtToolCallId,
+			triggerMessageId: ctx.triggerMessageId ?? null,
+		});
+		return {
+			status: "open",
+			approvalId: result.approval.approval_id,
+			revision: result.approval.revision,
+			cardMessageId: result.approval.card_message_id,
+			expiresAt: result.approval.expires_at,
+			proposal: draft.proposal,
+			deduped: result.deduped,
+			replayed: result.replayed,
+		};
 	}
 
 	private admit(

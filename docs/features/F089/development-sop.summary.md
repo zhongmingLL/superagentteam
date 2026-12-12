@@ -66,31 +66,36 @@ related_features: [F089]
 |---|---|
 | kickoff | architect |
 | impl | coder |
-| quality_gate | coder + tester |
-| fresh_context | coder |
-| review | coder + reviewer |
-| merge | coder（operator 平台硬门） |
-| completion | architect + tester + acceptor（acceptance gate） |
+| quality_gate | coder（自检） |
+| review | reviewer + tester（coder 是被审作者） |
+| merge | coder（operator 只在硬门触发） |
+| completion | acceptor（architect / tester 提供输入） |
 
-## 七个 stage
+## 六个 stage
 
 | Stage | 什么时候用 | 关键产物 |
 |---|---|---|
 | `kickoff` | 新 feature、方向未定、价值取舍 | feature doc、BACKLOG 行、design decision |
 | `impl` | 代码、skill、脚本、执行面改动 | 隔离 worktree、RED/GREEN、UPSTREAM / KERNEL_GAPS 记录 |
-| `quality_gate` | 所有交付 | 验证命令 + 输出、愿景覆盖 |
-| `fresh_context` | 作者判断上下文盲点高 | finding 列表（不是 approval） |
-| `review` | 按风险选择独立验证 | non-author verdict、exact HEAD、severity + stance |
+| `quality_gate` | 所有交付 | coder 自检、验证命令 + 输出、愿景覆盖 |
+| `review` | 按风险选择独立验证 | reviewer verdict + tester 独立测试证据、exact HEAD、severity + stance |
 | `merge` | 进入受保护分支 | PR、五轴风险、验证 / review 证据、truth check |
-| `completion` | feature close / acceptance / 真相同步 | acceptance gate、AC 证据、BACKLOG 状态、愿景守护、closeout |
+| `completion` | feature close / acceptance / 真相同步 | acceptor 负责；acceptance gate、AC 证据、BACKLOG 状态、愿景守护、closeout |
 
 `required` 表示“必须处置”，不表示“必须按顺序执行”。小改动可以走
 docs / product fast lane，但必须记录跳过了什么、为什么。
 
-**与 Clowder 对齐：** 保持 7 个 stage；`plan` 是 `writing-plans` skill /
-lane，不单独成 stage；`acceptance` 是 completion 内的 gate，不单独成 stage。
-completion 在 merge 之后，因为它是 feature close（PR merged + check:features +
-独立守护 + AC/acceptance 证据），merge 只是代码集成。
+**与 Clowder 对齐：** 保留 kickoff / impl / quality_gate / review / merge /
+completion 6 个 stage；`fresh_context` 降为可选 skill / lane（Clowder 也标
+optional，且无稳定效果证据）；`plan` 是 `writing-plans` skill / lane；
+`acceptance` 是 completion 内的 gate。completion 在 merge 之后，因为它是
+feature close（PR merged + check:features + 独立守护 + AC/acceptance 证据），
+merge 只是代码集成。
+
+**职责澄清：** quality_gate = coder 自检；review = reviewer + tester（coder
+是被审作者）；merge = coder / merge owner，operator 只在硬门触发；completion =
+acceptor 负责，architect / tester 提供输入；fresh_context 是可选 skill/lane，
+不是 stage。
 
 ## 五轴风险路由
 
@@ -121,11 +126,11 @@ completion 在 merge 之后，因为它是 feature close（PR merged + check:fea
 | Gate | 证据 | 谁负责 |
 |---|---|---|
 | `design_gate` | 已接受的设计 / 决定、开放问题处置 | architect + operator |
-| `quality_gate` | 本次命令 + 输出、愿景覆盖、测试价值处置 | coder + tester |
-| `review_gate` | 非作者 verdict、exact HEAD、finding stance | reviewer |
-| `merge_gate` | 五轴风险、验证、review / fast lane、truth check | coder + operator |
-| `acceptance_gate`（completion 内） | 隔离环境、真实入口、对照 AC 的结果 | tester + acceptor |
-| `completion_gate` | 每条 AC 证据、BACKLOG 状态、设计真相 | architect + acceptor |
+| `quality_gate` | 本次命令 + 输出、愿景覆盖、测试价值处置 | coder |
+| `review_gate` | 非作者 verdict、tester 独立测试证据、exact HEAD、finding stance | reviewer + tester |
+| `merge_gate` | 五轴风险、验证、review / fast lane、truth check | coder（operator 只在硬门触发） |
+| `acceptance_gate`（completion 内） | tester 证据、隔离环境、真实入口、对照 AC 的结果 | acceptor |
+| `completion_gate` | 每条 AC 证据、BACKLOG 状态、设计真相 | acceptor（architect / tester 输入） |
 
 **诚实原则：** 机器没实现的规则必须标 `manual_only` 或 `unsupported`；
 不能把人工判断包装成机器 gate。

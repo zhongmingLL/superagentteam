@@ -1,6 +1,7 @@
 # F089 development SOP — machine definition draft.
-# 7 stages aligned with Clowder: kickoff / impl / quality_gate / fresh_context / review / merge / completion.
-# plan is a lane/skill (writing-plans); acceptance is a gate inside completion.
+# 6 stages: kickoff / impl / quality_gate / review / merge / completion.
+# fresh_context and plan are optional skills/lanes; acceptance is a gate inside completion.
+# completion follows merge because it is feature close (PR merged + check:features + guardian + acceptance).
 # Status: draft. This file is NOT runtime truth until F089.1 is approved and
 # the canonical location becomes sop-definitions/development.yaml.
 schema: superagentteam/sop-definition@v1
@@ -43,7 +44,7 @@ roles:
       restrictions: [不修改被审变更; 不批准自己的变更]
   - id: tester
     label: 测试
-    description: 独立验证行为 / 证据 / 契约；在 quality_gate 与 acceptance 执行测试。
+    description: 独立验证行为 / 证据 / 契约；在 review 与 acceptance 执行测试。
     maps_to: agent_sop_binding
     constraints: [independent_from_coder]
     agent_template:
@@ -94,30 +95,31 @@ gates:
   - id: quality_gate
     stage: quality_gate
     evidence: [command_runs, vision_coverage]
-    authority: coder + tester
+    authority: coder
     evaluator: manual + command_pattern
     must_survive: [MS-QUAL-1]
   - id: review_gate
     stage: review
-    evidence: [non_author_verdict, exact_head, findings_with_stance]
-    authority: reviewer
+    evidence: [non_author_verdict, test_evidence, exact_head, findings_with_stance]
+    authority: reviewer + tester
     evaluator: manual
     must_survive: [MS-REVIEW-1, MS-REVIEW-2, MS-REVIEW-3, MS-REVIEW-4, MS-REVIEW-5]
   - id: merge_gate
     stage: merge
     evidence: [risk_axes, verification, review_or_fast_lane, truth_check]
-    authority: coder + operator
+    authority: coder
+    operator_hard_gates: [third_party_pr, irreversible_git, close_feature, runtime_activation, credentials, external_release]
     evaluator: manual + command_pattern
     must_survive: [MS-MERGE-1, MS-MERGE-2, MS-MERGE-3, MS-MERGE-4, MS-MERGE-5, MS-MERGE-6, MS-MERGE-7, MS-MERGE-8]
   - id: acceptance_gate
     stage: completion
-    evidence: [isolated_environment, user_visible_result]
-    authority: tester + acceptor
+    evidence: [tester_evidence, isolated_environment, user_visible_result]
+    authority: acceptor
     evaluator: manual
   - id: completion_gate
     stage: completion
     evidence: [ac_evidence, backlog_truth, vision_guard]
-    authority: architect + acceptor
+    authority: acceptor
     evaluator: manual
     must_survive: [MS-LIFE-1]
 
@@ -146,6 +148,10 @@ lanes:
     trigger: 外部 PR / issue / 社区贡献
     effect: 走 opensource-ops；不把外部作者的修复球自动派给家猫
     forbidden_when: 未做 author / custody grounding
+  - id: fresh_context
+    trigger: author 判断上下文盲点收益足够
+    effect: 可选加载 fresh-context-review；finding generator，不是 approval / merge gate
+    forbidden_when: 当作固定前置或 approval
   - id: meta_risk
     trigger: 改 SOP 定义、skill catalog、gate / harness、风险 classifier 自身
     effect: high-assurance；非作者 reviewer 覆盖最终实质内容
@@ -297,7 +303,7 @@ stages:
     label: 自检
     mode: required
     description: 按影响面跑验证阶梯；没有 fresh 证据不得宣称完成。
-    required_roles: [coder, tester]
+    required_roles: [coder]
     skills: [superagentteam-quality-gate]
     artifacts: [verification_evidence]
     gates: [quality_gate]
@@ -342,26 +348,11 @@ stages:
           type: manual_only
           reason: 是否覆盖真实风险是语义判断。
 
-  - id: fresh_context
-    label: Fresh-context 预审
-    mode: optional
-    description: 作者判断当前上下文盲点高时，做一次 fresh-context finding 扫描。
-    required_roles: [coder]
-    skills: [superagentteam-fresh-context-review]
-    hard_rules: []
-    pitfalls:
-      - id: fresh-context-not-approval
-        text: Fresh-context 是 finding generator，不是 approval authority；不产出 verdict
-        severity: warn
-        predicate:
-          type: manual_only
-          reason: fresh-context 输出是自由文本 findings，不是结构化 verdict。
-
   - id: review
     label: 独立验证
     mode: required
-    description: 按风险选择独立验证源；作者不能审自己；verdict 覆盖最终实质 HEAD。
-    required_roles: [coder, reviewer]
+    description: reviewer 做代码检视，tester 做独立行为/证据验证；coder 是被审作者（不是 co-reviewer）；verdict 覆盖最终实质 HEAD。
+    required_roles: [reviewer, tester]
     skills: [superagentteam-request-review, superagentteam-receive-review]
     artifacts: [review_verdict]
     gates: [review_gate]
@@ -415,6 +406,13 @@ stages:
         predicate:
           type: manual_only
           reason: 需要检查 commit 内容与时机（MS-MERGE-3 / MS-REVIEW-3）。
+
+      - id: fresh-context-not-approval
+        text: Fresh-context 是 finding generator，不是 approval authority；不产出 verdict
+        severity: warn
+        predicate:
+          type: manual_only
+          reason: fresh-context 输出是自由文本 findings，不是结构化 verdict。
 
   - id: merge
     label: 合入
@@ -472,8 +470,8 @@ stages:
   - id: completion
     label: Feature close
     mode: required
-    description: feature close：每条 AC 有证据与处置；completion 内包含 acceptance gate（隔离验收 / 真实入口 / 对照 AC）、设计真相与 BACKLOG 同步；用户可见 / 愿景变化需独立守护。
-    required_roles: [architect, tester, acceptor]
+    description: acceptor 负责 feature close；每条 AC 有证据与处置；acceptance gate（隔离验收 / 真实入口 / 对照 AC）由 tester 提供证据、acceptor 判定；architect 提供设计真相输入；用户可见 / 愿景变化需独立守护。
+    required_roles: [acceptor]
     skills: [superagentteam-feat-lifecycle, superagentteam-acceptance]
     artifacts: [closeout, acceptance_record]
     gates: [acceptance_gate, completion_gate]

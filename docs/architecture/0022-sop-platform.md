@@ -195,27 +195,28 @@ gates:
   - id: quality_gate
     stage: quality_gate
     evidence: [command_runs, vision_coverage]
-    authority: coder + tester
+    authority: coder
     evaluator: manual + command_pattern
   - id: review_gate
     stage: review
     evidence: [non_author_verdict, exact_head, findings_with_stance]
-    authority: reviewer
+    authority: reviewer + tester
     evaluator: manual
   - id: merge_gate
     stage: merge
     evidence: [risk_axes, verification, review_or_fast_lane, truth_check]
-    authority: coder + operator
+    authority: coder
+    operator_hard_gates: [third_party_pr, irreversible_git, close_feature, runtime_activation, credentials, external_release]
     evaluator: manual + command_pattern
   - id: acceptance_gate
     stage: completion
     evidence: [isolated_environment, user_visible_result]
-    authority: tester + acceptor
+    authority: acceptor
     evaluator: manual
   - id: completion_gate
     stage: completion
     evidence: [ac_evidence, backlog_truth, vision_guard]
-    authority: architect + acceptor
+    authority: acceptor
     evaluator: manual
 
 stages:
@@ -270,6 +271,7 @@ stages:
 | `rule.owner` | 否 | 可选；缺省由 `stage.required_roles` + `gate.authority` 决定责任 |
 | `rule.predicate` | 是 | 机器 / 人工判定方式；见 §2.3 |
 | `gate.must_survive` | 否 | 引用冻结矩阵的 must-survive ID；非作者 review 逐条确认 |
+| `gate.operator_hard_gates` | 否 | 该 gate 下需要 operator 授权的硬门；routine merge 不默认触发 |
 
 ### 2.3 Predicate 词汇
 
@@ -502,16 +504,17 @@ vision_guardian: vision-agent, merge_owner: "human:operator"（D6）}`；
 
 | role | label | 责任 | 主要 stage |
 |---|---|---|---|
-| `architect` | 架构师 | 设计、架构、计划、AC、设计真相 | kickoff / completion |
-| `coder` | 编码 | 实现、自检、修复、merge 执行 | impl / quality_gate / fresh_context / review（作者）/ merge |
+| `architect` | 架构师 | 设计、架构、计划、AC、设计真相 | kickoff / completion（设计真相输入） |
+| `coder` | 编码 | 实现、自检、修复、merge 执行 | impl / quality_gate / review（被审作者）/ merge |
 | `reviewer` | 检视 | 非作者代码检视；severity + stance | review |
-| `tester` | 测试 | 独立测试 / 验证 / 证据 | quality_gate / completion（acceptance gate） |
-| `acceptor` | 验收 | 需求验收、close、用户结果对照 | completion（acceptance gate） |
+| `tester` | 测试 | 独立测试 / 验证 / 证据 | review（独立验证）/ acceptance 证据 |
+| `acceptor` | 验收 | 需求验收、close、用户结果对照 | completion（唯一 accountable） |
 
 **平台角色，不占开发 SOP 五角色：**
 
 - `operator`：human-only 硬门、愿景、不可逆操作、跨角色僵局。
-- `merge`：平台 hard gate，由 coder 执行合入动作 + operator 硬门；不是第六个
+- `merge`：平台 hard gate，由 coder / merge owner 执行合入；operator 只在
+  硬门触发，不是第六个
   SOP role。若 D6 选择 architect / operator 执行 merge，再调整。
 
 #### 2.7.3 Stage → required_roles（建议）
@@ -520,18 +523,32 @@ vision_guardian: vision-agent, merge_owner: "human:operator"（D6）}`；
 |---|---|---|
 | kickoff | architect | architect 立项与设计 |
 | impl | coder | coder 实现 |
-| quality_gate | coder + tester | coder 自检；tester 独立验证 |
-| fresh_context | coder | coder 触发可选 finding 扫描 |
-| review | coder + reviewer | reviewer 检视；coder 是被审作者 |
-| merge | coder | coder 执行合入；operator 平台硬门 |
-| completion | architect + tester + acceptor | acceptance gate + 设计真相 + close |
+| quality_gate | coder | coder 自检（Clowder quality-gate 语义） |
+| review | reviewer + tester | reviewer 检视 + tester 独立验证；coder 是被审作者 |
+| merge | coder | coder / merge owner 执行；operator 只在硬门触发 |
+| completion | acceptor | acceptor 负责 close；architect / tester 提供输入 |
 
-**与 Clowder 对齐：** 保持 Clowder 的 7 个 stage（kickoff / impl /
-quality_gate / fresh_context / review / merge / completion）。`plan` 是
-`writing-plans` skill / lane，不单独成 stage；`acceptance` 是 completion 内的
-gate，不单独成 stage。completion 在 merge 之后，因为它是 **feature close**：
-PR merged + check:features + 独立守护 + AC/acceptance 证据；merge 是代码集成，
-不是 feature 完成。
+**职责澄清：**
+
+- `fresh_context` 不是 stage：Clowder 也标 optional；它是 author-triggered
+  finding generator，不是 approval，也没有稳定效果证据。SAT 保留
+  `fresh-context-review` skill / lane，可选使用，不占 stage。
+- `quality_gate` 是 **coder 自检**（Clowder quality-gate 语义）；独立测试由
+  **tester** 在 `review` 执行，不把 self-check 改成 tester gate。
+- `review` 由 **reviewer + tester** 执行：reviewer 做代码检视，tester 做独立
+  行为/证据验证；**coder 是被审作者，不是 co-reviewer**。
+- `merge` 由 **coder / merge owner** 执行；operator 只在硬门触发（第三方 PR、
+  不可逆 Git、close feature、runtime 激活、凭证、外部发布），不是每次合入都
+  需要 operator。
+- `completion` 由 **acceptor 唯一负责**；architect 提供设计真相输入，tester
+  提供 acceptance 证据；不是三个 role 共同背锅。
+
+**与 Clowder 对齐：** 保留 kickoff / impl / quality_gate / review / merge /
+completion 6 个 stage；`fresh_context` 降为可选 skill / lane；`plan` 是
+`writing-plans` skill / lane；`acceptance` 是 completion 内的 gate。
+completion 在 merge 之后，因为它是 **feature close**：PR merged +
+check:features + 独立守护 + AC/acceptance 证据；merge 是代码集成，不是 feature
+完成。
 
 #### 2.7.4 Agent 创建 / 绑定
 
@@ -917,18 +934,22 @@ Review / acceptance 是 stage，不是独立 SOP。
 |---|---|---|---|---|
 | `kickoff` | lane | 新 feature / 方向未定 / 价值取舍 | architect | `feat-lifecycle` | feature doc、BACKLOG 行、design gate |
 | `impl` | required | 代码 / skill / 脚本 / 执行面 | coder | `worktree`、`tdd`、`debugging` | worktree、RED/GREEN、upstream 记录 |
-| `quality_gate` | required | 所有交付 | coder + tester | `quality-gate` | 验证命令 + 输出、愿景覆盖 |
-| `fresh_context` | optional | 作者判断上下文盲点高 | coder | `fresh-context-review` | findings（非 approval） |
-| `review` | required（处置） | 风险路由选择独立 review | coder + reviewer | `request-review` / `receive-review` | verdict、exact HEAD、finding stance |
-| `merge` | required | 进入受保护分支 | coder（+ operator 平台硬门） | `merge-gate` | PR、风险轴、验证、review / fast lane 证据 |
-| `completion` | required（feature close） | feature close / acceptance / 真相同步 | architect + tester + acceptor | `feat-lifecycle` + 验收 | acceptance gate、AC 证据、BACKLOG 状态、closeout |
+| `quality_gate` | required | 所有交付 | coder | `quality-gate` | 验证命令 + 输出、愿景覆盖 |
+| `review` | required（处置） | 风险路由选择独立 review | reviewer + tester | `request-review` / `receive-review` | verdict、test evidence、exact HEAD、finding stance |
+| `merge` | required | 进入受保护分支 | coder（operator 只硬门） | `merge-gate` | PR、风险轴、验证、review / fast lane 证据 |
+| `completion` | required（feature close） | feature close / acceptance / 真相同步 | acceptor（architect / tester 输入） | `feat-lifecycle` + 验收 | acceptance gate、AC 证据、BACKLOG 状态、closeout |
 
-**与 Clowder 对齐：** stage 集合保持 7 个（kickoff / impl / quality_gate /
-fresh_context / review / merge / completion）。`plan` 是 `writing-plans`
-skill / lane，不单独成 stage；`acceptance` 是 completion 内的 gate，不单独成
-stage。completion 在 merge 之后，因为它是 **feature close**：PR merged +
-check:features + 独立守护 + AC/acceptance 证据；merge 是代码集成，不是 feature
-完成。
+**与 Clowder 对齐：** stage 集合保持 kickoff / impl / quality_gate / review /
+merge / completion 6 个；`fresh_context` 降为可选 skill / lane（Clowder 也标
+optional，且无稳定效果证据）；`plan` 是 `writing-plans` skill / lane；
+`acceptance` 是 completion 内的 gate。completion 在 merge 之后，因为它是
+**feature close**：PR merged + check:features + 独立守护 + AC/acceptance
+证据；merge 是代码集成，不是 feature 完成。
+
+**职责澄清：** quality_gate = coder 自检；review = reviewer + tester（coder
+是被审作者）；merge = coder / merge owner，operator 只在硬门触发；completion =
+acceptor 负责，architect / tester 提供输入；fresh_context 是可选 skill/lane，
+不是 stage。
 
 **stage 不是串行状态机。** `required` 表示“必须处置”，不表示“必须按顺序
 全部执行”；小改动可以走产品快车道 / docs lane，但必须在对应 stage 记录
@@ -1045,8 +1066,9 @@ acceptor）；测试可临时绑定旧成员，但不能把 A/B/C/D 写进 SOP �
 所有待拍板项已打包到
 [`DP-F089`](decision-packets/2026-12-10-dp-f089-sop-platform.md)；本节不再维护
 第二份决策表。当前推荐摘要：agent-first SOP binding；thread SOP context
-可选 / 派生；开发 SOP 五角色；Clowder 7 stage；plan 是 skill / lane、
-acceptance 是 completion gate；merge 由 coder 执行 + operator 硬门。
+可选 / 派生；开发 SOP 五角色；6 stage；fresh_context / plan 是 skill / lane、
+acceptance 是 completion gate；merge 由 coder / merge owner 执行，operator
+只在硬门触发。
 
 ## 10. 参考
 

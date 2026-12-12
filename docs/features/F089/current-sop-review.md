@@ -110,7 +110,7 @@ related_features: [F089]
 | 隔离 → `worktree` | `A` | worktree 创建 / 销毁归 daemon / operator CLI；skill 只教工作纪律（MS-WT-1）。 |
 | 行为保护 → `tdd` / `debugging` | `K` | 保留。 |
 | 自检 → `quality-gate` | `K` | 保留。 |
-| Fresh-context → `fresh-context-review` | `K` | 保留；明确它是 finding generator，不是 approval。 |
+| Fresh-context → `fresh-context-review` | `K` | 保留为可选 skill/lane，不是 stage；finding generator，不是 approval。 |
 | 本地 review → `request-review` | `A` | “家里语境”改成“团队 / 项目语义”；reviewer 选择写进项目层。 |
 | 云端 review → cloud review | `?` | SAT 没有 cloud review 能力；见 §2 D3。先标“context-blind 等效来源”或 deferred，不写假命令。 |
 | 合入 → `merge-gate` | `K` | 保留。 |
@@ -156,7 +156,7 @@ related_features: [F089]
 | 用项目 canonical merge 命令；项目要求非作者 review 就满足，不绕 | `K` | 保留；正好支持 D1 选择 AGENTS 优先。 |
 | 合入后在隔离验收环境验证；不要拿线上用户数据做第一次测试 | `A` | 补“未合入改动在 feature checkout 验证”；与 completion 内 acceptance gate / SAT 铁律 4 对齐。 |
 | 缺失：exact HEAD / provenance / continuity / report carrier | `+` | 与 §5 交叉引用；MS-MERGE-1..3。 |
-| 缺失：merge 由谁执行 | `?` | coder + operator 硬门？architect？daemon merge service？见 §2 D6。 |
+| 缺失：merge 由谁执行 | `?` | coder / merge owner 执行；operator 只在硬门触发。见 §2 D6。 |
 | 缺失：operator 硬门 / 不可逆授权 | `+` | 把 AGENTS 的硬门清单（第三方 PR / 不可逆 Git / close feat / 生产数据 / runtime / 凭证 / 外部发布）写进 merge gate 的项目层。 |
 
 ### §7 Feature 生命周期（L149–L159）
@@ -168,7 +168,7 @@ related_features: [F089]
 | Phase 进度：真实进度 / 用户变化 / 剩余差距 / 下一步 | `K` | 保留。 |
 | Close gate：每条 AC 有证据和处置；用户可见 / 愿景变化需独立愿景守护 | `K` | 保留；补 acceptance 结果。 |
 | 不因 PR merged 就 close；结果验证通过才 close | `K` | 保留。 |
-| 缺失：acceptance / 需求验收 gate | `+` | 放 completion 内，不新增 stage；与 Clowder 7 stage 对齐。 |
+| 缺失：acceptance / 需求验收 gate | `+` | 放 completion 内，不新增 stage；保持 Clowder 核心 stage。 |
 | 缺失：BACKLOG done 行保留（SAT 项目 override） | `M` | 放项目层 / AGENTS，不写进通用 SOP。 |
 
 ### §8 安全与数据（L161–L170）
@@ -237,19 +237,21 @@ related_features: [F089]
 | ID | 问题 | 选项 / 推荐 | 不拍的后果 |
 |---|---|---|---|
 | D1 | 产品快车道“默认不选独立 review” vs `AGENTS.md` “code changes need non-author review” | A：AGENTS 优先，代码改动至少一个风险匹配的非作者 review；B：SOP 优先，低风险代码可作者合入；推荐 A（安全 / review 边界不放宽） | 同一条代码改动有两个相反规则；reviewer 与作者都会困惑 |
-| D2 | acceptance 作为 completion gate，还是独立 stage | 推荐 completion gate；用户可见 / merged 改动必须有验收证据，内部纯文档可标 n/a + reason | “需求验收”继续靠口头；独立 stage 则偏离 Clowder 7 stage |
+| D2 | acceptance 作为 completion gate，还是独立 stage | 推荐 completion gate；用户可见 / merged 改动必须有验收证据，内部纯文档可标 n/a + reason | “需求验收”继续靠口头；独立 stage 则偏离 Clowder 核心 stage |
 | D3 | SAT 没有 cloud review / context-blind 自动扫描 | A：定义“本地独立 reviewer / 外部扫描”等效来源；B：标 deferred，安全 / 数据 / 契约风险先只用本地 reviewer；推荐 A | 安全面规则不可执行，或逼 agent 写假 cloud 命令 |
 | D4 | SAT 没有 convention graph | A：用 `rg` / LSP / 现有 check scripts + 显式 references；B：先补 convention graph；推荐 A（先可用，后增强） | §9 变成不可执行条款 |
 | D5 | SOP 叙事用 unprefixed skill 名，catalog 用 `superagentteam-*` ID | A：逻辑名 + 映射表；B：统一用 catalog ID；推荐 A（叙事可读，runtime 用 ID） | skill 引用两套名字，路由 / 校验容易漂移 |
-| D6 | merge 由谁执行 | A：coder 在非作者 review 后执行合入 + operator 硬门；B：architect / operator；C：daemon merge service；推荐 A，不新增第六个 SOP role | merge gate 没有责任主体 |
+| D6 | merge 由谁执行 | A：coder / merge owner 执行；operator 只在硬门触发（第三方 PR / 不可逆 Git / close / runtime / 凭证 / 外部发布）；B：operator 每次合入；C：daemon merge service；推荐 A | 每次合入都找 operator 会把 operator 变 merge queue |
 | D7 | hotfix 两周升级 review 是否沿用 | A：沿用；B：按 SAT 节奏改；推荐 A，先沿用 proven 规则 | hotfix 治理断档 |
 | D8 | “用户可见结果”是否改成“约定的可验证结果” | 推荐改；内部 runtime / 契约 feature 也需要完成定义 | 基础设施 feature 无法用“用户可见”验收 |
 | D9 | AgentConfig.roleId 如何映射 SOP role | A：agent-first；agent 先绑 SOP + role，记录 `sopRoleBindings`；开发 SOP 五角色；roleId 只做 workflow hint；B：直接把 roleId 当 SOP role；推荐 A | 当前 UI 默认 `worker`，B 会让所有 agent 变成同一角色；gate 无法审计 |
 | D10 | Thread 是否要绑定 SOP | A：thread SOP context 可选 / 从 SOP-bound participants 派生；generic-only thread 无 context；B：thread 强制绑定 SOP；推荐 A | 强制绑定会挡住 generic agent 和混合团队；完全无 context 则 gate 归属不清 |
 
+> D11–D14（fresh_context / quality_gate / review / completion 的职责澄清）见 [`DP-F089`](../../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) §2；本表只保留当前 SOP 逐节 review 的决策。
+
 ## 3. 建议的下一步
 
-1. operator 先拍 D1 / D2 / D3 / D4 / D5 / D6 / D7 / D8 / D9 / D10。
+1. operator 先拍 DP-F089 的 D1–D14；本表 D1–D10 是逐节 review 的子集。
 2. 拍完后，F089.1 按这些决定写 `sop-definitions/development.yaml` 与新版
    `docs/SOP.md` 叙事；机器定义与叙事同步检查。
 3. 本次 F089 设计 PR 只更新设计 / review ledger，不直接改 `docs/SOP.md`；

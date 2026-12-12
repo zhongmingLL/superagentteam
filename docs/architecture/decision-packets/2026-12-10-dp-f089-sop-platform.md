@@ -34,12 +34,15 @@ skill 命名等 11 项按本 packet 拍板后进入 F089.1。
 | DP-SOP-3 context-blind review | **A** | 本地独立 reviewer / 外部扫描作为等效来源，cloud 自动化 deferred |
 | DP-SOP-4 convention graph | **A** | 先用 `rg` / LSP / check scripts + 显式 references |
 | DP-SOP-5 skill 命名 | **A** | SOP 叙事用逻辑名，catalog / runtime 用 `superagentteam-*` ID |
-| DP-SOP-6 merge 执行者 | **A** | coder 合入 + operator 硬门；不新增第六个 role |
+| DP-SOP-6 merge 执行者 | **A** | coder / merge owner 执行；operator 只在硬门触发 |
 | DP-SOP-7 hotfix 两周升级 review | **A** | 沿用 proven 规则 |
 | DP-SOP-8 结果定义 | **A** | “用户可见结果”放宽为“约定的可验证结果” |
 | DP-SOP-9 agent-first binding + 五角色 | **A** | agent 先绑 SOP role；五角色；generic agent 允许 |
 | DP-SOP-10 thread SOP binding | **A** | thread context 可选 / 派生，不强制 |
 | DP-SOP-11 A/B/C/D 退役时机 | **B** | F089.1 创建 role agents 后退役；不在设计期动 runtime |
+| DP-SOP-12 fresh_context | **A** | 降为可选 skill / lane，不占 stage |
+| DP-SOP-13 quality_gate / review 角色 | **A** | quality_gate=coder 自检；review=reviewer+tester |
+| DP-SOP-14 completion 负责 | **A** | acceptor 唯一负责；architect / tester 提供输入 |
 
 ## 2. 逐项决策
 
@@ -63,8 +66,8 @@ review”。两者不能同时成立。
 
 | 选项 | 行为 | 价值 | 代价 |
 |---|---|---|---|
-| **A（推荐）** | acceptance 作为 completion 内的 gate；用户可见 / merged 改动必须有验收证据；内部纯文档可 `n/a + reason` | 对齐 Clowder 7 stage；需求验收有落点；close 有证据 | completion 变重；需要 tester + acceptor |
-| B | acceptance 独立成 stage | 验收更显眼 | 偏离 Clowder 的 7 stage；stage 数量膨胀 |
+| **A（推荐）** | acceptance 作为 completion 内的 gate；用户可见 / merged 改动必须有验收证据；内部纯文档可 `n/a + reason` | 对齐 Clowder 核心 stage；需求验收有落点；close 有证据 | completion 变重；需要 tester + acceptor |
+| B | acceptance 独立成 stage | 验收更显眼 | 偏离 Clowder 核心 stage；stage 数量膨胀 |
 | C | 不做 acceptance | 最轻 | 继续靠口头；close 无法证明 |
 
 **推荐 A。** acceptance 是开发 SOP 的一部分（operator 2026-12-08 纠正），
@@ -108,12 +111,12 @@ close；SAT 把 acceptance 作为 completion gate，既保留验收，又不破�
 
 | 选项 | 行为 | 价值 | 代价 |
 |---|---|---|---|
-| **A（推荐）** | coder 在非作者 review 后执行合入 + operator 硬门 | 作者对结果负责；不新增第六个 role | coder 需要 merge 权限 / 保护分支规则 |
-| B | architect 执行 merge | 技术负责人把关 | architect 变成瓶颈；和“编码”职责分开 |
-| C | daemon merge service / operator | 最受控 | 当前没有该服务；operator 变 merge queue |
+| **A（推荐）** | coder / merge owner 在非作者 review 后执行合入；operator 只在硬门触发（第三方 PR / 不可逆 Git / close / runtime / 凭证 / 外部发布） | 作者对结果负责；routine merge 不打扰 operator；不新增第六个 role | coder 需要 merge 权限 / 保护分支规则 |
+| B | operator 每次合入 | 最受控 | operator 变成 merge queue；routine 合入也被阻塞 |
+| C | daemon merge service | 最自动化 | 当前没有该服务；需要额外实现 |
 
-**推荐 A。** merge 是平台 gate，不是 SOP 第六角色；coder + operator 硬门
-覆盖“执行 + 授权”。
+**推荐 A。** Clowder 的 routine merge 也由 gate 后的 merge owner 执行；
+operator 只守硬门，不是每次合入都审批。
 
 ### DP-SOP-7：hotfix 两周升级 review
 
@@ -173,6 +176,49 @@ fixture，不写进 SOP。
 **推荐 B。** 先让 F089.1 产出 architect/coder/reviewer/tester/acceptor
 role agents，再退役 A/B/C/D；不在设计 PR 里动 runtime 3005/3014。
 
+### DP-SOP-12：fresh_context 是否保留为 stage
+
+**调研结论：** Clowder 把 fresh-context 标为 **optional**，author-triggered，
+只产出 finding list，不产出 verdict；没有稳定效果/收益证据。它的价值是降低
+正式 reviewer 认知负荷，不是独立 gate。
+
+| 选项 | 行为 | 价值 | 代价 |
+|---|---|---|---|
+| **A（推荐）** | 降为可选 skill / lane；author 判断盲点收益足够时再用 | 去掉固定 stage 成本；保留能力 | 可能少一次提前发现 |
+| B | 保留 optional stage | 与 Clowder 的 optional fresh_context stage 完全一致 | 多一个用户觉得效果不明显的 stage |
+| C | 保留 mandatory stage | 最强制 | 明显过度流程化 |
+
+**推荐 A。** 保留 `fresh-context-review` 作为可选 skill / lane，不占 stage；
+如果后续 eval 证明 finding yield 足够，再升级为 optional stage。
+
+### DP-SOP-13：quality_gate 与 review 的角色
+
+**调研结论：** Clowder 的 `quality-gate` 是 **author self-check**（spec +
+evidence）；独立测试属于 review/verification，不属于 quality-gate。
+
+| 选项 | 行为 | 价值 | 代价 |
+|---|---|---|---|
+| **A（推荐）** | quality_gate=coder 自检；review=reviewer+tester；coder 是被审作者 | 对齐 Clowder；self-check 与独立验证分开 | review 需要两个角色（reviewer + tester） |
+| B | quality_gate=coder+tester | 测试更早介入 | 与 Clowder 语义不同；self-check 与独立测试混在一起 |
+| C | quality_gate=tester | 质量更独立 | coder 没有自检门；tester 变成质量 gate 的唯一 owner |
+
+**推荐 A。** quality_gate 是 coder 自检；review 由 reviewer（代码检视）+
+tester（独立行为/证据验证）执行；coder 是作者，不是 co-reviewer。
+
+### DP-SOP-14：completion 谁负责
+
+**调研结论：** Clowder completion 是 feature close / vision guardian；
+需要单一 accountable owner。SAT 五角色里，acceptor 最自然承担 close。
+
+| 选项 | 行为 | 价值 | 代价 |
+|---|---|---|---|
+| **A（推荐）** | acceptor 唯一负责 completion；architect 提供设计真相输入，tester 提供 acceptance 证据 | 责任清晰，不出现三猫共同背锅 | acceptor 需要吸收输入并做最终判断 |
+| B | architect + tester + acceptor 共同负责 | 覆盖全 | 没有单一责任人；出问题无法追责 |
+| C | architect 负责 completion | 设计真相强 | 验收/close 不是 architect 的核心职责 |
+
+**推荐 A。** completion 只有一个 accountable role：acceptor；architect /
+tester 是输入提供者，不是 co-owner。
+
 ## 3. 已定 / 不需拍
 
 - **五角色**（operator 2026-12-10）：architect / coder / reviewer / tester /
@@ -184,15 +230,15 @@ role agents，再退役 A/B/C/D；不在设计 PR 里动 runtime 3005/3014。
   第六角色。
 - **agent-first binding**（operator 2026-12-10）：agent 先绑 SOP；generic
   agent 只用 base + 平台能力；A/B/C/D 不写进 SOP。
-- **Stage model 对齐 Clowder**：保留 kickoff / impl / quality_gate /
-  fresh_context / review / merge / completion 共 7 个 stage；`plan` 是
-  `writing-plans` skill / lane，不单独成 stage；`acceptance` 是 completion
-  内 gate，不单独成 stage。completion 在 merge 后，因为它是 feature close
-  （PR merged + check:features + 独立守护 + AC/acceptance 证据）。
+- **Stage model**：保留 kickoff / impl / quality_gate / review / merge /
+  completion 共 6 个 stage；`fresh_context` 降为可选 skill / lane（DP-SOP-12）；
+  `plan` 是 `writing-plans` skill / lane；`acceptance` 是 completion 内 gate。
+  completion 在 merge 后，因为它是 feature close（PR merged + check:features +
+  独立守护 + AC/acceptance 证据）。
 - **Stage → role 映射**（建议，随 DP-SOP-2/6/9 一起确认）：
-  kickoff=architect；impl=coder；quality_gate=coder+tester；
-  fresh_context=coder；review=coder+reviewer；merge=coder+operator 硬门；
-  completion=architect+tester+acceptor（acceptance gate）。
+  kickoff=architect；impl=coder；quality_gate=coder（自检）；
+  review=reviewer+tester（coder 是被审作者）；merge=coder（operator 只硬门）；
+  completion=acceptor（architect / tester 提供输入）。
 
 ## 4. 落点
 
@@ -208,15 +254,18 @@ role agents，再退役 A/B/C/D；不在设计 PR 里动 runtime 3005/3014。
 - DP-SOP-2 不拍：acceptance 继续口头化，close 无法证明需求验收。
 - DP-SOP-3/4 不拍：安全 / 约定面规则不可执行，agent 会写假命令或跳过。
 - DP-SOP-5 不拍：skill 引用两套名字，路由 / 校验漂移。
-- DP-SOP-6 不拍：merge 没有责任主体，容易 self-merge 或无人合入。
+- DP-SOP-6 不拍：merge 没有责任主体，或者每次合入都找 operator。
 - DP-SOP-7 不拍：hotfix 治理断档。
 - DP-SOP-8 不拍：基础设施 feature 无法定义“完成”。
 - DP-SOP-9/10 不拍：agent-first 模型无法进入 F089.1；thread / role 归属继续
   模糊。
 - DP-SOP-11 不拍：A/B/C/D 退役时间不确定，runtime catalog 继续混测试成员。
+- DP-SOP-12 不拍：fresh_context 继续占 stage 但效果不明显。
+- DP-SOP-13 不拍：quality_gate / review 的 coder、reviewer、tester 职责继续混淆。
+- DP-SOP-14 不拍：completion 没有单一负责人，close 无法追责。
 
 ## 6. 拍板记录
 
-待 operator 回复：`DP-SOP-1..11 = ?`。
+待 operator 回复：`DP-SOP-1..14 = ?`。
 
 [宪宪/deepseek-flash🐾]

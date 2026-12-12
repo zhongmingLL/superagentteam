@@ -11,6 +11,7 @@ related_features: [F089]
 # 开发 SOP 人类摘要（草案）
 
 > 机器定义：[`development.sop.draft.yaml`](development.sop.draft.yaml)
+> Canonical machine definition（F089.1）：[`sop-definitions/develop-sop.yaml`](../../../sop-definitions/develop-sop.yaml)
 > 角色 workflow / prompt 草案：[`workflow-triggers.draft.yaml`](workflow-triggers.draft.yaml)
 > 平台设计：[`../../architecture/0022-sop-platform.md`](../../architecture/0022-sop-platform.md)
 > **状态：draft。** 本摘要解释开发 SOP 怎么用；id / skill / gate / rule 的

@@ -10,6 +10,10 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_thread_context",
 	"superagentteam_hold_ball",
 	"superagentteam_get_hold_status",
+	"superagentteam_request_approval",
+	"superagentteam_get_approval",
+	"superagentteam_withdraw_approval",
+	"superagentteam_propose_schedule",
 ] as const;
 
 export type A2A_V1ToolName = (typeof A2A_V1_TOOL_NAMES)[number];
@@ -22,6 +26,10 @@ export const A2A_PROMPT_GUIDELINES = [
 	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
 	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
 	"After a hold wake, re-evaluate nextStep against the current thread and user instructions; do not blindly execute a stale instruction.",
+	"Use superagentteam_request_approval when a concrete action or plan needs an operator decision. Never fabricate approval cards with rich blocks or plain text; text asking for approval is not a durable request.",
+	"To get the operator's attention, put @operator at the start of a line in your ordinary final response; it appears in Needs Me. This is an attention marker, not A2A routing, and no tool call is needed. An @ mention inside ordinary prose does not create an attention item.",
+	"An approval is a decision request, not a Task, custody, or action lease. Acceptance is not execution: verify the decision receipt and execute the action yourself.",
+	"Do not request approval for status updates, ordinary questions, or permissions you already have.",
 ] as const;
 
 export interface A2A_V1ToolSpec {
@@ -177,6 +185,115 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 			properties: {
 				holdId: { type: "string", minLength: 1 },
 			},
+		},
+	},
+	{
+		name: "superagentteam_request_approval",
+		description:
+			"Create a durable operator approval request for a concrete action or plan. Use when the operator must decide before you proceed; not for status updates, ordinary questions, or permissions you already have. The same requester + subjectRef reuses the open request; pass supersedesApprovalId to replace it. Approval is a decision only, never proof that the action was executed.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["subjectRef", "title", "summary", "impact", "requestKind", "actionKind"],
+			properties: {
+				subjectRef: { type: "string", minLength: 1, maxLength: 200 },
+				title: { type: "string", minLength: 1, maxLength: 200 },
+				summary: { type: "string", minLength: 1, maxLength: 2_000 },
+				impact: { type: "string", minLength: 1, maxLength: 2_000 },
+				requestKind: { type: "string", enum: ["action", "plan"] },
+				actionKind: { type: "string", enum: ["read_only", "write", "destructive", "external"] },
+				risk: { type: "string", enum: ["low", "medium", "high"] },
+				planMd: { type: "string", minLength: 1, maxLength: 16_000 },
+				targetRefs: {
+					type: "array",
+					items: { type: "string", minLength: 1, maxLength: 500 },
+					maxItems: 20,
+				},
+				expiresInMs: { type: "integer", minimum: 300_000, maximum: 2_592_000_000 },
+				supersedesApprovalId: { type: "string", minLength: 1, maxLength: 200 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_get_approval",
+		description:
+			"Read an approval request in your thread by exact approvalId or stable subjectRef. Use after a wake or before acting on a decision; the result includes resolution, revision, reason, and receiptMessageId. Read-only.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			properties: {
+				approvalId: { type: "string", minLength: 1, maxLength: 200 },
+				subjectRef: { type: "string", minLength: 1, maxLength: 200 },
+			},
+			oneOf: [{ required: ["approvalId"] }, { required: ["subjectRef"] }],
+		},
+	},
+	{
+		name: "superagentteam_withdraw_approval",
+		description:
+			"Withdraw your own open approval request before the operator decides. Requires the exact current revision. This closes the request without a decision; it is not an operator reject or a way to decide your own request.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["approvalId", "expectedRevision"],
+			properties: {
+				approvalId: { type: "string", minLength: 1, maxLength: 200 },
+				expectedRevision: { type: "integer", minimum: 1 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_propose_schedule",
+		description:
+			"Create a durable operator approval request for a scheduler change (create, pause, resume, or cancel). The operator decides in Needs Me/Approval Hub; acceptance materializes the schedule change and records an execution result. Do not use this to execute a schedule change immediately or without an approval.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["action", "rationale"],
+			properties: {
+				action: { type: "string", enum: ["create", "pause", "resume", "cancel"] },
+				rationale: { type: "string", minLength: 1, maxLength: 2_000 },
+				title: { type: "string", minLength: 1, maxLength: 200 },
+				threadId: { type: "string", minLength: 1, maxLength: 200 },
+				targetAgentId: { type: "string", minLength: 1, maxLength: 200 },
+				content: { type: "string", minLength: 1, maxLength: 4_000 },
+				trigger: {
+					type: "object",
+					additionalProperties: false,
+					required: ["kind"],
+					properties: {
+						kind: { type: "string", enum: ["once", "cron"] },
+						fireAt: { type: "integer", minimum: 1 },
+						expression: { type: "string", minLength: 1, maxLength: 200 },
+						timezone: { type: "string", minLength: 1, maxLength: 100 },
+					},
+					oneOf: [
+						{ properties: { kind: { const: "once" } }, required: ["kind", "fireAt"] },
+						{ properties: { kind: { const: "cron" } }, required: ["kind", "expression", "timezone"] },
+					],
+				},
+				triggerId: { type: "string", minLength: 1, maxLength: 200 },
+				expiresInMs: { type: "integer", minimum: 300_000, maximum: 2_592_000_000 },
+				supersedesApprovalId: { type: "string", minLength: 1, maxLength: 200 },
+			},
+			oneOf: [
+				{
+					properties: { action: { const: "create" } },
+					required: ["action", "rationale", "content", "trigger"],
+				},
+				{
+					properties: { action: { const: "pause" } },
+					required: ["action", "rationale", "triggerId"],
+				},
+				{
+					properties: { action: { const: "resume" } },
+					required: ["action", "rationale", "triggerId"],
+				},
+				{
+					properties: { action: { const: "cancel" } },
+					required: ["action", "rationale", "triggerId"],
+				},
+			],
 		},
 	},
 ];

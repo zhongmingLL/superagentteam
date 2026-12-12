@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { useSessionStore } from "@/domains/session/store";
 import { consumeReturnTo, rememberReturnTo } from "@/lib/return-to";
 import { HomePage } from "./app/HomePage";
+import { NeedsMePage } from "./app/NeedsMePage";
 import { ReloginPage } from "./app/ReloginPage";
 import { ScheduledPage } from "./app/ScheduledPage";
 import { SettingsPage } from "./app/SettingsPage";
@@ -54,6 +55,7 @@ export function App() {
 				<Route index element={<HomePage />} />
 				<Route path="thread/:threadId" element={<ThreadPage />} />
 				<Route path="scheduled" element={<ScheduledPage />} />
+				<Route path="needs-me" element={<NeedsMePage />} />
 				<Route path="settings" element={<SettingsPage />} />
 			</Route>
 			<Route path="*" element={<Navigate to="/" replace />} />

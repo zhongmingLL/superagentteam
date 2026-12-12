@@ -1,13 +1,17 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import { MAX_A2A_DEPTH, type StoredMessage } from "@superagentteam/shared/types";
+import { type ApprovalRequestInput, MAX_A2A_DEPTH, type StoredMessage } from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
 import type { ChangeBus } from "../../../infrastructure/events/bus.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
+import type { ApprovalService } from "../../approvals/index.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
 import type { MessageStore } from "../../messages/store.ts";
+import { hasLineStartOperatorMention } from "../../messages/user-mention.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
+import { buildSchedulerProposalApproval, SchedulerProposalError } from "../../scheduler/proposal.ts";
+import type { SchedulerStore } from "../../scheduler/store.ts";
 import type { ThreadStore } from "../../threads/store.ts";
 import type { LoopGuardService } from "../loop-guard.ts";
 
@@ -25,6 +29,10 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"thread_context",
 	"hold_ball",
 	"get_hold_status",
+	"request_approval",
+	"get_approval",
+	"withdraw_approval",
+	"propose_schedule",
 ] as const;
 
 export type A2ACredentialTool = (typeof A2A_CREDENTIAL_TOOL_NAMES)[number];
@@ -131,6 +139,8 @@ export interface A2AToolServiceDeps {
 	queue: QueueLedgerStore;
 	credentials: InvocationCredentialStore;
 	loopGuard: LoopGuardService;
+	approvals: ApprovalService;
+	schedulerStore?: SchedulerStore;
 	changeBus?: ChangeBus;
 	/** F075: kick the daemon drain immediately after a targeted tool admission. */
 	onQueueAdmitted?: (threadId: string) => void;
@@ -166,12 +176,6 @@ export function normalizeTargets(raw: readonly A2ATarget[] | undefined): A2ATarg
 		targets.push({ kind: "agent", id: target.id });
 	}
 	return targets;
-}
-
-function hasLineStartOperatorMention(body: string): boolean {
-	// v1 tolerates horizontal whitespace before @operator; "line-start" means
-	// the first non-space token on a line.
-	return /^[ \t]*@operator(?=\s|$)/m.test(body);
 }
 
 /** 0007 §3.7: the invocation credential owns the A2A tool allowlist. */
@@ -238,6 +242,94 @@ export class A2AToolService {
 			sourceThreadId: admitted.sourceThreadId,
 			targetThreadId: admitted.targetThreadId,
 			...(admitted.warnPingPong ? { warnPingPong: true } : {}),
+		};
+	}
+
+	requestApproval(ctx: A2AToolContext, input: Record<string, unknown>): Record<string, unknown> {
+		const result = this.deps.approvals.request(input as unknown as ApprovalRequestInput, {
+			userId: ctx.userId,
+			agentId: ctx.callerAgentId,
+			threadId: ctx.threadId,
+			turnExecutionId: ctx.callerTurnExecutionId,
+			toolCallId: ctx.piExtToolCallId,
+			triggerMessageId: ctx.triggerMessageId ?? null,
+		});
+		return {
+			status: "open",
+			approvalId: result.approval.approval_id,
+			revision: result.approval.revision,
+			cardMessageId: result.approval.card_message_id,
+			expiresAt: result.approval.expires_at,
+			deduped: result.deduped,
+			replayed: result.replayed,
+		};
+	}
+
+	getApproval(ctx: A2AToolContext, input: Record<string, unknown>): unknown {
+		const approvalId = typeof input.approvalId === "string" ? input.approvalId.trim() : "";
+		const subjectRef = typeof input.subjectRef === "string" ? input.subjectRef.trim() : "";
+		if (approvalId !== "" && subjectRef !== "") {
+			fail("invalid_input", "approvalId and subjectRef are mutually exclusive");
+		}
+		if (approvalId === "" && subjectRef === "") {
+			fail("invalid_input", "approvalId or subjectRef is required");
+		}
+		return approvalId !== ""
+			? this.deps.approvals.getForAgent(ctx.userId, ctx.threadId, approvalId)
+			: this.deps.approvals.getForAgentBySubject(ctx.userId, ctx.threadId, ctx.callerAgentId, subjectRef);
+	}
+
+	withdrawApproval(ctx: A2AToolContext, input: Record<string, unknown>): unknown {
+		const approvalId = typeof input.approvalId === "string" ? input.approvalId.trim() : "";
+		const expectedRevision = input.expectedRevision;
+		if (approvalId === "") fail("invalid_input", "approvalId is required");
+		if (typeof expectedRevision !== "number" || !Number.isInteger(expectedRevision) || expectedRevision < 1) {
+			fail("invalid_input", "expectedRevision must be a positive integer");
+		}
+		return this.deps.approvals.withdraw(ctx.userId, ctx.threadId, ctx.callerAgentId, {
+			approvalId,
+			expectedRevision,
+		});
+	}
+
+	proposeSchedule(ctx: A2AToolContext, input: Record<string, unknown>): Record<string, unknown> {
+		const schedulerStore = this.deps.schedulerStore;
+		if (!schedulerStore) {
+			fail("invalid_input", "scheduler proposal surface is unavailable");
+		}
+		let draft: ReturnType<typeof buildSchedulerProposalApproval>;
+		try {
+			draft = buildSchedulerProposalApproval(
+				input,
+				{ threadId: ctx.threadId, userId: ctx.userId, callerAgentId: ctx.callerAgentId },
+				{
+					store: schedulerStore,
+					threads: this.deps.threads,
+					registry: this.deps.registry,
+				},
+				ctx.now ?? this.clock(),
+			);
+		} catch (error) {
+			if (error instanceof SchedulerProposalError) fail("invalid_input", error.message);
+			throw error;
+		}
+		const result = this.deps.approvals.request(draft.input, {
+			userId: ctx.userId,
+			agentId: ctx.callerAgentId,
+			threadId: ctx.threadId,
+			turnExecutionId: ctx.callerTurnExecutionId,
+			toolCallId: ctx.piExtToolCallId,
+			triggerMessageId: ctx.triggerMessageId ?? null,
+		});
+		return {
+			status: "open",
+			approvalId: result.approval.approval_id,
+			revision: result.approval.revision,
+			cardMessageId: result.approval.card_message_id,
+			expiresAt: result.approval.expires_at,
+			proposal: draft.proposal,
+			deduped: result.deduped,
+			replayed: result.replayed,
 		};
 	}
 

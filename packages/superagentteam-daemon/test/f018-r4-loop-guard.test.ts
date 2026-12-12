@@ -10,6 +10,7 @@ import { MultiMentionOrchestrator } from "../src/domains/a2a/multi-mention/orche
 import { MultiMentionStore } from "../src/domains/a2a/multi-mention/store.ts";
 import { type A2AToolContext, A2AToolError, A2AToolService } from "../src/domains/a2a/tools/tool-service.ts";
 import { buildRegistry } from "../src/domains/agents/registry.ts";
+import { ApprovalService, ApprovalStore } from "../src/domains/approvals/index.ts";
 import { InvocationCredentialStore } from "../src/domains/credentials/store.ts";
 import { InvocationAttemptStore, InvocationRecordStore, TurnExecutionStore } from "../src/domains/invocation/index.ts";
 import { MessageStore } from "../src/domains/messages/store.ts";
@@ -292,6 +293,14 @@ describe("F018 R4-b loop guard", () => {
 			queue: w.queue,
 			credentials: w.credentials,
 			loopGuard: w.guard,
+			approvals: new ApprovalService({
+				db: w.fd.db,
+				store: new ApprovalStore(w.fd.db),
+				threads: w.threads,
+				messages: w.messages,
+				queue: w.queue,
+				registry: w.registry,
+			}),
 		});
 		const messagesBefore = w.messages.getByThread("t1", 50).length;
 		const result = service.postMessage(
@@ -344,6 +353,14 @@ describe("F018 R4-b loop guard", () => {
 			queue: w.queue,
 			credentials: w.credentials,
 			loopGuard: { checkPush: () => ({ count: 4, warn: false, block: true }) } as unknown as LoopGuardService,
+			approvals: new ApprovalService({
+				db: w.fd.db,
+				store: new ApprovalStore(w.fd.db),
+				threads: w.threads,
+				messages: w.messages,
+				queue: w.queue,
+				registry: w.registry,
+			}),
 		});
 		const ctx: A2AToolContext = {
 			threadId: "t1",

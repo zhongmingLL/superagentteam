@@ -415,7 +415,7 @@ describe("T1/T2 full flow (0007 §3.6/§3.9)", () => {
 // T2 guards
 // ------------------------------------------------------------------
 describe("T2 RouteResponseCommitter", () => {
-	function seedRichResponse(w: ReturnType<typeof makeWorld>, richBlocks: RichBlock[]) {
+	function seedRichResponse(w: ReturnType<typeof makeWorld>, richBlocks: RichBlock[], content = "body") {
 		const invocationId = "inv-rich";
 		w.records.create({
 			invocationId,
@@ -491,7 +491,7 @@ describe("T2 RouteResponseCommitter", () => {
 			parentInvocationId: invocationId,
 			threadId: "t1",
 			agentId: "a1",
-			content: "body",
+			content,
 			toolEvents: [],
 			thinking: null,
 			richBlocks,
@@ -523,6 +523,22 @@ describe("T2 RouteResponseCommitter", () => {
 		const outcome = w.committer.commit({ turnExecutionId: "te-rich", responseText: "fallback body" });
 		expect(outcome.outcome).toBe("committed");
 		expect(w.messages.get("rm-rich")?.content).toBe("fallback body");
+	});
+
+	it("sets mentionsUser when the final response starts with @operator", () => {
+		const w = makeWorld();
+		seedRichResponse(w, [], "@operator 请确认这次发布");
+		const outcome = w.committer.commit({ turnExecutionId: "te-rich", responseText: "ignored" });
+		expect(outcome.outcome).toBe("committed");
+		expect(w.messages.get("rm-rich")?.mentionsUser).toBe(true);
+	});
+
+	it("does not set mentionsUser for inline or token-continuation @operator", () => {
+		const w = makeWorld();
+		seedRichResponse(w, [], "please ask @operator123 about this");
+		const outcome = w.committer.commit({ turnExecutionId: "te-rich", responseText: "ignored" });
+		expect(outcome.outcome).toBe("committed");
+		expect(w.messages.get("rm-rich")?.mentionsUser).toBe(false);
 	});
 
 	it("T4 recovery preserves draft rich blocks when T2 did not run", () => {

@@ -14,6 +14,8 @@ import { scheduledTriggerMigration } from "./013-scheduled-triggers.ts";
 import { holdMigration } from "./014-holds.ts";
 import { holdCommandMigration } from "./015-hold-commands.ts";
 import { responseReplyToBackfillMigration } from "./016-response-reply-to-backfill.ts";
+import { approvalsMigration } from "./017-approvals.ts";
+import { approvalMaterializationMigration } from "./018-approval-materialization.ts";
 
 /**
  * F018 migration unit. 0005 §4.2 defines the v1 table set; migrations are
@@ -43,6 +45,8 @@ export const F018_MIGRATIONS: readonly ControlMigration[] = [
 	holdMigration,
 	holdCommandMigration,
 	responseReplyToBackfillMigration,
+	approvalsMigration,
+	approvalMaterializationMigration,
 ];
 
 export function assertF018MigrationSet(migrations: readonly ControlMigration[]): void {

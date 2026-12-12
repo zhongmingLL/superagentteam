@@ -52,11 +52,12 @@ function insertMessage(
 		extra = null,
 		toolEvents = null,
 		lifecycle = null,
+		mentionsUser = false,
 	},
 ) {
 	db.prepare(
 		`INSERT INTO messages (id, thread_id, seq, author_kind, author_id, body_md, reply_to, tool_events_json, lifecycle_json, extra_json, mentions_user, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 	).run(
 		`msg:${threadId}:${seq}`,
 		threadId,
@@ -68,6 +69,7 @@ function insertMessage(
 		toolEvents === null ? null : JSON.stringify(toolEvents),
 		lifecycle === null ? null : JSON.stringify(lifecycle),
 		extra === null ? null : JSON.stringify(extra),
+		mentionsUser ? 1 : 0,
 		createdAt,
 		createdAt,
 	);
@@ -180,6 +182,262 @@ function seedReceiptThread(thread) {
 		},
 	});
 	updateThreadActivity(db, thread.id, base + 63_000);
+	db.close();
+}
+
+function seedApprovalThread(thread) {
+	const db = openDb();
+	const now = Date.now();
+	const triggerId = `msg:${thread.id}:1`;
+	const settledCardId = `msg:${thread.id}:2`;
+	const settledReceiptId = `msg:${thread.id}:3`;
+	const openCardId = `msg:${thread.id}:4`;
+	const rejectCardId = `msg:${thread.id}:8`;
+	const schedulerCardId = `msg:${thread.id}:9`;
+	const schedulerReceiptId = `msg:${thread.id}:10`;
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 1,
+		authorId: thread.createdBy,
+		body: "请审批这次发布，先看方案再决定。",
+		createdAt: now - 10 * 60_000,
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 2,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "审批请求：昨天的发布\n\n确认昨天构建已通过验收。\n\n批准后的影响：仅记录决定，不自动执行。",
+		createdAt: now - 9 * 60_000,
+		extra: { approval: { v: 1, approvalId: "appr:f090-settled" } },
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 3,
+		authorKind: "system",
+		authorId: "approval",
+		body: "审批结果：已批准「昨天的发布」。这只是 operator 的决定，不代表动作已执行；请 requester 自行核对后执行。",
+		createdAt: now - 8 * 60_000,
+		extra: {
+			targetAgentIds: ["f064-agent"],
+			approvalDecision: {
+				v: 1,
+				approvalId: "appr:f090-settled",
+				resolution: "accepted",
+				terminalAt: now - 8 * 60_000,
+				terminalBy: thread.createdBy,
+			},
+		},
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 4,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "审批请求：发布 F090 到生产\n\n部署 F090 到生产环境。\n\n批准后的影响：生产环境会收到新构建，不做数据库迁移。",
+		createdAt: now - 6 * 60_000,
+		extra: { approval: { v: 1, approvalId: "appr:f090-open" } },
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 5,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "@operator 这条已经回复过了，用于验证已处理态。",
+		createdAt: now - 5 * 60_000,
+		mentionsUser: true,
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 6,
+		authorKind: "user",
+		authorId: thread.createdBy,
+		body: "收到，这条已经处理。",
+		createdAt: now - 4 * 60_000,
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 7,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "@operator 发布窗口选周五还是周六？我倾向周五，但回滚窗口会更短。",
+		createdAt: now - 3 * 60_000,
+		mentionsUser: true,
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 8,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "审批请求：拒绝流程测试\n\n验证拒绝必须填写理由。\n\n批准后的影响：仅记录决定，不自动执行。",
+		createdAt: now - 2 * 60_000,
+		extra: { approval: { v: 1, approvalId: "appr:f090-reject" } },
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 9,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "审批请求：每日 CI 汇总\n\n每天汇总 CI 失败项。\n\n批准后的影响：将创建一个定时消息。",
+		createdAt: now - 90_000,
+		extra: { approval: { v: 1, approvalId: "appr:f090-scheduler" } },
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 10,
+		authorKind: "system",
+		authorId: "approval",
+		body: "审批结果：已批准「定时任务提案：每日 CI 汇总」。决定已记录；系统将执行定时任务变更，结果会随后写入本 thread。",
+		createdAt: now - 80_000,
+		extra: {
+			approvalDecision: {
+				v: 1,
+				approvalId: "appr:f090-scheduler",
+				resolution: "accepted",
+				terminalAt: now - 80_000,
+				terminalBy: thread.createdBy,
+			},
+		},
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 11,
+		authorKind: "system",
+		authorId: "approval",
+		body: "审批执行结果：定时任务变更已完成（sched:demo）。",
+		createdAt: now - 79_000,
+		extra: {
+			approvalMaterialization: {
+				v: 1,
+				approvalId: "appr:f090-scheduler",
+				state: "succeeded",
+				ref: "sched:demo",
+				at: now - 79_000,
+			},
+		},
+	});
+	db.prepare(
+		`INSERT INTO approval_requests (
+			approval_id, producer_id, owner_user_id, requester_agent_id, source_thread_id, source_message_id,
+			source_turn_execution_id, card_message_id, card_message_seq, request_tool_call_id, subject_ref,
+			title, summary, impact, request_kind, action_kind, risk, plan_md, target_refs_json,
+			resolution, closed_reason, terminal_at, terminal_by, decision_reason, decision_operation_id,
+			receipt_message_id, revision, expires_at, created_at, updated_at
+		) VALUES (?, 'approval.request', ?, 'f064-agent', ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 'action', 'write', 'medium', NULL, '[]', ?, NULL, ?, ?, NULL, NULL, ?, ?, ?, ?, ?)`,
+	).run(
+		"appr:f090-settled",
+		thread.createdBy,
+		thread.id,
+		triggerId,
+		settledCardId,
+		2,
+		"tool:f090-settled",
+		"release:yesterday",
+		"昨天的发布",
+		"确认昨天构建已通过验收。",
+		"仅记录决定，不自动执行。",
+		"accepted",
+		now - 8 * 60_000,
+		thread.createdBy,
+		settledReceiptId,
+		2,
+		now + 7 * 24 * 60 * 60_000,
+		now - 9 * 60_000,
+		now - 8 * 60_000,
+	);
+	db.prepare(
+		`INSERT INTO approval_requests (
+			approval_id, producer_id, owner_user_id, requester_agent_id, source_thread_id, source_message_id,
+			source_turn_execution_id, card_message_id, card_message_seq, request_tool_call_id, subject_ref,
+			title, summary, impact, request_kind, action_kind, risk, plan_md, target_refs_json,
+			resolution, closed_reason, terminal_at, terminal_by, decision_reason, decision_operation_id,
+			receipt_message_id, revision, expires_at, created_at, updated_at
+		) VALUES (?, 'approval.request', ?, 'f064-agent', ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 'action', 'write', 'medium', ?, '[]', 'open', NULL, NULL, NULL, NULL, NULL, NULL, 1, ?, ?, ?)`,
+	).run(
+		"appr:f090-open",
+		thread.createdBy,
+		thread.id,
+		triggerId,
+		openCardId,
+		4,
+		"tool:f090-open",
+		"release:f090",
+		"发布 F090 到生产",
+		"部署 F090 到生产环境。",
+		"生产环境会收到新构建，不做数据库迁移。",
+		"Step 1: build\nStep 2: deploy\nStep 3: verify",
+		now + 7 * 24 * 60 * 60_000,
+		now - 6 * 60_000,
+		now - 6 * 60_000,
+	);
+	db.prepare(
+		`INSERT INTO approval_requests (
+			approval_id, producer_id, owner_user_id, requester_agent_id, source_thread_id, source_message_id,
+			source_turn_execution_id, card_message_id, card_message_seq, request_tool_call_id, subject_ref,
+			title, summary, impact, request_kind, action_kind, risk, plan_md, target_refs_json,
+			resolution, closed_reason, terminal_at, terminal_by, decision_reason, decision_operation_id,
+			receipt_message_id, revision, expires_at, created_at, updated_at
+		) VALUES (?, 'approval.request', ?, 'f064-agent', ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 'action', 'write', 'medium', NULL, '[]', 'open', NULL, NULL, NULL, NULL, NULL, NULL, 1, ?, ?, ?)`,
+	).run(
+		"appr:f090-reject",
+		thread.createdBy,
+		thread.id,
+		triggerId,
+		rejectCardId,
+		8,
+		"tool:f090-reject",
+		"release:reject",
+		"拒绝流程测试",
+		"验证拒绝必须填写理由。",
+		"仅记录决定，不自动执行。",
+		now + 7 * 24 * 60 * 60_000,
+		now - 2 * 60_000,
+		now - 2 * 60_000,
+	);
+	db.prepare(
+		`INSERT INTO approval_requests (
+			approval_id, producer_id, owner_user_id, requester_agent_id, source_thread_id, source_message_id,
+			source_turn_execution_id, card_message_id, card_message_seq, request_tool_call_id, subject_ref,
+			title, summary, impact, request_kind, action_kind, risk, plan_md, target_refs_json, proposal_json,
+			resolution, closed_reason, terminal_at, terminal_by, decision_reason, decision_operation_id,
+			receipt_message_id, revision, expires_at, created_at, updated_at,
+			materialization_state, materialization_error, materialized_ref, materialized_at
+		) VALUES (?, 'approval.request', ?, 'f064-agent', ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 'action', 'write', 'medium', ?, '[]', ?, 'accepted', NULL, ?, ?, NULL, NULL, ?, 2, ?, ?, ?, 'succeeded', NULL, 'sched:demo', ?)`,
+	).run(
+		"appr:f090-scheduler",
+		thread.createdBy,
+		thread.id,
+		triggerId,
+		schedulerCardId,
+		9,
+		"tool:f090-scheduler",
+		"scheduler:demo",
+		"定时任务提案：每日 CI 汇总",
+		"每天汇总 CI 失败项。",
+		"将创建一个定时消息。",
+		"- action: create\n- trigger: cron `0 9 * * *` (Asia/Shanghai)",
+		JSON.stringify({
+			kind: "scheduler",
+			action: "create",
+			threadId: thread.id,
+			targetAgentId: "f064-agent",
+			content: "每日 CI 汇总",
+			trigger: { kind: "cron", expression: "0 9 * * *", timezone: "Asia/Shanghai" },
+			nextFires: [now + 86_400_000],
+		}),
+		now - 80_000,
+		thread.createdBy,
+		schedulerReceiptId,
+		now + 7 * 24 * 60 * 60_000,
+		now - 90_000,
+		now - 79_000,
+		now - 79_000,
+	);
+	db.prepare("INSERT INTO thread_participants (thread_id, agent_id, joined_at) VALUES (?, 'f064-agent', ?)").run(
+		thread.id,
+		now - 10 * 60_000,
+	);
+	updateThreadActivity(db, thread.id, now - 6 * 60_000);
 	db.close();
 }
 
@@ -1132,6 +1390,15 @@ async function main() {
 		"F088 Message Receipts E2E",
 	]);
 	seedReceiptThread(receiptThread);
+	const approvalThread = jsonCli([
+		"thread",
+		"create",
+		"--project-path",
+		repoRoot,
+		"--title",
+		"F090 Approval Needs Me E2E",
+	]);
+	seedApprovalThread(approvalThread);
 	const liveThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F060 Live Stream E2E"]);
 	seedLiveThread(liveThread);
 	const a2aSourceThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F037 A2A Source E2E"]);

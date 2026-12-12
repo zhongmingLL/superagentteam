@@ -15,6 +15,7 @@ const dirs: string[] = [];
 const CANONICAL_TABLES = [
 	"agent_read_state",
 	"agent_sessions",
+	"approval_requests",
 	"hold_commands",
 	"hold_events",
 	"holds",

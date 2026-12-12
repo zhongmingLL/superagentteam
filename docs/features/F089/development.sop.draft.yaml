@@ -220,12 +220,12 @@ stages:
         severity: blocker
         predicate:
           type: manual_only
-          reason: worktree 隔离需要比较 cwd 与 git common dir；v1 由 coder / reviewer 核对，后续可加 git_state 机器检查。
+          reason: worktree 隔离需要比较 cwd 与 git common dir；v1 由 coder / reviewer 核对，后续可加 git_state_predicate 机器检查。
       - id: impl-branch-target
         text: 开发分支目标是 superagentteam-work，不是 main 或其他受保护分支
         severity: blocker
         predicate:
-          type: git_state
+          type: git_state_predicate
           branch: superagentteam-work
           checks: [branch_matches, not_protected_branch]
           reason: 直接向 main / 受保护分支提交会绕过 review 与 release 边界。

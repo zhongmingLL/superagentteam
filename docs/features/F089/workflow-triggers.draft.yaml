@@ -42,10 +42,10 @@ roles:
     workflow:
       - after_stage: review
         next_role: coder
-        when: changes_requested
+        when: review_changes_requested_handoff_to_coder
       - after_stage: review
         next_role: coder
-        when: approved
+        when: review_approved_handoff_to_coder_for_merge
     next_role: coder
 
   acceptor:

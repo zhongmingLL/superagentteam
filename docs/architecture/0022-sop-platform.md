@@ -66,6 +66,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 | 面 | 当前状态 | 证据 |
 |---|---|---|
 | SOP 文本 | 当前 `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP（208 行，迁移源），项目事实在 `AGENTS.md`；SAT 目标叙事是 `docs/sop/develop-sop.md`；没有机器定义 | `docs/SOP.md` |
+| SOP 机器定义（legacy orphan） | repo 根有 `sop-definitions/development.yaml` + `scripts/sop-definitions.mjs`；旧 WorkflowSop schema（`checks` / `evidenceKind`），脚本硬编码该文件与 `packages/superagentteam-daemon/src/shared/control/sop-definition.generated.ts`；无 npm script、生成物不存在、无 import，属于 unwired 死脚本 | `sop-definitions/development.yaml`、`scripts/sop-definitions.mjs` |
 | skill catalog | `packages/superagentteam-skills` 有 manifest + 校验器；F089 清理后 shipped catalog 只保留 `rich-messaging`（两个 W0a 占位已删除） | `manifest.yaml`、`src/catalog.ts` |
 | worker skill 注入 | A2A worker 以 `--no-skills` 启动，只显式注入 `rich-messaging` 一个 skill | `pi-spawn.ts` 的 `richMessagingSkillPath` |
 | pi-adapter | `resource-loader` 支持 `additionalSkillPaths`；`createAgentSessionWithL0` 支持 `curatedSkillPaths` | `resource-loader.ts`、`session.ts` |
@@ -106,7 +107,7 @@ codegen / check 思路和 must-survive 治理。
 
 | ID | 缺口 | 后果 |
 |---|---|---|
-| G1 | 没有机器可读 SOP 定义 | stage / skill / gate 只存在于文字，无法校验、无法观测 |
+| G1 | 没有当前可用的机器可读 SOP 定义 | legacy `sop-definitions/development.yaml` + `scripts/sop-definitions.mjs` 是 unwired 死代码；没有 check / runtime 消费；stage / skill / gate 只存在于文字，无法校验、无法观测 |
 | G2 | 没有 base vs SOP 分层 | 开发 SOP 只能写进全局 base，未来 SOP 互相污染 |
 | G3 | 没有 thread 级 SOP 绑定 | 无法回答“这个 thread 用哪个 SOP / 哪些 skill” |
 | G4 | 没有 skill plan 解析与注入 | worker 只拿到 rich-messaging；curated catalog 未接入 |
@@ -286,7 +287,7 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 | `manual_only` | 实现 | 语义判断；必须写清 reason，不能假装机器已验 |
 | `command_pattern` | 实现 | 检查命令是否被记录 / 匹配（如 `npm run build:offline`） |
 | `changed_files_require_command` | 实现 | 改了某些路径必须跑某个命令 / 检查（如 upstream 文件 → `UPSTREAM.md`） |
-| `git_state` | 实现 | 分支匹配 / ahead-behind / 受保护分支检查（v1 支持 `branch_matches`、`ahead_zero`、`behind_zero`、`not_protected_branch`） |
+| `git_state_predicate` | 实现 | 分支匹配 / ahead-behind / 受保护分支检查（v1 支持 `branch_matches`、`ahead_zero`、`behind_zero`、`not_protected_branch`） |
 | `path_exists` | 实现 | feature doc、BACKLOG 行、artifact 是否存在 |
 | `command_sequence` | 设计保留 | 未来做事故模式检查 |
 | `env_check` / `handle_check` / `sha_dedup` | 设计保留 | 未来做环境 / 角色 / SHA 去重检查 |
@@ -344,6 +345,8 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 > 当前模型见 §2.7；本节保留为 2026-12-09 草案，便于追溯，不作为实现基线。
 > **2026-12-13 update：** `sopRoleBindings[]` 已收敛为
 > `AgentConfig.sopDefinitionId + roleId`；下方历史条目保留原样，不复用。
+> **历史区，勿复用：** 下方 `sopRoleBindings`、owner/author/verifier/vision
+> 五角色示例表均已被 §2.7 / §2.8 取代；F089.3 实现只看 §2.7 / §2.8。
 
 **先分清四层，不能混用：**
 
@@ -455,6 +458,9 @@ interface AgentConfig {
 ```
 
 **开发 SOP 目标示例：** 为开发 SOP 创建 role-matched agents：
+
+> **历史示例（勿抄）：** 下表是 2026-12-09 的五角色草案；当前是四角色 +
+> `sopDefinitionId + roleId`，不存在 `sopRoleBindings` 数组。
 
 | agent | `sopRoleBindings` | 说明 |
 |---|---|---|
@@ -1221,12 +1227,18 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 | Phase | 内容 | 出口 | 不改什么 |
 |---|---|---|---|
 | P0（本文） | 设计 + 开发 SOP 草案 + skill 清单 | operator review | 产品代码、`docs/SOP.md`、`docs/sop/develop-sop.md` |
-| P1 | `sop-definitions/develop-sop.yaml` + schema 校验 + codegen / check | `check:sop-definitions` 通过；非法定义被拒 | worker 注入 |
+| P1 | 先删除 legacy orphan `sop-definitions/development.yaml` + `scripts/sop-definitions.mjs`；再落 `sop-definitions/develop-sop.yaml` + schema 校验 + codegen / check | legacy 孤儿不存在；`check:sop-definitions` 通过；非法定义被拒 | worker 注入 |
 | P2 | base skills 落地 + manifest 分层元数据 + `sop-assets/develop-sop/workflow-triggers.yaml` + 静态校验 | base / SOP skill、role base prompt、workflow / next_role 可校验 | agent SOP binding |
 | P3 | `AgentConfig.sopDefinitionId + roleId` + thread context + prompt / skill plan + worker 注入 + `sopTrace` | generic / SOP-bound agent 的 prompt / skill plan 可观测；缺 role / prompt asset fail closed | 旧 thread 默认行为（base-only） |
 | P4 | 开发 SOP dogfood（四角色 agents）+ compliance eval + close | 一个真实开发 thread 走完；AC 证据齐全 | 不强制全量 SOP |
 
 **不搞大爆炸：**
+
+**F089.1 legacy 处置（已定，删除）：** 删除 `sop-definitions/development.yaml` 与
+`scripts/sop-definitions.mjs`。它们是 task-first / WorkflowSop 时代的 orphan：
+旧 schema、脚本硬编码、无 npm script、无生成物、无 import；legacy boundary
+已禁止它们作为当前 baseline。历史保留在 git，不迁入 legacy 目录，避免 F089.1
+在同目录出现两套 schema。
 
 - 现有 `rich-messaging` 继续可用；P2 只加层元数据，不改内容语义。
 - P3 之前 worker 仍只注入 rich-messaging；P3 之后 generic agent 只加载 base，
@@ -1252,7 +1264,7 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 |---|---|---|
 | 编译期 | schema / 引用 / 分层 / 冲突 / secret / revision | P1 |
 | 运行期 | plan 解析 / base 在场 / 路径安全 / 降级行为 | P3 |
-| SOP compliance | `manual_only` + `command_pattern` + `changed_files_require_command` + `git_state` + `path_exists` | P4 起 |
+| SOP compliance | `manual_only` + `command_pattern` + `changed_files_require_command` + `git_state_predicate` + `path_exists` | P4 起 |
 | 观测量 | 绑定率、plan 失败率、base skill 缺失、SOP skill 触发率、gate 违规按 rule id | P3 / P4 |
 
 **SOP compliance eval 的边界：**

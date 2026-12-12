@@ -12,9 +12,11 @@ source_decision: "operator 2026-12-08: 调研 Clowder 开发 SOP，产出 SAT �
 
 # F089: SOP 平台化 — 定义模型、分层隔离与第一份开发 SOP
 
-> **Status: design（D1–D15 已拍板，等 operator 最终确认）。** 本 feature 当前只产出设计文档。
-> 设计通过前不写产品代码、不修改 `docs/SOP.md`，也不创建 / 改写
-> `docs/sop/develop-sop.md`，不接入 daemon / worker 的运行时 skill 解析。
+> **Status: design（D1–D15 已拍板，等 operator 最终确认）。** 本 feature 以设计
+> 为主；唯一产品代码改动是 operator 已授权的 catalog 占位清理
+> （`superagentteam-verify` / `superagentteam-review`），无 daemon / worker /
+> runtime 行为改动。不修改 `docs/SOP.md`，也不创建 / 改写
+> `docs/sop/develop-sop.md`，不接入运行时 skill 解析。
 >
 > **执行边界：** 本设计在隔离 worktree 完成；Clowder 只读参考，不引入其包 /
 > 数据 / 凭据；不接触 runtime 3005 / 3014。
@@ -56,7 +58,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 
 ## What
 
-交付三份设计物（均在 `docs/`，不是产品代码）：
+交付三份设计物，加一项 operator 已授权的 catalog 清理（唯一产品代码改动）：
 
 1. **平台设计**：`docs/architecture/0022-sop-platform.md`
    - SOP definition schema（id / domain / version / stages / skills / hard rules /
@@ -79,10 +81,20 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 
 - **在范围内**：SOP 平台的设计边界、schema、分层、隔离、运行时方案、迁移
   阶段、开发 SOP 草案、skill 清单与映射、与 F 编号 / BACKLOG / AGENTS 的映射。
-- **不在范围内**：产品代码、数据库迁移、daemon / worker 改造、Hub SOP UI、
-  真实 SOP compliance evaluator、`docs/sop/develop-sop.md` 的正式迁移。
+- **不在范围内**：除已授权 catalog 占位清理外的产品代码、数据库迁移、
+  daemon / worker 改造、Hub SOP UI、真实 SOP compliance evaluator、
+  `docs/sop/develop-sop.md` 的正式迁移。
 - **不重复**已冻结的 8R / 20A / 1W / 18D / 14X skill 迁移矩阵；平台层建在
   `docs/architecture/skill-migration.md` 之上，只补“分层 + 加载 + 隔离”这一层。
+
+## Catalog cleanup provenance
+
+`superagentteam-verify` / `superagentteam-review` 是 F002 W0a 的 catalog 占位。
+operator 在 thread 中明确授权：“这两个 skill 是之前 task-first 遗留项，我觉得
+可以删除了，你调查看看”（message `0001796820662434-003844-7e1dd177`）。
+调查确认 daemon / worker / UI 没有消费者，worker 只注入 `rich-messaging`，
+因此删除这两个目录、manifest 条目、README 提及和测试期望。这是本设计分支
+唯一的产品代码改动；不含 daemon / worker / runtime 行为变化。
 
 ## Acceptance Criteria
 
@@ -98,7 +110,8 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
   “如何保证 base 先于 SOP”“如何观测用了哪个 SOP / skill”
   “AgentConfig.sopDefinitionId + roleId 如何映射 SOP role”“开发 SOP 四角色如何映射 stage”。
 - [ ] AC-5：迁移方案是渐进的，不搞大爆炸；设计通过前 `docs/SOP.md` 保持
-  现状，`docs/sop/develop-sop.md` 不提前落文件，产品代码零改动。
+  现状，`docs/sop/develop-sop.md` 不提前落文件；除 operator 已授权的 catalog
+  占位清理外，产品代码零改动。
 - [ ] AC-6：operator review 通过后，才进入 F089.1 实现阶段。
 - [ ] AC-7：角色定义、role prompt、workflow 提示与 SOP assets 有明确落点；
   按 `sopId` 参数化，新增其他 SOP 不需要改 daemon；`roleDescription` 不被当作
@@ -126,7 +139,7 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 
 | Phase | 内容 | 出口 |
 |---|---|---|
-| F089.1 | 机器定义 + schema 校验 + compile/check 脚本；校验 role / stage / asset 引用；`docs/SOP.md` 仍是 Clowder 迁移源，SAT 叙事目标 `docs/sop/develop-sop.md` | `check:sop-definitions` 能拒绝非法定义；docs 与 machine 无静默漂移 |
+| F089.1 | 先删除 legacy orphan `sop-definitions/development.yaml` + `scripts/sop-definitions.mjs`；再落机器定义 + schema 校验 + compile/check 脚本；校验 role / stage / asset 引用；`docs/SOP.md` 仍是 Clowder 迁移源，SAT 叙事目标 `docs/sop/develop-sop.md` | legacy 孤儿不存在；`check:sop-definitions` 能拒绝非法定义；docs 与 machine 无静默漂移 |
 | F089.2 | 基础协作 skill + catalog `layer/sops/load` + `sop-assets/develop-sop/workflow-triggers.yaml`（+ optional roles/*.md）；静态校验 | base / SOP skill、role base prompt、workflow / next_role 全部可校验；worker 尚未按 SOP 注入 |
 | F089.3 | agent SOP binding + thread 显式绑定 + skill / prompt plan 解析 + worker 注入 + turn trace | generic / SOP-bound agent 的 skill / prompt 集合可观测且符合分层 |
 | F089.4 | 开发 SOP dogfood + compliance eval + close | 至少一个真实开发 thread 按开发 SOP 走完；AC 证据齐全 |

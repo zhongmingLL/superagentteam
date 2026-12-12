@@ -3,7 +3,7 @@
 # fresh_context and plan are optional skills/lanes; acceptance is a gate inside completion.
 # completion follows merge because it is feature close (PR merged + check:features + guardian + acceptance).
 # Status: draft. This file is NOT runtime truth until F089.1 is approved and
-# the canonical location becomes sop-definitions/development.yaml.
+# the canonical location becomes sop-definitions/develop-sop.yaml.
 schema: superagentteam/sop-definition@v1
 id: development
 domain: engineering

@@ -13,7 +13,7 @@ related_features: [F089]
 > 机器定义：[`development.sop.draft.yaml`](development.sop.draft.yaml)
 > 平台设计：[`../../architecture/0022-sop-platform.md`](../../architecture/0022-sop-platform.md)
 > **状态：draft。** 本摘要解释开发 SOP 怎么用；id / skill / gate / rule 的
-> 机器真相以 YAML 为准。operator review 通过前不迁移 `docs/SOP.md`。
+> 机器真相以 YAML 为准。operator review 通过前不迁移当前 `docs/SOP.md`；迁移后开发 SOP 叙事在 `docs/develop-sop.md`。
 
 ## 一句话
 
@@ -50,8 +50,9 @@ related_features: [F089]
 - **开发 SOP 四角色**：架构师 `architect`、编码 `coder`、检视 `reviewer`、
   验收 `acceptor`。`operator` 是 human-only 平台硬门；merge 是平台 gate，
   不占 SOP 角色；tester 暂不需要（coder / reviewer 承担测试）。
-- **Thread 不强制绑定 SOP**：SOP context 从 SOP-bound participants 派生；
-  generic-only thread 没有 SOP context；混合 SOP 需显式 primary（v1）。
+- **Thread 显式绑定 SOP**：绑定后 system prompt 才注入对应 `sop.md`；
+  未绑定 thread 只走 base。SOP-bound agent 必须加入匹配 thread；generic agent
+  可加入，但不占 SOP role / gate。
 - 每个 stage 声明 `required_roles`；agent 从自己的 SOP binding 进入 role
   候选池。缺 role → `sop_role_unfilled` + 候选列表，不静默按 `roleId` 挑人。
 - reviewer 必须非 coder；acceptor 独立于 coder；operator 不能由 agent 担任。
@@ -155,8 +156,8 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
   不删除）。
 - **AGENTS.md**：项目命令 / 分支 / 环境 / 约束的最高优先级；与
   `docs/SOP.md` 冲突时只覆盖项目事实，安全 / 身份 / review / 不可逆边界不放宽。
-- **docs/SOP.md**：当前人类基线；迁移后成为机器定义的叙事 / 摘要，不再是
-  id 集合的真相源。
+- **docs/develop-sop.md**：迁移后的开发 SOP 人类叙事；当前基线仍是
+  `docs/SOP.md`，迁移后不再作为 id 集合的真相源。
 - **UPSTREAM.md / KERNEL_GAPS.md**：impl 阶段改 upstream / kernel 时必须记录。
 - **docs/reuse/**：复用 Clowder 前读对应卡片。
 
@@ -174,8 +175,8 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 ## 怎么用（迁移完成后）
 
 1. 按开发 SOP 的四个 role 创建 / 配置 agent，记录 `sopRoleBindings`。
-2. Thread 的 SOP context 从 SOP-bound participants 派生；generic agent 只拿
-   base + 平台能力，不获得 SOP skill。
+2. Thread 显式绑定 SOP；system prompt 注入对应 `sop.md`。SOP-bound agent 必须
+   与 thread 绑定一致；generic agent 只拿 base + 平台能力，不占 SOP gate。
 3. Worker 按 acting agent 的 binding 获得 base + 对应 SOP skills。
 4. 按五轴选择本次真实需要的 stage；每个 stage 由 required role agent 执行，
    不需要的 stage 记录“跳过 / 原因”。

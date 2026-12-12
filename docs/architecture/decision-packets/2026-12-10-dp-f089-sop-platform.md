@@ -7,48 +7,50 @@ updated: 2026-12-13
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related: ../0022-sop-platform.md
 related_features: [F089]
-decision_state: "5 decided / 4 open / 6 confirm"
+decision_state: "10 decided / 1 open / 4 confirm"
 ---
 
 # DP-F089: SOP platform / agent-first binding / development SOP 拍板包
 
-> **2026-12-13 status update。** operator 已确认的项不再作为“待拍”重复询问；
-> 本 packet 现在只保留 **4 个真待拍 + 6 个待确认**，已定项集中记录在 §1。
+> **2026-12-13 status update。** operator 已确认的项不再重复询问；本 packet
+> 现在只剩 **1 个真待拍 + 4 个待确认**，已定项集中在 §1。
 >
-> 关联：设计 [`../0022-sop-platform.md`](../0022-sop-platform.md)、当前 SOP
-> 逐节 review [`../../features/F089/current-sop-review.md`](../../features/F089/current-sop-review.md)、
-> 开发 SOP 草案 [`../../features/F089/development.sop.draft.yaml`](../../features/F089/development.sop.draft.yaml)。
+> 路径说明：当前通用基线是 repo 内 `docs/SOP.md`；后续 SAT 开发 SOP 按
+> operator 命名用 `docs/develop-sop.md`；机器定义统一放
+> `sop-definitions/*.yaml`（开发 SOP 目标文件 `sop-definitions/develop-sop.yaml`，
+> id 仍为 `development`）。
 
 ## 0. 当前状态
 
 **已定（不再重复拍）：**
-- agent-first：agent 先绑 SOP role；generic agent 只用平台能力（D4）。
-- 开发 SOP 四角色：architect / coder / reviewer / acceptor；tester 暂不需要（D5）。
-- stage → role：quality_gate=coder；review=reviewer；completion=acceptor（D6）。
-- acceptance 在 completion 内，不单独成 stage（D2）。
-- fresh_context 降为可选 skill / lane，不占 stage（D9）。
+- D2 acceptance 在 completion 内；D3 GitHub Actions 自建 cloud review；
+  D4 agent-first；D5 四角色；D6 stage-role 映射；D7 thread 绑定 SOP 并注入
+  SOP.md；D8 routine merge 不需要 operator；D9 fresh_context 可选；
+  D10 A/B/C/D 在 F089.1 后退役；D11 `sop-definitions/*.yaml`。
 
-**真待拍（价值取舍）：**
+**真待拍（1 项）：**
 - D1：产品快车道 vs AGENTS 非作者 review。
-- D7：thread 是否绑定 SOP。
-- D8：merge 是否每次需要 operator。
-- D10：A/B/C/D 退役时机。
 
-**待确认（低争议，推荐已给）：**
-- D3 context-blind review 来源；D11 机器定义位置；D12 skill 命名；
-  D13 convention graph 替代；D14 hotfix 两周 review；D15 结果定义。
+**待确认（4 项）：**
+- D12 skill 命名；D13 convention graph 替代；D14 hotfix 两周 review；
+  D15 结果定义。
 
 ## 1. 已定（不再拍）
 
 | ID | 决策 | 结论 | 依据 |
 |---|---|---|---|
-| DP-SOP-2 | acceptance 的位置 | completion 内 gate；不单独成 stage | operator 2026-12-12：completion 由 acceptor 负责，coder / reviewer 提供 acceptance 证据 |
-| DP-SOP-4 | SOP 绑定层级 | agent-first；`AgentConfig.sopRoleBindings` 主绑定；generic agent 允许 | operator 2026-12-10：agent 先绑 SOP；agent 可以不选 SOP |
-| DP-SOP-5 | 开发 SOP 角色集 | architect / coder / reviewer / acceptor；tester 暂不需要 | operator 2026-12-12：coder/reviewer 已做 tester 的事 |
-| DP-SOP-6 | stage → role | kickoff=architect；impl=quality_gate=coder；review=reviewer；merge=coder；completion=acceptor | operator 2026-12-12 角色收敛 + 2026-12-13 confirmation |
-| DP-SOP-9 | fresh_context | 可选 skill / lane，不占 stage | operator 2026-12-12：效果不明显，可以不要 |
+| DP-SOP-2 | acceptance 位置 | completion 内 gate；不单独成 stage | operator 2026-12-12：completion 由 acceptor 负责，coder / reviewer 提供 acceptance 证据 |
+| DP-SOP-3 | context-blind review 来源 | GitHub Actions 自建 cloud review；本地独立 reviewer 作为未配置前的 fallback | operator 2026-12-12：基于 GitHub Action 自建 cloud review |
+| DP-SOP-4 | SOP 绑定层级 | agent-first；`AgentConfig.sopRoleBindings`；generic agent 允许 | operator 2026-12-10 |
+| DP-SOP-5 | 开发 SOP 角色集 | architect / coder / reviewer / acceptor；tester 暂不需要 | operator 2026-12-12 |
+| DP-SOP-6 | stage → role | kickoff=architect；impl=quality_gate=coder；review=reviewer；merge=coder；completion=acceptor | operator 2026-12-12 / 2026-12-13 |
+| DP-SOP-7 | thread 是否绑定 SOP | thread 显式绑定 SOP；system prompt 注入对应 `sop.md` | operator 2026-12-12 A |
+| DP-SOP-8 | merge 执行者 | coder / merge owner；operator 只在硬门触发 | operator 2026-12-12 A |
+| DP-SOP-9 | fresh_context | 可选 skill / lane，不占 stage | operator 2026-12-12 |
+| DP-SOP-10 | A/B/C/D 退役时机 | F089.1 创建 role agents 后退役 | operator 2026-12-12 B |
+| DP-SOP-11 | 机器定义位置 | `sop-definitions/*.yaml`（repo 根）；开发 SOP 目标 `sop-definitions/develop-sop.yaml` | operator 2026-12-12 |
 
-## 2. 真待拍（4 项）
+## 2. 真待拍（1 项）
 
 ### DP-SOP-1：产品快车道 vs AGENTS 非作者 review
 
@@ -57,51 +59,81 @@ decision_state: "5 decided / 4 open / 6 confirm"
 
 | 选项 | 行为 | 价值 | 代价 |
 |---|---|---|---|
-| **A（推荐）** | AGENTS 优先：代码改动至少一个非作者 review；docs / 机械改动可走 fast lane | review 边界一致；reviewer / 作者只有一套规则 | 低风险代码也要一次 review |
+| **A（推荐）** | AGENTS 优先：代码改动至少一个非作者 review；docs / 机械改动可走 fast lane | review 边界一致 | 低风险代码也要一次 review |
 | B | SOP 优先：低风险代码作者可合入 | 更快 | 与 AGENTS 冲突 |
 | C | operator 逐次裁决 | 灵活 | 没有稳定规则 |
 
 不拍：同一条代码改动有两个相反规则。
 
-### DP-SOP-7：thread 是否绑定 SOP
+## 3. 待确认（4 项，详细展开）
 
-- **A（推荐）**：thread SOP context 可选 / 从 SOP-bound participants 派生；
-  generic-only thread 无 context；混合 SOP 显式 primary。
-- B：thread 强制绑定 SOP——generic agent / 混合团队被挡住。
-- C：完全没有 thread context——gate 归属不清。
+### DP-SOP-12：skill 命名
 
-不拍：agent-first 与 gate 归属无法同时成立。
+**问题是什么：** SOP 文档里写 `quality-gate`、`request-review`、`merge-gate`
+这样的逻辑名；catalog / runtime 里 skill ID 是
+`superagentteam-quality-gate`、`superagentteam-request-review` 等。两套名字
+如果没有映射，就会出现“文档说加载 X，runtime 找不到 X”或“同名不同 skill”。
 
-### DP-SOP-8：merge 是否每次需要 operator
+**例子：**
+- SOP 叙事：`quality_gate` 阶段加载 `quality-gate` skill。
+- catalog：`skillId: superagentteam-quality-gate`，`sop_step: quality_gate`。
+- 映射表：`quality-gate ↔ superagentteam-quality-gate`。
 
-- **A（推荐）**：coder / merge owner 在非作者 review 后执行合入；operator 只在
-  硬门触发（第三方 PR、不可逆 Git、close feat、runtime、凭证、外部发布）。
-- B：operator 每次合入——operator 变 merge queue。
-- C：daemon merge service——当前没有该服务。
+**选项：**
+- A（推荐）：SOP 叙事用逻辑名；catalog / runtime 用 `superagentteam-*` ID；
+  维护映射表 + 校验器检查每个引用。
+- B：全部统一 `superagentteam-*`，叙事可读性下降。
+- C：两套名字各自维护，不建映射，路由 / 校验会漂移。
 
-不拍：merge 没有责任主体，或每次合入都找 operator。
+**不确认的后果：** skill 加载与 SOP 文档对不上，agent 按文档执行但 runtime
+没有对应 skill。
 
-### DP-SOP-10：A/B/C/D 退役时机
+### DP-SOP-13：convention graph 替代
 
-现状：设计已标退役；runtime catalog 仍有 `agentA` / `agentB` / `agentC` /
-`agentd-4eeb`（`roleId=worker`）；alpha catalog 为 0。
+**问题是什么：** Clowder 有一个 convention graph / consumer census，用来在改
+MCP tool、skill manifest、route 时查“谁在消费它”。SAT 目前没有这个图。
 
-- A：现在退役（备份 catalog → disable/remove → 重启 runtime）。
-- **B（推荐）**：F089.1 创建 architect/coder/reviewer/acceptor role agents 后退役。
-- C：保留到 V1 回归全部结束。
+**例子：** 改 `superagentteam_post_message` 的 schema，需要找出所有消费者：
+- 现在：`rg` / LSP find-references / 现有 check scripts + 显式列出 references。
+- 未来：convention graph 自动给出 consumers。
 
-不拍：runtime catalog 继续混测试成员。
+**选项：**
+- A（推荐）：先用 `rg` / LSP / check scripts + 显式 references；图以后补。
+- B：先实现 convention graph 再做 SOP——阻塞交付。
+- C：不做影响面检查——约定面改动容易漏 consumer。
 
-## 3. 待确认（6 项，推荐已给）
+**不确认的后果：** SOP §9 的约定面规则没有可执行工具，agent 只能靠猜或跳过。
 
-| ID | 决策 | 推荐 | 不确认的后果 |
-|---|---|---|---|
-| DP-SOP-3 | context-blind review 来源 | 本地独立 reviewer / 外部扫描作为等效来源；cloud 自动化 deferred | 安全 / 数据 / 契约规则不可执行 |
-| DP-SOP-11 | 机器定义位置 | `sop-definitions/*.yaml`（repo 根） | 文档与 runtime 真相混在一起 |
-| DP-SOP-12 | skill 命名 | SOP 叙事用逻辑名；catalog / runtime 用 `superagentteam-*` ID | 路由 / 校验漂移 |
-| DP-SOP-13 | convention graph 替代 | `rg` / LSP / 现有 check scripts + 显式 references | §9 约定面规则不可执行 |
-| DP-SOP-14 | hotfix 两周升级 review | 沿用 proven 规则 | hotfix 治理断档 |
-| DP-SOP-15 | 结果定义 | “约定的可验证结果”（用户可见或内部契约/行为） | 基础设施 feature 无法定义完成 |
+### DP-SOP-14：hotfix 两周升级 review
+
+**问题是什么：** hotfix 是为了快速止血，但容易永久化。Clowder 的规则是：
+hotfix 必须由非作者 review；两周后做一次升级 review，三选一：
+keep（保留）/ tune（调整）/ rollback（回滚）。
+
+**例子：** 线上 bug 先用 hotfix 绕过；两周后看是否还要这个 workaround，
+不能让它无声变成永久架构。
+
+**选项：**
+- A（推荐）：沿用 proven 规则。
+- B：按 SAT 节奏改周期——还没有证据支撑新周期。
+- C：取消升级 review——hotfix 永久化 / 债累积。
+
+**不确认的后果：** hotfix 治理断档，临时方案无声永久化。
+
+### DP-SOP-15：结果定义
+
+**问题是什么：** 当前 SOP 说“用户可见结果”才算完成；但很多基础设施 feature
+（A2A queue、runtime、契约）不是用户直接可见，却仍然需要完成定义。
+
+**例子：** 修 A2A queue 的 retry 语义，用户看不到 UI，但可以用 E2E/契约测试
+验证；它应该算“完成”，不能因为不是用户可见就永远无法 close。
+
+**选项：**
+- A（推荐）：“约定的可验证结果”（用户可见或内部契约 / 行为）。
+- B：只认用户可见结果——基础设施 feature 无法完成。
+- C：任何代码改动都算结果——失去结果导向。
+
+**不确认的后果：** 基础设施 feature 无法定义“完成”，close 只能靠口头。
 
 ## 4. 落点
 
@@ -117,12 +149,9 @@ decision_state: "5 decided / 4 open / 6 confirm"
 
 ```text
 DP-SOP-1 = ?
-DP-SOP-7 = ?
-DP-SOP-8 = ?
-DP-SOP-10 = ?
-D3 / D11 / D12 / D13 / D14 / D15 = confirm / 修改
+DP-SOP-12 / 13 / 14 / 15 = confirm / 修改
 ```
 
-已定项 D2 / D4 / D5 / D6 / D9 不再询问。
+已定项 D2–D11 不再询问；D12–D15 是最后 4 个确认项。
 
 [宪宪/deepseek-flash🐾]

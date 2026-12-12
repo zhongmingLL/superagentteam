@@ -47,8 +47,9 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
    `InvocationCredential.allowedTools` 决定；skill 不能注册工具、不能放宽权限。
 7. **Agent 先绑 SOP。** `AgentConfig.sopRoleBindings` 是主绑定；开发 SOP
    四角色是架构师 / 编码 / 检视 / 验收。无绑定 agent 只用 base +
-   平台能力；thread context 可选 / 派生；`operator` 是 human-only 平台
-   硬门，`roleId` 只是 workflow hint，不能授予 gate 或工具权限。
+   平台能力；thread 显式绑定 SOP，system prompt 才注入对应 `sop.md`；
+   `operator` 是 human-only 平台硬门，`roleId` 只是 workflow hint，不能授予
+   gate 或工具权限。
 8. **渐进迁移。** P0 设计（本文件）→ P1 机器定义 + 校验 → P2 base skill +
    catalog 分层 → P3 agent binding + worker 注入 + trace → P4 dogfood +
    eval + close。不搞大爆炸。
@@ -112,7 +113,7 @@ codegen / check 思路和 must-survive 治理。
 
 | 概念 | 定义 | 作用域 | 不是 |
 |---|---|---|---|
-| **SOP** | 一个领域工作流的完整定义，例如 `development` | 定义是 repo 级；agent 绑定 role；thread context 可选 | 不是单个 stage，不是单个 skill |
+| **SOP** | 一个领域工作流的完整定义，例如 `development` | 定义是 repo 级；agent 绑定 role；thread 显式绑定 SOP | 不是单个 stage，不是单个 skill |
 | **Stage** | SOP 内的一个工作车道，例如 kickoff / impl / review / completion | SOP 定义内 | 不是必须串行经过的状态机 |
 | **Gate** | 在某个 stage 上要求证据的检查点 | SOP 定义内 + 运行记录 | 不是权限系统；不能绕过授权 |
 | **Skill** | 可复用的方法 / 检查 / 工具使用说明 | catalog（repo）级 | 不是权限载体，不能注册工具 |
@@ -291,7 +292,7 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 |---|---|---|---|
 | 机器定义 | `sop-definitions/*.yaml` | stage / skill / gate / rule 的单一机器真相 | 手写 + `check:sop-definitions` |
 | 生成类型 | `packages/superagentteam-shared/src/types/sop-definition.generated.ts`（目标路径） | 从机器定义生成，不手改 | `gen:sop-definitions` |
-| 人类叙事 | `docs/SOP.md` | 解释“为什么 / 怎么判断”，不定义 id 集合 | 与机器定义同步；drift 检查 |
+| 人类叙事 | `docs/develop-sop.md`（迁移后；当前基线仍是 `docs/SOP.md`） | 解释“为什么 / 怎么判断”，不定义 id 集合 | 与机器定义同步；drift 检查 |
 | 项目事实 | `AGENTS.md` / `docs/plans/` | 项目命令、分支、环境、约束 | 项目维护；只覆盖项目事实 |
 
 **迁移后的规则：**
@@ -479,7 +480,7 @@ vision_guardian: vision-agent, merge_owner: "human:operator"（D6）}`；
 |---|---|---|---|
 | Agent identity | `AgentConfig` | 这个 agent 是谁、模型 / 账号 / 能力标签 | 不是 SOP 责任 |
 | Agent SOP binding | `AgentConfig.sopRoleBindings[]` | agent 按哪个 SOP role 创建；空 = generic | 不是永久权限 |
-| Thread SOP context | `ThreadSopContext`（可选 / 派生） | 这个 thread 的工作流上下文与 gate 归属 | 不是 skill 来源 |
+| Thread SOP binding | `ThreadSopBinding`（显式） | 这个 thread 注入哪份 `sop.md` / 哪些 gate | 不是 agent role |
 | Turn actor | `TurnExecution` + `SopTurnTrace.actingRole` | 这一轮谁在扮演哪个 SOP role | 不是永久身份 |
 
 **Agent-first：**
@@ -488,10 +489,11 @@ vision_guardian: vision-agent, merge_owner: "human:operator"（D6）}`；
   `sopRoleBindings` 记录 `{sopDefinitionId, roleId}`。
 - 没有 `sopRoleBindings` 的 agent 是 **generic agent**：只加载 base 协作层 +
   平台能力（A2A / thread / hold / rich messaging），不获得任何 SOP 专属 skill。
-- Thread 不强制绑定 SOP。Thread 的 SOP context 从其 SOP-bound participants
-  派生；只有 generic 成员的 thread 没有 SOP context，直接按 base 能力工作。
-- 同一 thread 的 SOP-bound agents 如果绑定不同 SOP：v1 要求显式声明 primary
-  SOP，否则 gate-bearing 动作 `sop_context_ambiguous`；跨 SOP 协作放 v2。
+- Thread 显式绑定 SOP；绑定后才注入对应 `sop.md`。未绑定 thread 只走 base。
+- SOP-bound agent 必须加入绑定同一 SOP 的 thread；不匹配 →
+  `sop_thread_binding_mismatch`。generic agent 可加入任何 thread，但不占
+  SOP gate role。
+- 同一 thread 不混多个 SOP；跨 SOP 协作新开 thread（v2 `sop.import`）。
 
 #### 2.7.2 开发 SOP 的四个角色
 
@@ -564,16 +566,16 @@ SOP definition.roles[].agent_template
 
 #### 2.7.5 Skill plan / gate / 版本
 
-- **Skill plan 按 agent 解析**：`base skills + agent 绑定的 SOP skills + task skills`。
-  不是按 thread 注入 SOP skills；generic agent 永远 base-only。
-- **Gate 归属**：thread 的 primary SOP context + acting agent 的 SOP binding +
-  stage required role 三者一致才允许 gate-bearing 动作。缺 context / role /
-  binding 时 fail closed。
-- **版本**：agent binding 存 `{sopDefinitionId, roleId}`；thread context pin
-  `sopVersion + sopRevision`；每轮 `SopTurnTrace` 记录 agent binding 与
-  thread revision。SOP 定义更新不自动改已创建 agent；重绑/重生是显式动作。
-- **Thread SOP context**：可选。SOP-bound participants 全部同一 SOP 时可自动
-  派生；混合 SOP 或需要固定版本时显式声明。generic-only thread 无 context。
+- **System prompt**：`L0 base + thread 绑定的 sop.md + agent SOP role skill plan`。
+  未绑定 thread 只有 L0 + base。
+- **Skill plan 按 agent 解析**：`base skills + agent 绑定的 SOP role skills +
+  task skills`；generic agent 只拿 base + thread `sop.md`，不拿 SOP role skill。
+- **Gate 归属**：thread SOP binding + acting agent 的 SOP role binding +
+  stage required role 三者一致才允许 gate-bearing 动作；缺一即 fail closed
+  （`sop_thread_binding_mismatch` / `sop_role_unfilled`）。
+- **版本**：thread binding pin `sopVersion + sopRevision`；agent binding 存
+  `{sopDefinitionId, roleId}`；每轮 `SopTurnTrace` 记录 thread binding、
+  agent role、plan。SOP 定义更新不自动改已创建 agent；重绑是显式动作。
 
 #### 2.7.6 Clowder 猫猫职能对照与角色合理性
 
@@ -604,13 +606,11 @@ cat-template / roster 证据：
 - **文档/写作是横切能力**：由 coder / architect（close）或 docs lane 承担，不新增
   `writer` 核心 role。
 
-#### 2.7.7 待讨论
+#### 2.7.7 剩余决策
 
-- **D10：** thread 是否要绑定 SOP？推荐“可选 / 派生 context”，不强制。强制
-  binding 简单但会挡住 generic agent 和混合团队；完全无 context 则 gate 归属
-  不清。推荐中间态。
-- **D6：** merge 由 coder、architect 还是 operator 执行？推荐 coder + operator
-  硬门，不新增第六个 SOP role。
+剩余待拍项见 [`DP-F089`](decision-packets/2026-12-10-dp-f089-sop-platform.md)：
+D1（产品快车道 vs AGENTS review）仍待拍；D12–D15（skill 命名 / convention
+graph / hotfix / 结果定义）待确认。D7 thread binding、D8 merge 执行者已定。
 
 ## 3. 三层 skill 架构
 
@@ -718,64 +718,75 @@ F089 cleanup 后的 catalog 归属：
 
 ### 4.1 SOP 绑定在哪一级
 
-> **2026-12-10 revision：** 当前模型见 §2.7：**agent 先绑定 SOP**，thread 的
-> SOP context 可选 / 派生。§2.6 的 thread 强制绑定草案已 superseded。
+> **2026-12-12 revision（operator A）：** thread **显式绑定 SOP**，system
+> prompt 才注入对应 `sop.md`。Agent 仍按 SOP role 创建；两者不是二选一：
+> thread binding 决定本轮注入哪份 SOP 叙事，agent binding 决定它承担哪个 role。
 
-**推荐：agent-first；thread SOP context 可选 / 派生。**
-
-**Agent 绑定（主）：**
-
-- `AgentConfig.sopRoleBindings = [{sopDefinitionId, roleId}]`；agent 创建时
-  按 SOP role 选择模板。
-- 没有绑定的 agent 是 generic：只加载 L0 + base + 平台 A2A 能力。
-- 一个 agent 在 v1 只绑定一个 SOP role；同一 role 多 agent 候选放 v2。
-
-**Thread context（可选 / 派生）：**
+**Thread 绑定（显式）：**
 
 ```ts
-interface ThreadSopContext {
+interface ThreadSopBinding {
   threadId: string;
-  primarySopId: string | null;
-  primarySopRevision: string | null;
-  source: "derived" | "explicit";
-  /** optional override for multi-candidate roles; v1 one agent per role */
-  roleOverrides?: Record<string, string>;
+  sopDefinitionId: string;
+  sopVersion: string;
+  sopRevision: string;
+  boundAt: number;
+  boundBy: string;
+  status: "active" | "detached";
+  rebindReason?: string;
 }
 ```
 
-- 不强制 thread 绑定 SOP；context 可以从 SOP-bound participants 派生。
-- 全部 SOP-bound participants 同一 SOP → 自动派生该 primary SOP。
-- 只有 generic participants → `primarySopId = null`，base-only。
-- 混合 SOP → 显式声明 primary，否则 gate-bearing 动作
-  `sop_context_ambiguous`；跨 SOP 协作放 v2。
-- 变更 primary SOP / revision 必须显式；审计记录来源与操作者。
-- **不引入 stage 状态机**：context 只回答 gate / 工作流归属；stage 仍是
-  告示牌。
+- 一个 thread 最多一条 `active` 绑定；未绑定 thread 只加载 L0 + base skills。
+- 绑定后，daemon 把对应 `sop.md`（如 `docs/develop-sop.md`）注入 system
+  prompt；机器 YAML 仍是 stage / skill / gate 的真相源，`sop.md` 是叙事 /
+  执行说明。
+- 绑定必须显式；变更 / detach 记录 `boundBy` / `rebindReason`。
 
-**未绑定 / generic thread：** 只加载 L0 + base skills；不加载任何 SOP 专属
-skill。这保证开发 SOP 不会成为全局 base，generic agent 可以参与任何 thread。
+**Agent 绑定：**
+
+- `AgentConfig.sopRoleBindings = [{sopDefinitionId, roleId}]`；agent 创建时
+  按 SOP role 选择模板。
+- 没有绑定的 agent 是 generic：只加载 L0 + base + 平台 A2A 能力；可加入任何
+  thread，但不占 SOP gate role。
+- SOP-bound agent 必须加入绑定同一 SOP 的 thread；不匹配 →
+  `sop_thread_binding_mismatch`。v1 一个 agent 只绑定一个 SOP role。
+- **不引入 stage 状态机**：thread binding 回答“注入哪份 SOP / 哪些 gate”，
+  stage 仍是告示牌。
+
+**system prompt 合成：**
+
+```text
+L0 base（身份 / 安全 / 证据 / A2A）
+  + thread 绑定的 sop.md（叙事 / 执行说明）
+  + agent SOP role 的 skill plan
+  + task skills（v2）
+```
+
+generic agent 在 SOP thread 里也会看到 `sop.md`，但没有 SOP role skill / gate
+资格；它不因 thread binding 自动成为某个 SOP role。
 
 ### 4.2 隔离矩阵
 
 | 维度 | 作用域 | 隔离机制 | v1 边界 |
 |---|---|---|---|
-| SOP 绑定 / 状态 | agent + thread context | `AgentConfig.sopRoleBindings`（主）；`ThreadSopContext` 可选 / 派生 | 不引入 stage 状态机 |
-| 上下文 / session | thread × agent | `AgentSession` 已有隔离；agent 改 SOP binding 时 seal 旧 session、新建 `seq+1` | 防止旧 SOP 的 skill 文本留在上下文 |
+| SOP 绑定 / 状态 | thread + agent | `ThreadSopBinding`（显式）+ `AgentConfig.sopRoleBindings` | 不引入 stage 状态机 |
+| 上下文 / session | thread × agent | `AgentSession` 已有隔离；thread 重绑 / agent 改 SOP role 时 seal 受影响 session、新建 `seq+1` | 防止旧 SOP 的 skill 文本留在上下文 |
 | 记忆 | 全局读 + SOP 命名空间写 | 记忆读取可共享；SOP 专属教训 / 产物写 `docs/lessons/<sop>/` 或 tagged ref | 不做自动跨 SOP 记忆写入 |
 | 产物 | feature / thread / repo | artifact ref 带 `sopDefinitionId`；开发 SOP 产物放 `docs/features` / BACKLOG / PR | 不把产物存进 SOP 定义 |
 | 工具策略 | invocation | `InvocationCredential.allowedTools` 是权威；SOP 只能收紧（v2） | skill 不能注册工具、不能放宽权限 |
 | Gate | SOP 定义 + thread context + agent binding | gate 由 primary SOP 定义；acting agent required role 必须匹配 | 机器 evaluator 只实现子集 |
-| Schedule | thread + agent | 定时任务触发 thread 中的 target agent；使用该 agent 的 SOP binding + thread context | SOP 不匹配时拒绝隐式切换 |
+| Schedule | thread + agent | 定时任务触发 thread 中的 target agent；使用 thread SOP binding + agent role | SOP 不匹配时拒绝隐式切换 |
 | Hold | thread | hold 是 thread 级；`waitSourceRef` 不按 SOP 分命名空间 | SOP 不改变 hold 语义 |
 | 观测 | turn | 每轮记录 `sopTrace` + `skillPlanHash` | 不建第二套审计库 |
 
 ### 4.3 同一 thread / 团队跑多个 SOP
 
-- **同一 team 多个 thread**：允许；每个 agent 保留自己的 SOP binding，
-  thread context 从参与者派生。成员可以跨 thread 协作。
-- **同一 thread 多个 SOP**：generic agent 可以和 dev agent 同 thread；
-  SOP-bound agents 若绑定不同 SOP，v1 要求显式 primary SOP，否则 gate 动作
-  `sop_context_ambiguous`。跨领域正式协作新开 thread；`sop.import` 放 v2。
+- **同一 team 多个 thread**：允许；每个 thread 各自绑定 SOP，agent 按自己的
+  SOP role 加入匹配 thread。
+- **同一 thread 多个 SOP**：v1 不允许；thread 只有一个 active SOP binding。
+  generic agent 可以加入；SOP-bound agent 必须与 thread binding 一致，否则
+  `sop_thread_binding_mismatch`。跨领域协作新开 thread；`sop.import` 放 v2。
 - **禁止隐式混合**：不在一个 worker 里同时注入两个 SOP 的专属 skill 集合；
   不根据消息内容自动切换 SOP；generic agent 不因 thread context 获得 SOP skill。
 
@@ -783,20 +794,19 @@ skill。这保证开发 SOP 不会成为全局 base，generic agent 可以参与
 
 | 对象 | 是否 pin | 机制 |
 |---|---|---|
-| SOP definition | 是 | thread context pin `version + revision`；agent binding 是 `{sopDefinitionId, roleId}`；每轮使用 context revision 的编译产物 |
+| SOP definition | 是 | thread binding pin `version + revision`；agent binding 是 `{sopDefinitionId, roleId}`；每轮使用 binding revision 的编译产物 |
 | SOP skill 内容 | 默认观测，strict 可 pin | 每轮记录 `skillId@contentHash`；内容变化发 `sop.drift_detected`；strict 模式要求重绑 |
 | base skill 内容 | 否（平台级） | 平台更新在下一轮生效；记录 hash 供审计 |
 | task skill | 是（thread 生命周期） | 随 thread 结束失效；v2 |
 
 **重绑语义：**
 
-1. 显式改 agent 的 SOP binding（SOP / role）：seal 当前 AgentSession
-   （保留历史），新建 fresh session；新 turn 使用新 plan。
-2. 显式改 thread context revision：seal 受影响 SOP-bound agents 的 session；
-   generic agents 不受影响。未重绑时 thread 继续使用 pinned revision；编译产物
-   缺失则 fail closed 到 base-only + `sop.plan_invalid`，不能静默切新版。
-3. `detach`：agent 去掉 SOP binding 变 generic，或 thread context 置空；
-   seal 受影响 session，回 base-only。
+1. 显式改 thread SOP binding / revision：seal 受影响 SOP-bound agents 的
+   session（保留历史），新建 fresh session；新 turn 使用新 plan。
+2. 显式改 agent 的 SOP role binding：seal 该 agent session；新 role 必须与
+   当前 thread SOP 一致。
+3. `detach`：thread 解除 SOP binding 回 base-only；SOP-bound agents 必须离开
+   或改绑 generic；seal 受影响 session。
 
 ### 4.5 不隔离什么
 
@@ -808,34 +818,33 @@ skill。这保证开发 SOP 不会成为全局 base，generic agent 可以参与
 
 ### 5.1 解析链
 
-> **2026-12-10 revision：** skill plan 从**当前 acting agent 的 SOP binding**
-> 解析；thread context 可选。
+> **2026-12-12 revision：** thread 显式绑定 SOP；绑定后注入对应 `sop.md`。
+> Agent role binding 决定 skill plan；未绑定 thread 只走 base。
 
 ```text
-Acting AgentConfig.sopRoleBindings
-  + Thread participants / optional ThreadSopContext
-  → resolve agent SOP binding（generic → null）
-  → thread primary SOP context（derived / explicit；gate 归属）
+ThreadSopBinding（required for SOP work；null → base-only）
+  → load sop.md（pinned revision）
+  + Acting AgentConfig.sopRoleBindings（generic → null）
   → SopDefinition（编译产物，pinned revision）
   → SkillPlan
        baseSkills[]  （catalog layer=base）
-       sopSkills[]   （agent 绑定的 SOP；generic → []）
+       sopSkills[]   （agent 绑定的 SOP role；generic → []）
        taskSkills[]  （v2；v1 空）
   → PiWorkerSpawnOptions.skillPaths[]
   → pi worker（--no-skills + 显式 --skill）
-  → TurnExecution.sopTrace（agent binding + thread context + plan + hashes）
+  → TurnExecution.sopTrace（thread binding + agent role + plan + hashes）
 ```
 
 ### 5.2 Daemon 责任
 
 | 责任 | 行为 |
 |---|---|
-| 解析绑定 | 读 acting agent 的 `sopRoleBindings`；generic → base-only；派生 / 读取 thread SOP context |
+| 解析绑定 | 读 thread 的 `ThreadSopBinding`；未绑定 → base-only；读 acting agent 的 `sopRoleBindings`；SOP 不匹配 → `sop_thread_binding_mismatch` |
 | 校验定义 | 检查 `status=active`、revision 存在、catalog 合法；required role 已绑定 |
-| 生成 plan | base → agent 的 SOP → task；去重；计算 `planHash` |
-| 失败降级 | SOP 无效 → base-only + `sop.plan_invalid`；缺 role / context 混淆 → gate 动作 `sop_role_unfilled` / `sop_context_ambiguous`；base 无效 → 拒绝 turn |
+| 生成 plan | base + thread `sop.md`（system prompt）+ agent SOP role skills + task；去重；计算 `planHash` |
+| 失败降级 | SOP 无效 → base-only + `sop.plan_invalid`；缺 thread binding / role / 不匹配 → gate 动作 fail closed；base 无效 → 拒绝 turn |
 | 注入 worker | 把显式路径写入 spawn 参数；base 在前 |
-| 记录 trace | 写 `TurnExecution.sopTrace`（agent binding + context + plan）/ 事件；不建第二套审计库 |
+| 记录 trace | 写 `TurnExecution.sopTrace`（thread binding + agent role + plan）/ 事件；不建第二套审计库 |
 | 不做什么 | 不做运行时 skill 内容拼接、不下载 skill、不扫描 HOME、不动态发现 |
 
 ### 5.3 Worker 契约
@@ -886,8 +895,8 @@ interface SopTurnTrace {
 
 | 失败 | 行为 |
 |---|---|
-| agent SOP binding 指向不存在的 SOP | 该 agent base-only + `sop.plan_invalid`；不阻塞对话 |
-| thread 混合 SOP 且无 primary | gate-bearing 动作 `sop_context_ambiguous`；非 gate 按各自 agent binding |
+| thread 未绑定 SOP，但有 SOP-bound agent 参与 | gate-bearing 动作 `sop_thread_binding_mismatch`；generic 仍 base-only |
+| agent SOP binding 与 thread binding 不一致 | gate-bearing 动作 `sop_thread_binding_mismatch` |
 | stage required role 未绑定 | gate-bearing 动作 `sop_role_unfilled` + 候选列表 |
 | SOP 定义 status=draft / retired | 拒绝绑定；已绑定 agent base-only + 警告 |
 | catalog 中 SOP skill 缺失 | 编译期 error；运行期 base-only + 警告 |
@@ -964,6 +973,17 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 → high-assurance，必须由非作者 reviewer 覆盖最终实质内容；改门者不能自己
 放宽审判自己的门。
 
+**Cloud review adapter（D3，operator 2026-12-12）：** SAT 用 **GitHub Actions
+自建 context-blind review**，而不是依赖外部 cloud review 产品：
+
+- workflow 在 `pull_request` 上读取冻结 diff / exact HEAD，调用独立 reviewer
+  model / provider，产出 typed verdict + findings，回写 PR comment / thread。
+- model 凭证只放 GitHub Actions secrets；不进 repo、不进日志、不进 prompt。
+- 设成本 / 超时上限；失败不阻塞 except 风险要求的 review，不伪造 approval。
+- 尚未配置前，用本地独立 reviewer / 外部扫描作为 fallback；配置后作为安全 /
+  数据 / 契约风险的 context-blind source。
+- verdict 仍由 merge gate 消费；GitHub Actions 本身不是 approval authority。
+
 ### 6.4 must-survive 规则
 
 开发 SOP 必须继承 `docs/architecture/skill-migration.md` 的 must-survive：
@@ -997,7 +1017,7 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 | Phase | 内容 | 出口 | 不改什么 |
 |---|---|---|---|
 | P0（本文） | 设计 + 开发 SOP 草案 + skill 清单 | operator review | 产品代码、`docs/SOP.md` |
-| P1 | `sop-definitions/development.yaml` + schema 校验 + codegen / check | `check:sop-definitions` 通过；非法定义被拒 | worker 注入 |
+| P1 | `sop-definitions/develop-sop.yaml` + schema 校验 + codegen / check | `check:sop-definitions` 通过；非法定义被拒 | worker 注入 |
 | P2 | base skills 落地 + manifest 分层元数据 + 静态校验 | base / SOP skill 归属可校验 | agent SOP binding |
 | P3 | agent SOP binding + thread context + skill plan + worker 注入 + `sopTrace` | generic / SOP-bound agent 的 plan 可观测；缺 role fail closed | 旧 thread 默认行为（base-only） |
 | P4 | 开发 SOP dogfood（四角色 agents）+ compliance eval + close | 一个真实开发 thread 走完；AC 证据齐全 | 不强制全量 SOP |
@@ -1007,8 +1027,8 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 - 现有 `rich-messaging` 继续可用；P2 只加层元数据，不改内容语义。
 - P3 之前 worker 仍只注入 rich-messaging；P3 之后 generic agent 只加载 base，
   SOP-bound agent 才加载对应 SOP skill。
-- `docs/SOP.md` 在 P4 之前保持现状；P4 才决定是“生成摘要”还是“保留叙事 +
-  drift 检查”。
+- `docs/SOP.md` 在 P4 之前保持现状；P4 把开发 SOP 叙事迁到
+  `docs/develop-sop.md`，并决定是“生成摘要”还是“保留叙事 + drift 检查”。
 
 **A/B/C/D 退役：** 它们是 V1 测试成员，不再作为目标 fixture。P4 dogfood
 前按四个开发 role 创建 role agents（architect / coder / reviewer / acceptor）；测试可临时绑定旧成员，但不能把 A/B/C/D 写进 SOP 或长期 catalog。
@@ -1059,14 +1079,14 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 
 所有待拍板项已打包到
 [`DP-F089`](decision-packets/2026-12-10-dp-f089-sop-platform.md)；本节不再维护
-第二份决策表。当前推荐摘要：agent-first SOP binding；thread SOP context
-可选 / 派生；开发 SOP 四角色；6 stage；fresh_context / plan 是 skill / lane、
+第二份决策表。当前摘要：agent-first SOP binding；thread 显式绑定 SOP 并注入
+`sop.md`；开发 SOP 四角色；6 stage；fresh_context / plan 是 skill / lane、
 acceptance 是 completion gate；merge 由 coder / merge owner 执行，operator
 只在硬门触发。
 
 ## 10. 参考
 
-- `docs/SOP.md` — 当前人类可读开发基线
+- `docs/SOP.md` — 当前人类可读开发基线；迁移目标 `docs/develop-sop.md`
 - `docs/features/F089/current-sop-review.md` — 当前 SOP 逐节 review 与待拍板
 - `docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md` — F089 待拍板 Decision Packet
 - `docs/architecture/skill-migration.md` — 冻结的 skill 迁移矩阵与 must-survive

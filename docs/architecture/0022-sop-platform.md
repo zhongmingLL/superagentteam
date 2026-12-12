@@ -762,6 +762,14 @@ base。开发 SOP 的 `workflow-triggers.yaml` 在 F089.2 落地，role base pro
 gate 义务或工具权限。若 roleDescription 为空，就不注入 overlay。它不随 SOP
 版本化，权威角色定义仍是 `workflow-triggers.yaml` + SOP YAML。
 
+**来源说明（避免误读）：** 这张 prompt plan 是 **SAT 的多 SOP 适配**，不是
+Clowder 原样。Clowder 的真实链路是 `assets/system-prompts/system-prompt-l0.md`
+模板 + `IDENTITY_BLOCK` / `TEAMMATE_ROSTER` / `GOVERNANCE_L0` + S6
+`workflow-triggers.yaml` + D14 `sopStageHint`，由 `SystemPromptBuilder` /
+HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
+`docs/sop/<slug>.md` 注入。SAT 保留“分层 + 先身份/规则、后领域提示”的思路，
+把全局 per-breed 文件替换为按 `sopId/slug` 隔离的 SOP bundle。
+
 #### 2.8.4 多 SOP 通用性
 
 - loader 以 `sopId` 查找 definition，再按 definition 的 `slug` 解析 docs /

@@ -77,7 +77,8 @@ approvals service/store、browser routes、Needs Me 读投影与 A2A tools 已�
 **v2 implementation record (2026-12-12)**：L1 mention 读投影、Needs Me umbrella、
 L3 scheduler proposal（migration 018 + `superagentteam_propose_schedule` + materialization
 retry）与 R2–R5 已随 PR #459 合入 `b73aab792`；砚砚 PASS @ `4515a337c`。
-runtime 3005/3014 仍是 v1 `1fba4c60`，v2 live acceptance 未声明。
+runtime 3005/3014 已部署 v2 `1f44313bd`；live acceptance 进行中（mention 已有真实
+open item，scheduler proposal 待实测）。
 
 ## Historical task-first mapping (superseded; not v1)
 

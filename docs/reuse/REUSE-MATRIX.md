@@ -91,7 +91,7 @@ owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 | `plugin` | **current** | `@superagentteam/skills` curated catalog + pi explicit skill path。 |
 | `ball-custody` | **deferred** | v1 不做 custody/handoff/wait；等 full A2A custody 重新立项。 |
 | `managed-work` | **deferred** | v1 不做 Task/Run/work admission；Invocation/Attempt 身份归 `dispatch`。 |
-| `approval-index` | **implemented (F090 v2)** | v1 已合入 `df0eb182b`（PR #456）；v2 已合入 `b73aab792`（PR #459）：generic `approval.request` + L1 mention 读投影 + L3 scheduler proposal/materialization；`approval_requests` 是该 producer 自己的 canonical store，不是 Hub 总表；Needs Me 无表；operator-only decide + receipt；runtime 仍是 v1 `1fba4c60`，v2 live acceptance pending。approval rich block 仍禁止。 |
+| `approval-index` | **implemented (F090 v2)** | v1 已合入 `df0eb182b`（PR #456）；v2 已合入 `b73aab792`（PR #459）：generic `approval.request` + L1 mention 读投影 + L3 scheduler proposal/materialization；`approval_requests` 是该 producer 自己的 canonical store，不是 Hub 总表；Needs Me 无表；operator-only decide + receipt；runtime 已部署 `1f44313bd`，live acceptance in progress（mention open1/settled3，scheduler proposal 待实测）。approval rich block 仍禁止。 |
 | `sop-bulletin` | **deferred** | v1 的 SOP/backlog 真相是 `BACKLOG.md` + `docs/SOP.md` + skills，不是 runtime 表。 |
 | `harness-eval` | **deferred** | v1 不做 code delivery/review/merge/eval；等 code delivery 重新立项。 |
 

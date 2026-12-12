@@ -208,7 +208,7 @@ gates:
     authority: coder + operator
     evaluator: manual + command_pattern
   - id: acceptance_gate
-    stage: acceptance
+    stage: completion
     evidence: [isolated_environment, user_visible_result]
     authority: tester + acceptor
     evaluator: manual
@@ -502,11 +502,11 @@ vision_guardian: vision-agent, merge_owner: "human:operator"（D6）}`；
 
 | role | label | 责任 | 主要 stage |
 |---|---|---|---|
-| `architect` | 架构师 | 设计、架构、计划、AC、设计真相 | kickoff / plan / completion |
+| `architect` | 架构师 | 设计、架构、计划、AC、设计真相 | kickoff / completion |
 | `coder` | 编码 | 实现、自检、修复、merge 执行 | impl / quality_gate / fresh_context / review（作者）/ merge |
 | `reviewer` | 检视 | 非作者代码检视；severity + stance | review |
-| `tester` | 测试 | 独立测试 / 验证 / 证据 | quality_gate / acceptance |
-| `acceptor` | 验收 | 需求验收、close、用户结果对照 | acceptance / completion |
+| `tester` | 测试 | 独立测试 / 验证 / 证据 | quality_gate / completion（acceptance gate） |
+| `acceptor` | 验收 | 需求验收、close、用户结果对照 | completion（acceptance gate） |
 
 **平台角色，不占开发 SOP 五角色：**
 
@@ -519,14 +519,19 @@ vision_guardian: vision-agent, merge_owner: "human:operator"（D6）}`；
 | stage | required_roles | acting / 说明 |
 |---|---|---|
 | kickoff | architect | architect 立项与设计 |
-| plan | architect | architect 写计划 |
 | impl | coder | coder 实现 |
 | quality_gate | coder + tester | coder 自检；tester 独立验证 |
 | fresh_context | coder | coder 触发可选 finding 扫描 |
 | review | coder + reviewer | reviewer 检视；coder 是被审作者 |
 | merge | coder | coder 执行合入；operator 平台硬门 |
-| acceptance | tester + acceptor | tester 提供验证证据；acceptor 验收 |
-| completion | architect + acceptor | architect 确认设计真相；acceptor close |
+| completion | architect + tester + acceptor | acceptance gate + 设计真相 + close |
+
+**与 Clowder 对齐：** 保持 Clowder 的 7 个 stage（kickoff / impl /
+quality_gate / fresh_context / review / merge / completion）。`plan` 是
+`writing-plans` skill / lane，不单独成 stage；`acceptance` 是 completion 内的
+gate，不单独成 stage。completion 在 merge 之后，因为它是 **feature close**：
+PR merged + check:features + 独立守护 + AC/acceptance 证据；merge 是代码集成，
+不是 feature 完成。
 
 #### 2.7.4 Agent 创建 / 绑定
 
@@ -911,14 +916,19 @@ Review / acceptance 是 stage，不是独立 SOP。
 | stage | 模式 | 触发 | required roles | 主要 skill | 产物 / gate |
 |---|---|---|---|---|
 | `kickoff` | lane | 新 feature / 方向未定 / 价值取舍 | architect | `feat-lifecycle` | feature doc、BACKLOG 行、design gate |
-| `plan` | optional | 跨组件 / 状态 / 依赖不清 | architect | `writing-plans` | plan doc |
 | `impl` | required | 代码 / skill / 脚本 / 执行面 | coder | `worktree`、`tdd`、`debugging` | worktree、RED/GREEN、upstream 记录 |
 | `quality_gate` | required | 所有交付 | coder + tester | `quality-gate` | 验证命令 + 输出、愿景覆盖 |
 | `fresh_context` | optional | 作者判断上下文盲点高 | coder | `fresh-context-review` | findings（非 approval） |
 | `review` | required（处置） | 风险路由选择独立 review | coder + reviewer | `request-review` / `receive-review` | verdict、exact HEAD、finding stance |
 | `merge` | required | 进入受保护分支 | coder（+ operator 平台硬门） | `merge-gate` | PR、风险轴、验证、review / fast lane 证据 |
-| `acceptance` | lane | 用户可见 / merged 改动 | tester + acceptor | `acceptance`（新） | 隔离环境、真实操作、结果 |
-| `completion` | required（feature close） | feature close | architect + acceptor | `feat-lifecycle` + 验收 | AC 证据、BACKLOG 状态、closeout |
+| `completion` | required（feature close） | feature close / acceptance / 真相同步 | architect + tester + acceptor | `feat-lifecycle` + 验收 | acceptance gate、AC 证据、BACKLOG 状态、closeout |
+
+**与 Clowder 对齐：** stage 集合保持 7 个（kickoff / impl / quality_gate /
+fresh_context / review / merge / completion）。`plan` 是 `writing-plans`
+skill / lane，不单独成 stage；`acceptance` 是 completion 内的 gate，不单独成
+stage。completion 在 merge 之后，因为它是 **feature close**：PR merged +
+check:features + 独立守护 + AC/acceptance 证据；merge 是代码集成，不是 feature
+完成。
 
 **stage 不是串行状态机。** `required` 表示“必须处置”，不表示“必须按顺序
 全部执行”；小改动可以走产品快车道 / docs lane，但必须在对应 stage 记录
@@ -1032,14 +1042,11 @@ acceptor）；测试可临时绑定旧成员，但不能把 A/B/C/D 写进 SOP �
 
 ## 9. 待 operator review 的价值取舍
 
-| DP | 问题 | 推荐 | 另一条路的代价 |
-|---|---|---|---|
-| DP-SOP-1 | SOP 绑定层级：thread / feature / project | **thread** | feature 级会让换 feature 就换 session；project 级会让同项目多 SOP 无法共存 |
-| DP-SOP-2 | 未绑定 thread 默认 | **base-only** | 隐式 development 会让开发 SOP 变成全局 base，未来 SOP 被污染 |
-| DP-SOP-3 | 同一 thread 多 SOP | **v1 一 thread 一主 SOP，跨领域新开 thread；import 放 v2** | 允许混合会让 skill / gate / 上下文冲突不可审计 |
-| DP-SOP-4 | 运行中版本 | **pin 定义 + 观测 skill hash；strict 内容 pin opt-in** | 强制全量内容 pin 需要 skill 快照 / 部署复杂度；完全不 pin 会静默漂移 |
-| DP-SOP-5 | 机器定义位置 | **`sop-definitions/`（repo 根，与 Clowder 对齐）** | 放 `docs/` 会让文档与运行时真相混在一起 |
-| DP-SOP-6 | 开发 SOP 是否包含 acceptance stage | **包含**（代码开发 / review / 验收同属 development） | 拆成独立 SOP 会让“一次开发”跨两个 SOP，绑定与交接成本更高 |
+所有待拍板项已打包到
+[`DP-F089`](decision-packets/2026-12-10-dp-f089-sop-platform.md)；本节不再维护
+第二份决策表。当前推荐摘要：agent-first SOP binding；thread SOP context
+可选 / 派生；开发 SOP 五角色；Clowder 7 stage；plan 是 skill / lane、
+acceptance 是 completion gate；merge 由 coder 执行 + operator 硬门。
 
 ## 10. 参考
 

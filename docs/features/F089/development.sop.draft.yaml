@@ -1,4 +1,6 @@
 # F089 development SOP — machine definition draft.
+# 7 stages aligned with Clowder: kickoff / impl / quality_gate / fresh_context / review / merge / completion.
+# plan is a lane/skill (writing-plans); acceptance is a gate inside completion.
 # Status: draft. This file is NOT runtime truth until F089.1 is approved and
 # the canonical location becomes sop-definitions/development.yaml.
 schema: superagentteam/sop-definition@v1
@@ -108,7 +110,7 @@ gates:
     evaluator: manual + command_pattern
     must_survive: [MS-MERGE-1, MS-MERGE-2, MS-MERGE-3, MS-MERGE-4, MS-MERGE-5, MS-MERGE-6, MS-MERGE-7, MS-MERGE-8]
   - id: acceptance_gate
-    stage: acceptance
+    stage: completion
     evidence: [isolated_environment, user_visible_result]
     authority: tester + acceptor
     evaluator: manual
@@ -155,7 +157,7 @@ stages:
     mode: lane
     description: 把原始诉求变成可验收的 feature 结果；方向未定时先过设计门。
     required_roles: [architect]
-    skills: [superagentteam-feat-lifecycle]
+    skills: [superagentteam-feat-lifecycle, superagentteam-writing-plans]
     artifacts: [feature_doc, backlog_row]
     gates: [design_gate]
     hard_rules:
@@ -183,6 +185,12 @@ stages:
         predicate:
           type: manual_only
           reason: 卡片适用性与 divergence 的语义判断需要 architect / reviewer 阅读上下文。
+      - id: kickoff-plan-for-cross-cutting
+        text: 跨组件 / 状态对象 / 依赖或实施顺序不清时，先写计划再写代码
+        severity: warn
+        predicate:
+          type: manual_only
+          reason: “是否足够复杂”是语义判断；不以 diff 行数自动触发。
     pitfalls:
       - id: kickoff-unconfirmed-implementation
         text: 没有确认愿景 / 设计就直接开始实现
@@ -196,21 +204,6 @@ stages:
         predicate:
           type: manual_only
           reason: 补登记时间点无法从文本可靠推断；由 architect / reviewer 核对。
-
-  - id: plan
-    label: 实施计划
-    mode: optional
-    description: 跨组件、状态对象、依赖或实现顺序不清时，先写可执行计划。
-    required_roles: [architect]
-    skills: [superagentteam-writing-plans]
-    artifacts: [plan_doc]
-    hard_rules:
-      - id: plan-for-cross-cutting
-        text: 跨组件 / 状态对象 / 依赖或实施顺序不清时，先写计划再写代码
-        severity: warn
-        predicate:
-          type: manual_only
-          reason: “是否足够复杂”是语义判断；不以 diff 行数自动触发。
 
   - id: impl
     label: 实现隔离
@@ -476,55 +469,14 @@ stages:
           type: manual_only
           reason: exact HEAD / provenance 是语义边界（MS-MERGE-1）。
 
-  - id: acceptance
-    label: 需求验收
-    mode: lane
-    description: 在隔离验收环境验证用户可见结果；不对生产用户做第一次测试。
-    required_roles: [tester, acceptor]
-    skills: [superagentteam-acceptance]
-    artifacts: [acceptance_record]
-    gates: [acceptance_gate]
-    hard_rules:
-      - id: acceptance-isolated
-        text: 已合入改动在隔离验收环境验证；未合入改动在 feature checkout 验证；不使用生产用户数据
-        severity: blocker
-        predicate:
-          type: manual_only
-          reason: 环境隔离是运行时事实；v1 由 acceptor / operator 核对。
-      - id: acceptance-user-visible
-        text: 需求验收必须走真实入口、真实交互并对照 AC；读代码不等于看效果
-        severity: blocker
-        predicate:
-          type: manual_only
-          reason: 用户可见结果需要实际操作证据；v1 无自动验收器。
-      - id: acceptance-main-live
-        text: 区分 implemented / verified locally / merged / live / accepted；不把 merged 当 accepted
-        severity: blocker
-        predicate:
-          type: manual_only
-          reason: 状态是证据结论，不是代码状态。
-    pitfalls:
-      - id: acceptance-runtime-as-target
-        text: 用 runtime 当验收靶子，或让用户承担首轮 QA
-        severity: blocker
-        predicate:
-          type: manual_only
-          reason: 需要核对验收环境与用户操作记录。
-      - id: acceptance-no-real-entry
-        text: 只看测试绿或代码，不打开真实入口
-        severity: warn
-        predicate:
-          type: manual_only
-          reason: 真实入口操作是语义证据。
-
   - id: completion
     label: Feature close
     mode: required
-    description: 每条 AC 有证据与处置；用户可见 / 愿景变化需独立愿景守护；保留 BACKLOG done 行。
-    required_roles: [architect, acceptor]
-    skills: [superagentteam-feat-lifecycle]
-    artifacts: [closeout]
-    gates: [completion_gate]
+    description: feature close：每条 AC 有证据与处置；completion 内包含 acceptance gate（隔离验收 / 真实入口 / 对照 AC）、设计真相与 BACKLOG 同步；用户可见 / 愿景变化需独立守护。
+    required_roles: [architect, tester, acceptor]
+    skills: [superagentteam-feat-lifecycle, superagentteam-acceptance]
+    artifacts: [closeout, acceptance_record]
+    gates: [acceptance_gate, completion_gate]
     hard_rules:
       - id: completion-ac-evidence
         text: 每条 AC 都有证据与处置；不能因为 PR merged 就 close
@@ -550,6 +502,24 @@ stages:
         predicate:
           type: manual_only
           reason: 真相同步是语义核对。
+      - id: acceptance-isolated
+        text: 已合入改动在隔离验收环境验证；未合入改动在 feature checkout 验证；不使用生产用户数据
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 环境隔离是运行时事实；v1 由 acceptor / operator 核对。
+      - id: acceptance-user-visible
+        text: 需求验收必须走真实入口、真实交互并对照 AC；读代码不等于看效果
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 用户可见结果需要实际操作证据；v1 无自动验收器。
+      - id: acceptance-main-live
+        text: 区分 implemented / verified locally / merged / live / accepted；不把 merged 当 accepted
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 状态是证据结论，不是代码状态。
     pitfalls:
       - id: completion-pr-equals-done
         text: 把 PR merged 当 feature done，不验结果
@@ -563,3 +533,15 @@ stages:
         predicate:
           type: manual_only
           reason: 项目规则与通用 skill 冲突时以 AGENTS.md 为准。
+      - id: acceptance-runtime-as-target
+        text: 用 runtime 当验收靶子，或让用户承担首轮 QA
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 需要核对验收环境与用户操作记录。
+      - id: acceptance-no-real-entry
+        text: 只看测试绿或代码，不打开真实入口
+        severity: warn
+        predicate:
+          type: manual_only
+          reason: 真实入口操作是语义证据。

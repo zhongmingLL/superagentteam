@@ -30,7 +30,7 @@ skill 命名等 11 项按本 packet 拍板后进入 F089.1。
 | 决策 | 推荐 | 一句话 |
 |---|---|---|
 | DP-SOP-1 产品快车道 vs AGENTS review | **A** | AGENTS 优先：代码改动保留风险匹配的非作者 review |
-| DP-SOP-2 acceptance stage | **A** | acceptance 成为开发 SOP 正式 stage |
+| DP-SOP-2 acceptance gate | **A** | acceptance 作为 completion 内的 gate，不单独成 stage |
 | DP-SOP-3 context-blind review | **A** | 本地独立 reviewer / 外部扫描作为等效来源，cloud 自动化 deferred |
 | DP-SOP-4 convention graph | **A** | 先用 `rg` / LSP / check scripts + 显式 references |
 | DP-SOP-5 skill 命名 | **A** | SOP 叙事用逻辑名，catalog / runtime 用 `superagentteam-*` ID |
@@ -59,16 +59,17 @@ review”。两者不能同时成立。
 “低风险代码”解释成“不需要非作者 review”。不拍则同一条代码改动有两个相反
 规则。
 
-### DP-SOP-2：acceptance 是否成为正式 stage
+### DP-SOP-2：acceptance 作为 completion gate，还是独立 stage
 
 | 选项 | 行为 | 价值 | 代价 |
 |---|---|---|---|
-| **A（推荐）** | 用户可见 / merged 改动必须 acceptance；内部纯文档可 `n/a + reason` | 需求验收有落点；close 有证据 | 内部改动多一步 disposition |
-| B | 只有用户可见 feature 需要 | 轻 | 内部 runtime / 契约 work 没有验收定义 |
-| C | 不做 acceptance stage | 最轻 | 继续靠口头；close 无法证明 |
+| **A（推荐）** | acceptance 作为 completion 内的 gate；用户可见 / merged 改动必须有验收证据；内部纯文档可 `n/a + reason` | 对齐 Clowder 7 stage；需求验收有落点；close 有证据 | completion 变重；需要 tester + acceptor |
+| B | acceptance 独立成 stage | 验收更显眼 | 偏离 Clowder 的 7 stage；stage 数量膨胀 |
+| C | 不做 acceptance | 最轻 | 继续靠口头；close 无法证明 |
 
 **推荐 A。** acceptance 是开发 SOP 的一部分（operator 2026-12-08 纠正），
-不是独立 SOP；`n/a + reason` 让内部改动不被流程税拖死。
+但不必独立成 stage：Clowder 的 completion 本来承载 vision guardian / feature
+close；SAT 把 acceptance 作为 completion gate，既保留验收，又不破坏 7 阶段模型。
 
 ### DP-SOP-3：SAT 没有 cloud review / context-blind 自动扫描
 
@@ -183,10 +184,15 @@ role agents，再退役 A/B/C/D；不在设计 PR 里动 runtime 3005/3014。
   第六角色。
 - **agent-first binding**（operator 2026-12-10）：agent 先绑 SOP；generic
   agent 只用 base + 平台能力；A/B/C/D 不写进 SOP。
+- **Stage model 对齐 Clowder**：保留 kickoff / impl / quality_gate /
+  fresh_context / review / merge / completion 共 7 个 stage；`plan` 是
+  `writing-plans` skill / lane，不单独成 stage；`acceptance` 是 completion
+  内 gate，不单独成 stage。completion 在 merge 后，因为它是 feature close
+  （PR merged + check:features + 独立守护 + AC/acceptance 证据）。
 - **Stage → role 映射**（建议，随 DP-SOP-2/6/9 一起确认）：
-  kickoff/plan=architect；impl=coder；quality_gate=coder+tester；
+  kickoff=architect；impl=coder；quality_gate=coder+tester；
   fresh_context=coder；review=coder+reviewer；merge=coder+operator 硬门；
-  acceptance=tester+acceptor；completion=architect+acceptor。
+  completion=architect+tester+acceptor（acceptance gate）。
 
 ## 4. 落点
 

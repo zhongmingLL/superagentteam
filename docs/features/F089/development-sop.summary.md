@@ -64,31 +64,33 @@ related_features: [F089]
 
 | stage | required_roles |
 |---|---|
-| kickoff / plan | architect |
+| kickoff | architect |
 | impl | coder |
 | quality_gate | coder + tester |
 | fresh_context | coder |
 | review | coder + reviewer |
 | merge | coder（operator 平台硬门） |
-| acceptance | tester + acceptor |
-| completion | architect + acceptor |
+| completion | architect + tester + acceptor（acceptance gate） |
 
-## 九个 stage
+## 七个 stage
 
 | Stage | 什么时候用 | 关键产物 |
 |---|---|---|
 | `kickoff` | 新 feature、方向未定、价值取舍 | feature doc、BACKLOG 行、design decision |
-| `plan` | 跨组件 / 状态 / 依赖不清 | plan doc |
 | `impl` | 代码、skill、脚本、执行面改动 | 隔离 worktree、RED/GREEN、UPSTREAM / KERNEL_GAPS 记录 |
 | `quality_gate` | 所有交付 | 验证命令 + 输出、愿景覆盖 |
 | `fresh_context` | 作者判断上下文盲点高 | finding 列表（不是 approval） |
 | `review` | 按风险选择独立验证 | non-author verdict、exact HEAD、severity + stance |
 | `merge` | 进入受保护分支 | PR、五轴风险、验证 / review 证据、truth check |
-| `acceptance` | 用户可见 / merged 改动 | 隔离环境、真实入口、对照 AC 的结果 |
-| `completion` | feature close | AC 证据、BACKLOG 状态、愿景守护、closeout |
+| `completion` | feature close / acceptance / 真相同步 | acceptance gate、AC 证据、BACKLOG 状态、愿景守护、closeout |
 
 `required` 表示“必须处置”，不表示“必须按顺序执行”。小改动可以走
 docs / product fast lane，但必须记录跳过了什么、为什么。
+
+**与 Clowder 对齐：** 保持 7 个 stage；`plan` 是 `writing-plans` skill /
+lane，不单独成 stage；`acceptance` 是 completion 内的 gate，不单独成 stage。
+completion 在 merge 之后，因为它是 feature close（PR merged + check:features +
+独立守护 + AC/acceptance 证据），merge 只是代码集成。
 
 ## 五轴风险路由
 
@@ -122,7 +124,7 @@ docs / product fast lane，但必须记录跳过了什么、为什么。
 | `quality_gate` | 本次命令 + 输出、愿景覆盖、测试价值处置 | coder + tester |
 | `review_gate` | 非作者 verdict、exact HEAD、finding stance | reviewer |
 | `merge_gate` | 五轴风险、验证、review / fast lane、truth check | coder + operator |
-| `acceptance_gate` | 隔离环境、真实入口、对照 AC 的结果 | tester + acceptor |
+| `acceptance_gate`（completion 内） | 隔离环境、真实入口、对照 AC 的结果 | tester + acceptor |
 | `completion_gate` | 每条 AC 证据、BACKLOG 状态、设计真相 | architect + acceptor |
 
 **诚实原则：** 机器没实现的规则必须标 `manual_only` 或 `unsupported`；

@@ -33,8 +33,9 @@ related_features: [F089]
   快车道“默认不选独立 review”；`AGENTS.md` 说 “Code changes need
   risk-matched verification and non-author review”。两者不能同时成立，必须
   由 operator 拍板（见 §2 D1）。
-- **最大缺口：acceptance。** 当前 SOP 没有“需求验收”车道；开发 SOP 必须
-  包含它（operator 2026-12-08 纠正）。
+- **最大缺口：acceptance。** 当前 SOP 没有明确的 acceptance gate；开发 SOP
+  把它放在 completion 内（不新增 stage），保留 operator 2026-12-08 的
+  “需求验收”要求。
 - **角色映射缺口：** `AgentConfig.roleId` 只是 workflow 分组 key（0008 §4），
   当前 UI 新建 agent 默认 `worker`；不能直接当 SOP role。目标模型是
   **agent-first**：agent 先绑 SOP 并记录 `sopRoleBindings`；开发 SOP 五角色
@@ -105,7 +106,7 @@ related_features: [F089]
 |---|---|---|
 | stage 是告示牌车道，不是必须按顺序经过的状态机 | `K` | 保留；与 F089 机器定义完全一致。 |
 | 立项 / Design Gate → `feat-lifecycle` | `K` | 保留。 |
-| 计划 → `writing-plans` | `K` | 保留。 |
+| 计划 → `writing-plans` | `K` | 保留；它是 lane/skill，不是 stage（Clowder 7 stage 没有 plan）。 |
 | 隔离 → `worktree` | `A` | worktree 创建 / 销毁归 daemon / operator CLI；skill 只教工作纪律（MS-WT-1）。 |
 | 行为保护 → `tdd` / `debugging` | `K` | 保留。 |
 | 自检 → `quality-gate` | `K` | 保留。 |
@@ -114,7 +115,7 @@ related_features: [F089]
 | 云端 review → cloud review | `?` | SAT 没有 cloud review 能力；见 §2 D3。先标“context-blind 等效来源”或 deferred，不写假命令。 |
 | 合入 → `merge-gate` | `K` | 保留。 |
 | 愿景守护 → `feat-lifecycle` | `A` | 改成“独立愿景守护（用户可见 / 愿景变化）”；角色在项目层定义。 |
-| 缺失：acceptance / 需求验收 | `+` | 新车道：隔离验收环境、真实入口、对照 AC；这是 operator 2026-12-08 纠正的核心。 |
+| 缺失：acceptance / 需求验收 | `+` | 放在 completion 内：隔离验收环境、真实入口、对照 AC；这是 operator 2026-12-08 纠正的核心，但不新增第八个 stage。 |
 | 缺失：docs fast lane / hotfix / kernel gap / reuse / external contribution | `+` | 从产品快车道 / §10 / AGENTS 补成车道或例外路径。 |
 | skill 名称：SOP 用 unprefixed 名，catalog 用 `superagentteam-*` ID | `?` | 需要一套映射：SOP 叙事用逻辑名，catalog / runtime 用 ID；或统一 ID。见 §2 D5。 |
 
@@ -153,7 +154,7 @@ related_features: [F089]
 | 不 force push，不改写受保护分支 | `K` | 保留。 |
 | 合入 main ≠ 部署；live surface 分开声明，激活前授权 | `K` | 保留。 |
 | 用项目 canonical merge 命令；项目要求非作者 review 就满足，不绕 | `K` | 保留；正好支持 D1 选择 AGENTS 优先。 |
-| 合入后在隔离验收环境验证；不要拿线上用户数据做第一次测试 | `A` | 补“未合入改动在 feature checkout 验证”；与 acceptance 车道 / SAT 铁律 4 对齐。 |
+| 合入后在隔离验收环境验证；不要拿线上用户数据做第一次测试 | `A` | 补“未合入改动在 feature checkout 验证”；与 completion 内 acceptance gate / SAT 铁律 4 对齐。 |
 | 缺失：exact HEAD / provenance / continuity / report carrier | `+` | 与 §5 交叉引用；MS-MERGE-1..3。 |
 | 缺失：merge 由谁执行 | `?` | coder + operator 硬门？architect？daemon merge service？见 §2 D6。 |
 | 缺失：operator 硬门 / 不可逆授权 | `+` | 把 AGENTS 的硬门清单（第三方 PR / 不可逆 Git / close feat / 生产数据 / runtime / 凭证 / 外部发布）写进 merge gate 的项目层。 |
@@ -167,7 +168,7 @@ related_features: [F089]
 | Phase 进度：真实进度 / 用户变化 / 剩余差距 / 下一步 | `K` | 保留。 |
 | Close gate：每条 AC 有证据和处置；用户可见 / 愿景变化需独立愿景守护 | `K` | 保留；补 acceptance 结果。 |
 | 不因 PR merged 就 close；结果验证通过才 close | `K` | 保留。 |
-| 缺失：acceptance / 需求验收 stage | `+` | 与 §3 新车道一致。 |
+| 缺失：acceptance / 需求验收 gate | `+` | 放 completion 内，不新增 stage；与 Clowder 7 stage 对齐。 |
 | 缺失：BACKLOG done 行保留（SAT 项目 override） | `M` | 放项目层 / AGENTS，不写进通用 SOP。 |
 
 ### §8 安全与数据（L161–L170）
@@ -216,7 +217,7 @@ related_features: [F089]
 | Handoff：goal / scope / why / state / evidence / risks / next owner + action | `K` | 保留。 |
 | 缺失：外部 claim 的 source audit | `+` | 涉及外部数字 / benchmark / 因果 / 趋势时，补 source-audit 规则。 |
 | 缺失：证据落点 / provenance | `M` | 项目层定义（docs/reports / PR / thread）；通用 SOP 只要求可追溯。 |
-| 缺失：acceptance 证据格式 | `+` | 与 acceptance stage 一致：environment / SHA / 操作 / 结果 / gap。 |
+| 缺失：acceptance 证据格式 | `+` | 与 completion acceptance gate 一致：environment / SHA / 操作 / 结果 / gap。 |
 
 ### §12 可移植性（L202–L208）
 
@@ -236,7 +237,7 @@ related_features: [F089]
 | ID | 问题 | 选项 / 推荐 | 不拍的后果 |
 |---|---|---|---|
 | D1 | 产品快车道“默认不选独立 review” vs `AGENTS.md` “code changes need non-author review” | A：AGENTS 优先，代码改动至少一个风险匹配的非作者 review；B：SOP 优先，低风险代码可作者合入；推荐 A（安全 / review 边界不放宽） | 同一条代码改动有两个相反规则；reviewer 与作者都会困惑 |
-| D2 | acceptance 是否成为开发 SOP 的正式 stage | 推荐是；用户可见 / merged 改动必须 acceptance，内部纯文档可标 n/a + reason | “需求验收”继续靠口头，close 时无法证明 |
+| D2 | acceptance 作为 completion gate，还是独立 stage | 推荐 completion gate；用户可见 / merged 改动必须有验收证据，内部纯文档可标 n/a + reason | “需求验收”继续靠口头；独立 stage 则偏离 Clowder 7 stage |
 | D3 | SAT 没有 cloud review / context-blind 自动扫描 | A：定义“本地独立 reviewer / 外部扫描”等效来源；B：标 deferred，安全 / 数据 / 契约风险先只用本地 reviewer；推荐 A | 安全面规则不可执行，或逼 agent 写假 cloud 命令 |
 | D4 | SAT 没有 convention graph | A：用 `rg` / LSP / 现有 check scripts + 显式 references；B：先补 convention graph；推荐 A（先可用，后增强） | §9 变成不可执行条款 |
 | D5 | SOP 叙事用 unprefixed skill 名，catalog 用 `superagentteam-*` ID | A：逻辑名 + 映射表；B：统一用 catalog ID；推荐 A（叙事可读，runtime 用 ID） | skill 引用两套名字，路由 / 校验容易漂移 |

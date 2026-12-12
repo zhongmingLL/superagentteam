@@ -43,18 +43,22 @@ describe("curated skill catalog", () => {
 		const catalog = loadCuratedCatalog({ catalogRoot: packageRoot });
 
 		expect(catalog.diagnostics).toEqual([]);
-		expect(catalog.skills.map((skill) => skill.skillId)).toEqual([
-			"superagentteam-verify",
-			"superagentteam-review",
-			"superagentteam-rich-messaging",
+		expect(catalog.skills.map((skill) => skill.skillId)).toEqual(["superagentteam-rich-messaging"]);
+		expect(catalog.skillPaths).toHaveLength(1);
+		expect(catalog.skills[0]?.description).toContain("structured");
+		expect(catalog.skills[0]?.triggers).toEqual([
+			"structured answer",
+			"card",
+			"checklist",
+			"diff",
+			"before creating a rich block",
 		]);
-		expect(catalog.skillPaths).toHaveLength(3);
-		expect(catalog.skills[0]?.description).toContain("verification");
-		expect(catalog.skills[0]?.triggers).toEqual(["before claiming done", "after code changes", "before PR"]);
-		expect(catalog.skills[0]?.next).toBe("superagentteam-review");
+		expect(catalog.skills[0]?.next).toBeNull();
 		expect(catalog.aliases).toEqual({});
-		expect(resolveCuratedSkill(catalog, "codeteam-verify")).toBeUndefined();
-		expect(resolveCuratedSkill(catalog, "superagentteam-verify")?.skillId).toBe("superagentteam-verify");
+		expect(resolveCuratedSkill(catalog, "superagentteam-verify")).toBeUndefined();
+		expect(resolveCuratedSkill(catalog, "superagentteam-rich-messaging")?.skillId).toBe(
+			"superagentteam-rich-messaging",
+		);
 		expect(catalog.skillPaths[0]).toBe(catalog.skills[0]?.dirPath);
 	});
 

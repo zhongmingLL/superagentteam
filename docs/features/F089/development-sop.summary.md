@@ -64,6 +64,18 @@ related_features: [F089]
 - v1 一个 role 对应一个 agent；`required_roles` 是执行准入，不自动推进
   stage；下一棒仍由当前 agent 显式 A2A 触发。
 
+**角色定义与 prompt 资产：**
+
+- 角色目录在 SOP YAML 的 `roles[]`；`AgentConfig.sopRoleBindings` 只记录
+  agent 绑定；`roleDescription` 是实例展示字段，不作为运行时权威。
+- role prompt 在 `sop-assets/develop-sop/roles/<role-id>.md`；daemon 按
+  thread SOP + agent role 显式加载，worker 不做目录发现。
+- 角色间 workflow 由 stage `required_roles` + gate + 显式 A2A 决定；
+  Clowder 的 `workflow-triggers.yaml` 只是 prompt 片段，不是状态机。
+- 新 SOP 只需加 `sop-definitions/<slug>.yaml` + `docs/sop/<slug>.md` +
+  `sop-assets/<slug>/` + catalog skill，不改 daemon；catalog 的 `sops` 用
+  机器 `id`（如 `development`），路径用 `slug`（如 `develop-sop`）。
+
 **Stage → required_roles（建议）**
 
 | stage | required_roles |

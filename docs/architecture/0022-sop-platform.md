@@ -112,6 +112,8 @@ codegen / check 思路和 must-survive 治理。
 | G4 | 没有 skill plan 解析与注入 | worker 只拿到 rich-messaging；curated catalog 未接入 |
 | G5 | 没有隔离矩阵 | 状态 / 上下文 / 记忆 / 产物 / 工具 / gate 边界不清 |
 | G6 | 没有 SOP 级观测与评测 | 无法证明用了哪个 SOP / skill，也无法发现漂移 |
+| G7 | 角色定义 / role prompt 没有运行时落点 | `roleDescription` 只在 catalog / API；worker prompt 不含 SOP role；角色 workflow 只能靠全局 prompt |
+| G8 | SOP assets 加载未定义 | 多 SOP 时 prompt 无法隔离、无法校验路径 / 版本 / 来源 |
 
 ## 2. 领域模型
 
@@ -132,11 +134,12 @@ development 内的 stage，不是独立 SOP。
 
 ### 2.2 SOP definition schema v1
 
-机器定义建议使用 `sop-definitions/<id>.yaml`，schema 如下（示意）：
+机器定义建议使用 `sop-definitions/<slug>.yaml`，schema 如下（示意）：
 
 ```yaml
 schema: superagentteam/sop-definition@v1
-id: development
+id: development                # 机器 id；catalog sops / agent binding 用它
+slug: develop-sop              # 文件 / 资产路径 key；docs/sop、sop-definitions、sop-assets 用它
 domain: engineering
 label: Development SOP
 description: >
@@ -621,6 +624,108 @@ D1–D15 已全部拍板，详见
 结论：`docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP（迁移源），SAT 自己的
 `docs/sop/develop-sop.md` 服从 SAT `AGENTS.md`；代码改动保留风险匹配的非作者
 review，docs / 机械改动可走 fast lane。
+
+### 2.8 角色定义、角色间工作流与 SOP 资产加载
+
+#### 2.8.1 角色定义落在哪里
+
+| 层 | 载体 | 作用 | 是否真相源 |
+|---|---|---|---|
+| SOP role catalog | `sop-definitions/<slug>.yaml` → `roles[]` | role id / label / description / constraints / agent_template | 是 |
+| Agent instance | `AgentConfig.sopRoleBindings[]` + `roleDescription` / `strengths` / `restrictions` | 这个 agent 绑定哪个 SOP role；展示字段可从模板复制 | 绑定是；展示字段不是 |
+| Thread assignment | `ThreadSopBinding.roleAssignments` | 本 thread 谁实际承担 role | 运行时状态 |
+| Turn actor | `SopTurnTrace.actingRole` | 这一轮谁在扮演哪个 role | 审计 |
+
+**现状边界（代码事实）：**
+
+- `AgentConfig.roleId` 的注释是 “workflow trigger-group key; NOT the legacy
+  execution role”，不能当 SOP role 用。
+- `AgentConfig.roleDescription` 目前只存 catalog / API；A2A worker 的
+  `buildThreadPrompt` 只注入 thread / participants / known agents，没有注入
+  roleDescription 或 SOP prompt。因此 F089.3 之前，角色描述只是目录 / UI
+  元数据，不是运行时行为约束。
+- F089.3 的 `SopTurnTrace` 必须记录 `sopDefinitionId@version + roleId`，证明
+  这一轮实际用了哪个 role / prompt，而不是只看 AgentConfig 展示字段。
+
+#### 2.8.2 角色之间的工作流怎么决定
+
+Clowder 的 `assets/prompt-templates/workflow-triggers.yaml` 是按 breedId 的
+S6 **prompt 片段**：`compile-system-prompt-l0.mjs` / `SystemPromptBuilder`
+把它注入 L0；它不是运行时状态机。D14 `sopStageHint` 是 per-turn 提示，同样
+不是自动推进器。
+
+SAT 的权威链保持三条：
+
+1. `stages[].required_roles` 定义谁有资格执行该 stage。
+2. `gates[]` 定义阶段出口需要什么证据。
+3. 当前 role 用 `post_message` / `multi_mention` 显式发起下一棒；runtime
+   不自动推进 stage，也不引入 WorkflowSop 状态机。
+
+角色 prompt 里可以写“做完 X 找 Y”的 workflow 提示，但它只是提示；真正的
+球权迁移仍是显式 A2A。v1 不新增 `workflow.handoffs[]` 字段；如果未来需要
+结构化 handoff 提示，再加 `workflow.handoffs[]` 作为 advisory 元数据，不能
+替代 gate / A2A。
+
+#### 2.8.3 SOP assets / prompt 加载
+
+**路径约定（按 slug 参数化，不硬编码 development）：**
+
+`id` 是机器 id（如 `development`，catalog `sops` / agent binding 使用）；
+`slug` 是文件 / 资产路径 key（如 `develop-sop`，`docs/sop`、`sop-definitions`、
+`sop-assets` 使用）。两者分开，避免文件名与 id 强绑。
+
+```text
+sop-definitions/<slug>.yaml                     # 机器真相：roles / stages / skills / gates
+docs/sop/<slug>.md                              # 人类叙事（thread 绑定时注入）
+sop-assets/<slug>/roles/<role-id>.md            # role prompt（角色职责 / 限制 / workflow 提示）
+sop-assets/<slug>/workflow.md                   # 可选：跨角色协作说明
+sop-assets/<slug>/stages/<stage-id>.md          # 可选：stage hint（v2）
+```
+
+base prompt / base skill 是平台资产，不属于任何 SOP bundle；SOP 不能覆盖
+base。开发 SOP 的第一份 role prompt 在 F089.2 落地，路径为
+`sop-assets/develop-sop/roles/{architect,coder,reviewer,acceptor}.md`。
+
+**每轮 prompt plan（daemon 解析，worker 不自动发现）：**
+
+1. thread binding 解析 `sopId@version`；daemon 由 definition 读出 `slug`；
+   agent binding 解析 `roleId`。
+2. daemon 组装：`L0 + base + docs/sop/<slug>.md + role prompt
+   + optional workflow/stage hint + thread snapshot`。
+3. 路径校验：必须在 repo / SOP asset root 内，拒绝绝对路径、symlink escape、
+   跨 SOP 引用；缺失 → `sop_prompt_asset_missing`，不静默回退到开发 SOP。
+4. 注入：v1 worker 仍以 `--no-prompt-templates --no-skills` 启动，daemon 把
+   plan 文本通过 RPC prompt 发送。pi-adapter 已有 `systemPromptOverride`，
+   但 A2A daemon worker 当前未走它；后续接 pi-adapter L0 loader 时再切到
+   system prompt，不在 v1 引入第二套注入路径。worker 不做 HOME / 目录发现。
+5. `SopTurnTrace.promptPlan[]` 记录 `{layer, sourcePath, sha256,
+   injectedInto}`；generic agent 只有 L0 + base。
+
+**不要把 `roleDescription` 当权威 prompt。** 它是 operator 可编辑的实例
+元数据，不随 SOP 版本化；角色 prompt 以 `sop-assets/<slug>/roles/<role-id>.md`
+为准，agent 创建时从 `agent_template` 复制展示字段即可。
+
+#### 2.8.4 多 SOP 通用性
+
+- loader 以 `sopId` 查找 definition，再按 definition 的 `slug` 解析 docs /
+  assets；daemon 不出现 `development` 分支。
+- 新增一个 SOP 只需要：`sop-definitions/<slug>.yaml` + `docs/sop/<slug>.md` +
+  `sop-assets/<slug>/` + catalog 中声明 `sops: [<id>]` 的 skill；不改 daemon。
+- 校验器对每个 `sop-definitions/*.yaml` 检查：role prompt 存在、stage
+  required_roles 都能在 `roles[]` 找到、skill 引用能落到 catalog、docs 路径
+  存在、没有跨 SOP 路径。
+- v1 一个 thread 一个 active SOP；generic agent 只拿 L0 + base；跨 SOP
+  协作新开 thread（`sop.import` v2）。
+- 测试按所有 `sop-definitions/*.yaml` 参数化，避免只测 development。
+
+#### 2.8.5 Clowder 对照
+
+| Clowder | SAT 对应 | 说明 |
+|---|---|---|
+| cat config / dossier 的 `roleDescription` / `strengths` / `restrictions` + SystemPromptBuilder roster | `sop-definitions/<slug>.yaml` `roles[]` + `AgentConfig.sopRoleBindings` + role prompt | SAT 把 role catalog 放进 SOP，支持多 SOP；agent 实例字段只做展示 / 绑定 |
+| `assets/prompt-templates/workflow-triggers.yaml`（按 breedId，S6） | 每个 SOP 的 role prompt / optional `workflow.md`；由 SOP YAML 的 stage / role 元数据生成 | 不做全局 per-breed 文件，避免第二套 workflow 真相 |
+| D14 `sopStageHint` per-turn hook | thread SOP binding + role / stage prompt plan | v1 不依赖 Mission Hub workflow-sop 状态 |
+| `assets/system-prompts/` + `assets/prompt-templates/` + `assets/prompt-hooks/` + compile script | daemon 显式 prompt plan + `sop-assets/<slug>/` | 不做全局自动发现；SOP 资产按 slug 隔离 |
 
 ## 3. 三层 skill 架构
 

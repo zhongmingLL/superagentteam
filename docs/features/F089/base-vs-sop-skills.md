@@ -36,6 +36,10 @@ related_features: [F089]
 > `merge-gate`）是 Clowder 源 skill 的对照名；SAT 的 SOP 定义、catalog 与
 > runtime 一律使用 `superagentteam-*` 稳定 ID，不维护逻辑名到 runtime 的
 > 第二套映射。短名只作阅读别名。
+>
+> **Role prompt 不是 skill。** 角色职责 / 限制 / workflow 提示放在
+> `sop-assets/<slug>/roles/<role-id>.md`，由 SOP prompt plan 加载；
+> 它们不进 skill catalog，也不改变工具权限。
 
 ## 2. base core skill（新增，6 个）
 

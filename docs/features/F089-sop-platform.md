@@ -32,7 +32,7 @@ credential，以及 scheduler 与 hold。下一步不是再加一个协作原语
 可以“按某类工作的工作流”协作：同一套 A2A runtime 上，开发团队按开发 SOP
 工作，未来其他领域团队按自己的 SOP 工作。
 
-当前缺三件事：
+当前缺四件事：
 
 1. **SOP 没有机器可读定义。** 当前 `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的
    工作 SOP（迁移源），项目事实散落在 `AGENTS.md`；SAT 目标叙事
@@ -45,6 +45,10 @@ credential，以及 scheduler 与 hold。下一步不是再加一个协作原语
 3. **SOP 没有执行边界。** 没有定义 SOP 绑定在 thread / feature / task /
    project 哪一级，状态、上下文、记忆、产物、工具策略、gate、schedule / hold
    如何隔离；同一 thread / 团队跑多个 SOP 时没有冲突规则。
+4. **角色定义与 prompt 资产没有运行时落点。** 角色目前只在 SOP 草案 /
+   `AgentConfig` 展示字段；A2A worker prompt 没有注入 `roleDescription`，
+   也没有按 SOP 隔离的 role / workflow prompt。Clowder 的
+   `workflow-triggers.yaml` 是 S6 prompt 片段，不是可复用的运行时状态机。
 
 如果直接把开发 SOP 写进全局 base，后续任何领域 SOP 都会互相污染；如果每个
 SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平台层，再给出
@@ -60,7 +64,8 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
    - 三层 skill 架构：基础协作层 → SOP 专属层 → 任务临时层
    - 隔离模型：agent-first SOP binding + thread 显式绑定、状态 / 上下文 / 记忆 / 产物 / 工具策略 / gate /
      schedule / hold 的边界
-   - 运行时接入：daemon 解析 → worker 显式 skill 路径 → 可观测
+   - 角色定义 / 角色间 workflow / SOP asset prompt 的落点与加载顺序
+   - 运行时接入：daemon 解析 → worker 显式 skill / prompt 路径 → 可观测
    - 版本、迁移、评估与回滚
 2. **第一份开发 SOP 草案**：
    - 机器定义：`docs/features/F089/development.sop.draft.yaml`
@@ -93,6 +98,9 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 - [ ] AC-5：迁移方案是渐进的，不搞大爆炸；设计通过前 `docs/SOP.md` 保持
   现状，`docs/sop/develop-sop.md` 不提前落文件，产品代码零改动。
 - [ ] AC-6：operator review 通过后，才进入 F089.1 实现阶段。
+- [ ] AC-7：角色定义、role prompt、workflow 提示与 SOP assets 有明确落点；
+  按 `sopId` 参数化，新增其他 SOP 不需要改 daemon；`roleDescription` 不被当作
+  权威运行时定义。
 
 ## AC-E2E
 
@@ -115,9 +123,9 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 
 | Phase | 内容 | 出口 |
 |---|---|---|
-| F089.1 | 机器定义 + schema 校验 + compile/check 脚本；`docs/SOP.md` 仍是 Clowder 迁移源，SAT 叙事目标 `docs/sop/develop-sop.md` | `check:sop-definitions` 能拒绝非法定义；docs 与 machine 无静默漂移 |
-| F089.2 | 基础协作 skill 落地 + catalog 增加 `layer/sops/load` 元数据；静态校验 | base skill 全部过 catalog 校验；worker 尚未按 SOP 注入 |
-| F089.3 | agent SOP binding + thread 显式绑定 + skill plan 解析 + worker 注入 + turn trace | generic / SOP-bound agent 的 skill 集合可观测且符合分层 |
+| F089.1 | 机器定义 + schema 校验 + compile/check 脚本；校验 role / stage / asset 引用；`docs/SOP.md` 仍是 Clowder 迁移源，SAT 叙事目标 `docs/sop/develop-sop.md` | `check:sop-definitions` 能拒绝非法定义；docs 与 machine 无静默漂移 |
+| F089.2 | 基础协作 skill + catalog `layer/sops/load` + `sop-assets/develop-sop/roles/*.md` + `workflow.md`；静态校验 | base / SOP skill 与 role prompt 全部可校验；worker 尚未按 SOP 注入 |
+| F089.3 | agent SOP binding + thread 显式绑定 + skill / prompt plan 解析 + worker 注入 + turn trace | generic / SOP-bound agent 的 skill / prompt 集合可观测且符合分层 |
 | F089.4 | 开发 SOP dogfood + compliance eval + close | 至少一个真实开发 thread 按开发 SOP 走完；AC 证据齐全 |
 
 ## Dependencies
@@ -136,8 +144,16 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
   thread 只加载 base。
 - **P1：运行中定义漂移。** 缓解：thread pin `sopId@revision`；每轮快照 skill
   plan；重绑必须显式。
+- **P1：角色定义漂移。** `roleDescription` 是实例展示字段，不随 SOP 版本化；
+  缓解：角色真相放 SOP YAML，role prompt 放 `sop-assets/<slug>/roles/`，
+  每轮 trace 记录来源与 hash。
+- **P1：全局 workflow 文件变成第二套真相。** 缓解：workflow 由
+  `stages[].required_roles` + gate + 显式 A2A 决定；Clowder 式
+  `workflow-triggers.yaml` 只作为 prompt 内容，不作为 runtime authority。
 - **P2：skill 越权。** 缓解：skill 不能注册工具或改工具策略；工具权限仍由
   InvocationCredential 决定；catalog 路径做 realpath containment。
+- **P2：SOP prompt 路径逃逸。** 缓解：daemon 只接受 SOP asset root 内的
+  显式路径；拒绝绝对路径 / symlink escape / 跨 SOP 引用；缺失 fail closed。
 - **P2：迁移大爆炸。** 缓解：P0–P4 分阶段；先 docs / 静态校验，再运行时。
 
 ## Resolved design choices
@@ -145,6 +161,10 @@ SOP 各自带一套 skill 注册表，又会分裂真相源。F089 先定义平�
 - **review 边界**：SAT 代码改动至少一个非作者 review；docs / 机械改动可走
   fast lane。`docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP / 迁移源；
   SAT 的 `docs/sop/develop-sop.md` 服从 SAT `AGENTS.md`（D1）。
+- **角色 / prompt 落点**：角色目录在 `sop-definitions/<slug>.yaml` 的
+  `roles[]`；role prompt 在 `sop-assets/<slug>/roles/<role-id>.md`；
+  workflow 由 stage required_roles + gate + 显式 A2A 决定；loader 按 `sopId`
+  查 definition、按 `slug` 解析路径，新增 SOP 不改 daemon。
 - **绑定默认值**：未绑定 SOP 的 thread 只加载 base 层；不做 project 级隐式
   SOP；SOP 必须由 agent 的 `sopRoleBindings` 与 thread 显式绑定共同启用（D4 / D7）。
 - **同一 thread 多 SOP**：v1 一个 thread 只有一个 active SOP；跨领域工作新开

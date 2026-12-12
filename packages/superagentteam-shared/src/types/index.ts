@@ -19,6 +19,7 @@ export * from "./multi-mention.ts";
 export * from "./provider-diagnostics.ts";
 export * from "./schedule.ts";
 export * from "./session.ts";
+export * from "./sop-definition.generated.ts";
 export * from "./thread.ts";
 export * from "./thread-context.ts";
 export * from "./trajectory.ts";

@@ -189,7 +189,7 @@ updated: 2026-12-11
 
 **SuperAgentTeam 是 repo-native、headless-first、durable 的 A2A team runtime：thread/invocation/queue/turn/worker/credential 是共享内核，team profile 与 SOP 在其上组合；code team 只是其中一个 team。** 复用 clowder 的风险车道 SOP（告示牌 + 点状硬门禁，猫保留推进权），可替换角色 agent 做判断，git worktree + artifact ledger 保证可恢复、可审查、可验证。
 
-**设计继承：** 直接沿用 clowder 已被实践验证的 `Message`、`RichBlock`、Ball custody、`Approval Hub`、Mission Hub、Memory/Eval、Skill/SOP，以及 thread 模型；只剔除与代码交付无关的能力（voice、IM 网关、社交 feed、日记等）。**SOP 全面复用 clowder**：`sop-definitions/development.yaml`、feature/backlog 级 `WorkflowSop`、`BacklogItem`、`resumeCapsule`/baton、五轴风险、`merge-gate`/`worktree`/Design Gate/`completion`。复用优先级为 **默认复用 > 适配 > 新建**；新建概念必须说明 clowder 版本为什么不适用，并经 operator 确认。
+**设计继承：** 直接沿用 clowder 已被实践验证的 `Message`、`RichBlock`、Ball custody、`Approval Hub`、Mission Hub、Memory/Eval、Skill/SOP，以及 thread 模型；只剔除与代码交付无关的能力（voice、IM 网关、社交 feed、日记等）。**SOP 复用 clowder 的 schema / 规则思路**，SAT 机器定义从 F089.1 起落在 `sop-definitions/develop-sop.yaml`；feature/backlog 级 `WorkflowSop`、`BacklogItem`、`resumeCapsule`/baton、五轴风险、`merge-gate`/`worktree`/Design Gate/`completion` 继续复用。复用优先级为 **默认复用 > 适配 > 新建**；新建概念必须说明 clowder 版本为什么不适用，并经 operator 确认。
 
 **速度目标：** 先用已验证能力把 W0–W4 dogfood 跑到 merge 完成（`DP-MERGE-1=D` + `DP-MERGE-2=A`：local merge service 执行 + operator 硬门），再补差异；不用“架构完整性”换交付速度。
 

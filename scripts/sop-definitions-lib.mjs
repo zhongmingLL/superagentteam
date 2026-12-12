@@ -23,6 +23,54 @@ const VALID_PREDICATE_TYPES = new Set([
 const ROLE_ID_RE = /^[a-z][a-z0-9-]*$/;
 const SKILL_ID_RE = /^superagentteam-[a-z0-9-]+$/;
 const MUST_SURVIVE_ID_RE = /^MS-[A-Z0-9-]+$/;
+const TOP_LEVEL_KEYS = new Set([
+	"schema",
+	"id",
+	"slug",
+	"domain",
+	"label",
+	"description",
+	"version",
+	"status",
+	"extends",
+	"roles",
+	"platform_authorities",
+	"artifacts",
+	"gates",
+	"lanes",
+	"stages",
+]);
+const ROLE_KEYS = new Set(["id", "label", "description", "maps_to", "agent_template", "constraints", "human_only", "allow_human"]);
+const AGENT_TEMPLATE_KEYS = new Set(["roleDescription", "strengths", "restrictions"]);
+const PLATFORM_AUTHORITY_KEYS = new Set(["id", "label", "description", "human_only"]);
+const ARTIFACT_KEYS = new Set(["id", "description", "path"]);
+const GATE_KEYS = new Set(["id", "stage", "evidence", "authority", "evaluator", "must_survive", "operator_hard_gates"]);
+const LANE_KEYS = new Set(["id", "trigger", "effect", "forbidden_when"]);
+const STAGE_KEYS = new Set([
+	"id",
+	"label",
+	"mode",
+	"description",
+	"required_roles",
+	"skills",
+	"artifacts",
+	"gates",
+	"hard_rules",
+	"pitfalls",
+]);
+const RULE_KEYS = new Set(["id", "text", "severity", "predicate", "owner", "future_candidate"]);
+const ALLOWED_CONSTRAINTS = new Set([
+	"not_same_as_coder",
+	"independent_from_coder",
+	"not_same_as_author",
+	"independent_from_author",
+]);
+const PREDICATE_KEYS = new Map([
+	["manual_only", new Set(["type", "reason", "future_candidate"])],
+	["command_pattern", new Set(["type", "must_match", "reason"])],
+	["changed_files_require_command", new Set(["type", "include_globs", "must_match", "reason"])],
+	["git_state_predicate", new Set(["type", "branch", "checks", "repository", "reason"])],
+]);
 
 function isObject(value) {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -56,20 +104,38 @@ function addUniqueId(errors, at, id, seen) {
 	seen.add(id);
 }
 
+function rejectUnknownKeys(errors, at, value, allowedKeys) {
+	if (!isObject(value)) return;
+	for (const key of Object.keys(value)) {
+		if (!allowedKeys.has(key)) errors.push(`${at}.${key}: unknown key`);
+	}
+}
+
 function validateRole(errors, at, role) {
 	if (!isObject(role)) {
 		errors.push(`${at}: role must be an object`);
 		return;
 	}
+	rejectUnknownKeys(errors, at, role, ROLE_KEYS);
 	addStringError(errors, at, role.id, "id");
 	if (isNonEmptyString(role.id) && !ROLE_ID_RE.test(role.id)) errors.push(`${at}.id: invalid role id "${role.id}"`);
 	addStringError(errors, at, role.label, "label");
 	addStringError(errors, at, role.description, "description");
-	if (role.constraints !== undefined) addStringArrayErrors(errors, at, role.constraints, "constraints");
+	if (role.constraints !== undefined) {
+		addStringArrayErrors(errors, at, role.constraints, "constraints");
+		if (Array.isArray(role.constraints)) {
+			for (const [index, constraint] of role.constraints.entries()) {
+				if (!ALLOWED_CONSTRAINTS.has(constraint)) {
+					errors.push(`${at}.constraints[${index}]: unsupported constraint "${constraint}"`);
+				}
+			}
+		}
+	}
 	if (role.agent_template !== undefined) {
 		if (!isObject(role.agent_template)) {
 			errors.push(`${at}.agent_template: must be an object`);
 		} else {
+			rejectUnknownKeys(errors, `${at}.agent_template`, role.agent_template, AGENT_TEMPLATE_KEYS);
 			if (role.agent_template.roleDescription !== undefined) {
 				addStringError(errors, at, role.agent_template.roleDescription, "agent_template.roleDescription");
 			}
@@ -87,6 +153,7 @@ function validateRule(errors, at, rule, seenRuleIds) {
 		errors.push(`${at}: rule must be an object`);
 		return;
 	}
+	rejectUnknownKeys(errors, at, rule, RULE_KEYS);
 	addStringError(errors, at, rule.id, "id");
 	addUniqueId(errors, at, rule.id, seenRuleIds);
 	addStringError(errors, at, rule.text, "text");
@@ -104,6 +171,8 @@ function validateRule(errors, at, rule, seenRuleIds) {
 		errors.push(`${at}.predicate.type: unsupported predicate "${type}"`);
 		return;
 	}
+	const allowedPredicateKeys = PREDICATE_KEYS.get(type);
+	if (allowedPredicateKeys) rejectUnknownKeys(errors, `${at}.predicate`, rule.predicate, allowedPredicateKeys);
 	if (type === "manual_only") addStringError(errors, at, rule.predicate.reason, "predicate.reason");
 	if (type === "command_pattern") addStringError(errors, at, rule.predicate.must_match, "predicate.must_match");
 	if (type === "changed_files_require_command") {
@@ -119,6 +188,7 @@ export function validateDefinition(data, { file, stem }) {
 	const errors = [];
 	const at = (path) => `${file}: ${path}`;
 	if (!isObject(data)) return [`${file}: definition must be an object`];
+	rejectUnknownKeys(errors, file, data, TOP_LEVEL_KEYS);
 
 	for (const key of [
 		"schema",
@@ -135,6 +205,9 @@ export function validateDefinition(data, { file, stem }) {
 	}
 	if (isNonEmptyString(data.schema) && data.schema !== SOP_DEFINITION_SCHEMA) {
 		errors.push(`${at("schema")}: must be ${SOP_DEFINITION_SCHEMA}`);
+	}
+	if (isNonEmptyString(data.extends) && data.extends !== "base-collaboration") {
+		errors.push(`${at("extends")}: must be "base-collaboration"`);
 	}
 	if (isNonEmptyString(data.slug) && data.slug !== stem) {
 		errors.push(`${at("slug")}: must match file stem "${stem}"`);
@@ -170,6 +243,7 @@ export function validateDefinition(data, { file, stem }) {
 					errors.push(`${at(authorityPath)}: must be an object`);
 					continue;
 				}
+				rejectUnknownKeys(errors, at(authorityPath), authority, PLATFORM_AUTHORITY_KEYS);
 				addStringError(errors, at(authorityPath), authority.id, "id");
 				addStringError(errors, at(authorityPath), authority.label, "label");
 				addStringError(errors, at(authorityPath), authority.description, "description");
@@ -179,6 +253,12 @@ export function validateDefinition(data, { file, stem }) {
 				addUniqueId(errors, at(authorityPath), authority.id, authorityIds);
 			}
 		}
+	}
+	if (
+		!Array.isArray(data.platform_authorities) ||
+		!data.platform_authorities.some((authority) => isObject(authority) && authority.id === "operator" && authority.human_only === true)
+	) {
+		errors.push(`${at("platform_authorities")}: must include human-only "operator"`);
 	}
 
 	const artifactIds = new Set();
@@ -192,6 +272,7 @@ export function validateDefinition(data, { file, stem }) {
 					errors.push(`${at(artifactPath)}: must be an object`);
 					continue;
 				}
+				rejectUnknownKeys(errors, at(artifactPath), artifact, ARTIFACT_KEYS);
 				addStringError(errors, at(artifactPath), artifact.id, "id");
 				if (artifact.description !== undefined) {
 					addStringError(errors, at(artifactPath), artifact.description, "description");
@@ -213,6 +294,7 @@ export function validateDefinition(data, { file, stem }) {
 					errors.push(`${at(gatePath)}: must be an object`);
 					continue;
 				}
+				rejectUnknownKeys(errors, at(gatePath), gate, GATE_KEYS);
 				addStringError(errors, at(gatePath), gate.id, "id");
 				addStringError(errors, at(gatePath), gate.stage, "stage");
 				addStringArrayErrors(errors, at(gatePath), gate.evidence, "evidence", { min: 1 });
@@ -243,6 +325,7 @@ export function validateDefinition(data, { file, stem }) {
 					errors.push(`${at(lanePath)}: must be an object`);
 					continue;
 				}
+				rejectUnknownKeys(errors, at(lanePath), lane, LANE_KEYS);
 				addStringError(errors, at(lanePath), lane.id, "id");
 				addStringError(errors, at(lanePath), lane.trigger, "trigger");
 				addStringError(errors, at(lanePath), lane.effect, "effect");
@@ -267,9 +350,10 @@ export function validateDefinition(data, { file, stem }) {
 			errors.push(`${at(stagePath)}: stage must be an object`);
 			continue;
 		}
+		rejectUnknownKeys(errors, at(stagePath), stage, STAGE_KEYS);
 		addStringError(errors, at(stagePath), stage.id, "id");
 		addStringError(errors, at(stagePath), stage.label, "label");
-		addStringError(errors, at(stagePath), stage.description, "description");
+		if (stage.description !== undefined) addStringError(errors, at(stagePath), stage.description, "description");
 		if (!VALID_STAGE_MODES.has(stage.mode)) errors.push(`${at(stagePath)}.mode: must be required|lane|optional`);
 		const stageId = stage.id;
 		addUniqueId(errors, at(stagePath), stageId, stageIds);

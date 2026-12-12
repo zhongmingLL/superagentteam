@@ -23,6 +23,9 @@ function validDefinition() {
 		status: "draft",
 		extends: "base-collaboration",
 		roles: [{ id: "coder", label: "Coder", description: "Implements changes." }],
+		platform_authorities: [
+			{ id: "operator", label: "Operator", description: "Human-only hard gate.", human_only: true },
+		],
 		stages: [
 			{
 				id: "impl",
@@ -78,6 +81,30 @@ test("unsupported predicate type is rejected", () => {
 		{ id: "demo-rule", text: "Demo rule", severity: "blocker", predicate: { type: "unknown_predicate" } },
 	];
 	assert.match(errorsFor(definition).join("\n"), /unsupported predicate "unknown_predicate"/);
+});
+
+test("unknown keys are rejected", () => {
+	const definition = validDefinition();
+	definition.stages[0].requred_roles = ["coder"];
+	assert.match(errorsFor(definition).join("\n"), /unknown key/);
+});
+
+test("extends must be base-collaboration", () => {
+	const definition = validDefinition();
+	definition.extends = "other-sop";
+	assert.match(errorsFor(definition).join("\n"), /extends.*base-collaboration/);
+});
+
+test("platform_authorities must include human-only operator", () => {
+	const definition = validDefinition();
+	definition.platform_authorities = [];
+	assert.match(errorsFor(definition).join("\n"), /human-only "operator"/);
+});
+
+test("role constraints must use the allowlist", () => {
+	const definition = validDefinition();
+	definition.roles[0].constraints = ["anything"];
+	assert.match(errorsFor(definition).join("\n"), /unsupported constraint "anything"/);
 });
 
 test("slug must match the file stem", () => {

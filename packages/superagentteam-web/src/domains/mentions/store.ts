@@ -1,4 +1,4 @@
-import type { MentionCounts, MentionItem, MentionListResponse, NeedsMeCoverage } from "@superagentteam/shared/types";
+import type { MentionCounts, MentionItem, NeedsMeCoverage } from "@superagentteam/shared/types";
 import { create } from "zustand";
 
 import { type MentionApi, mentionApi } from "./api.ts";

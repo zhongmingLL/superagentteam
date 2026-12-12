@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 
 import type {
 	ApprovalRequestInput,
-	ScheduleTriggerSpec,
 	SchedulerProposal,
 	SchedulerProposalAction,
+	ScheduleTriggerSpec,
 } from "@superagentteam/shared/types";
 
 import type { AgentRegistry } from "../agents/registry.ts";
@@ -139,9 +139,7 @@ function formatTrigger(trigger: ScheduleTriggerSpec): string {
 }
 
 function formatFires(nextFires: number[]): string {
-	return nextFires.length === 0
-		? "未计算"
-		: nextFires.map((fireAt) => new Date(fireAt).toISOString()).join(", ");
+	return nextFires.length === 0 ? "未计算" : nextFires.map((fireAt) => new Date(fireAt).toISOString()).join(", ");
 }
 
 /** Build the approval input for a scheduler change proposal. */
@@ -328,7 +326,11 @@ export function executeSchedulerProposal(input: {
 		throw new SchedulerProposalError("scheduler_proposal_trigger_not_found", "scheduled trigger not found", 404);
 	}
 	if (trigger.owner.kind !== "operator" || trigger.owner.userId !== operatorUserId) {
-		throw new SchedulerProposalError("scheduler_proposal_forbidden", "scheduled trigger belongs to another owner", 403);
+		throw new SchedulerProposalError(
+			"scheduler_proposal_forbidden",
+			"scheduled trigger belongs to another owner",
+			403,
+		);
 	}
 	if (proposal.action === "pause") {
 		if (trigger.status !== "active" && trigger.status !== "paused") {

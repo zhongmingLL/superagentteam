@@ -1138,8 +1138,11 @@ operator 决定重开 F090，v1 已合入的部分保持不回退：
   R8（mentions settled 增长/命名）、R9（scheduler create 跨 thread 目标）不阻塞。
 - **Merge**：PR #459 merged `b73aab792`（2026-12-12；head `4515a337c`）。
   `origin/superagentteam-work` baseline = `b73aab792`。
-- **Live acceptance**：runtime 3005/3014 仍是 v1 `1fba4c60`；v2 的 mention /
-  scheduler proposal live 验收尚未声明，部署与验收是独立下一步。
+- **Deployment**：runtime 3005/3014 已部署 v2 `1f44313bd`（2026-12-12）；migration 018
+  已应用，health ready；`/api/needs-me/summary` = approvals `open:0/settled:1` +
+  mentions `open:1/settled:3`，Hub 三栏可见。
+- **Live acceptance**：进行中。mention 投影已有真实 open item，等待 operator 回复
+  settle；scheduler proposal 的 create/pause live 实测仍待执行。
 
 ## 20. Sources
 

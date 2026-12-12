@@ -22,8 +22,9 @@ updated: 2026-12-11
 > read-through projection 与 decision receipt 的契约；**不**建 Clowder proposal 总表，
 > **不**引入 task/custody/action lease。v1 producer 是通用 `approval.request`，
 > canonical store 归它自己；Needs Me 无表，只做读投影。详见
-> `../features/F090-approval-hub-needs-me.md`。实现已合入 `df0eb182b`（PR #456）；
-> 当前状态 implemented/merged，未部署、live acceptance 未声明。
+> `../features/F090-approval-hub-needs-me.md`。v1 已合入 `df0eb182b`（PR #456）；
+> v2（mention + scheduler proposal/materialization）已合入 `b73aab792`（PR #459）。
+> 当前状态 implemented/merged；runtime live acceptance 未声明。
 
 > **DP-MERGE-1=D 影响注（2026-10-25）**：Q3 已冻结——approval decide（operator-only）与 merge:execute（daemon service principal，无 MCP/REST 暴露）是两个 auth 面。详见 `../architecture/merge-authority-drift-audit.md` §9。
 
@@ -31,7 +32,7 @@ updated: 2026-12-11
 
 | 项 | 值 |
 |---|---|
-| decision | **R0/R1 契约复用；F090 只接 generic `approval.request`（v1 implemented `df0eb182b`；live acceptance pending）** |
+| decision | **R0/R1 契约复用；F090 只接 generic `approval.request`（v1+v2 implemented `b73aab792`；live acceptance pending）** |
 | priority | **P0** |
 | codeteam W | W4 / W7 |
 | 一句话 | producer 拥有决定真相；operator 是唯一 decide 身份；Hub 只做统一投影、精确来源与回执。 |
@@ -50,7 +51,7 @@ updated: 2026-12-11
 - **代码面**：`ApprovalPanel`、`ApprovalItemCard`、`ApprovalProvenanceLinks`、`F306ApprovalAdapter`、`DispatchProposalStore`、`F139ApprovalAdapter`。
 - **不采用**：聊天里的 approval rich block、agent 通过正文伪造审批、approved 但无 effect proof、中央 proposal 总表、把 Task/custody 当审批前置。
 
-## F090 design delta（2026-12-11；v1 implemented `df0eb182b`）
+## F090 design delta（2026-12-12；v1+v2 implemented `b73aab792`）
 
 | Clowder 契约 | SAT F090 v1 | 说明 |
 |---|---|---|
@@ -58,7 +59,7 @@ updated: 2026-12-11
 | producer canonical store | `approval_requests` 归 `approval.request` 自己 | 不是所有未来审批的中央表；未来 producer 自建 store + adapter，或显式 adopt |
 | `originRef` + `approvalCardRef` | `source_message_id` + `card_message_id` | 双锚；卡片消息与 approval 行同事务 |
 | `ApprovalIngress` publication | `ApprovalService.request()` 单 SQLite 事务 | 卡片是 commit point；失败整体回滚 |
-| `Resolution × Materialization` | v1 只落 `resolution`；accepted ≠ executed | 不建 effect engine；后续 producer 可扩展 |
+| `Resolution × Materialization` | v1 只落 `resolution`；v2 scheduler proposal 增加 materialization state（`not_started/in_progress/succeeded/failed`）；accepted ≠ executed | 不建通用 effect engine；scheduler proposal 的执行结果单独记录、失败可重试 |
 | decision receipt outbox | 决定行 + deterministic receipt message 同事务 | SAT 单 SQLite，无需 outbox |
 | Needs Me producer receipt | `NeedsMeProducer` 接口 + 读投影 | unread 复用 `thread_read_state`；不建 attention 表 |
 | F306 runtime interaction | 不接 | v1 是审批，不是通用 question broker |
@@ -72,6 +73,11 @@ read-through projection、coverage/unavailable 语义、receipt 与 exact return
 approvals service/store、browser routes、Needs Me 读投影与 A2A tools 已随 PR #456
 合入 `df0eb182b`；review 修复 F1/F2/F4/R1 一并合入。未部署 runtime，live acceptance
 仍未声明；Deferred 项见 feature doc。
+
+**v2 implementation record (2026-12-12)**：L1 mention 读投影、Needs Me umbrella、
+L3 scheduler proposal（migration 018 + `superagentteam_propose_schedule` + materialization
+retry）与 R2–R5 已随 PR #459 合入 `b73aab792`；砚砚 PASS @ `4515a337c`。
+runtime 3005/3014 仍是 v1 `1fba4c60`，v2 live acceptance 未声明。
 
 ## Historical task-first mapping (superseded; not v1)
 

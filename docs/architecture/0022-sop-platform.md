@@ -916,6 +916,14 @@ HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
 > `7ef34bca701ad00bf0b7087b2a45e85958a6d8eaf5da7499c6f67badef12aec9`.
 > The catalog is 30 skills (7 base + 23 dev SOP). This batch is also after the
 > alpha dogfood and is not covered by its trace.
+>
+> **P2 delivery batch 3（2026-12-13）：** added `console-dev` and re-scoped its
+> matrix decision from D/W7 to A for the current SAT Console surface
+> (`packages/superagentteam-web`, `tokens.css`, `docs/design`, 0021 U layer).
+> `development` is now v0.8.0 / revision
+> `a70e0e5828cfe77789f7e29a9c540de9b0f4ea7aa146b2192cee0b9c573daa54`.
+> The catalog is 31 skills (7 base + 24 dev SOP). This batch is also after the
+> alpha dogfood and is not covered by its trace.
 
 F089 cleanup 后的 catalog 归属：
 

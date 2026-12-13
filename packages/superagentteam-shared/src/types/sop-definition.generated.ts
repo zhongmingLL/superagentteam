@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -53,6 +53,7 @@ export const SOP_DEFINITIONS = {
       "superagentteam-co-creation-docs",
       "superagentteam-code-as-harness",
       "superagentteam-collaborative-thinking",
+      "superagentteam-console-dev",
       "superagentteam-debugging",
       "superagentteam-eval-design",
       "superagentteam-feat-lifecycle",
@@ -92,6 +93,7 @@ export const SOP_DEFINITIONS = {
       ],
       "coder": [
         "superagentteam-code-as-harness",
+        "superagentteam-console-dev",
         "superagentteam-debugging",
         "superagentteam-eval-design",
         "superagentteam-merge-gate",
@@ -109,7 +111,7 @@ export const SOP_DEFINITIONS = {
         "superagentteam-request-review"
       ]
     },
-    "revision": "7ef34bca701ad00bf0b7087b2a45e85958a6d8eaf5da7499c6f67badef12aec9"
+    "revision": "a70e0e5828cfe77789f7e29a9c540de9b0f4ea7aa146b2192cee0b9c573daa54"
   }
 } as const;
 

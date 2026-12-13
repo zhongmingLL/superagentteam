@@ -20,7 +20,7 @@ description: >
   风险车道驱动的开发工作流。覆盖需求 / 设计门、计划、代码开发、自检、代码
   review、合入、需求验收与 feature close。Stage 是告示牌车道，不是必须串行
   经过的状态机；按行为、数据、安全、契约、不可逆五轴选择真实需要的车道。
-version: 0.7.0
+version: 0.8.0
 status: active
 extends: base-collaboration
 
@@ -220,7 +220,7 @@ stages:
     mode: required
     description: 在隔离工位实现；行为变化先红后绿；upstream / kernel 变化必须留记录。
     required_roles: [coder]
-    skills: [superagentteam-worktree, superagentteam-tdd, superagentteam-debugging, superagentteam-vision-rescue]
+    skills: [superagentteam-worktree, superagentteam-tdd, superagentteam-debugging, superagentteam-vision-rescue, superagentteam-console-dev]
     artifacts: [worktree]
     hard_rules:
       - id: impl-worktree
@@ -308,7 +308,7 @@ stages:
     mode: required
     description: 按影响面跑验证阶梯；没有 fresh 证据不得宣称完成。
     required_roles: [coder]
-    skills: [superagentteam-quality-gate, superagentteam-code-as-harness, superagentteam-writing-skills, superagentteam-eval-design]
+    skills: [superagentteam-quality-gate, superagentteam-code-as-harness, superagentteam-writing-skills, superagentteam-eval-design, superagentteam-console-dev]
     artifacts: [verification_evidence]
     gates: [quality_gate]
     hard_rules:

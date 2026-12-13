@@ -212,6 +212,10 @@ alpha dogfood 之后、尚未被 dogfood trace 覆盖：
   catalog 变为 30 skills（7 base + 23 dev SOP），`development` 升到 v0.7.0 /
   revision `7ef34bca...`（50 rules）。该批同样在 dogfood 之后，未被 dogfood
   trace 覆盖。
+- **P2 delivery batch 3（2026-12-13）**：迁移 `console-dev`，矩阵 D/W7 按当前
+  SAT Console 面 re-scope 为 A；catalog 变为 31 skills（7 base + 24 dev SOP），
+  `development` 升到 v0.8.0 / revision `a70e0e58...`（50 rules）。该批同样在
+  dogfood 之后，未被 dogfood trace 覆盖。
 
 ## Dependencies
 

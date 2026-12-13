@@ -41,8 +41,8 @@ npm test --workspace @superagentteam/skills
 
 结果：
 
-- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules；development v0.7.0 / revision `7ef34bca...`；无 deferral warning；
-- skills catalog — 30 skills（7 base + 23 SOP-dev），0 diagnostics。
+- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules；development v0.8.0 / revision `a70e0e58...`；无 deferral warning；
+- skills catalog — 31 skills（7 base + 24 SOP-dev），0 diagnostics。
 
 ## 3. 路由对账
 
@@ -234,6 +234,30 @@ skill-local refs 同步适配（`plain-language/refs` 3 文件、`tech-writing/r
 过程的人 / 证据锚点 / 消费者验证）；`MS-TECH-1` 在 `tech-writing` 的“技术叙事的
 证据剖面”显式标注（claim/证据边界 / 时间线≠因果线 / 范本即技能）。矩阵 row 40 / 53
 的适配注记逐条执行。
+
+**验证：** skills 16/16；plan 9/9；`check:sop-definitions` 50 rules；
+`check:doc-index` 100/90；`git diff --check` clean。
+
+## 16. P2 support skills batch 3（2026-12-13）
+
+迁移最后一个支撑 skill：
+
+| skill | Clowder 源 | 源快照 sha256 | 适配要点 |
+|---|---|---:|---|
+| `superagentteam-console-dev` | 83 行 | `ecaec6c62ce3739b474637e5f27a766628cba8b3b08d8482eb1189668d8a4f56` | 保留 Product / Design-System / Implementation / Verification 四道门；入口映射到 SAT `AppShell` / `App.tsx` 路由；token 映射到 `tokens.css`；验证映射到 0021 的 U 层；去掉 Clowder `DESIGN.md` / `browser-preview` / `pencil-design` / 共享 refs 路由 |
+
+**矩阵 re-scope（D → A）：** 矩阵 row 12 原决策为 D/W7（“codeteam W7 Console
+另定”）。当前 SAT 已有 `packages/superagentteam-web`、`tokens.css`、真实路由与
+`docs/design/Fxxx` 证据，且多个 Console feature 已交付；因此按 A（适配复用）迁移，
+不继承 Clowder 的设计系统路径或未迁移工具。该 re-scope 只影响 skill catalog 与
+SOP 文档，不改运行时权限或工具策略。
+
+接入：`development` v0.8.0 / revision `a70e0e58...`；`impl` 与 `quality_gate`
+加 `console-dev`；catalog 31 skills（7 base + 24 dev SOP）。该批在 dogfood 之后，
+未覆盖 dogfood trace。
+
+**Must-survive 处置：** 矩阵 row 12 无 MS 标签；四道门的实质规则保留，路径与工具面
+按 SAT 现状替换。
 
 **验证：** skills 16/16；plan 9/9；`check:sop-definitions` 50 rules；
 `check:doc-index` 100/90；`git diff --check` clean。

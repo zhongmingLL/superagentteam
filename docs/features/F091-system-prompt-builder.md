@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F091]
 related_features: [superagentteam/F018, superagentteam/F089]
 topics: [system-prompt, l0, a2a, prompt-assembly, governance]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-13
 updated: 2026-12-13
@@ -89,6 +89,18 @@ Clowder 的 `SystemPromptBuilder` 是兼容门面，真正组装在 hook pipelin
 - `npm test --workspace @superagentteam/daemon -- f089-sop-thread-binding`
 - `npm run check:doc-index`
 - `git diff --check`
+
+## Implementation record（2026-12-13）
+
+- PR **#491** merged `bc2f62c70`（head `ba2335916`；reviewed code head `d65738bbd` +
+  docs-only AC-E2E continuity `ba2335916`）。
+- 实现：daemon `domains/system-prompt/` builder + 4 个模板；worker `--append-system-prompt`
+  文件注入（0600）；`SopTurnTrace.systemPromptRevision`；F079 fixtures 补齐 agentConfig。
+- 验证：daemon 全量 128 files / 806 tests passed；`f091-system-prompt` 4/4；
+  `f089-sop-runtime` 1/1（real worker 两轮 request 含 L0/A2A，trace revision 一致）；
+  `f044-route-fullstack-e2e` 15/15；doc-index 101/91；ts-imports / biome / diff clean。
+- 未部署 runtime：本 feature 只改 daemon/worker prompt 组装；release / 3005/3014 部署仍按
+  operator 硬门另行处理。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 

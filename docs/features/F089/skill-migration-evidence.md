@@ -41,8 +41,8 @@ npm test --workspace @superagentteam/skills
 
 结果：
 
-- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules；development v0.4.0 / revision `c4eec2bd...`；无 deferral warning；
-- skills catalog — 25 skills（7 base + 18 SOP-dev），0 diagnostics。
+- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules；development v0.5.0 / revision `94e82005...`；无 deferral warning；
+- skills catalog — 27 skills（7 base + 20 SOP-dev），0 diagnostics。
 
 ## 3. 路由对账
 
@@ -220,3 +220,24 @@ catalog 23 skills（7 base + 16 dev SOP）。该批在 dogfood 之后，未覆�
 
 **Must-survive 处置：** `MS-SELF-1` 在 `self-evolution` 正文顶部显式标注；
 incident-response 无额外 MS 标签，保留其“先修复人，再修复系统”的实质规则。
+
+## 13. P1 support skills batch 3（2026-12-13）
+
+迁移最后两个 P1 支撑 skill：
+
+| skill | Clowder 源 | 源快照 sha256 | 适配要点 |
+|---|---|---:|---|
+| `superagentteam-vision-rescue` | 146 行 | `c45f3b637ee52278a5283124a487f8fb399ffc68448b209d9bad72796dbd9bfe` | 保留触发信号、五步框架、Desperation Packet 六问、operator signoff；取证优先级替成 SAT 的源码 / 测试 / run trace / CI；教学案例去标识化 |
+| `superagentteam-eval-design` | 254 行 | `c282e9c545becbf5397c9375cb5257313e147696c0b1d0f97ae47fd085e45d81` | 保留 E0 资格门、指标出生证、七公理、五病、干预证、机制选择；替换 eval 存储为 feature doc / `packages/evals`，未来以 registry `metricGlossary` 为唯一口径源；去掉 F311 / 能力进化产品耦合与 F192 verdict 管线引用 |
+
+接入：`development` v0.5.0 / revision `94e82005...`；`impl` 加
+`vision-rescue`，`quality_gate` 加 `eval-design`；catalog 27 skills
+（7 base + 20 dev SOP）。该批在 dogfood 之后，未覆盖 dogfood trace。
+
+**Must-survive 处置：** 矩阵 row 57（vision-rescue）与 row 21（eval-design）均为
+R 型、无 MS 标签；两 skill 的核心方法按矩阵保留，只替换路径与运行时边界。
+`eval-design` 的 `metricGlossary` 当前只有 W6b 契约、thread-first v1 无运行时，
+skill 明确写“契约落地前出生证放 feature doc / plan，不建第二套指标表”。
+
+**验证：** skills 16/16；plan/runtime 10/10；`check:sop-definitions` 50 rules；
+`check:doc-index` 100/90；`git diff --check` clean。

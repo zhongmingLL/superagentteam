@@ -134,6 +134,10 @@ P1 支撑批次 1 已迁移：`collaborative-thinking` / `source-audit` /
 P1 支撑批次 2 已迁移：`self-evolution` / `incident-response`
 （`development` v0.4.0）。
 
+P1 支撑批次 3 已迁移：`vision-rescue` / `eval-design`（`development` v0.5.0）；
+至此 P1 支撑 skill 全部进入 catalog。剩余交付类（`plain-language` /
+`tech-writing` / `opensource-ops` / `console-dev`）按 P2 分批。
+
 ### 4.3 需要 re-scope 的旧多 Agent skill
 
 以下 skill 来自 task-first 时代，不能直接按原矩阵进入 thread-first SOP：

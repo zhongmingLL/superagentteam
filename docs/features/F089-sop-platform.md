@@ -200,6 +200,10 @@ alpha dogfood 之后、尚未被 dogfood trace 覆盖：
   `incident-response`；catalog 变为 25 skills（7 base + 18 dev SOP），
   `development` 升到 v0.4.0 / revision `c4eec2bd...`（50 rules）。该批同样在
   dogfood 之后，未被 dogfood trace 覆盖。
+- **P1 support skills batch 3（2026-12-13）**：迁移 `vision-rescue` /
+  `eval-design`；catalog 变为 27 skills（7 base + 20 dev SOP），
+  `development` 升到 v0.5.0 / revision `94e82005...`（50 rules）。P1 支撑
+  skill 全部进入 catalog；该批同样在 dogfood 之后，未被 dogfood trace 覆盖。
 
 ## Dependencies
 

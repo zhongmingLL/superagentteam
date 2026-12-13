@@ -113,6 +113,25 @@ Operator review 发现迁移后的 skill 压缩过大，部分 SOP 判断规则�
 - F253 / F280 / F310 task / custody / evidence 存储；
 - `@codex review` 触发、cloud review 路由、`pnpm gate`、`gh pr merge --squash`。
 
+### Must-survive 处置（恢复后）
+
+`merge-gate` 的 8 个 MS-MERGE 标签与实质规则全部保留；不是只留标签，关键反循环
+规则也落到正文：
+
+| ID | 处置 | 落点 |
+|---|---|---|
+| MS-MERGE-1 | 保留 | `merge-gate` → Review provenance：exact HEAD + review provenance |
+| MS-MERGE-2 | 保留 | `merge-gate` → Review provenance：continuityProof |
+| MS-MERGE-3 | 恢复 | `merge-gate` → Review 循环纪律：Report 载体铁则（SHA 自噬环） |
+| MS-MERGE-4 | 恢复 | `merge-gate` → Review 循环纪律：封板协议（5 轮 / 假阳性 >50%） |
+| MS-MERGE-5 | 恢复 | `merge-gate` → Review 循环纪律：循环驱动指令改写 |
+| MS-MERGE-6 | 保留 | `merge-gate` → Evidence validation：E1–E5 |
+| MS-MERGE-7 | 保留 | `merge-gate` → 开头五条条件后的动作类型纪律 |
+| MS-MERGE-8 | 保留 | `merge-gate` → Operator 硬门七类 |
+
+其余 must-survive 维持 ratified 分配：`MS-REVIEW-1..5` 在 `request-review` /
+`receive-review`，`MS-LIFE-1` 在 `feat-lifecycle`；本轮不改变它们的归属。
+
 SAT 保留自己的命令与边界：`npm test` / `npm run check` / `./test.sh` /
 `gh pr merge --merge`、`check:doc-index`、`check:sop-definitions`、runtime
 `3005/3014` 与 operator hard gates。

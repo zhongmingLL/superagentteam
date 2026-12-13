@@ -14,6 +14,9 @@ triggers: ["合入", "merge", "准备 merge", "merge gate", "PR 合入"]
 4. Feature / BACKLOG 真相不过度声称；变更集与实际文件、声明的结果一致。
 5. 验证与影响面匹配。纯文档做文档检查；窄改跑受影响检查；targeted 覆盖不了跨包 / 门禁链风险时才跑全量。
 
+**MS-MERGE-7：** 动作类型不是选择或叠加理由；按五轴风险分流，不因“开了 PR /
+写了代码”自动三连。
+
 ## 分支与检查
 
 - Feature 分支 target `superagentteam-work`；合入 `main` 是单独 release PR。
@@ -24,9 +27,14 @@ triggers: ["合入", "merge", "准备 merge", "merge gate", "PR 合入"]
 - docs 变更可在可逆且保护规则允许时走短 PR / direct docs lane；不因此放宽
   安全、身份、review、不可逆边界。
 
-## Review provenance（exact HEAD）
+## Review provenance（exact HEAD，MS-MERGE-1/2）
 
 合入前必须能回答：**谁、对哪个 exact HEAD、给了什么 verdict、哪些 P1/P2 已关闭。**
+
+- **MS-MERGE-1：** exact HEAD + review provenance。review 覆盖精确 HEAD；HEAD
+  变化只触发 provenance 判定，不自动 re-review。
+- **MS-MERGE-2：** continuityProof。作者 delta / base 相关性 / targeted gate
+  三者可证明时，机械派生物可桥接；语义 delta 回 active source。
 
 在 PR body 或 thread 消息里保留这份轻量记录（不新增运行时字段）：
 
@@ -53,7 +61,7 @@ triggers: ["合入", "merge", "准备 merge", "merge gate", "PR 合入"]
 - 旧 approval 不批准新的实质 HEAD；cloud finding 修复回 cloud，local finding
   修复回 local，不串线。
 
-## Evidence validation（E1–E5）
+## Evidence validation（E1–E5，MS-MERGE-6）
 
 在 `gh pr merge` 之前逐项核对；任一适用项不满足 → 停止合入：
 
@@ -64,6 +72,27 @@ triggers: ["合入", "merge", "准备 merge", "merge gate", "PR 合入"]
 | E3 | reviewer 非作者；`acceptedSourceRef` / `acceptedRevision` 闭合 | 补 provenance，不猜 |
 | E4 | verdict 为 approve；P1/P2 全关闭；P3 有 disposition | 先修 / 补处置 |
 | E5 | 风险匹配的验证已真实运行，命令、exit code、覆盖 claim 记录在 PR | 先跑受影响检查 |
+
+## Review 循环纪律（MS-MERGE-3/4/5）
+
+**MS-MERGE-3：Report 载体铁则。** review verdict 之后、merge 之前，不得向被审
+分支 commit 任何 review report / handoff 信 / evidence 说明类文档；这类内容
+只放 PR comment、thread 消息或 tracking。被审分支 HEAD 只应因代码内容（含
+rebase）变化。病灶是 SHA 自噬环：report 进分支 → SHA 变 → 旧 APPROVE 失效 →
+re-review → 新 report → SHA 又变。review 请求信在 reviewer 开审前已在 HEAD
+内，不受此限。
+
+**MS-MERGE-4：封板协议。** 外部 / cloud review 是无状态抽样信号源，不能把
+“0 P1/P2”当成不动点。同一 PR 外部 review 达到 5 轮，或单轮假阳性（stale
+重放 / 已修重报）>50% → 处理完当前轮全部 finding 后强制封板：不再 re-trigger
+外部 review，交本地有状态 reviewer 对最终 SHA 做 final review（核 pushback
+成立性 + 全 diff continuity），放行即 merge。外部 review 是辅助信号，不是
+终局确权者。
+
+**MS-MERGE-5：循环驱动指令改写。** 拉闸第一动作是改写持久化指令里的
+“0 P1/P2 → merge”类无不动点条件（PR tracking / hold / 任务说明）；只改修法
+不拆循环指令，执行者会被旧指令拖回循环。同类 finding ≥3 轮（同一 stateful
+对象 / 同一 fallback 族）→ 停手回 plan 层补状态契约，不补第 4 个锅。
 
 ## Gate 选择：targeted 默认，full 按影响面
 
@@ -134,7 +163,7 @@ gh pr view <n> --json state,mergeCommit,baseRefName,headRefOid
 - 合入后两周内做一次 keep / tune / rollback 升级 review；不能把 hotfix 当永久
   方案静默留下。
 
-## Operator 硬门
+## Operator 硬门（MS-MERGE-8）
 
 以下动作必须 operator 明确授权，不由 merge owner 自行放行：
 
@@ -170,6 +199,19 @@ gh pr view <n> --json state,mergeCommit,baseRefName,headRefOid
 | 本地 squash + push + close | 用 `gh pr merge --merge` |
 | 隐藏相关红灯 | 先修相关失败；已证实无关的失败交原 owner 并保留 |
 | 把 targeted 分类成功当验证通过 | targeted 只完成分类；按 Still owed 实跑检查 |
+
+## Must-survive 对照（MS-MERGE-1..8）
+
+| ID | 落点 |
+|---|---|
+| MS-MERGE-1 | Review provenance：exact HEAD + review provenance |
+| MS-MERGE-2 | Review provenance：continuityProof |
+| MS-MERGE-3 | Review 循环纪律：Report 载体铁则 |
+| MS-MERGE-4 | Review 循环纪律：封板协议 |
+| MS-MERGE-5 | Review 循环纪律：循环驱动指令改写 |
+| MS-MERGE-6 | Evidence validation：E1–E5 |
+| MS-MERGE-7 | 开头五条条件后的动作类型纪律 |
+| MS-MERGE-8 | Operator 硬门七类 |
 
 ## 下一步
 

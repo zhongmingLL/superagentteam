@@ -97,7 +97,7 @@ skills:
     category: sop
     layer: sop
     sops: [development]
-    load: stage
+    load: always
     not_for:
       - code review protocol
       - claiming completion without acceptance evidence
@@ -110,7 +110,7 @@ skills:
     category: process
     layer: sop
     sops: [development]
-    load: stage
+    load: always
     not_for:
       - path-clear simple changes
       - unaccepted vision or value decisions
@@ -123,7 +123,7 @@ skills:
     category: dev
     layer: sop
     sops: [development]
-    load: stage
+    load: always
     not_for:
       - docs-only direct pushes
       - deleting another owner's worktree or runtime
@@ -136,7 +136,7 @@ skills:
     category: dev
     layer: sop
     sops: [development]
-    load: stage
+    load: always
     not_for:
       - pure docs or research
       - deterministic generated-artifact refreshes
@@ -149,7 +149,7 @@ skills:
     category: dev
     layer: sop
     sops: [development]
-    load: stage
+    load: always
     not_for:
       - new feature design
       - a known cause with an existing precise failing check
@@ -162,7 +162,7 @@ skills:
     category: sop
     layer: sop
     sops: [development]
-    load: stage
+    load: always
     not_for:
       - handling review feedback
       - merge authorization
@@ -175,7 +175,7 @@ skills:
     category: review
     layer: sop
     sops: [development]
-    load: stage
+    load: always
     not_for:
       - self-review
       - automatic review on every PR
@@ -188,7 +188,7 @@ skills:
     category: review
     layer: sop
     sops: [development]
-    load: stage
+    load: always
     not_for:
       - approving your own change
       - treating a review verdict as feature acceptance
@@ -201,7 +201,7 @@ skills:
     category: sop
     layer: sop
     sops: [development]
-    load: stage
+    load: always
     not_for:
       - merging without the applicable review and verification evidence
       - bypassing operator hard gates
@@ -214,7 +214,7 @@ skills:
     category: sop
     layer: sop
     sops: [development]
-    load: stage
+    load: always
     not_for:
       - unit / integration test execution
       - feature close without an isolated acceptance environment

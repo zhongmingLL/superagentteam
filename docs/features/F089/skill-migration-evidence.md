@@ -66,4 +66,28 @@ npm test --workspace @superagentteam/skills
 
 ## 5. Review 证据
 
-待本 PR 的砚砚非作者 review 回填：exact head、verdict、P1/P2/P3 处置。
+- **Initial exact head:** `94022a1bb`；verdict **approve with 1 P2 + 2 P3**（砚砚）。
+- **P2（已收口）：** 10 个 SOP skill 曾标 `load: stage`，但 0022 §3.6 明确 v1 只实现
+  `always`，planner 也不读取 `load`；已全部改回 `load: always`，与 v1 真实语义一致。
+- **P3-1（已记录）：** MS-REVIEW 标签按阶段分配：`request-review` 覆盖
+  MS-REVIEW-1/3，`receive-review` 覆盖 MS-REVIEW-2/3/4/5；MS-REVIEW-5 的“作者不能
+  审自己”在 request-review 的 reviewer 选择段。联合覆盖成立，不是缺失。
+- **P3-2（已记录）：** 矩阵 owner 列表示“验证责任”；本批迁移由宪宪执行，非作者
+  full review 由砚砚承担，实质等价。后续 close 记录按此说明，避免读成绕过矩阵。
+- **Final head:** 以 P2 修复后的 PR head 为准；CI 全绿后 merge。
+
+## 6. F089.3 Slice D 出口
+
+| 出口 | 状态 |
+|---|---|
+| deferral 账本清空 / 删除 | ✅ `sops: {}`，`check:sop-definitions` 无 deferral warning |
+| `revision = sha256(canonical_json)` | ✅ runtime slice #467 已落 generated revision + thread pin |
+| 保留 predicate key 白名单 | ✅ `path_exists` / `command_sequence` 已加；其余按实际使用补齐 |
+| daemon 侧 realpath containment | ✅ `sop-platform/plan.ts` 独立复验 |
+| role agents | ✅ 模板 + registry 校验测试；实际实例化随 F089.4 dogfood 启动（不写成“已创建”） |
+
+## 7. 角色模板边界
+
+`docs/features/F089/role-agents.example.json` 是四 role 的安装级模板，不是运行时
+实例；实际 agent 由 operator 在安装目录 / API 创建。F089.4 dogfood 启动时按该模板
+实例化 architect / coder / reviewer / acceptor。

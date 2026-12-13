@@ -41,8 +41,8 @@ npm test --workspace @superagentteam/skills
 
 结果：
 
-- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules；development v0.2.0 / revision `a8cd0bed...`；无 deferral warning；
-- skills catalog — 20 skills（7 base + 13 SOP-dev），0 diagnostics。
+- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules；development v0.3.0 / revision `4e6e1568...`；无 deferral warning；
+- skills catalog — 23 skills（7 base + 16 SOP-dev），0 diagnostics。
 
 ## 3. 路由对账
 
@@ -183,3 +183,24 @@ architecture ownership checker。SAT 保留 `npm test` / `npm run check` /
 **验证：** skills catalog 16/16；daemon 127 files / 802 passed / 5 skipped；
 `check:sop-definitions` 50 rules；`check:doc-index` 100/90；`git diff --check`
 clean。恢复后的 skill 仍需非作者 review 与 exact-HEAD verdict。
+
+## 11. P1 support skills batch 1（2026-12-13）
+
+按 inventory 的 P1 支撑清单先迁移三个高价值判断类 skill：
+
+| skill | Clowder 源 | 源快照 sha256 | 适配要点 |
+|---|---|---:|---|
+| `superagentteam-collaborative-thinking` | 147 行 | `bb42384da72a453d67fa213e424740a7eef9b684401bef859e3fe0c471f299f5` | 保留单人探索 / 多猫独立思考 / 收敛三模式；用 SAT A2A 工具名，去掉 Clowder 的内部 refs 与固定仪式 |
+| `superagentteam-source-audit` | 218 行 | `be69b98d0c2a030d4e99631bc0b360b95d395f0b395376d474abce45e9974641` | 保留 claim ledger、八问、三轴 verdict、provenance；去掉 Clowder 专有 deep-research / memory 路由细节 |
+| `superagentteam-writing-skills` | 226 行 | `8465e32c795fff90cc79a1b1ad841f1322172a47a95854111055265f1a9a1b9b` | 保留价值门禁、description 路由信号、Gotcha、MCP 四要素、发布清单；换成 SAT catalog / manifest / 检查命令 |
+
+接入：`development` v0.3.0 / revision `4e6e1568...`；`kickoff` 加
+`collaborative-thinking` / `source-audit`，`quality_gate` 加 `writing-skills`；
+catalog 23 skills（7 base + 16 dev SOP）。该批在 dogfood 之后，未覆盖 dogfood trace。
+
+**Must-survive 处置：** `MS-SKILL-1` 已在 `writing-skills` 的“铁律：软硬同重”
+段落显式标注；MCP description 四要素 + 条件 Gotcha 按迁移矩阵“删段或 defer”
+做条件保留——SAT 有 `tool-surface.ts`，保留路由契约比删除更合适。
+
+**验证：** skills 16/16；plan/runtime 10/10；`check:sop-definitions` 50 rules；
+`check:doc-index` 100/90；`git diff --check` clean。

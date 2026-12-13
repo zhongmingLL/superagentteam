@@ -192,6 +192,10 @@ alpha dogfood 之后、尚未被 dogfood trace 覆盖：
   `co-creation-docs` / `code-as-harness`，catalog 变为 20 skills（7 base +
   13 dev SOP）；`development` 升到 v0.2.0 / revision `a8cd0bed...`（50 rules）。
   三者均在 dogfood 之后，未被 dogfood trace 覆盖。
+- **P1 support skills batch 1（2026-12-13）**：迁移
+  `collaborative-thinking` / `source-audit` / `writing-skills`；catalog 变为
+  23 skills（7 base + 16 dev SOP），`development` 升到 v0.3.0 / revision
+  `4e6e1568...`（50 rules）。该批同样在 dogfood 之后，未被 dogfood trace 覆盖。
 
 ## Dependencies
 

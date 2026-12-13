@@ -260,3 +260,43 @@ skills:
     output: "root cause, evidence, and a code/process fix or explicit one-off disposition"
     next: superagentteam-request-review
     sop_step: quality_gate
+  - skillId: superagentteam-collaborative-thinking
+    path: skills/superagentteam-collaborative-thinking
+    sourceKind: repo-local
+    category: collaboration
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - 已有明确 spec 直接写代码
+      - 单猫执行已定方案
+    output: "共同理解、反例、取舍或结论；有授权需要留存时形成讨论记录"
+    next: superagentteam-writing-plans
+    sop_step: kickoff
+  - skillId: superagentteam-source-audit
+    path: skills/superagentteam-source-audit
+    sourceKind: repo-local
+    category: evidence
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - 低风险常识
+      - 只读官方原文且不外推
+      - 已完成多源 deep research
+    output: "claim ledger + source / non-triviality / decision-fit 三轴 verdict + provenance"
+    next: superagentteam-feat-lifecycle
+    sop_step: kickoff
+  - skillId: superagentteam-writing-skills
+    path: skills/superagentteam-writing-skills
+    sourceKind: repo-local
+    category: process
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - 使用现有 skill
+      - 普通代码实现
+    output: "SKILL.md + manifest 条目 + SOP 定义接入（如需）"
+    next: superagentteam-quality-gate
+    sop_step: quality_gate

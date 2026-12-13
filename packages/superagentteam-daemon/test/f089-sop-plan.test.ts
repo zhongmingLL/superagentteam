@@ -125,7 +125,7 @@ describe("F089.3 SOP prompt / skill plan", () => {
 			thread: thread({ sopBinding: developmentBinding() }),
 			agent: agent({ sopDefinitionId: "development", roleId: "coder" }),
 		});
-		expect(plan.promptPrefix).toContain("## SOP: Development SOP (development@0.2.0)");
+		expect(plan.promptPrefix).toContain("## SOP: Development SOP (development@0.3.0)");
 		expect(plan.promptPrefix).toContain("### SOP role: coder");
 		expect(plan.promptPrefix).toContain("### Agent overlay");
 		expect(plan.promptPrefix).toContain("### Workflow hints");
@@ -137,6 +137,7 @@ describe("F089.3 SOP prompt / skill plan", () => {
 			"superagentteam-acceptance",
 			"superagentteam-co-creation-docs",
 			"superagentteam-code-as-harness",
+			"superagentteam-collaborative-thinking",
 			"superagentteam-debugging",
 			"superagentteam-feat-lifecycle",
 			"superagentteam-fresh-context-review",
@@ -144,9 +145,11 @@ describe("F089.3 SOP prompt / skill plan", () => {
 			"superagentteam-quality-gate",
 			"superagentteam-receive-review",
 			"superagentteam-request-review",
+			"superagentteam-source-audit",
 			"superagentteam-tdd",
 			"superagentteam-worktree",
 			"superagentteam-writing-plans",
+			"superagentteam-writing-skills",
 		]);
 		expect(plan.warnings.some((warning) => warning.includes("not in the catalog"))).toBe(false);
 	});

@@ -654,10 +654,17 @@ describe("F044 route ownership full-stack E2E v2", () => {
 		let runtimeForCheck: A2ARuntime | null = null;
 		let aInvocationForCheck = "";
 		let aCompletedWhenBRequested: boolean | null = null;
+		// Gate A on B's first request instead of betting on a fixed sleep. If the
+		// successor is not admitted until A finishes, this wait times out and the
+		// test still fails; if it is admitted, the ordering assertion is stable.
+		let resolveBRequested!: () => void;
+		const bRequested = new Promise<void>((resolve) => {
+			resolveBRequested = resolve;
+		});
 		provider = await startMockAnthropic(async (request) => {
 			if (request.model === "a-model") {
 				if (lastMessageHasToolResult(request.body)) {
-					await sleep(1_500);
+					await Promise.race([bRequested, sleep(10_000)]);
 					return textResponse("A_DEFERRED_DONE");
 				}
 				return toolCallResponse("superagentteam_post_message", {
@@ -666,6 +673,7 @@ describe("F044 route ownership full-stack E2E v2", () => {
 				});
 			}
 			if (request.model === "b-model") {
+				resolveBRequested();
 				const aAttempt = runtimeForCheck?.attempts.getLatest(aInvocationForCheck, "a1");
 				const aResponse = aAttempt?.responseMessageId
 					? runtimeForCheck?.messages.get(aAttempt.responseMessageId)

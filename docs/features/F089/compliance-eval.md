@@ -13,7 +13,7 @@ related_features: [F089]
 > 评估对象：`development` SOP v0.1.0 / revision
 > `d609d27889114770318b14bc2493c6c7e27d68af9f28453e1f27b84d373c5682`
 > （dogfood 时的 revision；F089.4 review 后 definition 已更新到
-> `9e83aba90943966f50e8d7ea58b6689295a9250e225e664aa2b91d90c5cb2864` / v0.6.0，
+> `7ef34bca701ad00bf0b7087b2a45e85958a6d8eaf5da7499c6f67badef12aec9` / v0.7.0，
 > 见 §2 注）
 > 的一个真实开发 thread。
 > 证据优先级：`SopTurnTrace` > reviewer verdict / PR / merge commit >
@@ -71,6 +71,10 @@ related_features: [F089]
 > **Post-dogfood P2 batch 1（2026-12-13）：** `plain-language` / `tech-writing`
 > 已加入 catalog 与 SOP 定义，definition 升到 v0.6.0 / `9e83aba9...`；同样不在
 > 本次 dogfood trace 中。
+>
+> **Post-dogfood P2 batch 2（2026-12-13）：** `opensource-ops` 已加入 catalog
+> 与 SOP 定义，definition 升到 v0.7.0 / `7ef34bca...`；同样不在本次 dogfood
+> trace 中。
 >
 > **Post-dogfood stage bulletin：** F089.4 review 还增加了 thread-first stage
 > 告示牌：`ThreadSopBinding.bulletin`（stage / version / batonHolder / nextSkill /

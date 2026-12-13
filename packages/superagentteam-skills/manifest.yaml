@@ -385,3 +385,18 @@ skills:
     output: "文章叙事弧 + claim/证据边界 + 视觉叙事图谱 + 页面级自检"
     next: superagentteam-source-audit
     sop_step: kickoff
+  - skillId: superagentteam-opensource-ops
+    path: skills/superagentteam-opensource-ops
+    sourceKind: repo-local
+    category: community
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - 无外部产物的内部 feature
+      - 通用 thread 编排
+      - 替代外部 maintainer 的决定
+      - 发明 deployment 私有 export 命令
+    output: "grounded subject + 作者/认证身份对照 + adoption 五问 + sync/release custody"
+    next: superagentteam-request-review
+    sop_step: review

@@ -142,6 +142,9 @@ P2 交付批次 1 已迁移：`plain-language` / `tech-writing`（`development` 
 两者均带 must-survive（`MS-PLAIN-1` / `MS-TECH-1`），skill-local refs 同步适配。
 剩余 `opensource-ops`（W8 门）与 `console-dev`（矩阵 D/W7，需 re-scope）待定。
 
+P2 交付批次 2 已迁移：`opensource-ops`（`development` v0.7.0；`MS-OPEN-1`）。
+支撑 skill 只剩 `console-dev`（矩阵 D/W7，需 operator 决定是否 re-scope）。
+
 ### 4.3 需要 re-scope 的旧多 Agent skill
 
 以下 skill 来自 task-first 时代，不能直接按原矩阵进入 thread-first SOP：

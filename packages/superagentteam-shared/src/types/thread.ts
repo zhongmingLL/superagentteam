@@ -48,6 +48,21 @@ export interface ThreadGoal {
 /** F089.3: roleId -> agent id, or "human:operator" for a human-only authority. */
 export type SopRoleAssignments = Record<string, string>;
 
+/** F089.4: lightweight thread-level SOP stage bulletin; a signboard, not a controller. */
+export interface ThreadSopStageBulletin {
+	stage: string;
+	version: number;
+	updatedAt: number;
+	updatedBy: string;
+	batonHolder?: string;
+	nextSkill?: string | null;
+	resumeCapsule?: {
+		goal?: string;
+		done?: string[];
+		currentFocus?: string;
+	};
+}
+
 /** F089.3: explicit thread SOP binding pinned to the compiled definition revision. */
 export interface ThreadSopBinding {
 	sopDefinitionId: string;
@@ -58,6 +73,8 @@ export interface ThreadSopBinding {
 	boundBy: string;
 	status: "active" | "detached";
 	rebindReason?: string;
+	/** F089.4: optional stage bulletin; absent on pre-bulletin bindings. */
+	bulletin?: ThreadSopStageBulletin;
 }
 
 /** F072: user-owned thread label (name + color). */

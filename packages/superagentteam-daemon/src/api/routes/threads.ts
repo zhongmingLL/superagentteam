@@ -12,6 +12,7 @@ import type {
 import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
+import type { UpdateSopStageBulletinInput } from "../../domains/threads/store.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
 import { HttpError, readJsonBody, sendError, sendJson } from "../http.ts";
 import { requireCsrf } from "../session.ts";
@@ -694,6 +695,117 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		return true;
 	}
 
+	function readSopStage(response: ServerResponse, context: ApiRouteContext, rawThreadId: string): true {
+		const resolved = resolveOwnedThread(response, context, rawThreadId);
+		if (resolved === true) return true;
+		const binding = resolved.thread.sopBinding;
+		sendJson(response, 200, {
+			stage: binding?.bulletin ?? null,
+			sopBinding: binding ?? null,
+		});
+		return true;
+	}
+
+	async function updateSopStage(
+		request: IncomingMessage,
+		response: ServerResponse,
+		context: ApiRouteContext,
+		rawThreadId: string,
+	): Promise<true> {
+		const csrf = request.headers["x-csrf-token"];
+		const csrfToken = Array.isArray(csrf) ? csrf[0] : csrf;
+		if (!requireCsrf(context.session, csrfToken)) return fail(response, 403, "csrf_failed", "invalid CSRF token");
+		const resolved = resolveOwnedThread(response, context, rawThreadId);
+		if (resolved === true) return true;
+		let body: unknown;
+		try {
+			body = await readJsonBody(request);
+		} catch (error) {
+			if (error instanceof HttpError) return fail(response, error.status, error.code, error.message);
+			throw error;
+		}
+		if (body === undefined || typeof body !== "object" || body === null || Array.isArray(body)) {
+			return fail(response, 400, "invalid_input", "request body must be a JSON object");
+		}
+		const input = body as Record<string, unknown>;
+		const stage = input.stage;
+		if (typeof stage !== "string" || stage.trim() === "") {
+			return fail(response, 400, "invalid_input", "stage is required");
+		}
+		const binding = resolved.thread.sopBinding;
+		if (!binding || binding.status !== "active") {
+			return fail(response, 409, "sop_binding_not_active", "thread has no active SOP binding");
+		}
+		const definition = findSopDefinition(binding.sopDefinitionId);
+		if (!definition) {
+			return fail(response, 409, "sop_binding_not_active", `SOP ${binding.sopDefinitionId} is not compiled`);
+		}
+		if (!(definition.stages as readonly string[]).includes(stage.trim())) {
+			return fail(response, 422, "sop_stage_unknown", `stage ${stage} is not in SOP ${definition.id}`);
+		}
+		const bulletinInput: UpdateSopStageBulletinInput = { stage: stage.trim() };
+		if (input.expectedVersion !== undefined) {
+			if (!Number.isSafeInteger(input.expectedVersion) || (input.expectedVersion as number) < 0) {
+				return fail(response, 400, "invalid_input", "expectedVersion must be a non-negative integer");
+			}
+			bulletinInput.expectedVersion = input.expectedVersion as number;
+		}
+		if (input.batonHolder !== undefined) {
+			if (typeof input.batonHolder !== "string" || input.batonHolder.trim() === "") {
+				return fail(response, 400, "invalid_input", "batonHolder must be a non-empty string");
+			}
+			bulletinInput.batonHolder = input.batonHolder.trim();
+		}
+		if (input.nextSkill !== undefined) {
+			if (input.nextSkill !== null && (typeof input.nextSkill !== "string" || input.nextSkill.trim() === "")) {
+				return fail(response, 400, "invalid_input", "nextSkill must be a non-empty string or null");
+			}
+			bulletinInput.nextSkill = input.nextSkill === null ? null : (input.nextSkill as string).trim();
+		}
+		if (input.resumeCapsule !== undefined) {
+			if (
+				typeof input.resumeCapsule !== "object" ||
+				input.resumeCapsule === null ||
+				Array.isArray(input.resumeCapsule)
+			) {
+				return fail(response, 400, "invalid_input", "resumeCapsule must be an object");
+			}
+			const capsule = input.resumeCapsule as Record<string, unknown>;
+			const nextCapsule: NonNullable<UpdateSopStageBulletinInput["resumeCapsule"]> = {};
+			if (capsule.goal !== undefined) {
+				if (typeof capsule.goal !== "string")
+					return fail(response, 400, "invalid_input", "resumeCapsule.goal must be a string");
+				nextCapsule.goal = capsule.goal;
+			}
+			if (capsule.currentFocus !== undefined) {
+				if (typeof capsule.currentFocus !== "string") {
+					return fail(response, 400, "invalid_input", "resumeCapsule.currentFocus must be a string");
+				}
+				nextCapsule.currentFocus = capsule.currentFocus;
+			}
+			if (capsule.done !== undefined) {
+				if (!Array.isArray(capsule.done) || !capsule.done.every((item) => typeof item === "string")) {
+					return fail(response, 400, "invalid_input", "resumeCapsule.done must be a string array");
+				}
+				nextCapsule.done = [...capsule.done];
+			}
+			bulletinInput.resumeCapsule = nextCapsule;
+		}
+		const result = threads.updateSopBulletin(resolved.threadId, bulletinInput, context.session.userId, clock());
+		if (result.outcome === "not_found") {
+			return fail(response, 404, "thread_not_found", `thread ${resolved.threadId} not found`);
+		}
+		if (result.outcome === "no_active_binding") {
+			return fail(response, 409, "sop_binding_not_active", "thread has no active SOP binding");
+		}
+		if (result.outcome === "version_conflict") {
+			return fail(response, 409, "sop_stage_version_conflict", "stage bulletin version conflict");
+		}
+		options.changeBus?.publish(resolved.threadId, ["thread"]);
+		sendJson(response, 200, { sopBinding: result.thread.sopBinding ?? null });
+		return true;
+	}
+
 	async function branchThread(
 		request: IncomingMessage,
 		response: ServerResponse,
@@ -875,6 +987,11 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 			if (request.method === "GET") return readSopBinding(response, context, segments[0]!);
 			if (request.method === "PUT") return updateSopBinding(request, response, context, segments[0]!);
 			if (request.method === "DELETE") return detachSopBinding(request, response, context, segments[0]!);
+			return false;
+		}
+		if (segments.length === 2 && segments[1] === "sop-stage") {
+			if (request.method === "GET") return readSopStage(response, context, segments[0]!);
+			if (request.method === "PATCH") return updateSopStage(request, response, context, segments[0]!);
 			return false;
 		}
 		if (segments.length === 2 && segments[1] === "branch") {

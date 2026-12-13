@@ -22,6 +22,7 @@ import {
 	type A2AToolService,
 	type CrossPostMessageInput,
 	type PostMessageInput,
+	type UpdateWorkflowStageInput,
 } from "./tool-service.ts";
 import { A2A_V1_TOOL_NAMES, type A2A_V1ToolName } from "./tool-surface.ts";
 
@@ -352,6 +353,9 @@ export class A2AControlServer {
 						},
 						input as ThreadContextInput,
 					);
+					break;
+				case "superagentteam_update_workflow_stage":
+					result = this.deps.a2aTools.updateWorkflowStage(ctx, input as unknown as UpdateWorkflowStageInput);
 					break;
 				case "superagentteam_hold_ball":
 					result = this.handleHoldBall(credential, turn, input, piExtToolCallId);

@@ -7,7 +7,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createConsoleToken } from "../src/api/console-link.ts";
 import { initOperatorCredential } from "../src/domains/access/operator.ts";
 import { type DaemonHandle, startDaemon } from "../src/index.ts";
-import { startMockAnthropic, textResponse } from "./helpers/mock-anthropic.ts";
+import {
+	lastMessageHasToolResult,
+	startMockAnthropic,
+	textResponse,
+	toolCallResponse,
+} from "./helpers/mock-anthropic.ts";
 
 const HUB_ORIGIN = "http://localhost:3000";
 const PI_CLI_PATH = join(import.meta.dirname, "..", "..", "coding-agent", "dist", "cli.js");
@@ -90,7 +95,16 @@ describe("F089.3 SOP-bound runtime turn", () => {
 	});
 
 	it("injects the SOP plan and stores the SopTurnTrace", async () => {
-		provider = await startMockAnthropic(() => textResponse("SOP_DONE"));
+		let providerRequests = 0;
+		provider = await startMockAnthropic((request) => {
+			if (lastMessageHasToolResult(request.body)) return textResponse("STAGE_DONE");
+			providerRequests += 1;
+			if (providerRequests === 1) return textResponse("SOP_DONE");
+			return toolCallResponse("superagentteam_update_workflow_stage", {
+				stage: "review",
+				resumeCapsule: { currentFocus: "review" },
+			});
+		});
 		writeWorkerModels(join(dataDir, "worker-agent"), provider.baseUrl);
 		daemon = await startDaemon({
 			installationRoot,
@@ -134,6 +148,26 @@ describe("F089.3 SOP-bound runtime turn", () => {
 			body: JSON.stringify({ sopDefinitionId: "development", roleAssignments: { coder: "coder" } }),
 		});
 		expect(binding.status).toBe(200);
+		const stage = await fetch(`${base}/api/threads/${thread.id}/sop-stage`, {
+			method: "PATCH",
+			headers,
+			body: JSON.stringify({
+				stage: "impl",
+				expectedVersion: 0,
+				resumeCapsule: { currentFocus: "implement" },
+			}),
+		});
+		expect(stage.status).toBe(200);
+		const stageBody = (await stage.json()) as {
+			sopBinding: { bulletin?: { stage: string; version: number } };
+		};
+		expect(stageBody.sopBinding.bulletin).toMatchObject({ stage: "impl", version: 1 });
+		const staleStage = await fetch(`${base}/api/threads/${thread.id}/sop-stage`, {
+			method: "PATCH",
+			headers,
+			body: JSON.stringify({ stage: "quality_gate", expectedVersion: 0 }),
+		});
+		expect(staleStage.status).toBe(409);
 		const posted = await fetch(`${base}/api/messages`, {
 			method: "POST",
 			headers,
@@ -168,6 +202,37 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		expect(turn!.sopTrace!.degraded).toBeUndefined();
 		expect(turn!.sopTrace!.baseSkillIds.length).toBeGreaterThanOrEqual(7);
 		expect(turn!.sopTrace!.sopSkillIds).toContain("superagentteam-tdd");
+		expect(turn!.sopTrace!.stageHint).toBe("impl");
 		expect(turn!.sopTrace!.promptPlanHash).toMatch(/^[0-9a-f]{64}$/u);
+
+		const postedAgain = await fetch(`${base}/api/messages`, {
+			method: "POST",
+			headers,
+			body: JSON.stringify({
+				threadId: thread.id,
+				content: "进入 review 阶段 @coder",
+				idempotencyKey: "f089-message-2",
+				targets: ["coder"],
+			}),
+		});
+		expect(postedAgain.status).toBe(202);
+		await waitFor(async () => {
+			const response = await fetch(`${base}/api/messages?threadId=${encodeURIComponent(thread.id)}&limit=50`, {
+				headers: { cookie },
+			});
+			const body = (await response.json()) as { messages: Array<{ type: string; content: string }> };
+			return body.messages.some((message) => message.type === "assistant" && message.content === "STAGE_DONE")
+				? true
+				: null;
+		});
+		const updatedBinding = await fetch(`${base}/api/threads/${thread.id}/sop-binding`, {
+			headers: { cookie },
+		}).then((response) => response.json() as Promise<{ sopBinding: { bulletin?: Record<string, unknown> } }>);
+		expect(updatedBinding.sopBinding.bulletin).toMatchObject({
+			stage: "review",
+			version: 2,
+			updatedBy: "coder",
+			resumeCapsule: { currentFocus: "review" },
+		});
 	});
 });

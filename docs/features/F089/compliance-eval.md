@@ -12,6 +12,8 @@ related_features: [F089]
 
 > 评估对象：`development` SOP v0.1.0 / revision
 > `d609d27889114770318b14bc2493c6c7e27d68af9f28453e1f27b84d373c5682`
+> （dogfood 时的 revision；F089.4 review 后 definition 已更新到
+> `8012c0d0ba18c6ea58ef15da126e320ac40775e8309edc7a3551023aad582e84`，见 §2 注）
 > 的一个真实开发 thread。
 > 证据优先级：`SopTurnTrace` > reviewer verdict / PR / merge commit >
 > acceptance record > 聊天叙述。本文件记录评估与证据；F089 整体 close 仍待
@@ -32,7 +34,7 @@ related_features: [F089]
 |---|---|
 | Alpha checkout | `/home/ming/agent/superagentteam-alpha` @ `e502396e5`（main） |
 | 隔离栈 | web `3007` / daemon `3016`；data `/home/ming/.superagentteam-alpha/data`；runtime `3005` / `3014` 未触碰 |
-| SOP | `development` v0.1.0，revision `d609d27889114770318b14bc2493c6c7e27d68af9f28453e1f27b84d373c5682` |
+| SOP | `development` v0.1.0；dogfood revision `d609d278...`；current revision `8012c0d0...` |
 | Thread | `thread:0fdeaa8e4211d9b384b72522addb6956`（projectPath `/home/ming/agent/superagentteam-dogfood`） |
 | Binding | architect→architect-agent、coder→coder-agent、reviewer→reviewer-agent、acceptor→acceptor-agent、operator→human:operator；binding active |
 | Role agents | alpha 安装级 catalog 按 `docs/features/F089/role-agents.example.json` 实例化 4 个 role agents；经真实 `validateCatalog` 通过 |
@@ -41,6 +43,19 @@ related_features: [F089]
 
 范围声明：只验证 `development` SOP 的这一条真实 thread；不外推到其他 SOP
 或其他 thread；不把 dogfood 结果当作 F089 整体验收。
+
+> **Definition revision note（2026-12-13 review）：** operator review 后，
+> architect 的职责已显式加入测试设计，并新增 `kickoff-test-design` hard rule；
+> definition revision 从 `d609d278...` 前进到 `8012c0d0...`（50 rules）。
+> 本文件的 dogfood 证据是在 `d609d278...` 上采集的；新测试设计规则**尚未被
+> 这次 docs-only dogfood 覆盖**，不能把旧 trace 当作新规则的验证。
+>
+> **Post-dogfood stage bulletin：** F089.4 review 还增加了 thread-first stage
+> 告示牌：`ThreadSopBinding.bulletin`（stage / version / batonHolder / nextSkill /
+> resumeCapsule）、`PATCH /api/threads/:id/sop-stage`、worker
+> `superagentteam_update_workflow_stage`，并在 `SopTurnTrace.stageHint` 记录。
+> `f089-sop-runtime.test.ts` 覆盖 API CAS + worker tool E2E；它不是
+> `WorkflowSop` / backlog 状态机，也不在 alpha dogfood trace 中。
 
 ## 3. Dogfood 链与 trace 证据
 
@@ -79,7 +94,7 @@ alpha DB `turn_executions.sop_trace_json`。各 turn 的 `degraded` 均为空，
 | 1 | 实现前有 feature / task 定义与 AC | operator kickoff（thread 消息）+ architect kickoff / AC / 风险车道 / 简短计划 | **通过（人工证据）** |
 | 2 | 非 trivial 改动使用 worktree | `/home/ming/agent/superagentteam-dogfood`、branch `docs/f089.4-backlog-override`、commit `2be2dd7c4` | **通过（部分机器）** |
 | 3 | 行为变化有 RED→GREEN 或现有精准 RED | docs-only，无行为变化；风险车道明确跳过 TDD，PR CI 的 `tests` / `e2e-browser` 被 docs-only classifier 跳过 | **通过（不适用，豁免理由已记录）** |
-| 4 | quality gate 有本次真实命令与 gap | coder 与 acceptor 均在 dogfood 工位执行 `git diff --check`、`npm run check:doc-index`、`npm run check:sop-definitions`，exit 0；doc-index `100 feature docs / 90 BACKLOG rows`；sop-definitions `1 definition / 4 roles / 6 stages / 6 gates / 49 rules` | **通过（人工 + 命令证据）** |
+| 4 | quality gate 有本次真实命令与 gap | coder 与 acceptor 均在 dogfood 工位执行 `git diff --check`、`npm run check:doc-index`、`npm run check:sop-definitions`，exit 0；doc-index `100 feature docs / 90 BACKLOG rows`；sop-definitions `1 definition / 4 roles / 6 stages / 6 gates / 49 rules`（dogfood 时；current 50 rules） | **通过（人工 + 命令证据）** |
 | 5 | review 是非作者且覆盖 exact HEAD | `reviewer-agent` ≠ author `coder-agent`；reviewed HEAD `2be2dd7c4` = PR head = merged head；verdict `APPROVED`，0 findings | **通过（部分机器：PR head / review 记录）** |
 | 6 | P1/P2 全关闭，P3 有 disposition | review verdict 0 findings；无 P1/P2/P3 遗留 | **通过（人工证据）** |
 | 7 | merge 前 CI / 验证与风险匹配 | PR #474 required checks 全绿；docs-only skip 有 classifier 依据；merge commit `d154d372b` | **通过（机器）** |

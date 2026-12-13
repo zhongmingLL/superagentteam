@@ -295,6 +295,7 @@ describe("F018 R5-a A2A control bridge", () => {
 			"superagentteam_propose_schedule",
 			"superagentteam_request_approval",
 			"superagentteam_thread_context",
+			"superagentteam_update_workflow_stage",
 			"superagentteam_withdraw_approval",
 		]);
 		const executed = await tools.get("superagentteam_post_message")!.execute("tc-1", {

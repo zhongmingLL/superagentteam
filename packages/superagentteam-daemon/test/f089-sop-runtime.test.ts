@@ -240,6 +240,11 @@ describe("F089.3 SOP-bound runtime turn", () => {
 			updatedBy: "coder",
 			resumeCapsule: { currentFocus: "review" },
 		});
+		await waitFor(async () => {
+			const invocations = runtime.records.listByThread(thread.id);
+			const turns = invocations.flatMap((invocation) => runtime.turns.listByInvocation(invocation.invocationId));
+			return turns.length >= 2 && turns.every((candidate) => candidate.status === "completed") ? true : null;
+		});
 
 		const unbound = await fetch(`${base}/api/threads`, {
 			method: "POST",

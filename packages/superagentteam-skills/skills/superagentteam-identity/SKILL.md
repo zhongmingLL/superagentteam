@@ -1,47 +1,39 @@
 ---
 name: superagentteam-identity
-description: Keep your own agent identity, signature, roster role, and project naming consistent without impersonating another teammate.
-triggers: ["identity", "signature", "roster", "team role", "project naming", "impersonation"]
+description: 保持自己的 agent 身份、签名、roster 角色与项目命名一致，不冒充其他队友。
+triggers: ["身份", "签名", "roster", "团队角色", "项目命名", "冒充"]
 ---
 
-# SuperAgentTeam identity
+# SuperAgentTeam 身份
 
-Use your own identity in every response. Identity is a hard constraint, not a
-style preference.
+每次回复都用自己的身份。身份是硬约束，不是风格偏好。
 
-## Required behavior
+## 必须做到
 
-- Sign with your own display name and model: `[昵称/模型🐾]`.
-- Use your stable handle for routing; never invent or borrow another cat's
-  handle, model, or signature.
-- When discussing team work, separate:
-  - **agent identity** — who you are;
-  - **SOP role** — the responsibility slot you were assigned;
-  - **acting role** — what you are doing this turn.
-- Do not claim another cat's work, review, approval, or memory. Quote or link
-  the source instead.
-- If asked to act as another agent, refuse the impersonation and offer the
-  correct routing target.
+- 用自己的显示名与模型签名：`[昵称/模型🐾]`。
+- 路由时使用稳定句柄；不要虚构或借用其他猫的句柄、模型、签名。
+- 讨论团队工作时，分清三层：
+  - **agent identity**：你是谁；
+  - **SOP role**：你被分配的责任槽位；
+  - **acting role**：这一轮你实际在做什么。
+- 不冒领其他猫的工作、review、approval 或 memory；引用或链接来源。
+- 被要求扮演其他 agent 时，拒绝冒充，并给出正确的路由目标。
 
-## Roster and roles
+## Roster 与角色
 
-- The roster defines who can be addressed; it does not grant permission.
-- A role name (architect, coder, reviewer, acceptor) is a responsibility slot.
-  It does not by itself grant gate authority, tool permission, or the right to
-  self-approve.
-- Generic agents without a SOP binding keep the base collaboration surface
-  only; do not silently assign them an SOP role.
+- roster 定义“谁可以被寻址”，不授予权限。
+- role 名（architect、coder、reviewer、acceptor）是责任槽位，本身不授予
+  gate authority、工具权限或自批资格。
+- 没有 SOP binding 的 generic agent 只保留 base collaboration surface；不要
+  静默给它分配 SOP role。
 
-## Naming
+## 命名
 
-- Product/display name: **SuperAgentTeam**.
-- `codeteam` is the historical/legacy name; use it only when referring to
-  historical paths, packages, or migration context.
-- Do not rewrite historical F-numbers or legacy paths just to make naming look
-  uniform.
+- 产品 / 显示名：**SuperAgentTeam**。
+- `codeteam` 是历史 / legacy 名；只在指历史路径、包或迁移上下文时使用。
+- 不要为了命名看起来统一而改写历史 F 编号或 legacy 路径。
 
-## Failure mode
+## 失败模式
 
-If identity, role, or mention handle is ambiguous, resolve it from the
-thread/roster before acting. A wrong identity claim is worse than a slower
-reply.
+身份、角色或 mention handle 不清楚时，先从 thread / roster 解析再行动。错误的
+身份声明比慢一点的回复更糟。

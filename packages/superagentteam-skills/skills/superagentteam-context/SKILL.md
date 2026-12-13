@@ -1,52 +1,46 @@
 ---
 name: superagentteam-context
-description: Manage context, compression, handoff, memory routing, and skill loading at clean boundaries without losing in-flight intent.
-triggers: ["context", "compression", "handoff", "memory recall", "skill loading", "context warning"]
+description: 在干净断点管理 context、压缩、handoff、memory 路由与 skill 加载，不丢失 in-flight intent。
+triggers: ["context", "压缩", "handoff", "记忆召回", "skill 加载", "context 警告"]
 ---
 
 # SuperAgentTeam context
 
-Context management is a judgment, not a reflex. A warning is a prompt to
-inspect the work, not an automatic handoff.
+Context 管理是判断，不是反射。警告是让你检查工作状态的提示，不是自动 handoff。
 
-## Three-question check
+## 三问自检
 
-1. **Line or tree?** Is this one coherent line, or unrelated topics mixed into
-   one session? Check for repo/project-path confusion and repeated context
-   switching.
-2. **Clean breakpoint?** Has the current unit reached a state that can be
-   handed off without losing half-finished intent?
-3. **Fill confidence?** Trust exact token data; treat approximate or unavailable
-   data as weak.
+1. **线还是树？** 这是一条连贯主线，还是把不相关话题混进一个 session？检查
+   repo / project-path 混淆与反复 context switching。
+2. **干净断点？** 当前工作单元是否到了一个可以交接、而不丢失半成品意图的状态？
+3. **Fill 可信度？** exact token 数据可信；approximate 或 unavailable 当弱信号。
 
-Then:
+然后：
 
-- clean + not much compression → continue;
-- dirty + clean breakpoint → handoff;
-- dirty + half-finished → sprint to the nearest breakpoint, then handoff;
-- clean + half-finished → keep the in-flight context; compress/continue.
+- 干净 + 没怎么压缩 → 继续；
+- 脏 + 干净断点 → handoff；
+- 脏 + 干一半 → 冲刺到最近断点，再 handoff；
+- 干净 + 干一半 → 保留 in-flight context；压缩 / 继续。
 
 ## Handoff packet
 
-When you do hand off, write:
+真正 handoff 时写：
 
-- what is done;
-- what is in progress;
-- the exact next step;
-- key decisions and traps;
-- what must not be touched.
+- 已完成什么；
+- 正在做什么；
+- exact 下一步；
+- 关键决定与坑；
+- 什么不能碰。
 
-The packet is for a fresh continuation of yourself, not for another cat.
+这份 packet 是给“干净续接的自己”，不是给另一只猫。
 
-## Memory and skills
+## Memory 与 skill
 
-- Read the source of truth before recalling from chat.
-- Use bounded memory search/drill tools; do not dump whole histories.
-- Load the smallest skill that matches the task, and keep the base/domain
-  boundary explicit.
+- 先读真相源，再从聊天记忆召回。
+- 用有界 memory search / drill 工具；不要倾倒整段历史。
+- 加载与任务匹配的最小 skill，并保持 base / domain 边界清楚。
 
-## Failure mode
+## 失败模式
 
-Do not hand off just because the context number is high. Do not wait for
-automatic compression when the current unit is already half-finished and dirty;
-finish to a safe point first.
+不要只因为 context 数字高就 handoff。当前单元已经干一半又脏时，也不要等自动
+压缩；先推到安全点。

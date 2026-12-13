@@ -66,13 +66,13 @@ describe("curated skill catalog", () => {
 			"superagentteam-code-as-harness",
 		]);
 		expect(catalog.skillPaths).toHaveLength(20);
-		expect(catalog.skills[0]?.description).toContain("structured");
+		expect(catalog.skills[0]?.description).toContain("结构化");
 		expect(catalog.skills[0]?.triggers).toEqual([
-			"structured answer",
-			"card",
-			"checklist",
+			"结构化回答",
+			"卡片",
+			"清单",
 			"diff",
-			"before creating a rich block",
+			"创建 rich block 前",
 		]);
 		expect(catalog.skills[0]?.next).toBeNull();
 		expect(catalog.aliases).toEqual({});

@@ -154,6 +154,12 @@ status_note: "DP-MERGE-1=D（2026-10-25）：merge-gate 按 merge owner 执行�
 | 60 | `writing-plans` | process | R | W4 | 少量 clowder 命令 | 保留计划/验收/工作单元；替换检查命令 | 宪宪 |
 | 61 | `writing-skills` | harness | A | W0/W4 | `pnpm check:skills`/cat-cafe manifest/symlink | 保留价值门禁/软硬同重；替换为 codeteam catalog/静态检查/单文件规则；“写/改 MCP tool description”半段在 v1 无 MCP 编写面，删段或 defer；must-survive `MS-SKILL-1` | 宪宪 |
 
+> **console-dev re-scope（2026-12-13）：** 矩阵 row 12 原决策为 D/W7（“codeteam W7
+> Console 另定”）。当前 SAT 已有 `packages/superagentteam-web`、`App.tsx` 路由、
+> `tokens.css`、`docs/design/Fxxx` 与 0021 U 层证据，F089.4 按 A（适配复用）迁移；
+> 理由与证据见 `docs/features/F089/skill-migration-evidence.md` §16。该 re-scope
+> 只影响 skill catalog / SOP 文档，不改运行时权限或工具策略。
+
 ### 4.1 Must-survive registry（A/W 行的正向检查清单）
 
 > 矩阵主体不重复长条款；A/W 行在“codeteam 适配动作”列引用 ID。§6 非作者 review 必须逐条确认在场，不能只验“没有 Clowder 残留”。

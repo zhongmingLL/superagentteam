@@ -186,7 +186,7 @@ jobs:
 
       - name: Test (full suite)
         if: needs.changes.outputs.mode == 'upstream'
-        run: npm test
+        run: bash test.sh
 
       - name: Test (SuperAgentTeam packages)
         if: needs.changes.outputs.mode == 'superagentteam'

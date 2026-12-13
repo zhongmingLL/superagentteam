@@ -24,7 +24,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"A2A targets are typed {kind:'agent', id}; text @ does not route.",
 	"Your ordinary final answer is committed to this thread automatically. Do NOT call superagentteam_post_message just to publish your final answer; use it only for a separate mid-turn update or to wake another agent.",
 	"Use superagentteam_thread_context to read a bounded window before replying.",
-	"Use superagentteam_update_workflow_stage at SOP stage handoffs; the stage bulletin is information sharing, not flow control or ball custody.",
+	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody.",
 	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
 	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
 	"After a hold wake, re-evaluate nextStep against the current thread and user instructions; do not blindly execute a stale instruction.",
@@ -125,7 +125,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_update_workflow_stage",
 		description:
-			"Update the current thread's SOP stage bulletin (a signboard, not flow control). Use at stage handoffs; include resumeCapsule.currentFocus so the next cat can cold-start. It does not change ball custody, gates, or the SOP binding revision.",
+			"Update the current thread's SOP stage bulletin (a signboard, not flow control). Use at stage transitions; include resumeCapsule.currentFocus so the next cat can cold-start. It does not change ball custody, gates, or the SOP binding revision.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,

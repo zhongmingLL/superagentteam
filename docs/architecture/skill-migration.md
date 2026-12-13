@@ -281,4 +281,9 @@ repo-local skill。为满足“没有矩阵行不允许加载”，在此补行�
 3. S0 先迁 6 个核心 skill；每个 skill 填 sha256、adaptation diff、review/dry-run 证据。
 4. 静态检查落地后，才允许 W0/W4 skill 进入 catalog。
 
+> **F089.3 migration evidence（2026-12-13）：** the ten development SOP skills
+> are now in the curated catalog; the deferral ledger is empty. Per-skill source
+> sha256, adaptation notes, static checks, dry-run evidence and review are in
+> [`docs/features/F089/skill-migration-evidence.md`](../features/F089/skill-migration-evidence.md).
+
 [宪宪/deepseek-flash🐾]

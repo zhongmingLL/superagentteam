@@ -191,7 +191,7 @@ test("compileDefinitions emits deterministic role/stage/gate ids", () => {
 	assert.deepEqual(compiled["demo-sop"].gates, []);
 });
 
-test("canonical catalog membership has only explicit deferrals", () => {
+test("canonical catalog membership resolves every stage skill", () => {
 	const { entries } = loadDefinitionFiles(join(repoRoot, "sop-definitions"));
 	const catalog = loadSkillCatalog(repoRoot);
 	const deferrals = loadSkillDeferrals(repoRoot);
@@ -199,8 +199,7 @@ test("canonical catalog membership has only explicit deferrals", () => {
 	assert.deepEqual(deferrals.errors, []);
 	const membership = validateCatalogMembership(entries, { catalog: catalog.entries, deferrals: deferrals.entries });
 	assert.deepEqual(membership.errors, []);
-	assert.equal(membership.warnings.length, 1);
-	assert.match(membership.warnings[0], /10 SOP skill\(s\) deferred/);
+	assert.deepEqual(membership.warnings, []);
 });
 
 test("a stage skill missing from catalog and deferrals is rejected", () => {

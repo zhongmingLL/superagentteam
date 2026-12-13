@@ -53,11 +53,11 @@ related_features: [F089]
 | `superagentteam-safety` | 安全 | 生产数据边界、secret、不可逆操作、runtime 单实例、工具策略、权限 | L0 只写铁律；skill 写检查清单与升级路径 |
 | `superagentteam-context` | 上下文 | session / context 管理、压缩、handoff、memory 路由、skill 加载规则 | L0 只写“先读真相源”；skill 写 handoff / 压缩 / 技能路由方法 |
 
-**F089.2 status:** the six base core skills are now in
-`packages/superagentteam-skills/skills/` with manifest `layer: base`. The ten
-development SOP skills below remain deferred to F089.3 in
-`sop-definitions/deferrals/skill-deferrals.yaml` until they pass the six-gate
-migration.
+**F089.3 status:** the six base core skills are in
+`packages/superagentteam-skills/skills/` with manifest `layer: base`; the ten
+development SOP skills below are now in the catalog with `layer: sop` /
+`sops: [development]`. The deferral ledger is empty. Six-gate evidence is in
+[`skill-migration-evidence.md`](skill-migration-evidence.md).
 
 **base core 的准入标准：**
 
@@ -154,8 +154,9 @@ dry-run / 路由对账）。
 - 明确 `implemented / verified locally / merged / live / accepted` 的区别；
 - 不把生产用户数据当第一次测试。
 
-是否新增这个 skill、还是复用 `feat-lifecycle` 的 acceptance 段，留给 operator
-review（见 §7）。
+**F089.3 resolution:** `superagentteam-acceptance` is now a SAT-specific skill
+(decision N, no Clowder source) in the catalog; F089.4 will exercise it on the
+development SOP dogfood.
 
 ## 5. 不加载 / 永不加载
 
@@ -211,8 +212,9 @@ L0 → base core → base presentation → SOP skills → task skills
 1. base core 是否就是 6 个（identity / a2a / decision / evidence / safety /
    context）+ rich-messaging？还是把 plain-language / source-audit 也升 base？
    （推荐：先 6+1，保持 base 小；其他按 SOP 显式引用。）
-2. `acceptance` 是新增 skill，还是复用 `feat-lifecycle` 的 acceptance 段？
-   （推荐：先复用；只有当 acceptance 步骤稳定且足够长时再拆 skill。）
+2. ~~`acceptance` 是新增 skill，还是复用 `feat-lifecycle` 的 acceptance 段？~~
+   F089.3 已定：新增 SAT-specific `superagentteam-acceptance`，F089.4 用真实
+   dogfood 验收其范围。
 3. `cross-thread-sync` 是否应升为 base core（跨 thread 协作是所有 SOP 共用）？
    （推荐：F089.3 时按实际使用频率再定；v1 先放 re-scope。）
 4. 是否允许一个 skill 同时属于多个 SOP？（推荐：允许，但 base / SOP 不能混；

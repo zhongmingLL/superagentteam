@@ -1,0 +1,93 @@
+---
+title: "F089.3 development SOP skills — six-gate migration evidence"
+doc_kind: note
+status: in-progress
+created: 2026-12-13
+updated: 2026-12-13
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+related_features: [F089]
+---
+
+# F089.3 skill 六门迁移证据
+
+> 规则：`docs/architecture/skill-migration.md` §6。每个 skill 必须同时满足矩阵行、
+> 源快照 sha256、静态检查、非作者 review、dry-run 证据、路由对账。
+> 本文件只记录证据；内容在 `packages/superagentteam-skills/skills/`。
+
+## 1. 迁移表
+
+| SAT skill | 矩阵决策 / owner | 源快照 sha256 | 适配要点 | dry-run 证据 |
+|---|---|---|---|---|
+| `superagentteam-feat-lifecycle` | A / 墨墨 | `bcae7412c73e3e8611ef9b7e70c24c3425c8696c3107f8a1028f5325d891cb01` | Feature doc / BACKLOG / Design Gate / AC / close truth 映射到 SAT 路径；保留 MS-LIFE-1 | F089.1–F089.3 的 feature doc、BACKLOG 行与 phase 同步（本 thread / PR #452/#463/#465/#467/#468） |
+| `superagentteam-writing-plans` | R / 宪宪 | `54931e54d7681dd872f3f675460b27aae403ada188ff3b86326f1d68cc98f445` | 保留计划 / 状态契约 / 代价 / 验证；命令换 SAT | `docs/plans/0069-f089.3-agent-sop-runtime.md` 实际执行 |
+| `superagentteam-worktree` | A / 烁烁 | `10b3bfcef5a37f3dca58e51a1cf16200428ed5db368994bccb226016830b7851` | 只教隔离纪律 / 端口 / 收尾；创建销毁归工位管理入口；保留 MS-WT-1 | 本 Slice D 在 `codeteam-f0891` 工位完成；#467 运行时切片同工位 |
+| `superagentteam-tdd` | R / 烁烁 | `9b5f40eff4685053a0f13508644a78ee4a57f321130a506b1f5828eac1d69e4c` | 保留 RED 来源 / Red-Green-Refactor；命令换 SAT | 临时移除 manifest 中 `superagentteam-tdd` → `check:sop-definitions` exit 1（missing from catalog and no deferral）→ 恢复 → 同一检查 exit 0（RED→GREEN） |
+| `superagentteam-debugging` | A / 烁烁 | `49bcb4b1fa35862e4b5640086dc7e324182a098254677e0f32bce30a6c7e62e5` | 取证链换 SAT trajectory / telemetry / session / CI；保留根因与假设实验 | #467 CI `e2e-browser` 缺 skills dist 的排障：日志 → 根因 → prebuild 修复 → CI 全绿（`6fd52330e`） |
+| `superagentteam-quality-gate` | A / 砚砚 | `96a749544440430789262920a0622efa819c895e136f420fab30f2ccde486762` | 保留愿景 / 证据铁律 / 风险轴；命令换 SAT；保留 MS-QUAL-1 | #467 本地 daemon 799 tests + 静态门禁；PR body 证据 |
+| `superagentteam-request-review` | A / 砚砚 | `2c238603e7cc9b77dd4a99ae305e256326202fee2619eb1f34254eed74850fee` | reviewer 选择 / packet / exact HEAD；保留 MS-REVIEW-1..5 | #467 向砚砚请求 exact-head review（`d43c7b12a`） |
+| `superagentteam-receive-review` | A / 砚砚 | `315fe656e2e5546b7146f3e23f81efc356e3a866666a997efe05d644cfc625e2` | P1/P2 Red→Green、P3 disposition、复审改动面；保留 MS-REVIEW-1..5 | #467 收 P2 + 3 P3，修复后 `5a4c1b51c` / `6fd52330e` 获砚砚确认 |
+| `superagentteam-merge-gate` | W / 砚砚 | `2262d9e353a461b3f328e54cbf1f9539565ae83b9b80dbc21c5efbfba348ce63` | merge-owner runbook + operator 硬门；保留 MS-MERGE-1..8 | #467 CI 全绿（tests/e2e-browser/verify）+ review 后合入 `b0f74723b` |
+| `superagentteam-acceptance` | N（SAT 新增）/ 宪宪 | n/a（无 Clowder 源） | 隔离验收 / 真实入口 / AC 证据 / implemented→accepted；见 `base-vs-sop-skills.md` §4.4 | #467 合入后 F089.4 前将按 acceptance record 验收；本文件记录模板与边界 |
+
+## 2. 静态检查
+
+```bash
+npm run check:sop-definitions   # membership / secret / workflow / revision
+npm test --workspace @superagentteam/skills
+```
+
+结果：
+
+- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 49 rules；无 deferral warning；
+- skills catalog — 17 skills（7 base + 10 SOP-dev），0 diagnostics。
+
+## 3. 路由对账
+
+| skill | next |
+|---|---|
+| feat-lifecycle | writing-plans |
+| writing-plans | worktree |
+| worktree | tdd |
+| tdd | quality-gate |
+| debugging | tdd |
+| quality-gate | request-review |
+| request-review | receive-review |
+| receive-review | merge-gate |
+| merge-gate | acceptance |
+| acceptance | null |
+
+所有 `next` 目标都在 resolved catalog 中；`not_for` / triggers 不指向未落地 skill。
+
+## 4. 源快照与边界
+
+- 源快照来自只读参考实现的 `cat-cafe-skills/<skill>/SKILL.md`；sha256 已记录，不嵌入本地路径。
+- 未迁移的 Clowder 专有执行面（Redis、工位 CLI、Hub、外部代理、内部引用）已删除或替换为 SAT 真实入口。
+- `acceptance` 是 SAT 新增 skill，没有 Clowder 源；其范围由 `docs/features/F089/base-vs-sop-skills.md` §4.2/§4.4 定义，按新 skill 做非作者 review。
+
+## 5. Review 证据
+
+- **Initial exact head:** `94022a1bb`；verdict **approve with 1 P2 + 2 P3**（砚砚）。
+- **P2（已收口）：** 10 个 SOP skill 曾标 `load: stage`，但 0022 §3.6 明确 v1 只实现
+  `always`，planner 也不读取 `load`；已全部改回 `load: always`，与 v1 真实语义一致。
+- **P3-1（已记录）：** MS-REVIEW 标签按阶段分配：`request-review` 覆盖
+  MS-REVIEW-1/3，`receive-review` 覆盖 MS-REVIEW-2/3/4/5；MS-REVIEW-5 的“作者不能
+  审自己”在 request-review 的 reviewer 选择段。联合覆盖成立，不是缺失。
+- **P3-2（已记录）：** 矩阵 owner 列表示“验证责任”；本批迁移由宪宪执行，非作者
+  full review 由砚砚承担，实质等价。后续 close 记录按此说明，避免读成绕过矩阵。
+- **Final head:** 以 P2 修复后的 PR head 为准；CI 全绿后 merge。
+
+## 6. F089.3 Slice D 出口
+
+| 出口 | 状态 |
+|---|---|
+| deferral 账本清空 / 删除 | ✅ `sops: {}`，`check:sop-definitions` 无 deferral warning |
+| `revision = sha256(canonical_json)` | ✅ runtime slice #467 已落 generated revision + thread pin |
+| 保留 predicate key 白名单 | ✅ `path_exists` / `command_sequence` 已加；其余按实际使用补齐 |
+| daemon 侧 realpath containment | ✅ `sop-platform/plan.ts` 独立复验 |
+| role agents | ✅ 模板 + registry 校验测试；实际实例化随 F089.4 dogfood 启动（不写成“已创建”） |
+
+## 7. 角色模板边界
+
+`docs/features/F089/role-agents.example.json` 是四 role 的安装级模板，不是运行时
+实例；实际 agent 由 operator 在安装目录 / API 创建。F089.4 dogfood 启动时按该模板
+实例化 architect / coder / reviewer / acceptor。

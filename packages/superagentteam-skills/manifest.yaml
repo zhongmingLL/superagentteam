@@ -91,3 +91,133 @@ skills:
     output: "a context decision: continue, compress, or hand off at a clean boundary"
     next: null
     sop_step: context
+  - skillId: superagentteam-feat-lifecycle
+    path: skills/superagentteam-feat-lifecycle
+    sourceKind: repo-local
+    category: sop
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - code review protocol
+      - claiming completion without acceptance evidence
+    output: "feature doc + BACKLOG row + synchronized phase and close truth"
+    next: superagentteam-writing-plans
+    sop_step: kickoff
+  - skillId: superagentteam-writing-plans
+    path: skills/superagentteam-writing-plans
+    sourceKind: repo-local
+    category: process
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - path-clear simple changes
+      - unaccepted vision or value decisions
+    output: "goal, scope, contracts, executable work units, and verification"
+    next: superagentteam-worktree
+    sop_step: kickoff
+  - skillId: superagentteam-worktree
+    path: skills/superagentteam-worktree
+    sourceKind: repo-local
+    category: dev
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - docs-only direct pushes
+      - deleting another owner's worktree or runtime
+    output: "isolated worktree work plus a released or named-retained handoff"
+    next: superagentteam-tdd
+    sop_step: impl
+  - skillId: superagentteam-tdd
+    path: skills/superagentteam-tdd
+    sourceKind: repo-local
+    category: dev
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - pure docs or research
+      - deterministic generated-artifact refreshes
+    output: "observed RED, minimal GREEN, and refactor under the same protection"
+    next: superagentteam-quality-gate
+    sop_step: impl
+  - skillId: superagentteam-debugging
+    path: skills/superagentteam-debugging
+    sourceKind: repo-local
+    category: dev
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - new feature design
+      - a known cause with an existing precise failing check
+    output: "evidence-backed diagnosis and verified fix, or the real remaining gap"
+    next: superagentteam-tdd
+    sop_step: impl
+  - skillId: superagentteam-quality-gate
+    path: skills/superagentteam-quality-gate
+    sourceKind: repo-local
+    category: sop
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - handling review feedback
+      - merge authorization
+    output: "spec / vision compliance report with risk-matched evidence"
+    next: superagentteam-request-review
+    sop_step: quality_gate
+  - skillId: superagentteam-request-review
+    path: skills/superagentteam-request-review
+    sourceKind: repo-local
+    category: review
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - self-review
+      - automatic review on every PR
+    output: "risk-matched review packet pinned to the exact head"
+    next: superagentteam-receive-review
+    sop_step: review
+  - skillId: superagentteam-receive-review
+    path: skills/superagentteam-receive-review
+    sourceKind: repo-local
+    category: review
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - approving your own change
+      - treating a review verdict as feature acceptance
+    output: "Red-to-Green P1/P2 closure and explicit P3 disposition"
+    next: superagentteam-merge-gate
+    sop_step: review
+  - skillId: superagentteam-merge-gate
+    path: skills/superagentteam-merge-gate
+    sourceKind: repo-local
+    category: sop
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - merging without the applicable review and verification evidence
+      - bypassing operator hard gates
+    output: "merge-owner runbook evidence and actual protected-branch merge result"
+    next: superagentteam-acceptance
+    sop_step: merge
+  - skillId: superagentteam-acceptance
+    path: skills/superagentteam-acceptance
+    sourceKind: repo-local
+    category: sop
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - unit / integration test execution
+      - feature close without an isolated acceptance environment
+    output: "acceptance record with real entry, commands, revision, result, and gaps"
+    next: null
+    sop_step: completion

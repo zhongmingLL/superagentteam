@@ -208,6 +208,10 @@ alpha dogfood 之后、尚未被 dogfood trace 覆盖：
   `tech-writing`（含 skill-local refs 适配）；catalog 变为 29 skills
   （7 base + 22 dev SOP），`development` 升到 v0.6.0 / revision
   `9e83aba9...`（50 rules）。该批同样在 dogfood 之后，未被 dogfood trace 覆盖。
+- **P2 delivery batch 2（2026-12-13）**：迁移 `opensource-ops`（`MS-OPEN-1`）；
+  catalog 变为 30 skills（7 base + 23 dev SOP），`development` 升到 v0.7.0 /
+  revision `7ef34bca...`（50 rules）。该批同样在 dogfood 之后，未被 dogfood
+  trace 覆盖。
 
 ## Dependencies
 

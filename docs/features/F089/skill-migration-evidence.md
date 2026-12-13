@@ -41,8 +41,8 @@ npm test --workspace @superagentteam/skills
 
 结果：
 
-- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules；development v0.6.0 / revision `9e83aba9...`；无 deferral warning；
-- skills catalog — 29 skills（7 base + 22 SOP-dev），0 diagnostics。
+- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules；development v0.7.0 / revision `7ef34bca...`；无 deferral warning；
+- skills catalog — 30 skills（7 base + 23 SOP-dev），0 diagnostics。
 
 ## 3. 路由对账
 
@@ -234,6 +234,26 @@ skill-local refs 同步适配（`plain-language/refs` 3 文件、`tech-writing/r
 过程的人 / 证据锚点 / 消费者验证）；`MS-TECH-1` 在 `tech-writing` 的“技术叙事的
 证据剖面”显式标注（claim/证据边界 / 时间线≠因果线 / 范本即技能）。矩阵 row 40 / 53
 的适配注记逐条执行。
+
+**验证：** skills 16/16；plan 9/9；`check:sop-definitions` 50 rules；
+`check:doc-index` 100/90；`git diff --check` clean。
+
+## 15. P2 support skills batch 2（2026-12-13）
+
+迁移外部贡献类 skill：
+
+| skill | Clowder 源 | 源快照 sha256 | 适配要点 |
+|---|---|---:|---|
+| `superagentteam-opensource-ops` | 208 行 | `879a90da6473e3b06658c648216871be36bdc2525c2c0917e605622fd78c0599` | 保留 grounding / custody / adoption 五问 / sync≠release / reverse provenance；**`MS-OPEN-1` 正文显式标注**（gh CLI + GitHub-only + permission gate + human/operator 终门）；去掉 Clowder F128 proposal runtime、`cat_cafe_*` 工具与 MCP/App/IMAP 面 |
+
+接入：`development` v0.7.0 / revision `7ef34bca...`；`review` 与 `merge`
+加 `opensource-ops`；catalog 30 skills（7 base + 23 dev SOP）。该批在 dogfood
+之后，未覆盖 dogfood trace。
+
+**Must-survive 处置：** `MS-OPEN-1` 在 `opensource-ops` 顶部显式标注；命令面使用
+当前 canonical `gh` CLI，作者/认证身份与角色均要求 provider 查询，bot / 共享账号 /
+查询失败一律 fail-closed；formal verdict 只用于 maintainer-owned inbound review，
+外部 PR merge 只能由有权限的 maintainer 执行。
 
 **验证：** skills 16/16；plan 9/9；`check:sop-definitions` 50 rules；
 `check:doc-index` 100/90；`git diff --check` clean。

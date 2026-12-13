@@ -8,9 +8,9 @@ skills:
     sops: []
     load: always
     not_for:
-      - plain text answers that need no structure
-      - approval or permission cards
-    output: "one or more rich blocks attached to the current response"
+      - 不需要结构的纯文本回答
+      - approval 或权限卡片
+    output: "附加到当前回复的一个或多个 rich block"
     next: null
     sop_step: response-composition
   - skillId: superagentteam-identity
@@ -21,9 +21,9 @@ skills:
     sops: []
     load: always
     not_for:
-      - domain workflow stages
-      - replacing the L0 identity constant
-    output: "identity, roster, and naming rules applied without impersonation"
+      - 领域工作流 stage
+      - 替代 L0 identity constant
+    output: "在不冒充他人的前提下应用身份、roster 与命名规则"
     next: superagentteam-a2a
     sop_step: identity
   - skillId: superagentteam-a2a
@@ -34,9 +34,9 @@ skills:
     sops: []
     load: always
     not_for:
-      - domain-specific handoff policy
-      - using text @ as routing
-    output: "a routed A2A action or a deliberate text-only reply"
+      - 领域专属交接策略
+      - 用文本 @ 当路由
+    output: "一个已路由的 A2A 动作，或有意的纯文本回复"
     next: superagentteam-decision
     sop_step: a2a
   - skillId: superagentteam-decision
@@ -47,9 +47,9 @@ skills:
     sops: []
     load: always
     not_for:
-      - replacing operator authority
-      - routine implementation choices
-    output: "a decision with reversibility, evidence, and escalation boundary"
+      - 替代 operator 权威
+      - 日常实现选择
+    output: "带可逆性、证据与升级边界的决定"
     next: superagentteam-evidence
     sop_step: decision
   - skillId: superagentteam-evidence
@@ -60,9 +60,9 @@ skills:
     sops: []
     load: always
     not_for:
-      - claiming completion without a fresh run
-      - treating a passing unrelated test as proof
-    output: "evidence tied to command, cwd, revision, result, and gap"
+      - 没有 fresh run 就声称完成
+      - 把无关 passing test 当 proof
+    output: "绑定 command、cwd、revision、result 与 gap 的证据"
     next: superagentteam-safety
     sop_step: evidence
   - skillId: superagentteam-safety
@@ -73,9 +73,9 @@ skills:
     sops: []
     load: always
     not_for:
-      - routine code review findings
-      - replacing InvocationCredential policy
-    output: "a safety boundary check before an irreversible or sensitive action"
+      - 日常 code review findings
+      - 替代 InvocationCredential 策略
+    output: "不可逆或敏感动作前的安全边界检查"
     next: superagentteam-context
     sop_step: safety
   - skillId: superagentteam-context
@@ -86,9 +86,9 @@ skills:
     sops: []
     load: always
     not_for:
-      - domain-specific memory content
-      - replacing the context tool's bounded reads
-    output: "a context decision: continue, compress, or hand off at a clean boundary"
+      - 领域专属记忆内容
+      - 替代 context tool 的有界读取
+    output: "在干净断点选择 continue、compress 或 handoff 的 context 决定"
     next: null
     sop_step: context
   - skillId: superagentteam-feat-lifecycle

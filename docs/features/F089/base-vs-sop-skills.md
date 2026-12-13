@@ -145,6 +145,10 @@ P2 交付批次 1 已迁移：`plain-language` / `tech-writing`（`development` 
 P2 交付批次 2 已迁移：`opensource-ops`（`development` v0.7.0；`MS-OPEN-1`）。
 支撑 skill 只剩 `console-dev`（矩阵 D/W7，需 operator 决定是否 re-scope）。
 
+P2 交付批次 3 已迁移：`console-dev`（`development` v0.8.0）。按当前 SAT
+`packages/superagentteam-web` / `tokens.css` / `docs/design` / 0021 U 层现状，将矩阵
+D/W7 re-scope 为 A（适配复用）；至此支撑 skill 迁移完结。
+
 ### 4.3 需要 re-scope 的旧多 Agent skill
 
 以下 skill 来自 task-first 时代，不能直接按原矩阵进入 thread-first SOP：

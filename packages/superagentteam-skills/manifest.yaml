@@ -400,3 +400,18 @@ skills:
     output: "grounded subject + 作者/认证身份对照 + adoption 五问 + sync/release custody"
     next: superagentteam-request-review
     sop_step: review
+  - skillId: superagentteam-console-dev
+    path: skills/superagentteam-console-dev
+    sourceKind: repo-local
+    category: ui
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - 小样式点改
+      - 纯后端 API
+      - 纯计算逻辑
+      - 独立 Design System token 定义
+    output: "通过 Product / Design-System / Implementation / Verification gate 的前端代码与证据"
+    next: superagentteam-quality-gate
+    sop_step: impl

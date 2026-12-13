@@ -147,12 +147,16 @@ operator 在 thread 中明确授权：“这两个 skill 是之前 task-first �
 **Phase status（2026-12-13）：** F089.1 done（PR #463 / merge `5d6156bc8`）；
 F089.2 done（PR #465 / merge `a33a42a7d`）— 6 base skills、catalog
 `layer/sops/load`、canonical `sop-assets/develop-sop/workflow-triggers.yaml`、
-secret / membership / workflow 静态校验、10 项 skill deferral 账本；F089.3
-in-progress — runtime slice（Slice A+B+C）done：PR #467 / merge `b0f74723b`
-（agent/thread SOP binding、prompt / skill plan、worker 显式注入、
-`SopTurnTrace`、runtime realpath containment、revision drift、rebind/detach
-session seal、definition revision）；砚砚 review approve @ `6fd52330e`；
-Slice D pending — 10 个 dev skill 六门迁移、清空 deferral 账本、创建 role agents。
+secret / membership / workflow 静态校验；F089.3 done — runtime slice
+（Slice A+B+C）PR #467 / merge `b0f74723b`（agent/thread SOP binding、
+prompt / skill plan、worker 显式注入、`SopTurnTrace`、runtime realpath
+containment、revision drift、rebind/detach session seal、definition
+revision）；Slice D PR #469 / merge `375b74170`（10 个 dev skill 六门迁移、
+deferral 账本清空、role agents 模板 + registry 校验）。F089.3 出口：
+账本清空 ✓ / revision ✓ / predicate key 白名单 ✓ / daemon realpath ✓ /
+role agents 模板 ✓（实际实例化随 F089.4 dogfood 启动）。F089.4 next —
+`docs/sop/develop-sop.md` narrative 迁移 + development SOP dogfood +
+compliance eval + close。
 
 ## Dependencies
 

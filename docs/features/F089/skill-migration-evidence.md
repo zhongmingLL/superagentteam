@@ -1,7 +1,7 @@
 ---
 title: "F089.3 development SOP skills — six-gate migration evidence"
 doc_kind: note
-status: in-progress
+status: done
 created: 2026-12-13
 updated: 2026-12-13
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -74,7 +74,8 @@ npm test --workspace @superagentteam/skills
   审自己”在 request-review 的 reviewer 选择段。联合覆盖成立，不是缺失。
 - **P3-2（已记录）：** 矩阵 owner 列表示“验证责任”；本批迁移由宪宪执行，非作者
   full review 由砚砚承担，实质等价。后续 close 记录按此说明，避免读成绕过矩阵。
-- **Final head:** 以 P2 修复后的 PR head 为准；CI 全绿后 merge。
+- **Final head:** `6d60ff677`；砚砚最终 approve；#469 merge `375b74170`；CI 全绿
+  （verify / tests / e2e-browser / mcp-conformance / supply-chain / build-check-test）。
 
 ## 6. F089.3 Slice D 出口
 

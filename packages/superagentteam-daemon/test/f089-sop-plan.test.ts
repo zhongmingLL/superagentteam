@@ -98,7 +98,8 @@ describe("F089.3 SOP prompt / skill plan", () => {
 		expect(plan.promptPrefix).toContain("### Workflow hints");
 		expect(plan.trace.actingRole).toBe("coder");
 		expect(plan.trace.roleBasePromptHash).toMatch(/^[0-9a-f]{64}$/u);
-		expect(plan.trace.degraded).toBe("sop_narrative_missing");
+		expect(plan.trace.degraded).toBeUndefined();
+		expect(plan.promptPrefix).toContain("开发 SOP");
 		expect(plan.trace.sopSkillIds).toEqual([
 			"superagentteam-debugging",
 			"superagentteam-merge-gate",

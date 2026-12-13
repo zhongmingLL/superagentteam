@@ -163,12 +163,15 @@ export interface PiWorkerArgsInput {
 	sessionDir: string;
 	extensionPath?: string;
 	richMessagingSkillPath?: string;
+	/** F089.3: explicit skill dirs; when present this replaces the rich-messaging fallback. */
+	skillPaths?: readonly string[];
 	offline?: boolean;
 }
 
 export function buildPiWorkerArgs(input: PiWorkerArgsInput): string[] {
 	const sessionFile =
 		input.session.piSessionFile && input.session.piSessionFile.length > 0 ? input.session.piSessionFile : null;
+	const skillPaths = input.skillPaths ?? (input.richMessagingSkillPath ? [input.richMessagingSkillPath] : []);
 	const args = [
 		"--mode",
 		"rpc",
@@ -177,7 +180,7 @@ export function buildPiWorkerArgs(input: PiWorkerArgsInput): string[] {
 		input.extensionPath ?? resolveA2AExtensionPath(),
 		"--no-context-files",
 		"--no-skills",
-		...(input.richMessagingSkillPath ? ["--skill", input.richMessagingSkillPath] : []),
+		...skillPaths.flatMap((path) => ["--skill", path]),
 		"--no-prompt-templates",
 		"--no-themes",
 		"--no-mcp",
@@ -237,6 +240,7 @@ export class PiWorkerSpawnPort implements WorkerSpawnPort {
 		session: AgentSession;
 		now: number;
 		credentialToken: string;
+		skillPaths?: readonly string[];
 	}): Promise<SpawnedWorker> {
 		const startedAt = this.options.clock?.() ?? Date.now();
 		const sessionFile =
@@ -258,6 +262,7 @@ export class PiWorkerSpawnPort implements WorkerSpawnPort {
 			sessionDir: this.options.sessionDir,
 			extensionPath: this.options.extensionPath,
 			richMessagingSkillPath: this.options.richMessagingSkillPath,
+			...(input.skillPaths ? { skillPaths: input.skillPaths } : {}),
 			offline: this.options.offline,
 		});
 		const connection = new RpcConnection({

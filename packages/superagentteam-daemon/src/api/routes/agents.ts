@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 
 import type { AccountConfig, AccountProtocol, AgentConfig, AgentThinkingLevel } from "@superagentteam/shared/types";
-
+import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import { ACCOUNT_PROVIDERS, findAccountProvider } from "../../domains/accounts/providers.ts";
 import { AccountError, AccountStore, type AccountView } from "../../domains/accounts/store.ts";
 import {
@@ -38,6 +38,7 @@ export interface AgentView {
 	thinkingLevel?: AgentThinkingLevel;
 	mentionPatterns: string[];
 	roleId: string;
+	sopDefinitionId?: string;
 	roleDescription: string;
 }
 
@@ -60,6 +61,8 @@ export interface AgentRoutesOptions {
 	catalogPath?: string;
 	accountsPath?: string;
 	credentialsPath?: string;
+	/** F089.3: used to seal sessions when an agent's SOP role binding changes. */
+	runtime?: A2ARuntime;
 	clock?: () => number;
 }
 
@@ -79,6 +82,7 @@ function toView(agent: AgentConfig, activeAgents: ReadonlySet<string>): AgentVie
 		...(agent.thinkingLevel ? { thinkingLevel: agent.thinkingLevel } : {}),
 		mentionPatterns: [...agent.mentionPatterns],
 		roleId: agent.roleId,
+		...(agent.sopDefinitionId ? { sopDefinitionId: agent.sopDefinitionId } : {}),
 		roleDescription: agent.roleDescription,
 	};
 }
@@ -114,6 +118,14 @@ function parseUpdateInput(body: Record<string, unknown>): ParsedUpdate | ParsedC
 		const roleDescription = readOptionalString(body, "roleDescription", 4096);
 		if (roleDescription === null) return { ok: false, message: "roleDescription must be a string (<=4096 chars)" };
 		input.roleDescription = roleDescription ?? "";
+	}
+	if (body.sopDefinitionId !== undefined) {
+		if (body.sopDefinitionId === null) input.sopDefinitionId = null;
+		else {
+			const sopDefinitionId = readRequiredString(body, "sopDefinitionId", 100);
+			if (!sopDefinitionId) return { ok: false, message: "sopDefinitionId must be 1-100 chars or null" };
+			input.sopDefinitionId = sopDefinitionId;
+		}
 	}
 	if (body.thinkingLevel !== undefined) {
 		if (body.thinkingLevel === null) input.thinkingLevel = null;
@@ -238,6 +250,8 @@ function parseCreateInput(body: Record<string, unknown>): ParsedCreate | ParsedC
 		return { ok: false, message: "thinkingLevel must be off/minimal/low/medium/high/xhigh/max" };
 	}
 	const roleId = readRequiredString(body, "roleId", 100) ?? "worker";
+	const sopDefinitionId = readOptionalString(body, "sopDefinitionId", 100);
+	if (sopDefinitionId === null) return { ok: false, message: "sopDefinitionId must be a string (<=100 chars)" };
 
 	const roleDescription = readOptionalString(body, "roleDescription", 4096);
 	if (roleDescription === null) return { ok: false, message: "roleDescription must be a string (<=4096 chars)" };
@@ -270,6 +284,7 @@ function parseCreateInput(body: Record<string, unknown>): ParsedCreate | ParsedC
 			defaultModel,
 			...(thinkingLevelRaw !== undefined ? { thinkingLevel: thinkingLevelRaw as AgentThinkingLevel } : {}),
 			roleId,
+			...(sopDefinitionId !== undefined ? { sopDefinitionId } : {}),
 			...(roleDescription !== undefined ? { roleDescription } : {}),
 			...(enabledRaw !== undefined ? { enabled: enabledRaw as boolean } : {}),
 			...(contextWindowRaw !== undefined ? { contextWindow: contextWindowRaw as number } : {}),
@@ -313,6 +328,10 @@ function catalogErrorToHttp(error: CatalogError): { status: number; code: string
 			return { status: 404, code: "agent_not_found", message: error.message };
 		case "default_model_not_in_account":
 			return { status: 422, code: "model_not_in_account", message: error.message };
+		case "sop_definition_unknown":
+		case "sop_definition_inactive":
+		case "sop_role_unknown":
+			return { status: 422, code: error.code, message: error.message };
 		case "catalog_invalid_json":
 			return { status: 500, code: "catalog_corrupt", message: error.message };
 		default:
@@ -660,6 +679,25 @@ export function createAgentRoutes(options: AgentRoutesOptions): AgentRoutes {
 		if (!parsed.ok) {
 			sendError(response, 400, "invalid_input", parsed.message);
 			return true;
+		}
+		const current = registry.agents.get(id);
+		const roleChanged =
+			parsed.input.roleId !== undefined && current !== undefined && parsed.input.roleId.trim() !== current.roleId;
+		const sopChanged =
+			parsed.input.sopDefinitionId !== undefined &&
+			current !== undefined &&
+			(parsed.input.sopDefinitionId ?? undefined) !== current.sopDefinitionId;
+		if ((roleChanged || sopChanged) && options.runtime && current) {
+			for (const session of options.runtime.sessions.listActiveByAgent(context.session.userId, id)) {
+				const sealed = options.runtime.sessionSeal.seal(session.id, context.session.userId, "sop_rebind");
+				if (
+					sealed.outcome === "rejected" &&
+					(sealed.code === "session_active_invocation" || sealed.code === "session_busy")
+				) {
+					sendError(response, 409, "sop_rebind_busy", sealed.message);
+					return true;
+				}
+			}
 		}
 		try {
 			const { catalog, accounts } = readCatalogFile(catalogPaths);

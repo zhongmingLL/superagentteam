@@ -1,4 +1,4 @@
-import type { ProviderFailureDiagnostics } from "@superagentteam/shared/types";
+import type { ProviderFailureDiagnostics, SopTurnTrace } from "@superagentteam/shared/types";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../../observability/runtime-telemetry.ts";
 import type { A2ALog } from "../../../shared/a2a-log.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
@@ -7,6 +7,7 @@ import type { HistoryWindow } from "../../context/assembler.ts";
 import { buildThreadPrompt, type HistoryAssembler } from "../../context/assembler.ts";
 import type { PreparedDispatch } from "../../execution/invoke-single-agent.ts";
 import type { MessageStore } from "../../messages/store.ts";
+import type { SopPlanner } from "../../sop-platform/plan.ts";
 import type { ThreadStore } from "../../threads/store.ts";
 
 // F044 route layer (0007 §3.5): QueueProcessor hands the Phase-A prepared
@@ -24,6 +25,10 @@ export interface TurnContext {
 	prompt: string;
 	/** F079: images from the triggering message, passed to the pi RPC prompt. */
 	images?: Array<{ data: string; mimeType: string }>;
+	/** F089.3: explicit curated skill dirs for this turn (base first, SOP role after). */
+	skillPaths?: string[];
+	/** F089.3: resolved SOP / prompt / skill plan audit for the turn. */
+	sopTrace?: SopTurnTrace;
 }
 
 export interface PriorResponse {
@@ -241,6 +246,8 @@ export interface ContextAssemblerDeps {
 	messages: MessageStore;
 	/** F079: reader for images attached to the triggering message. */
 	attachments?: AttachmentStore | null;
+	/** F089.3: daemon-owned SOP prompt / skill plan resolver. */
+	sopPlanner?: SopPlanner;
 	log?: A2ALog;
 }
 
@@ -262,6 +269,14 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 		});
 		const thread = deps.threads.get(prepared.threadId);
 		if (!thread) throw new Error(`route_thread_missing: ${prepared.threadId}`);
+		const sopPlan = deps.sopPlanner?.({ thread, agent: prepared.agentConfig });
+		if (sopPlan && sopPlan.warnings.length > 0) {
+			deps.log?.("warn", "sop_plan_warning", {
+				thread_id: prepared.threadId,
+				agent_id: prepared.agentId,
+				warnings: sopPlan.warnings,
+			});
+		}
 		const basePrompt = buildThreadPrompt({
 			thread,
 			participants: deps.threads.listParticipants(prepared.threadId),
@@ -275,8 +290,9 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 					mentionPatterns: agent.mentionPatterns,
 				})),
 		});
+		const promptWithSop = sopPlan?.promptPrefix ? `${sopPlan.promptPrefix}\n\n${basePrompt}` : basePrompt;
 		const prompt =
-			priorResponses.length === 0 ? basePrompt : `${basePrompt}\n${renderPriorResponses(priorResponses)}`;
+			priorResponses.length === 0 ? promptWithSop : `${promptWithSop}\n${renderPriorResponses(priorResponses)}`;
 		const images: NonNullable<TurnContext["images"]> = [];
 		if (deps.attachments && sourceMessage?.extra?.attachments) {
 			for (const attachment of sourceMessage.extra.attachments) {
@@ -295,7 +311,13 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			row_count: window.rows.length,
 			...(prepared.sourceMessageId !== null ? { source_record_id: prepared.sourceMessageId } : {}),
 		});
-		return { window, prompt, ...(images.length > 0 ? { images } : {}) };
+		return {
+			window,
+			prompt,
+			...(images.length > 0 ? { images } : {}),
+			...(sopPlan && sopPlan.skillPaths.length > 0 ? { skillPaths: sopPlan.skillPaths } : {}),
+			...(sopPlan ? { sopTrace: sopPlan.trace } : {}),
+		};
 	};
 }
 

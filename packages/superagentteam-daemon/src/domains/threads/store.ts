@@ -1,6 +1,12 @@
 import type { DatabaseSync } from "node:sqlite";
 
-import type { Thread, ThreadGoal, ThreadLabel, ThreadParticipant } from "@superagentteam/shared/types";
+import type {
+	Thread,
+	ThreadGoal,
+	ThreadLabel,
+	ThreadParticipant,
+	ThreadSopBinding,
+} from "@superagentteam/shared/types";
 
 // F018 R1-a ThreadStore (0009). Written fresh against the v1 schema; legacy
 // task-first thread code is frozen and was not used as a skeleton.
@@ -48,6 +54,7 @@ interface ThreadRow {
 	favorited_at: number | null;
 	preferred_agents_json: string;
 	goal_json: string | null;
+	sop_binding_json: string | null;
 }
 
 interface LabelRow {
@@ -97,8 +104,45 @@ function parseGoal(raw: string | null): ThreadGoal | undefined {
 	return undefined;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseSopBinding(raw: string | null): ThreadSopBinding | undefined {
+	if (raw === null) return undefined;
+	try {
+		const value = JSON.parse(raw) as Partial<ThreadSopBinding>;
+		if (
+			typeof value.sopDefinitionId !== "string" ||
+			value.sopDefinitionId === "" ||
+			typeof value.sopVersion !== "string" ||
+			typeof value.sopRevision !== "string" ||
+			typeof value.boundAt !== "number" ||
+			typeof value.boundBy !== "string" ||
+			(value.status !== "active" && value.status !== "detached") ||
+			!isRecord(value.roleAssignments) ||
+			!Object.values(value.roleAssignments).every((item) => typeof item === "string")
+		) {
+			return undefined;
+		}
+		return {
+			sopDefinitionId: value.sopDefinitionId,
+			sopVersion: value.sopVersion,
+			sopRevision: value.sopRevision,
+			roleAssignments: value.roleAssignments as Record<string, string>,
+			boundAt: value.boundAt,
+			boundBy: value.boundBy,
+			status: value.status,
+			...(typeof value.rebindReason === "string" ? { rebindReason: value.rebindReason } : {}),
+		};
+	} catch {
+		return undefined;
+	}
+}
+
 function mapThread(row: ThreadRow, participants: string[], labels: string[] = []): Thread {
 	const goal = parseGoal(row.goal_json);
+	const sopBinding = parseSopBinding(row.sop_binding_json);
 	return {
 		id: row.id,
 		projectPath: row.project_path,
@@ -114,6 +158,7 @@ function mapThread(row: ThreadRow, participants: string[], labels: string[] = []
 		labels,
 		preferredAgents: parsePreferredAgents(row.preferred_agents_json),
 		...(goal ? { goal } : {}),
+		...(sopBinding ? { sopBinding } : {}),
 		deletedAt: row.deleted_at,
 	};
 }
@@ -359,6 +404,15 @@ export class ThreadStore {
 			this.db
 				.prepare("UPDATE threads SET goal_json = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
 				.run(now, id).changes > 0;
+		return changed ? this.get(id) : null;
+	}
+
+	/** F089.3: pin / rebind / detach the thread's explicit SOP binding. */
+	setSopBinding(id: string, binding: ThreadSopBinding, now: number): Thread | null {
+		const changed =
+			this.db
+				.prepare("UPDATE threads SET sop_binding_json = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
+				.run(JSON.stringify(binding), now, id).changes > 0;
 		return changed ? this.get(id) : null;
 	}
 

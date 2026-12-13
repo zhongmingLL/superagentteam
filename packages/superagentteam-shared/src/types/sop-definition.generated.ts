@@ -8,13 +8,19 @@ export const SOP_DEFINITIONS = {
     "domain": "engineering",
     "label": "Development SOP",
     "version": "0.1.0",
-    "status": "draft",
+    "status": "active",
     "extends": "base-collaboration",
     "roles": [
       "architect",
       "coder",
       "reviewer",
       "acceptor"
+    ],
+    "platformAuthorities": [
+      "operator"
+    ],
+    "humanOnlyAuthorities": [
+      "operator"
     ],
     "stages": [
       "kickoff",
@@ -53,8 +59,35 @@ export const SOP_DEFINITIONS = {
       "superagentteam-tdd",
       "superagentteam-worktree",
       "superagentteam-writing-plans"
-    ]
+    ],
+    "stageSkillsByRole": {
+      "acceptor": [
+        "superagentteam-acceptance",
+        "superagentteam-feat-lifecycle"
+      ],
+      "architect": [
+        "superagentteam-feat-lifecycle",
+        "superagentteam-writing-plans"
+      ],
+      "coder": [
+        "superagentteam-debugging",
+        "superagentteam-merge-gate",
+        "superagentteam-quality-gate",
+        "superagentteam-tdd",
+        "superagentteam-worktree"
+      ],
+      "reviewer": [
+        "superagentteam-receive-review",
+        "superagentteam-request-review"
+      ]
+    },
+    "revision": "d609d27889114770318b14bc2493c6c7e27d68af9f28453e1f27b84d373c5682"
   }
 } as const;
 
+export const SOP_DEFINITIONS_BY_ID = {
+	"development": SOP_DEFINITIONS["develop-sop"],
+} as const;
+
 export type SopDefinitionSlug = keyof typeof SOP_DEFINITIONS;
+export type SopDefinitionId = keyof typeof SOP_DEFINITIONS_BY_ID;

@@ -219,8 +219,13 @@ export interface AgentConfig {
 	avatar?: string;
 	color?: { primary: string; secondary: string };
 	contextWindow: number;
-	/** workflow trigger-group key; NOT the legacy execution role. */
+	/**
+	 * F089.3: when sopDefinitionId is set this is the SOP role id; otherwise it
+	 * remains a generic workflow trigger-group hint (never an execution grant).
+	 */
 	roleId: string;
+	/** F089.3: bound SOP definition id; absent/null = generic agent. */
+	sopDefinitionId?: string;
 	roleDescription: string;
 	restrictions: string[];
 	strengths: string[];

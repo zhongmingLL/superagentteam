@@ -42,6 +42,8 @@ export interface WorkerSpawnPort {
 		now: number;
 		/** Child-TurnExecution capability token for the A2A control channel. */
 		credentialToken: string;
+		/** F089.3: explicit curated skill dirs (base first, SOP role after). */
+		skillPaths?: readonly string[];
 	}): Promise<SpawnedWorker>;
 	/** F018 post-close: best-effort removal of the per-spawn transient agent dir. */
 	dispose?(workerId: string): void;
@@ -142,7 +144,12 @@ export class WorkerPool {
 	 * spawn (real port: pi RPC process with --session / --session-id). Binds
 	 * the session (generation-fenced).
 	 */
-	async ensure(poolKey: WorkerPoolKey, session: AgentSession, credentialToken: string): Promise<WorkerHandle> {
+	async ensure(
+		poolKey: WorkerPoolKey,
+		session: AgentSession,
+		credentialToken: string,
+		options?: { skillPaths?: readonly string[] },
+	): Promise<WorkerHandle> {
 		const now = this.now();
 		const existing = this.bindings.getBySession(session.id);
 		if (existing && existing.state === "attached") {
@@ -192,7 +199,14 @@ export class WorkerPool {
 		const capacity = this.checkCapacity(poolKey);
 		if (!capacity.ok) throw new Error("worker_capacity");
 		const workerId = `w:${session.id}:${now}:${Math.random().toString(36).slice(2, 8)}`;
-		const spawned = await this.spawnPort.spawn({ workerId, poolKey, session, now, credentialToken });
+		const spawned = await this.spawnPort.spawn({
+			workerId,
+			poolKey,
+			session,
+			now,
+			credentialToken,
+			...(options?.skillPaths ? { skillPaths: options.skillPaths } : {}),
+		});
 		this.workers.ensure({ workerId, poolKey, now, leaseTtlMs: this.leaseTtlMs });
 		this.workers.markOnline(workerId, spawned.pid ?? -1, now);
 		const binding = this.bindings.bind({ agentSessionId: session.id, workerId, now });

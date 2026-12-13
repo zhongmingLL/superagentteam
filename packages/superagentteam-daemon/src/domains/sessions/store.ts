@@ -117,6 +117,16 @@ export class AgentSessionStore {
 		return rows.map(mapSession);
 	}
 
+	/** F089.3: active sessions for one agent across threads (SOP rebind seal). */
+	listActiveByAgent(userId: string, agentId: string): AgentSession[] {
+		const rows = this.db
+			.prepare(
+				"SELECT * FROM agent_sessions WHERE user_id = ? AND agent_id = ? AND status = 'active' ORDER BY thread_id, seq",
+			)
+			.all(userId, agentId) as unknown as SessionRow[];
+		return rows.map(mapSession);
+	}
+
 	/** Lightweight seal (0010 §6): active → sealed only; next active gets seq+1. */
 	sealActive(sessionId: string, reason: string, now: number): AgentSession | null {
 		const changes = this.db

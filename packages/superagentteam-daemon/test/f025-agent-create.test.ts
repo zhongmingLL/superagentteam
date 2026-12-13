@@ -264,4 +264,59 @@ describe("F025 agent create API", () => {
 		expect(invalid.status).toBe(400);
 		expect(((await invalid.json()) as { error: string }).error).toBe("invalid_input");
 	});
+
+	it("binds an agent to a SOP role and rejects unknown roles", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const response = await postAgent(
+			base,
+			auth,
+			createInput({ id: "coder", sopDefinitionId: "development", roleId: "coder" }),
+		);
+		expect(response.status).toBe(201);
+		const body = (await response.json()) as { agent: { sopDefinitionId?: string; roleId: string } };
+		expect(body.agent).toMatchObject({ sopDefinitionId: "development", roleId: "coder" });
+		const persisted = JSON.parse(readFileSync(join(dataDir, "agent-catalog.json"), "utf8")) as AgentCatalog;
+		expect(persisted.agents.find((agent) => agent.id === "coder")?.sopDefinitionId).toBe("development");
+
+		const unknownSop = await postAgent(
+			base,
+			auth,
+			createInput({
+				id: "bad-sop",
+				mentionPatterns: ["@bad-sop"],
+				sopDefinitionId: "missing",
+				roleId: "coder",
+			}),
+		);
+		expect(unknownSop.status).toBe(422);
+		expect(((await unknownSop.json()) as { error: string }).error).toBe("sop_definition_unknown");
+
+		const wrongRole = await postAgent(
+			base,
+			auth,
+			createInput({
+				id: "bad-role",
+				mentionPatterns: ["@bad-role"],
+				sopDefinitionId: "development",
+				roleId: "worker",
+			}),
+		);
+		expect(wrongRole.status).toBe(422);
+		expect(((await wrongRole.json()) as { error: string }).error).toBe("sop_role_unknown");
+	});
+
+	it("clears a SOP binding with null and returns to generic", async () => {
+		const base = await start();
+		const auth = await login(base);
+		await postAgent(base, auth, createInput({ id: "coder", sopDefinitionId: "development", roleId: "coder" }));
+		const response = await fetch(`${base}/api/agents/coder`, {
+			method: "PATCH",
+			headers: { cookie: auth.cookie, "x-csrf-token": auth.csrfToken, "content-type": "application/json" },
+			body: JSON.stringify({ sopDefinitionId: null }),
+		});
+		expect(response.status).toBe(200);
+		const body = (await response.json()) as { agent: { sopDefinitionId?: string } };
+		expect(body.agent.sopDefinitionId).toBeUndefined();
+	});
 });

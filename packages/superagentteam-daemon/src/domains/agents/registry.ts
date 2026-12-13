@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-
 import type { AccountConfig, AgentCatalog, AgentConfig } from "@superagentteam/shared/types";
+import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
 
 // F018 AgentCatalog loading and the pattern→agentId mention index (0008).
 // Provenance: catalog load/validate/atomic-rename conventions follow the
@@ -17,6 +17,9 @@ export type CatalogErrorCode =
 	| "display_name_empty"
 	| "context_window_invalid"
 	| "role_id_empty"
+	| "sop_definition_unknown"
+	| "sop_definition_inactive"
+	| "sop_role_unknown"
 	| "account_ref_unresolved"
 	| "default_model_not_in_account"
 	| "account_models_empty"
@@ -120,6 +123,30 @@ export function validateCatalog(catalog: AgentCatalog, accounts: readonly Accoun
 			throw new CatalogError("context_window_invalid", `agent ${agent.id} contextWindow must be positive`);
 		}
 		if (!agent.roleId) throw new CatalogError("role_id_empty", `agent ${agent.id} roleId empty`);
+		if (agent.sopDefinitionId !== undefined && agent.sopDefinitionId !== null) {
+			if (!agent.sopDefinitionId) {
+				throw new CatalogError("sop_definition_unknown", `agent ${agent.id} sopDefinitionId empty`);
+			}
+			const definition = SOP_DEFINITIONS_BY_ID[agent.sopDefinitionId as keyof typeof SOP_DEFINITIONS_BY_ID];
+			if (!definition) {
+				throw new CatalogError(
+					"sop_definition_unknown",
+					`agent ${agent.id} references unknown SOP ${agent.sopDefinitionId}`,
+				);
+			}
+			if (definition.status !== "active") {
+				throw new CatalogError(
+					"sop_definition_inactive",
+					`agent ${agent.id} SOP ${agent.sopDefinitionId} is ${definition.status}, not active`,
+				);
+			}
+			if (!(definition.roles as readonly string[]).includes(agent.roleId)) {
+				throw new CatalogError(
+					"sop_role_unknown",
+					`agent ${agent.id} role ${agent.roleId} is not a role of SOP ${agent.sopDefinitionId}`,
+				);
+			}
+		}
 		const models = accountModels.get(agent.accountRef);
 		if (models === undefined) {
 			throw new CatalogError(

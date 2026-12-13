@@ -1,0 +1,273 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { AgentConfig, AgentSession, Thread } from "@superagentteam/shared/types";
+import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
+import { loadCuratedCatalog } from "@superagentteam/skills";
+import { afterEach, describe, expect, it } from "vitest";
+import { InvocationRecordStore } from "../src/domains/invocation/records/store.ts";
+import { TurnExecutionStore } from "../src/domains/invocation/turns/store.ts";
+import { createSopPlanner, resolveSkillsCatalogRoot, SopPlanError } from "../src/domains/sop-platform/plan.ts";
+import { ThreadStore } from "../src/domains/threads/store.ts";
+import { buildPiWorkerArgs } from "../src/domains/workers/pi-spawn.ts";
+import { F018Database } from "../src/infrastructure/db/database.ts";
+
+const dirs: string[] = [];
+
+afterEach(() => {
+	for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function tempDir(prefix: string): string {
+	const dir = mkdtempSync(join(tmpdir(), prefix));
+	dirs.push(dir);
+	return dir;
+}
+
+function catalog() {
+	return loadCuratedCatalog({ catalogRoot: resolveSkillsCatalogRoot() });
+}
+
+function agent(overrides: Partial<AgentConfig> = {}): AgentConfig {
+	return {
+		id: "coder",
+		mentionPatterns: ["@coder"],
+		displayName: "Coder",
+		contextWindow: 128_000,
+		roleId: "worker",
+		roleDescription: "careful implementer",
+		restrictions: [],
+		strengths: [],
+		accountRef: "main",
+		defaultModel: "m1",
+		sessionChain: true,
+		enabled: true,
+		...overrides,
+	};
+}
+
+function thread(overrides: Partial<Thread> = {}): Thread {
+	return {
+		id: "t1",
+		projectPath: "/p",
+		title: "SOP",
+		createdBy: "u1",
+		participants: [],
+		lastActiveAt: 1,
+		createdAt: 1,
+		updatedAt: 1,
+		...overrides,
+	};
+}
+
+function developmentBinding(): NonNullable<Thread["sopBinding"]> {
+	const definition = SOP_DEFINITIONS_BY_ID.development;
+	return {
+		sopDefinitionId: definition.id,
+		sopVersion: definition.version,
+		sopRevision: definition.revision,
+		roleAssignments: {},
+		boundAt: 1,
+		boundBy: "u1",
+		status: "active",
+	};
+}
+
+describe("F089.3 SOP prompt / skill plan", () => {
+	it("returns base-only for a generic unbound thread", () => {
+		const planner = createSopPlanner({ catalog: catalog() });
+		const plan = planner({ thread: thread(), agent: agent() });
+		expect(plan.promptPrefix).toBe("");
+		expect(plan.skillPaths.length).toBeGreaterThanOrEqual(7);
+		expect(plan.trace.sopDefinitionId).toBeNull();
+		expect(plan.trace.actingRole).toBeNull();
+		expect(plan.trace.baseSkillIds).toContain("superagentteam-identity");
+		expect(plan.trace.sopSkillIds).toEqual([]);
+		expect(plan.trace.planHash).toMatch(/^[0-9a-f]{64}$/u);
+	});
+
+	it("injects SOP narrative, role prompt, overlay, and workflow hints for a bound role agent", () => {
+		const planner = createSopPlanner({ catalog: catalog() });
+		const plan = planner({
+			thread: thread({ sopBinding: developmentBinding() }),
+			agent: agent({ sopDefinitionId: "development", roleId: "coder" }),
+		});
+		expect(plan.promptPrefix).toContain("## SOP: Development SOP (development@0.1.0)");
+		expect(plan.promptPrefix).toContain("### SOP role: coder");
+		expect(plan.promptPrefix).toContain("### Agent overlay");
+		expect(plan.promptPrefix).toContain("### Workflow hints");
+		expect(plan.trace.actingRole).toBe("coder");
+		expect(plan.trace.roleBasePromptHash).toMatch(/^[0-9a-f]{64}$/u);
+		expect(plan.trace.degraded).toBe("sop_narrative_missing");
+		expect(plan.warnings.some((warning) => warning.includes("superagentteam-tdd"))).toBe(true);
+	});
+
+	it("keeps a generic participant base-only inside a bound thread", () => {
+		const planner = createSopPlanner({ catalog: catalog() });
+		const plan = planner({
+			thread: thread({ sopBinding: developmentBinding() }),
+			agent: agent(),
+		});
+		expect(plan.promptPrefix).toContain("### Generic participant");
+		expect(plan.promptPrefix).not.toContain("### SOP role:");
+		expect(plan.trace.actingRole).toBeNull();
+		expect(plan.trace.sopSkillIds).toEqual([]);
+	});
+
+	it("reports revision drift without silently changing the pinned binding", () => {
+		const planner = createSopPlanner({ catalog: catalog() });
+		const binding = developmentBinding();
+		const plan = planner({
+			thread: thread({ sopBinding: { ...binding, sopRevision: "stale-revision" } }),
+			agent: agent({ sopDefinitionId: "development", roleId: "coder" }),
+		});
+		expect(plan.warnings.some((warning) => warning.includes("revision drift"))).toBe(true);
+		expect(plan.trace.sopRevision).toBe("stale-revision");
+	});
+
+	it("fails closed on agent/thread SOP mismatch and unknown SOP roles", () => {
+		const planner = createSopPlanner({ catalog: catalog() });
+		expect(() =>
+			planner({
+				thread: thread({ sopBinding: developmentBinding() }),
+				agent: agent({ sopDefinitionId: "other-sop", roleId: "coder" }),
+			}),
+		).toThrowError(SopPlanError);
+
+		try {
+			planner({
+				thread: thread({ sopBinding: developmentBinding() }),
+				agent: agent({ sopDefinitionId: "development", roleId: "worker" }),
+			});
+			throw new Error("expected failure");
+		} catch (error) {
+			expect(error).toBeInstanceOf(SopPlanError);
+			expect((error as SopPlanError).code).toBe("sop_role_unknown");
+		}
+	});
+
+	it("rejects a base_prompt_file symlink escape at runtime", () => {
+		const repoRoot = tempDir("f089-sop-plan-");
+		const assetRoot = join(repoRoot, "sop-assets", "fixture-sop");
+		mkdirSync(join(assetRoot, "roles"), { recursive: true });
+		mkdirSync(join(repoRoot, "docs", "sop"), { recursive: true });
+		writeFileSync(join(repoRoot, "docs", "sop", "fixture-sop.md"), "# Fixture\n");
+		const outside = join(repoRoot, "outside.md");
+		writeFileSync(outside, "# outside\n");
+		symlinkSync(outside, join(assetRoot, "roles", "leak.md"));
+		writeFileSync(
+			join(assetRoot, "workflow-triggers.yaml"),
+			[
+				"schema: superagentteam/sop-workflow-triggers@v1",
+				"sop: fixture",
+				"slug: fixture-sop",
+				"roles:",
+				"  coder:",
+				"    base_prompt_file: roles/leak.md",
+				"    next_role: coder",
+				"",
+			].join("\n"),
+		);
+		const definitions = {
+			fixture: {
+				id: "fixture",
+				slug: "fixture-sop",
+				label: "Fixture",
+				version: "0.1.0",
+				status: "active",
+				roles: ["coder"],
+				platformAuthorities: [],
+				humanOnlyAuthorities: [],
+				stages: ["impl"],
+				gates: [],
+				lanes: [],
+				skills: [],
+				stageSkillsByRole: { coder: [] },
+				revision: "r1",
+			},
+		} as unknown as typeof SOP_DEFINITIONS_BY_ID;
+		const planner = createSopPlanner({ catalog: catalog(), repoRoot, definitions });
+		expect(() =>
+			planner({
+				thread: thread({
+					sopBinding: {
+						sopDefinitionId: "fixture",
+						sopVersion: "0.1.0",
+						sopRevision: "r1",
+						roleAssignments: {},
+						boundAt: 1,
+						boundBy: "u1",
+						status: "active",
+					},
+				}),
+				agent: agent({ sopDefinitionId: "fixture", roleId: "coder" }),
+			}),
+		).toThrowError(/sop_prompt_asset_missing/u);
+	});
+
+	it("passes skill paths to the worker in base-then-SOP order", () => {
+		const session = { id: "s1", piSessionFile: null } as AgentSession;
+		const args = buildPiWorkerArgs({
+			workerId: "w1",
+			poolKey: { projectPath: "/p", accountRef: "main", provider: "pi", model: "m1" },
+			session,
+			now: 1,
+			sessionDir: "/tmp/sessions",
+			extensionPath: "/tmp/extension.js",
+			skillPaths: ["/skills/base", "/skills/sop-role"],
+			offline: true,
+		});
+		const skills = args.flatMap((arg, index) => (arg === "--skill" ? [args[index + 1]] : []));
+		expect(skills).toEqual(["/skills/base", "/skills/sop-role"]);
+	});
+});
+
+describe("F089.3 SopTurnTrace persistence", () => {
+	it("stores and reads the trace on turn_executions", () => {
+		const dir = tempDir("f089-sop-trace-");
+		const db = new F018Database({ path: join(dir, "f018.db") });
+		try {
+			new ThreadStore(db.db).create({ id: "t1", projectPath: "/p", createdBy: "u1", now: 1 });
+			new InvocationRecordStore(db.db).create({
+				invocationId: "inv1",
+				threadId: "t1",
+				userId: "u1",
+				sourceRecordId: "s1",
+				userMessageId: null,
+				targetAgentIds: ["a1"],
+				now: 1,
+			});
+			const turns = new TurnExecutionStore(db.db);
+			turns.createRunning({
+				turnExecutionId: "te1",
+				parentInvocationId: "inv1",
+				threadId: "t1",
+				userId: "u1",
+				agentId: "a1",
+				executionKind: "ordinary",
+				causal: { triggerMessageId: "m1" },
+				startedAt: 1,
+			});
+			const trace = {
+				sopDefinitionId: "development",
+				sopVersion: "0.1.0",
+				sopRevision: "r1",
+				actingRole: "coder",
+				agentSopDefinitionId: "development",
+				agentSopRoleId: "coder",
+				promptPlanHash: "p",
+				roleBasePromptHash: "r",
+				roleOverlayHash: null,
+				planHash: "plan",
+				baseSkillIds: ["superagentteam-identity"],
+				sopSkillIds: [],
+				taskSkillIds: [],
+				skillContentHashes: {},
+			};
+			expect(turns.setSopTrace("te1", trace)).toBe(true);
+			expect(turns.get("te1")?.sopTrace).toEqual(trace);
+		} finally {
+			db.close();
+		}
+	});
+});

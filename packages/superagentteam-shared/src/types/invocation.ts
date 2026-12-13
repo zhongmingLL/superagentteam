@@ -113,6 +113,28 @@ export interface TurnExecution {
 	terminalReason: string | null;
 	startedAt: number;
 	endedAt: number | null;
+	/** F089.3: per-turn SOP binding / prompt plan / skill plan audit. */
+	sopTrace?: SopTurnTrace | null;
+}
+
+/** F089.3 §5.5: one turn's SOP / prompt / skill provenance. Ids, paths and hashes only. */
+export interface SopTurnTrace {
+	sopDefinitionId: string | null;
+	sopVersion: string | null;
+	sopRevision: string | null;
+	actingRole: string | null;
+	agentSopDefinitionId: string | null;
+	agentSopRoleId: string | null;
+	promptPlanHash: string;
+	roleBasePromptHash: string | null;
+	roleOverlayHash: string | null;
+	planHash: string;
+	baseSkillIds: string[];
+	sopSkillIds: string[];
+	taskSkillIds: string[];
+	skillContentHashes: Record<string, string>;
+	stageHint?: string;
+	degraded?: "sop_invalid" | "sop_narrative_missing" | "task_invalid";
 }
 
 // --------------------------------------------------------- §4.3.1 attempt

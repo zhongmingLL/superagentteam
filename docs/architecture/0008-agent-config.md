@@ -61,7 +61,8 @@ interface AgentConfig {
   color?: { primary: string; secondary: string };
 
   contextWindow: number;      // 上下文大小
-  roleId: string;             // workflow 触发段 key，不是旧 role
+  roleId: string;             // SOP role when sopDefinitionId is set; otherwise workflow hint
+  sopDefinitionId?: string;   // F089.3: bound SOP definition id; absent = generic
   roleDescription: string;    // 角色描述
   restrictions: string[];     // agent 限制
   strengths: string[];        // 能力标签
@@ -143,14 +144,19 @@ reject `agent_disabled`，不能静默降级为隐式路由。
 - `defaultModel` 不在 account.models：`model_not_in_account`。
 - 权限/工具/MCP 由 pi 执行层负责；AgentConfig 不定义 tool policy。
 
-## 4. roleId 与 workflow 触发段
+## 4. roleId / sopDefinitionId 与 SOP 绑定
 
-`roleId` 是 **workflow 分组 key**，不是旧 codeteam role：
+`sopDefinitionId` 为空 = **generic agent**：`roleId` 仍是 workflow 分组 hint，
+只获得 base collaboration skill + 平台能力，不获得 SOP prompt / skill / gate。
 
-- 同一 `roleId` 的 agent 共享同一段 workflow 触发内容。
-- 未来 `workflow-triggers.yaml` 按 `roleId` 取值；没有匹配条目不注入。
-- v1 只存 `roleId`，不引入 workflow-triggers 加载器（codeteam 目前没有这个文件）。
-- 旧 `agent_profiles.role` 不迁移为 roleId；默认 `roleId = agent.id`，需要共享 workflow 时显式设同一 roleId。
+`sopDefinitionId` 非空 = **SOP-bound agent**：
+
+- `sopDefinitionId` 必须是编译产物中 `status=active` 的 SOP id。
+- `roleId` 必须是该 SOP `roles[].id`；不再只是 workflow 分组 key。
+- 每轮按 `sopDefinitionId + roleId` 解析 role base prompt / workflow 提示 / SOP role
+  skill；`roleDescription` 只是 role 之上的 agent overlay，不能放宽 gate / 工具权限。
+- 旧 catalog 没有 `sopDefinitionId` 时保持 generic 行为不变。
+- 旧 `agent_profiles.role` 不迁移为 roleId；默认 `roleId = agent.id`。
 
 ## 5. 从旧 agent_profiles 迁移
 
@@ -179,6 +185,7 @@ reject `agent_disabled`，不能静默降级为隐式路由。
 - `displayName` 非空。
 - `contextWindow` 正整数。
 - `roleId` 非空。
+- `sopDefinitionId` 为空或引用 active SOP；非空时 `roleId` 必须属于该 SOP roles。
 - `accountRef` 必须能解析到 AccountConfig。
 - `defaultModel` 必须属于对应 AccountConfig.models。
 - `AccountConfig.models` 至少一个非空模型名。

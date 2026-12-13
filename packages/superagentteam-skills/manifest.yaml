@@ -300,3 +300,31 @@ skills:
     output: "SKILL.md + manifest 条目 + SOP 定义接入（如需）"
     next: superagentteam-quality-gate
     sop_step: quality_gate
+  - skillId: superagentteam-self-evolution
+    path: skills/superagentteam-self-evolution
+    sourceKind: repo-local
+    category: process
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - capability evolution product entry
+      - one-off bug fixes
+      - routine SOP execution
+    output: "Scope Guard 记录 / Evolution Proposal / Episode → Method/Skill"
+    next: superagentteam-writing-skills
+    sop_step: completion
+  - skillId: superagentteam-incident-response
+    path: skills/superagentteam-incident-response
+    sourceKind: repo-local
+    category: ops
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - reversible minor mistakes
+      - ordinary bug fixes
+      - preventive confirmation
+    output: "情绪修复 + 止损行动 + 教训沉淀"
+    next: superagentteam-self-evolution
+    sop_step: completion

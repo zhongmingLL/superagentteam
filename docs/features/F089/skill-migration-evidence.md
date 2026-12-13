@@ -41,8 +41,8 @@ npm test --workspace @superagentteam/skills
 
 结果：
 
-- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules；development v0.3.0 / revision `4e6e1568...`；无 deferral warning；
-- skills catalog — 23 skills（7 base + 16 SOP-dev），0 diagnostics。
+- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules；development v0.4.0 / revision `c4eec2bd...`；无 deferral warning；
+- skills catalog — 25 skills（7 base + 18 SOP-dev），0 diagnostics。
 
 ## 3. 路由对账
 
@@ -204,3 +204,19 @@ catalog 23 skills（7 base + 16 dev SOP）。该批在 dogfood 之后，未覆�
 
 **验证：** skills 16/16；plan/runtime 10/10；`check:sop-definitions` 50 rules；
 `check:doc-index` 100/90；`git diff --check` clean。
+
+## 12. P1 support skills batch 2（2026-12-13）
+
+迁移两个治理类 skill：
+
+| skill | Clowder 源 | 源快照 sha256 | 适配要点 |
+|---|---|---:|---|
+| `superagentteam-self-evolution` | 289 行 | `749b2158f9544072acb8c13b62fcdebf81884a1d5523dc73086ce0721e1a78bb` | 保留 Scope Guard / Process Evolution / Knowledge Evolution、五级阶梯、最小杠杆；lessons 走文件源，不写 eval 账本；**`MS-SELF-1` 在正文显式标注** |
+| `superagentteam-incident-response` | 248 行 | `1daeffbcfc0b8231bb517e02d1219650742032207cc1117f3864228de54f3715` | 保留情绪急救 → 止损 → 补偿性劳动 → 教训沉淀、多 agent 分工、不可逆操作预防；去掉 Clowder 专有 597 星叙事与内部路径 |
+
+接入：`development` v0.4.0 / revision `c4eec2bd...`；`completion` 加
+`self-evolution` / `incident-response`；catalog 25 skills（7 base + 18 dev SOP）。
+该批在 dogfood 之后，未覆盖 dogfood trace。
+
+**Must-survive 处置：** `MS-SELF-1` 在 `self-evolution` 正文顶部显式标注；
+incident-response 无额外 MS 标签，保留其“先修复人，再修复系统”的实质规则。

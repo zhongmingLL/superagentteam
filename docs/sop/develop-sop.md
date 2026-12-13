@@ -99,7 +99,8 @@ stage 是告示牌，不是必须串行的状态机。`required` 表示“必须
 
 支撑 skill：`superagentteam-collaborative-thinking`（探索 / 收敛）、
 `superagentteam-source-audit`（外部 claim）、`superagentteam-writing-skills`
-（skill / MCP 变更）。
+（skill / MCP 变更）、`superagentteam-self-evolution`（复盘 / 沉淀）、
+`superagentteam-incident-response`（事故止损 / 情绪修复）。
 
 运行时把当前 stage 记录在 thread 的 stage 告示牌（`sop_binding_json.bulletin`），
 用 `superagentteam_update_workflow_stage` 更新；它只是给下一棒看的告示牌，

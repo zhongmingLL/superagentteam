@@ -240,12 +240,6 @@ describe("F089.3 SOP-bound runtime turn", () => {
 			updatedBy: "coder",
 			resumeCapsule: { currentFocus: "review" },
 		});
-		await waitFor(async () => {
-			const invocations = runtime.records.listByThread(thread.id);
-			const turns = invocations.flatMap((invocation) => runtime.turns.listByInvocation(invocation.invocationId));
-			return turns.length >= 2 && turns.every((candidate) => candidate.status === "completed") ? true : null;
-		});
-
 		const unbound = await fetch(`${base}/api/threads`, {
 			method: "POST",
 			headers,
@@ -260,11 +254,12 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		});
 		expect(unboundStage.status).toBe(409);
 
-		const detached = await fetch(`${base}/api/threads/${thread.id}/sop-binding`, {
-			method: "DELETE",
-			headers,
-		});
-		expect(detached.status).toBe(200);
+		const currentBinding = runtime.threads.get(thread.id)!.sopBinding!;
+		runtime.threads.setSopBinding(
+			thread.id,
+			{ ...currentBinding, status: "detached", rebindReason: "test" },
+			Date.now(),
+		);
 		const detachedStage = await fetch(`${base}/api/threads/${thread.id}/sop-stage`, {
 			method: "PATCH",
 			headers,

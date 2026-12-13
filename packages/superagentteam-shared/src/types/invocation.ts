@@ -133,6 +133,8 @@ export interface SopTurnTrace {
 	sopSkillIds: string[];
 	taskSkillIds: string[];
 	skillContentHashes: Record<string, string>;
+	/** F091: SAT-level system prompt revision injected via --append-system-prompt. */
+	systemPromptRevision?: string;
 	stageHint?: string;
 	degraded?: "sop_invalid" | "sop_narrative_missing" | "task_invalid";
 }

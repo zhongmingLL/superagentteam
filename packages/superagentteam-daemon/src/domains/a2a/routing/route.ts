@@ -1,4 +1,4 @@
-import type { ProviderFailureDiagnostics, SopTurnTrace } from "@superagentteam/shared/types";
+import type { AgentConfig, ProviderFailureDiagnostics, SopTurnTrace } from "@superagentteam/shared/types";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../../observability/runtime-telemetry.ts";
 import type { A2ALog } from "../../../shared/a2a-log.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
@@ -8,6 +8,8 @@ import { buildThreadPrompt, type HistoryAssembler } from "../../context/assemble
 import type { PreparedDispatch } from "../../execution/invoke-single-agent.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import type { SopTurnPlanner } from "../../sop-platform/sop-turn-plan.ts";
+import type { SystemPromptBuildResult } from "../../system-prompt/builder.ts";
+import { buildSystemPrompt } from "../../system-prompt/builder.ts";
 import type { ThreadStore } from "../../threads/store.ts";
 
 // F044 route layer (0007 §3.5): QueueProcessor hands the Phase-A prepared
@@ -29,6 +31,10 @@ export interface TurnContext {
 	skillPaths?: string[];
 	/** F089.3: resolved SOP / prompt / skill plan audit for the turn. */
 	sopTrace?: SopTurnTrace;
+	/** F091: SAT-level system prompt appended to pi's default prompt. */
+	systemPrompt?: string;
+	/** F091: revision of the injected system prompt. */
+	systemPromptRevision?: string;
 }
 
 export interface PriorResponse {
@@ -248,6 +254,8 @@ export interface ContextAssemblerDeps {
 	attachments?: AttachmentStore | null;
 	/** F089.3: daemon-owned SOP turn-plan resolver. */
 	sopTurnPlanner?: SopTurnPlanner;
+	/** F091: system prompt builder (test seam). */
+	systemPromptBuilder?: (agent: AgentConfig) => SystemPromptBuildResult;
 	log?: A2ALog;
 }
 
@@ -270,6 +278,7 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 		const thread = deps.threads.get(prepared.threadId);
 		if (!thread) throw new Error(`route_thread_missing: ${prepared.threadId}`);
 		const sopTurnPlan = deps.sopTurnPlanner?.({ thread, agent: prepared.agentConfig });
+		const systemPromptPlan = (deps.systemPromptBuilder ?? buildSystemPrompt)(prepared.agentConfig);
 		if (sopTurnPlan && sopTurnPlan.warnings.length > 0) {
 			deps.log?.("warn", "sop_plan_warning", {
 				thread_id: prepared.threadId,
@@ -311,14 +320,20 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			mode: window.mode,
 			boundary_seq: window.boundarySeq,
 			row_count: window.rows.length,
+			system_prompt_revision: systemPromptPlan.revision,
 			...(prepared.sourceMessageId !== null ? { source_record_id: prepared.sourceMessageId } : {}),
 		});
+		const sopTrace = sopTurnPlan
+			? { ...sopTurnPlan.trace, systemPromptRevision: systemPromptPlan.revision }
+			: undefined;
 		return {
 			window,
 			prompt,
+			systemPrompt: systemPromptPlan.text,
+			systemPromptRevision: systemPromptPlan.revision,
 			...(images.length > 0 ? { images } : {}),
 			...(sopTurnPlan && sopTurnPlan.skillPaths.length > 0 ? { skillPaths: sopTurnPlan.skillPaths } : {}),
-			...(sopTurnPlan ? { sopTrace: sopTurnPlan.trace } : {}),
+			...(sopTrace ? { sopTrace } : {}),
 		};
 	};
 }

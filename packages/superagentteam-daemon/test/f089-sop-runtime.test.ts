@@ -96,7 +96,9 @@ describe("F089.3 SOP-bound runtime turn", () => {
 
 	it("injects the SOP plan and stores the SopTurnTrace", async () => {
 		let providerRequests = 0;
+		const providerSystemPrompts: string[] = [];
 		provider = await startMockAnthropic((request) => {
+			providerSystemPrompts.push(JSON.stringify(request.body.system ?? ""));
 			if (lastMessageHasToolResult(request.body)) return textResponse("STAGE_DONE");
 			providerRequests += 1;
 			if (providerRequests === 1) return textResponse("SOP_DONE");
@@ -210,6 +212,7 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		expect(turn!.sopTrace!.sopSkillIds).toContain("superagentteam-tdd");
 		expect(turn!.sopTrace!.stageHint).toBe("impl");
 		expect(turn!.sopTrace!.promptPlanHash).toMatch(/^[0-9a-f]{64}$/u);
+		expect(turn!.sopTrace!.systemPromptRevision).toMatch(/^sha256-[0-9a-f]{64}$/u);
 
 		const postedAgain = await fetch(`${base}/api/messages`, {
 			method: "POST",
@@ -231,6 +234,9 @@ describe("F089.3 SOP-bound runtime turn", () => {
 				? true
 				: null;
 		});
+		expect(providerSystemPrompts.length).toBeGreaterThan(1);
+		expect(providerSystemPrompts.every((prompt) => prompt.includes("SAT L0"))).toBe(true);
+		expect(providerSystemPrompts.every((prompt) => prompt.includes("A2A collaboration"))).toBe(true);
 		const updatedBinding = await fetch(`${base}/api/threads/${thread.id}/sop-binding`, {
 			headers: { cookie },
 		}).then((response) => response.json() as Promise<{ sopBinding: { bulletin?: Record<string, unknown> } }>);

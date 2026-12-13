@@ -1,7 +1,7 @@
 ---
 title: "SuperAgentTeam SOP platform — definition, layering, isolation, runtime"
 doc_kind: architecture
-status: draft-for-review
+status: active
 created: 2026-12-08
 updated: 2026-12-13
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -11,9 +11,9 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 
 # SuperAgentTeam SOP platform
 
-> **Status: draft-for-review。** 本文是 F089 的设计交付；D1–D15 已在
-> DP-F089 收齐，待 operator 最终确认。设计通过前不写产品代码、不修改
-> `docs/SOP.md`。
+> **Status: active。** 本文是 F089 的设计交付；D1–D15 已在 DP-F089 拍板，
+> F089.1–F089.3 已按本文落地；F089.4 dogfood 已完成，close 待独立愿景守护 +
+> operator 硬门。
 >
 > **本文回答什么。** SOP 定义模型、三层 skill 架构、SOP 绑定与隔离、daemon /
 > worker 运行时接入、版本 / 迁移 / 评估。**不回答**某个具体 skill 的正文怎么写；
@@ -22,8 +22,9 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 > **真相源边界。** 当前 `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP /
 > 迁移源；SAT 后续加载的 SOP 统一放 `docs/sop/*.md`（开发 SOP 目标
 > `docs/sop/develop-sop.md`）。本文提出未来 `sop-definitions/*.yaml` 成为
-> 机器真相、`docs/sop/develop-sop.md` 成为 SAT 人类叙事 / 摘要。在 operator
-> 批准与 F089.1 落地前，不改变现有真相源。
+> 机器真相、`docs/sop/develop-sop.md` 成为 SAT 人类叙事 / 摘要。F089.1 落地后，
+> `sop-definitions/develop-sop.yaml` 即机器真相；`docs/SOP.md` 保持 Clowder
+> 迁移源身份，不再是 SAT 运行时真相。
 
 ## 0. 结论先行
 
@@ -854,8 +855,17 @@ HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
 > rebind/detach session seals, compiled `revision` and predicate key allowlists
 > are in place. All ten development skills passed the six-gate migration; the
 > deferral ledger is empty; the four-role agent template is validated (actual
-> instantiation starts with F089.4 dogfood). F089.4 (narrative migration,
-> dogfood, compliance eval, close) is next.
+> instantiation starts with F089.4 dogfood).
+>
+> **F089.4 status（in-progress, dogfood done）:** narrative
+> `docs/sop/develop-sop.md` landed (#471 / merge `c804ab872`); the alpha
+> dogfood thread `thread:0fdeaa8e4211d9b384b72522addb6956` completed five
+> turns (architect → coder → reviewer exact HEAD `2be2dd7c4` → coder merge
+> PR #474 / `d154d372b` → acceptor accepted, scope-limited), with
+> role-scoped `SopTurnTrace` and no degraded turns. Compliance eval is
+> recorded in `docs/features/F089/compliance-eval.md` (9 pass + 1 docs-only
+> N/A + 0 fail). F089 close still requires an independent vision-guardian
+> verdict and the operator hard gate.
 
 F089 cleanup 后的 catalog 归属：
 

@@ -595,6 +595,9 @@ SOP definition.roles[].agent_template
 
 #### 2.7.5 Skill plan / gate / 版本
 
+> **Turn context assembly（proposed）：** 一轮 prompt 的统一组装、hook 边界与迁移计划见
+> `0023-turn-context-assembly.md`；本节继续描述 0022 的 SOP 计划语义，两者不互相替代。
+
 - **System prompt / prompt plan**：`L0 base + thread 绑定的 sop.md + role base
   prompt（workflow-triggers.yaml）+ roleDescription overlay + agent SOP role
   skill plan`。未绑定 thread 只有 L0 + base。

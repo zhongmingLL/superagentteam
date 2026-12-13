@@ -7,7 +7,11 @@ import { loadCuratedCatalog } from "@superagentteam/skills";
 import { afterEach, describe, expect, it } from "vitest";
 import { InvocationRecordStore } from "../src/domains/invocation/records/store.ts";
 import { TurnExecutionStore } from "../src/domains/invocation/turns/store.ts";
-import { createSopPlanner, resolveSkillsCatalogRoot, SopPlanError } from "../src/domains/sop-platform/plan.ts";
+import {
+	createSopTurnPlanner,
+	resolveSkillsCatalogRoot,
+	SopTurnPlanError,
+} from "../src/domains/sop-platform/sop-turn-plan.ts";
 import { ThreadStore } from "../src/domains/threads/store.ts";
 import { buildPiWorkerArgs } from "../src/domains/workers/pi-spawn.ts";
 import { F018Database } from "../src/infrastructure/db/database.ts";
@@ -106,11 +110,11 @@ function fixtureBinding(): NonNullable<Thread["sopBinding"]> {
 	};
 }
 
-describe("F089.3 SOP prompt / skill plan", () => {
+describe("F089.3 SOP turn plan", () => {
 	it("returns base-only for a generic unbound thread", () => {
-		const planner = createSopPlanner({ catalog: catalog() });
+		const planner = createSopTurnPlanner({ catalog: catalog() });
 		const plan = planner({ thread: thread(), agent: agent() });
-		expect(plan.promptPrefix).toBe("");
+		expect(plan.sopPromptPrefix).toBe("");
 		expect(plan.skillPaths.length).toBeGreaterThanOrEqual(7);
 		expect(plan.trace.sopDefinitionId).toBeNull();
 		expect(plan.trace.actingRole).toBeNull();
@@ -120,19 +124,19 @@ describe("F089.3 SOP prompt / skill plan", () => {
 	});
 
 	it("injects narrative, role prompt, overlay, workflow hints, and all SOP skills for a bound role agent", () => {
-		const planner = createSopPlanner({ catalog: catalog() });
+		const planner = createSopTurnPlanner({ catalog: catalog() });
 		const plan = planner({
 			thread: thread({ sopBinding: developmentBinding() }),
 			agent: agent({ sopDefinitionId: "development", roleId: "coder" }),
 		});
-		expect(plan.promptPrefix).toContain("## SOP: Development SOP (development@0.8.0)");
-		expect(plan.promptPrefix).toContain("### SOP role: coder");
-		expect(plan.promptPrefix).toContain("### Agent overlay");
-		expect(plan.promptPrefix).toContain("### Workflow hints");
+		expect(plan.sopPromptPrefix).toContain("## SOP: Development SOP (development@0.8.0)");
+		expect(plan.sopPromptPrefix).toContain("### SOP role: coder");
+		expect(plan.sopPromptPrefix).toContain("### Agent overlay");
+		expect(plan.sopPromptPrefix).toContain("### Workflow hints");
 		expect(plan.trace.actingRole).toBe("coder");
 		expect(plan.trace.roleBasePromptHash).toMatch(/^[0-9a-f]{64}$/u);
 		expect(plan.trace.degraded).toBeUndefined();
-		expect(plan.promptPrefix).toContain("开发 SOP");
+		expect(plan.sopPromptPrefix).toContain("开发 SOP");
 		expect(plan.trace.sopSkillIds).toEqual([
 			"superagentteam-acceptance",
 			"superagentteam-co-creation-docs",
@@ -163,19 +167,19 @@ describe("F089.3 SOP prompt / skill plan", () => {
 	});
 
 	it("keeps a generic participant base-only inside a bound thread", () => {
-		const planner = createSopPlanner({ catalog: catalog() });
+		const planner = createSopTurnPlanner({ catalog: catalog() });
 		const plan = planner({
 			thread: thread({ sopBinding: developmentBinding() }),
 			agent: agent(),
 		});
-		expect(plan.promptPrefix).toContain("### Generic participant");
-		expect(plan.promptPrefix).not.toContain("### SOP role:");
+		expect(plan.sopPromptPrefix).toContain("### Generic participant");
+		expect(plan.sopPromptPrefix).not.toContain("### SOP role:");
 		expect(plan.trace.actingRole).toBeNull();
 		expect(plan.trace.sopSkillIds).toEqual([]);
 	});
 
 	it("reports revision drift without silently changing the pinned binding", () => {
-		const planner = createSopPlanner({ catalog: catalog() });
+		const planner = createSopTurnPlanner({ catalog: catalog() });
 		const binding = developmentBinding();
 		const plan = planner({
 			thread: thread({ sopBinding: { ...binding, sopRevision: "stale-revision" } }),
@@ -186,13 +190,13 @@ describe("F089.3 SOP prompt / skill plan", () => {
 	});
 
 	it("fails closed on agent/thread SOP mismatch and unknown SOP roles", () => {
-		const planner = createSopPlanner({ catalog: catalog() });
+		const planner = createSopTurnPlanner({ catalog: catalog() });
 		expect(() =>
 			planner({
 				thread: thread({ sopBinding: developmentBinding() }),
 				agent: agent({ sopDefinitionId: "other-sop", roleId: "coder" }),
 			}),
-		).toThrowError(SopPlanError);
+		).toThrowError(SopTurnPlanError);
 
 		try {
 			planner({
@@ -201,13 +205,13 @@ describe("F089.3 SOP prompt / skill plan", () => {
 			});
 			throw new Error("expected failure");
 		} catch (error) {
-			expect(error).toBeInstanceOf(SopPlanError);
-			expect((error as SopPlanError).code).toBe("sop_role_unknown");
+			expect(error).toBeInstanceOf(SopTurnPlanError);
+			expect((error as SopTurnPlanError).code).toBe("sop_role_unknown");
 		}
 	});
 
 	it("rejects a base_prompt_file symlink escape at runtime", () => {
-		const repoRoot = tempDir("f089-sop-plan-");
+		const repoRoot = tempDir("f089-sop-turn-plan-");
 		const assetRoot = join(repoRoot, "sop-assets", "fixture-sop");
 		mkdirSync(join(assetRoot, "roles"), { recursive: true });
 		mkdirSync(join(repoRoot, "docs", "sop"), { recursive: true });
@@ -228,7 +232,7 @@ describe("F089.3 SOP prompt / skill plan", () => {
 				"",
 			].join("\n"),
 		);
-		const planner = createSopPlanner({ catalog: catalog(), repoRoot, definitions: fixtureDefinitions() });
+		const planner = createSopTurnPlanner({ catalog: catalog(), repoRoot, definitions: fixtureDefinitions() });
 		expect(() =>
 			planner({
 				thread: thread({ sopBinding: fixtureBinding() }),
@@ -254,7 +258,7 @@ describe("F089.3 SOP prompt / skill plan", () => {
 				"",
 			].join("\n"),
 		);
-		const planner = createSopPlanner({ catalog: catalog(), repoRoot, definitions: fixtureDefinitions() });
+		const planner = createSopTurnPlanner({ catalog: catalog(), repoRoot, definitions: fixtureDefinitions() });
 		const plan = planner({
 			thread: thread({ sopBinding: fixtureBinding() }),
 			agent: agent({ sopDefinitionId: "fixture", roleId: "coder" }),
@@ -262,7 +266,7 @@ describe("F089.3 SOP prompt / skill plan", () => {
 		expect(plan.trace.degraded).toBe("sop_narrative_missing");
 		expect(plan.warnings.some((warning) => warning.includes("docs/sop/fixture-sop.md"))).toBe(true);
 		expect(plan.trace.actingRole).toBe("coder");
-		expect(plan.promptPrefix).toContain("fixture role prompt");
+		expect(plan.sopPromptPrefix).toContain("fixture role prompt");
 	});
 
 	it("passes skill paths to the worker in base-then-SOP order", () => {

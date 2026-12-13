@@ -87,7 +87,7 @@ npm test --workspace @superagentteam/skills
 | deferral 账本清空 / 删除 | ✅ `sops: {}`，`check:sop-definitions` 无 deferral warning |
 | `revision = sha256(canonical_json)` | ✅ runtime slice #467 已落 generated revision + thread pin |
 | 保留 predicate key 白名单 | ✅ `path_exists` / `command_sequence` 已加；其余按实际使用补齐 |
-| daemon 侧 realpath containment | ✅ `sop-platform/plan.ts` 独立复验 |
+| daemon 侧 realpath containment | ✅ `sop-platform/sop-turn-plan.ts` 独立复验 |
 | role agents | ✅ 模板 + registry 校验测试；实际实例化随 F089.4 dogfood 启动（不写成“已创建”） |
 
 ## 7. 角色模板边界

@@ -1,5 +1,6 @@
 # SuperAgentTeam development SOP — canonical role workflow manifest.
-# Consumed by the future SOP prompt plan (F089.3); not wired into the worker yet.
+# Consumed by domains/sop-platform/sop-turn-plan.ts (F089.3); the unified turn-context
+# pipeline is designed in docs/architecture/0023-turn-context-assembly.md.
 # base_prompt is the role's base prompt; AgentConfig.roleDescription is an
 # agent-specific overlay appended after it. workflow / next_role are prompt
 # hints only; runtime advances via explicit A2A, not this file.

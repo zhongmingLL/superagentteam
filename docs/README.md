@@ -177,6 +177,7 @@ updated: 2026-12-11
 | [`architecture/0019-a2a-runtime-chain-as-built.md`](architecture/0019-a2a-runtime-chain-as-built.md) | A2A runtime as-built：QueueProcessor + RunAgentTurn（T1/T2）、F043 并发/快照/auto-delivery、deviation register + 整改决策 |
 | [`architecture/0021-e2e-acceptance-standard.md`](architecture/0021-e2e-acceptance-standard.md) | **E2E 验收标准（F044 方法）**：真实前后端/真实 provider、B/U/P 分层、隔离与证据包；F037 后续与 F044–F051 的 `AC-E2E` 强制引用 |
 | [`architecture/0022-sop-platform.md`](architecture/0022-sop-platform.md) | **SOP 平台设计（F089 draft）**：agent-first binding、五角色、Clowder 7 stage、thread context、运行时 plan / 观测、DP-F089 |
+| [`architecture/0023-turn-context-assembly.md`](architecture/0023-turn-context-assembly.md) | **Turn context assembly（proposed）**：hook 驱动的统一 turn-context 计划；2 stage / 12 hooks、golden prompt 迁移、SOP slice 与 thread prompt 的边界 |
 | [`architecture/0020-daemon-module-layout.md`](architecture/0020-daemon-module-layout.md) | Daemon module layout（proposed）：Clowder-aligned domain-first 目录、composition root 外置、F051 迁移映射 |
 | [`plans/0005-plan-review-resolutions.md`](plans/0005-plan-review-resolutions.md) | 三猫计划评审 P1/P2 处置与已修正项 |
 | [`plans/0007-architecture-plan-coverage.md`](plans/0007-architecture-plan-coverage.md) | 架构卡 / Decision Packet → W 任务/验收/风险覆盖矩阵与缺口修复记录；三猫 accept，冻结为 DP→plans 唯一对账索引 |

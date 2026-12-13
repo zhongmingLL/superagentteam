@@ -31,6 +31,10 @@ related_features: [F089]
 > 目录 60 = 59 个 skill 目录 + `refs/`。`rg '^  [a-z0-9-]+:'` 得到 70，是因为
 > 把 skill 内部 / 相邻的二级 key 也计入，不是 skill 数。
 
+> **2026-12-13 update:** inventory 标记为“压缩严重”的 6 个核心 skill
+> （feat-lifecycle / worktree / quality-gate / request-review / receive-review /
+> merge-gate）已全部完成保真恢复；证据见 `skill-migration-evidence.md` §8–§10。
+
 ## 2. 开发 SOP 核心链（12）
 
 | # | skill | Clowder 位置 | SAT 现状 |

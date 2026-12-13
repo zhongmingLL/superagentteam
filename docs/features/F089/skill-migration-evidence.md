@@ -161,3 +161,25 @@ F128 执行面：
 `co-creation-docs`，`quality_gate` 加 `code-as-harness`，`review` 加
 `fresh-context-review`；catalog 20 skills。该 delta 在 dogfood 之后，未被
 dogfood trace 覆盖。
+
+## 10. P2 fidelity restoration（2026-12-13）
+
+恢复另外两个压缩严重的核心链 skill；仍是“判断规则 + 失败模式 + 证据要求”迁移，
+不照搬 Clowder 专有执行面：
+
+| skill | Clowder 源 | 迁移版 | 恢复后 | 恢复重点 |
+|---|---:|---:|---:|---|
+| `superagentteam-worktree` | 348 | 73 | 156 | main/work 同步检查、在飞 PR 两刀、commit/stash `Thread-Context` 溯源、`apply_patch` 落点、浏览器/端口护栏、安全核查 |
+| `superagentteam-quality-gate` | 292 | 123 | 201 | 交付完整性、fallback 层数自检、架构/契约面、dogfood、artifact hygiene、参考与实物对照 |
+
+**Must-survive：** `MS-WT-1` 保留在 worktree；`MS-QUAL-1` 保留在 quality-gate。
+
+**未照搬的 Clowder 专有面：** Redis 6398/6399、`WORKTREE_PORT_OFFSET`、
+worktree CLI / reaper、asset hydrate、`pnpm gate`、Tips contribution、
+architecture ownership checker。SAT 保留 `npm test` / `npm run check` /
+`./test.sh`、`check:doc-index`、`check:sop-definitions`、runtime
+`3005/3014` 与独立测试端口。
+
+**验证：** skills catalog 16/16；daemon 127 files / 802 passed / 5 skipped；
+`check:sop-definitions` 50 rules；`check:doc-index` 100/90；`git diff --check`
+clean。恢复后的 skill 仍需非作者 review 与 exact-HEAD verdict。

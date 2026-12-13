@@ -1,6 +1,6 @@
 ---
 name: superagentteam-request-review
-description: Use when risk routing selects an independent local reviewer for implementation, governance, or semantic context. Output is a risk-matched review packet in the current thread or PR, pinned to the exact head.
+description: Use when risk routing selects an independent local reviewer for implementation, governance, or semantic context. Output is a risk-matched review packet in the current thread or PR, pinned to the exact head and accepted source.
 triggers: ["请求 review", "request review", "找人 review", "review packet"]
 ---
 
@@ -8,7 +8,16 @@ triggers: ["请求 review", "request review", "找人 review", "review packet"]
 
 **MS-REVIEW-1：** 动作类型不是触发器；review 由风险 / 来源选择，不由“开了 PR”自动触发。
 
-先过风险路由：行为 / 数据 / 安全 / 契约 / 不可逆哪一轴需要独立验证？只有真实风险支持时才选 review。小、可逆、不碰共享底座的改动走作者自检；治理 / SOP / skill / stateful 语义通常选本地有状态 reviewer；安全 / 数据 / 契约的 context-blind 扫描可选外部/云端 review。
+先过风险路由：行为 / 数据 / 安全 / 契约 / 不可逆哪一轴需要独立验证？只有真实
+风险支持时才选 review。小、可逆、不碰共享底座的改动走作者自检；治理 / SOP /
+skill / stateful 语义通常选本地有状态 reviewer；安全 / 数据 / 契约的
+context-blind 扫描可选外部 / 云端 review。
+
+## 先理解本次交付
+
+Reviewer 要回读原始需求 / 讨论 / 已接受决定，再看计划与实际结果；不能让作者
+的实现摘要替代原题。有可运行实物就看实物：前端从真实入口走完整操作，后端跑
+原 issue 描述的使用场景；暂时跑不了要说明未验证处，不能用文档推演冒充通过。
 
 ## 选择谁
 
@@ -16,7 +25,9 @@ triggers: ["请求 review", "request review", "找人 review", "review packet"]
 - 本地 reviewer：家里语境、治理 / skill / SOP 语义、stateful 实现判断。
 - 外部 / 云端：需要 context-blind 的安全、数据或契约扫描。
 - 愿景守护：只在 feature close 触发，不替代代码 review。
-- 只有两个风险面确实需要不同的人时才加第二只，并分别写明理由；不为稀缺 reviewer 叠加仪式性 review。
+- 只有两个风险面确实需要不同的人时才加第二只，并分别写明理由；不为稀缺
+  reviewer 叠加仪式性 review。
+- 迭代修复只请改动所在那一面的 reviewer 复审；稀缺席位不进常规迭代循环。
 
 ## Packet 内容
 
@@ -27,22 +38,55 @@ triggers: ["请求 review", "request review", "找人 review", "review packet"]
 3. **Verification**：本次真实运行的命令、cwd、exit code、输出摘要、未覆盖 gap。
 4. **Scope boundary**：本次改了什么、明确没改什么、哪些留给下一阶段。
 5. **Focus**：请 reviewer 重点看的 2–4 个风险点，不写“都看看”。
-6. **Continuity**：若已有前序 review，写明上一 verdict 的 head 和本次 delta；机械派生物可桥接，语义 delta 回 active source。
+6. **Accepted source**：feature doc 路径或 `threadId#messageId`，以及最后内容变更
+   SHA / 不可变 messageId；review verdict 要能回锚到同一来源。
+7. **Continuity**：若已有前序 review，写明上一 verdict 的 head 和本次 delta；
+   机械派生物可桥接，语义 delta 回 active source。
 
-**MS-REVIEW-3：** review report 不进被审分支。Verdict 之后、merge 之前不向被 branch commit review 报告；用 PR comment 或 thread 消息承载。
+**MS-REVIEW-3：** review report 不进被审分支。Verdict 之后、merge 之前不向被审
+分支 commit review 报告；用 PR comment 或 thread 消息承载。
 
 ## 路由
 
 - 同一 thread：行首独立一行 `@reviewer`，或 `post_message` 带 `targetCats`。
-- 跨 thread：先核 owning thread，再用 `cross_post_message`；不拿当前 thread 的 `@` 假装跨 thread 路由。
-- 外部 PR / issue：先做 author / custody grounding，再按项目 external contribution 规则路由。
-- 请求后等对方回复；对方的下一條消息会重新唤醒你。不要用 hold 定时器等另一个执行者回复。
+- 跨 thread：先核 owning thread，再用 `cross_post_message`；不拿当前 thread 的
+  `@` 假装跨 thread 路由。
+- 外部 PR / issue：先做 author / custody grounding，再按项目 external
+  contribution 规则路由。
+- 请求后等对方回复；对方的下一条消息会重新唤醒你。不要用 hold 定时器等另一
+  个执行者回复。
 
-## Exact HEAD
+## Exact HEAD / continuity
 
 - Verdict 必须覆盖最终实质内容（exact SHA）或可机械证明的 continuity。
-- HEAD 变化不等于自动 re-review：先判断是机械派生物（gen / format / merge base）还是语义 delta；语义 delta 回原 active source。
+- HEAD 变化不等于自动 re-review：先判断是机械派生物（gen / format / merge base）
+  还是语义 delta；语义 delta 回原 active source。
+- 机械 delta 的证明要落到 `git diff --name-only reviewedHead..HEAD`、
+  `git diff --check` 或生成器幂等重跑；仅凭“看起来只是格式化”不算证明。
 - 旧 approval 不批准新的实质 HEAD。
+
+## Verdict return
+
+Reviewer 回复时至少带：
+
+- reviewer 身份 / 来源；
+- `reviewedHead`（完整 SHA）；
+- verdict：`approved` / `changes_requested` / `commented`；
+- findings：每条 severity（P1/P2/P3）+ stance（修 / 不修 + 理由）；
+- 本轮验证证据与仍未覆盖的 gap。
+
+作者把 verdict 消息 id / reviewedHead / findings 保留在 thread 或 PR；merge-gate
+消费同一份记录。verdict 后双方无 open items 就 clean-stop，不为“出口必须有
+@”制造 courtesy ACK；只有新实质内容才发新的普通 review 请求。
+
+## Feedback 循环
+
+- local finding 修复回 local；cloud finding 修复回 cloud，不串线。
+- 普通 iterative review 的 P1/P2 修复后，只让提出 finding 的 active source
+  覆盖新 HEAD；不因 SHA 变化重开整轮。
+- 同型 finding 反复出现时，作者先做 failure-mode sweep（pattern / scanned /
+  fixed / N/A），再请 reviewer 覆盖；不逐点补锅。
+- 只改 PR body / comment / label 不影响 review 覆盖范围。
 
 ## 常见错误
 
@@ -54,7 +98,10 @@ triggers: ["请求 review", "request review", "找人 review", "review packet"]
 | 作者自己 approve 自己 | 换非作者；共享登录也不能 self-approve |
 | 把 review 报告 commit 进被审分支 | 用 PR comment / thread 消息 |
 | 只找一个“熟的人”而不看风险面 | 风险面匹配优先，稀缺席位不滥发 |
+| review 覆盖旧 HEAD 却直接合新 HEAD | 判定 continuity；语义 delta 回 active source |
+| 为无新意的 SHA 变化重开整轮 | 先证明机械 delta；只审真实变化部分 |
 
 ## 下一步
 
-收到 verdict 后进入 `superagentteam-receive-review`；review 通过且验证齐备后进入 `superagentteam-merge-gate`。
+收到 verdict 后进入 `superagentteam-receive-review`；review 通过且证据覆盖
+final HEAD 后进入 `superagentteam-merge-gate`。

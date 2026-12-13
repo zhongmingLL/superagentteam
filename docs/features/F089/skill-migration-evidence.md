@@ -92,3 +92,50 @@ npm test --workspace @superagentteam/skills
 `docs/features/F089/role-agents.example.json` 是四 role 的安装级模板，不是运行时
 实例；实际 agent 由 operator 在安装目录 / API 创建。F089.4 dogfood 启动时按该模板
 实例化 architect / coder / reviewer / acceptor。
+
+## 8. P1 fidelity restoration（2026-12-13 operator review）
+
+Operator review 发现迁移后的 skill 压缩过大，部分 SOP 判断规则和失败模式被删。
+本轮先恢复四个 P1 skill；不是照搬 Clowder 全文，而是把“判断规则 + 失败模式 +
+证据要求”迁回 SAT 语境，去掉 Clowder 专有执行面。
+
+| skill | Clowder 源 | 迁移版 | 恢复后 | 恢复重点 |
+|---|---:|---:|---:|---|
+| `superagentteam-merge-gate` | 786 | 78 | 177 | 五条 merge 条件、exact-HEAD review provenance、continuity、E1–E5、targeted / full gate 选择、root artifact guard、feature / BACKLOG truth、SAT canonical merge、hotfix、operator 硬门、用户可见证据 |
+| `superagentteam-request-review` | 252 | 60 | 107 | 先理解本次交付、验证源选择、packet 字段（含 accepted source）、exact HEAD / continuity、verdict return、feedback 循环 |
+| `superagentteam-receive-review` | 299 | 51 | 125 | 两类反馈、VERIFY 三关（Spec / Mechanism / Feature）、failure-mode sweep、Push Back、engagement mode、UX 浏览器验证、TAKEOVER、收口条件 |
+| `superagentteam-feat-lifecycle` | 587 | 80 | 214 | 关联检测、愿景硬度、User Journey、Design Gate 类型分流、completion 愿景对照、User Visibility Disclosure、CloseGateReport / unmet AC 三路、独立守护选择、真相同步 |
+
+**未照搬的 Clowder 专有执行面：**
+
+- Redis 6398/6399、`WORKTREE_PORT_OFFSET`、worktree CLI / reaper；
+- ROADMAP 热层、`check:features`、F102 recall、Tips contribution；
+- F253 / F280 / F310 task / custody / evidence 存储；
+- `@codex review` 触发、cloud review 路由、`pnpm gate`、`gh pr merge --squash`。
+
+### Must-survive 处置（恢复后）
+
+`merge-gate` 的 8 个 MS-MERGE 标签与实质规则全部保留；不是只留标签，关键反循环
+规则也落到正文：
+
+| ID | 处置 | 落点 |
+|---|---|---|
+| MS-MERGE-1 | 保留 | `merge-gate` → Review provenance：exact HEAD + review provenance |
+| MS-MERGE-2 | 保留 | `merge-gate` → Review provenance：continuityProof |
+| MS-MERGE-3 | 恢复 | `merge-gate` → Review 循环纪律：Report 载体铁则（SHA 自噬环） |
+| MS-MERGE-4 | 恢复 | `merge-gate` → Review 循环纪律：封板协议（5 轮 / 假阳性 >50%） |
+| MS-MERGE-5 | 恢复 | `merge-gate` → Review 循环纪律：循环驱动指令改写 |
+| MS-MERGE-6 | 保留 | `merge-gate` → Evidence validation：E1–E5 |
+| MS-MERGE-7 | 保留 | `merge-gate` → 开头五条条件后的动作类型纪律 |
+| MS-MERGE-8 | 保留 | `merge-gate` → Operator 硬门七类 |
+
+其余 must-survive 维持 ratified 分配：`MS-REVIEW-1..5` 在 `request-review` /
+`receive-review`，`MS-LIFE-1` 在 `feat-lifecycle`；本轮不改变它们的归属。
+
+SAT 保留自己的命令与边界：`npm test` / `npm run check` / `./test.sh` /
+`gh pr merge --merge`、`check:doc-index`、`check:sop-definitions`、runtime
+`3005/3014` 与 operator hard gates。
+
+**验证：** skills catalog 16/16；`check:sop-definitions` 1 definition / 50
+rules；`check:doc-index` 100 feature docs / 90 BACKLOG rows；`git diff --check`
+clean。恢复后的 skill 仍需非作者 review 与 exact-HEAD verdict。

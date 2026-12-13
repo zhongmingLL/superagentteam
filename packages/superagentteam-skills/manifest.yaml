@@ -1,0 +1,223 @@
+version: 1
+skills:
+  - skillId: superagentteam-rich-messaging
+    path: skills/superagentteam-rich-messaging
+    sourceKind: repo-local
+    category: presentation
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - plain text answers that need no structure
+      - approval or permission cards
+    output: "one or more rich blocks attached to the current response"
+    next: null
+    sop_step: response-composition
+  - skillId: superagentteam-identity
+    path: skills/superagentteam-identity
+    sourceKind: repo-local
+    category: collaboration
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - domain workflow stages
+      - replacing the L0 identity constant
+    output: "identity, roster, and naming rules applied without impersonation"
+    next: superagentteam-a2a
+    sop_step: identity
+  - skillId: superagentteam-a2a
+    path: skills/superagentteam-a2a
+    sourceKind: repo-local
+    category: collaboration
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - domain-specific handoff policy
+      - using text @ as routing
+    output: "a routed A2A action or a deliberate text-only reply"
+    next: superagentteam-decision
+    sop_step: a2a
+  - skillId: superagentteam-decision
+    path: skills/superagentteam-decision
+    sourceKind: repo-local
+    category: collaboration
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - replacing operator authority
+      - routine implementation choices
+    output: "a decision with reversibility, evidence, and escalation boundary"
+    next: superagentteam-evidence
+    sop_step: decision
+  - skillId: superagentteam-evidence
+    path: skills/superagentteam-evidence
+    sourceKind: repo-local
+    category: evidence
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - claiming completion without a fresh run
+      - treating a passing unrelated test as proof
+    output: "evidence tied to command, cwd, revision, result, and gap"
+    next: superagentteam-safety
+    sop_step: evidence
+  - skillId: superagentteam-safety
+    path: skills/superagentteam-safety
+    sourceKind: repo-local
+    category: safety
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - routine code review findings
+      - replacing InvocationCredential policy
+    output: "a safety boundary check before an irreversible or sensitive action"
+    next: superagentteam-context
+    sop_step: safety
+  - skillId: superagentteam-context
+    path: skills/superagentteam-context
+    sourceKind: repo-local
+    category: context
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - domain-specific memory content
+      - replacing the context tool's bounded reads
+    output: "a context decision: continue, compress, or hand off at a clean boundary"
+    next: null
+    sop_step: context
+  - skillId: superagentteam-feat-lifecycle
+    path: skills/superagentteam-feat-lifecycle
+    sourceKind: repo-local
+    category: sop
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - code review protocol
+      - claiming completion without acceptance evidence
+    output: "feature doc + BACKLOG row + synchronized phase and close truth"
+    next: superagentteam-writing-plans
+    sop_step: kickoff
+  - skillId: superagentteam-writing-plans
+    path: skills/superagentteam-writing-plans
+    sourceKind: repo-local
+    category: process
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - path-clear simple changes
+      - unaccepted vision or value decisions
+    output: "goal, scope, contracts, executable work units, and verification"
+    next: superagentteam-worktree
+    sop_step: kickoff
+  - skillId: superagentteam-worktree
+    path: skills/superagentteam-worktree
+    sourceKind: repo-local
+    category: dev
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - docs-only direct pushes
+      - deleting another owner's worktree or runtime
+    output: "isolated worktree work plus a released or named-retained handoff"
+    next: superagentteam-tdd
+    sop_step: impl
+  - skillId: superagentteam-tdd
+    path: skills/superagentteam-tdd
+    sourceKind: repo-local
+    category: dev
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - pure docs or research
+      - deterministic generated-artifact refreshes
+    output: "observed RED, minimal GREEN, and refactor under the same protection"
+    next: superagentteam-quality-gate
+    sop_step: impl
+  - skillId: superagentteam-debugging
+    path: skills/superagentteam-debugging
+    sourceKind: repo-local
+    category: dev
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - new feature design
+      - a known cause with an existing precise failing check
+    output: "evidence-backed diagnosis and verified fix, or the real remaining gap"
+    next: superagentteam-tdd
+    sop_step: impl
+  - skillId: superagentteam-quality-gate
+    path: skills/superagentteam-quality-gate
+    sourceKind: repo-local
+    category: sop
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - handling review feedback
+      - merge authorization
+    output: "spec / vision compliance report with risk-matched evidence"
+    next: superagentteam-request-review
+    sop_step: quality_gate
+  - skillId: superagentteam-request-review
+    path: skills/superagentteam-request-review
+    sourceKind: repo-local
+    category: review
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - self-review
+      - automatic review on every PR
+    output: "risk-matched review packet pinned to the exact head"
+    next: superagentteam-receive-review
+    sop_step: review
+  - skillId: superagentteam-receive-review
+    path: skills/superagentteam-receive-review
+    sourceKind: repo-local
+    category: review
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - approving your own change
+      - treating a review verdict as feature acceptance
+    output: "Red-to-Green P1/P2 closure and explicit P3 disposition"
+    next: superagentteam-merge-gate
+    sop_step: review
+  - skillId: superagentteam-merge-gate
+    path: skills/superagentteam-merge-gate
+    sourceKind: repo-local
+    category: sop
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - merging without the applicable review and verification evidence
+      - bypassing operator hard gates
+    output: "merge-owner runbook evidence and actual protected-branch merge result"
+    next: superagentteam-acceptance
+    sop_step: merge
+  - skillId: superagentteam-acceptance
+    path: skills/superagentteam-acceptance
+    sourceKind: repo-local
+    category: sop
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - unit / integration test execution
+      - feature close without an isolated acceptance environment
+    output: "acceptance record with real entry, commands, revision, result, and gaps"
+    next: null
+    sop_step: completion

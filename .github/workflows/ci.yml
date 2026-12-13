@@ -2,18 +2,156 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, superagentteam-work]
   pull_request:
-    branches: [main]
+    branches: [main, superagentteam-work]
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-check-test:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.scope.outputs.mode }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+
+      - name: Test scope classifier
+        run: node --test scripts/classify-ci-scope.test.mjs
+
+      - name: Classify change scope
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+            head="${{ github.event.pull_request.head.sha }}"
+          else
+            base="${{ github.event.before }}"
+            head="${{ github.sha }}"
+          fi
+          files="$(git diff --name-only --no-renames "$base" "$head" || true)"
+          mode=upstream
+          if printf '%s\n' "$files" | grep -qE '^(\.github/|scripts/classify-ci-scope\.mjs$)'; then
+            mode=upstream
+          elif git cat-file -e "$base:scripts/classify-ci-scope.mjs" 2>/dev/null; then
+            git show "$base:scripts/classify-ci-scope.mjs" > "$RUNNER_TEMP/classify-ci-scope.mjs"
+            mode="$(printf '%s\n' "$files" | node "$RUNNER_TEMP/classify-ci-scope.mjs")"
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          printf 'mode=%s\nchanged files:\n%s\n' "$mode" "$files"
+
+  verify:
+    needs: changes
+    if: always()
     runs-on: ubuntu-latest
     steps:
+      - name: Require scope classification
+        if: ${{ needs.changes.result != 'success' || needs.changes.outputs.mode == '' }}
+        run: |
+          echo "::error::scope classification did not succeed; failing closed"
+          exit 1
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: E2E trigger guard
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          body_file="$RUNNER_TEMP/pr-body.md"
+          printf '%s' "$PR_BODY" > "$body_file"
+          release_flag=""
+          if [ "${{ github.base_ref }}" = "main" ] && [ "${{ github.head_ref }}" = "superagentteam-work" ]; then
+            release_flag="--release"
+          fi
+          node scripts/check-e2e-trigger.mjs \
+            --base "${{ github.event.pull_request.base.sha }}" \
+            --head "${{ github.event.pull_request.head.sha }}" \
+            --body-file "$body_file" \
+            $release_flag
+
+      - name: Documentation index check
+        run: node scripts/check-doc-index.mjs
+
+      - name: Docs whitespace check
+        if: needs.changes.outputs.mode == 'docs'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          git diff --check "$base" HEAD
+
+      - name: Setup Node.js
+        if: needs.changes.outputs.mode != 'docs'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install system dependencies
+        if: needs.changes.outputs.mode == 'upstream'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev fd-find ripgrep
+          sudo ln -s $(which fdfind) /usr/local/bin/fd
+
+      - name: Install dependencies
+        if: needs.changes.outputs.mode != 'docs'
+        run: npm ci --ignore-scripts
+
+      - name: Hydrate pinned model catalog
+        if: needs.changes.outputs.mode != 'docs'
+        run: |
+          pin="$(node -p "require('./nix/model-catalog.json').revision")"
+          curl -fsSL "https://pi.dev/api/models/revisions/${pin}?types=chat,image,classifier" -o "$RUNNER_TEMP/pi-catalog.json"
+          node packages/ai/scripts/hydrate-model-catalog.ts "$RUNNER_TEMP/pi-catalog.json"
+
+      - name: Build
+        if: needs.changes.outputs.mode != 'docs'
+        run: npm run build:offline
+
+      - name: Check
+        if: needs.changes.outputs.mode != 'docs'
+        run: npm run check
+
+      - name: Build the pi-env daemon
+        if: needs.changes.outputs.mode == 'upstream'
+        run: npm run build:daemon --workspace packages/env
+
+  tests:
+    needs: changes
+    if: needs.changes.result == 'success' && needs.changes.outputs.mode != 'docs'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require scope classification
+        if: ${{ needs.changes.result != 'success' || needs.changes.outputs.mode == '' }}
+        run: |
+          echo "::error::scope classification did not succeed; failing closed"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -24,6 +162,7 @@ jobs:
           cache: npm
 
       - name: Install system dependencies
+        if: needs.changes.outputs.mode == 'upstream'
         run: |
           sudo apt-get update
           sudo apt-get install -y libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev fd-find ripgrep
@@ -32,20 +171,137 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      - name: Build
-        run: npm run build
+      - name: Hydrate pinned model catalog
+        run: |
+          pin="$(node -p "require('./nix/model-catalog.json').revision")"
+          curl -fsSL "https://pi.dev/api/models/revisions/${pin}?types=chat,image,classifier" -o "$RUNNER_TEMP/pi-catalog.json"
+          node packages/ai/scripts/hydrate-model-catalog.ts "$RUNNER_TEMP/pi-catalog.json"
 
-      - name: Check
-        run: npm run check
+      - name: Build
+        run: npm run build:offline
 
       - name: Build the pi-env daemon
+        if: needs.changes.outputs.mode == 'upstream'
         run: npm run build:daemon --workspace packages/env
 
-      - name: Test
-        run: npm test
+      - name: Test (full suite)
+        if: needs.changes.outputs.mode == 'upstream'
+        run: |
+          key_flags=()
+          while IFS='=' read -r name _; do
+            case "$name" in
+              *_API_KEY|*_TOKEN|*_ACCESS_KEY_ID|*_SECRET_ACCESS_KEY|AWS_PROFILE|AWS_BEARER_TOKEN_BEDROCK|AWS_WEB_IDENTITY_TOKEN_FILE|GOOGLE_APPLICATION_CREDENTIALS)
+                key_flags+=("-u" "$name")
+                ;;
+            esac
+          done < <(env)
+          env "${key_flags[@]}" npm test
+
+      - name: Test (SuperAgentTeam packages)
+        if: needs.changes.outputs.mode == 'superagentteam'
+        run: |
+          node scripts/check-legacy-boundary.mjs
+          npm test --workspace @superagentteam/pi-adapter --workspace @superagentteam/skills --workspace @superagentteam/daemon --workspace @superagentteam/web
+
+  build-check-test:
+    needs: [changes, verify, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require verify and tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ needs.changes.result }}" != "success" ]; then
+            echo "::error::scope classification failed: ${{ needs.changes.result }}"
+            exit 1
+          fi
+          mode="${{ needs.changes.outputs.mode }}"
+          if [ -z "$mode" ]; then
+            echo "::error::scope classification produced no mode"
+            exit 1
+          fi
+          if [ "${{ needs.verify.result }}" != "success" ]; then
+            echo "::error::verify failed: ${{ needs.verify.result }}"
+            exit 1
+          fi
+          if [ "$mode" = "docs" ]; then
+            echo "docs lane: verify passed; tests intentionally skipped"
+            exit 0
+          fi
+          if [ "${{ needs.tests.result }}" != "success" ]; then
+            echo "::error::tests failed: ${{ needs.tests.result }}"
+            exit 1
+          fi
+          echo "verify and tests passed for $mode"
+
+  supply-chain:
+    needs: changes
+    if: needs.changes.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip docs-only change
+        if: needs.changes.outputs.mode == 'docs'
+        run: echo "docs-only change; dependency audit is covered by the scheduled npm-audit workflow"
+
+      - name: Checkout
+        if: needs.changes.outputs.mode != 'docs'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        if: needs.changes.outputs.mode != 'docs'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies without lifecycle scripts
+        if: needs.changes.outputs.mode != 'docs'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Audit production vulnerabilities
+        if: needs.changes.outputs.mode != 'docs'
+        run: node scripts/npm-audit.mjs
+
+      - name: Verify registry signatures
+        if: needs.changes.outputs.mode != 'docs'
+        run: npm audit signatures --omit=dev
 
   mcp-conformance:
+    needs: changes
+    if: needs.changes.result == 'success'
     runs-on: ubuntu-latest
+    steps:
+      - name: Skip docs-only change
+        if: needs.changes.outputs.mode == 'docs'
+        run: echo "docs-only change; MCP conformance is covered by code lanes"
+
+      - name: Checkout
+        if: needs.changes.outputs.mode != 'docs'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        if: needs.changes.outputs.mode != 'docs'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: needs.changes.outputs.mode != 'docs'
+        run: npm ci --ignore-scripts
+
+      # Runs pi's MCP client from source against the pinned official conformance suite and fails on
+      # regressions against packages/coding-agent/test/mcp-conformance/baseline.json.
+      - name: MCP client conformance
+        if: needs.changes.outputs.mode != 'docs'
+        run: npm run test:mcp-conformance
+
+  e2e-browser:
+    needs: changes
+    if: needs.changes.result == 'success' && (needs.changes.outputs.mode == 'superagentteam' || needs.changes.outputs.mode == 'upstream')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,7 +315,11 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      # Runs pi's MCP client from source against the pinned official conformance suite and fails on
-      # regressions against packages/coding-agent/test/mcp-conformance/baseline.json.
-      - name: MCP client conformance
-        run: npm run test:mcp-conformance
+      - name: Build daemon and web
+        run: npm run build --workspace @superagentteam/daemon --workspace @superagentteam/web
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser E2E
+        run: npm run e2e --workspace @superagentteam/web

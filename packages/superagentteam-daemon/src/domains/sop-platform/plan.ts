@@ -1,0 +1,321 @@
+import { createHash } from "node:crypto";
+import { readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { AgentConfig, SopTurnTrace, Thread } from "@superagentteam/shared/types";
+import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
+import type { CuratedSkill, ResolvedCatalog } from "@superagentteam/skills";
+import { parse as parseYaml } from "yaml";
+
+// F089.3: daemon-owned SOP prompt / skill plan resolver. It reads the compiled
+// definition, the pinned thread binding, the agent role binding, the SOP asset
+// bundle and the curated skill catalog. Workers never discover these paths.
+
+export type SopPlanErrorCode =
+	| "sop_thread_binding_mismatch"
+	| "sop_role_unknown"
+	| "sop_prompt_asset_missing"
+	| "sop_workflow_trigger_missing"
+	| "skill_plan_invalid";
+
+export class SopPlanError extends Error {
+	readonly code: SopPlanErrorCode;
+
+	constructor(code: SopPlanErrorCode, message: string) {
+		super(`${code}: ${message}`);
+		this.code = code;
+		this.name = "SopPlanError";
+	}
+}
+
+export interface SopPlan {
+	/** Prompt text injected before the thread snapshot; empty for a generic unbound thread. */
+	promptPrefix: string;
+	/** Explicit `--skill` dirs, base first then SOP role skills. */
+	skillPaths: string[];
+	trace: SopTurnTrace;
+	warnings: string[];
+}
+
+export type SopPlanner = (input: { thread: Thread; agent: AgentConfig }) => SopPlan;
+
+export interface SopPlannerOptions {
+	/** Repository root containing sop-definitions/, sop-assets/, docs/sop/. */
+	repoRoot?: string;
+	/** Curated catalog loaded from packages/superagentteam-skills. */
+	catalog: ResolvedCatalog;
+	/** Test seam; defaults to the compiled SOP_DEFINITIONS_BY_ID. */
+	definitions?: typeof SOP_DEFINITIONS_BY_ID;
+}
+
+export function resolveSkillsCatalogRoot(): string {
+	const dir = dirname(fileURLToPath(import.meta.url));
+	return resolve(dir, "..", "..", "..", "..", "superagentteam-skills");
+}
+
+export function resolveSopRepoRoot(catalogRoot = resolveSkillsCatalogRoot()): string {
+	return resolve(catalogRoot, "..", "..");
+}
+
+function sha256(text: string): string {
+	return createHash("sha256").update(text).digest("hex");
+}
+
+function canonicalJson(value: unknown): string {
+	if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+	if (value !== null && typeof value === "object") {
+		return `{${Object.keys(value)
+			.sort()
+			.map((key) => `${JSON.stringify(key)}:${canonicalJson((value as Record<string, unknown>)[key])}`)
+			.join(",")}}`;
+	}
+	return JSON.stringify(value);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readContainedFile(root: string, path: string, code: SopPlanErrorCode, label: string): string {
+	if (isAbsolute(path)) throw new SopPlanError(code, `${label} must be relative`);
+	const candidate = resolve(root, path);
+	let realRoot: string;
+	let realCandidate: string;
+	try {
+		realRoot = realpathSync(root);
+		realCandidate = realpathSync(candidate);
+	} catch {
+		throw new SopPlanError(code, `${label} does not exist`);
+	}
+	const rel = relative(realRoot, realCandidate);
+	if (rel.startsWith("..") || isAbsolute(rel)) {
+		throw new SopPlanError(code, `${label} escapes ${root}`);
+	}
+	if (!statSync(realCandidate).isFile()) throw new SopPlanError(code, `${label} is not a file`);
+	return readFileSync(realCandidate, "utf8");
+}
+
+interface RoleWorkflow {
+	basePrompt: string;
+	basePromptHash: string;
+	hints: string[];
+}
+
+function resolveRoleWorkflow(input: {
+	repoRoot: string;
+	definition: { id: string; slug: string; label: string; roles: readonly string[] };
+	roleId: string;
+}): RoleWorkflow {
+	const assetRoot = join(input.repoRoot, "sop-assets", input.definition.slug);
+	const relativePath = join("sop-assets", input.definition.slug, "workflow-triggers.yaml");
+	const raw = readContainedFile(
+		input.repoRoot,
+		relativePath,
+		"sop_workflow_trigger_missing",
+		"workflow-triggers.yaml",
+	);
+	let data: unknown;
+	try {
+		data = parseYaml(raw);
+	} catch (error) {
+		throw new SopPlanError(
+			"sop_workflow_trigger_missing",
+			`workflow-triggers.yaml is not valid YAML: ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
+	if (!isRecord(data) || data.sop !== input.definition.id || data.slug !== input.definition.slug) {
+		throw new SopPlanError("sop_workflow_trigger_missing", "workflow-triggers.yaml has a mismatched sop/slug");
+	}
+	const roles = data.roles;
+	if (!isRecord(roles)) throw new SopPlanError("sop_workflow_trigger_missing", "workflow-triggers roles missing");
+	const role = roles[input.roleId];
+	if (!isRecord(role)) {
+		throw new SopPlanError("sop_workflow_trigger_missing", `workflow-triggers has no entry for role ${input.roleId}`);
+	}
+	const inline = typeof role.base_prompt === "string" ? role.base_prompt.trim() : "";
+	const file = typeof role.base_prompt_file === "string" ? role.base_prompt_file.trim() : "";
+	if ((inline === "") === (file === "")) {
+		throw new SopPlanError(
+			"sop_workflow_trigger_missing",
+			`workflow-triggers role ${input.roleId} must declare exactly one base prompt source`,
+		);
+	}
+	const basePrompt = inline !== "" ? inline : readContainedFile(assetRoot, file, "sop_prompt_asset_missing", file);
+	const hints: string[] = [];
+	if (Array.isArray(role.workflow)) {
+		for (const step of role.workflow) {
+			if (!isRecord(step)) continue;
+			const after = typeof step.after_stage === "string" ? step.after_stage : "?";
+			const next = typeof step.next_role === "string" ? step.next_role : "?";
+			const when = typeof step.when === "string" && step.when !== "" ? ` (when: ${step.when})` : "";
+			hints.push(`- after ${after} -> ${next}${when}`);
+		}
+	}
+	if (typeof role.next_role === "string" && role.next_role !== "")
+		hints.push(`- default next role: ${role.next_role}`);
+	return { basePrompt, basePromptHash: sha256(basePrompt), hints };
+}
+
+function skillHash(skill: CuratedSkill): string {
+	try {
+		return sha256(readFileSync(skill.filePath, "utf8"));
+	} catch (error) {
+		throw new SopPlanError(
+			"skill_plan_invalid",
+			`cannot read skill ${skill.skillId}: ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
+}
+
+function baseSkills(catalog: ResolvedCatalog): CuratedSkill[] {
+	const errors = catalog.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
+	if (errors.length > 0) {
+		throw new SopPlanError("skill_plan_invalid", `catalog has ${errors.length} error(s): ${errors[0]?.message}`);
+	}
+	const skills = catalog.skills.filter((skill) => skill.layer === "base");
+	if (skills.length === 0) throw new SopPlanError("skill_plan_invalid", "catalog has no base skills");
+	return skills;
+}
+
+function sopSkills(input: {
+	catalog: ResolvedCatalog;
+	definition: { id: string; stageSkillsByRole: Record<string, readonly string[]> };
+	roleId: string;
+	warnings: string[];
+}): CuratedSkill[] {
+	const ids = input.definition.stageSkillsByRole[input.roleId] ?? [];
+	const resolved: CuratedSkill[] = [];
+	for (const skillId of ids) {
+		const skill = input.catalog.skills.find((entry) => entry.skillId === skillId);
+		if (!skill) {
+			input.warnings.push(`SOP skill ${skillId} is not in the catalog; skipped (deferred?)`);
+			continue;
+		}
+		if (skill.layer !== "sop" || !skill.sops.includes(input.definition.id)) {
+			input.warnings.push(`SOP skill ${skillId} is not declared for ${input.definition.id}; skipped`);
+			continue;
+		}
+		resolved.push(skill);
+	}
+	return resolved;
+}
+
+export function createSopPlanner(options: SopPlannerOptions): SopPlanner {
+	const definitions = options.definitions ?? SOP_DEFINITIONS_BY_ID;
+	const repoRoot = options.repoRoot ?? resolveSopRepoRoot(options.catalog.catalogRoot);
+	const base = baseSkills(options.catalog);
+	const baseHashes = new Map(base.map((skill) => [skill.skillId, skillHash(skill)]));
+	const sopHashes = new Map<string, string>();
+
+	return ({ thread, agent }) => {
+		const warnings: string[] = [];
+		const binding = thread.sopBinding?.status === "active" ? thread.sopBinding : null;
+		const agentDefinition =
+			agent.sopDefinitionId !== undefined
+				? definitions[agent.sopDefinitionId as keyof typeof definitions]
+				: undefined;
+		const definition = binding ? definitions[binding.sopDefinitionId as keyof typeof definitions] : undefined;
+
+		const sections: string[] = [];
+		let roleWorkflow: RoleWorkflow | null = null;
+		let actingRole: string | null = null;
+		let sopSkillList: CuratedSkill[] = [];
+		let degraded: SopTurnTrace["degraded"];
+
+		if (binding && !definition) {
+			degraded = "sop_invalid";
+			warnings.push(`thread SOP ${binding.sopDefinitionId} is not in the compiled definitions; base-only`);
+		} else if (binding && definition && definition.status !== "active") {
+			degraded = "sop_invalid";
+			warnings.push(`thread SOP ${definition.id} is ${definition.status}; base-only`);
+		} else if (binding && definition) {
+			if (binding.sopRevision !== definition.revision) {
+				warnings.push(
+					`SOP ${definition.id} revision drift: thread pinned ${binding.sopRevision}, compiled ${definition.revision}`,
+				);
+			}
+			if (binding.sopVersion !== definition.version) {
+				warnings.push(
+					`SOP ${definition.id} version drift: thread pinned ${binding.sopVersion}, compiled ${definition.version}`,
+				);
+			}
+			if (agent.sopDefinitionId !== undefined && agent.sopDefinitionId !== definition.id) {
+				throw new SopPlanError(
+					"sop_thread_binding_mismatch",
+					`agent ${agent.id} is bound to ${agent.sopDefinitionId}, thread ${thread.id} is bound to ${definition.id}`,
+				);
+			}
+			if (agent.sopDefinitionId === definition.id) {
+				if (!(definition.roles as readonly string[]).includes(agent.roleId)) {
+					throw new SopPlanError(
+						"sop_role_unknown",
+						`agent ${agent.id} role ${agent.roleId} is not a role of ${definition.id}`,
+					);
+				}
+				actingRole = agent.roleId;
+				roleWorkflow = resolveRoleWorkflow({ repoRoot, definition, roleId: agent.roleId });
+				sopSkillList = sopSkills({ catalog: options.catalog, definition, roleId: agent.roleId, warnings });
+			}
+			sections.push(`## SOP: ${definition.label} (${definition.id}@${binding.sopVersion})`);
+			const narrativePath = join("docs", "sop", `${definition.slug}.md`);
+			try {
+				const narrative = readContainedFile(repoRoot, narrativePath, "sop_prompt_asset_missing", narrativePath);
+				sections.push(`### SOP narrative\n${narrative.trim()}`);
+			} catch (error) {
+				if (!(error instanceof SopPlanError) || error.code !== "sop_prompt_asset_missing") throw error;
+				if (!/does not exist/u.test(error.message)) throw error;
+				warnings.push(`${narrativePath} is not present yet (F089.4 narrative migration); role prompts only`);
+				degraded = "sop_narrative_missing";
+			}
+			if (roleWorkflow) {
+				sections.push(`### SOP role: ${actingRole}\n${roleWorkflow.basePrompt}`);
+				if (agent.roleDescription.trim() !== "") {
+					sections.push(`### Agent overlay\n${agent.roleDescription.trim()}`);
+				}
+				if (roleWorkflow.hints.length > 0) {
+					sections.push(`### Workflow hints\n${roleWorkflow.hints.join("\n")}`);
+				}
+			} else {
+				sections.push(
+					"### Generic participant\nYou are a generic agent in this SOP thread. You have no SOP role, role skill, or gate authority.",
+				);
+			}
+		} else if (agentDefinition && agent.sopDefinitionId) {
+			// SOP-bound agent in an unbound thread: keep base-only, but expose the mismatch for audit.
+			warnings.push(`agent ${agent.id} is SOP-bound but thread ${thread.id} has no active SOP binding; base-only`);
+		}
+
+		const skillPaths = [...base.map((skill) => skill.dirPath), ...sopSkillList.map((skill) => skill.dirPath)];
+		const skillContentHashes: Record<string, string> = {};
+		for (const skill of base) skillContentHashes[skill.skillId] = baseHashes.get(skill.skillId)!;
+		for (const skill of sopSkillList) {
+			if (!sopHashes.has(skill.skillId)) sopHashes.set(skill.skillId, skillHash(skill));
+			skillContentHashes[skill.skillId] = sopHashes.get(skill.skillId)!;
+		}
+		const promptPrefix = sections.join("\n\n");
+		const promptPlanHash = sha256(promptPrefix);
+		const baseSkillIds = base.map((skill) => skill.skillId);
+		const sopSkillIds = sopSkillList.map((skill) => skill.skillId);
+		const planHash = sha256(
+			canonicalJson({ promptPlanHash, baseSkillIds, sopSkillIds, taskSkillIds: [], skillContentHashes }),
+		);
+		const trace: SopTurnTrace = {
+			sopDefinitionId: definition?.id ?? binding?.sopDefinitionId ?? null,
+			sopVersion: binding?.sopVersion ?? null,
+			sopRevision: binding?.sopRevision ?? null,
+			actingRole,
+			agentSopDefinitionId: agent.sopDefinitionId ?? null,
+			agentSopRoleId: agent.sopDefinitionId ? agent.roleId : null,
+			promptPlanHash,
+			roleBasePromptHash: roleWorkflow?.basePromptHash ?? null,
+			roleOverlayHash: agent.roleDescription.trim() !== "" ? sha256(agent.roleDescription.trim()) : null,
+			planHash,
+			baseSkillIds,
+			sopSkillIds,
+			taskSkillIds: [],
+			skillContentHashes,
+			...(degraded ? { degraded } : {}),
+		};
+		return { promptPrefix, skillPaths, trace, warnings };
+	};
+}

@@ -1,0 +1,43 @@
+{
+	"name": "@superagentteam/daemon",
+	"version": "0.0.0",
+	"private": true,
+	"description": "SuperAgentTeam daemon state, boot ledger, readiness, and minimal lifecycle",
+	"type": "module",
+	"bin": {
+		"superagentteam": "./dist/cli.js"
+	},
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist",
+		"README.md"
+	],
+	"scripts": {
+		"clean": "shx rm -rf dist",
+		"prebuild": "npm --prefix ../superagentteam-skills run build",
+		"build": "tsc -p tsconfig.build.json",
+		"pretest": "npm run build",
+		"test": "vitest --run"
+	},
+	"dependencies": {
+		"typebox": "1.3.27",
+		"yaml": "2.9.0",
+		"@superagentteam/shared": "0.0.0",
+		"@superagentteam/skills": "0.0.0"
+	},
+	"devDependencies": {
+		"@types/node": "22.19.19",
+		"shx": "0.3.4",
+		"vitest": "4.1.11"
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	}
+}

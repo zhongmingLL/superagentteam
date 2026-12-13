@@ -1,0 +1,232 @@
+import type {
+	AgentSession,
+	InvocationAttempt,
+	InvocationRecord,
+	InvocationTrajectoryDetail,
+	StoredMessage,
+	StoredToolEvent,
+	TrajectoryAgent,
+	TrajectoryStep,
+	TrajectoryUsage,
+	TurnExecution,
+} from "@superagentteam/shared/types";
+
+import { boundedJson, type PiTranscriptEvent, readPiTranscript } from "./pi-session.ts";
+import {
+	attemptForAgent,
+	latestTurnForAgent,
+	mergeUsage,
+	projectInvocationSummary,
+	toolOutcomeFor,
+	toolSourceForName,
+} from "./project.ts";
+
+const MODEL_CONTENT_LIMIT = 12_000;
+
+function clip(value: string): string {
+	return value.length > MODEL_CONTENT_LIMIT ? `${value.slice(0, MODEL_CONTENT_LIMIT)}…` : value;
+}
+
+function terminalStep(
+	turn: TurnExecution | undefined,
+	responseMessageId: string | undefined,
+	fallbackAt: number,
+): TrajectoryStep | null {
+	if (!turn) return null;
+	return {
+		kind: "turn_terminal",
+		at: turn.endedAt ?? fallbackAt,
+		agentId: turn.agentId,
+		status: turn.status,
+		...(turn.terminalReason ? { reason: turn.terminalReason } : {}),
+		...((turn.endedAt ?? 0) > turn.startedAt ? { durationMs: turn.endedAt! - turn.startedAt } : {}),
+		...(responseMessageId ? { messageId: responseMessageId } : {}),
+	};
+}
+
+function piSteps(
+	events: readonly PiTranscriptEvent[],
+	agentId: string,
+	responseMessageId: string | undefined,
+	finalContent: string | undefined,
+): TrajectoryStep[] {
+	const steps: TrajectoryStep[] = [];
+	let pendingThinking = "";
+	const toolsByCall = new Map<string, TrajectoryStep>();
+	const toolsByName: TrajectoryStep[] = [];
+
+	const flushThinking = (at: number): void => {
+		if (pendingThinking.trim() === "") return;
+		steps.push({ kind: "model", at, agentId, thinking: clip(pendingThinking) });
+		pendingThinking = "";
+	};
+
+	for (const event of events) {
+		if (event.kind === "thinking") {
+			pendingThinking += pendingThinking === "" ? event.text : `\n\n${event.text}`;
+			continue;
+		}
+		if (event.kind === "text") {
+			steps.push({
+				kind: "model",
+				at: event.at,
+				agentId,
+				content: clip(event.text),
+				...(pendingThinking.trim() !== "" ? { thinking: clip(pendingThinking) } : {}),
+				...(event.usage ? { usage: event.usage } : {}),
+				...(event.provider ? { provider: event.provider } : {}),
+				...(event.model ? { model: event.model } : {}),
+				...(event.durationMs !== undefined ? { durationMs: event.durationMs } : {}),
+			});
+			pendingThinking = "";
+			continue;
+		}
+		if (event.kind === "tool_call") {
+			flushThinking(event.at);
+			const step: TrajectoryStep = {
+				kind: "tool",
+				at: event.at,
+				agentId,
+				toolName: event.toolName,
+				status: "running",
+				toolSource: toolSourceForName(event.toolName),
+				toolOutcome: "running",
+				...(event.toolCallId ? { toolCallId: event.toolCallId } : {}),
+				...(event.args !== undefined ? { toolArgs: event.args } : {}),
+				...(responseMessageId ? { messageId: responseMessageId } : {}),
+			};
+			steps.push(step);
+			if (event.toolCallId) toolsByCall.set(event.toolCallId, step);
+			toolsByName.push(step);
+			continue;
+		}
+		const target =
+			(event.toolCallId ? toolsByCall.get(event.toolCallId) : undefined) ??
+			[...toolsByName].reverse().find((step) => step.toolName === event.toolName && step.status === "running");
+		if (target) {
+			target.status = "completed";
+			target.toolOutcome = event.outcome;
+			if (event.result !== undefined) target.toolResult = event.result;
+			if (event.durationMs !== undefined) target.durationMs = event.durationMs;
+		}
+	}
+	flushThinking(events.at(-1)?.at ?? Date.now());
+
+	if (!steps.some((step) => step.kind === "model" && (step.content?.trim() ?? "") !== "") && finalContent) {
+		steps.push({ kind: "model", at: events.at(-1)?.at ?? Date.now(), agentId, content: clip(finalContent) });
+	}
+	return steps;
+}
+
+function ledgerToolStep(tool: StoredToolEvent, agentId: string, messageId: string | undefined): TrajectoryStep {
+	return {
+		kind: "tool",
+		at: tool.at,
+		agentId,
+		toolName: tool.name,
+		status: tool.status,
+		toolCallId: tool.toolCallId,
+		toolSource: toolSourceForName(tool.name),
+		toolOutcome: toolOutcomeFor(tool),
+		...(tool.args !== undefined ? { toolArgs: boundedJson(tool.args) } : {}),
+		...(tool.result !== undefined ? { toolResult: boundedJson(tool.result) } : {}),
+		...(tool.endedAt !== undefined ? { durationMs: Math.max(0, tool.endedAt - tool.at) } : {}),
+		...(messageId ? { messageId } : {}),
+	};
+}
+
+function ledgerSteps(
+	response: StoredMessage | undefined,
+	agentId: string,
+	at: number,
+	responseMessageId: string | undefined,
+): TrajectoryStep[] {
+	if (!response) return [];
+	const steps = (response.toolEvents ?? []).map((tool) => ledgerToolStep(tool, agentId, responseMessageId));
+	if (response.content.trim() !== "") {
+		steps.push({
+			kind: "model",
+			at,
+			agentId,
+			content: clip(response.content),
+			...(responseMessageId ? { messageId: responseMessageId } : {}),
+		});
+	}
+	return steps;
+}
+
+function transcriptUsage(events: readonly PiTranscriptEvent[]): TrajectoryUsage | undefined {
+	let usage: TrajectoryUsage | undefined;
+	for (const event of events) {
+		if ((event.kind === "text" || event.kind === "tool_call") && event.usage) {
+			usage = mergeUsage(usage, event.usage);
+		}
+	}
+	return usage;
+}
+
+export interface SemanticProjectionInput {
+	dataDir: string;
+	record: InvocationRecord;
+	turns: readonly TurnExecution[];
+	attempts: readonly InvocationAttempt[];
+	messagesById: ReadonlyMap<string, StoredMessage>;
+	sessionsById: ReadonlyMap<string, AgentSession>;
+}
+
+export function projectInvocationDetail(input: SemanticProjectionInput): InvocationTrajectoryDetail {
+	const invocation = projectInvocationSummary(
+		input.record,
+		input.turns,
+		input.attempts,
+		input.messagesById,
+		input.sessionsById,
+	);
+	const agents: TrajectoryAgent[] = invocation.targetAgentIds.map((agentId) => {
+		const turn = latestTurnForAgent(input.turns, agentId);
+		const attempt = attemptForAgent(input.attempts, agentId, turn);
+		const response = attempt?.responseMessageId ? input.messagesById.get(attempt.responseMessageId) : undefined;
+		const session = attempt?.agentSessionId ? input.sessionsById.get(attempt.agentSessionId) : undefined;
+		const summary = invocation.agents.find((agent) => agent.agentId === agentId)!;
+		const startedAt = turn?.startedAt ?? input.record.startedAt ?? input.record.createdAt;
+		const endedAt = turn?.endedAt ?? input.record.endedAt ?? Date.now();
+		const transcript = readPiTranscript(input.dataDir, session?.piSessionFile, {
+			from: startedAt - 5_000,
+			to: endedAt + 5_000,
+		});
+		const usableTranscript = transcript.status === "ok" && transcript.events.length > 0;
+		const steps = usableTranscript
+			? piSteps(transcript.events, agentId, attempt?.responseMessageId ?? undefined, response?.content)
+			: ledgerSteps(response, agentId, endedAt, attempt?.responseMessageId ?? undefined);
+		const terminal = terminalStep(turn, attempt?.responseMessageId ?? undefined, endedAt);
+		if (terminal) steps.push(terminal);
+		const usage = (transcript.status === "ok" ? transcriptUsage(transcript.events) : undefined) ?? summary.usage;
+		return {
+			...summary,
+			...(usage ? { usage } : {}),
+			transcript: usableTranscript ? "pi_session" : session?.piSessionFile ? "unavailable" : "ledger",
+			steps,
+		};
+	});
+	const toolCount = agents.reduce((sum, agent) => sum + agent.steps.filter((step) => step.kind === "tool").length, 0);
+	const errorCount = agents.reduce(
+		(sum, agent) =>
+			sum +
+			agent.steps.filter((step) => step.kind === "tool" && step.toolOutcome === "error").length +
+			(agent.steps.some((step) => step.kind === "turn_terminal" && step.status === "failed") ? 1 : 0),
+		0,
+	);
+	const aggregateUsage = agents.reduce<TrajectoryUsage | undefined>(
+		(current, agent) => mergeUsage(current, agent.usage),
+		undefined,
+	);
+	return {
+		invocation: {
+			...invocation,
+			toolCount,
+			errorCount,
+			...(aggregateUsage ? { usage: aggregateUsage } : {}),
+		},
+		agents,
+	};
+}

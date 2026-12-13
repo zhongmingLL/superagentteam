@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>F087 hold-ball message redesign</title>
+<style>
+@font-face{font-family:Inter;font-style:normal;font-weight:100 900;src:url("../../../packages/superagentteam-web/src/assets/fonts/Inter-Variable-latin.woff2") format("woff2")}
+:root{--canvas:#f8fbff;--s1:#fff;--s2:#f1f5f9;--s3:#e8eef7;--line:#e2e8f0;--ink:#0f172a;--body:#334155;--muted:#64748b;--primary:#2563eb;--primary-soft:#dbeafe;--success:#16a34a;--warning:#d97706;--info:#0284c7;--danger:#dc2626;--r-md:8px;--r-lg:12px;--r-xl:16px;--shadow:0 1px 2px rgba(15,23,42,.04),0 10px 30px rgba(15,23,42,.06);--mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 500px at 20% -10%,#eaf3ff 0,transparent 60%),var(--canvas);color:var(--body);font-family:Inter,-apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;font-size:13px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.page{max-width:860px;margin:0 auto;padding:48px 28px 64px}
+.page-title{font-size:22px;line-height:1.2;letter-spacing:-.02em;color:var(--ink);margin:0 0 6px;font-weight:650}
+.page-sub{color:var(--muted);font-size:12px;margin:0 0 32px}
+.section-label{display:flex;align-items:center;gap:8px;margin:28px 0 10px;color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.section-label:before{content:"";width:18px;height:1px;background:var(--line)}
+.thread{display:flex;flex-direction:column;gap:4px}
+.hold-msg{max-width:720px}
+.hold-head{display:flex;align-items:center;gap:8px;padding:0 2px;margin-bottom:5px}
+.hold-icon{width:22px;height:22px;border-radius:7px;background:linear-gradient(145deg,#e0f2fe,#dbeafe);border:1px solid #bae6fd;color:var(--info);display:grid;place-items:center;font-size:13px;font-weight:700}
+.hold-name{font-size:12px;font-weight:650;color:var(--ink)}
+.hold-time{font-size:11px;color:var(--muted)}
+.status-pill{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;font-size:10.5px;font-weight:650;letter-spacing:.01em;border:1px solid transparent}
+.status-pill.is-active{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+.status-pill.is-active i{width:6px;height:6px;border-radius:50%;background:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.12);animation:pulse 1.8s ease-out infinite}
+.status-pill.is-success{background:#f0fdf4;color:#15803d;border-color:#bbf7d0}
+.status-pill.is-muted{background:var(--s2);color:var(--muted);border-color:var(--line)}
+.status-pill.is-warn{background:#fffbeb;color:#b45309;border-color:#fde68a}
+.hold-bubble{background:var(--s1);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.hold-main{padding:14px 16px 12px}
+.hold-title-row{display:flex;align-items:flex-start;gap:12px;justify-content:space-between}
+.hold-title{margin:0;font-size:14.5px;line-height:1.35;font-weight:650;color:var(--ink);letter-spacing:-.01em}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:6px;background:var(--s2);border:1px solid var(--line);color:var(--body);font-size:10.5px;font-weight:550;white-space:nowrap}
+.chip.is-mode{background:#f0f9ff;border-color:#bae6fd;color:#0369a1}
+.countdown{margin-top:14px;padding:10px 12px;border-radius:10px;background:linear-gradient(180deg,#f8fbff,#f1f7ff);border:1px solid #dbeafe}
+.count-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.count-main{font-size:13px;font-weight:650;color:#1e3a8a}
+.count-main b{font-variant-numeric:tabular-nums;font-weight:750}
+.count-side{font-size:10.5px;color:#64748b;white-space:nowrap}
+.bar{height:4px;border-radius:99px;background:#dbeafe;margin-top:9px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#60a5fa,#2563eb)}
+.next{display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:var(--muted);font-size:11.5px;line-height:1.5}
+.next b{color:var(--body);font-weight:600;white-space:nowrap}
+.next span{color:var(--ink);opacity:.82}
+.code{margin-top:12px;border-radius:10px;background:#0b1220;color:#dbeafe;border:1px solid #1e293b;overflow:hidden}
+.code-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:#0f172a;border-bottom:1px solid #1e293b;color:#93c5fd;font-size:10px;font-weight:600;letter-spacing:.04em}
+.code-body{padding:9px 11px;font-family:var(--mono);font-size:11px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.code-body .dim{color:#64748b}
+.cmd-status{display:flex;align-items:center;gap:8px;padding:8px 11px;border-top:1px solid #1e293b;color:#cbd5e1;font-size:10.5px}
+.spinner{width:11px;height:11px;border-radius:50%;border:1.5px solid rgba(147,197,253,.35);border-top-color:#60a5fa;animation:spin 1s linear infinite}
+.hold-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;border-top:1px solid var(--line);background:linear-gradient(180deg,#fff,#fbfdff)}
+.hold-id{font-family:var(--mono);font-size:9.5px;color:#94a3b8;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actions{display:flex;align-items:center;gap:8px;flex:none}
+.btn{height:27px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:var(--s1);color:var(--body);font-size:11px;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--s2)}
+.btn.danger{color:var(--danger);border-color:#fecaca;background:#fff}
+.btn.danger:hover{background:#fef2f2}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.confirm{display:flex;align-items:center;gap:8px}
+.confirm span{font-size:11px;color:var(--muted)}
+.result{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:10px 12px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;font-size:11.5px}
+.result .check{width:18px;height:18px;border-radius:50%;background:#dcfce7;color:#16a34a;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none}
+.result b{display:block;color:#14532d;font-size:12px;margin-bottom:1px}
+.result code{font-family:var(--mono);font-size:10.5px;color:#166534;background:#dcfce7;padding:1px 5px;border-radius:4px}
+.muted-line{margin-top:8px;color:var(--muted);font-size:11.5px}
+.foot-note{display:flex;align-items:center;gap:6px;color:#94a3b8;font-size:10.5px}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(59,130,246,.25)}70%{box-shadow:0 0 0 6px rgba(59,130,246,0)}100%{box-shadow:0 0 0 0 rgba(59,130,246,0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.status-pill.is-active i,.spinner{animation:none}}
+@media (max-width:600px){
+.page{padding:24px 12px 40px}.page-title{font-size:18px}.hold-msg{max-width:none}.hold-main{padding:12px}.hold-title{font-size:13.5px}.count-row{flex-direction:column;gap:2px;align-items:flex-start}.hold-foot{padding:8px 10px}.hold-id{font-size:9px}.btn{height:26px;padding:0 9px}.confirm{gap:6px}.confirm span{font-size:10.5px}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <h1 class="page-title">Hold message redesign</h1>
+  <p class="page-sub">Design review mock — connector message in the timeline, one visual object per hold. No separate top card, no duplicated raw text.</p>
+
+  <div class="section-label">1 · Timer hold, active</div>
+  <div class="thread">
+    <article class="hold-msg" data-testid="hold-message-timer">
+      <header class="hold-head">
+        <span class="hold-icon">◷</span>
+        <span class="hold-name">hold-ball</span>
+        <time class="hold-time">刚刚</time>
+        <span class="status-pill is-active"><i></i>等待中</span>
+      </header>
+      <div class="hold-bubble">
+        <div class="hold-main">
+          <div class="hold-title-row"><h3 class="hold-title">Hub 验证 timer</h3></div>
+          <div class="chips"><span class="chip is-mode">timer</span><span class="chip">hub-test</span><span class="chip">manual</span></div>
+          <div class="countdown">
+            <div class="count-row"><span class="count-main"><b>42 秒</b>后唤醒</span><span class="count-side">最晚 12:14:46 到期</span></div>
+            <div class="bar"><i style="width:68%"></i></div>
+          </div>
+          <div class="next"><b>唤醒后</b><span>看到唤醒后回复 HOLD_WAKE_OK</span></div>
+        </div>
+        <footer class="hold-foot">
+          <span class="hold-id">hold:6d0e… · 单槽</span>
+          <div class="actions"><button class="btn danger">取消等待</button></div>
+        </footer>
+      </div>
+    </article>
+  </div>
+
+  <div class="section-label">2 · Managed command, running</div>
+  <div class="thread">
+    <article class="hold-msg">
+      <header class="hold-head">
+        <span class="hold-icon">◷</span>
+        <span class="hold-name">hold-ball</span>
+        <time class="hold-time">1 分钟前</time>
+        <span class="status-pill is-active"><i></i>运行中</span>
+      </header>
+      <div class="hold-bubble">
+        <div class="hold-main">
+          <div class="hold-title-row"><h3 class="hold-title">跑一次本地构建检查</h3></div>
+          <div class="chips"><span class="chip is-mode">command</span><span class="chip">cwd · /home/ming/agent/project</span><span class="chip">timeout 10s</span></div>
+          <div class="code">
+            <div class="code-head"><span>COMMAND</span><span>global 2/4 · agent 1/1</span></div>
+            <div class="code-body">$ node -e "console.log('HOLD_CMD_OK')"</div>
+            <div class="cmd-status"><span class="spinner"></span>运行中 · 已用 3.2s · 输出会在唤醒消息里带 tail</div>
+          </div>
+          <div class="next"><b>唤醒后</b><span>读取输出，确认构建结果后继续</span></div>
+        </div>
+        <footer class="hold-foot">
+          <span class="hold-id">hold:9f21… · 进程组 1 个</span>
+          <div class="actions"><button class="btn danger">取消等待</button></div>
+        </footer>
+      </div>
+    </article>
+  </div>
+
+  <div class="section-label">3 · Cancel confirmation</div>
+  <div class="thread">
+    <article class="hold-msg">
+      <header class="hold-head">
+        <span class="hold-icon">◷</span>
+        <span class="hold-name">hold-ball</span>
+        <time class="hold-time">刚刚</time>
+        <span class="status-pill is-active"><i></i>等待中</span>
+      </header>
+      <div class="hold-bubble">
+        <div class="hold-main">
+          <div class="hold-title-row"><h3 class="hold-title">Hub 验证 timer</h3></div>
+          <div class="chips"><span class="chip is-mode">timer</span><span class="chip">hub-test</span><span class="chip">manual</span></div>
+          <div class="countdown">
+            <div class="count-row"><span class="count-main"><b>42 秒</b>后唤醒</span><span class="count-side">最晚 12:14:46 到期</span></div>
+            <div class="bar"><i style="width:68%"></i></div>
+          </div>
+          <div class="next"><b>唤醒后</b><span>看到唤醒后回复 HOLD_WAKE_OK</span></div>
+        </div>
+        <footer class="hold-foot">
+          <div class="confirm"><span>确认取消这个等待？</span><button class="btn">保留</button><button class="btn danger">确认取消</button></div>
+        </footer>
+      </div>
+    </article>
+  </div>
+
+  <div class="section-label">4 · Terminal states</div>
+  <div class="thread">
+    <article class="hold-msg">
+      <header class="hold-head">
+        <span class="hold-icon">◷</span>
+        <span class="hold-name">hold-ball</span>
+        <time class="hold-time">2 分钟前</time>
+        <span class="status-pill is-success">已唤醒</span>
+      </header>
+      <div class="hold-bubble">
+        <div class="hold-main">
+          <div class="hold-title-row"><h3 class="hold-title">跑一次本地构建检查</h3></div>
+          <div class="result"><span class="check">✓</span><div><b>命令完成 · exit 0</b><code>HOLD_CMD_OK</code><div class="muted-line">输出 tail 已随唤醒消息送达；完整日志 operator-only。</div></div></div>
+        </div>
+        <footer class="hold-foot"><span class="hold-id">hold:9f21… · command</span><span class="foot-note">12:14:05 唤醒 · 已结束</span></footer>
+      </div>
+    </article>
+
+    <article class="hold-msg" style="margin-top:10px">
+      <header class="hold-head">
+        <span class="hold-icon">◷</span>
+        <span class="hold-name">hold-ball</span>
+        <time class="hold-time">3 分钟前</time>
+        <span class="status-pill is-muted">已取消</span>
+      </header>
+      <div class="hold-bubble">
+        <div class="hold-main">
+          <div class="hold-title-row"><h3 class="hold-title">Hub 验证 timer</h3></div>
+          <div class="muted-line">operator 取消了这个等待；未发送唤醒消息。</div>
+        </div>
+        <footer class="hold-foot"><span class="hold-id">hold:6d0e… · timer</span><span class="foot-note">12:13:40 取消</span></footer>
+      </div>
+    </article>
+
+    <article class="hold-msg" style="margin-top:10px">
+      <header class="hold-head">
+        <span class="hold-icon">◷</span>
+        <span class="hold-name">hold-ball</span>
+        <time class="hold-time">1 小时前</time>
+        <span class="status-pill is-warn">已过期</span>
+      </header>
+      <div class="hold-bubble">
+        <div class="hold-main">
+          <div class="hold-title-row"><h3 class="hold-title">等 CI，超时没等到</h3></div>
+          <div class="muted-line">deadline 已过，未收到匹配事件；不再唤醒。</div>
+        </div>
+        <footer class="hold-foot"><span class="hold-id">hold:33aa… · timer</span><span class="foot-note">12:00:00 过期</span></footer>
+      </div>
+    </article>
+  </div>
+</main>
+</body>
+</html>

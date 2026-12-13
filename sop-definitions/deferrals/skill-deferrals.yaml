@@ -1,0 +1,6 @@
+# Explicit migration ledger for SOP skills that are referenced by a definition
+# but not yet in the curated catalog. F089.2 enforces catalog membership for
+# every skill except these entries; F089.3 removes entries as each skill passes
+# the six-gate migration.
+schema: superagentteam/sop-skill-deferrals@v1
+sops: {}

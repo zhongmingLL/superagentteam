@@ -1,0 +1,19 @@
+#!/usr/bin/env node
+import { runCli } from "./cli/index.ts";
+import { MemoryError } from "./memory/errors.ts";
+import { ControlError } from "./shared/control/errors.ts";
+
+async function main(): Promise<number> {
+	try {
+		return await runCli(process.argv.slice(2));
+	} catch (error) {
+		if (error instanceof ControlError || error instanceof MemoryError) {
+			process.stderr.write(`${JSON.stringify({ error: { code: error.code, message: error.message } })}\n`);
+		} else {
+			process.stderr.write(`${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+		}
+		return 1;
+	}
+}
+
+process.exitCode = await main();

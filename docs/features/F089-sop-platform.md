@@ -147,9 +147,12 @@ operator 在 thread 中明确授权：“这两个 skill 是之前 task-first �
 **Phase status（2026-12-13）：** F089.1 done（PR #463 / merge `5d6156bc8`）；
 F089.2 done（PR #465 / merge `a33a42a7d`）— 6 base skills、catalog
 `layer/sops/load`、canonical `sop-assets/develop-sop/workflow-triggers.yaml`、
-secret / membership / workflow 静态校验、10 项 skill deferral 账本；砚砚 review
-approve（head `751f8b026`，2 个 P2 关闭）；F089.3 next — agent SOP binding +
-worker 注入 + turn trace。
+secret / membership / workflow 静态校验、10 项 skill deferral 账本；F089.3
+in-progress — runtime slice（Slice A+B+C）done：PR #467 / merge `b0f74723b`
+（agent/thread SOP binding、prompt / skill plan、worker 显式注入、
+`SopTurnTrace`、runtime realpath containment、revision drift、rebind/detach
+session seal、definition revision）；砚砚 review approve @ `6fd52330e`；
+Slice D pending — 10 个 dev skill 六门迁移、清空 deferral 账本、创建 role agents。
 
 ## Dependencies
 

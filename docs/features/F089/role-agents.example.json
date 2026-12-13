@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "agents": [
+    {
+      "id": "architect-agent",
+      "mentionPatterns": ["@architect"],
+      "displayName": "Architect Agent",
+      "contextWindow": 128000,
+      "roleId": "architect",
+      "sopDefinitionId": "development",
+      "roleDescription": "开发 SOP 架构师：负责设计、架构、计划、AC 与设计真相。",
+      "restrictions": ["不替代 coder 实现"],
+      "strengths": ["architecture", "design", "planning"],
+      "accountRef": "main",
+      "defaultModel": "m1",
+      "sessionChain": true,
+      "enabled": true
+    },
+    {
+      "id": "coder-agent",
+      "mentionPatterns": ["@coder"],
+      "displayName": "Coder Agent",
+      "contextWindow": 128000,
+      "roleId": "coder",
+      "sopDefinitionId": "development",
+      "roleDescription": "开发 SOP 编码：负责实现、自检、测试、修复与 merge 执行。",
+      "restrictions": ["不审自己的变更"],
+      "strengths": ["implementation", "testing", "debugging"],
+      "accountRef": "main",
+      "defaultModel": "m1",
+      "sessionChain": true,
+      "enabled": true
+    },
+    {
+      "id": "reviewer-agent",
+      "mentionPatterns": ["@reviewer"],
+      "displayName": "Reviewer Agent",
+      "contextWindow": 128000,
+      "roleId": "reviewer",
+      "sopDefinitionId": "development",
+      "roleDescription": "开发 SOP 检视：非作者代码检视，可自行运行测试；findings 带 severity + stance。",
+      "restrictions": ["不修改被审变更", "不批准自己的变更"],
+      "strengths": ["code review", "security", "contract analysis"],
+      "accountRef": "main",
+      "defaultModel": "m1",
+      "sessionChain": true,
+      "enabled": true
+    },
+    {
+      "id": "acceptor-agent",
+      "mentionPatterns": ["@acceptor"],
+      "displayName": "Acceptor Agent",
+      "contextWindow": 128000,
+      "roleId": "acceptor",
+      "sopDefinitionId": "development",
+      "roleDescription": "开发 SOP 验收：对照 AC 与约定的可验证结果完成验收与 feature close。",
+      "restrictions": ["不替代 coder 实现", "不替代 reviewer 检视"],
+      "strengths": ["acceptance", "user journey", "vision"],
+      "accountRef": "main",
+      "defaultModel": "m1",
+      "sessionChain": true,
+      "enabled": true
+    }
+  ]
+}

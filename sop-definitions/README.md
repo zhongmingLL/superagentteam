@@ -29,19 +29,18 @@ cross-checks, predicate vocabulary/shape checks, and deterministic compile.
   for role coverage, base prompts, stages, and next roles.
 - Secret scan runs over SOP definitions, workflow-triggers assets, and the
   deferral ledger.
-- Catalog membership is enforced for every stage skill. The ten development
-  SOP skills that have not passed the six-gate migration yet are listed in
-  `sop-definitions/deferrals/skill-deferrals.yaml` with phase `F089.3`; a
-  missing skill without a deferral is an error.
+- Catalog membership is enforced for every stage skill. The F089.3 deferral
+  ledger is now empty: all ten development SOP skills are in the curated
+  catalog after the six-gate migration. A missing skill without a deferral is
+  an error.
 
-Remaining deferred check:
-
-- F089.3: `revision = sha256(canonical_json)` (§2.5.10), when thread pinning
-  needs it.
+- `revision = sha256(canonical_json)` (§2.5.10) is generated into
+  `sop-definition.generated.ts` and used by thread binding / runtime drift
+  checks.
 
 Static validation resolves `base_prompt_file` through `realpath` and rejects
-symlink escape. F089.3 daemon injection must independently re-check containment;
-the static validator is not a runtime sandbox.
+symlink escape. Daemon injection independently re-checks containment at runtime
+(`domains/sop-platform/plan.ts`); the static validator is not a runtime sandbox.
 
 `stage.description` remains optional in the validator, matching the 0022 §2.2
 field table.

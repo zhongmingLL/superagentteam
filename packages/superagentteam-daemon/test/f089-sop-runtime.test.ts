@@ -164,10 +164,10 @@ describe("F089.3 SOP-bound runtime turn", () => {
 			actingRole: "coder",
 			agentSopDefinitionId: "development",
 			agentSopRoleId: "coder",
-			sopSkillIds: [],
 			degraded: "sop_narrative_missing",
 		});
 		expect(turn!.sopTrace!.baseSkillIds.length).toBeGreaterThanOrEqual(7);
+		expect(turn!.sopTrace!.sopSkillIds).toContain("superagentteam-tdd");
 		expect(turn!.sopTrace!.promptPlanHash).toMatch(/^[0-9a-f]{64}$/u);
 	});
 });

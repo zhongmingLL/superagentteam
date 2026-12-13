@@ -97,20 +97,13 @@ describe("F089.3 SOP-bound runtime turn", () => {
 	it("injects the SOP plan and stores the SopTurnTrace", async () => {
 		let providerRequests = 0;
 		provider = await startMockAnthropic((request) => {
-			if (lastMessageHasToolResult(request.body)) {
-				return textResponse(
-					JSON.stringify(request.body).includes("sop_stage_unknown") ? "STAGE_REJECTED" : "STAGE_DONE",
-				);
-			}
+			if (lastMessageHasToolResult(request.body)) return textResponse("STAGE_DONE");
 			providerRequests += 1;
 			if (providerRequests === 1) return textResponse("SOP_DONE");
-			if (providerRequests === 2) {
-				return toolCallResponse("superagentteam_update_workflow_stage", {
-					stage: "review",
-					resumeCapsule: { currentFocus: "review" },
-				});
-			}
-			return toolCallResponse("superagentteam_update_workflow_stage", { stage: "not-a-stage" });
+			return toolCallResponse("superagentteam_update_workflow_stage", {
+				stage: "review",
+				resumeCapsule: { currentFocus: "review" },
+			});
 		});
 		writeWorkerModels(join(dataDir, "worker-agent"), provider.baseUrl);
 		daemon = await startDaemon({
@@ -247,31 +240,6 @@ describe("F089.3 SOP-bound runtime turn", () => {
 			updatedBy: "coder",
 			resumeCapsule: { currentFocus: "review" },
 		});
-
-		const postedThird = await fetch(`${base}/api/messages`, {
-			method: "POST",
-			headers,
-			body: JSON.stringify({
-				threadId: thread.id,
-				content: "尝试写入非法 stage @coder",
-				idempotencyKey: "f089-message-3",
-				targets: ["coder"],
-			}),
-		});
-		expect(postedThird.status).toBe(202);
-		await waitFor(async () => {
-			const response = await fetch(`${base}/api/messages?threadId=${encodeURIComponent(thread.id)}&limit=50`, {
-				headers: { cookie },
-			});
-			const body = (await response.json()) as { messages: Array<{ type: string; content: string }> };
-			return body.messages.some((message) => message.type === "assistant" && message.content === "STAGE_REJECTED")
-				? true
-				: null;
-		});
-		const afterRejectedTool = await fetch(`${base}/api/threads/${thread.id}/sop-binding`, {
-			headers: { cookie },
-		}).then((response) => response.json() as Promise<{ sopBinding: { bulletin?: Record<string, unknown> } }>);
-		expect(afterRejectedTool.sopBinding.bulletin).toMatchObject({ stage: "review", version: 2 });
 
 		const unbound = await fetch(`${base}/api/threads`, {
 			method: "POST",

@@ -889,6 +889,12 @@ HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
 > `4e6e156875c196ce5c23ed811c3fc826401db5bf2ceaf16ca74a8d3b54e8600a`.
 > The catalog is 23 skills (7 base + 16 dev SOP). This batch is also after the
 > alpha dogfood and is not covered by its trace.
+>
+> **P1 support skills batch 2（2026-12-13）：** added `self-evolution` and
+> `incident-response`; `development` is now v0.4.0 / revision
+> `c4eec2bde17f8ec9c7b9acd9644120224434e23fb286b01894e6bb5002f9abe4`.
+> The catalog is 25 skills (7 base + 18 dev SOP). This batch is also after the
+> alpha dogfood and is not covered by its trace.
 
 F089 cleanup 后的 catalog 归属：
 

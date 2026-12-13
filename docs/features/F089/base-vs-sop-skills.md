@@ -131,6 +131,9 @@ development SOP skills below are now in the catalog with `layer: sop` /
 P1 支撑批次 1 已迁移：`collaborative-thinking` / `source-audit` /
 `writing-skills`（`development` v0.3.0）。其余支撑 skill 仍按 inventory 分批。
 
+P1 支撑批次 2 已迁移：`self-evolution` / `incident-response`
+（`development` v0.4.0）。
+
 ### 4.3 需要 re-scope 的旧多 Agent skill
 
 以下 skill 来自 task-first 时代，不能直接按原矩阵进入 thread-first SOP：

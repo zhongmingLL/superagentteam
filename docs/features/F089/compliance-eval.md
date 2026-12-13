@@ -13,7 +13,7 @@ related_features: [F089]
 > 评估对象：`development` SOP v0.1.0 / revision
 > `d609d27889114770318b14bc2493c6c7e27d68af9f28453e1f27b84d373c5682`
 > （dogfood 时的 revision；F089.4 review 后 definition 已更新到
-> `4e6e156875c196ce5c23ed811c3fc826401db5bf2ceaf16ca74a8d3b54e8600a` / v0.3.0，
+> `c4eec2bde17f8ec9c7b9acd9644120224434e23fb286b01894e6bb5002f9abe4` / v0.4.0，
 > 见 §2 注）
 > 的一个真实开发 thread。
 > 证据优先级：`SopTurnTrace` > reviewer verdict / PR / merge commit >
@@ -35,7 +35,7 @@ related_features: [F089]
 |---|---|
 | Alpha checkout | `/home/ming/agent/superagentteam-alpha` @ `e502396e5`（main） |
 | 隔离栈 | web `3007` / daemon `3016`；data `/home/ming/.superagentteam-alpha/data`；runtime `3005` / `3014` 未触碰 |
-| SOP | `development` v0.1.0（dogfood）；current v0.3.0 / revision `4e6e1568...` |
+| SOP | `development` v0.1.0（dogfood）；current v0.4.0 / revision `c4eec2bd...` |
 | Thread | `thread:0fdeaa8e4211d9b384b72522addb6956`（projectPath `/home/ming/agent/superagentteam-dogfood`） |
 | Binding | architect→architect-agent、coder→coder-agent、reviewer→reviewer-agent、acceptor→acceptor-agent、operator→human:operator；binding active |
 | Role agents | alpha 安装级 catalog 按 `docs/features/F089/role-agents.example.json` 实例化 4 个 role agents；经真实 `validateCatalog` 通过 |
@@ -59,6 +59,10 @@ related_features: [F089]
 > **Post-dogfood P1 support skills（2026-12-13）：** `collaborative-thinking` /
 > `source-audit` / `writing-skills` 已加入 catalog 与 SOP 定义，definition 升到
 > v0.3.0 / `4e6e1568...`；同样不在本次 dogfood trace 中。
+>
+> **Post-dogfood P1 batch 2（2026-12-13）：** `self-evolution` /
+> `incident-response` 已加入 catalog 与 SOP 定义，definition 升到 v0.4.0 /
+> `c4eec2bd...`；同样不在本次 dogfood trace 中。
 >
 > **Post-dogfood stage bulletin：** F089.4 review 还增加了 thread-first stage
 > 告示牌：`ThreadSopBinding.bulletin`（stage / version / batonHolder / nextSkill /

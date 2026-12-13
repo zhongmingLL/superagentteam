@@ -61,6 +61,8 @@ export interface WorkerHandle {
 	/** pi session identity reported by the spawn port (resume continuity). */
 	piSessionId: string | null;
 	piSessionFile: string | null;
+	/** F091: system prompt revision written at spawn; null when no prompt was injected. */
+	systemPromptRevision: string | null;
 }
 
 export interface WorkerPoolMetrics {
@@ -89,6 +91,8 @@ export class WorkerPool {
 	private readonly acquiredAt = new Map<string, number>();
 	/** Credential token currently installed in each live worker's env. */
 	private readonly credentialTokens = new Map<string, string>();
+	/** F091: spawn-time system prompt revision per live worker. */
+	private readonly systemPromptRevisions = new Map<string, string | null>();
 	private metrics: WorkerPoolMetrics = {
 		spawnCount: 0,
 		spawnMsTotal: 0,
@@ -150,7 +154,7 @@ export class WorkerPool {
 		poolKey: WorkerPoolKey,
 		session: AgentSession,
 		credentialToken: string,
-		options?: { skillPaths?: readonly string[]; systemPrompt?: string },
+		options?: { skillPaths?: readonly string[]; systemPrompt?: string; systemPromptRevision?: string },
 	): Promise<WorkerHandle> {
 		const now = this.now();
 		const existing = this.bindings.getBySession(session.id);
@@ -164,9 +168,15 @@ export class WorkerPool {
 				worker.poolKey.provider === poolKey.provider &&
 				worker.poolKey.model === poolKey.model &&
 				worker.poolKey.thinkingLevel === poolKey.thinkingLevel;
+			// pi reads --append-system-prompt only at spawn. A worker spawned with
+			// a different prompt revision cannot be reused, or the turn's audit
+			// revision and the worker's actual prompt would diverge.
+			const samePromptRevision =
+				options?.systemPromptRevision === undefined ||
+				this.systemPromptRevisions.get(existing.workerId) === options.systemPromptRevision;
 			if (worker && sameKey) {
 				const connection = this.liveConnections.get(existing.workerId);
-				if (connection && this.credentialTokens.get(existing.workerId) === credentialToken) {
+				if (connection && samePromptRevision && this.credentialTokens.get(existing.workerId) === credentialToken) {
 					// Renew the lease ONLY on an actual reuse return — a zombie
 					// row without a live connection must not get its lease
 					// extended before we fall through to a fresh spawn (review).
@@ -182,15 +192,19 @@ export class WorkerPool {
 						spawnMs: 0,
 						piSessionId: session.piSessionId,
 						piSessionFile: session.piSessionFile,
+						systemPromptRevision: this.systemPromptRevisions.get(existing.workerId) ?? null,
 					};
 				}
 				// A live worker from an older turn carries the old credential
-				// token. Never reuse it: retire it and spawn with this turn's
-				// token so A2A control auth cannot silently use stale capability.
+				// token or an older spawn-time system prompt. Never reuse it:
+				// retire it and spawn with this turn's token/prompt so A2A
+				// control auth cannot use stale capability and the audit
+				// revision matches the prompt the worker actually received.
 				if (connection) {
 					this.credentialTokens.delete(existing.workerId);
 					this.liveConnections.delete(existing.workerId);
-					await connection.finish("token-rotation").catch(() => {});
+					this.systemPromptRevisions.delete(existing.workerId);
+					await connection.finish(samePromptRevision ? "token-rotation" : "prompt-revision").catch(() => {});
 					this.workers.release(existing.workerId, now);
 					this.bindings.unbind(session.id, existing.generation);
 					this.spawnPort.dispose?.(existing.workerId);
@@ -215,6 +229,7 @@ export class WorkerPool {
 		const binding = this.bindings.bind({ agentSessionId: session.id, workerId, now });
 		this.liveConnections.set(workerId, spawned.connection);
 		this.credentialTokens.set(workerId, credentialToken);
+		this.systemPromptRevisions.set(workerId, options?.systemPromptRevision ?? null);
 		this.metrics.spawnCount += 1;
 		this.metrics.spawnMsTotal += spawned.spawnMs;
 		this.metrics.spawnMsMax = Math.max(this.metrics.spawnMsMax, spawned.spawnMs);
@@ -228,6 +243,7 @@ export class WorkerPool {
 			spawnMs: spawned.spawnMs,
 			piSessionId: spawned.piSessionId,
 			piSessionFile: spawned.piSessionFile,
+			systemPromptRevision: options?.systemPromptRevision ?? null,
 		};
 	}
 
@@ -246,6 +262,7 @@ export class WorkerPool {
 		}
 		this.liveConnections.delete(handle.workerId);
 		this.credentialTokens.delete(handle.workerId);
+		this.systemPromptRevisions.delete(handle.workerId);
 		await handle.connection.finish("turn-complete").catch(() => {});
 		this.workers.release(handle.workerId, now);
 		this.bindings.unbind(handle.agentSessionId, handle.generation);
@@ -261,6 +278,7 @@ export class WorkerPool {
 		const now = this.now();
 		for (const [workerId, connection] of this.liveConnections) {
 			this.credentialTokens.delete(workerId);
+			this.systemPromptRevisions.delete(workerId);
 			await connection.finish(reason).catch(() => {});
 			this.workers.release(workerId, now);
 			this.spawnPort.dispose?.(workerId);

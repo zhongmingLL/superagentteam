@@ -1,9 +1,10 @@
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentSession } from "@superagentteam/shared/types";
+import type { AgentSession, SopTurnTrace } from "@superagentteam/shared/types";
 import { describe, expect, it } from "vitest";
 
+import { withInjectedSystemPromptRevision } from "../src/domains/execution/turn.ts";
 import { buildSystemPrompt } from "../src/domains/system-prompt/builder.ts";
 import { buildPiWorkerArgs, writeWorkerSystemPrompt } from "../src/domains/workers/pi-spawn.ts";
 
@@ -51,6 +52,35 @@ describe("F091 SAT SystemPromptBuilder", () => {
 			"role",
 			"sop-stage",
 		]);
+	});
+
+	it("records the spawn-time injected revision separately from the built revision", () => {
+		const trace: SopTurnTrace = {
+			sopDefinitionId: null,
+			sopVersion: null,
+			sopRevision: null,
+			actingRole: null,
+			agentSopDefinitionId: null,
+			agentSopRoleId: null,
+			promptPlanHash: "prompt-plan",
+			roleBasePromptHash: null,
+			roleOverlayHash: null,
+			planHash: "plan",
+			baseSkillIds: [],
+			sopSkillIds: [],
+			taskSkillIds: [],
+			skillContentHashes: {},
+			stageHint: "review",
+		};
+
+		const injected = withInjectedSystemPromptRevision(trace, "sha256-built", "sha256-spawned");
+		expect(injected.systemPromptRevision).toBe("sha256-spawned");
+		expect(injected.builtSystemPromptRevision).toBe("sha256-built");
+		expect(injected.stageHint).toBe("review");
+
+		const noSnapshot = withInjectedSystemPromptRevision(trace, "sha256-built", null);
+		expect(noSnapshot.systemPromptRevision).toBeUndefined();
+		expect(noSnapshot.builtSystemPromptRevision).toBe("sha256-built");
 	});
 
 	it("injects the compiled prompt through --append-system-prompt, not --system-prompt", () => {

@@ -781,6 +781,10 @@ base。开发 SOP 的 `workflow-triggers.yaml` 在 F089.2 落地，role base pro
 > `## SOP stage` / `Current SOP stage: <stage>`（来自
 > `ThreadSopBinding.bulletin`）；不把 SOP narrative、gates 或 role prompt
 > 搬进 system prompt。该行是告示牌，不控制 flow / custody / gate。
+> pi 只在 spawn 时读取 `--append-system-prompt`，因此 pool 以
+> `systemPromptRevision` 作为复用兼容键：revision 变化时重开 worker。
+> `SopTurnTrace.systemPromptRevision` 记录 spawn-time 实际注入值，
+> `builtSystemPromptRevision` 记录本轮构建值，二者不一致时审计可发现。
 
 **roleDescription overlay 的边界：** 它排在 role base prompt 之后，用于补充
 当前 agent 的风格 / 强项 / 特点；不能删除或放宽 role base prompt 里的硬约束、

@@ -70,3 +70,9 @@ AC-1..AC-6 in `docs/features/F091-system-prompt-builder.md`.
   means no section. No SOP narrative / gates / role prompt is moved into system prompt.
 - Verification: `f091-system-prompt` with/without hint; `f089-sop-runtime` real-worker provider
   system prompt contains `Current SOP stage: impl`; revision changes with the stage hint.
+- Audit fix (2026-12-14 review P2): the worker handle carries the spawn-time prompt revision;
+  the pool retires/re-spawns when the requested revision differs (pi reads
+  `--append-system-prompt` only at spawn). `SopTurnTrace.systemPromptRevision` records the
+  actual injected revision and `builtSystemPromptRevision` keeps the per-turn built value.
+  `f089-sop-runtime` now verifies the next turn after a stage change gets the fresh `review`
+  snapshot; the pool test covers no-reuse across revisions.

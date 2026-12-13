@@ -33,7 +33,7 @@ export interface TurnContext {
 	sopTrace?: SopTurnTrace;
 	/** F091: SAT-level system prompt appended to pi's default prompt. */
 	systemPrompt?: string;
-	/** F091: revision of the injected system prompt. */
+	/** F091: revision built for this turn; the actually injected revision lands on SopTurnTrace after worker acquisition. */
 	systemPromptRevision?: string;
 }
 
@@ -325,9 +325,7 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			system_prompt_revision: systemPromptPlan.revision,
 			...(prepared.sourceMessageId !== null ? { source_record_id: prepared.sourceMessageId } : {}),
 		});
-		const sopTrace = sopTurnPlan
-			? { ...sopTurnPlan.trace, systemPromptRevision: systemPromptPlan.revision }
-			: undefined;
+		const sopTrace = sopTurnPlan ? sopTurnPlan.trace : undefined;
 		return {
 			window,
 			prompt,

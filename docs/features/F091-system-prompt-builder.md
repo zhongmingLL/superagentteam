@@ -44,8 +44,10 @@ Clowder 的 `SystemPromptBuilder` 是兼容门面，真正组装在 hook pipelin
    - 不替代 pi 默认 preamble，不改变 tools / rules / skills / cwd sections。
 
 3. **可观测**
-   - `SopTurnTrace` 增加可选 `systemPromptRevision`；
-   - stage signboard 变化会改变 system prompt revision，trace 记录实际注入的 revision；
+   - `SopTurnTrace.systemPromptRevision` 记录 worker spawn 时**实际注入**的 revision；
+     本轮构建值另存 `builtSystemPromptRevision` 作对照；
+   - system prompt revision 变化时 pool 不复用旧 worker（pi 只在 spawn 读 append 文件），
+     避免 trace 与实际注入不一致；
    - `route_context_assembled` 日志记录 revision；
    - 不把 system prompt 正文写入日志或 trace。
 
@@ -68,10 +70,10 @@ Clowder 的 `SystemPromptBuilder` 是兼容门面，真正组装在 hook pipelin
 - **AC-1**：`buildSystemPrompt` 对 architect / coder / reviewer / acceptor / generic 都产出确定文本与 `sha256-` revision。
 - **AC-2**：输出包含 identity、A2A collaboration、governance、role contract 四段；thread 有 active bulletin 时额外一行 `Current SOP stage`；不包含 SOP narrative、SOP gates 或 thread history。
 - **AC-3**：worker 启动参数包含 `--append-system-prompt <path>`，不包含 `--system-prompt`；文件内容等于 builder 输出。
-- **AC-4**：`SopTurnTrace.systemPromptRevision` 与实际注入 revision 一致；日志不包含 prompt 正文。
+- **AC-4**：`SopTurnTrace.systemPromptRevision` 与 worker spawn 时实际注入 revision 一致，`builtSystemPromptRevision` 记录本轮构建值；日志不包含 prompt 正文。
 - **AC-5**：现有 `f089-sop-turn-plan` / `f089-sop-thread-binding` / daemon tests 全过；pi kernel 零改动。
 - **AC-6**：同一 thread 的第二次 turn（session reuse）provider request 仍包含 L0；如未来 provider 行为不支持，记录为 gap，不假装生效。
-- **AC-7**：real-worker `f089-sop-runtime` 的 provider request 能看到 SAT L0 / A2A 段；`SopTurnTrace.systemPromptRevision` 与注入 revision 一致。
+- **AC-7**：real-worker `f089-sop-runtime` 的 provider request 能看到 SAT L0 / A2A 段；`SopTurnTrace.systemPromptRevision` 与注入 revision 一致，且 audit 可区分 built / injected。
 - **AC-8**：thread 有 active `bulletin.stage` 时，system prompt 只有一行 `## SOP stage` signboard（stage 值正确）；无 bulletin 时没有该段；`systemPromptRevision` 覆盖该行。
 
 ## Risks
@@ -110,14 +112,17 @@ Clowder 的 `SystemPromptBuilder` 是兼容门面，真正组装在 hook pipelin
 
 - Operator 确认：Clowder 的 D14 阶段提示是 per-turn system prompt 的一行 signboard；SAT 同意在 system prompt 也增加一行。
 - 实现：`SystemPromptOptions.sopStageHint` + `## SOP stage` 可选段；`route.ts` 从 `SopTurnPlan.trace.stageHint` 传入；无 bulletin 时不生成；不包含 SOP narrative / gates。
-- 验证：`f091-system-prompt` 覆盖有/无 stage；`f089-sop-runtime` real-worker 两轮 provider system prompt 均含 `Current SOP stage: impl`；`systemPromptRevision` 随 stage 变化。
+- 审计修复（2026-12-14 review P2）：worker handle 携带 spawn-time revision；pool 在 revision 变化时重开 worker；`SopTurnTrace.systemPromptRevision` 记录实际注入值，`builtSystemPromptRevision` 记录本轮构建值。`f089-sop-runtime` 增加第三轮验证 stage=review 的新 snapshot；pool 单测覆盖不同 revision 不复用。
+- 验证：`f091-system-prompt` 覆盖有/无 stage 与 built/injected 分离；`f089-sop-runtime` real-worker 前两轮 provider system prompt 为 turn 起点 `impl`，stage 变为 `review` 后的下一轮 provider prompt 含 `Current SOP stage: review`；trace actual = built。
 - 边界：这只是 signboard；stage 不控制 flow / custody / gate；完整 SOP 仍由 turn slice + gates 承担。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
 - B: implemented `packages/superagentteam-daemon/test/f089-sop-runtime.test.ts` — real worker + mock provider;
-  both the first and second turn's provider request contain `SAT L0` / `A2A collaboration` /
-  `Current SOP stage: impl`, and `SopTurnTrace.systemPromptRevision` matches the injected revision.
+  the first two turns' provider requests contain `SAT L0` / `A2A collaboration` /
+  the turn-start `Current SOP stage: impl`; after the stage changes to review, the next turn's
+  request contains `Current SOP stage: review`; `SopTurnTrace.systemPromptRevision` matches the
+  injected spawn-time revision and `builtSystemPromptRevision` records the same build.
 - U: n/a — this feature does not add a Hub page or user-visible control; the effect is
   observed through the provider request and runtime trace.
 - P: n/a — isolated temp stack + mock Anthropic provider; no external provider or release path.

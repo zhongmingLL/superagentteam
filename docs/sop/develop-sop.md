@@ -147,7 +147,7 @@ stage 是告示牌，不是必须串行的状态机。`required` 表示“必须
 - 每条 AC 有证据与处置；未满足项当轮补、明确删除或 operator 签字。
 - 用户可见 / 愿景变化的 feature 需要独立愿景守护；acceptor 唯一 accountable。
 - 区分 `implemented` / `verified locally` / `merged` / `live` / `accepted`。
-- 同步 feature doc、BACKLOG、架构 / 报告真相；不以 PR merged 代替 close。
+- 同步 feature doc、BACKLOG、架构 / 报告真相；不以 PR merged 代替 close。`BACKLOG` 的 done 行保留并更新状态，不删除（本项目 override）。
 
 ## 6. 命令入口
 

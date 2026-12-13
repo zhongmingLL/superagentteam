@@ -73,6 +73,39 @@ function developmentBinding(): NonNullable<Thread["sopBinding"]> {
 	};
 }
 
+function fixtureDefinitions(): typeof SOP_DEFINITIONS_BY_ID {
+	return {
+		fixture: {
+			id: "fixture",
+			slug: "fixture-sop",
+			label: "Fixture",
+			version: "0.1.0",
+			status: "active",
+			roles: ["coder"],
+			platformAuthorities: [],
+			humanOnlyAuthorities: [],
+			stages: ["impl"],
+			gates: [],
+			lanes: [],
+			skills: [],
+			stageSkillsByRole: { coder: [] },
+			revision: "r1",
+		},
+	} as unknown as typeof SOP_DEFINITIONS_BY_ID;
+}
+
+function fixtureBinding(): NonNullable<Thread["sopBinding"]> {
+	return {
+		sopDefinitionId: "fixture",
+		sopVersion: "0.1.0",
+		sopRevision: "r1",
+		roleAssignments: {},
+		boundAt: 1,
+		boundBy: "u1",
+		status: "active",
+	};
+}
+
 describe("F089.3 SOP prompt / skill plan", () => {
 	it("returns base-only for a generic unbound thread", () => {
 		const planner = createSopPlanner({ catalog: catalog() });
@@ -176,41 +209,41 @@ describe("F089.3 SOP prompt / skill plan", () => {
 				"",
 			].join("\n"),
 		);
-		const definitions = {
-			fixture: {
-				id: "fixture",
-				slug: "fixture-sop",
-				label: "Fixture",
-				version: "0.1.0",
-				status: "active",
-				roles: ["coder"],
-				platformAuthorities: [],
-				humanOnlyAuthorities: [],
-				stages: ["impl"],
-				gates: [],
-				lanes: [],
-				skills: [],
-				stageSkillsByRole: { coder: [] },
-				revision: "r1",
-			},
-		} as unknown as typeof SOP_DEFINITIONS_BY_ID;
-		const planner = createSopPlanner({ catalog: catalog(), repoRoot, definitions });
+		const planner = createSopPlanner({ catalog: catalog(), repoRoot, definitions: fixtureDefinitions() });
 		expect(() =>
 			planner({
-				thread: thread({
-					sopBinding: {
-						sopDefinitionId: "fixture",
-						sopVersion: "0.1.0",
-						sopRevision: "r1",
-						roleAssignments: {},
-						boundAt: 1,
-						boundBy: "u1",
-						status: "active",
-					},
-				}),
+				thread: thread({ sopBinding: fixtureBinding() }),
 				agent: agent({ sopDefinitionId: "fixture", roleId: "coder" }),
 			}),
 		).toThrowError(/sop_prompt_asset_missing/u);
+	});
+
+	it("degrades with sop_narrative_missing when the narrative is absent", () => {
+		const repoRoot = tempDir("f089-sop-narrative-");
+		const assetRoot = join(repoRoot, "sop-assets", "fixture-sop");
+		mkdirSync(assetRoot, { recursive: true });
+		writeFileSync(
+			join(assetRoot, "workflow-triggers.yaml"),
+			[
+				"schema: superagentteam/sop-workflow-triggers@v1",
+				"sop: fixture",
+				"slug: fixture-sop",
+				"roles:",
+				"  coder:",
+				"    base_prompt: fixture role prompt",
+				"    next_role: coder",
+				"",
+			].join("\n"),
+		);
+		const planner = createSopPlanner({ catalog: catalog(), repoRoot, definitions: fixtureDefinitions() });
+		const plan = planner({
+			thread: thread({ sopBinding: fixtureBinding() }),
+			agent: agent({ sopDefinitionId: "fixture", roleId: "coder" }),
+		});
+		expect(plan.trace.degraded).toBe("sop_narrative_missing");
+		expect(plan.warnings.some((warning) => warning.includes("docs/sop/fixture-sop.md"))).toBe(true);
+		expect(plan.trace.actingRole).toBe("coder");
+		expect(plan.promptPrefix).toContain("fixture role prompt");
 	});
 
 	it("passes skill paths to the worker in base-then-SOP order", () => {

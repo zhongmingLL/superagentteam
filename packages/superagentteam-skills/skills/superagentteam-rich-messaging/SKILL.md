@@ -1,39 +1,41 @@
 ---
 name: superagentteam-rich-messaging
-description: Attach structured rich blocks to a response when they help the reader scan or act on the answer.
-triggers: ["structured answer", "card", "checklist", "diff", "before creating a rich block"]
+description: 当结构化 rich block 能帮助读者扫读或行动时，把它附加到回复。
+triggers: ["结构化回答", "卡片", "清单", "diff", "创建 rich block 前"]
 ---
 
 # SuperAgentTeam rich messaging
 
-Use `superagentteam_create_rich_block` only when a structured block makes the answer easier to read. The text body remains the primary answer; rich blocks are supporting structure.
+只在结构化 block 能让回答更容易读时，使用 `superagentteam_create_rich_block`。
+文字正文仍是主回答；rich block 是辅助结构。
 
-## Choose a block
+## 选择 block
 
-| Kind | Use when | Minimum fields |
+| Kind | 何时用 | 最小字段 |
 |---|---|---|
-| `card` | One decision, result or summary with 2–6 facts | `title` or `bodyMarkdown` |
-| `checklist` | Progress, acceptance items or next steps | `items: [{ id, text, checked? }]` |
-| `diff` | Show a code change without pasting a whole file | `diff` |
-| `media_gallery` | Show 1–8 images already available by URL | `items: [{ url, alt?, caption? }]` |
-| `file` | Point at an existing file | `fileName` (+ optional `url`) |
-| `audio` | Attach an existing audio URL or spoken text | `url` or `text` |
-| `html_widget` | A small read-only visual; sandboxed iframe | `html` |
-| `interactive` | Let the reader choose an option; the choice returns as a user message | `interactiveType`, `options: [{ id, label, description? }]`, optional `messageTemplate` |
+| `card` | 一个决定、结果或摘要，2–6 个事实 | `title` 或 `bodyMarkdown` |
+| `checklist` | 进度、验收项或下一步 | `items: [{ id, text, checked? }]` |
+| `diff` | 展示代码改动，不粘贴整个文件 | `diff` |
+| `media_gallery` | 展示 1–8 张已有 URL 的图片 | `items: [{ url, alt?, caption? }]` |
+| `file` | 指向已有文件 | `fileName`（可选 `url`） |
+| `audio` | 附加已有音频 URL 或口播文本 | `url` 或 `text` |
+| `html_widget` | 小型只读可视化；sandboxed iframe | `html` |
+| `interactive` | 让读者选择；选择会作为用户消息返回 | `interactiveType`、`options: [{ id, label, description? }]`、可选 `messageTemplate` |
 
-Every block needs `{ id, kind, v: 1 }`. Use a stable id per block; repeating the same id replaces it, so retries do not duplicate.
+每个 block 都需要 `{ id, kind, v: 1 }`。每个 block 用稳定 id；重复同一 id 会替换，
+所以重试不会重复。
 
-## Rules
+## 规则
 
-- Prefer 1–3 blocks. Never exceed 20 blocks or 64 KiB per block.
-- Do not create `approval` or permission blocks; those are not part of this surface.
-- Do not use a card or checklist to hide the actual answer. Write the answer first, then add the block.
-- `interactive` options are clickable. Use `select` / `multi-select` / `card-grid` /
-  `confirm`, keep 1–12 stable option ids, and set `messageTemplate` with
-  `{selection}` when the returned text needs a specific shape.
-- For `html_widget`, keep it self-contained and read-only. Do not put secrets or scripts that need network access in it.
+- 优先 1–3 个 block。绝不超过 20 个 block 或单 block 64 KiB。
+- 不要创建 `approval` 或权限 block；它们不属于这个 surface。
+- 不要用 card / checklist 藏住真正答案。先写答案，再加 block。
+- `interactive` 选项可点击。使用 `select` / `multi-select` / `card-grid` /
+  `confirm`，保持 1–12 个稳定 option id；返回文本需要特定形状时设置带
+  `{selection}` 的 `messageTemplate`。
+- `html_widget` 保持自包含、只读。不要放 secret 或需要网络访问的脚本。
 
-## Example
+## 示例
 
 ```json
 {
@@ -51,4 +53,5 @@ Every block needs `{ id, kind, v: 1 }`. Use a stable id per block; repeating the
 }
 ```
 
-If the tool rejects the block, fix the named field or send the information as text. Do not silently drop the block and claim it was attached.
+如果工具拒绝 block，修它点名的字段，或把信息改回文字发送。不要静默丢掉 block
+却声称已经附加。

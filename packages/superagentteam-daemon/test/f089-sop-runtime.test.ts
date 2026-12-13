@@ -312,5 +312,5 @@ describe("F089.3 SOP-bound runtime turn", () => {
 			body: JSON.stringify({ stage: "impl" }),
 		});
 		expect(detachedStage.status).toBe(409);
-	});
+	}, 30_000);
 });

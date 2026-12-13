@@ -30,6 +30,8 @@ export interface Thread {
 	preferredAgents?: string[];
 	/** F073: local-only thread goal injected into agent context. */
 	goal?: ThreadGoal;
+	/** F089.3: explicit SOP binding; absent/null = base-only thread. */
+	sopBinding?: ThreadSopBinding;
 }
 
 export type ThreadGoalStatus = "active" | "paused" | "blocked" | "complete";
@@ -41,6 +43,21 @@ export interface ThreadGoal {
 	tokenBudget?: number | null;
 	revision: number;
 	updatedAt: number;
+}
+
+/** F089.3: roleId -> agent id, or "human:operator" for a human-only authority. */
+export type SopRoleAssignments = Record<string, string>;
+
+/** F089.3: explicit thread SOP binding pinned to the compiled definition revision. */
+export interface ThreadSopBinding {
+	sopDefinitionId: string;
+	sopVersion: string;
+	sopRevision: string;
+	roleAssignments: SopRoleAssignments;
+	boundAt: number;
+	boundBy: string;
+	status: "active" | "detached";
+	rebindReason?: string;
 }
 
 /** F072: user-owned thread label (name + color). */

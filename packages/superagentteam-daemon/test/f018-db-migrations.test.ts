@@ -73,7 +73,7 @@ describe("F018 greenfield migration harness", () => {
 
 	it("applies pending migrations and is idempotent on re-run", () => {
 		const { db } = makeDb();
-		expect(db.migrateUp()).toBe(18);
+		expect(db.migrateUp()).toBe(19);
 		expect(db.migrateUp()).toBe(0);
 		expect(db.appliedVersions().map((row) => row.name)).toEqual([
 			"core",
@@ -94,6 +94,7 @@ describe("F018 greenfield migration harness", () => {
 			"response-reply-to-backfill",
 			"approvals",
 			"approval-materialization",
+			"sop-binding",
 		]);
 	});
 
@@ -119,6 +120,7 @@ describe("F018 greenfield migration harness", () => {
 			"response-reply-to-backfill",
 			"approvals",
 			"approval-materialization",
+			"sop-binding",
 		];
 		for (let length = names.length; length > 0; length -= 1) {
 			expect(db.appliedVersions().map((row) => row.name)).toEqual(names.slice(0, length));
@@ -137,7 +139,26 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).not.toContain("holds");
 		expect(tables).not.toContain("hold_events");
 		expect(tables).not.toContain("hold_commands");
-		expect(db.migrateUp()).toBe(18);
+		expect(db.migrateUp()).toBe(19);
+	});
+
+	it("adds SOP binding / trace JSON columns with object checks", () => {
+		const { db } = makeDb();
+		db.migrateUp();
+		const threadCols = (db.db.prepare("PRAGMA table_info(threads)").all() as Array<{ name: string }>).map(
+			(row) => row.name,
+		);
+		const turnCols = (db.db.prepare("PRAGMA table_info(turn_executions)").all() as Array<{ name: string }>).map(
+			(row) => row.name,
+		);
+		expect(threadCols).toContain("sop_binding_json");
+		expect(turnCols).toContain("sop_trace_json");
+		db.db
+			.prepare(
+				"INSERT INTO threads (id, project_path, created_by, last_active_at, created_at, updated_at) VALUES ('t1', '/tmp', 'u', 1, 1, 1)",
+			)
+			.run();
+		expect(() => db.db.prepare("UPDATE threads SET sop_binding_json = '[]' WHERE id = 't1'").run()).toThrow(/CHECK/i);
 	});
 
 	it("adds rich_blocks_json to response_drafts with an empty-array default", () => {
@@ -174,6 +195,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).toContain("multi_mention_requests");
 		expect(tables).toContain("multi_mention_responses");
 		expect(tables).toContain("multi_mention_callbacks");
+		expect(db.migrateDown()).toBe(true); // sop-binding
 		expect(db.migrateDown()).toBe(true); // approval-materialization
 		expect(db.migrateDown()).toBe(true); // approvals
 		expect(db.migrateDown()).toBe(true); // response-reply-to-backfill

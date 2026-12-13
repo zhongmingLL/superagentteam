@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { TurnExecution, TurnExecutionStatus } from "@superagentteam/shared/types";
+import type { SopTurnTrace, TurnExecution, TurnExecutionStatus } from "@superagentteam/shared/types";
 import { canonicalJson } from "../canonical.ts";
 
 // -------------------------------------------------------- turns (§3.6/§4.3)
@@ -12,6 +12,7 @@ interface TurnRow {
 	agent_id: string;
 	execution_kind: "ordinary" | "routing_guard";
 	causal_json: string;
+	sop_trace_json: string | null;
 	status: TurnExecutionStatus;
 	terminal_reason: string | null;
 	started_at: number;
@@ -27,6 +28,7 @@ function mapTurn(row: TurnRow): TurnExecution {
 		agentId: row.agent_id,
 		executionKind: row.execution_kind,
 		causal: JSON.parse(row.causal_json) as TurnExecution["causal"],
+		sopTrace: row.sop_trace_json ? (JSON.parse(row.sop_trace_json) as SopTurnTrace) : null,
 		status: row.status,
 		terminalReason: row.terminal_reason,
 		startedAt: row.started_at,
@@ -117,6 +119,15 @@ export class TurnExecutionStore {
 			| TurnRow
 			| undefined;
 		return row ? mapTurn(row) : null;
+	}
+
+	/** F089.3: attach the resolved SOP prompt / skill plan audit to this turn. */
+	setSopTrace(turnExecutionId: string, trace: SopTurnTrace): boolean {
+		return (
+			this.db
+				.prepare("UPDATE turn_executions SET sop_trace_json = ? WHERE turn_execution_id = ?")
+				.run(JSON.stringify(trace), turnExecutionId).changes > 0
+		);
 	}
 
 	listByInvocation(invocationId: string): TurnExecution[] {

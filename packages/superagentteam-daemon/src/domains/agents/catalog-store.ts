@@ -18,6 +18,8 @@ export interface CreateAgentInput {
 	defaultModel: string;
 	thinkingLevel?: AgentThinkingLevel;
 	roleId: string;
+	/** F089.3: optional SOP binding; roleId must match the SOP role when set. */
+	sopDefinitionId?: string;
 	roleDescription?: string;
 	enabled?: boolean;
 	contextWindow?: number;
@@ -32,6 +34,8 @@ export interface UpdateAgentInput {
 	defaultModel?: string;
 	thinkingLevel?: AgentThinkingLevel | null;
 	roleId?: string;
+	/** F089.3: string binds, null clears, undefined keeps. */
+	sopDefinitionId?: string | null;
 	roleDescription?: string;
 	contextWindow?: number;
 	enabled?: boolean;
@@ -71,6 +75,7 @@ export function toAgentConfig(input: CreateAgentInput): AgentConfig {
 		displayName: input.displayName.trim(),
 		contextWindow: input.contextWindow ?? 128_000,
 		roleId: input.roleId.trim(),
+		...(input.sopDefinitionId?.trim() ? { sopDefinitionId: input.sopDefinitionId.trim() } : {}),
 		roleDescription: input.roleDescription?.trim() ?? "",
 		restrictions: [],
 		strengths: [],
@@ -107,11 +112,15 @@ export function updateAgent(catalog: AgentCatalog, id: string, input: UpdateAgen
 			? { thinkingLevel: input.thinkingLevel }
 			: {}),
 		...(input.roleId !== undefined ? { roleId: input.roleId.trim() } : {}),
+		...(input.sopDefinitionId !== undefined && input.sopDefinitionId !== null
+			? { sopDefinitionId: input.sopDefinitionId.trim() }
+			: {}),
 		...(input.roleDescription !== undefined ? { roleDescription: input.roleDescription.trim() } : {}),
 		...(input.contextWindow !== undefined ? { contextWindow: input.contextWindow } : {}),
 		...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
 	};
 	if (input.thinkingLevel === null) delete next.thinkingLevel;
+	if (input.sopDefinitionId === null) delete next.sopDefinitionId;
 	if (input.avatar === null) delete next.avatar;
 	else if (input.avatar !== undefined) next.avatar = input.avatar.trim();
 	if (input.color === null) delete next.color;

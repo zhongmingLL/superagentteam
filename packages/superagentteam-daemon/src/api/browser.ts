@@ -154,6 +154,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 		? createAgentRoutes({
 				registry: options.a2a.registry,
 				tracker: options.a2a.runtime.tracker,
+				runtime: options.a2a.runtime,
 				catalogPath: options.a2a.catalogPath,
 				accountsPath: options.a2a.accountsPath,
 				clock,

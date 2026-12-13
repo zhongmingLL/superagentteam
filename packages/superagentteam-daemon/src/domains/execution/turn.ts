@@ -130,6 +130,9 @@ export class RunAgentTurn implements TurnRunner {
 		// the typed prestart failure and this runner must not touch the provider.
 		const phaseB = this.deps.invokeSingleAgent.begin(prepared);
 		span?.addEvent("phase_b");
+		if (context.sopTrace) {
+			this.deps.turns.setSopTrace(prepared.turnExecutionId, context.sopTrace);
+		}
 		const now = this.clock();
 		const session = this.deps.sessions.get(prepared.agentSessionId);
 		if (!session || session.status !== "active") {
@@ -187,7 +190,12 @@ export class RunAgentTurn implements TurnRunner {
 			};
 		};
 		try {
-			handle = await this.deps.pool.ensure(poolKey, session, phaseB.credentialToken);
+			handle = await this.deps.pool.ensure(
+				poolKey,
+				session,
+				phaseB.credentialToken,
+				context.skillPaths ? { skillPaths: context.skillPaths } : undefined,
+			);
 			span?.setAttribute("worker.id", handle.workerId);
 			span?.addEvent("worker_bound");
 			this.deps.attempts.bindWorker(prepared.attemptId, handle.workerId);

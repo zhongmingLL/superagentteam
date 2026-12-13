@@ -2,7 +2,14 @@ import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isAbsolute } from "node:path";
-import type { StoredMessage, Thread, ThreadGoal, ThreadTitleSource } from "@superagentteam/shared/types";
+import type {
+	StoredMessage,
+	Thread,
+	ThreadGoal,
+	ThreadSopBinding,
+	ThreadTitleSource,
+} from "@superagentteam/shared/types";
+import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
@@ -30,6 +37,7 @@ export interface ThreadView {
 	labels?: string[];
 	preferredAgents?: string[];
 	goal?: ThreadGoal;
+	sopBinding?: ThreadSopBinding;
 	unreadCount: number;
 }
 
@@ -60,6 +68,7 @@ function toView(thread: Thread, unreadCount = 0): ThreadView {
 		labels: thread.labels ?? [],
 		preferredAgents: thread.preferredAgents ?? [],
 		...(thread.goal ? { goal: thread.goal } : {}),
+		...(thread.sopBinding ? { sopBinding: thread.sopBinding } : {}),
 		unreadCount,
 	};
 }
@@ -520,6 +529,171 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		return true;
 	}
 
+	type CompiledSopDefinition = (typeof SOP_DEFINITIONS_BY_ID)[keyof typeof SOP_DEFINITIONS_BY_ID];
+
+	function findSopDefinition(sopDefinitionId: string): CompiledSopDefinition | null {
+		const definitions = SOP_DEFINITIONS_BY_ID as Record<string, CompiledSopDefinition>;
+		return definitions[sopDefinitionId] ?? null;
+	}
+
+	function parseRoleAssignments(value: unknown): Record<string, string> | null {
+		if (value === undefined) return {};
+		if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+		const assignments: Record<string, string> = {};
+		for (const [roleId, agentId] of Object.entries(value)) {
+			if (typeof agentId !== "string" || agentId.trim() === "") return null;
+			assignments[roleId] = agentId.trim();
+		}
+		return assignments;
+	}
+
+	function validateRoleAssignments(
+		definition: CompiledSopDefinition,
+		assignments: Record<string, string>,
+	): string | null {
+		const roles: ReadonlySet<string> = new Set(definition.roles);
+		const humanOnly: ReadonlySet<string> = new Set(definition.humanOnlyAuthorities);
+		for (const [roleId, assignee] of Object.entries(assignments)) {
+			if (roles.has(roleId)) {
+				if (assignee === "human:operator") return `role ${roleId} must be assigned to a SOP-bound agent`;
+				const agent = options.runtime.registry.agents.get(assignee);
+				if (!agent) return `agent ${assignee} not found`;
+				if (agent.sopDefinitionId !== definition.id || agent.roleId !== roleId) {
+					return `agent ${assignee} is not bound to ${definition.id}/${roleId}`;
+				}
+				continue;
+			}
+			if (humanOnly.has(roleId)) {
+				if (assignee !== "human:operator") return `authority ${roleId} must be assigned to human:operator`;
+				continue;
+			}
+			return `${roleId} is not a role or authority of SOP ${definition.id}`;
+		}
+		return null;
+	}
+
+	function sealSopSessions(threadId: string, context: ApiRouteContext): string | null {
+		const chain = options.runtime.sessionSeal.chain(threadId, context.session.userId);
+		if ("outcome" in chain) return chain.message;
+		for (const session of chain.sessions) {
+			if (session.status !== "active") continue;
+			const agent = options.runtime.registry.agents.get(session.agentId);
+			if (!agent?.sopDefinitionId) continue;
+			const sealed = options.runtime.sessionSeal.seal(session.id, context.session.userId, "sop_rebind");
+			if (
+				sealed.outcome === "rejected" &&
+				(sealed.code === "session_active_invocation" || sealed.code === "session_busy")
+			) {
+				return sealed.message;
+			}
+		}
+		return null;
+	}
+
+	function readSopBinding(response: ServerResponse, context: ApiRouteContext, rawThreadId: string): true {
+		const resolved = resolveOwnedThread(response, context, rawThreadId);
+		if (resolved === true) return true;
+		sendJson(response, 200, { sopBinding: resolved.thread.sopBinding ?? null });
+		return true;
+	}
+
+	async function updateSopBinding(
+		request: IncomingMessage,
+		response: ServerResponse,
+		context: ApiRouteContext,
+		rawThreadId: string,
+	): Promise<true> {
+		const csrf = request.headers["x-csrf-token"];
+		const csrfToken = Array.isArray(csrf) ? csrf[0] : csrf;
+		if (!requireCsrf(context.session, csrfToken)) return fail(response, 403, "csrf_failed", "invalid CSRF token");
+		const resolved = resolveOwnedThread(response, context, rawThreadId);
+		if (resolved === true) return true;
+		let body: unknown;
+		try {
+			body = await readJsonBody(request);
+		} catch (error) {
+			if (error instanceof HttpError) return fail(response, error.status, error.code, error.message);
+			throw error;
+		}
+		if (body === undefined || typeof body !== "object" || body === null || Array.isArray(body)) {
+			return fail(response, 400, "invalid_input", "request body must be a JSON object");
+		}
+		const input = body as Record<string, unknown>;
+		const sopDefinitionId = input.sopDefinitionId;
+		if (typeof sopDefinitionId !== "string" || sopDefinitionId.trim() === "") {
+			return fail(response, 400, "invalid_input", "sopDefinitionId is required");
+		}
+		const definition = findSopDefinition(sopDefinitionId.trim());
+		if (!definition) {
+			return fail(response, 422, "sop_definition_unknown", `SOP ${sopDefinitionId} not found`);
+		}
+		if (definition.status !== "active") {
+			return fail(
+				response,
+				422,
+				"sop_definition_inactive",
+				`SOP ${definition.id} is ${definition.status}, not active`,
+			);
+		}
+		if (input.expectedRevision !== undefined) {
+			if (typeof input.expectedRevision !== "string" || input.expectedRevision !== definition.revision) {
+				return fail(response, 409, "sop_revision_mismatch", `SOP ${definition.id} revision changed`);
+			}
+		}
+		const roleAssignments = parseRoleAssignments(input.roleAssignments);
+		if (roleAssignments === null) {
+			return fail(response, 400, "invalid_input", "roleAssignments must map role ids to non-empty assignees");
+		}
+		const assignmentError = validateRoleAssignments(definition, roleAssignments);
+		if (assignmentError !== null) return fail(response, 422, "sop_role_assignment_invalid", assignmentError);
+		const sealError = sealSopSessions(resolved.threadId, context);
+		if (sealError !== null) return fail(response, 409, "sop_rebind_busy", sealError);
+		const binding: ThreadSopBinding = {
+			sopDefinitionId: definition.id,
+			sopVersion: definition.version,
+			sopRevision: definition.revision,
+			roleAssignments,
+			boundAt: clock(),
+			boundBy: context.session.userId,
+			status: "active",
+		};
+		const updated = threads.setSopBinding(resolved.threadId, binding, clock());
+		if (!updated) return fail(response, 404, "thread_not_found", `thread ${resolved.threadId} not found`);
+		options.changeBus?.publish(resolved.threadId, ["thread"]);
+		sendJson(response, 200, { sopBinding: updated.sopBinding ?? binding });
+		return true;
+	}
+
+	function detachSopBinding(
+		request: IncomingMessage,
+		response: ServerResponse,
+		context: ApiRouteContext,
+		rawThreadId: string,
+	): true {
+		const csrf = request.headers["x-csrf-token"];
+		const csrfToken = Array.isArray(csrf) ? csrf[0] : csrf;
+		if (!requireCsrf(context.session, csrfToken)) return fail(response, 403, "csrf_failed", "invalid CSRF token");
+		const resolved = resolveOwnedThread(response, context, rawThreadId);
+		if (resolved === true) return true;
+		const current = resolved.thread.sopBinding;
+		if (!current) {
+			sendJson(response, 200, { sopBinding: null });
+			return true;
+		}
+		if (current.status === "detached") {
+			sendJson(response, 200, { sopBinding: current });
+			return true;
+		}
+		const sealError = sealSopSessions(resolved.threadId, context);
+		if (sealError !== null) return fail(response, 409, "sop_rebind_busy", sealError);
+		const detached: ThreadSopBinding = { ...current, status: "detached", rebindReason: "operator_detached" };
+		const updated = threads.setSopBinding(resolved.threadId, detached, clock());
+		if (!updated) return fail(response, 404, "thread_not_found", `thread ${resolved.threadId} not found`);
+		options.changeBus?.publish(resolved.threadId, ["thread"]);
+		sendJson(response, 200, { sopBinding: updated.sopBinding ?? detached });
+		return true;
+	}
+
 	async function branchThread(
 		request: IncomingMessage,
 		response: ServerResponse,
@@ -695,6 +869,12 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 			if (request.method === "GET") return readGoal(response, context, segments[0]!);
 			if (request.method === "PUT") return updateGoal(request, response, context, segments[0]!);
 			if (request.method === "DELETE") return clearGoal(request, response, context, segments[0]!);
+			return false;
+		}
+		if (segments.length === 2 && segments[1] === "sop-binding") {
+			if (request.method === "GET") return readSopBinding(response, context, segments[0]!);
+			if (request.method === "PUT") return updateSopBinding(request, response, context, segments[0]!);
+			if (request.method === "DELETE") return detachSopBinding(request, response, context, segments[0]!);
 			return false;
 		}
 		if (segments.length === 2 && segments[1] === "branch") {

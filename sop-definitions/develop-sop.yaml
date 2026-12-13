@@ -1,7 +1,8 @@
 # SuperAgentTeam development SOP — canonical machine definition.
 # Canonical location: sop-definitions/develop-sop.yaml.
 # Validated by: npm run check:sop-definitions.
-# Status: draft until F089.4 dogfood; runtime does not consume it yet.
+# Status: active for F089.3 runtime consumption; F089.4 dogfood validates usefulness.
+# Revert to draft if the dogfood or compliance evidence fails.
 # 6 stages: kickoff / impl / quality_gate / review / merge / completion.
 # fresh_context and plan are optional skills/lanes; acceptance is a gate inside completion.
 # D15: result = agreed verifiable result (user-visible, or internal contract/behavior).
@@ -20,7 +21,7 @@ description: >
   review、合入、需求验收与 feature close。Stage 是告示牌车道，不是必须串行
   经过的状态机；按行为、数据、安全、契约、不可逆五轴选择真实需要的车道。
 version: 0.1.0
-status: draft
+status: active
 extends: base-collaboration
 
 roles:

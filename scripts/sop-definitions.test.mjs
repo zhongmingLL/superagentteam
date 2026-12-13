@@ -12,6 +12,7 @@ import {
 	loadSkillDeferrals,
 	loadDefinitionFiles,
 	scanTextForSecrets,
+	sopDefinitionRevision,
 	validateCatalogMembership,
 	validateDefinition,
 	validateDefinitions,
@@ -64,6 +65,52 @@ test("canonical develop-sop.yaml passes schema validation", () => {
 
 test("minimal valid definition passes", () => {
 	assert.deepEqual(errorsFor(validDefinition()), []);
+});
+
+test("definition revision is key-order stable and content-sensitive", () => {
+	const original = validDefinition();
+	const reordered = {
+		stages: original.stages,
+		platform_authorities: original.platform_authorities,
+		roles: original.roles,
+		extends: original.extends,
+		status: original.status,
+		version: original.version,
+		description: original.description,
+		label: original.label,
+		domain: original.domain,
+		slug: original.slug,
+		id: original.id,
+		schema: original.schema,
+	};
+	assert.equal(sopDefinitionRevision(original), sopDefinitionRevision(reordered));
+	const changed = structuredClone(original);
+	changed.stages[0].description = "Different implementation guidance.";
+	assert.notEqual(sopDefinitionRevision(original), sopDefinitionRevision(changed));
+});
+
+test("path_exists and command_sequence reject unknown predicate keys", () => {
+	const pathDefinition = validDefinition();
+	pathDefinition.stages[0].hard_rules = [
+		{
+			id: "path-rule",
+			text: "Feature doc exists.",
+			severity: "blocker",
+			predicate: { type: "path_exists", path: "docs/features/example.md", extra: true },
+		},
+	];
+	assert.match(errorsFor(pathDefinition).join("\n"), /unknown key/);
+
+	const sequenceDefinition = validDefinition();
+	sequenceDefinition.stages[0].hard_rules = [
+		{
+			id: "sequence-rule",
+			text: "Run the checks in order.",
+			severity: "blocker",
+			predicate: { type: "command_sequence", commands: ["npm run check"], extra: true },
+		},
+	];
+	assert.match(errorsFor(sequenceDefinition).join("\n"), /unknown key/);
 });
 
 test("unknown stage required role is rejected", () => {

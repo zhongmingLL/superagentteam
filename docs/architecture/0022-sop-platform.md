@@ -832,6 +832,10 @@ HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
 | `superagentteam-safety` | 安全 | 生产数据边界、secret、不可逆操作、权限、工具策略、runtime 单实例 |
 | `superagentteam-context` | 上下文 | session / context 管理、压缩、handoff、memory 路由、skill 加载规则 |
 
+> **F089.2 status:** the six base skills are in the shipped catalog with
+> `layer: base`; development SOP skills that still need six-gate migration are
+> listed in `sop-definitions/deferrals/skill-deferrals.yaml` for F089.3.
+
 F089 cleanup 后的 catalog 归属：
 
 | skill | 归属 | 说明 |

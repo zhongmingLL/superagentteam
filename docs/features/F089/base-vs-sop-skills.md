@@ -53,6 +53,12 @@ related_features: [F089]
 | `superagentteam-safety` | 安全 | 生产数据边界、secret、不可逆操作、runtime 单实例、工具策略、权限 | L0 只写铁律；skill 写检查清单与升级路径 |
 | `superagentteam-context` | 上下文 | session / context 管理、压缩、handoff、memory 路由、skill 加载规则 | L0 只写“先读真相源”；skill 写 handoff / 压缩 / 技能路由方法 |
 
+**F089.2 status:** the six base core skills are now in
+`packages/superagentteam-skills/skills/` with manifest `layer: base`. The ten
+development SOP skills below remain deferred to F089.3 in
+`sop-definitions/deferrals/skill-deferrals.yaml` until they pass the six-gate
+migration.
+
 **base core 的准入标准：**
 
 1. 所有 SOP 都会用到。

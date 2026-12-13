@@ -1,12 +1,19 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import YAML from "yaml";
 import {
 	compileDefinitions,
+	loadSkillCatalog,
+	loadSkillDeferrals,
 	loadDefinitionFiles,
+	scanTextForSecrets,
+	validateCatalogMembership,
 	validateDefinition,
 	validateDefinitions,
+	validateWorkflowTriggers,
 } from "./sop-definitions-lib.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -133,4 +140,54 @@ test("compileDefinitions emits deterministic role/stage/gate ids", () => {
 	assert.deepEqual(compiled["demo-sop"].roles, ["coder"]);
 	assert.deepEqual(compiled["demo-sop"].stages, ["impl"]);
 	assert.deepEqual(compiled["demo-sop"].gates, []);
+});
+
+test("canonical catalog membership has only explicit deferrals", () => {
+	const { entries } = loadDefinitionFiles(join(repoRoot, "sop-definitions"));
+	const catalog = loadSkillCatalog(repoRoot);
+	const deferrals = loadSkillDeferrals(repoRoot);
+	assert.deepEqual(catalog.errors, []);
+	assert.deepEqual(deferrals.errors, []);
+	const membership = validateCatalogMembership(entries, { catalog: catalog.entries, deferrals: deferrals.entries });
+	assert.deepEqual(membership.errors, []);
+	assert.equal(membership.warnings.length, 1);
+	assert.match(membership.warnings[0], /10 SOP skill\(s\) deferred/);
+});
+
+test("a stage skill missing from catalog and deferrals is rejected", () => {
+	const definition = validDefinition();
+	definition.id = "demo";
+	definition.slug = "demo-sop";
+	definition.stages[0].skills = ["superagentteam-missing"];
+	const membership = validateCatalogMembership(
+		[{ file: "demo-sop.yaml", stem: "demo-sop", data: definition }],
+		{ catalog: new Map(), deferrals: new Map() },
+	);
+	assert.match(membership.errors.join("\n"), /missing from the catalog and has no deferral/);
+});
+
+test("canonical workflow-triggers asset validates", () => {
+	const { entries } = loadDefinitionFiles(join(repoRoot, "sop-definitions"));
+	const definition = entries[0].data;
+	const assetPath = join(repoRoot, "sop-assets", definition.slug, "workflow-triggers.yaml");
+	const data = YAML.parse(readFileSync(assetPath, "utf8"));
+	assert.deepEqual(validateWorkflowTriggers(data, { file: "workflow-triggers.yaml", definition, repoRoot }), []);
+});
+
+test("workflow-triggers rejects an unknown next role", () => {
+	const { entries } = loadDefinitionFiles(join(repoRoot, "sop-definitions"));
+	const definition = entries[0].data;
+	const assetPath = join(repoRoot, "sop-assets", definition.slug, "workflow-triggers.yaml");
+	const data = YAML.parse(readFileSync(assetPath, "utf8"));
+	data.roles.architect.next_role = "not-a-role";
+	assert.match(
+		validateWorkflowTriggers(data, { file: "workflow-triggers.yaml", definition, repoRoot }).join("\n"),
+		/unknown role "not-a-role"/,
+	);
+});
+
+test("secret scan detects a fake AWS key", () => {
+	const fakeKey = ["AKIA", "IOSFODNN7EXAMPLE"].join("");
+	assert.deepEqual(scanTextForSecrets(`token ${fakeKey}`), ["aws-access-key"]);
+	assert.deepEqual(scanTextForSecrets("ordinary text"), []);
 });

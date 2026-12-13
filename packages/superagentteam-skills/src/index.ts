@@ -11,6 +11,10 @@ export {
 	type CuratedSkillEntry,
 	type ParsedManifest,
 	parseManifest,
+	SOP_LAYERS,
+	SOP_LOAD_MODES,
 	SOURCE_KINDS,
+	type SopLayer,
+	type SopLoadMode,
 	type SourceKind,
 } from "./manifest.ts";

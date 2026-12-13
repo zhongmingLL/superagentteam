@@ -27,11 +27,11 @@ extends: base-collaboration
 roles:
   - id: architect
     label: 架构师
-    description: 负责设计、架构、计划、AC 与设计真相。
+    description: 负责设计、架构、计划、AC、测试设计与设计真相；为行为 / 前端 / API / 集成面规划验证策略。
     maps_to: agent_sop_binding
     agent_template:
-      roleDescription: 负责设计、架构、计划、AC 与设计真相。
-      strengths: [architecture, design, planning]
+      roleDescription: 负责设计、架构、计划、AC、测试设计与设计真相；为行为 / 前端 / API / 集成面规划单元、集成、前后端 E2E 验证。
+      strengths: [architecture, design, planning, test design, e2e]
       restrictions: [不替代 coder 实现]
   - id: coder
     label: 编码
@@ -195,6 +195,12 @@ stages:
         predicate:
           type: manual_only
           reason: “是否足够复杂”是语义判断；不以 diff 行数自动触发。
+      - id: kickoff-test-design
+        text: 涉及行为 / 前端 / API / 集成面的 feature，architect 必须在 kickoff 产出测试设计：测试层级（unit / integration / E2E）、真实入口、前后端 E2E 覆盖、数据与环境、失败判据、AC 覆盖映射；不能只写架构
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 测试设计充分性与 E2E / 集成覆盖是语义判断；v1 由 architect / reviewer 人工核对。
     pitfalls:
       - id: kickoff-unconfirmed-implementation
         text: 没有确认愿景 / 设计就直接开始实现

@@ -394,6 +394,7 @@ describe("F018 R3-b multi_mention create", () => {
 					"propose_schedule",
 					"request_approval",
 					"thread_context",
+					"update_workflow_stage",
 					"withdraw_approval",
 				].sort(),
 			);

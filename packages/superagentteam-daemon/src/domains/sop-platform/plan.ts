@@ -257,6 +257,18 @@ export function createSopPlanner(options: SopPlannerOptions): SopPlanner {
 				sopSkillList = sopSkills({ catalog: options.catalog, definition, roleId: agent.roleId, warnings });
 			}
 			sections.push(`## SOP: ${definition.label} (${definition.id}@${binding.sopVersion})`);
+			if (binding.bulletin) {
+				const bulletin = binding.bulletin;
+				const lines = [`stage: ${bulletin.stage}`];
+				if (bulletin.batonHolder) lines.push(`baton: ${bulletin.batonHolder}`);
+				if (bulletin.nextSkill !== undefined && bulletin.nextSkill !== null) {
+					lines.push(`next skill: ${bulletin.nextSkill}`);
+				}
+				if (bulletin.resumeCapsule?.currentFocus) {
+					lines.push(`current focus: ${bulletin.resumeCapsule.currentFocus}`);
+				}
+				sections.push(`### SOP stage bulletin\n${lines.join("\n")}`);
+			}
 			const narrativePath = join("docs", "sop", `${definition.slug}.md`);
 			try {
 				const narrative = readContainedFile(repoRoot, narrativePath, "sop_prompt_asset_missing", narrativePath);
@@ -314,6 +326,7 @@ export function createSopPlanner(options: SopPlannerOptions): SopPlanner {
 			sopSkillIds,
 			taskSkillIds: [],
 			skillContentHashes,
+			...(binding?.bulletin?.stage ? { stageHint: binding.bulletin.stage } : {}),
 			...(degraded ? { degraded } : {}),
 		};
 		return { promptPrefix, skillPaths, trace, warnings };

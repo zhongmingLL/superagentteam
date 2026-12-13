@@ -172,6 +172,19 @@ coder → reviewer exact HEAD `2be2dd7c4` → coder merge PR #474 / merge
 `d154d372b` → acceptor `accepted`，范围限定）；compliance eval 见
 `F089/compliance-eval.md`。F089 close 仍待独立愿景守护 + operator 硬门。
 
+**F089.4 review deltas（2026-12-13）：** operator review 追加两项，均在
+alpha dogfood 之后、尚未被 dogfood trace 覆盖：
+
+- **Architect 测试设计**：`development` 定义新增 `kickoff-test-design` hard rule；
+  architect 负责测试层级 / 真实入口 / 前后端 E2E / 集成覆盖 / 数据环境 / 失败判据 /
+  AC 覆盖映射。definition revision 从 `d609d278...` 前进到 `8012c0d0...`（50 rules）。
+- **Thread SOP stage bulletin**：`ThreadSopBinding.bulletin`（stage / version /
+  batonHolder / nextSkill / resumeCapsule）作为 thread-first 告示牌；
+  `PATCH /api/threads/:id/sop-stage` 与 worker
+  `superagentteam_update_workflow_stage` 更新，`SopTurnTrace.stageHint` 记录；
+  `f089-sop-runtime.test.ts` 覆盖 API CAS + worker tool E2E。它不是
+  `WorkflowSop` / backlog 状态机，不控制球权或 gate。
+
 ## Dependencies
 
 - F018 thread-first runtime（thread / invocation / session / worker / credential）

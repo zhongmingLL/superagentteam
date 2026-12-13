@@ -38,7 +38,7 @@ npm test --workspace @superagentteam/skills
 
 结果：
 
-- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 49 rules；无 deferral warning；
+- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules（F089.4 review 后新增 `kickoff-test-design`）；无 deferral warning；
 - skills catalog — 17 skills（7 base + 10 SOP-dev），0 diagnostics。
 
 ## 3. 路由对账

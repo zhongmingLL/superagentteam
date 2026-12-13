@@ -1,7 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import { type ApprovalRequestInput, MAX_A2A_DEPTH, type StoredMessage } from "@superagentteam/shared/types";
+import {
+	type ApprovalRequestInput,
+	MAX_A2A_DEPTH,
+	SOP_DEFINITIONS_BY_ID,
+	type StoredMessage,
+	type ThreadSopBinding,
+} from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
 import type { ChangeBus } from "../../../infrastructure/events/bus.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
@@ -12,7 +18,7 @@ import { hasLineStartOperatorMention } from "../../messages/user-mention.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
 import { buildSchedulerProposalApproval, SchedulerProposalError } from "../../scheduler/proposal.ts";
 import type { SchedulerStore } from "../../scheduler/store.ts";
-import type { ThreadStore } from "../../threads/store.ts";
+import type { ThreadStore, UpdateSopStageBulletinInput } from "../../threads/store.ts";
 import type { LoopGuardService } from "../loop-guard.ts";
 
 // F018 R3-a A2A text tools (0007 §3.8): post_message / cross_post_message.
@@ -27,6 +33,7 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"cross_post_message",
 	"multi_mention",
 	"thread_context",
+	"update_workflow_stage",
 	"hold_ball",
 	"get_hold_status",
 	"request_approval",
@@ -73,7 +80,10 @@ export type A2AToolErrorCode =
 	| "multi_mention_invalid_timeout"
 	| "multi_mention_cascade"
 	| "multi_mention_not_found"
-	| "multi_mention_auto_delivery";
+	| "multi_mention_auto_delivery"
+	| "sop_binding_not_active"
+	| "sop_stage_unknown"
+	| "sop_stage_version_conflict";
 
 export class A2AToolError extends Error {
 	readonly code: A2AToolErrorCode;
@@ -117,6 +127,18 @@ export interface PostMessageInput {
 export interface CrossPostMessageInput extends PostMessageInput {
 	/** Target thread; must differ from the caller thread. */
 	threadId: string;
+}
+
+export interface UpdateWorkflowStageInput {
+	stage: string;
+	batonHolder?: string;
+	nextSkill?: string | null;
+	resumeCapsule?: {
+		goal?: string;
+		done?: string[];
+		currentFocus?: string;
+	};
+	expectedVersion?: number;
 }
 
 export interface PostMessageResult {
@@ -243,6 +265,76 @@ export class A2AToolService {
 			targetThreadId: admitted.targetThreadId,
 			...(admitted.warnPingPong ? { warnPingPong: true } : {}),
 		};
+	}
+
+	updateWorkflowStage(ctx: A2AToolContext, input: UpdateWorkflowStageInput): { sopBinding: ThreadSopBinding | null } {
+		const stage = typeof input.stage === "string" ? input.stage.trim() : "";
+		if (stage === "") fail("invalid_input", "stage is required");
+		const thread = this.deps.threads.get(ctx.threadId);
+		if (!thread) fail("thread_not_found");
+		const binding = thread.sopBinding;
+		if (!binding || binding.status !== "active") {
+			fail("sop_binding_not_active", "thread has no active SOP binding");
+		}
+		const definition = SOP_DEFINITIONS_BY_ID[binding.sopDefinitionId as keyof typeof SOP_DEFINITIONS_BY_ID];
+		if (!definition) fail("sop_binding_not_active", `SOP ${binding.sopDefinitionId} is not compiled`);
+		if (!(definition.stages as readonly string[]).includes(stage)) {
+			fail("sop_stage_unknown", `stage ${stage} is not in SOP ${definition.id}`);
+		}
+		const bulletinInput: UpdateSopStageBulletinInput = { stage };
+		if (input.expectedVersion !== undefined) {
+			if (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 0) {
+				fail("invalid_input", "expectedVersion must be a non-negative integer");
+			}
+			bulletinInput.expectedVersion = input.expectedVersion;
+		}
+		if (input.batonHolder !== undefined) {
+			if (typeof input.batonHolder !== "string" || input.batonHolder.trim() === "") {
+				fail("invalid_input", "batonHolder must be a non-empty string");
+			}
+			bulletinInput.batonHolder = input.batonHolder.trim();
+		}
+		if (input.nextSkill !== undefined) {
+			if (input.nextSkill !== null && (typeof input.nextSkill !== "string" || input.nextSkill.trim() === "")) {
+				fail("invalid_input", "nextSkill must be a non-empty string or null");
+			}
+			bulletinInput.nextSkill = input.nextSkill === null ? null : input.nextSkill.trim();
+		}
+		if (input.resumeCapsule !== undefined) {
+			const capsule = input.resumeCapsule;
+			if (typeof capsule !== "object" || capsule === null || Array.isArray(capsule)) {
+				fail("invalid_input", "resumeCapsule must be an object");
+			}
+			const nextCapsule: NonNullable<UpdateSopStageBulletinInput["resumeCapsule"]> = {};
+			if (capsule.goal !== undefined) {
+				if (typeof capsule.goal !== "string") fail("invalid_input", "resumeCapsule.goal must be a string");
+				nextCapsule.goal = capsule.goal;
+			}
+			if (capsule.currentFocus !== undefined) {
+				if (typeof capsule.currentFocus !== "string") {
+					fail("invalid_input", "resumeCapsule.currentFocus must be a string");
+				}
+				nextCapsule.currentFocus = capsule.currentFocus;
+			}
+			if (capsule.done !== undefined) {
+				if (!Array.isArray(capsule.done) || !capsule.done.every((item) => typeof item === "string")) {
+					fail("invalid_input", "resumeCapsule.done must be a string array");
+				}
+				nextCapsule.done = [...capsule.done];
+			}
+			bulletinInput.resumeCapsule = nextCapsule;
+		}
+		const result = this.deps.threads.updateSopBulletin(
+			ctx.threadId,
+			bulletinInput,
+			ctx.callerAgentId,
+			ctx.now ?? this.clock(),
+		);
+		if (result.outcome === "not_found") fail("thread_not_found");
+		if (result.outcome === "no_active_binding") fail("sop_binding_not_active");
+		if (result.outcome === "version_conflict") fail("sop_stage_version_conflict", "stage bulletin version conflict");
+		this.deps.changeBus?.publish(ctx.threadId, ["thread"]);
+		return { sopBinding: result.thread.sopBinding ?? null };
 	}
 
 	requestApproval(ctx: A2AToolContext, input: Record<string, unknown>): Record<string, unknown> {

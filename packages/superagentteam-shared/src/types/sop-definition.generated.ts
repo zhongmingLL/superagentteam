@@ -81,7 +81,7 @@ export const SOP_DEFINITIONS = {
         "superagentteam-request-review"
       ]
     },
-    "revision": "d609d27889114770318b14bc2493c6c7e27d68af9f28453e1f27b84d373c5682"
+    "revision": "8012c0d0ba18c6ea58ef15da126e320ac40775e8309edc7a3551023aad582e84"
   }
 } as const;
 

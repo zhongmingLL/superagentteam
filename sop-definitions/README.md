@@ -39,6 +39,10 @@ Remaining deferred check:
 - F089.3: `revision = sha256(canonical_json)` (§2.5.10), when thread pinning
   needs it.
 
+Static validation resolves `base_prompt_file` through `realpath` and rejects
+symlink escape. F089.3 daemon injection must independently re-check containment;
+the static validator is not a runtime sandbox.
+
 `stage.description` remains optional in the validator, matching the 0022 §2.2
 field table.
 

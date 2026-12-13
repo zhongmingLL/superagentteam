@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import YAML from "yaml";
 
@@ -25,7 +25,7 @@ const VALID_PREDICATE_TYPES = new Set([
 const ROLE_ID_RE = /^[a-z][a-z0-9-]*$/;
 const SKILL_ID_RE = /^superagentteam-[a-z0-9-]+$/;
 const MUST_SURVIVE_ID_RE = /^MS-[A-Z0-9-]+$/;
-const SECRET_PATTERNS = [
+export const SECRET_PATTERNS = [
 	{ label: "private-key", pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
 	{ label: "aws-access-key", pattern: /\bAKIA[0-9A-Z]{16}\b/ },
 	{ label: "github-token", pattern: /\bgh[pousr]_[A-Za-z0-9]{36,}\b/ },
@@ -672,11 +672,23 @@ export function validateWorkflowTriggers(data, { file, definition, repoRoot }) {
 			const candidate = resolve(assetRoot, roleWorkflow.base_prompt_file);
 			if (!insideRoot(assetRoot, candidate)) {
 				errors.push(`${at(`${rolePath}.base_prompt_file`)}: must stay inside ${relative(repoRoot, assetRoot)}`);
-			} else if (!existsSync(candidate) || !statSync(candidate).isFile()) {
-				errors.push(`${at(`${rolePath}.base_prompt_file`)}: file does not exist`);
 			} else {
-				const hits = scanTextForSecrets(readFileSync(candidate, "utf8"));
-				if (hits.length > 0) errors.push(`${at(`${rolePath}.base_prompt_file`)}: secret-shaped content: ${hits.join(", ")}`);
+				try {
+					const realAssetRoot = realpathSync(assetRoot);
+					const realCandidate = realpathSync(candidate);
+					if (!insideRoot(realAssetRoot, realCandidate)) {
+						errors.push(`${at(`${rolePath}.base_prompt_file`)}: symlink escapes ${relative(repoRoot, assetRoot)}`);
+					} else if (!statSync(realCandidate).isFile()) {
+						errors.push(`${at(`${rolePath}.base_prompt_file`)}: file does not exist`);
+					} else {
+						const hits = scanTextForSecrets(readFileSync(realCandidate, "utf8"));
+						if (hits.length > 0) {
+							errors.push(`${at(`${rolePath}.base_prompt_file`)}: secret-shaped content: ${hits.join(", ")}`);
+						}
+					}
+				} catch {
+					errors.push(`${at(`${rolePath}.base_prompt_file`)}: file does not exist`);
+				}
 			}
 		}
 		if (roleWorkflow.workflow !== undefined) {

@@ -141,7 +141,7 @@ operator 在 thread 中明确授权：“这两个 skill 是之前 task-first �
 |---|---|---|
 | F089.1 | 先删除 legacy orphan `sop-definitions/development.yaml` + `scripts/sop-definitions.mjs`；再落机器定义 + schema 校验 + compile/check 脚本；校验 role / stage / asset 引用；`docs/SOP.md` 仍是 Clowder 迁移源，SAT 叙事目标 `docs/sop/develop-sop.md` | legacy 孤儿不存在；`check:sop-definitions` 能拒绝非法定义；docs 与 machine 无静默漂移 |
 | F089.2 | 基础协作 skill + catalog `layer/sops/load` + `sop-assets/develop-sop/workflow-triggers.yaml`（+ optional roles/*.md）；静态校验 | base / SOP skill、role base prompt、workflow / next_role 全部可校验；worker 尚未按 SOP 注入 |
-| F089.3 | agent SOP binding + thread 显式绑定 + skill / prompt plan 解析 + worker 注入 + turn trace | generic / SOP-bound agent 的 skill / prompt 集合可观测且符合分层 |
+| F089.3 | agent SOP binding + thread 显式绑定 + skill / prompt plan 解析 + worker 注入 + turn trace；创建 role agents | generic / SOP-bound agent 的 skill / prompt 集合可观测且符合分层；deferral 账本清空/删除（10 个 dev skills 六道门迁完）；`revision = sha256(canonical_json)`；daemon 侧 realpath containment 独立复验；6 个保留 predicate 的 key 白名单 |
 | F089.4 | 开发 SOP dogfood + compliance eval + close | 至少一个真实开发 thread 按开发 SOP 走完；AC 证据齐全 |
 
 **Phase status（2026-12-13）：** F089.1 done（PR #463 / merge `5d6156bc8`）；

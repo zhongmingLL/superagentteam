@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import {
 	compileDefinitions,
+	SECRET_PATTERNS,
 	loadSkillCatalog,
 	loadSkillDeferrals,
 	loadDefinitionFiles,
@@ -190,4 +192,43 @@ test("secret scan detects a fake AWS key", () => {
 	const fakeKey = ["AKIA", "IOSFODNN7EXAMPLE"].join("");
 	assert.deepEqual(scanTextForSecrets(`token ${fakeKey}`), ["aws-access-key"]);
 	assert.deepEqual(scanTextForSecrets("ordinary text"), []);
+});
+
+test("SOP secret patterns stay in sync with the catalog copy", () => {
+	const catalogSource = readFileSync(join(repoRoot, "packages/superagentteam-skills/src/catalog.ts"), "utf8");
+	const block = catalogSource.match(/const SECRET_PATTERNS[\s\S]*?= \[([\s\S]*?)\];/)?.[1] ?? "";
+	assert.notEqual(block, "");
+	for (const { label, pattern } of SECRET_PATTERNS) {
+		assert.ok(block.includes(`label: "${label}"`), `catalog is missing secret pattern ${label}`);
+		assert.ok(block.includes(`pattern: /${pattern.source}/`), `catalog pattern drifted for ${label}`);
+	}
+	assert.equal((block.match(/label: /g) ?? []).length, SECRET_PATTERNS.length);
+});
+
+test("workflow-triggers rejects a base_prompt_file symlink escape", () => {
+	const root = mkdtempSync(join(tmpdir(), "sat-sop-assets-"));
+	try {
+		const assetRoot = join(root, "sop-assets", "demo-sop");
+		mkdirSync(join(assetRoot, "roles"), { recursive: true });
+		const outside = join(root, "outside.md");
+		writeFileSync(outside, "# external\n");
+		symlinkSync(outside, join(assetRoot, "roles", "leak.md"));
+		const definition = {
+			id: "demo",
+			slug: "demo-sop",
+			roles: [{ id: "architect" }],
+			platform_authorities: [{ id: "operator" }],
+			stages: [{ id: "impl" }],
+		};
+		const data = {
+			schema: "superagentteam/sop-workflow-triggers@v1",
+			sop: "demo",
+			slug: "demo-sop",
+			roles: { architect: { base_prompt_file: "roles/leak.md", next_role: "architect" } },
+		};
+		const errors = validateWorkflowTriggers(data, { file: "workflow-triggers.yaml", definition, repoRoot: root });
+		assert.match(errors.join("\n"), /symlink escapes/);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
 });

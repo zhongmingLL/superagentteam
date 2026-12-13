@@ -179,11 +179,10 @@ function baseSkills(catalog: ResolvedCatalog): CuratedSkill[] {
 
 function sopSkills(input: {
 	catalog: ResolvedCatalog;
-	definition: { id: string; stageSkillsByRole: Record<string, readonly string[]> };
-	roleId: string;
+	definition: { id: string; skills: readonly string[] };
 	warnings: string[];
 }): CuratedSkill[] {
-	const ids = input.definition.stageSkillsByRole[input.roleId] ?? [];
+	const ids = input.definition.skills;
 	const resolved: CuratedSkill[] = [];
 	for (const skillId of ids) {
 		const skill = input.catalog.skills.find((entry) => entry.skillId === skillId);
@@ -254,7 +253,7 @@ export function createSopPlanner(options: SopPlannerOptions): SopPlanner {
 				}
 				actingRole = agent.roleId;
 				roleWorkflow = resolveRoleWorkflow({ repoRoot, definition, roleId: agent.roleId });
-				sopSkillList = sopSkills({ catalog: options.catalog, definition, roleId: agent.roleId, warnings });
+				sopSkillList = sopSkills({ catalog: options.catalog, definition, warnings });
 			}
 			sections.push(`## SOP: ${definition.label} (${definition.id}@${binding.sopVersion})`);
 			if (binding.bulletin) {

@@ -119,7 +119,7 @@ describe("F089.3 SOP prompt / skill plan", () => {
 		expect(plan.trace.planHash).toMatch(/^[0-9a-f]{64}$/u);
 	});
 
-	it("injects SOP narrative, role prompt, overlay, and workflow hints for a bound role agent", () => {
+	it("injects narrative, role prompt, overlay, workflow hints, and all SOP skills for a bound role agent", () => {
 		const planner = createSopPlanner({ catalog: catalog() });
 		const plan = planner({
 			thread: thread({ sopBinding: developmentBinding() }),
@@ -134,11 +134,16 @@ describe("F089.3 SOP prompt / skill plan", () => {
 		expect(plan.trace.degraded).toBeUndefined();
 		expect(plan.promptPrefix).toContain("开发 SOP");
 		expect(plan.trace.sopSkillIds).toEqual([
+			"superagentteam-acceptance",
 			"superagentteam-debugging",
+			"superagentteam-feat-lifecycle",
 			"superagentteam-merge-gate",
 			"superagentteam-quality-gate",
+			"superagentteam-receive-review",
+			"superagentteam-request-review",
 			"superagentteam-tdd",
 			"superagentteam-worktree",
+			"superagentteam-writing-plans",
 		]);
 		expect(plan.warnings.some((warning) => warning.includes("not in the catalog"))).toBe(false);
 	});

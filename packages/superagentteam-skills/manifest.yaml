@@ -356,3 +356,32 @@ skills:
     output: "测量与校准草案、指标出生证，或病名 + 处置"
     next: superagentteam-self-evolution
     sop_step: quality_gate
+  - skillId: superagentteam-plain-language
+    path: skills/superagentteam-plain-language
+    sourceKind: repo-local
+    category: writing
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - 闲聊
+      - 简短事实回答
+      - 已锁定形式的纯制作
+    output: "自足说明或可看可操作的产物；不能交付的载体如实标缺口"
+    next: superagentteam-tech-writing
+    sop_step: kickoff
+  - skillId: superagentteam-tech-writing
+    path: skills/superagentteam-tech-writing
+    sourceKind: repo-local
+    category: writing
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - 内部文档 / spec
+      - PPT 制作
+      - 单独生成图片
+      - 纯调研报告
+    output: "文章叙事弧 + claim/证据边界 + 视觉叙事图谱 + 页面级自检"
+    next: superagentteam-source-audit
+    sop_step: kickoff

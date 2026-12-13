@@ -41,8 +41,8 @@ npm test --workspace @superagentteam/skills
 
 结果：
 
-- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules；development v0.5.0 / revision `94e82005...`；无 deferral warning；
-- skills catalog — 27 skills（7 base + 20 SOP-dev），0 diagnostics。
+- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules；development v0.6.0 / revision `9e83aba9...`；无 deferral warning；
+- skills catalog — 29 skills（7 base + 22 SOP-dev），0 diagnostics。
 
 ## 3. 路由对账
 
@@ -203,6 +203,39 @@ catalog 23 skills（7 base + 16 dev SOP）。该批在 dogfood 之后，未覆�
 做条件保留——SAT 有 `tool-surface.ts`，保留路由契约比删除更合适。
 
 **验证：** skills 16/16；plan/runtime 10/10；`check:sop-definitions` 50 rules；
+`check:doc-index` 100/90；`git diff --check` clean。
+
+## 14. P2 support skills batch 1（2026-12-13）
+
+迁移两个交付类 skill，并把参考实现的 skill-local refs 一起适配：
+
+| skill | Clowder 源 | 源快照 sha256 | 适配要点 |
+|---|---|---:|---|
+| `superagentteam-plain-language` | 106 行 + refs 2 文件 | `f3437907c58915a5f9226bf979fa5640e73533ec8fd6350ebdae8278a3af9921` | 保留“讲给没跟进的人 + 证据锚点 + 消费者验证”；不可用载体（音频 / 视频 / 复杂 localhost 预览）如实报缺口；**`MS-PLAIN-1` 正文显式标注**；refs 去私有 thread / 内部对象名并适配 SAT 载体 |
+| `superagentteam-tech-writing` | 161 行 + refs 4 文件 | `847aa0c505b2d9255e6e7aa65d17817ecaaa633cba1c716d515aa745fbd5d27d` | 保留叙事弧、7P×5E、Figure Contract、证据阶梯、五秒测试；范本换成 SAT `docs/lessons/` 两篇；**`MS-TECH-1` 正文显式标注**；去掉 Clowder 案例与不可用制作路由 |
+
+skill-local refs 同步适配（`plain-language/refs` 3 文件、`tech-writing/refs` 4 文件）：
+
+| 源 refs | SAT 处置 |
+|---|---|
+| `plain-language/refs/examples-and-evidence.md` | 去 thread id / 私有原文，保留反例与六种载体判断 |
+| `plain-language/refs/trial-20261008.md` | 保留有界试读方法与“baseline 也常做对”的诚实结论 |
+| `.cat-cafe-shared-refs/narrative-clarity.md` | 去 Clowder skill 路由，迁为 `plain-language/refs/narrative-clarity.md` |
+| `tech-writing/refs/ai-taste-checklist.md` | 替换 Clowder 示例为 SAT 术语 |
+| `tech-writing/refs/common-mistakes.md` | 去人名 / 专有称谓，保留雷点与修复 |
+| `tech-writing/refs/translation-examples.md` | 替换为 SOP / skill / worktree / A2A 等 SAT 黑话 |
+| `tech-writing/refs/visual-narrative.md` | 保留 Figure Contract / 证据阶梯 / 五秒测试；产物路由改 SAT 可用面，回归案例脱敏 |
+
+接入：`development` v0.6.0 / revision `9e83aba9...`；`kickoff` 加
+`plain-language` / `tech-writing`，`completion` 加 `plain-language`；catalog
+29 skills（7 base + 22 dev SOP）。该批在 dogfood 之后，未覆盖 dogfood trace。
+
+**Must-survive 处置：** `MS-PLAIN-1` 在 `plain-language` 顶部显式标注（讲给没跟进
+过程的人 / 证据锚点 / 消费者验证）；`MS-TECH-1` 在 `tech-writing` 的“技术叙事的
+证据剖面”显式标注（claim/证据边界 / 时间线≠因果线 / 范本即技能）。矩阵 row 40 / 53
+的适配注记逐条执行。
+
+**验证：** skills 16/16；plan 9/9；`check:sop-definitions` 50 rules；
 `check:doc-index` 100/90；`git diff --check` clean。
 
 ## 12. P1 support skills batch 2（2026-12-13）

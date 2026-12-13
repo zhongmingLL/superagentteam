@@ -204,6 +204,10 @@ alpha dogfood 之后、尚未被 dogfood trace 覆盖：
   `eval-design`；catalog 变为 27 skills（7 base + 20 dev SOP），
   `development` 升到 v0.5.0 / revision `94e82005...`（50 rules）。P1 支撑
   skill 全部进入 catalog；该批同样在 dogfood 之后，未被 dogfood trace 覆盖。
+- **P2 delivery batch 1（2026-12-13）**：迁移 `plain-language` /
+  `tech-writing`（含 skill-local refs 适配）；catalog 变为 29 skills
+  （7 base + 22 dev SOP），`development` 升到 v0.6.0 / revision
+  `9e83aba9...`（50 rules）。该批同样在 dogfood 之后，未被 dogfood trace 覆盖。
 
 ## Dependencies
 

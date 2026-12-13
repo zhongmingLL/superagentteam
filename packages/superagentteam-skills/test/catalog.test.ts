@@ -71,8 +71,10 @@ describe("curated skill catalog", () => {
 			"superagentteam-incident-response",
 			"superagentteam-vision-rescue",
 			"superagentteam-eval-design",
+			"superagentteam-plain-language",
+			"superagentteam-tech-writing",
 		]);
-		expect(catalog.skillPaths).toHaveLength(27);
+		expect(catalog.skillPaths).toHaveLength(29);
 		expect(catalog.skills[0]?.description).toContain("结构化");
 		expect(catalog.skills[0]?.triggers).toEqual([
 			"结构化回答",

@@ -25,7 +25,7 @@ related_features: [F089]
 | Clowder `refs/` 文件 | 40 |
 | 开发 SOP 核心链 skill | 12 |
 | 开发 SOP 支撑 skill | 约 18 |
-| SAT 当前 skill | 27（7 base + 20 dev SOP） |
+| SAT 当前 skill | 29（7 base + 22 dev SOP） |
 
 > 计数口径：59 = YAML 解析后 `manifest.yaml` 的 `skills` 对象顶层 key 数；
 > 目录 60 = 59 个 skill 目录 + `refs/`。`rg '^  [a-z0-9-]+:'` 得到 70，是因为
@@ -79,8 +79,8 @@ related_features: [F089]
 
 | skill | 用途 | SAT 现状 |
 |---|---|---|
-| `plain-language` | kickoff / acceptance / 中途汇报 | 缺 |
-| `tech-writing` | 技术文档 / 对外文章交付 | 缺 |
+| `plain-language` | kickoff / acceptance / 中途汇报 | 有（2026-12-13 P2 batch 1） |
+| `tech-writing` | 技术文档 / 对外文章交付 | 有（2026-12-13 P2 batch 1） |
 | `opensource-ops` | external_contribution lane | 缺 |
 | `console-dev` | Console 前端交付范式 | 缺 |
 
@@ -162,9 +162,13 @@ related_features: [F089]
 `video-work-delivery.md`、`live-audio.md`、`meeting-copilot.md`、
 `creator-context.md`。
 
+> **P2 batch 1（2026-12-13）：** skill-local refs 已随技能迁移——`plain-language/refs`
+> 3 个文件（含迁移的 `narrative-clarity.md`）、`tech-writing/refs` 4 个文件。
+> 全局 40 个 refs 仍按“不整包迁移、语义映射”处理，不为迁移而复制第二套文档。
+
 ## 6. SAT 覆盖与缺口
 
-SAT 当前 27 个：
+SAT 当前 29 个：
 
 - base：`identity` / `a2a` / `decision` / `evidence` / `safety` / `context` /
   `rich-messaging`
@@ -172,13 +176,13 @@ SAT 当前 27 个：
   `quality-gate` / `request-review` / `receive-review` / `merge-gate` /
   `acceptance` / `fresh-context-review` / `co-creation-docs` / `code-as-harness` /
   `collaborative-thinking` / `source-audit` / `writing-skills` /
-  `self-evolution` / `incident-response` / `vision-rescue` / `eval-design`
+  `self-evolution` / `incident-response` / `vision-rescue` / `eval-design` /
+  `plain-language` / `tech-writing`
 
 缺口：
 
 1. **核心链缺口**：无；12 个核心链 skill 已全部在 catalog 中。
-2. **支撑 skill 缺口**：`plain-language`、`tech-writing`、`opensource-ops`、
-   `console-dev`、
+2. **支撑 skill 缺口**：`opensource-ops`、`console-dev`、
    `convention-graph-discovery`、`memory-navigation`、
    `memory-search-best-practices`、`context-self-management`、
    `workspace-navigator`、`browser-preview`、`browser-automation`。

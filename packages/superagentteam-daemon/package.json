@@ -21,6 +21,7 @@
 	],
 	"scripts": {
 		"clean": "shx rm -rf dist",
+		"prebuild": "npm --prefix ../superagentteam-skills run build",
 		"build": "tsc -p tsconfig.build.json",
 		"pretest": "npm run build",
 		"test": "vitest --run"

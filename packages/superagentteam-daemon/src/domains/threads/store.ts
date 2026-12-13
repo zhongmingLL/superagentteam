@@ -6,6 +6,7 @@ import type {
 	ThreadLabel,
 	ThreadParticipant,
 	ThreadSopBinding,
+	ThreadSopStageBulletin,
 } from "@superagentteam/shared/types";
 
 // F018 R1-a ThreadStore (0009). Written fresh against the v1 schema; legacy
@@ -39,6 +40,24 @@ export interface ThreadReadState {
 	lastReadSeq: number;
 	updatedAt: number;
 }
+
+export interface UpdateSopStageBulletinInput {
+	stage: string;
+	batonHolder?: string;
+	nextSkill?: string | null;
+	resumeCapsule?: {
+		goal?: string;
+		done?: string[];
+		currentFocus?: string;
+	};
+	expectedVersion?: number;
+}
+
+export type UpdateSopStageBulletinResult =
+	| { outcome: "updated"; thread: Thread; bulletin: ThreadSopStageBulletin }
+	| { outcome: "not_found" }
+	| { outcome: "no_active_binding" }
+	| { outcome: "version_conflict"; current: ThreadSopStageBulletin | null };
 
 interface ThreadRow {
 	id: string;
@@ -108,6 +127,54 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function parseSopStageBulletin(value: unknown): ThreadSopStageBulletin | undefined {
+	if (!isRecord(value)) return undefined;
+	if (typeof value.stage !== "string" || value.stage.trim() === "") return undefined;
+	if (typeof value.version !== "number" || !Number.isSafeInteger(value.version) || value.version <= 0) {
+		return undefined;
+	}
+	if (typeof value.updatedAt !== "number" || typeof value.updatedBy !== "string" || value.updatedBy === "") {
+		return undefined;
+	}
+	if (value.batonHolder !== undefined && (typeof value.batonHolder !== "string" || value.batonHolder === "")) {
+		return undefined;
+	}
+	if (
+		value.nextSkill !== undefined &&
+		value.nextSkill !== null &&
+		(typeof value.nextSkill !== "string" || value.nextSkill === "")
+	) {
+		return undefined;
+	}
+	let resumeCapsule: ThreadSopStageBulletin["resumeCapsule"];
+	if (value.resumeCapsule !== undefined) {
+		if (!isRecord(value.resumeCapsule)) return undefined;
+		const capsule = value.resumeCapsule;
+		if (capsule.goal !== undefined && typeof capsule.goal !== "string") return undefined;
+		if (capsule.currentFocus !== undefined && typeof capsule.currentFocus !== "string") return undefined;
+		if (
+			capsule.done !== undefined &&
+			(!Array.isArray(capsule.done) || !capsule.done.every((item) => typeof item === "string"))
+		) {
+			return undefined;
+		}
+		resumeCapsule = {
+			...(typeof capsule.goal === "string" ? { goal: capsule.goal } : {}),
+			...(Array.isArray(capsule.done) ? { done: [...capsule.done] } : {}),
+			...(typeof capsule.currentFocus === "string" ? { currentFocus: capsule.currentFocus } : {}),
+		};
+	}
+	return {
+		stage: value.stage,
+		version: value.version,
+		updatedAt: value.updatedAt,
+		updatedBy: value.updatedBy,
+		...(typeof value.batonHolder === "string" ? { batonHolder: value.batonHolder } : {}),
+		...(value.nextSkill !== undefined ? { nextSkill: value.nextSkill } : {}),
+		...(resumeCapsule ? { resumeCapsule } : {}),
+	};
+}
+
 function parseSopBinding(raw: string | null): ThreadSopBinding | undefined {
 	if (raw === null) return undefined;
 	try {
@@ -125,6 +192,7 @@ function parseSopBinding(raw: string | null): ThreadSopBinding | undefined {
 		) {
 			return undefined;
 		}
+		const bulletin = parseSopStageBulletin((value as { bulletin?: unknown }).bulletin);
 		return {
 			sopDefinitionId: value.sopDefinitionId,
 			sopVersion: value.sopVersion,
@@ -134,6 +202,7 @@ function parseSopBinding(raw: string | null): ThreadSopBinding | undefined {
 			boundBy: value.boundBy,
 			status: value.status,
 			...(typeof value.rebindReason === "string" ? { rebindReason: value.rebindReason } : {}),
+			...(bulletin ? { bulletin } : {}),
 		};
 	} catch {
 		return undefined;
@@ -414,6 +483,84 @@ export class ThreadStore {
 				.prepare("UPDATE threads SET sop_binding_json = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
 				.run(JSON.stringify(binding), now, id).changes > 0;
 		return changed ? this.get(id) : null;
+	}
+
+	/**
+	 * F089.4: update the lightweight thread SOP stage bulletin inside the existing
+	 * binding JSON. This is a signboard, not a stage controller: no transition
+	 * validation, no session seal, no SOP revision bump.
+	 */
+	updateSopBulletin(
+		id: string,
+		input: UpdateSopStageBulletinInput,
+		updatedBy: string,
+		now: number,
+	): UpdateSopStageBulletinResult {
+		this.db.exec("BEGIN IMMEDIATE");
+		try {
+			const row = this.db
+				.prepare("SELECT sop_binding_json FROM threads WHERE id = ? AND deleted_at IS NULL")
+				.get(id) as { sop_binding_json: string | null } | undefined;
+			if (!row) {
+				this.db.exec("ROLLBACK");
+				return { outcome: "not_found" };
+			}
+			const binding = parseSopBinding(row.sop_binding_json);
+			if (!binding || binding.status !== "active") {
+				this.db.exec("ROLLBACK");
+				return { outcome: "no_active_binding" };
+			}
+			const current = binding.bulletin ?? null;
+			if (input.expectedVersion !== undefined && (current?.version ?? 0) !== input.expectedVersion) {
+				this.db.exec("ROLLBACK");
+				return { outcome: "version_conflict", current };
+			}
+			const nextCapsule =
+				input.resumeCapsule !== undefined
+					? {
+							...(current?.resumeCapsule ?? {}),
+							...input.resumeCapsule,
+							...(input.resumeCapsule.done !== undefined ? { done: [...input.resumeCapsule.done] } : {}),
+						}
+					: current?.resumeCapsule;
+			const bulletin: ThreadSopStageBulletin = {
+				stage: input.stage,
+				version: (current?.version ?? 0) + 1,
+				updatedAt: now,
+				updatedBy,
+				...(input.batonHolder !== undefined
+					? { batonHolder: input.batonHolder }
+					: current?.batonHolder !== undefined
+						? { batonHolder: current.batonHolder }
+						: {}),
+				...(input.nextSkill !== undefined
+					? { nextSkill: input.nextSkill }
+					: current?.nextSkill !== undefined
+						? { nextSkill: current.nextSkill }
+						: {}),
+				...(nextCapsule !== undefined ? { resumeCapsule: nextCapsule } : {}),
+			};
+			const nextBinding: ThreadSopBinding = { ...binding, bulletin };
+			const changed =
+				this.db
+					.prepare("UPDATE threads SET sop_binding_json = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
+					.run(JSON.stringify(nextBinding), now, id).changes > 0;
+			if (!changed) {
+				this.db.exec("ROLLBACK");
+				return { outcome: "not_found" };
+			}
+			this.db.exec("COMMIT");
+			const thread = this.get(id);
+			if (!thread) return { outcome: "not_found" };
+			return { outcome: "updated", thread, bulletin };
+		} catch (error) {
+			try {
+				this.db.exec("ROLLBACK");
+			} catch {
+				// Preserve the original failure.
+			}
+			throw error;
+		}
 	}
 
 	/** Updates last_active_at only; updated_at tracks config changes (0009 §2.3). */

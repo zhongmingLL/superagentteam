@@ -12,11 +12,12 @@ source_decision: "operator 2026-12-08: 调研 Clowder 开发 SOP，产出 SAT �
 
 # F089: SOP 平台化 — 定义模型、分层隔离与第一份开发 SOP
 
-> **Status: in-progress — F089.1 done。** D1–D15 已拍板；design PR #452 已合并
-> `4b6fd5f2`，F089.1 实现 PR #463 已合并 `5d6156bc8`。Canonical machine
-> definition 是 `sop-definitions/develop-sop.yaml`，由 `check:sop-definitions`
-> 校验；legacy orphan 已删除。F089.2 是下一阶段。设计分支唯一产品代码改动是
-> operator 已授权的 catalog 占位清理，无 daemon / worker / runtime 行为改动。
+> **Status: in-progress — F089.4 dogfood done；close pending。** D1–D15 已拍板；
+> design PR #452 已合并 `4b6fd5f2`；F089.1–F089.3 已合入（#463 / #465 / #467 /
+> #469）。Canonical machine definition 是 `sop-definitions/develop-sop.yaml`，
+> 由 `check:sop-definitions` 校验。F089.4 的 narrative（#471）、alpha dogfood
+> （thread `thread:0fdeaa8e...`，5 个 turn）与 compliance eval 已完成；F089
+> close 仍待独立愿景守护 + operator 硬门，不把 dogfood 外推为整体验收。
 >
 > **执行边界：** 本设计在隔离 worktree 完成；Clowder 只读参考，不引入其包 /
 > 数据 / 凭据；不接触 runtime 3005 / 3014。
@@ -98,30 +99,36 @@ operator 在 thread 中明确授权：“这两个 skill 是之前 task-first �
 
 ## Acceptance Criteria
 
-- [ ] AC-1：平台设计覆盖 SOP schema、三层 skill 架构、隔离模型、运行时接入、
+- [x] AC-1：平台设计覆盖 SOP schema、三层 skill 架构、隔离模型、运行时接入、
   版本 / 迁移 / 评估 / 回滚，并区分机器真相与人类叙事。
-- [ ] AC-2：开发 SOP 草案同时提供机器定义与人类摘要；覆盖代码开发、代码
+- [x] AC-2：开发 SOP 草案同时提供机器定义与人类摘要；覆盖代码开发、代码
   review、需求验收、合入与 close；包含 stages / lanes、五轴风险路由、证据 /
   gate、must-survive 规则，以及与 F 编号 / BACKLOG / AGENTS 的映射。
-- [ ] AC-3：基础协作 skill vs 开发 SOP 专属 skill 清单完整；明确复用现有
+- [x] AC-3：基础协作 skill vs 开发 SOP 专属 skill 清单完整；明确复用现有
   `packages/superagentteam-skills` catalog，不新建第二套 skill registry。
-- [ ] AC-4：设计明确回答“SOP 绑定在哪一级（agent / thread）”“thread 是否
+- [x] AC-4：设计明确回答“SOP 绑定在哪一级（agent / thread）”“thread 是否
   绑定 SOP”“同一 thread / 团队跑多个 SOP 怎么办”“运行中是否 pin 版本”
   “如何保证 base 先于 SOP”“如何观测用了哪个 SOP / skill”
   “AgentConfig.sopDefinitionId + roleId 如何映射 SOP role”“开发 SOP 四角色如何映射 stage”。
-- [ ] AC-5：迁移方案是渐进的，不搞大爆炸；设计通过前 `docs/SOP.md` 保持
+- [x] AC-5：迁移方案是渐进的，不搞大爆炸；设计通过前 `docs/SOP.md` 保持
   现状，`docs/sop/develop-sop.md` 不提前落文件；除 operator 已授权的 catalog
   占位清理外，产品代码零改动。
-- [ ] AC-6：operator review 通过后，才进入 F089.1 实现阶段。
-- [ ] AC-7：角色定义、role prompt、workflow 提示与 SOP assets 有明确落点；
+- [x] AC-6：operator review 通过后，才进入 F089.1 实现阶段。
+- [x] AC-7：角色定义、role prompt、workflow 提示与 SOP assets 有明确落点；
   按 `sopId` 参数化，新增其他 SOP 不需要改 daemon；`roleDescription` 不被当作
   权威运行时定义。
 
+> AC 证据逐条见
+> [`F089/compliance-eval.md`](F089/compliance-eval.md) §7。AC 满足不等于
+> feature close；close 仍需独立愿景守护 verdict 与 operator 硬门。
+
 ## AC-E2E
 
-- B: n/a — 本 feature 只产出设计文档，未改 daemon 行为，无后端 E2E 证据可采。
-- U: n/a — 本 feature 只产出设计文档，未改 Hub 交互，无用户界面证据可采。
-- P: n/a — 本 feature 只产出设计文档，无产品运行路径；实现阶段再按 0021 补齐。
+- B: covered — `packages/superagentteam-daemon/test/f089-sop-runtime.test.ts`
+  （real-worker E2E；F089.3 PR #467 的 E2E-B attestation；CI `e2e-browser` /
+  `tests` 通过）。
+- U: n/a — 本 feature 未新增 Hub SOP UI；绑定 / trace 通过 API 与运行时观测。
+- P: n/a — 产品路径由 F089.4 alpha dogfood 走查；不是 UI 交互 feature。
 
 ## 交付物
 
@@ -134,6 +141,10 @@ operator 在 thread 中明确授权：“这两个 skill 是之前 task-first �
 | base vs SOP skill 清单 / 映射 | [`docs/features/F089/base-vs-sop-skills.md`](F089/base-vs-sop-skills.md) | draft |
 | 当前 SOP 逐节 review / 适配结论 | [`docs/features/F089/current-sop-review.md`](F089/current-sop-review.md) | draft |
 | Decision Packet（D1–D15） | [`docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md`](../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) | 15 decided / 0 open / 0 confirm |
+
+> F089.1–F089.4 落地后，canonical 资产为 `sop-definitions/develop-sop.yaml`、
+> `docs/sop/develop-sop.md`、`sop-assets/develop-sop/workflow-triggers.yaml`；
+> 本表的 draft 条目保留设计阶段历史，不再作为运行时真相。
 
 ## Phases（设计通过后）
 
@@ -154,9 +165,25 @@ containment、revision drift、rebind/detach session seal、definition
 revision）；Slice D PR #469 / merge `375b74170`（10 个 dev skill 六门迁移、
 deferral 账本清空、role agents 模板 + registry 校验）。F089.3 出口：
 账本清空 ✓ / revision ✓ / predicate key 白名单 ✓ / daemon realpath ✓ /
-role agents 模板 ✓（实际实例化随 F089.4 dogfood 启动）。F089.4 next —
-`docs/sop/develop-sop.md` narrative 迁移 + development SOP dogfood +
-compliance eval + close。
+role agents 模板 ✓（实际实例化随 F089.4 dogfood 启动）。F089.4 dogfood
+done — narrative #471 / merge `c804ab872`；alpha thread
+`thread:0fdeaa8e4211d9b384b72522addb6956` 的 5 个 turn 全绿（architect →
+coder → reviewer exact HEAD `2be2dd7c4` → coder merge PR #474 / merge
+`d154d372b` → acceptor `accepted`，范围限定）；compliance eval 见
+`F089/compliance-eval.md`。F089 close 仍待独立愿景守护 + operator 硬门。
+
+**F089.4 review deltas（2026-12-13）：** operator review 追加两项，均在
+alpha dogfood 之后、尚未被 dogfood trace 覆盖：
+
+- **Architect 测试设计**：`development` 定义新增 `kickoff-test-design` hard rule；
+  architect 负责测试层级 / 真实入口 / 前后端 E2E / 集成覆盖 / 数据环境 / 失败判据 /
+  AC 覆盖映射。definition revision 从 `d609d278...` 前进到 `8012c0d0...`（50 rules）。
+- **Thread SOP stage bulletin**：`ThreadSopBinding.bulletin`（stage / version /
+  batonHolder / nextSkill / resumeCapsule）作为 thread-first 告示牌；
+  `PATCH /api/threads/:id/sop-stage` 与 worker
+  `superagentteam_update_workflow_stage` 更新，`SopTurnTrace.stageHint` 记录；
+  `f089-sop-runtime.test.ts` 覆盖 API CAS + worker tool E2E。它不是
+  `WorkflowSop` / backlog 状态机，不控制球权或 gate。
 
 ## Dependencies
 

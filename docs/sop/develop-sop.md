@@ -34,7 +34,7 @@ related_features: [F089]
 
 | role | 责任 |
 |---|---|
-| `architect` | 设计、架构、计划、AC、设计真相；kickoff / completion 输入 |
+| `architect` | 设计、架构、计划、AC、测试设计与设计真相；为行为 / 前端 / API / 集成面规划单元、集成、前后端 E2E 验证；kickoff / completion 输入 |
 | `coder` | 实现、自检、修复、merge 执行；impl / quality_gate / merge |
 | `reviewer` | 非作者代码检视，可自行运行测试；findings 带 severity + stance |
 | `acceptor` | 需求验收与 feature close；收集 coder / reviewer acceptance 证据 |
@@ -93,6 +93,10 @@ stage 是告示牌，不是必须串行的状态机。`required` 表示“必须
 `fresh_context` 是可选 skill / lane，不是 stage；`plan` 是 `writing-plans` lane；
 `acceptance` 是 completion 内的 gate。
 
+运行时把当前 stage 记录在 thread 的 stage 告示牌（`sop_binding_json.bulletin`），
+用 `superagentteam_update_workflow_stage` 更新；它只是给下一棒看的告示牌，
+不改变球权、gate 或 SOP 绑定 revision。
+
 ## 5. 开发流程
 
 ### 5.1 Kickoff
@@ -100,12 +104,14 @@ stage 是告示牌，不是必须串行的状态机。`required` 表示“必须
 1. 回读原始诉求、已有设计与约束。
 2. 写清用户结果、AC、需求 checklist、不在范围内的内容。
 3. 分配下一个 `Fxxx`，创建 `docs/features/Fxxx-*.md`，加 `BACKLOG.md` 行。
-4. 方向未定时先过 Design Gate；设计通过前不做实现。
+4. 涉及行为 / 前端 / API / 集成面的 feature，architect 必须同时产出测试设计：测试层级（unit / integration / E2E）、真实入口、前后端 E2E 覆盖、数据与环境、失败判据、AC 覆盖映射；不能只写架构。
+5. 方向未定时先过 Design Gate；设计通过前不做实现。
 
 ### 5.2 Plan
 
 - 计划让接手者能按原始愿景实施与验收，不是填模板。
 - 关键依赖、状态对象、契约、工作单元与验证方式要清楚。
+- 计划必须承接 architect 的测试设计：明确哪些 AC 由 unit / integration / E2E / 真实入口覆盖，哪些留给 quality gate / acceptance，避免实现完再补测试。
 - 涉及生命周期对象时，写清 owner、状态变化、恢复 / 删除 / 并发边界。
 - 写清方案让谁多付出什么、换来什么；说不出一层防住的真实问题，就不加这一层。
 
@@ -147,7 +153,7 @@ stage 是告示牌，不是必须串行的状态机。`required` 表示“必须
 - 每条 AC 有证据与处置；未满足项当轮补、明确删除或 operator 签字。
 - 用户可见 / 愿景变化的 feature 需要独立愿景守护；acceptor 唯一 accountable。
 - 区分 `implemented` / `verified locally` / `merged` / `live` / `accepted`。
-- 同步 feature doc、BACKLOG、架构 / 报告真相；不以 PR merged 代替 close。
+- 同步 feature doc、BACKLOG、架构 / 报告真相；不以 PR merged 代替 close。`BACKLOG` 的 done 行保留并更新状态，不删除（本项目 override）。
 
 ## 6. 命令入口
 

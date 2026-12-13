@@ -2,7 +2,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AccountConfig, AgentCatalog, AgentConfig } from "@superagentteam/shared/types";
+import {
+	type AccountConfig,
+	type AgentCatalog,
+	type AgentConfig,
+	SOP_DEFINITIONS_BY_ID,
+} from "@superagentteam/shared/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type A2ARuntime, buildA2ARuntime } from "../src/app/a2a-runtime.ts";
@@ -268,6 +273,67 @@ describe("F018 R5-a A2A control bridge", () => {
 		});
 		expect(denied.ok).toBe(false);
 		expect((denied.error as { code: string }).code).toBe("tool_not_allowed");
+		const deniedStage = await call(w.socketPath, {
+			type: "a2a_call",
+			workerId: w.workerId,
+			token: w.token,
+			toolName: "superagentteam_update_workflow_stage",
+			input: { stage: "impl" },
+			piExtToolCallId: "call-stage-allowlist",
+		});
+		expect(deniedStage.ok).toBe(false);
+		expect((deniedStage.error as { code: string }).code).toBe("tool_not_allowed");
+	});
+
+	it("rejects stage updates without an active binding and unknown stages", async () => {
+		const w = makeWorld([...ALLOWED, "update_workflow_stage"]);
+		runtimes.push(w.runtime);
+		await w.runtime.control!.start();
+		const base = {
+			type: "a2a_call",
+			workerId: w.workerId,
+			token: w.token,
+			toolName: "superagentteam_update_workflow_stage",
+		};
+		const unbound = await call(w.socketPath, {
+			...base,
+			input: { stage: "impl" },
+			piExtToolCallId: "call-stage-unbound",
+		});
+		expect(unbound.ok).toBe(false);
+		expect((unbound.error as { code: string }).code).toBe("sop_binding_not_active");
+
+		const definition = SOP_DEFINITIONS_BY_ID.development;
+		w.runtime.threads.setSopBinding(
+			"t1",
+			{
+				sopDefinitionId: "development",
+				sopVersion: definition.version,
+				sopRevision: definition.revision,
+				roleAssignments: {},
+				boundAt: 1,
+				boundBy: "u1",
+				status: "active",
+			},
+			5,
+		);
+		const unknown = await call(w.socketPath, {
+			...base,
+			input: { stage: "not-a-stage" },
+			piExtToolCallId: "call-stage-unknown",
+		});
+		expect(unknown.ok).toBe(false);
+		expect((unknown.error as { code: string }).code).toBe("sop_stage_unknown");
+
+		const ok = await call(w.socketPath, {
+			...base,
+			input: { stage: "impl" },
+			piExtToolCallId: "call-stage-ok",
+		});
+		expect(ok.ok).toBe(true);
+		expect(
+			(ok.result as { sopBinding: { bulletin?: { stage: string; version: number } } }).sopBinding.bulletin,
+		).toMatchObject({ stage: "impl", version: 1 });
 	});
 
 	it("registers the seven v1 tools and executes through the extension", async () => {
@@ -295,6 +361,7 @@ describe("F018 R5-a A2A control bridge", () => {
 			"superagentteam_propose_schedule",
 			"superagentteam_request_approval",
 			"superagentteam_thread_context",
+			"superagentteam_update_workflow_stage",
 			"superagentteam_withdraw_approval",
 		]);
 		const executed = await tools.get("superagentteam_post_message")!.execute("tc-1", {

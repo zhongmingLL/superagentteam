@@ -1,7 +1,7 @@
 ---
 title: "SuperAgentTeam SOP platform — definition, layering, isolation, runtime"
 doc_kind: architecture
-status: draft-for-review
+status: active
 created: 2026-12-08
 updated: 2026-12-13
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -11,9 +11,9 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 
 # SuperAgentTeam SOP platform
 
-> **Status: draft-for-review。** 本文是 F089 的设计交付；D1–D15 已在
-> DP-F089 收齐，待 operator 最终确认。设计通过前不写产品代码、不修改
-> `docs/SOP.md`。
+> **Status: active。** 本文是 F089 的设计交付；D1–D15 已在 DP-F089 拍板，
+> F089.1–F089.3 已按本文落地；F089.4 dogfood 已完成，close 待独立愿景守护 +
+> operator 硬门。
 >
 > **本文回答什么。** SOP 定义模型、三层 skill 架构、SOP 绑定与隔离、daemon /
 > worker 运行时接入、版本 / 迁移 / 评估。**不回答**某个具体 skill 的正文怎么写；
@@ -22,8 +22,9 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 > **真相源边界。** 当前 `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP /
 > 迁移源；SAT 后续加载的 SOP 统一放 `docs/sop/*.md`（开发 SOP 目标
 > `docs/sop/develop-sop.md`）。本文提出未来 `sop-definitions/*.yaml` 成为
-> 机器真相、`docs/sop/develop-sop.md` 成为 SAT 人类叙事 / 摘要。在 operator
-> 批准与 F089.1 落地前，不改变现有真相源。
+> 机器真相、`docs/sop/develop-sop.md` 成为 SAT 人类叙事 / 摘要。F089.1 落地后，
+> `sop-definitions/develop-sop.yaml` 即机器真相；`docs/SOP.md` 保持 Clowder
+> 迁移源身份，不再是 SAT 运行时真相。
 
 ## 0. 结论先行
 
@@ -71,7 +72,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 | worker skill 注入 | A2A worker 以 `--no-skills` 启动，只显式注入 `rich-messaging` 一个 skill | `pi-spawn.ts` 的 `richMessagingSkillPath` |
 | pi-adapter | `resource-loader` 支持 `additionalSkillPaths`；`createAgentSessionWithL0` 支持 `curatedSkillPaths` | `resource-loader.ts`、`session.ts` |
 | L0 | L0 compiler 在 pi-adapter 内（coder/reviewer/verifier 模板），A2A daemon worker 路径未使用 | `l0/compiler.ts`；daemon 中未发现 `compileL0` 调用 |
-| SOP 运行时状态 | `workflow_sops` / `backlog_items` 在 thread-first v1 中 deferred；SOP/backlog 真相是 docs + skills | `docs/reuse/sop-bulletin.md` |
+| SOP 运行时状态 | `workflow_sops` / `backlog_items` 在 thread-first v1 中 deferred；SOP/backlog 真相是 docs + skills。F089.4 增加 thread-level `sop_binding_json.bulletin` 轻量阶段告示牌（不是 WorkflowSop） | `docs/reuse/sop-bulletin.md` |
 | A2A 底座 | thread / invocation / queue / turn / worker / credential / scheduler / hold 已 durable | `0005`、`0019` |
 
 **结论：** SAT 已经有“执行底座”和“skill 允许清单”，缺少的是“按 SOP 组合
@@ -151,11 +152,11 @@ extends: base-collaboration    # 必填；base 层不可被覆盖
 
 roles:
   - id: architect
-    description: 设计 / 架构 / 计划 / AC / 设计真相
+    description: 设计 / 架构 / 计划 / AC / 测试设计 / 设计真相
     agent_template:
       # AgentConfig.roleDescription 的默认 seed；不是 role base prompt
-      roleDescription: 负责设计、架构、计划、AC 与设计真相。
-      strengths: [architecture, design, planning]
+      roleDescription: 负责设计、架构、计划、AC、测试设计与设计真相。
+      strengths: [architecture, design, planning, test design, e2e]
       restrictions: [不替代 coder 实现]
   - id: coder
     description: 实现 / 自检 / 修复 / merge 执行
@@ -525,7 +526,7 @@ vision_guardian: vision-agent, merge_owner: "human:operator"（D6）}`；
 
 | role | label | 责任 | 主要 stage |
 |---|---|---|---|
-| `architect` | 架构师 | 设计、架构、计划、AC、设计真相 | kickoff / completion（设计真相输入） |
+| `architect` | 架构师 | 设计、架构、计划、AC、测试设计与设计真相；为行为 / 前端 / API / 集成面规划 E2E / 集成验证 | kickoff / completion（设计真相输入） |
 | `coder` | 编码 | 实现、自检、修复、merge 执行 | impl / quality_gate / review（被审作者）/ merge |
 | `reviewer` | 检视 | 非作者代码检视，可自行运行测试；severity + stance | review |
 | `acceptor` | 验收 | 需求验收与 feature close；收集 coder / reviewer acceptance 证据 | completion（唯一 accountable） |
@@ -854,8 +855,26 @@ HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
 > rebind/detach session seals, compiled `revision` and predicate key allowlists
 > are in place. All ten development skills passed the six-gate migration; the
 > deferral ledger is empty; the four-role agent template is validated (actual
-> instantiation starts with F089.4 dogfood). F089.4 (narrative migration,
-> dogfood, compliance eval, close) is next.
+> instantiation starts with F089.4 dogfood).
+>
+> **F089.4 status（in-progress, dogfood done）:** narrative
+> `docs/sop/develop-sop.md` landed (#471 / merge `c804ab872`); the alpha
+> dogfood thread `thread:0fdeaa8e4211d9b384b72522addb6956` completed five
+> turns (architect → coder → reviewer exact HEAD `2be2dd7c4` → coder merge
+> PR #474 / `d154d372b` → acceptor accepted, scope-limited), with
+> role-scoped `SopTurnTrace` and no degraded turns. Compliance eval is
+> recorded in `docs/features/F089/compliance-eval.md` (9 pass + 1 docs-only
+> N/A + 0 fail). F089 close still requires an independent vision-guardian
+> verdict and the operator hard gate.
+>
+> **F089.4 review deltas（2026-12-13）：** operator review added architect
+> test design (`kickoff-test-design`, definition revision
+> `8012c0d0ba18c6ea58ef15da126e320ac40775e8309edc7a3551023aad582e84`,
+> 50 rules) and a thread-first SOP stage bulletin
+> (`ThreadSopBinding.bulletin` + `PATCH /api/threads/:id/sop-stage` + worker
+> `superagentteam_update_workflow_stage` + `SopTurnTrace.stageHint`). Both are
+> after the alpha dogfood and are not covered by its trace; the bulletin is a
+> signboard, not a `WorkflowSop`/backlog state machine.
 
 F089 cleanup 后的 catalog 归属：
 

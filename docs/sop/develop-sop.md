@@ -93,6 +93,10 @@ stage 是告示牌，不是必须串行的状态机。`required` 表示“必须
 `fresh_context` 是可选 skill / lane，不是 stage；`plan` 是 `writing-plans` lane；
 `acceptance` 是 completion 内的 gate。
 
+`fresh_context` 使用 `superagentteam-fresh-context-review`；docs lane 使用
+`superagentteam-co-creation-docs`；证据确认的重复摩擦使用
+`superagentteam-code-as-harness`。
+
 运行时把当前 stage 记录在 thread 的 stage 告示牌（`sop_binding_json.bulletin`），
 用 `superagentteam_update_workflow_stage` 更新；它只是给下一棒看的告示牌，
 不改变球权、gate 或 SOP 绑定 revision。

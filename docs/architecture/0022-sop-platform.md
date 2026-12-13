@@ -876,6 +876,12 @@ HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
 > `superagentteam_update_workflow_stage` + `SopTurnTrace.stageHint`). Both are
 > after the alpha dogfood and are not covered by its trace; the bulletin is a
 > signboard, not a `WorkflowSop`/backlog state machine.
+>
+> **Core SOP skill gaps（2026-12-13）：** added `fresh-context-review`,
+> `co-creation-docs`, and `code-as-harness`; `development` is now v0.2.0 /
+> revision `a8cd0bedce6062d91b4a998fd2a017ededc59cfcedcc921b68bd0d1b9c188f41`.
+> The shipped catalog is 20 skills (7 base + 13 dev SOP). These are after the
+> alpha dogfood and are not covered by its trace.
 
 F089 cleanup 后的 catalog 归属：
 

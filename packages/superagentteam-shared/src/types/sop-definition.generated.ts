@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -50,8 +50,11 @@ export const SOP_DEFINITIONS = {
     ],
     "skills": [
       "superagentteam-acceptance",
+      "superagentteam-co-creation-docs",
+      "superagentteam-code-as-harness",
       "superagentteam-debugging",
       "superagentteam-feat-lifecycle",
+      "superagentteam-fresh-context-review",
       "superagentteam-merge-gate",
       "superagentteam-quality-gate",
       "superagentteam-receive-review",
@@ -66,10 +69,12 @@ export const SOP_DEFINITIONS = {
         "superagentteam-feat-lifecycle"
       ],
       "architect": [
+        "superagentteam-co-creation-docs",
         "superagentteam-feat-lifecycle",
         "superagentteam-writing-plans"
       ],
       "coder": [
+        "superagentteam-code-as-harness",
         "superagentteam-debugging",
         "superagentteam-merge-gate",
         "superagentteam-quality-gate",
@@ -77,11 +82,12 @@ export const SOP_DEFINITIONS = {
         "superagentteam-worktree"
       ],
       "reviewer": [
+        "superagentteam-fresh-context-review",
         "superagentteam-receive-review",
         "superagentteam-request-review"
       ]
     },
-    "revision": "8012c0d0ba18c6ea58ef15da126e320ac40775e8309edc7a3551023aad582e84"
+    "revision": "a8cd0bedce6062d91b4a998fd2a017ededc59cfcedcc921b68bd0d1b9c188f41"
   }
 } as const;
 

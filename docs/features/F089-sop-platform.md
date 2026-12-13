@@ -172,7 +172,7 @@ coder → reviewer exact HEAD `2be2dd7c4` → coder merge PR #474 / merge
 `d154d372b` → acceptor `accepted`，范围限定）；compliance eval 见
 `F089/compliance-eval.md`。F089 close 仍待独立愿景守护 + operator 硬门。
 
-**F089.4 review deltas（2026-12-13）：** operator review 追加两项，均在
+**F089.4 review deltas（2026-12-13）：** operator review 追加以下 delta，均在
 alpha dogfood 之后、尚未被 dogfood trace 覆盖：
 
 - **Architect 测试设计**：`development` 定义新增 `kickoff-test-design` hard rule；
@@ -188,6 +188,10 @@ alpha dogfood 之后、尚未被 dogfood trace 覆盖：
   该 SOP 的完整 `skills[]`；role 只决定 role prompt / gate 责任，不再按 role
   收窄 skill。generic agent 仍 base-only。该变更在 dogfood 之后，尚未被
   dogfood trace 覆盖。
+- **Core SOP skill gaps（2026-12-13）**：补齐 `fresh-context-review` /
+  `co-creation-docs` / `code-as-harness`，catalog 变为 20 skills（7 base +
+  13 dev SOP）；`development` 升到 v0.2.0 / revision `a8cd0bed...`（50 rules）。
+  三者均在 dogfood 之后，未被 dogfood trace 覆盖。
 
 ## Dependencies
 

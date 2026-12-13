@@ -89,3 +89,12 @@ Clowder 的 `SystemPromptBuilder` 是兼容门面，真正组装在 hook pipelin
 - `npm test --workspace @superagentteam/daemon -- f089-sop-thread-binding`
 - `npm run check:doc-index`
 - `git diff --check`
+
+## AC-E2E（0021；新 feature 必填，不可删除）
+
+- B: implemented `packages/superagentteam-daemon/test/f089-sop-runtime.test.ts` — real worker + mock provider;
+  both the first and second turn's provider request contain `SAT L0` / `A2A collaboration`,
+  and `SopTurnTrace.systemPromptRevision` matches the injected revision.
+- U: n/a — this feature does not add a Hub page or user-visible control; the effect is
+  observed through the provider request and runtime trace.
+- P: n/a — isolated temp stack + mock Anthropic provider; no external provider or release path.

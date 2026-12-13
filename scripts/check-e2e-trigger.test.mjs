@@ -131,6 +131,31 @@ test("accepts a complete AC-E2E block", () => {
 	assert.deepEqual(result.errors, []);
 });
 
+test("release mode skips historical feature docs but keeps B/U attestations", () => {
+	const changedFiles = [
+		"packages/superagentteam-web/src/app/ThreadPage.tsx",
+		"packages/superagentteam-daemon/src/app/start.ts",
+		"docs/features/F001-historical.md",
+	];
+	const addedFeatureDocs = [{ path: "docs/features/F001-historical.md", text: "# historical\n" }];
+
+	const missing = validate({ changedFiles, addedFeatureDocs, release: true });
+	assert.equal(missing.errors.filter((error) => /E2E-[BU] is required/.test(error)).length, 2);
+	assert.ok(missing.warnings.some((warning) => /release mode: skipped/.test(warning)));
+
+	const accepted = validate({
+		changedFiles,
+		addedFeatureDocs,
+		release: true,
+		body: [
+			"E2E-B: packages/superagentteam-daemon/test/f044-route-fullstack-e2e.test.ts",
+			"E2E-U: packages/superagentteam-web/test/thread-page-live-stream-isolation.test.tsx",
+		].join("\n"),
+	});
+	assert.deepEqual(accepted.errors, []);
+	assert.ok(accepted.warnings.some((warning) => /release mode: skipped/.test(warning)));
+});
+
 test("parses n/a attestations with a reason", () => {
 	assert.deepEqual(parseAttestation("E2E-U: n/a — docs only", "E2E-U"), {
 		kind: "n/a",

@@ -79,10 +79,15 @@ jobs:
         run: |
           body_file="$RUNNER_TEMP/pr-body.md"
           printf '%s' "$PR_BODY" > "$body_file"
+          release_flag=""
+          if [ "${{ github.base_ref }}" = "main" ] && [ "${{ github.head_ref }}" = "superagentteam-work" ]; then
+            release_flag="--release"
+          fi
           node scripts/check-e2e-trigger.mjs \
             --base "${{ github.event.pull_request.base.sha }}" \
             --head "${{ github.event.pull_request.head.sha }}" \
-            --body-file "$body_file"
+            --body-file "$body_file" \
+            $release_flag
 
       - name: Documentation index check
         run: node scripts/check-doc-index.mjs

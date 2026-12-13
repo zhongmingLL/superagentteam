@@ -111,6 +111,7 @@ export function validateE2ETrigger({
 	addedFeatureDocs = [],
 	body = "",
 	labels = [],
+	release = false,
 	fileExists = () => false,
 }) {
 	const errors = [];
@@ -139,7 +140,16 @@ export function validateE2ETrigger({
 			errors,
 		});
 	}
-	for (const doc of addedFeatureDocs) validateFeatureDoc({ ...doc, errors });
+	if (release) {
+		if (addedFeatureDocs.length > 0) {
+			warnings.push(
+				`release mode: skipped AC-E2E validation for ${addedFeatureDocs.length} historical feature doc(s); ` +
+					"E2E-B / E2E-U attestations are still required",
+			);
+		}
+	} else {
+		for (const doc of addedFeatureDocs) validateFeatureDoc({ ...doc, errors });
+	}
 	if (waived) warnings.push(`\`${WAIVER_LABEL}\` label is present; reviewers must verify the reason.`);
 
 	return { errors, warnings, webSource, runtimeSource };
@@ -158,6 +168,7 @@ function parseArgs(argv) {
 		base: process.env.GITHUB_BASE_SHA ?? "origin/superagentteam-work",
 		head: process.env.GITHUB_HEAD_SHA ?? "HEAD",
 		bodyFile: "",
+		release: false,
 		labels: (process.env.PR_LABELS ?? "")
 			.split(",")
 			.map((label) => label.trim())
@@ -168,6 +179,7 @@ function parseArgs(argv) {
 		if (arg === "--base") options.base = argv[++index];
 		else if (arg === "--head") options.head = argv[++index];
 		else if (arg === "--body-file") options.bodyFile = argv[++index];
+		else if (arg === "--release") options.release = true;
 		else if (arg === "--labels") {
 			options.labels = (argv[++index] ?? "").split(",").map((label) => label.trim()).filter(Boolean);
 		} else {
@@ -204,6 +216,7 @@ function main() {
 		addedFeatureDocs,
 		body,
 		labels: options.labels,
+		release: options.release,
 		fileExists,
 	});
 	for (const warning of result.warnings) console.warn(`Warning: ${warning}`);

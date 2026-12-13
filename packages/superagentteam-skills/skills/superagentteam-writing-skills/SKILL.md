@@ -8,6 +8,9 @@ triggers: ["写 skill", "新 skill", "修改 skill", "SKILL.md", "manifest.yaml 
 
 ## 铁律：软硬同重
 
+**MS-SKILL-1：** 改 SOP / skill / gate / harness 自身时，必须有非作者 reviewer
+覆盖最终实质内容；skill 与 MCP 的质量等于代码质量，不把 skill 当普通文档。
+
 **Skill 和 MCP 的质量 = 代码的质量。** 写得烂的 skill / MCP description → agent
 选错工具 → 用户体验差。写 skill = 为未来的 agent 写路标；写 MCP description =
 为模型写路由信号。两者都不是日记。

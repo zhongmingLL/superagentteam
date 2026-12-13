@@ -198,5 +198,9 @@ clean。恢复后的 skill 仍需非作者 review 与 exact-HEAD verdict。
 `collaborative-thinking` / `source-audit`，`quality_gate` 加 `writing-skills`；
 catalog 23 skills（7 base + 16 dev SOP）。该批在 dogfood 之后，未覆盖 dogfood trace。
 
+**Must-survive 处置：** `MS-SKILL-1` 已在 `writing-skills` 的“铁律：软硬同重”
+段落显式标注；MCP description 四要素 + 条件 Gotcha 按迁移矩阵“删段或 defer”
+做条件保留——SAT 有 `tool-surface.ts`，保留路由契约比删除更合适。
+
 **验证：** skills 16/16；plan/runtime 10/10；`check:sop-definitions` 50 rules；
 `check:doc-index` 100/90；`git diff --check` clean。

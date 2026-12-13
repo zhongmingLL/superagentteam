@@ -20,7 +20,8 @@ related_features: [codeteam/F018]
 4. **体验**：`0014-operator-message-journey.md` — operator 从发出消息到流式回复的完整 journey；解释“用户看到什么”，不替代机制契约。
 
 分册设计：AgentConfig / Thread / Session / Identity / Idempotency / Terminal & Settlement / DraftStore；
-平台层设计：`0022-sop-platform.md`（SOP definition、skill 分层、thread 绑定与隔离）。
+平台层设计：`0022-sop-platform.md`（SOP definition、skill 分层、thread 绑定与隔离）、
+`0023-turn-context-assembly.md`（hook 驱动的统一 turn-context 计划；proposed）。
 
 历史与参考不删除，但明确边界：旧架构稿、审计、评审决议、legacy inventory、Clowder reference 不再作为实现基线。
 
@@ -33,7 +34,7 @@ related_features: [codeteam/F018]
 3. `0019-a2a-runtime-chain-as-built.md`：当前实现真相与 0007 的 deviation register。
 4. 按任务读分册：`0008` / `0009` / `0010` / `0011` / `0013` / `0016` / `0017`。
 5. `0014-operator-message-journey.md`：用 operator journey 校验体验。
-6. 需要 SOP / skill 分层设计时读 `0022-sop-platform.md`。
+6. 需要 SOP / skill 分层设计时读 `0022-sop-platform.md`；需要 prompt / context 组装设计时读 `0023-turn-context-assembly.md`。
 7. 需要 Clowder 对照时读 `reuse-review/`、`0012`、`0002` 的对应段落。
 8. 历史审计/旧决议只做追溯：`0001` / `0003` / `0004` / `0006` / `0015`。
 

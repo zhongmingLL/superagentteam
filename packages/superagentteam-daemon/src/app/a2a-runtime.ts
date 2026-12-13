@@ -36,7 +36,11 @@ import { MessageWakeHandler, SchedulerService, SchedulerStore } from "../domains
 import { SessionArtifactStore } from "../domains/sessions/artifacts.ts";
 import { SessionSealService } from "../domains/sessions/seal-service.ts";
 import { AgentSessionStore } from "../domains/sessions/store.ts";
-import { createSopPlanner, resolveSkillsCatalogRoot, type SopPlanner } from "../domains/sop-platform/plan.ts";
+import {
+	createSopTurnPlanner,
+	resolveSkillsCatalogRoot,
+	type SopTurnPlanner,
+} from "../domains/sop-platform/sop-turn-plan.ts";
 import { ResponseDraftStore } from "../domains/streaming/store.ts";
 import { ThreadStore } from "../domains/threads/store.ts";
 import { WorkerPool, type WorkerSpawnPort } from "../domains/workers/pool.ts";
@@ -68,8 +72,8 @@ export interface A2ARuntimeDeps {
 	controlSocketPath?: string;
 	/** F055: thread-first telemetry (best-effort). */
 	telemetry?: RuntimeTelemetry;
-	/** F089.3: test seam for the daemon-owned SOP prompt / skill plan resolver. */
-	sopPlanner?: SopPlanner;
+	/** F089.3: test seam for the daemon-owned SOP turn-plan resolver. */
+	sopTurnPlanner?: SopTurnPlanner;
 }
 
 export interface A2ARuntime {
@@ -312,9 +316,9 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 			threads,
 			messages,
 			attachments,
-			sopPlanner:
-				deps.sopPlanner ??
-				createSopPlanner({ catalog: loadCuratedCatalog({ catalogRoot: resolveSkillsCatalogRoot() }) }),
+			sopTurnPlanner:
+				deps.sopTurnPlanner ??
+				createSopTurnPlanner({ catalog: loadCuratedCatalog({ catalogRoot: resolveSkillsCatalogRoot() }) }),
 			...(deps.log ? { log: deps.log } : {}),
 		}),
 		runner: runAgentTurn,

@@ -7,7 +7,7 @@ import type { HistoryWindow } from "../../context/assembler.ts";
 import { buildThreadPrompt, type HistoryAssembler } from "../../context/assembler.ts";
 import type { PreparedDispatch } from "../../execution/invoke-single-agent.ts";
 import type { MessageStore } from "../../messages/store.ts";
-import type { SopPlanner } from "../../sop-platform/plan.ts";
+import type { SopTurnPlanner } from "../../sop-platform/sop-turn-plan.ts";
 import type { ThreadStore } from "../../threads/store.ts";
 
 // F044 route layer (0007 §3.5): QueueProcessor hands the Phase-A prepared
@@ -246,8 +246,8 @@ export interface ContextAssemblerDeps {
 	messages: MessageStore;
 	/** F079: reader for images attached to the triggering message. */
 	attachments?: AttachmentStore | null;
-	/** F089.3: daemon-owned SOP prompt / skill plan resolver. */
-	sopPlanner?: SopPlanner;
+	/** F089.3: daemon-owned SOP turn-plan resolver. */
+	sopTurnPlanner?: SopTurnPlanner;
 	log?: A2ALog;
 }
 
@@ -269,12 +269,12 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 		});
 		const thread = deps.threads.get(prepared.threadId);
 		if (!thread) throw new Error(`route_thread_missing: ${prepared.threadId}`);
-		const sopPlan = deps.sopPlanner?.({ thread, agent: prepared.agentConfig });
-		if (sopPlan && sopPlan.warnings.length > 0) {
+		const sopTurnPlan = deps.sopTurnPlanner?.({ thread, agent: prepared.agentConfig });
+		if (sopTurnPlan && sopTurnPlan.warnings.length > 0) {
 			deps.log?.("warn", "sop_plan_warning", {
 				thread_id: prepared.threadId,
 				agent_id: prepared.agentId,
-				warnings: sopPlan.warnings,
+				warnings: sopTurnPlan.warnings,
 			});
 		}
 		const basePrompt = buildThreadPrompt({
@@ -290,7 +290,9 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 					mentionPatterns: agent.mentionPatterns,
 				})),
 		});
-		const promptWithSop = sopPlan?.promptPrefix ? `${sopPlan.promptPrefix}\n\n${basePrompt}` : basePrompt;
+		const promptWithSop = sopTurnPlan?.sopPromptPrefix
+			? `${sopTurnPlan.sopPromptPrefix}\n\n${basePrompt}`
+			: basePrompt;
 		const prompt =
 			priorResponses.length === 0 ? promptWithSop : `${promptWithSop}\n${renderPriorResponses(priorResponses)}`;
 		const images: NonNullable<TurnContext["images"]> = [];
@@ -315,8 +317,8 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			window,
 			prompt,
 			...(images.length > 0 ? { images } : {}),
-			...(sopPlan && sopPlan.skillPaths.length > 0 ? { skillPaths: sopPlan.skillPaths } : {}),
-			...(sopPlan ? { sopTrace: sopPlan.trace } : {}),
+			...(sopTurnPlan && sopTurnPlan.skillPaths.length > 0 ? { skillPaths: sopTurnPlan.skillPaths } : {}),
+			...(sopTurnPlan ? { sopTrace: sopTurnPlan.trace } : {}),
 		};
 	};
 }

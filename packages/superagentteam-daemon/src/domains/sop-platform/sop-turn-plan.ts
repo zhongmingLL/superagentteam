@@ -7,39 +7,41 @@ import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
 import type { CuratedSkill, ResolvedCatalog } from "@superagentteam/skills";
 import { parse as parseYaml } from "yaml";
 
-// F089.3: daemon-owned SOP prompt / skill plan resolver. It reads the compiled
-// definition, the pinned thread binding, the agent role binding, the SOP asset
-// bundle and the curated skill catalog. Workers never discover these paths.
+// F089.3: daemon-owned SOP turn-plan resolver. This is the SOP slice of a turn:
+// prompt sections + skill paths + SOP trace. Thread prompt, system prompt and
+// prior responses are assembled by the route/context layer; the unified hook
+// pipeline is designed in docs/architecture/0023-turn-context-assembly.md.
+// Workers never discover these paths.
 
-export type SopPlanErrorCode =
+export type SopTurnPlanErrorCode =
 	| "sop_thread_binding_mismatch"
 	| "sop_role_unknown"
 	| "sop_prompt_asset_missing"
 	| "sop_workflow_trigger_missing"
 	| "skill_plan_invalid";
 
-export class SopPlanError extends Error {
-	readonly code: SopPlanErrorCode;
+export class SopTurnPlanError extends Error {
+	readonly code: SopTurnPlanErrorCode;
 
-	constructor(code: SopPlanErrorCode, message: string) {
+	constructor(code: SopTurnPlanErrorCode, message: string) {
 		super(`${code}: ${message}`);
 		this.code = code;
-		this.name = "SopPlanError";
+		this.name = "SopTurnPlanError";
 	}
 }
 
-export interface SopPlan {
-	/** Prompt text injected before the thread snapshot; empty for a generic unbound thread. */
-	promptPrefix: string;
+export interface SopTurnPlan {
+	/** SOP-only prompt text injected before the thread snapshot; empty for a generic unbound thread. */
+	sopPromptPrefix: string;
 	/** Explicit `--skill` dirs, base first then SOP role skills. */
 	skillPaths: string[];
 	trace: SopTurnTrace;
 	warnings: string[];
 }
 
-export type SopPlanner = (input: { thread: Thread; agent: AgentConfig }) => SopPlan;
+export type SopTurnPlanner = (input: { thread: Thread; agent: AgentConfig }) => SopTurnPlan;
 
-export interface SopPlannerOptions {
+export interface SopTurnPlannerOptions {
 	/** Repository root containing sop-definitions/, sop-assets/, docs/sop/. */
 	repoRoot?: string;
 	/** Curated catalog loaded from packages/superagentteam-skills. */
@@ -76,8 +78,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function readContainedFile(root: string, path: string, code: SopPlanErrorCode, label: string): string {
-	if (isAbsolute(path)) throw new SopPlanError(code, `${label} must be relative`);
+function readContainedFile(root: string, path: string, code: SopTurnPlanErrorCode, label: string): string {
+	if (isAbsolute(path)) throw new SopTurnPlanError(code, `${label} must be relative`);
 	const candidate = resolve(root, path);
 	let realRoot: string;
 	let realCandidate: string;
@@ -85,13 +87,13 @@ function readContainedFile(root: string, path: string, code: SopPlanErrorCode, l
 		realRoot = realpathSync(root);
 		realCandidate = realpathSync(candidate);
 	} catch {
-		throw new SopPlanError(code, `${label} does not exist`);
+		throw new SopTurnPlanError(code, `${label} does not exist`);
 	}
 	const rel = relative(realRoot, realCandidate);
 	if (rel.startsWith("..") || isAbsolute(rel)) {
-		throw new SopPlanError(code, `${label} escapes ${root}`);
+		throw new SopTurnPlanError(code, `${label} escapes ${root}`);
 	}
-	if (!statSync(realCandidate).isFile()) throw new SopPlanError(code, `${label} is not a file`);
+	if (!statSync(realCandidate).isFile()) throw new SopTurnPlanError(code, `${label} is not a file`);
 	return readFileSync(realCandidate, "utf8");
 }
 
@@ -118,24 +120,27 @@ function resolveRoleWorkflow(input: {
 	try {
 		data = parseYaml(raw);
 	} catch (error) {
-		throw new SopPlanError(
+		throw new SopTurnPlanError(
 			"sop_workflow_trigger_missing",
 			`workflow-triggers.yaml is not valid YAML: ${error instanceof Error ? error.message : String(error)}`,
 		);
 	}
 	if (!isRecord(data) || data.sop !== input.definition.id || data.slug !== input.definition.slug) {
-		throw new SopPlanError("sop_workflow_trigger_missing", "workflow-triggers.yaml has a mismatched sop/slug");
+		throw new SopTurnPlanError("sop_workflow_trigger_missing", "workflow-triggers.yaml has a mismatched sop/slug");
 	}
 	const roles = data.roles;
-	if (!isRecord(roles)) throw new SopPlanError("sop_workflow_trigger_missing", "workflow-triggers roles missing");
+	if (!isRecord(roles)) throw new SopTurnPlanError("sop_workflow_trigger_missing", "workflow-triggers roles missing");
 	const role = roles[input.roleId];
 	if (!isRecord(role)) {
-		throw new SopPlanError("sop_workflow_trigger_missing", `workflow-triggers has no entry for role ${input.roleId}`);
+		throw new SopTurnPlanError(
+			"sop_workflow_trigger_missing",
+			`workflow-triggers has no entry for role ${input.roleId}`,
+		);
 	}
 	const inline = typeof role.base_prompt === "string" ? role.base_prompt.trim() : "";
 	const file = typeof role.base_prompt_file === "string" ? role.base_prompt_file.trim() : "";
 	if ((inline === "") === (file === "")) {
-		throw new SopPlanError(
+		throw new SopTurnPlanError(
 			"sop_workflow_trigger_missing",
 			`workflow-triggers role ${input.roleId} must declare exactly one base prompt source`,
 		);
@@ -160,7 +165,7 @@ function skillHash(skill: CuratedSkill): string {
 	try {
 		return sha256(readFileSync(skill.filePath, "utf8"));
 	} catch (error) {
-		throw new SopPlanError(
+		throw new SopTurnPlanError(
 			"skill_plan_invalid",
 			`cannot read skill ${skill.skillId}: ${error instanceof Error ? error.message : String(error)}`,
 		);
@@ -170,10 +175,10 @@ function skillHash(skill: CuratedSkill): string {
 function baseSkills(catalog: ResolvedCatalog): CuratedSkill[] {
 	const errors = catalog.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
 	if (errors.length > 0) {
-		throw new SopPlanError("skill_plan_invalid", `catalog has ${errors.length} error(s): ${errors[0]?.message}`);
+		throw new SopTurnPlanError("skill_plan_invalid", `catalog has ${errors.length} error(s): ${errors[0]?.message}`);
 	}
 	const skills = catalog.skills.filter((skill) => skill.layer === "base");
-	if (skills.length === 0) throw new SopPlanError("skill_plan_invalid", "catalog has no base skills");
+	if (skills.length === 0) throw new SopTurnPlanError("skill_plan_invalid", "catalog has no base skills");
 	return skills;
 }
 
@@ -199,7 +204,7 @@ function sopSkills(input: {
 	return resolved;
 }
 
-export function createSopPlanner(options: SopPlannerOptions): SopPlanner {
+export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPlanner {
 	const definitions = options.definitions ?? SOP_DEFINITIONS_BY_ID;
 	const repoRoot = options.repoRoot ?? resolveSopRepoRoot(options.catalog.catalogRoot);
 	const base = baseSkills(options.catalog);
@@ -239,14 +244,14 @@ export function createSopPlanner(options: SopPlannerOptions): SopPlanner {
 				);
 			}
 			if (agent.sopDefinitionId !== undefined && agent.sopDefinitionId !== definition.id) {
-				throw new SopPlanError(
+				throw new SopTurnPlanError(
 					"sop_thread_binding_mismatch",
 					`agent ${agent.id} is bound to ${agent.sopDefinitionId}, thread ${thread.id} is bound to ${definition.id}`,
 				);
 			}
 			if (agent.sopDefinitionId === definition.id) {
 				if (!(definition.roles as readonly string[]).includes(agent.roleId)) {
-					throw new SopPlanError(
+					throw new SopTurnPlanError(
 						"sop_role_unknown",
 						`agent ${agent.id} role ${agent.roleId} is not a role of ${definition.id}`,
 					);
@@ -273,7 +278,7 @@ export function createSopPlanner(options: SopPlannerOptions): SopPlanner {
 				const narrative = readContainedFile(repoRoot, narrativePath, "sop_prompt_asset_missing", narrativePath);
 				sections.push(`### SOP narrative\n${narrative.trim()}`);
 			} catch (error) {
-				if (!(error instanceof SopPlanError) || error.code !== "sop_prompt_asset_missing") throw error;
+				if (!(error instanceof SopTurnPlanError) || error.code !== "sop_prompt_asset_missing") throw error;
 				if (!/does not exist/u.test(error.message)) throw error;
 				warnings.push(`${narrativePath} is not present yet (F089.4 narrative migration); role prompts only`);
 				degraded = "sop_narrative_missing";
@@ -303,8 +308,8 @@ export function createSopPlanner(options: SopPlannerOptions): SopPlanner {
 			if (!sopHashes.has(skill.skillId)) sopHashes.set(skill.skillId, skillHash(skill));
 			skillContentHashes[skill.skillId] = sopHashes.get(skill.skillId)!;
 		}
-		const promptPrefix = sections.join("\n\n");
-		const promptPlanHash = sha256(promptPrefix);
+		const sopPromptPrefix = sections.join("\n\n");
+		const promptPlanHash = sha256(sopPromptPrefix);
 		const baseSkillIds = base.map((skill) => skill.skillId);
 		const sopSkillIds = sopSkillList.map((skill) => skill.skillId);
 		const planHash = sha256(
@@ -328,6 +333,6 @@ export function createSopPlanner(options: SopPlannerOptions): SopPlanner {
 			...(binding?.bulletin?.stage ? { stageHint: binding.bulletin.stage } : {}),
 			...(degraded ? { degraded } : {}),
 		};
-		return { promptPrefix, skillPaths, trace, warnings };
+		return { sopPromptPrefix, skillPaths, trace, warnings };
 	};
 }

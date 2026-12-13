@@ -333,6 +333,9 @@ export class A2AToolService {
 		if (result.outcome === "not_found") fail("thread_not_found");
 		if (result.outcome === "no_active_binding") fail("sop_binding_not_active");
 		if (result.outcome === "version_conflict") fail("sop_stage_version_conflict", "stage bulletin version conflict");
+		if (result.outcome === "stage_unknown") {
+			fail("sop_stage_unknown", `stage ${result.stage} is not in SOP ${binding.sopDefinitionId}`);
+		}
 		this.deps.changeBus?.publish(ctx.threadId, ["thread"]);
 		return { sopBinding: result.thread.sopBinding ?? null };
 	}

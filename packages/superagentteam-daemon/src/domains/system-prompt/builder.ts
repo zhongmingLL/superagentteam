@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { AgentConfig } from "@superagentteam/shared/types";
+import { isSopStageId } from "@superagentteam/shared/types";
 
 // F091: SAT-level system prompt builder. This is the SAT L0 slice injected
 // with `--append-system-prompt`: identity, A2A collaboration, governance and
@@ -32,6 +33,27 @@ export interface SystemPromptBuildResult {
 export interface SystemPromptOptions {
 	/** Current thread SOP stage, if the thread has an active bulletin. Signboard only. */
 	readonly sopStageHint?: string | null;
+}
+
+export const MAX_SOP_STAGE_HINT_LENGTH = 64;
+
+export class SystemPromptError extends Error {
+	readonly code = "sop_stage_unknown" as const;
+
+	constructor(stage: string) {
+		const preview = stage.slice(0, MAX_SOP_STAGE_HINT_LENGTH).replace(/[\r\n\t]/gu, " ");
+		super(`sop_stage_unknown: ${preview}`);
+		this.name = "SystemPromptError";
+	}
+}
+
+function resolveSopStageHint(value: unknown): string | null {
+	if (value === undefined || value === null) return null;
+	if (typeof value !== "string") throw new SystemPromptError(String(value));
+	const stage = value.trim();
+	if (stage === "") return null;
+	if (stage.length > MAX_SOP_STAGE_HINT_LENGTH || !isSopStageId(stage)) throw new SystemPromptError(stage);
+	return stage;
 }
 
 const TEMPLATE_DIR = fileURLToPath(new URL("./templates/", import.meta.url));
@@ -83,7 +105,7 @@ export function buildSystemPrompt(
 		{ id: "governance", content: loadTemplate("governance.md") },
 		{ id: "role", content: render(loadTemplate("role.md"), vars) },
 	];
-	const stage = options.sopStageHint?.trim();
+	const stage = resolveSopStageHint(options.sopStageHint);
 	if (stage) {
 		rawSections.push({
 			id: "sop-stage",

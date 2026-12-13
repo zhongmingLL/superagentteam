@@ -35,6 +35,7 @@ Clowder 的 `SystemPromptBuilder` 是兼容门面，真正组装在 hook pipelin
      - governance：accepted task / AC、kernel read-only、no production data、fresh evidence
      - role contract：role 是 thread SOP 的 advisory identity；具体 role prompt / gates 仍在 SOP turn slice
      - optional SOP stage signboard：thread 有 active `bulletin.stage` 时，增加一行 `Current SOP stage`；只是告示牌
+     - stage 必须命中编译后的 SOP stage 枚举；未知 / 超长值 typed abort（`sop_stage_unknown`），不静默插入 system prompt
    - 不包含：SOP narrative、SOP gates、thread history、skills XML、MCP tool docs、team roster（这些各有 owner）
    - 模板放 `src/domains/system-prompt/templates/*.md`，build 时复制到 dist。
 
@@ -48,6 +49,8 @@ Clowder 的 `SystemPromptBuilder` 是兼容门面，真正组装在 hook pipelin
      本轮构建值另存 `builtSystemPromptRevision` 作对照；
    - system prompt revision 变化时 pool 不复用旧 worker（pi 只在 spawn 读 append 文件），
      避免 trace 与实际注入不一致；
+   - store 解析器与 builder sink 都对 stage 做枚举校验，持久化的非法 bulletin 会被丢弃，
+     不进入 trace / system prompt；
    - `route_context_assembled` 日志记录 revision；
    - 不把 system prompt 正文写入日志或 trace。
 
@@ -75,6 +78,7 @@ Clowder 的 `SystemPromptBuilder` 是兼容门面，真正组装在 hook pipelin
 - **AC-6**：同一 thread 的第二次 turn（session reuse）provider request 仍包含 L0；如未来 provider 行为不支持，记录为 gap，不假装生效。
 - **AC-7**：real-worker `f089-sop-runtime` 的 provider request 能看到 SAT L0 / A2A 段；`SopTurnTrace.systemPromptRevision` 与注入 revision 一致，且 audit 可区分 built / injected。
 - **AC-8**：thread 有 active `bulletin.stage` 时，system prompt 只有一行 `## SOP stage` signboard（stage 值正确）；无 bulletin 时没有该段；`systemPromptRevision` 覆盖该行。
+- **AC-9**：`sopStageHint` 只接受编译后的 SOP stage 枚举；非枚举、含换行或超长值 → `SystemPromptError`（`sop_stage_unknown`），不得插入 system prompt；store parser 对持久化 bulletin 同样丢弃非枚举 stage；负路径测试覆盖。
 
 ## Risks
 
@@ -113,6 +117,7 @@ Clowder 的 `SystemPromptBuilder` 是兼容门面，真正组装在 hook pipelin
 - Operator 确认：Clowder 的 D14 阶段提示是 per-turn system prompt 的一行 signboard；SAT 同意在 system prompt 也增加一行。
 - 实现：`SystemPromptOptions.sopStageHint` + `## SOP stage` 可选段；`route.ts` 从 `SopTurnPlan.trace.stageHint` 传入；无 bulletin 时不生成；不包含 SOP narrative / gates。
 - 审计修复（2026-12-14 review P2）：worker handle 携带 spawn-time revision；pool 在 revision 变化时重开 worker；`SopTurnTrace.systemPromptRevision` 记录实际注入值，`builtSystemPromptRevision` 记录本轮构建值。`f089-sop-runtime` 增加第三轮验证 stage=review 的新 snapshot；pool 单测覆盖不同 revision 不复用。
+- 注入防护（2026-12-14 review P2）：stage 是闭集，不是自由文本。builder 对 `sopStageHint` 做编译后枚举校验 + 64 字符上限，未知值抛 `SystemPromptError(sop_stage_unknown)`；store parser 丢弃非枚举 bulletin，store write 返回 `stage_unknown` 而不落库。负路径测试覆盖换行注入、未知 stage、超长 stage。
 - 验证：`f091-system-prompt` 覆盖有/无 stage 与 built/injected 分离；`f089-sop-runtime` real-worker 前两轮 provider system prompt 为 turn 起点 `impl`，stage 变为 `review` 后的下一轮 provider prompt 含 `Current SOP stage: review`；trace actual = built。
 - 边界：这只是 signboard；stage 不控制 flow / custody / gate；完整 SOP 仍由 turn slice + gates 承担。
 

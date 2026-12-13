@@ -76,3 +76,8 @@ AC-1..AC-6 in `docs/features/F091-system-prompt-builder.md`.
   actual injected revision and `builtSystemPromptRevision` keeps the per-turn built value.
   `f089-sop-runtime` now verifies the next turn after a stage change gets the fresh `review`
   snapshot; the pool test covers no-reuse across revisions.
+- Injection guard (2026-12-14 review P2): `sopStageHint` is validated against the compiled
+  SOP stage enum with a 64-char cap; unknown values throw `SystemPromptError`
+  (`sop_stage_unknown`). The thread store parser drops a persisted bulletin with an invalid
+  stage, and the store write returns `stage_unknown` without persisting. Negative tests cover
+  newline injection, unknown stage, and overlong stage.

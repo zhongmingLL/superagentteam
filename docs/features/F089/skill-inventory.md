@@ -25,7 +25,7 @@ related_features: [F089]
 | Clowder `refs/` 文件 | 40 |
 | 开发 SOP 核心链 skill | 12 |
 | 开发 SOP 支撑 skill | 约 18 |
-| SAT 当前 skill | 17（7 base + 10 dev SOP） |
+| SAT 当前 skill | 20（7 base + 13 dev SOP） |
 
 > 计数口径：59 = YAML 解析后 `manifest.yaml` 的 `skills` 对象顶层 key 数；
 > 目录 60 = 59 个 skill 目录 + `refs/`。`rg '^  [a-z0-9-]+:'` 得到 70，是因为
@@ -41,12 +41,12 @@ related_features: [F089]
 | 4 | `tdd` | impl（`sop_step: 1`） | 有，基本保留 |
 | 5 | `debugging` | impl 辅助（`next: quality-gate`） | 有，基本保留 |
 | 6 | `quality-gate` | quality_gate（`sop_step: 2`） | 有，压缩 |
-| 7 | `fresh-context-review` | fresh_context（`sop_step: 2.5`，optional） | 缺 |
+| 7 | `fresh-context-review` | fresh_context（`sop_step: 2.5`，optional） | 有（2026-12-13 补齐） |
 | 8 | `request-review` | review（`sop_step: 3`） | 有，压缩严重 |
 | 9 | `receive-review` | review（`sop_step: 3`） | 有，压缩严重 |
 | 10 | `merge-gate` | merge（`sop_step: [4,5,6]`） | 有，压缩严重 |
-| 11 | `co-creation-docs` | docs lane（`next: merge-gate / writing-plans`） | 缺 |
-| 12 | `code-as-harness` | 治理 / 重复摩擦（`next: debugging / writing-skills / self-evolution`） | 缺 |
+| 11 | `co-creation-docs` | docs lane（`next: merge-gate / writing-plans`） | 有（2026-12-13 补齐） |
+| 12 | `code-as-harness` | 治理 / 重复摩擦（`next: debugging / writing-skills / self-evolution`） | 有（2026-12-13 补齐） |
 
 `acceptance` 是 SAT 新增，Clowder 没有对应源，不在迁移表内。
 
@@ -160,17 +160,17 @@ related_features: [F089]
 
 ## 6. SAT 覆盖与缺口
 
-SAT 当前 17 个：
+SAT 当前 20 个：
 
 - base：`identity` / `a2a` / `decision` / `evidence` / `safety` / `context` /
   `rich-messaging`
 - dev SOP：`feat-lifecycle` / `writing-plans` / `worktree` / `tdd` / `debugging` /
   `quality-gate` / `request-review` / `receive-review` / `merge-gate` /
-  `acceptance`
+  `acceptance` / `fresh-context-review` / `co-creation-docs` / `code-as-harness`
 
 缺口：
 
-1. **核心链缺口**：`fresh-context-review`、`co-creation-docs`、`code-as-harness`。
+1. **核心链缺口**：无；12 个核心链 skill 已全部在 catalog 中。
 2. **支撑 skill 缺口**：`collaborative-thinking`、`source-audit`、`eval-design`、
    `self-evolution`、`incident-response`、`vision-rescue`、`plain-language`、
    `tech-writing`、`writing-skills`、`opensource-ops`、`console-dev`、

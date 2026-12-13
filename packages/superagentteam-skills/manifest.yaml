@@ -221,3 +221,42 @@ skills:
     output: "acceptance record with real entry, commands, revision, result, and gaps"
     next: null
     sop_step: completion
+  - skillId: superagentteam-fresh-context-review
+    path: skills/superagentteam-fresh-context-review
+    sourceKind: repo-local
+    category: process
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - formal review verdict or approval
+      - merge authorization
+    output: "fresh-context finding list, explicitly not approval evidence"
+    next: superagentteam-request-review
+    sop_step: review
+  - skillId: superagentteam-co-creation-docs
+    path: skills/superagentteam-co-creation-docs
+    sourceKind: repo-local
+    category: docs
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - code, script, SOP, or skill implementation changes
+      - review-only requests that do not authorize landing
+    output: "risk-matched docs delivery: direct push, short PR, or regular development"
+    next: superagentteam-merge-gate
+    sop_step: kickoff
+  - skillId: superagentteam-code-as-harness
+    path: skills/superagentteam-code-as-harness
+    sourceKind: repo-local
+    category: governance
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - first-time bugs with a clear error message
+      - unconfirmed one-off criticism
+    output: "root cause, evidence, and a code/process fix or explicit one-off disposition"
+    next: superagentteam-request-review
+    sop_step: quality_gate

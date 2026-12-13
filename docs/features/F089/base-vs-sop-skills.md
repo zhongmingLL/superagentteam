@@ -122,9 +122,11 @@ development SOP skills below are now in the catalog with `layer: sop` /
 | `writing-skills` | A | SOP-dev | 元风险 / skill 变更 | 软硬同重；不写模型已知的通用教程 |
 | `acceptance`（新） | N | SOP-dev | `acceptance` | 隔离验收环境、真实入口、对照 AC；见 §4.4 |
 
-**注意：** 上表是“目标归属”，不是“已经迁移”。每个 skill 进入 catalog 仍需
-过 `skill-migration.md` §6 六门（矩阵行 / 源快照 / 静态检查 / 非作者 review /
-dry-run / 路由对账）。
+**注意：** 上表是“目标归属”。截至 2026-12-13，核心链 12 个已全部迁移：
+`fresh-context-review` / `co-creation-docs` / `code-as-harness` 已进入
+`packages/superagentteam-skills` 并接入 `development` v0.2.0；其余支撑 skill
+仍按需 re-scope，进入 catalog 前仍需过 `skill-migration.md` §6 六门（矩阵行 /
+源快照 / 静态检查 / 非作者 review / dry-run / 路由对账）。
 
 ### 4.3 需要 re-scope 的旧多 Agent skill
 

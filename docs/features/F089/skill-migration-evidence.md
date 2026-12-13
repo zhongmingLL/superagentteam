@@ -28,6 +28,9 @@ related_features: [F089]
 | `superagentteam-receive-review` | A / 砚砚 | `315fe656e2e5546b7146f3e23f81efc356e3a866666a997efe05d644cfc625e2` | P1/P2 Red→Green、P3 disposition、复审改动面；保留 MS-REVIEW-1..5 | #467 收 P2 + 3 P3，修复后 `5a4c1b51c` / `6fd52330e` 获砚砚确认 |
 | `superagentteam-merge-gate` | W / 砚砚 | `2262d9e353a461b3f328e54cbf1f9539565ae83b9b80dbc21c5efbfba348ce63` | merge-owner runbook + operator 硬门；保留 MS-MERGE-1..8 | #467 CI 全绿（tests/e2e-browser/verify）+ review 后合入 `b0f74723b` |
 | `superagentteam-acceptance` | N（SAT 新增）/ 宪宪 | n/a（无 Clowder 源） | 隔离验收 / 真实入口 / AC 证据 / implemented→accepted；见 `base-vs-sop-skills.md` §4.4 | #467 合入后 F089.4 前将按 acceptance record 验收；本文件记录模板与边界 |
+| `superagentteam-fresh-context-review` | A / 宪宪 | `e4a94372ce015a2c90366ad85c944a4b1226c9fb915154dab264ede103b1a138` | 保留 finding generator 边界（不产出 verdict / 不进 review provenance）；用 SAT 的 diff/spec 路径与触发表 | skills 16/16；F089 plan/runtime 10/10；`check:sop-definitions` |
+| `superagentteam-co-creation-docs` | A / 宪宪 | `3fac380936c61bea70b32309ea19d752b550d8e6784d1fa2afe6a9ba41de20b5` | 保留 review-only vs 授权落盘、direct push / PR / regular 分流；换成 SAT docs 规则与 `check:doc-index` | `check:doc-index` 100/90；skills 16/16 |
+| `superagentteam-code-as-harness` | A / 宪宪 | `943e4e1abe65919f4305e9a8d138df928f3ea51e48a48bbe4f9d4392ad728786` | 保留“证据确认重复才诊断”、根因分类、fix/remove/build；去掉 Clowder 专有 capture/taste/F128 工具 | skills 16/16；`check:sop-definitions` |
 
 ## 2. 静态检查
 
@@ -38,8 +41,8 @@ npm test --workspace @superagentteam/skills
 
 结果：
 
-- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules（F089.4 review 后新增 `kickoff-test-design`）；无 deferral warning；
-- skills catalog — 17 skills（7 base + 10 SOP-dev），0 diagnostics。
+- `check:sop-definitions` — 1 definition / 4 roles / 6 stages / 6 gates / 50 rules；development v0.2.0 / revision `a8cd0bed...`；无 deferral warning；
+- skills catalog — 20 skills（7 base + 13 SOP-dev），0 diagnostics。
 
 ## 3. 路由对账
 
@@ -139,3 +142,22 @@ SAT 保留自己的命令与边界：`npm test` / `npm run check` / `./test.sh` 
 **验证：** skills catalog 16/16；`check:sop-definitions` 1 definition / 50
 rules；`check:doc-index` 100 feature docs / 90 BACKLOG rows；`git diff --check`
 clean。恢复后的 skill 仍需非作者 review 与 exact-HEAD verdict。
+
+## 9. Core skill gaps（2026-12-13）
+
+补齐 inventory 标出的三个核心链缺口；源快照 sha256 与适配要点见 §1 新增行。
+三个 skill 都是 SAT-native 轻量迁移，不复制 Clowder 的 task / capture / taste /
+F128 执行面：
+
+- `superagentteam-fresh-context-review`：非作者 fresh session 预扫；finding list
+  带 category / severity；明确不是 approval，不进 review provenance。
+- `superagentteam-co-creation-docs`：review-only vs 授权落盘；direct push /
+  short PR / regular development 三分流；使用 SAT 的 `check:doc-index`、
+  `git diff --check` 与 feature/BACKLOG 真相规则。
+- `superagentteam-code-as-harness`：证据确认重复后才诊断；根因分 harness /
+  architecture / execution / new capability / taste；修复走正常 review / merge。
+
+定义接入：`development` v0.2.0 / revision `a8cd0bed...`；`kickoff` 加
+`co-creation-docs`，`quality_gate` 加 `code-as-harness`，`review` 加
+`fresh-context-review`；catalog 20 skills。该 delta 在 dogfood 之后，未被
+dogfood trace 覆盖。

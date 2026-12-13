@@ -92,3 +92,31 @@ npm test --workspace @superagentteam/skills
 `docs/features/F089/role-agents.example.json` 是四 role 的安装级模板，不是运行时
 实例；实际 agent 由 operator 在安装目录 / API 创建。F089.4 dogfood 启动时按该模板
 实例化 architect / coder / reviewer / acceptor。
+
+## 8. P1 fidelity restoration（2026-12-13 operator review）
+
+Operator review 发现迁移后的 skill 压缩过大，部分 SOP 判断规则和失败模式被删。
+本轮先恢复四个 P1 skill；不是照搬 Clowder 全文，而是把“判断规则 + 失败模式 +
+证据要求”迁回 SAT 语境，去掉 Clowder 专有执行面。
+
+| skill | Clowder 源 | 迁移版 | 恢复后 | 恢复重点 |
+|---|---:|---:|---:|---|
+| `superagentteam-merge-gate` | 786 | 78 | 177 | 五条 merge 条件、exact-HEAD review provenance、continuity、E1–E5、targeted / full gate 选择、root artifact guard、feature / BACKLOG truth、SAT canonical merge、hotfix、operator 硬门、用户可见证据 |
+| `superagentteam-request-review` | 252 | 60 | 107 | 先理解本次交付、验证源选择、packet 字段（含 accepted source）、exact HEAD / continuity、verdict return、feedback 循环 |
+| `superagentteam-receive-review` | 299 | 51 | 125 | 两类反馈、VERIFY 三关（Spec / Mechanism / Feature）、failure-mode sweep、Push Back、engagement mode、UX 浏览器验证、TAKEOVER、收口条件 |
+| `superagentteam-feat-lifecycle` | 587 | 80 | 214 | 关联检测、愿景硬度、User Journey、Design Gate 类型分流、completion 愿景对照、User Visibility Disclosure、CloseGateReport / unmet AC 三路、独立守护选择、真相同步 |
+
+**未照搬的 Clowder 专有执行面：**
+
+- Redis 6398/6399、`WORKTREE_PORT_OFFSET`、worktree CLI / reaper；
+- ROADMAP 热层、`check:features`、F102 recall、Tips contribution；
+- F253 / F280 / F310 task / custody / evidence 存储；
+- `@codex review` 触发、cloud review 路由、`pnpm gate`、`gh pr merge --squash`。
+
+SAT 保留自己的命令与边界：`npm test` / `npm run check` / `./test.sh` /
+`gh pr merge --merge`、`check:doc-index`、`check:sop-definitions`、runtime
+`3005/3014` 与 operator hard gates。
+
+**验证：** skills catalog 16/16；`check:sop-definitions` 1 definition / 50
+rules；`check:doc-index` 100 feature docs / 90 BACKLOG rows；`git diff --check`
+clean。恢复后的 skill 仍需非作者 review 与 exact-HEAD verdict。

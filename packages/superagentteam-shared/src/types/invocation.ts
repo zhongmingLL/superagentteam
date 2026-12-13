@@ -133,8 +133,10 @@ export interface SopTurnTrace {
 	sopSkillIds: string[];
 	taskSkillIds: string[];
 	skillContentHashes: Record<string, string>;
-	/** F091: SAT-level system prompt revision injected via --append-system-prompt. */
+	/** F091: SAT-level system prompt revision actually injected via the worker's spawn-time --append-system-prompt snapshot. */
 	systemPromptRevision?: string;
+	/** F091: revision built for this turn; may differ from the injected spawn-time snapshot when a worker is reused. */
+	builtSystemPromptRevision?: string;
 	stageHint?: string;
 	degraded?: "sop_invalid" | "sop_narrative_missing" | "task_invalid";
 }

@@ -801,6 +801,14 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		if (result.outcome === "version_conflict") {
 			return fail(response, 409, "sop_stage_version_conflict", "stage bulletin version conflict");
 		}
+		if (result.outcome === "stage_unknown") {
+			return fail(
+				response,
+				422,
+				"sop_stage_unknown",
+				`stage ${result.stage} is not in SOP ${binding.sopDefinitionId}`,
+			);
+		}
 		options.changeBus?.publish(resolved.threadId, ["thread"]);
 		sendJson(response, 200, { sopBinding: result.thread.sopBinding ?? null });
 		return true;

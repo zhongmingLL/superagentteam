@@ -8,6 +8,7 @@ import type {
 	ThreadSopBinding,
 	ThreadSopStageBulletin,
 } from "@superagentteam/shared/types";
+import { isSopStageForDefinition, isSopStageId } from "@superagentteam/shared/types";
 
 // F018 R1-a ThreadStore (0009). Written fresh against the v1 schema; legacy
 // task-first thread code is frozen and was not used as a skeleton.
@@ -57,6 +58,7 @@ export type UpdateSopStageBulletinResult =
 	| { outcome: "updated"; thread: Thread; bulletin: ThreadSopStageBulletin }
 	| { outcome: "not_found" }
 	| { outcome: "no_active_binding" }
+	| { outcome: "stage_unknown"; stage: string }
 	| { outcome: "version_conflict"; current: ThreadSopStageBulletin | null };
 
 interface ThreadRow {
@@ -127,9 +129,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function parseSopStageBulletin(value: unknown): ThreadSopStageBulletin | undefined {
+function parseSopStageBulletin(value: unknown, sopDefinitionId?: string): ThreadSopStageBulletin | undefined {
 	if (!isRecord(value)) return undefined;
-	if (typeof value.stage !== "string" || value.stage.trim() === "") return undefined;
+	if (typeof value.stage !== "string") return undefined;
+	const stage = value.stage.trim();
+	if (!isSopStageId(stage)) return undefined;
+	if (sopDefinitionId !== undefined && !isSopStageForDefinition(sopDefinitionId, stage)) return undefined;
 	if (typeof value.version !== "number" || !Number.isSafeInteger(value.version) || value.version <= 0) {
 		return undefined;
 	}
@@ -165,7 +170,7 @@ function parseSopStageBulletin(value: unknown): ThreadSopStageBulletin | undefin
 		};
 	}
 	return {
-		stage: value.stage,
+		stage,
 		version: value.version,
 		updatedAt: value.updatedAt,
 		updatedBy: value.updatedBy,
@@ -192,7 +197,7 @@ function parseSopBinding(raw: string | null): ThreadSopBinding | undefined {
 		) {
 			return undefined;
 		}
-		const bulletin = parseSopStageBulletin((value as { bulletin?: unknown }).bulletin);
+		const bulletin = parseSopStageBulletin((value as { bulletin?: unknown }).bulletin, value.sopDefinitionId);
 		return {
 			sopDefinitionId: value.sopDefinitionId,
 			sopVersion: value.sopVersion,
@@ -510,6 +515,11 @@ export class ThreadStore {
 				this.db.exec("ROLLBACK");
 				return { outcome: "no_active_binding" };
 			}
+			const stage = input.stage.trim();
+			if (!isSopStageForDefinition(binding.sopDefinitionId, stage)) {
+				this.db.exec("ROLLBACK");
+				return { outcome: "stage_unknown", stage };
+			}
 			const current = binding.bulletin ?? null;
 			if (input.expectedVersion !== undefined && (current?.version ?? 0) !== input.expectedVersion) {
 				this.db.exec("ROLLBACK");
@@ -524,7 +534,7 @@ export class ThreadStore {
 						}
 					: current?.resumeCapsule;
 			const bulletin: ThreadSopStageBulletin = {
-				stage: input.stage,
+				stage,
 				version: (current?.version ?? 0) + 1,
 				updatedAt: now,
 				updatedBy,

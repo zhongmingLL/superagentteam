@@ -774,6 +774,21 @@ base。开发 SOP 的 `workflow-triggers.yaml` 在 F089.2 落地，role base pro
 6. `SopTurnTrace.promptPlan[]` 记录 `{layer, sourcePath, sha256,
    injectedInto}`；generic agent 只有 L0 + base。
 
+> **F091 / F091.1 split（2026-12-14）：** SAT-level base L0（identity / A2A /
+> governance / role boundary）现在通过 worker `--append-system-prompt` 注入
+> （F091），不替代 pi 默认 prompt。SOP narrative / role prompt / skill plan
+> 仍在 turn prompt（F089）。F091.1 只额外注入一行
+> `## SOP stage` / `Current SOP stage: <stage>`（来自
+> `ThreadSopBinding.bulletin`）；不把 SOP narrative、gates 或 role prompt
+> 搬进 system prompt。该行是告示牌，不控制 flow / custody / gate。
+> pi 只在 spawn 时读取 `--append-system-prompt`，因此 pool 以
+> `systemPromptRevision` 作为复用兼容键：revision 变化时重开 worker。
+> `SopTurnTrace.systemPromptRevision` 记录 spawn-time 实际注入值，
+> `builtSystemPromptRevision` 记录本轮构建值，二者不一致时审计可发现。
+> stage 是闭集：builder 对 `sopStageHint` 做编译后枚举校验 + 长度上限，
+> 未知值抛 `sop_stage_unknown`；thread store parser / writer 同样拒绝
+> 非枚举 stage，避免任意字符串进入最高信任上下文。
+
 **roleDescription overlay 的边界：** 它排在 role base prompt 之后，用于补充
 当前 agent 的风格 / 强项 / 特点；不能删除或放宽 role base prompt 里的硬约束、
 gate 义务或工具权限。若 roleDescription 为空，就不注入 overlay。它不随 SOP

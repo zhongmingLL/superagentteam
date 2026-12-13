@@ -340,6 +340,44 @@ describe("WorkerPool (0007 §3.5.2)", () => {
 		expect(w.spawnPort.disposed).toContain(first.workerId);
 		await w.pool.release(second, "turn-complete");
 	});
+
+	it("does not reuse a live worker across system prompt revisions", async () => {
+		const w = makeWorld();
+		const session = w.sessions.ensureActive({
+			threadId: "t1",
+			agentId: "a1",
+			userId: "u1",
+			workingDirectory: "/p",
+			now: 10,
+		});
+		const key = { projectPath: "/p", accountRef: "main", provider: "pi", model: "m1" };
+		const first = await w.pool.ensure(key, session, "test-token", {
+			systemPrompt: "prompt one",
+			systemPromptRevision: "sha256-one",
+		});
+		expect(first.systemPromptRevision).toBe("sha256-one");
+
+		const reused = await w.pool.ensure(key, session, "test-token", {
+			systemPrompt: "prompt one",
+			systemPromptRevision: "sha256-one",
+		});
+		expect(w.spawnPort.spawns).toBe(1);
+		expect(reused.workerId).toBe(first.workerId);
+		expect(reused.systemPromptRevision).toBe("sha256-one");
+
+		// pi only reads --append-system-prompt at spawn: a changed revision must
+		// retire the warm worker rather than keep the stale snapshot.
+		const second = await w.pool.ensure(key, session, "test-token", {
+			systemPrompt: "prompt two",
+			systemPromptRevision: "sha256-two",
+		});
+		expect(w.spawnPort.spawns).toBe(2);
+		expect(second.workerId).not.toBe(first.workerId);
+		expect(second.systemPromptRevision).toBe("sha256-two");
+		expect(w.workerStore.get(first.workerId)?.state).toBe("retired");
+		expect(w.spawnPort.disposed).toContain(first.workerId);
+		await w.pool.release(second, "turn-complete");
+	});
 });
 
 // ------------------------------------------------------------------

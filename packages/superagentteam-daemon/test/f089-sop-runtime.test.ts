@@ -102,10 +102,13 @@ describe("F089.3 SOP-bound runtime turn", () => {
 			if (lastMessageHasToolResult(request.body)) return textResponse("STAGE_DONE");
 			providerRequests += 1;
 			if (providerRequests === 1) return textResponse("SOP_DONE");
-			return toolCallResponse("superagentteam_update_workflow_stage", {
-				stage: "review",
-				resumeCapsule: { currentFocus: "review" },
-			});
+			if (providerRequests === 2) {
+				return toolCallResponse("superagentteam_update_workflow_stage", {
+					stage: "review",
+					resumeCapsule: { currentFocus: "review" },
+				});
+			}
+			return textResponse("REVIEW_DONE");
 		});
 		writeWorkerModels(join(dataDir, "worker-agent"), provider.baseUrl);
 		daemon = await startDaemon({
@@ -213,6 +216,7 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		expect(turn!.sopTrace!.stageHint).toBe("impl");
 		expect(turn!.sopTrace!.promptPlanHash).toMatch(/^[0-9a-f]{64}$/u);
 		expect(turn!.sopTrace!.systemPromptRevision).toMatch(/^sha256-[0-9a-f]{64}$/u);
+		expect(turn!.sopTrace!.builtSystemPromptRevision).toBe(turn!.sopTrace!.systemPromptRevision);
 
 		const postedAgain = await fetch(`${base}/api/messages`, {
 			method: "POST",
@@ -237,6 +241,8 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		expect(providerSystemPrompts.length).toBeGreaterThan(1);
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("SAT L0"))).toBe(true);
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("A2A collaboration"))).toBe(true);
+		expect(providerSystemPrompts.every((prompt) => prompt.includes("Current SOP stage: impl"))).toBe(true);
+		const promptsBeforeReviewTurn = providerSystemPrompts.length;
 		const updatedBinding = await fetch(`${base}/api/threads/${thread.id}/sop-binding`, {
 			headers: { cookie },
 		}).then((response) => response.json() as Promise<{ sopBinding: { bulletin?: Record<string, unknown> } }>);
@@ -246,6 +252,40 @@ describe("F089.3 SOP-bound runtime turn", () => {
 			updatedBy: "coder",
 			resumeCapsule: { currentFocus: "review" },
 		});
+
+		// A later turn must build and inject a fresh snapshot; the previous
+		// turn's tool-driven stage change only affects turns that start after it.
+		const postedReview = await fetch(`${base}/api/messages`, {
+			method: "POST",
+			headers,
+			body: JSON.stringify({
+				threadId: thread.id,
+				content: "review 阶段已确认 @coder",
+				idempotencyKey: "f089-message-3",
+				targets: ["coder"],
+			}),
+		});
+		expect(postedReview.status).toBe(202);
+		await waitFor(async () => {
+			const response = await fetch(`${base}/api/messages?threadId=${encodeURIComponent(thread.id)}&limit=50`, {
+				headers: { cookie },
+			});
+			const body = (await response.json()) as { messages: Array<{ type: string; content: string }> };
+			return body.messages.some((message) => message.type === "assistant" && message.content === "REVIEW_DONE")
+				? true
+				: null;
+		});
+		expect(
+			providerSystemPrompts
+				.slice(promptsBeforeReviewTurn)
+				.some((prompt) => prompt.includes("Current SOP stage: review")),
+		).toBe(true);
+		const reviewInvocation = runtime.records.listByThread(thread.id)[0]!;
+		const reviewTurn = runtime.turns.listByInvocation(reviewInvocation.invocationId)[0]!;
+		expect(reviewTurn.sopTrace!.stageHint).toBe("review");
+		expect(reviewTurn.sopTrace!.systemPromptRevision).toBe(reviewTurn.sopTrace!.builtSystemPromptRevision);
+		expect(reviewTurn.sopTrace!.systemPromptRevision).not.toBe(turn!.sopTrace!.systemPromptRevision);
+
 		const unbound = await fetch(`${base}/api/threads`, {
 			method: "POST",
 			headers,
@@ -272,5 +312,5 @@ describe("F089.3 SOP-bound runtime turn", () => {
 			body: JSON.stringify({ stage: "impl" }),
 		});
 		expect(detachedStage.status).toBe(409);
-	});
+	}, 30_000);
 });

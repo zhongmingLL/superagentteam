@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { AgentStreamEvent } from "@superagentteam/shared/types";
+import type { AgentStreamEvent, SopTurnTrace } from "@superagentteam/shared/types";
 import { runInTransaction } from "../../infrastructure/db/database.ts";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../observability/runtime-telemetry.ts";
 import type { SpanHandle } from "../../observability/tracer.ts";
@@ -31,6 +31,23 @@ export class TurnCanceledError extends Error {
 		super("turn_canceled");
 		this.name = "TurnCanceledError";
 	}
+}
+
+/**
+ * F091: audit the prompt revision the worker actually received, not only the
+ * revision built for this turn. The pool respawns on revision changes, so a
+ * mismatch here exposes a stale handle or a non-default pool implementation.
+ */
+export function withInjectedSystemPromptRevision(
+	trace: SopTurnTrace,
+	builtRevision: string | undefined,
+	injectedRevision: string | null,
+): SopTurnTrace {
+	return {
+		...trace,
+		...(injectedRevision !== null ? { systemPromptRevision: injectedRevision } : {}),
+		...(builtRevision !== undefined ? { builtSystemPromptRevision: builtRevision } : {}),
+	};
 }
 
 export interface RunAgentTurnDeps {
@@ -131,7 +148,10 @@ export class RunAgentTurn implements TurnRunner {
 		const phaseB = this.deps.invokeSingleAgent.begin(prepared);
 		span?.addEvent("phase_b");
 		if (context.sopTrace) {
-			this.deps.turns.setSopTrace(prepared.turnExecutionId, context.sopTrace);
+			this.deps.turns.setSopTrace(
+				prepared.turnExecutionId,
+				withInjectedSystemPromptRevision(context.sopTrace, context.systemPromptRevision, null),
+			);
 		}
 		const now = this.clock();
 		const session = this.deps.sessions.get(prepared.agentSessionId);
@@ -198,9 +218,20 @@ export class RunAgentTurn implements TurnRunner {
 					? {
 							...(context.skillPaths ? { skillPaths: context.skillPaths } : {}),
 							...(context.systemPrompt ? { systemPrompt: context.systemPrompt } : {}),
+							...(context.systemPromptRevision ? { systemPromptRevision: context.systemPromptRevision } : {}),
 						}
 					: undefined,
 			);
+			if (context.sopTrace) {
+				this.deps.turns.setSopTrace(
+					prepared.turnExecutionId,
+					withInjectedSystemPromptRevision(
+						context.sopTrace,
+						context.systemPromptRevision,
+						handle.systemPromptRevision,
+					),
+				);
+			}
 			span?.setAttribute("worker.id", handle.workerId);
 			span?.addEvent("worker_bound");
 			this.deps.attempts.bindWorker(prepared.attemptId, handle.workerId);

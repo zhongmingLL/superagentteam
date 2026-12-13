@@ -1,0 +1,100 @@
+---
+feature_ids: [superagentteam/F091]
+related_features: [superagentteam/F018, superagentteam/F089]
+topics: [system-prompt, l0, a2a, prompt-assembly, governance]
+doc_kind: spec
+status: in-progress
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+created: 2026-12-13
+updated: 2026-12-13
+source_decision: "operator 2026-12-13：SAT 没有明确的 SystemPromptBuilder；参考 Clowder 统一实现 SAT 层面的 L0 prompt / system prompt（含 A2A 规则等），作为新 feature"
+---
+
+# F091: SAT SystemPromptBuilder — L0 / system prompt 统一组装
+
+## Why
+
+当前 SAT 没有明确的 system prompt builder：
+
+- pi worker 使用 pi 默认 system prompt + `<available_skills>`；
+- `SuperAgentTeam` 的 A2A 规则主要藏在工具 `promptGuidelines` 里；
+- `superagentteam-pi-adapter` 的 `compileL0()` 有实现，但 daemon 生产链没有调用点；
+- SOP prompt 是 user prompt 的 per-turn slice，不是 system prompt；
+- agent 的身份、角色、A2A 协作纪律、治理边界没有一个统一的 SAT-level system prompt。
+
+Clowder 的 `SystemPromptBuilder` 是兼容门面，真正组装在 hook pipeline + L0 compiler；本 feature 不复制它的 45 hooks，只补 SAT 真正缺的 **SAT-level system prompt / L0**，并保持 pi 自己的 system prompt、tools、skills 不被覆盖。
+
+## What
+
+1. **新增 daemon-owned `SystemPromptBuilder`**
+   - 位置：`packages/superagentteam-daemon/src/domains/system-prompt/`
+   - 纯函数：`buildSystemPrompt({ agent }) -> { text, revision, sections }`
+   - 输出 SAT L0 段落：
+     - identity：agent id / display name / role / operator attention
+     - A2A collaboration：typed targets、text @ 不路由、final answer 自动提交、thread_context、hold 边界
+     - governance：accepted task / AC、kernel read-only、no production data、fresh evidence
+     - role contract：role 是 thread SOP 的 advisory identity；具体 role prompt / gates 仍在 SOP turn slice
+   - 不包含：SOP narrative、thread history、skills XML、MCP tool docs、team roster（这些各有 owner）
+   - 模板放 `src/domains/system-prompt/templates/*.md`，build 时复制到 dist。
+
+2. **worker 注入**
+   - `pi-spawn` 把编译结果写入 worker agent dir 的 `system-prompt.md`；
+   - 启动参数使用 `--append-system-prompt <path>`；
+   - 不替代 pi 默认 preamble，不改变 tools / rules / skills / cwd sections。
+
+3. **可观测**
+   - `SopTurnTrace` 增加可选 `systemPromptRevision`；
+   - `route_context_assembled` 日志记录 revision；
+   - 不把 system prompt 正文写入日志或 trace。
+
+4. **测试**
+   - builder：known roles / generic、A2A 规则、governance、无 SOP narrative、确定性 revision；
+   - worker args：包含 `--append-system-prompt`，不包含 `--system-prompt`；
+   - 现有 daemon / skills / SOP 测试全过。
+
+## Non-goals
+
+- 不替换 pi 默认 system prompt；不整体接管 tools/rules/skills sections。
+- 不把 SOP narrative / role prompt 搬进 system prompt；SOP 仍是 turn slice。
+- 不复制 Clowder 45 hooks / 48 templates / runtime override UI。
+- 不新增第二套 skill registry、MCP surface 或 team roster。
+- 不做多 provider 的 native system channel；v1 只走 pi 的 append 通道。
+
+## AC
+
+- **AC-1**：`buildSystemPrompt` 对 architect / coder / reviewer / acceptor / generic 都产出确定文本与 `sha256-` revision。
+- **AC-2**：输出包含 identity、A2A collaboration、governance、role contract 四段；不包含 SOP narrative 或 thread history。
+- **AC-3**：worker 启动参数包含 `--append-system-prompt <path>`，不包含 `--system-prompt`；文件内容等于 builder 输出。
+- **AC-4**：`SopTurnTrace.systemPromptRevision` 与实际注入 revision 一致；日志不包含 prompt 正文。
+- **AC-5**：现有 `f089-sop-turn-plan` / `f089-sop-thread-binding` / daemon tests 全过；pi kernel 零改动。
+- **AC-6**：同一 thread 的第二次 turn（session reuse）provider request 仍包含 L0；如未来 provider 行为不支持，记录为 gap，不假装生效。
+- **AC-7**：real-worker `f089-sop-runtime` 的 provider request 能看到 SAT L0 / A2A 段；`SopTurnTrace.systemPromptRevision` 与注入 revision 一致。
+
+## Risks
+
+| 风险 | 处置 |
+|---|---|
+| 与 pi 工具 `promptGuidelines` 重复 | system prompt 只写高层 A2A 纪律；per-tool 细节留在 tool guidelines |
+| system prompt 过长 | L0 控制在 ~1–2KB；不塞 SOP narrative / roster / skills |
+| resume 后 system prompt 丢失 | 依赖 pi loader 每轮 rebuild；E2E 验证；不假设原生缓存 |
+| roleId 任意 | 已知 SOP role 用对应 role contract；未知 role 用 generic，不 fail closed |
+| prompt 正文进日志 | 只记录 revision / section hash；日志 redaction 保持 |
+| 与 0023 turn-context 重叠 | F091 只做 system prompt / L0；0023 负责 turn user prompt + skill plan |
+
+## Verification
+
+- `npm test --workspace @superagentteam/daemon -- f091-system-prompt`
+- `npm test --workspace @superagentteam/daemon -- f089-sop-runtime`
+- `npm test --workspace @superagentteam/daemon -- f089-sop-turn-plan`
+- `npm test --workspace @superagentteam/daemon -- f089-sop-thread-binding`
+- `npm run check:doc-index`
+- `git diff --check`
+
+## AC-E2E（0021；新 feature 必填，不可删除）
+
+- B: implemented `packages/superagentteam-daemon/test/f089-sop-runtime.test.ts` — real worker + mock provider;
+  both the first and second turn's provider request contain `SAT L0` / `A2A collaboration`,
+  and `SopTurnTrace.systemPromptRevision` matches the injected revision.
+- U: n/a — this feature does not add a Hub page or user-visible control; the effect is
+  observed through the provider request and runtime trace.
+- P: n/a — isolated temp stack + mock Anthropic provider; no external provider or release path.

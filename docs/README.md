@@ -148,6 +148,7 @@ updated: 2026-12-11
 | [`features/F088-message-receipts.md`](features/F088-message-receipts.md) | F088：Message receipts（Clowder-style per-target delivery/reply receipt；用户/agent 消息回执 + 看回复/跳到原文） |
 | [`features/F089-sop-platform.md`](features/F089-sop-platform.md) | F089：SOP 平台化（agent-first SOP binding、五角色、Clowder 7 stage、acceptance completion gate、DP-F089；设计通过前不写产品代码） |
 | [`features/F090-approval-hub-needs-me.md`](features/F090-approval-hub-needs-me.md) | F090：Approval Hub / Needs Me（Clowder F246/F310 调研；通用 approval.request producer、operator-only decide、receipt、Needs Me 读投影；design gate） |
+| [`features/F091-system-prompt-builder.md`](features/F091-system-prompt-builder.md) | F091：SAT SystemPromptBuilder（L0 / identity / A2A / governance / role contract；worker `--append-system-prompt`，不替代 pi 默认 prompt） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

@@ -215,6 +215,7 @@ describe("context assembler images + prompt naming (F079)", () => {
 		const prepared = {
 			threadId: "t1",
 			agentId: "a1",
+			agentConfig: w.registry.agents.get("a1")!,
 			sourceMessageId: "m1",
 			parentInvocationId: "inv1",
 		} as PreparedDispatch;
@@ -254,6 +255,7 @@ describe("context assembler images + prompt naming (F079)", () => {
 			{
 				threadId: "t1",
 				agentId: "a1",
+				agentConfig: w.registry.agents.get("a1")!,
 				sourceMessageId: "m2",
 				parentInvocationId: "inv2",
 			} as PreparedDispatch,

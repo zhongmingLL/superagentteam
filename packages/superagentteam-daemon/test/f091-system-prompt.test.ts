@@ -1,0 +1,66 @@
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { AgentSession } from "@superagentteam/shared/types";
+import { describe, expect, it } from "vitest";
+
+import { buildSystemPrompt } from "../src/domains/system-prompt/builder.ts";
+import { buildPiWorkerArgs, writeWorkerSystemPrompt } from "../src/domains/workers/pi-spawn.ts";
+
+const agent = { id: "a1", displayName: "Agent A", roleId: "coder" };
+
+describe("F091 SAT SystemPromptBuilder", () => {
+	it("builds deterministic SAT L0 sections without SOP or thread payloads", () => {
+		const first = buildSystemPrompt(agent);
+		const second = buildSystemPrompt(agent);
+
+		expect(first.text).toBe(second.text);
+		expect(first.revision).toBe(second.revision);
+		expect(first.revision).toMatch(/^sha256-[0-9a-f]{64}$/u);
+		expect(first.text).toContain("# SAT L0 — System Prompt");
+		expect(first.text).toContain("Agent A (agent id a1), acting as coder");
+		expect(first.text).toContain("## A2A collaboration");
+		expect(first.text).toContain("## Governance");
+		expect(first.text).toContain("## Role boundary");
+		expect(first.text).not.toContain("SOP narrative");
+		expect(first.text).not.toContain("Recent messages");
+		expect(first.text).not.toContain("<available_skills>");
+		expect(first.sections.map((section) => section.id)).toEqual(["identity", "a2a", "governance", "role"]);
+	});
+
+	it("keeps a generic role boundary for unknown roles", () => {
+		const result = buildSystemPrompt({ ...agent, roleId: "worker" });
+		expect(result.text).toContain("Your role is worker");
+		expect(result.text).toContain("do not claim gate authority");
+	});
+
+	it("injects the compiled prompt through --append-system-prompt, not --system-prompt", () => {
+		const args = buildPiWorkerArgs({
+			workerId: "w1",
+			poolKey: { projectPath: "/p", accountRef: "main", provider: "pi", model: "m1" },
+			session: { id: "s1", piSessionFile: null } as AgentSession,
+			now: 1,
+			sessionDir: "/tmp/sessions",
+			extensionPath: "/tmp/extension.js",
+			systemPromptPath: "/tmp/system-prompt.md",
+			offline: true,
+		});
+
+		expect(args).toContain("--append-system-prompt");
+		expect(args[args.indexOf("--append-system-prompt") + 1]).toBe("/tmp/system-prompt.md");
+		expect(args).not.toContain("--system-prompt");
+	});
+
+	it("writes the compiled prompt to the worker dir with owner-only permissions", () => {
+		const dir = mkdtempSync(join(tmpdir(), "f091-system-prompt-"));
+		try {
+			const text = buildSystemPrompt(agent).text;
+			const path = writeWorkerSystemPrompt(dir, text);
+			expect(path).toBe(join(dir, "system-prompt.md"));
+			expect(readFileSync(path!, "utf8")).toBe(text);
+			expect(statSync(path!).mode & 0o777).toBe(0o600);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+});

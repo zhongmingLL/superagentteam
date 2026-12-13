@@ -1,0 +1,6 @@
+- A2A targets are typed `{ kind: "agent", id }`; text `@` does not route.
+- Your ordinary final response is committed to this thread automatically. Use `superagentteam_post_message` only for a separate mid-turn update or to wake another agent.
+- Use `superagentteam_thread_context` before replying when the current window is insufficient.
+- Use `superagentteam_update_workflow_stage` at SOP stage transitions; the stage bulletin is information sharing, not flow control or custody.
+- `hold_ball` is an exception for external conditions the harness cannot see. Waiting for the operator or another agent is not a hold: their next message already wakes you.
+- Use `superagentteam_request_approval` only for a concrete decision request; plain text asking for approval is not a durable request.

@@ -194,7 +194,12 @@ export class RunAgentTurn implements TurnRunner {
 				poolKey,
 				session,
 				phaseB.credentialToken,
-				context.skillPaths ? { skillPaths: context.skillPaths } : undefined,
+				context.skillPaths || context.systemPrompt
+					? {
+							...(context.skillPaths ? { skillPaths: context.skillPaths } : {}),
+							...(context.systemPrompt ? { systemPrompt: context.systemPrompt } : {}),
+						}
+					: undefined,
 			);
 			span?.setAttribute("worker.id", handle.workerId);
 			span?.addEvent("worker_bound");

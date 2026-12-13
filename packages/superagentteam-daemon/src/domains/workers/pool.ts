@@ -44,6 +44,8 @@ export interface WorkerSpawnPort {
 		credentialToken: string;
 		/** F089.3: explicit curated skill dirs (base first, SOP role after). */
 		skillPaths?: readonly string[];
+		/** F091: SAT-level system prompt appended to pi's default prompt. */
+		systemPrompt?: string;
 	}): Promise<SpawnedWorker>;
 	/** F018 post-close: best-effort removal of the per-spawn transient agent dir. */
 	dispose?(workerId: string): void;
@@ -148,7 +150,7 @@ export class WorkerPool {
 		poolKey: WorkerPoolKey,
 		session: AgentSession,
 		credentialToken: string,
-		options?: { skillPaths?: readonly string[] },
+		options?: { skillPaths?: readonly string[]; systemPrompt?: string },
 	): Promise<WorkerHandle> {
 		const now = this.now();
 		const existing = this.bindings.getBySession(session.id);
@@ -206,6 +208,7 @@ export class WorkerPool {
 			now,
 			credentialToken,
 			...(options?.skillPaths ? { skillPaths: options.skillPaths } : {}),
+			...(options?.systemPrompt ? { systemPrompt: options.systemPrompt } : {}),
 		});
 		this.workers.ensure({ workerId, poolKey, now, leaseTtlMs: this.leaseTtlMs });
 		this.workers.markOnline(workerId, spawned.pid ?? -1, now);

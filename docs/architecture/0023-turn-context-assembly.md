@@ -74,6 +74,11 @@ sopPromptPrefix + "\n\n" + threadPrompt + priorResponses?
 
 如果 v1 暂不接 L0，`session` stage 可以为空；pipeline 仍保留该 stage，避免未来接线时改协议。
 
+> **F091 关系：** daemon-owned `domains/system-prompt/` 的 `SystemPromptBuilder` 是 SAT
+> L0 / system prompt 的 canonical 实现，通过 `--append-system-prompt` 注入 pi。
+> 本设计的 `session` stage 后续应消费该 builder，而不是再编译一套 L0；`superagentteam-pi-adapter`
+> 的旧 `compileL0()` 仍保留为未接线的历史实现，不作为 daemon 生产真相。
+
 ### 3.2 目录与 manifest
 
 ```text

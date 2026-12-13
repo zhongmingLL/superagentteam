@@ -45,6 +45,14 @@ export function safeWorkerDirName(workerId: string): string {
 	return safe.length > 0 ? safe : "worker";
 }
 
+/** F091: persist the compiled system prompt for `--append-system-prompt`. */
+export function writeWorkerSystemPrompt(agentDir: string, systemPrompt: string | undefined): string | undefined {
+	if (!systemPrompt || systemPrompt.trim() === "") return undefined;
+	const path = join(agentDir, "system-prompt.md");
+	writeFileSync(path, systemPrompt, { encoding: "utf8", mode: 0o600 });
+	return path;
+}
+
 /**
  * F018 post-close: worker agent dirs are per-spawn transient config
  * (auth.json/models.json/models-store.json). They are NOT session state; the
@@ -165,6 +173,8 @@ export interface PiWorkerArgsInput {
 	richMessagingSkillPath?: string;
 	/** F089.3: explicit skill dirs; when present this replaces the rich-messaging fallback. */
 	skillPaths?: readonly string[];
+	/** F091: compiled SAT system prompt file, appended to pi's default prompt. */
+	systemPromptPath?: string;
 	offline?: boolean;
 }
 
@@ -181,6 +191,7 @@ export function buildPiWorkerArgs(input: PiWorkerArgsInput): string[] {
 		"--no-context-files",
 		"--no-skills",
 		...skillPaths.flatMap((path) => ["--skill", path]),
+		...(input.systemPromptPath ? ["--append-system-prompt", input.systemPromptPath] : []),
 		"--no-prompt-templates",
 		"--no-themes",
 		"--no-mcp",
@@ -241,6 +252,8 @@ export class PiWorkerSpawnPort implements WorkerSpawnPort {
 		now: number;
 		credentialToken: string;
 		skillPaths?: readonly string[];
+		/** F091: compiled SAT system prompt appended to pi's default prompt. */
+		systemPrompt?: string;
 	}): Promise<SpawnedWorker> {
 		const startedAt = this.options.clock?.() ?? Date.now();
 		const sessionFile =
@@ -254,6 +267,7 @@ export class PiWorkerSpawnPort implements WorkerSpawnPort {
 			if (existsSync(source)) copyFileSync(source, join(agentDir, file));
 		}
 		prepareWorkerAgentDir(agentDir, account, apiKey);
+		const systemPromptPath = writeWorkerSystemPrompt(agentDir, input.systemPrompt);
 		const args = buildPiWorkerArgs({
 			workerId: input.workerId,
 			poolKey: input.poolKey,
@@ -263,6 +277,7 @@ export class PiWorkerSpawnPort implements WorkerSpawnPort {
 			extensionPath: this.options.extensionPath,
 			richMessagingSkillPath: this.options.richMessagingSkillPath,
 			...(input.skillPaths ? { skillPaths: input.skillPaths } : {}),
+			...(systemPromptPath ? { systemPromptPath } : {}),
 			offline: this.options.offline,
 		});
 		const connection = new RpcConnection({

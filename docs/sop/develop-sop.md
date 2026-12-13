@@ -206,8 +206,9 @@ git diff --check
 - 本文是 `development` SOP 的人类叙事；其他领域 SOP 使用各自的 `sop-definitions/<slug>.yaml`、
   `docs/sop/<slug>.md` 与 `sop-assets/<slug>/`。
 - 同一 thread 只绑定一个 active SOP；跨 SOP 协作新开 thread（v2 import）。
-- generic agent 只拿 base 协作层；SOP-bound agent 按 `sopDefinitionId + roleId`
-  获得 role prompt / skill；thread binding 决定本轮 SOP context。
+- generic agent 只拿 base 协作层；SOP-bound agent 获得 role prompt + 该 SOP 的
+  全部 skills；role 决定责任 / gate，不决定 skill 可用性；thread binding 决定
+  本轮 SOP context。
 - base skill 不能被 SOP 覆盖；SOP 不能放宽身份、安全、review、不可逆边界。
 
 ## 10. 维护

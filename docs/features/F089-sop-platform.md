@@ -184,6 +184,10 @@ alpha dogfood 之后、尚未被 dogfood trace 覆盖：
   `superagentteam_update_workflow_stage` 更新，`SopTurnTrace.stageHint` 记录；
   `f089-sop-runtime.test.ts` 覆盖 API CAS + worker tool E2E。它不是
   `WorkflowSop` / backlog 状态机，不控制球权或 gate。
+- **SOP skill loading（2026-12-13 operator direction）**：SOP-bound agent 加载
+  该 SOP 的完整 `skills[]`；role 只决定 role prompt / gate 责任，不再按 role
+  收窄 skill。generic agent 仍 base-only。该变更在 dogfood 之后，尚未被
+  dogfood trace 覆盖。
 
 ## Dependencies
 

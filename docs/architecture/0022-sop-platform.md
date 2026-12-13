@@ -598,8 +598,9 @@ SOP definition.roles[].agent_template
 - **System prompt / prompt plan**：`L0 base + thread 绑定的 sop.md + role base
   prompt（workflow-triggers.yaml）+ roleDescription overlay + agent SOP role
   skill plan`。未绑定 thread 只有 L0 + base。
-- **Skill plan 按 agent 解析**：`base skills + agent 绑定的 SOP role skills +
-  task skills`；generic agent 只拿 base + thread `sop.md`，不拿 SOP role skill。
+- **Skill plan 按 agent 解析**：`base skills + 该 SOP 的全部 skills + task
+  skills`；role 只决定 role prompt / gate 责任，不再收窄 skill 集合；generic
+  agent 只拿 base + thread `sop.md`，不拿 SOP skill。
 - **Gate 归属**：thread SOP binding + acting agent 的 SOP role binding +
   stage required role 三者一致才允许 gate-bearing 动作；缺一即 fail closed
   （`sop_thread_binding_mismatch` / `sop_role_unfilled`）。
@@ -911,10 +912,11 @@ F089 cleanup 后的 catalog 归属：
 - **v1：按 agent 注入 base + 该 agent SOP binding 的 skill 路径**。generic
   agent 只拿 base；SOP-bound agent 拿 base + 其 SOP role 对应 skill。pi 的
   skill 内容仍是按需读取，不是全部塞进 prompt。
-- **v1 按 SOP role 过滤 skill**：同一 SOP 的不同 role agent 只拿其
-  `stage.required_roles` 命中 stage 的 `skills[]` 并集（编译产物
-  `stageSkillsByRole`）；role 决定 skill subset 与 stage / gate 责任。未在
-  catalog 落地的 SOP skill 跳过并记 warning，六门迁移后自动生效。
+- **v1 按 SOP 注入全部 skill（operator 2026-12-13 决定）**：同一 SOP 的每个
+  SOP-bound agent 都加载该 SOP `skills[]` 的完整集合；role 仍决定 role
+  prompt、stage / gate 责任与默认交接，但不再收窄 skill 可用性。generic agent
+  仍只加载 base。未在 catalog 落地的 SOP skill 跳过并记 warning，六门迁移后
+  自动生效。
 - **v1 不按 stage 运行时状态过滤 skill**：role 的 skill 集合同一 thread 内稳定；
   当前 stage 只做 workflow hint。stage-scoped plan（按当前 stage 再收窄）放 v2，
   避免 v1 把 stage 状态与 skill 权限混在一起。
@@ -1074,7 +1076,7 @@ ThreadSopBinding（required for SOP work；null → base-only）
        workflowHints（workflow / next_role）
   → SkillPlan
        baseSkills[]  （catalog layer=base）
-       sopSkills[]   （agent 绑定的 SOP role；generic → []）
+       sopSkills[]   （SOP 全部 skills；generic → []）
        taskSkills[]  （v2；v1 空）
   → PiWorkerSpawnOptions.prompt + skillPaths[]
   → pi worker（--no-skills + 显式 --skill）

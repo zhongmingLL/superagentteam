@@ -27,6 +27,10 @@ related_features: [F089]
 | 开发 SOP 支撑 skill | 约 18 |
 | SAT 当前 skill | 17（7 base + 10 dev SOP） |
 
+> 计数口径：59 = YAML 解析后 `manifest.yaml` 的 `skills` 对象顶层 key 数；
+> 目录 60 = 59 个 skill 目录 + `refs/`。`rg '^  [a-z0-9-]+:'` 得到 70，是因为
+> 把 skill 内部 / 相邻的二级 key 也计入，不是 skill 数。
+
 ## 2. 开发 SOP 核心链（12）
 
 | # | skill | Clowder 位置 | SAT 现状 |

@@ -188,9 +188,13 @@ jobs:
         if: needs.changes.outputs.mode == 'upstream'
         run: |
           key_flags=()
-          while IFS= read -r key; do
-            [ -n "$key" ] && key_flags+=("-u" "$key")
-          done < <(grep -rhoE 'process\.env\.[A-Z0-9_]+_API_KEY' packages/ai/test | sed 's/process\.env\.//' | sort -u)
+          while IFS='=' read -r name _; do
+            case "$name" in
+              *_API_KEY|*_TOKEN|*_ACCESS_KEY_ID|*_SECRET_ACCESS_KEY|AWS_PROFILE|AWS_BEARER_TOKEN_BEDROCK|AWS_WEB_IDENTITY_TOKEN_FILE|GOOGLE_APPLICATION_CREDENTIALS)
+                key_flags+=("-u" "$name")
+                ;;
+            esac
+          done < <(env)
           env "${key_flags[@]}" npm test
 
       - name: Test (SuperAgentTeam packages)

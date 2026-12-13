@@ -79,10 +79,15 @@ jobs:
         run: |
           body_file="$RUNNER_TEMP/pr-body.md"
           printf '%s' "$PR_BODY" > "$body_file"
+          release_flag=""
+          if [ "${{ github.base_ref }}" = "main" ] && [ "${{ github.head_ref }}" = "superagentteam-work" ]; then
+            release_flag="--release"
+          fi
           node scripts/check-e2e-trigger.mjs \
             --base "${{ github.event.pull_request.base.sha }}" \
             --head "${{ github.event.pull_request.head.sha }}" \
-            --body-file "$body_file"
+            --body-file "$body_file" \
+            $release_flag
 
       - name: Documentation index check
         run: node scripts/check-doc-index.mjs
@@ -181,7 +186,16 @@ jobs:
 
       - name: Test (full suite)
         if: needs.changes.outputs.mode == 'upstream'
-        run: npm test
+        run: |
+          key_flags=()
+          while IFS='=' read -r name _; do
+            case "$name" in
+              *_API_KEY|*_TOKEN|*_ACCESS_KEY_ID|*_SECRET_ACCESS_KEY|AWS_PROFILE|AWS_BEARER_TOKEN_BEDROCK|AWS_WEB_IDENTITY_TOKEN_FILE|GOOGLE_APPLICATION_CREDENTIALS)
+                key_flags+=("-u" "$name")
+                ;;
+            esac
+          done < <(env)
+          env "${key_flags[@]}" npm test
 
       - name: Test (SuperAgentTeam packages)
         if: needs.changes.outputs.mode == 'superagentteam'

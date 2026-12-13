@@ -845,6 +845,15 @@ HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
 > SOP skills that still need six-gate migration are listed in
 > `sop-definitions/deferrals/skill-deferrals.yaml` for F089.3.
 
+> **F089.3 runtime status（Slice A+B+C done, PR #467 / merge `b0f74723b`）:**
+> `AgentConfig.sopDefinitionId + roleId` and the explicit thread binding are
+> live; the daemon resolves SOP narrative / role prompt / overlay / workflow
+> hints / role-scoped skills, injects explicit worker `--skill` paths, and
+> records `SopTurnTrace`. Runtime realpath containment, revision drift warning,
+> rebind/detach session seals, compiled `revision` and predicate key allowlists
+> are in place. Slice D (10 development skills through six gates, deferral
+> ledger removal, role agents) remains before F089.3 close.
+
 F089 cleanup 后的 catalog 归属：
 
 | skill | 归属 | 说明 |

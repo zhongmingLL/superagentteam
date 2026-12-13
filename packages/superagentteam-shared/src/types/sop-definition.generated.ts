@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -52,6 +52,7 @@ export const SOP_DEFINITIONS = {
       "superagentteam-acceptance",
       "superagentteam-co-creation-docs",
       "superagentteam-code-as-harness",
+      "superagentteam-collaborative-thinking",
       "superagentteam-debugging",
       "superagentteam-feat-lifecycle",
       "superagentteam-fresh-context-review",
@@ -59,9 +60,11 @@ export const SOP_DEFINITIONS = {
       "superagentteam-quality-gate",
       "superagentteam-receive-review",
       "superagentteam-request-review",
+      "superagentteam-source-audit",
       "superagentteam-tdd",
       "superagentteam-worktree",
-      "superagentteam-writing-plans"
+      "superagentteam-writing-plans",
+      "superagentteam-writing-skills"
     ],
     "stageSkillsByRole": {
       "acceptor": [
@@ -70,7 +73,9 @@ export const SOP_DEFINITIONS = {
       ],
       "architect": [
         "superagentteam-co-creation-docs",
+        "superagentteam-collaborative-thinking",
         "superagentteam-feat-lifecycle",
+        "superagentteam-source-audit",
         "superagentteam-writing-plans"
       ],
       "coder": [
@@ -79,7 +84,8 @@ export const SOP_DEFINITIONS = {
         "superagentteam-merge-gate",
         "superagentteam-quality-gate",
         "superagentteam-tdd",
-        "superagentteam-worktree"
+        "superagentteam-worktree",
+        "superagentteam-writing-skills"
       ],
       "reviewer": [
         "superagentteam-fresh-context-review",
@@ -87,7 +93,7 @@ export const SOP_DEFINITIONS = {
         "superagentteam-request-review"
       ]
     },
-    "revision": "a8cd0bedce6062d91b4a998fd2a017ededc59cfcedcc921b68bd0d1b9c188f41"
+    "revision": "4e6e156875c196ce5c23ed811c3fc826401db5bf2ceaf16ca74a8d3b54e8600a"
   }
 } as const;
 

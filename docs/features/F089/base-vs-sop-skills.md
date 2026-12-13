@@ -128,6 +128,9 @@ development SOP skills below are now in the catalog with `layer: sop` /
 仍按需 re-scope，进入 catalog 前仍需过 `skill-migration.md` §6 六门（矩阵行 /
 源快照 / 静态检查 / 非作者 review / dry-run / 路由对账）。
 
+P1 支撑批次 1 已迁移：`collaborative-thinking` / `source-audit` /
+`writing-skills`（`development` v0.3.0）。其余支撑 skill 仍按 inventory 分批。
+
 ### 4.3 需要 re-scope 的旧多 Agent skill
 
 以下 skill 来自 task-first 时代，不能直接按原矩阵进入 thread-first SOP：

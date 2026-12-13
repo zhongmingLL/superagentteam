@@ -97,6 +97,10 @@ stage 是告示牌，不是必须串行的状态机。`required` 表示“必须
 `superagentteam-co-creation-docs`；证据确认的重复摩擦使用
 `superagentteam-code-as-harness`。
 
+支撑 skill：`superagentteam-collaborative-thinking`（探索 / 收敛）、
+`superagentteam-source-audit`（外部 claim）、`superagentteam-writing-skills`
+（skill / MCP 变更）。
+
 运行时把当前 stage 记录在 thread 的 stage 告示牌（`sop_binding_json.bulletin`），
 用 `superagentteam_update_workflow_stage` 更新；它只是给下一棒看的告示牌，
 不改变球权、gate 或 SOP 绑定 revision。

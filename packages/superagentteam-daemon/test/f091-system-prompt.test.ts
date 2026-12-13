@@ -34,6 +34,25 @@ describe("F091 SAT SystemPromptBuilder", () => {
 		expect(result.text).toContain("do not claim gate authority");
 	});
 
+	it("adds only a one-line SOP stage signboard when a thread bulletin exists", () => {
+		const withoutStage = buildSystemPrompt(agent);
+		const withStage = buildSystemPrompt(agent, { sopStageHint: "impl" });
+
+		expect(withoutStage.text).not.toContain("## SOP stage");
+		expect(withStage.text).toContain("## SOP stage");
+		expect(withStage.text).toContain("Current SOP stage: impl.");
+		expect(withStage.text).toContain("signboard");
+		expect(withStage.text).not.toContain("SOP narrative");
+		expect(withStage.revision).not.toBe(withoutStage.revision);
+		expect(withStage.sections.map((section) => section.id)).toEqual([
+			"identity",
+			"a2a",
+			"governance",
+			"role",
+			"sop-stage",
+		]);
+	});
+
 	it("injects the compiled prompt through --append-system-prompt, not --system-prompt", () => {
 		const args = buildPiWorkerArgs({
 			workerId: "w1",

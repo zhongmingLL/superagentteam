@@ -7,7 +7,9 @@ import type { AgentConfig } from "@superagentteam/shared/types";
 // with `--append-system-prompt`: identity, A2A collaboration, governance and
 // role boundary. It intentionally excludes SOP narrative, thread history,
 // skills XML, MCP tool docs and the team roster — those have their own owners.
-// Keep this module pure; the worker writes the returned text to a file.
+// The optional one-line SOP stage hint is a signboard only; SOP gates and role
+// obligations stay in the SOP turn context. Keep this module pure; the worker
+// writes the returned text to a file.
 
 export interface SystemPromptAgent {
 	readonly id: string;
@@ -25,6 +27,11 @@ export interface SystemPromptBuildResult {
 	readonly text: string;
 	readonly revision: string;
 	readonly sections: readonly SystemPromptSection[];
+}
+
+export interface SystemPromptOptions {
+	/** Current thread SOP stage, if the thread has an active bulletin. Signboard only. */
+	readonly sopStageHint?: string | null;
 }
 
 const TEMPLATE_DIR = fileURLToPath(new URL("./templates/", import.meta.url));
@@ -54,12 +61,17 @@ function sectionTitle(id: string): string {
 			return "Governance";
 		case "role":
 			return "Role boundary";
+		case "sop-stage":
+			return "SOP stage";
 		default:
 			return id;
 	}
 }
 
-export function buildSystemPrompt(agent: Pick<AgentConfig, "id" | "displayName" | "roleId">): SystemPromptBuildResult {
+export function buildSystemPrompt(
+	agent: Pick<AgentConfig, "id" | "displayName" | "roleId">,
+	options: SystemPromptOptions = {},
+): SystemPromptBuildResult {
 	const vars = {
 		AGENT_ID: agent.id,
 		DISPLAY_NAME: agent.displayName,
@@ -71,6 +83,13 @@ export function buildSystemPrompt(agent: Pick<AgentConfig, "id" | "displayName" 
 		{ id: "governance", content: loadTemplate("governance.md") },
 		{ id: "role", content: render(loadTemplate("role.md"), vars) },
 	];
+	const stage = options.sopStageHint?.trim();
+	if (stage) {
+		rawSections.push({
+			id: "sop-stage",
+			content: `Current SOP stage: ${stage}. This is a signboard; role and gate obligations remain in the SOP turn context.`,
+		});
+	}
 	const sections = rawSections.map((section) => ({
 		...section,
 		title: sectionTitle(section.id),

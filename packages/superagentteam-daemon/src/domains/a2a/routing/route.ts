@@ -8,7 +8,7 @@ import { buildThreadPrompt, type HistoryAssembler } from "../../context/assemble
 import type { PreparedDispatch } from "../../execution/invoke-single-agent.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import type { SopTurnPlanner } from "../../sop-platform/sop-turn-plan.ts";
-import type { SystemPromptBuildResult } from "../../system-prompt/builder.ts";
+import type { SystemPromptBuildResult, SystemPromptOptions } from "../../system-prompt/builder.ts";
 import { buildSystemPrompt } from "../../system-prompt/builder.ts";
 import type { ThreadStore } from "../../threads/store.ts";
 
@@ -255,7 +255,7 @@ export interface ContextAssemblerDeps {
 	/** F089.3: daemon-owned SOP turn-plan resolver. */
 	sopTurnPlanner?: SopTurnPlanner;
 	/** F091: system prompt builder (test seam). */
-	systemPromptBuilder?: (agent: AgentConfig) => SystemPromptBuildResult;
+	systemPromptBuilder?: (agent: AgentConfig, options?: SystemPromptOptions) => SystemPromptBuildResult;
 	log?: A2ALog;
 }
 
@@ -278,7 +278,9 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 		const thread = deps.threads.get(prepared.threadId);
 		if (!thread) throw new Error(`route_thread_missing: ${prepared.threadId}`);
 		const sopTurnPlan = deps.sopTurnPlanner?.({ thread, agent: prepared.agentConfig });
-		const systemPromptPlan = (deps.systemPromptBuilder ?? buildSystemPrompt)(prepared.agentConfig);
+		const systemPromptPlan = (deps.systemPromptBuilder ?? buildSystemPrompt)(prepared.agentConfig, {
+			sopStageHint: sopTurnPlan?.trace.stageHint ?? null,
+		});
 		if (sopTurnPlan && sopTurnPlan.warnings.length > 0) {
 			deps.log?.("warn", "sop_plan_warning", {
 				thread_id: prepared.threadId,

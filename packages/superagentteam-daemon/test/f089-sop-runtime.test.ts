@@ -237,6 +237,7 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		expect(providerSystemPrompts.length).toBeGreaterThan(1);
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("SAT L0"))).toBe(true);
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("A2A collaboration"))).toBe(true);
+		expect(providerSystemPrompts.every((prompt) => prompt.includes("Current SOP stage: impl"))).toBe(true);
 		const updatedBinding = await fetch(`${base}/api/threads/${thread.id}/sop-binding`, {
 			headers: { cookie },
 		}).then((response) => response.json() as Promise<{ sopBinding: { bulletin?: Record<string, unknown> } }>);

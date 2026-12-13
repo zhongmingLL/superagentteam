@@ -880,11 +880,13 @@ F089 cleanup 后的 catalog 归属：
 - **v1：按 agent 注入 base + 该 agent SOP binding 的 skill 路径**。generic
   agent 只拿 base；SOP-bound agent 拿 base + 其 SOP role 对应 skill。pi 的
   skill 内容仍是按需读取，不是全部塞进 prompt。
-- **v1 不按 role 过滤同一个 SOP 的 skill**：同一 SOP 的不同 role agent 拿到
-  同一套 SOP skill；role 决定 stage / gate 责任。role-scoped skill subset 放 v2。
-- **v1 不按 stage 过滤 skill**：agent 加载其 SOP 的完整 skill 集；stage
-  `skills[]` 只做指引入口。stage-scoped plan 放 v2，避免 v1 把 stage 状态与
-  skill 权限混在一起。
+- **v1 按 SOP role 过滤 skill**：同一 SOP 的不同 role agent 只拿其
+  `stage.required_roles` 命中 stage 的 `skills[]` 并集（编译产物
+  `stageSkillsByRole`）；role 决定 skill subset 与 stage / gate 责任。未在
+  catalog 落地的 SOP skill 跳过并记 warning，六门迁移后自动生效。
+- **v1 不按 stage 运行时状态过滤 skill**：role 的 skill 集合同一 thread 内稳定；
+  当前 stage 只做 workflow hint。stage-scoped plan（按当前 stage 再收窄）放 v2，
+  避免 v1 把 stage 状态与 skill 权限混在一起。
 - **v2：stage-scoped plan**。如果 SOP skill 数量变大，daemon 可按当前 stage
   只注入该 stage 的 `skills[]` + base；stage 状态来自未来的 SOP bulletin。
 - **任务临时 skill**：v2 再开放；v1 只允许 catalog 内 skill，避免任意路径注入。
@@ -1099,7 +1101,7 @@ interface SopTurnTrace {
   taskSkillIds: string[];
   skillContentHashes: Record<string, string>;
   stageHint?: string;          // 未来 bulletin；v1 可空
-  degraded?: "sop_invalid" | "task_invalid";
+  degraded?: "sop_invalid" | "sop_narrative_missing" | "task_invalid";
 }
 ```
 
@@ -1117,7 +1119,7 @@ interface SopTurnTrace {
 | thread 未绑定 SOP，但有 SOP-bound agent 参与 | gate-bearing 动作 `sop_thread_binding_mismatch`；generic 仍 base-only |
 | agent `sopDefinitionId + roleId` 与 thread binding 不一致 | gate-bearing 动作 `sop_thread_binding_mismatch` |
 | agent `roleId` 不在 SOP `roles[]` | 拒绝绑定 / `sop_role_unknown` |
-| stage required role 未绑定 | gate-bearing 动作 `sop_role_unfilled` + 候选列表 |
+| stage required role 未绑定 | gate-bearing 动作 `sop_role_unfilled` + 候选列表；v1 无 stage 运行时锚点，随 stage/gate runtime 落地 |
 | `workflow-triggers.yaml` 缺 role 条目 | fail closed `sop_workflow_trigger_missing`；不回退到其他 SOP |
 | `base_prompt_file` 缺失 / 路径逃逸 | fail closed `sop_prompt_asset_missing`；不静默用空 prompt |
 | SOP 定义 status=draft / retired | 拒绝绑定；已绑定 agent base-only + 警告 |
@@ -1270,6 +1272,10 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 | catalog | `version: 1`；新增 skill 是 minor；删除 / 改名是 breaking |
 | skill | 内容 hash；`skillId@hash` 记录在 plan trace |
 | thread binding | pin `sopVersion + sopRevision`；重绑显式 |
+
+> **status 生命周期：** `draft → active` 是运行时可绑定性翻转，不改变
+> definition 内容语义，因此不升 `version`；内容语义变化仍按上表升 version 并
+> 重算 revision。F089.3 的 active 翻转由 F089.4 dogfood 验收，失败可回退 draft。
 
 ### 7.3 评估
 

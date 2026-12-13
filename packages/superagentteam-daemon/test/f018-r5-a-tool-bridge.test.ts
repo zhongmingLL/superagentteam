@@ -268,6 +268,16 @@ describe("F018 R5-a A2A control bridge", () => {
 		});
 		expect(denied.ok).toBe(false);
 		expect((denied.error as { code: string }).code).toBe("tool_not_allowed");
+		const deniedStage = await call(w.socketPath, {
+			type: "a2a_call",
+			workerId: w.workerId,
+			token: w.token,
+			toolName: "superagentteam_update_workflow_stage",
+			input: { stage: "impl" },
+			piExtToolCallId: "call-stage-allowlist",
+		});
+		expect(deniedStage.ok).toBe(false);
+		expect((deniedStage.error as { code: string }).code).toBe("tool_not_allowed");
 	});
 
 	it("registers the seven v1 tools and executes through the extension", async () => {

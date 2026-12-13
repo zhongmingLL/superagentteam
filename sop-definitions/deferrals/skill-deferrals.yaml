@@ -1,0 +1,37 @@
+# Explicit migration ledger for SOP skills that are referenced by a definition
+# but not yet in the curated catalog. F089.2 enforces catalog membership for
+# every skill except these entries; F089.3 removes entries as each skill passes
+# the six-gate migration.
+schema: superagentteam/sop-skill-deferrals@v1
+sops:
+  development:
+    - id: superagentteam-acceptance
+      phase: F089.3
+      reason: acceptance skill content and six-gate migration are not in the catalog yet
+    - id: superagentteam-debugging
+      phase: F089.3
+      reason: debugging skill content and six-gate migration are not in the catalog yet
+    - id: superagentteam-feat-lifecycle
+      phase: F089.3
+      reason: feat-lifecycle skill content and six-gate migration are not in the catalog yet
+    - id: superagentteam-merge-gate
+      phase: F089.3
+      reason: merge-gate skill content and six-gate migration are not in the catalog yet
+    - id: superagentteam-quality-gate
+      phase: F089.3
+      reason: quality-gate skill content and six-gate migration are not in the catalog yet
+    - id: superagentteam-receive-review
+      phase: F089.3
+      reason: receive-review skill content and six-gate migration are not in the catalog yet
+    - id: superagentteam-request-review
+      phase: F089.3
+      reason: request-review skill content and six-gate migration are not in the catalog yet
+    - id: superagentteam-tdd
+      phase: F089.3
+      reason: tdd skill content and six-gate migration are not in the catalog yet
+    - id: superagentteam-worktree
+      phase: F089.3
+      reason: worktree skill content and six-gate migration are not in the catalog yet
+    - id: superagentteam-writing-plans
+      phase: F089.3
+      reason: writing-plans skill content and six-gate migration are not in the catalog yet

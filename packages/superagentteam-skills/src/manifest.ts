@@ -2,8 +2,12 @@ import { isAbsolute } from "node:path";
 import { parse } from "yaml";
 
 export const SOURCE_KINDS = ["repo-local", "vendored"] as const;
+export const SOP_LAYERS = ["base", "sop"] as const;
+export const SOP_LOAD_MODES = ["always", "stage"] as const;
 
 export type SourceKind = (typeof SOURCE_KINDS)[number];
+export type SopLayer = (typeof SOP_LAYERS)[number];
+export type SopLoadMode = (typeof SOP_LOAD_MODES)[number];
 
 export interface CuratedSkillEntry {
 	skillId: string;
@@ -15,6 +19,9 @@ export interface CuratedSkillEntry {
 	next: string | null;
 	sopStep: string;
 	aliases: string[];
+	layer: SopLayer;
+	sops: string[];
+	load: SopLoadMode;
 }
 
 export type CatalogDiagnosticCode =
@@ -55,6 +62,9 @@ const ENTRY_KEYS = new Set([
 	"next",
 	"sop_step",
 	"aliases",
+	"layer",
+	"sops",
+	"load",
 ]);
 
 const REQUIRED_STRING_KEYS = ["skillId", "path", "sourceKind", "category", "output", "sop_step"] as const;
@@ -213,6 +223,58 @@ export function parseManifest(raw: string): ParsedManifest {
 			continue;
 		}
 
+		const layer = rawEntry.layer ?? "sop";
+		if (!(SOP_LAYERS as readonly string[]).includes(layer as string)) {
+			diagnostics.push({
+				severity: "error",
+				code: "manifest_invalid",
+				skillId,
+				message: `skill "${skillId}" has unsupported layer "${String(layer)}" (expected ${SOP_LAYERS.join(" | ")})`,
+			});
+			continue;
+		}
+
+		const rawSops = rawEntry.sops ?? [];
+		if (!Array.isArray(rawSops) || !rawSops.every(nonEmptyString) || new Set(rawSops).size !== rawSops.length) {
+			diagnostics.push({
+				severity: "error",
+				code: "manifest_invalid",
+				skillId,
+				message: `skill "${skillId}" must declare sops as a unique string array`,
+			});
+			continue;
+		}
+		const sops = rawSops as string[];
+		if (layer === "base" && sops.length > 0) {
+			diagnostics.push({
+				severity: "error",
+				code: "manifest_invalid",
+				skillId,
+				message: `base skill "${skillId}" must not declare sops`,
+			});
+			continue;
+		}
+		if (layer === "sop" && sops.length === 0) {
+			diagnostics.push({
+				severity: "error",
+				code: "manifest_invalid",
+				skillId,
+				message: `SOP skill "${skillId}" must declare at least one sop id`,
+			});
+			continue;
+		}
+
+		const load = rawEntry.load ?? "always";
+		if (!(SOP_LOAD_MODES as readonly string[]).includes(load as string)) {
+			diagnostics.push({
+				severity: "error",
+				code: "manifest_invalid",
+				skillId,
+				message: `skill "${skillId}" has unsupported load "${String(load)}" (expected ${SOP_LOAD_MODES.join(" | ")})`,
+			});
+			continue;
+		}
+
 		const pathDiagnostic = structuralPathDiagnostic(skillId, path);
 		if (pathDiagnostic) {
 			diagnostics.push(pathDiagnostic);
@@ -240,6 +302,9 @@ export function parseManifest(raw: string): ParsedManifest {
 			next: next as string | null,
 			sopStep: rawEntry.sop_step as string,
 			aliases,
+			layer: layer as SopLayer,
+			sops,
+			load: load as SopLoadMode,
 		});
 	}
 

@@ -20,7 +20,7 @@ function writeSkill(root: string, relDir: string, name: string, description: str
 }
 
 function entry(skillId: string, path: string, extra = ""): string {
-	return `  - skillId: ${skillId}\n    path: ${path}\n    sourceKind: repo-local\n    category: delivery\n    not_for:\n      - nothing\n    output: "some output"\n    next: null\n    sop_step: quality-gate\n${extra}`;
+	return `  - skillId: ${skillId}\n    path: ${path}\n    sourceKind: repo-local\n    category: delivery\n    layer: base\n    sops: []\n    load: always\n    not_for:\n      - nothing\n    output: "some output"\n    next: null\n    sop_step: quality-gate\n${extra}`;
 }
 
 function writeManifest(root: string, entries: string[]): void {
@@ -43,8 +43,16 @@ describe("curated skill catalog", () => {
 		const catalog = loadCuratedCatalog({ catalogRoot: packageRoot });
 
 		expect(catalog.diagnostics).toEqual([]);
-		expect(catalog.skills.map((skill) => skill.skillId)).toEqual(["superagentteam-rich-messaging"]);
-		expect(catalog.skillPaths).toHaveLength(1);
+		expect(catalog.skills.map((skill) => skill.skillId)).toEqual([
+			"superagentteam-rich-messaging",
+			"superagentteam-identity",
+			"superagentteam-a2a",
+			"superagentteam-decision",
+			"superagentteam-evidence",
+			"superagentteam-safety",
+			"superagentteam-context",
+		]);
+		expect(catalog.skillPaths).toHaveLength(7);
 		expect(catalog.skills[0]?.description).toContain("structured");
 		expect(catalog.skills[0]?.triggers).toEqual([
 			"structured answer",
@@ -60,6 +68,26 @@ describe("curated skill catalog", () => {
 			"superagentteam-rich-messaging",
 		);
 		expect(catalog.skillPaths[0]).toBe(catalog.skills[0]?.dirPath);
+	});
+
+	it("requires SOP skills to declare a sop id and base skills to declare none", () => {
+		const catalogRoot = newRoot();
+		writeSkill(catalogRoot, "skills/alpha", "alpha", "Alpha skill.");
+		writeSkill(catalogRoot, "skills/beta", "beta", "Beta skill.");
+		writeManifest(catalogRoot, [
+			entry("alpha", "skills/alpha").replace("layer: base", "layer: sop"),
+			entry("beta", "skills/beta").replace("sops: []", "sops: [development]"),
+		]);
+
+		const catalog = loadCuratedCatalog({ catalogRoot });
+
+		expect(catalog.skills).toEqual([]);
+		expect(catalog.diagnostics).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ code: "manifest_invalid", skillId: "alpha" }),
+				expect.objectContaining({ code: "manifest_invalid", skillId: "beta" }),
+			]),
+		);
 	});
 
 	it("returns no skills for an empty allowlist", () => {

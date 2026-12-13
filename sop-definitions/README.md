@@ -21,17 +21,32 @@ human-only `operator` platform authority, role-constraint allowlist, id/slug
 uniqueness, stage/role/gate/artifact reference integrity, gate-stage
 cross-checks, predicate vocabulary/shape checks, and deterministic compile.
 
-Deferred by phase:
+## F089.2 additions
 
-- F089.2: secret scan (§2.5.9) and skill catalog membership (§2.5.5), when the
-  layered catalog lands. F089.2 entry must include both.
+- Catalog entries now carry `layer` / `sops` / `load`; six base collaboration
+  skills plus `rich-messaging` are `layer: base`.
+- `sop-assets/develop-sop/workflow-triggers.yaml` is canonical and validated
+  for role coverage, base prompts, stages, and next roles.
+- Secret scan runs over SOP definitions, workflow-triggers assets, and the
+  deferral ledger.
+- Catalog membership is enforced for every stage skill. The ten development
+  SOP skills that have not passed the six-gate migration yet are listed in
+  `sop-definitions/deferrals/skill-deferrals.yaml` with phase `F089.3`; a
+  missing skill without a deferral is an error.
+
+Remaining deferred check:
+
 - F089.3: `revision = sha256(canonical_json)` (§2.5.10), when thread pinning
   needs it.
+
+Static validation resolves `base_prompt_file` through `realpath` and rejects
+symlink escape. F089.3 daemon injection must independently re-check containment;
+the static validator is not a runtime sandbox.
 
 `stage.description` remains optional in the validator, matching the 0022 §2.2
 field table.
 
-SOP prompts/assets (`sop-assets/<slug>/workflow-triggers.yaml`) and the human
-narrative (`docs/sop/<slug>.md`) are F089.2 / F089.4 deliverables. The old
+SOP prompts/assets are in `sop-assets/develop-sop/workflow-triggers.yaml`; the
+human narrative (`docs/sop/<slug>.md`) remains F089.4. The old
 `development.yaml` + `scripts/sop-definitions.mjs` WorkflowSop orphan was
 removed in F089.1; do not reintroduce that schema.

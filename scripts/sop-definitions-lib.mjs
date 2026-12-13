@@ -1,9 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import YAML from "yaml";
 
 export const SOP_DEFINITION_SCHEMA = "superagentteam/sop-definition@v1";
 export const GENERATED_SOP_DEFINITION_PATH = "packages/superagentteam-shared/src/types/sop-definition.generated.ts";
+export const WORKFLOW_TRIGGERS_SCHEMA = "superagentteam/sop-workflow-triggers@v1";
+export const SKILL_DEFERRAL_SCHEMA = "superagentteam/sop-skill-deferrals@v1";
 
 const VALID_STATUSES = new Set(["draft", "active", "retired"]);
 const VALID_SEVERITIES = new Set(["blocker", "warn", "info"]);
@@ -23,6 +25,19 @@ const VALID_PREDICATE_TYPES = new Set([
 const ROLE_ID_RE = /^[a-z][a-z0-9-]*$/;
 const SKILL_ID_RE = /^superagentteam-[a-z0-9-]+$/;
 const MUST_SURVIVE_ID_RE = /^MS-[A-Z0-9-]+$/;
+export const SECRET_PATTERNS = [
+	{ label: "private-key", pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
+	{ label: "aws-access-key", pattern: /\bAKIA[0-9A-Z]{16}\b/ },
+	{ label: "github-token", pattern: /\bgh[pousr]_[A-Za-z0-9]{36,}\b/ },
+	{ label: "github-fine-grained-token", pattern: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/ },
+	{ label: "openai-token", pattern: /\bsk-[A-Za-z0-9]{20,}\b/ },
+	{ label: "slack-token", pattern: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },
+];
+const WORKFLOW_TRIGGER_KEYS = new Set(["schema", "sop", "slug", "roles"]);
+const ROLE_WORKFLOW_KEYS = new Set(["base_prompt", "base_prompt_file", "workflow", "next_role"]);
+const WORKFLOW_STEP_KEYS = new Set(["after_stage", "next_role", "when"]);
+const SKILL_DEFERRAL_KEYS = new Set(["schema", "sops"]);
+const SKILL_DEFERRAL_ENTRY_KEYS = new Set(["id", "phase", "reason"]);
 const TOP_LEVEL_KEYS = new Set([
 	"schema",
 	"id",
@@ -420,8 +435,9 @@ export function loadDefinitionFiles(definitionsDir) {
 	}
 	for (const file of files) {
 		try {
-			const data = YAML.parse(readFileSync(join(definitionsDir, file), "utf8"));
-			entries.push({ file, stem: basename(file, ".yaml"), data });
+			const raw = readFileSync(join(definitionsDir, file), "utf8");
+			const data = YAML.parse(raw);
+			entries.push({ file, stem: basename(file, ".yaml"), data, raw });
 		} catch (error) {
 			errors.push(`${file}: YAML parse error: ${error instanceof Error ? error.message : String(error)}`);
 		}
@@ -436,6 +452,8 @@ export function validateDefinitions(entries, { repoRoot = null } = {}) {
 	const seenSlugs = new Map();
 	for (const entry of entries) {
 		errors.push(...validateDefinition(entry.data, entry));
+		const secretHits = scanTextForSecrets(entry.raw ?? "");
+		if (secretHits.length > 0) errors.push(`${entry.file}: secret-shaped content: ${secretHits.join(", ")}`);
 		if (!isObject(entry.data)) continue;
 		if (isNonEmptyString(entry.data.id)) {
 			if (seenIds.has(entry.data.id)) {
@@ -467,6 +485,238 @@ export function validateDefinitions(entries, { repoRoot = null } = {}) {
 		}
 	}
 	return { errors, warnings };
+}
+
+export function scanTextForSecrets(text) {
+	const hits = [];
+	for (const { label, pattern } of SECRET_PATTERNS) {
+		if (pattern.test(text)) hits.push(label);
+	}
+	return hits;
+}
+
+function insideRoot(root, target) {
+	const rel = relative(root, target);
+	return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+}
+
+export function loadSkillCatalog(repoRoot) {
+	const manifestPath = join(repoRoot, "packages", "superagentteam-skills", "manifest.yaml");
+	const errors = [];
+	let document;
+	try {
+		document = YAML.parse(readFileSync(manifestPath, "utf8"));
+	} catch (error) {
+		return { entries: new Map(), errors: [`${manifestPath}: ${error instanceof Error ? error.message : String(error)}`] };
+	}
+	if (!isObject(document) || !Array.isArray(document.skills)) {
+		return { entries: new Map(), errors: [`${manifestPath}: manifest must contain a skills array`] };
+	}
+	const entries = new Map();
+	for (const [index, entry] of document.skills.entries()) {
+		if (!isObject(entry) || !isNonEmptyString(entry.skillId)) {
+			errors.push(`${manifestPath}: skills[${index}] is missing skillId`);
+			continue;
+		}
+		if (entries.has(entry.skillId)) {
+			errors.push(`${manifestPath}: duplicate skillId "${entry.skillId}"`);
+			continue;
+		}
+		entries.set(entry.skillId, {
+			layer: entry.layer ?? "sop",
+			sops: Array.isArray(entry.sops) ? entry.sops : [],
+			load: entry.load ?? "always",
+		});
+	}
+	return { entries, errors };
+}
+
+export function loadSkillDeferrals(repoRoot) {
+	const deferralPath = join(repoRoot, "sop-definitions", "deferrals", "skill-deferrals.yaml");
+	if (!existsSync(deferralPath)) return { entries: new Map(), errors: [] };
+	const errors = [];
+	let document;
+	let raw;
+	try {
+		raw = readFileSync(deferralPath, "utf8");
+		document = YAML.parse(raw);
+	} catch (error) {
+		return { entries: new Map(), errors: [`${deferralPath}: ${error instanceof Error ? error.message : String(error)}`] };
+	}
+	if (!isObject(document)) return { entries: new Map(), errors: [`${deferralPath}: must be an object`] };
+	rejectUnknownKeys(errors, deferralPath, document, SKILL_DEFERRAL_KEYS);
+	if (document.schema !== SKILL_DEFERRAL_SCHEMA) {
+		errors.push(`${deferralPath}: schema must be ${SKILL_DEFERRAL_SCHEMA}`);
+	}
+	const secretHits = scanTextForSecrets(raw);
+	if (secretHits.length > 0) errors.push(`${deferralPath}: secret-shaped content: ${secretHits.join(", ")}`);
+	if (!isObject(document.sops)) {
+		errors.push(`${deferralPath}: sops must be an object`);
+		return { entries: new Map(), errors };
+	}
+	const entries = new Map();
+	for (const [sopId, rawEntries] of Object.entries(document.sops)) {
+		if (!Array.isArray(rawEntries)) {
+			errors.push(`${deferralPath}: sops.${sopId} must be an array`);
+			continue;
+		}
+		const perSop = new Map();
+		for (const [index, entry] of rawEntries.entries()) {
+			const at = `${deferralPath}: sops.${sopId}[${index}]`;
+			if (!isObject(entry)) {
+				errors.push(`${at}: must be an object`);
+				continue;
+			}
+			rejectUnknownKeys(errors, at, entry, SKILL_DEFERRAL_ENTRY_KEYS);
+			addStringError(errors, at, entry.id, "id");
+			addStringError(errors, at, entry.phase, "phase");
+			addStringError(errors, at, entry.reason, "reason");
+			if (!isNonEmptyString(entry.id)) continue;
+			if (perSop.has(entry.id)) {
+				errors.push(`${at}: duplicate deferred skill "${entry.id}"`);
+				continue;
+			}
+			perSop.set(entry.id, { phase: entry.phase, reason: entry.reason });
+		}
+		entries.set(sopId, perSop);
+	}
+	return { entries, errors };
+}
+
+export function validateCatalogMembership(definitionEntries, { catalog, deferrals }) {
+	const errors = [];
+	const warnings = [];
+	const definitionIds = new Set(
+		definitionEntries.filter((entry) => isNonEmptyString(entry.data?.id)).map((entry) => entry.data.id),
+	);
+	for (const sopId of deferrals.keys()) {
+		if (!definitionIds.has(sopId)) errors.push(`deferrals/skill-deferrals.yaml: unknown SOP id "${sopId}"`);
+	}
+	for (const entry of definitionEntries) {
+		const data = entry.data;
+		if (!isObject(data) || !isNonEmptyString(data.id)) continue;
+		const stageSkills = new Set(
+			(data.stages ?? []).flatMap((stage) => (Array.isArray(stage.skills) ? stage.skills : [])),
+		);
+		const deferred = deferrals.get(data.id) ?? new Map();
+		const deferredUsed = [];
+		for (const skillId of stageSkills) {
+			const catalogEntry = catalog.get(skillId);
+			if (catalogEntry) {
+				if (catalogEntry.layer !== "sop") {
+					errors.push(`${entry.file}: stage skill "${skillId}" must be catalog layer "sop"`);
+				}
+				if (!catalogEntry.sops.includes(data.id)) {
+					errors.push(`${entry.file}: stage skill "${skillId}" is not declared for SOP "${data.id}"`);
+				}
+				continue;
+			}
+			const deferral = deferred.get(skillId);
+			if (deferral) {
+				deferredUsed.push(`${skillId} (${deferral.phase})`);
+				continue;
+			}
+			errors.push(`${entry.file}: stage skill "${skillId}" is missing from the catalog and has no deferral entry`);
+		}
+		for (const skillId of deferred.keys()) {
+			if (!stageSkills.has(skillId)) {
+				errors.push(`deferrals/skill-deferrals.yaml: ${data.id} defers "${skillId}" but no stage references it`);
+			}
+		}
+		if (deferredUsed.length > 0) {
+			warnings.push(`${entry.file}: ${deferredUsed.length} SOP skill(s) deferred: ${deferredUsed.join(", ")}`);
+		}
+	}
+	return { errors, warnings };
+}
+
+export function validateWorkflowTriggers(data, { file, definition, repoRoot }) {
+	const errors = [];
+	const at = (path) => `${file}: ${path}`;
+	if (!isObject(data)) return [`${file}: workflow-triggers must be an object`];
+	rejectUnknownKeys(errors, file, data, WORKFLOW_TRIGGER_KEYS);
+	if (data.schema !== WORKFLOW_TRIGGERS_SCHEMA) errors.push(`${at("schema")}: must be ${WORKFLOW_TRIGGERS_SCHEMA}`);
+	if (!isNonEmptyString(data.sop) || data.sop !== definition.id) errors.push(`${at("sop")}: must match "${definition.id}"`);
+	if (!isNonEmptyString(data.slug) || data.slug !== definition.slug) errors.push(`${at("slug")}: must match "${definition.slug}"`);
+	if (!isObject(data.roles)) return [...errors, `${at("roles")}: must be an object`];
+
+	const roleIds = new Set((definition.roles ?? []).map((role) => role.id));
+	const authorityIds = new Set((definition.platform_authorities ?? []).map((authority) => authority.id));
+	const stageIds = new Set((definition.stages ?? []).map((stage) => stage.id));
+	const targetIds = new Set([...roleIds, ...authorityIds]);
+	for (const roleId of Object.keys(data.roles)) {
+		if (!roleIds.has(roleId)) errors.push(`${at(`roles.${roleId}`)}: unknown SOP role`);
+	}
+	for (const roleId of roleIds) {
+		if (!Object.hasOwn(data.roles, roleId)) errors.push(`${at("roles")}: missing role "${roleId}"`);
+	}
+
+	const assetRoot = join(repoRoot, "sop-assets", definition.slug);
+	for (const [roleId, roleWorkflow] of Object.entries(data.roles)) {
+		const rolePath = `roles.${roleId}`;
+		if (!isObject(roleWorkflow)) {
+			errors.push(`${at(rolePath)}: must be an object`);
+			continue;
+		}
+		rejectUnknownKeys(errors, at(rolePath), roleWorkflow, ROLE_WORKFLOW_KEYS);
+		const hasInline = isNonEmptyString(roleWorkflow.base_prompt);
+		const hasFile = isNonEmptyString(roleWorkflow.base_prompt_file);
+		if (hasInline === hasFile) {
+			errors.push(`${at(rolePath)}: must declare exactly one of base_prompt / base_prompt_file`);
+		}
+		if (hasInline) {
+			const hits = scanTextForSecrets(roleWorkflow.base_prompt);
+			if (hits.length > 0) errors.push(`${at(`${rolePath}.base_prompt`)}: secret-shaped content: ${hits.join(", ")}`);
+		}
+		if (hasFile) {
+			const candidate = resolve(assetRoot, roleWorkflow.base_prompt_file);
+			if (!insideRoot(assetRoot, candidate)) {
+				errors.push(`${at(`${rolePath}.base_prompt_file`)}: must stay inside ${relative(repoRoot, assetRoot)}`);
+			} else {
+				try {
+					const realAssetRoot = realpathSync(assetRoot);
+					const realCandidate = realpathSync(candidate);
+					if (!insideRoot(realAssetRoot, realCandidate)) {
+						errors.push(`${at(`${rolePath}.base_prompt_file`)}: symlink escapes ${relative(repoRoot, assetRoot)}`);
+					} else if (!statSync(realCandidate).isFile()) {
+						errors.push(`${at(`${rolePath}.base_prompt_file`)}: file does not exist`);
+					} else {
+						const hits = scanTextForSecrets(readFileSync(realCandidate, "utf8"));
+						if (hits.length > 0) {
+							errors.push(`${at(`${rolePath}.base_prompt_file`)}: secret-shaped content: ${hits.join(", ")}`);
+						}
+					}
+				} catch {
+					errors.push(`${at(`${rolePath}.base_prompt_file`)}: file does not exist`);
+				}
+			}
+		}
+		if (roleWorkflow.workflow !== undefined) {
+			if (!Array.isArray(roleWorkflow.workflow)) {
+				errors.push(`${at(`${rolePath}.workflow`)}: must be an array`);
+			} else {
+				for (const [index, step] of roleWorkflow.workflow.entries()) {
+					const stepPath = `${rolePath}.workflow[${index}]`;
+					if (!isObject(step)) {
+						errors.push(`${at(stepPath)}: must be an object`);
+						continue;
+					}
+					rejectUnknownKeys(errors, at(stepPath), step, WORKFLOW_STEP_KEYS);
+					if (!isNonEmptyString(step.after_stage) || !stageIds.has(step.after_stage)) {
+						errors.push(`${at(`${stepPath}.after_stage`)}: unknown stage "${String(step.after_stage)}"`);
+					}
+					if (!isNonEmptyString(step.next_role) || !targetIds.has(step.next_role)) {
+						errors.push(`${at(`${stepPath}.next_role`)}: unknown role "${String(step.next_role)}"`);
+					}
+					if (step.when !== undefined) addStringError(errors, at(stepPath), step.when, "when");
+				}
+			}
+		}
+		if (!isNonEmptyString(roleWorkflow.next_role) || !targetIds.has(roleWorkflow.next_role)) {
+			errors.push(`${at(`${rolePath}.next_role`)}: unknown role "${String(roleWorkflow.next_role)}"`);
+		}
+	}
+	return errors;
 }
 
 export function compileDefinitions(entries) {

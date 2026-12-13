@@ -330,6 +330,12 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 7. rule id 全局唯一；`severity` ∈ `blocker|warn|info`；predicate 类型合法。
 8. 不允许引用不存在的 `next` / gate / artifact。
 9. 禁止 secret-shaped 内容（复用 catalog 的 secret scan）。
+
+> **Secret scan source（F089.2）：** standalone `.mjs` validator 目前在
+> `scripts/sop-definitions-lib.mjs` 保留一份与
+> `packages/superagentteam-skills/src/catalog.ts` 同步的 `SECRET_PATTERNS`；
+> `scripts/sop-definitions.test.mjs` 用 drift-guard 断言 label / pattern 一致。
+> 等包边界允许时再抽成共享模块。
 10. 规范化后计算 `revision = sha256(canonical_json)`；同内容必须同 revision。
 11. role id 唯一；`stage.required_roles[]` 必须引用存在的 role；
     `roles[].agent_template` 字段合法；`platform_authorities` 必须包含
@@ -831,6 +837,10 @@ HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
 | `superagentteam-evidence` | 证据 | fresh command run、implemented/verified/merged/live/accepted、source audit、claim 边界 |
 | `superagentteam-safety` | 安全 | 生产数据边界、secret、不可逆操作、权限、工具策略、runtime 单实例 |
 | `superagentteam-context` | 上下文 | session / context 管理、压缩、handoff、memory 路由、skill 加载规则 |
+
+> **F089.2 status:** the six base skills are in the shipped catalog with
+> `layer: base`; development SOP skills that still need six-gate migration are
+> listed in `sop-definitions/deferrals/skill-deferrals.yaml` for F089.3.
 
 F089 cleanup 后的 catalog 归属：
 

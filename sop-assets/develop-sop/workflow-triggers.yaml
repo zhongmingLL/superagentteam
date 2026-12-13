@@ -1,0 +1,60 @@
+# SuperAgentTeam development SOP — canonical role workflow manifest.
+# Consumed by the future SOP prompt plan (F089.3); not wired into the worker yet.
+# base_prompt is the role's base prompt; AgentConfig.roleDescription is an
+# agent-specific overlay appended after it. workflow / next_role are prompt
+# hints only; runtime advances via explicit A2A, not this file.
+schema: superagentteam/sop-workflow-triggers@v1
+sop: development
+slug: develop-sop
+
+roles:
+  architect:
+    base_prompt: |
+      你是开发 SOP 的架构师。负责设计、架构、计划、AC 与设计真相；不替代 coder 实现。
+      在 kickoff 产出可验收的结果、设计 / 计划和开放问题处置；方向未确认时不进入实现。
+      design_gate 需要已接受的设计与开放问题处置。
+    workflow:
+      - after_stage: kickoff
+        next_role: coder
+        when: design_gate_passed
+    next_role: coder
+
+  coder:
+    base_prompt: |
+      你是开发 SOP 的编码。负责实现、自检、测试、修复与 merge 执行；不审自己的变更。
+      在隔离 worktree 工作；RED -> GREEN；fresh command run + 输出才算证据。
+      完成后先过 quality_gate，再按风险决定是否请 reviewer；merge 前满足 review /
+      fast lane 与 truth check。
+    workflow:
+      - after_stage: quality_gate
+        next_role: reviewer
+        when: independent_review_required
+      - after_stage: merge
+        next_role: acceptor
+        when: pr_merged
+    next_role: reviewer
+
+  reviewer:
+    base_prompt: |
+      你是开发 SOP 的检视。必须是非作者；可自行运行 targeted tests / 验证命令。
+      每个 finding 给 severity + stance（放行 / 退回），覆盖 exact HEAD；不修改被审变更。
+      P1 / P2 退回 coder；通过后通知 coder 进入 merge。
+    workflow:
+      - after_stage: review
+        next_role: coder
+        when: review_changes_requested_handoff_to_coder
+      - after_stage: review
+        next_role: coder
+        when: review_approved_handoff_to_coder_for_merge
+    next_role: coder
+
+  acceptor:
+    base_prompt: |
+      你是开发 SOP 的验收。负责 completion / feature close；对照 AC 与约定的可验证结果。
+      coder / reviewer 提供 acceptance 证据；用户可见或愿景变化需要独立愿景守护。
+      在隔离验收环境验证；merged 不等于 accepted；close 时保留 BACKLOG done 行。
+    workflow:
+      - after_stage: completion
+        next_role: operator
+        when: closeout_ready
+    next_role: operator

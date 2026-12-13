@@ -4,9 +4,90 @@ skills:
     path: skills/superagentteam-rich-messaging
     sourceKind: repo-local
     category: presentation
+    layer: base
+    sops: []
+    load: always
     not_for:
       - plain text answers that need no structure
       - approval or permission cards
     output: "one or more rich blocks attached to the current response"
     next: null
     sop_step: response-composition
+  - skillId: superagentteam-identity
+    path: skills/superagentteam-identity
+    sourceKind: repo-local
+    category: collaboration
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - domain workflow stages
+      - replacing the L0 identity constant
+    output: "identity, roster, and naming rules applied without impersonation"
+    next: superagentteam-a2a
+    sop_step: identity
+  - skillId: superagentteam-a2a
+    path: skills/superagentteam-a2a
+    sourceKind: repo-local
+    category: collaboration
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - domain-specific handoff policy
+      - using text @ as routing
+    output: "a routed A2A action or a deliberate text-only reply"
+    next: superagentteam-decision
+    sop_step: a2a
+  - skillId: superagentteam-decision
+    path: skills/superagentteam-decision
+    sourceKind: repo-local
+    category: collaboration
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - replacing operator authority
+      - routine implementation choices
+    output: "a decision with reversibility, evidence, and escalation boundary"
+    next: superagentteam-evidence
+    sop_step: decision
+  - skillId: superagentteam-evidence
+    path: skills/superagentteam-evidence
+    sourceKind: repo-local
+    category: evidence
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - claiming completion without a fresh run
+      - treating a passing unrelated test as proof
+    output: "evidence tied to command, cwd, revision, result, and gap"
+    next: superagentteam-safety
+    sop_step: evidence
+  - skillId: superagentteam-safety
+    path: skills/superagentteam-safety
+    sourceKind: repo-local
+    category: safety
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - routine code review findings
+      - replacing InvocationCredential policy
+    output: "a safety boundary check before an irreversible or sensitive action"
+    next: superagentteam-context
+    sop_step: safety
+  - skillId: superagentteam-context
+    path: skills/superagentteam-context
+    sourceKind: repo-local
+    category: context
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - domain-specific memory content
+      - replacing the context tool's bounded reads
+    output: "a context decision: continue, compress, or hand off at a clean boundary"
+    next: null
+    sop_step: context

@@ -328,3 +328,31 @@ skills:
     output: "情绪修复 + 止损行动 + 教训沉淀"
     next: superagentteam-self-evolution
     sop_step: completion
+  - skillId: superagentteam-vision-rescue
+    path: skills/superagentteam-vision-rescue
+    sourceKind: repo-local
+    category: process
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - 未出现绝境信号的常规 debugging
+      - operator 已签字降级的目标
+      - trivial 任务
+    output: "Desperation Packet（六问证据评估）+ 新方向行动计划或 operator 升级请求"
+    next: superagentteam-self-evolution
+    sop_step: impl
+  - skillId: superagentteam-eval-design
+    path: skills/superagentteam-eval-design
+    sourceKind: repo-local
+    category: eval
+    layer: sop
+    sops: [development]
+    load: always
+    not_for:
+      - 单次交付自检（quality-gate）
+      - 外部 claim 审计（source-audit）
+      - 摩擦诊断（code-as-harness）
+    output: "测量与校准草案、指标出生证，或病名 + 处置"
+    next: superagentteam-self-evolution
+    sop_step: quality_gate

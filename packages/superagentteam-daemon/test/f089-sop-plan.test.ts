@@ -125,7 +125,7 @@ describe("F089.3 SOP prompt / skill plan", () => {
 			thread: thread({ sopBinding: developmentBinding() }),
 			agent: agent({ sopDefinitionId: "development", roleId: "coder" }),
 		});
-		expect(plan.promptPrefix).toContain("## SOP: Development SOP (development@0.4.0)");
+		expect(plan.promptPrefix).toContain("## SOP: Development SOP (development@0.5.0)");
 		expect(plan.promptPrefix).toContain("### SOP role: coder");
 		expect(plan.promptPrefix).toContain("### Agent overlay");
 		expect(plan.promptPrefix).toContain("### Workflow hints");
@@ -139,6 +139,7 @@ describe("F089.3 SOP prompt / skill plan", () => {
 			"superagentteam-code-as-harness",
 			"superagentteam-collaborative-thinking",
 			"superagentteam-debugging",
+			"superagentteam-eval-design",
 			"superagentteam-feat-lifecycle",
 			"superagentteam-fresh-context-review",
 			"superagentteam-incident-response",
@@ -149,6 +150,7 @@ describe("F089.3 SOP prompt / skill plan", () => {
 			"superagentteam-self-evolution",
 			"superagentteam-source-audit",
 			"superagentteam-tdd",
+			"superagentteam-vision-rescue",
 			"superagentteam-worktree",
 			"superagentteam-writing-plans",
 			"superagentteam-writing-skills",

@@ -25,7 +25,7 @@ related_features: [F089]
 | Clowder `refs/` 文件 | 40 |
 | 开发 SOP 核心链 skill | 12 |
 | 开发 SOP 支撑 skill | 约 18 |
-| SAT 当前 skill | 25（7 base + 18 dev SOP） |
+| SAT 当前 skill | 27（7 base + 20 dev SOP） |
 
 > 计数口径：59 = YAML 解析后 `manifest.yaml` 的 `skills` 对象顶层 key 数；
 > 目录 60 = 59 个 skill 目录 + `refs/`。`rg '^  [a-z0-9-]+:'` 得到 70，是因为
@@ -69,10 +69,10 @@ related_features: [F089]
 
 | skill | 用途 | SAT 现状 |
 |---|---|---|
-| `eval-design` | 判断 SOP / skill 是否真的改善行为 | 缺 |
+| `eval-design` | 判断 SOP / skill 是否真的改善行为 | 有（2026-12-13 P1 batch 3） |
 | `self-evolution` | completion 后的复盘、教训沉淀 | 有（2026-12-13 P1） |
 | `incident-response` | 任何 stage 的事故止损 / 复盘 | 有（2026-12-13 P1） |
-| `vision-rescue` | 任务陷入绝境时的突破框架 | 缺 |
+| `vision-rescue` | 任务陷入绝境时的突破框架 | 有（2026-12-13 P1 batch 3） |
 | `writing-skills` | 改 skill / MCP description 的元风险 | 有（2026-12-13 P1） |
 
 ### 3.3 交付 / 沟通
@@ -164,7 +164,7 @@ related_features: [F089]
 
 ## 6. SAT 覆盖与缺口
 
-SAT 当前 25 个：
+SAT 当前 27 个：
 
 - base：`identity` / `a2a` / `decision` / `evidence` / `safety` / `context` /
   `rich-messaging`
@@ -172,13 +172,13 @@ SAT 当前 25 个：
   `quality-gate` / `request-review` / `receive-review` / `merge-gate` /
   `acceptance` / `fresh-context-review` / `co-creation-docs` / `code-as-harness` /
   `collaborative-thinking` / `source-audit` / `writing-skills` /
-  `self-evolution` / `incident-response`
+  `self-evolution` / `incident-response` / `vision-rescue` / `eval-design`
 
 缺口：
 
 1. **核心链缺口**：无；12 个核心链 skill 已全部在 catalog 中。
-2. **支撑 skill 缺口**：`eval-design`、`vision-rescue`、`plain-language`、
-   `tech-writing`、`opensource-ops`、`console-dev`、
+2. **支撑 skill 缺口**：`plain-language`、`tech-writing`、`opensource-ops`、
+   `console-dev`、
    `convention-graph-discovery`、`memory-navigation`、
    `memory-search-best-practices`、`context-self-management`、
    `workspace-navigator`、`browser-preview`、`browser-automation`。

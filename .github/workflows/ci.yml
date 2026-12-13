@@ -186,7 +186,12 @@ jobs:
 
       - name: Test (full suite)
         if: needs.changes.outputs.mode == 'upstream'
-        run: bash test.sh
+        run: |
+          key_flags=()
+          while IFS= read -r key; do
+            [ -n "$key" ] && key_flags+=("-u" "$key")
+          done < <(grep -rhoE 'process\.env\.[A-Z0-9_]+_API_KEY' packages/ai/test | sed 's/process\.env\.//' | sort -u)
+          env "${key_flags[@]}" npm test
 
       - name: Test (SuperAgentTeam packages)
         if: needs.changes.outputs.mode == 'superagentteam'

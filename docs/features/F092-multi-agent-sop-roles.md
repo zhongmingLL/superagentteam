@@ -220,6 +220,29 @@ roles:
 - 弱 coder 失败后的自动升级（DP-F092-5）需要失败事件触发器与自动重派编排，
   不在 F092.2 的选人规则内；作为后续 follow-up 实现（失败一次升一级、最多一次）。
 
+### 多架构师讨论与 gate 记录（F092.3 实现）
+
+- **多架构师讨论**：主架构师调用 `superagentteam_multi_mention`，`targets` 传
+  单个 `{ kind: "role", id: "architect" }`，并带
+  `sopDiscussion: { trigger: "key_design"|"large_design"|"lead_request"|"operator_request" }`。
+  daemon 将其展开为其他启用的 architect 候选（排除主架构师，最多 3 个），不要求
+  调用方知道 agent id；非主架构师调用 → `sop_discussion_not_authorized`；无其他
+  architect → `sop_discussion_unavailable`；缺 trigger → `invalid_input`。
+- 讨论消息 `extra.sopDiscussion = { roleId, trigger, leadArchitectId, participants[] }`；
+  显式 agent-target 的 multi_mention 保持原语义（2–3 个 target，不允许 sopDiscussion）。
+- **gate 记录**：新工具 `superagentteam_record_sop_gate`
+  `{ gateId, decision: approved|changes_requested|blocked, evidenceRefs[], exactRevision?, consulted?, bodyMd? }`。
+  - 调用方即 signer；daemon 校验 thread SOP binding、gate 属于该 SOP、signer 授权：
+    `design_gate` 只允许主架构师；其他 gate 按编译定义的 `gateAuthorities[gateId].roles`
+    （来自 SOP YAML `gate.authority`）。
+  - `consulted` 显式给出时校验为同 SOP agent 并排除 signer；`design_gate` 省略时
+    自动取最近一次 `sopDiscussion.participants`（排除 signer）。
+  - 记录写入线程消息 `extra.sopGate = { gateId, signerAgentId, signerRole, provider,
+    model, decision, evidenceRefs, exactRevision, consulted, recordedAt }`；tool
+    result 返回 `{ gate, message, replayed }`；同 `piExtToolCallId` 幂等重放。
+  - 编译定义新增 `gateAuthorities`（gate → roles + platform authorities），由
+    `scripts/generate-sop-definitions.mjs` 生成。
+
 ## Gate 单点责任（动态、不静态绑定）
 
 - 不再有 per-role `signer` 字段。
@@ -255,7 +278,7 @@ roles:
 |---|---|---|
 | F092.1 | **已实现**：主架构师绑定 + 角色候选池解析 + provider/model 元数据 + `AgentConfig.capabilityTier` | thread 可只设主架构师；候选池按 SOP role 过滤；旧绑定兼容 |
 | F092.2 | **已实现（选人规则部分）**：`post_message` role target + coder capability dispatch + reviewer/acceptor 模型多样性选择 + `extra.sopSelection` | 选人规则与 fail-closed 有测试；handoff metadata 可追溯；弱 coder 自动升级 follow-up |
-| F092.3 | 多架构师讨论（multi_mention）+ design gate 责任记录 | 讨论 fan-out + 主架构师收敛 + consulted 记录 |
+| F092.3 | **已实现**：`multi_mention` architect role target（主架构师 + `sopDiscussion.trigger` 展开其他 architect）+ `superagentteam_record_sop_gate`（单点 signer + consulted + evidence + exactRevision）+ `extra.sopGate`/`extra.sopDiscussion` + 编译 `gateAuthorities` | 讨论 fan-out + 主架构师收敛 + consulted 记录 + gate 记录可审计 |
 | F092.4 | thread 创建时可设主架构师（API/Hub）+ 文档/0022 更新 | 用户可在创建 thread 时指定主架构师 |
 
 ## Acceptance Criteria

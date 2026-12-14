@@ -778,6 +778,25 @@ export function compileDefinitions(entries) {
 				.map((authority) => authority.id),
 			stages: (data.stages ?? []).map((stage) => stage.id),
 			gates: (data.gates ?? []).map((gate) => gate.id),
+			gateAuthorities: Object.fromEntries(
+				(data.gates ?? [])
+					.map((gate) => {
+						const roleIds = new Set((data.roles ?? []).map((role) => role.id));
+						const authorityIds = new Set((data.platform_authorities ?? []).map((authority) => authority.id));
+						const tokens = String(gate.authority ?? "")
+							.split("+")
+							.map((token) => token.trim())
+							.filter((token) => token.length > 0);
+						return [
+							gate.id,
+							{
+								roles: tokens.filter((token) => roleIds.has(token)).sort(),
+								authorities: tokens.filter((token) => authorityIds.has(token)).sort(),
+							},
+						];
+					})
+					.sort(([left], [right]) => String(left).localeCompare(String(right))),
+			),
 			lanes: (data.lanes ?? []).map((lane) => lane.id),
 			skills: [...skills].sort(),
 			stageSkillsByRole: Object.fromEntries(

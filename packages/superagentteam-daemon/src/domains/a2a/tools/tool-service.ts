@@ -7,6 +7,7 @@ import {
 	MAX_A2A_DEPTH,
 	type QueueTarget,
 	SOP_DEFINITIONS_BY_ID,
+	type SopGateRecord,
 	type SopSelectionRecord,
 	type StoredMessage,
 	type ThreadSopBinding,
@@ -22,6 +23,8 @@ import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
 import { buildSchedulerProposalApproval, SchedulerProposalError } from "../../scheduler/proposal.ts";
 import type { SchedulerStore } from "../../scheduler/store.ts";
 import {
+	resolveAgentModelIdentity,
+	resolveLeadArchitect,
 	resolveRoleCandidates,
 	selectAcceptorCandidate,
 	selectCoderCandidate,
@@ -50,6 +53,7 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"get_approval",
 	"withdraw_approval",
 	"propose_schedule",
+	"record_sop_gate",
 ] as const;
 
 export type A2ACredentialTool = (typeof A2A_CREDENTIAL_TOOL_NAMES)[number];
@@ -101,7 +105,11 @@ export type A2AToolErrorCode =
 	| "sop_capability_unfilled"
 	| "sop_reviewer_unavailable"
 	| "sop_acceptor_unavailable"
-	| "sop_model_identity_missing";
+	| "sop_model_identity_missing"
+	| "sop_discussion_not_authorized"
+	| "sop_discussion_unavailable"
+	| "sop_gate_unknown"
+	| "sop_gate_not_authorized";
 
 export class A2AToolError extends Error {
 	readonly code: A2AToolErrorCode;
@@ -159,6 +167,21 @@ export interface UpdateWorkflowStageInput {
 		currentFocus?: string;
 	};
 	expectedVersion?: number;
+}
+
+export interface RecordSopGateInput {
+	gateId: string;
+	decision: "approved" | "changes_requested" | "blocked";
+	evidenceRefs: readonly string[];
+	exactRevision?: string;
+	consulted?: readonly string[];
+	bodyMd?: string;
+}
+
+export interface RecordSopGateResult {
+	gate: SopGateRecord;
+	message: StoredMessage;
+	replayed: boolean;
 }
 
 export interface PostMessageResult {
@@ -396,6 +419,185 @@ export class A2AToolService {
 		}
 		this.deps.changeBus?.publish(ctx.threadId, ["thread"]);
 		return { sopBinding: result.thread.sopBinding ?? null };
+	}
+
+	recordSopGate(ctx: A2AToolContext, input: RecordSopGateInput): RecordSopGateResult {
+		const now = ctx.now ?? this.clock();
+		if (typeof ctx.piExtToolCallId !== "string" || !ctx.piExtToolCallId.trim()) {
+			fail("invalid_input", "piExtToolCallId is required");
+		}
+		const gateId = typeof input.gateId === "string" ? input.gateId.trim() : "";
+		if (gateId === "") fail("invalid_input", "gateId is required");
+		const decision = input.decision;
+		if (decision !== "approved" && decision !== "changes_requested" && decision !== "blocked") {
+			fail("invalid_input", "decision must be approved/changes_requested/blocked");
+		}
+		if (
+			!Array.isArray(input.evidenceRefs) ||
+			input.evidenceRefs.length === 0 ||
+			input.evidenceRefs.some((ref) => typeof ref !== "string" || ref.trim() === "")
+		) {
+			fail("invalid_input", "evidenceRefs must be a non-empty string array");
+		}
+		const evidenceRefs = input.evidenceRefs.map((ref) => ref.trim());
+		if (
+			input.exactRevision !== undefined &&
+			(typeof input.exactRevision !== "string" || input.exactRevision.trim() === "")
+		) {
+			fail("invalid_input", "exactRevision must be a non-empty string when provided");
+		}
+		const exactRevision = input.exactRevision?.trim() ?? null;
+		if (
+			input.consulted !== undefined &&
+			(!Array.isArray(input.consulted) || input.consulted.some((id) => typeof id !== "string" || id.trim() === ""))
+		) {
+			fail("invalid_input", "consulted must be a string array");
+		}
+		let bodyMd: string | undefined;
+		if (input.bodyMd !== undefined) {
+			if (
+				typeof input.bodyMd !== "string" ||
+				!input.bodyMd.trim() ||
+				Buffer.byteLength(input.bodyMd, "utf8") > MAX_BODY_BYTES
+			) {
+				fail("invalid_input", "bodyMd must be non-empty and <= 32 KiB");
+			}
+			bodyMd = input.bodyMd.trim();
+		}
+		assertCredentialAllowsTool(this.deps.credentials, ctx.callerTurnExecutionId, "record_sop_gate");
+
+		const thread = this.deps.threads.get(ctx.threadId);
+		if (!thread) fail("thread_not_found");
+		if (thread.deletedAt !== null && thread.deletedAt !== undefined) fail("thread_deleted");
+		if (thread.createdBy !== ctx.userId) fail("thread_access_denied");
+		const binding = thread.sopBinding;
+		if (!binding || binding.status !== "active") {
+			fail("sop_binding_not_active", "thread has no active SOP binding");
+		}
+		const definition = SOP_DEFINITIONS_BY_ID[binding.sopDefinitionId as keyof typeof SOP_DEFINITIONS_BY_ID];
+		if (!definition) fail("sop_binding_not_active", `SOP ${binding.sopDefinitionId} is not compiled`);
+		if (!(definition.gates as readonly string[]).includes(gateId)) {
+			fail("sop_gate_unknown", `gate ${gateId} is not in SOP ${definition.id}`);
+		}
+		const caller = this.deps.registry.agents.get(ctx.callerAgentId);
+		if (!caller || caller.sopDefinitionId !== binding.sopDefinitionId || caller.enabled === false) {
+			fail("sop_gate_not_authorized", `agent ${ctx.callerAgentId} is not bound to SOP ${binding.sopDefinitionId}`);
+		}
+		const pool = { agents: this.deps.registry.agents, accounts: this.deps.registry.accounts };
+		if (gateId === "design_gate") {
+			const lead = resolveLeadArchitect(binding, pool);
+			if (!lead.ok) fail(lead.code, lead.message);
+			if (lead.agent.id !== ctx.callerAgentId) {
+				fail("sop_gate_not_authorized", "only the lead architect can record design_gate");
+			}
+		} else {
+			const gateAuthorities = (
+				definition as {
+					gateAuthorities?: Record<string, { roles: readonly string[]; authorities: readonly string[] }>;
+				}
+			).gateAuthorities?.[gateId];
+			const allowedRoles = gateAuthorities?.roles ?? [];
+			if (!allowedRoles.includes(caller.roleId)) {
+				fail("sop_gate_not_authorized", `agent ${ctx.callerAgentId} (${caller.roleId}) cannot record ${gateId}`);
+			}
+		}
+
+		let consulted: string[];
+		if (input.consulted !== undefined) {
+			consulted = [...new Set(input.consulted.map((id) => id.trim()))].filter((id) => id !== ctx.callerAgentId);
+			for (const id of consulted) {
+				const agent = this.deps.registry.agents.get(id);
+				if (!agent || agent.sopDefinitionId !== binding.sopDefinitionId) {
+					fail("invalid_input", `consulted agent ${id} is not bound to SOP ${binding.sopDefinitionId}`);
+				}
+			}
+		} else if (gateId === "design_gate") {
+			consulted = this.latestDiscussionParticipants(ctx.threadId).filter((id) => id !== ctx.callerAgentId);
+		} else {
+			consulted = [];
+		}
+
+		const identity = resolveAgentModelIdentity(caller, pool.accounts);
+		const record: SopGateRecord = {
+			gateId,
+			signerAgentId: caller.id,
+			signerRole: caller.roleId,
+			provider: identity?.provider ?? null,
+			model: identity?.model ?? null,
+			decision,
+			evidenceRefs,
+			exactRevision,
+			consulted,
+			recordedAt: now,
+		};
+		const intentHash = createHash("sha256")
+			.update(
+				JSON.stringify({
+					tool: "record_sop_gate",
+					threadId: ctx.threadId,
+					gateId,
+					decision,
+					evidenceRefs,
+					exactRevision,
+					consulted,
+					bodyMd: bodyMd ?? null,
+				}),
+			)
+			.digest("hex");
+		const existingClaim = this.deps.credentials.getToolCallClaim(ctx.callerTurnExecutionId, ctx.piExtToolCallId);
+		if (existingClaim) {
+			if (existingClaim.intentHash !== intentHash) fail("pi_ext_tool_call_conflict");
+			const existingMessage = this.deps.messages.get(existingClaim.messageId, { includeDeleted: true });
+			if (!existingMessage?.extra?.sopGate) fail("pi_ext_tool_call_replay_missing");
+			return { gate: existingMessage.extra.sopGate, message: existingMessage, replayed: true };
+		}
+
+		class GateReplayRace extends Error {}
+		const messageId = `msg:${ctx.threadId}:${now}:${randomUUID().slice(0, 8)}`;
+		const content =
+			bodyMd ??
+			`[${gateId}] ${decision} (signer: ${caller.id}; consulted: ${consulted.length > 0 ? consulted.join(", ") : "none"})`;
+		let message: StoredMessage | null = null;
+		try {
+			runInTransaction(this.deps.db, () => {
+				message = this.deps.messages.append({
+					id: messageId,
+					threadId: ctx.threadId,
+					from: { kind: "agent", agentId: ctx.callerAgentId },
+					content,
+					lifecycle: { kind: "input", dispatchRefs: [] },
+					extra: { sopGate: record, producerTurnExecutionId: ctx.callerTurnExecutionId },
+					now,
+				});
+				const reserved = this.deps.credentials.reserveToolCallClaim(
+					ctx.callerTurnExecutionId,
+					{ piExtToolCallId: ctx.piExtToolCallId, intentHash, messageId, queueEntryId: null },
+					now,
+				);
+				if (reserved.outcome === "conflict") fail("pi_ext_tool_call_conflict");
+				if (reserved.outcome === "replayed") throw new GateReplayRace();
+			});
+		} catch (error) {
+			if (error instanceof GateReplayRace) {
+				const claim = this.deps.credentials.getToolCallClaim(ctx.callerTurnExecutionId, ctx.piExtToolCallId);
+				const existingMessage = claim ? this.deps.messages.get(claim.messageId, { includeDeleted: true }) : null;
+				if (!existingMessage?.extra?.sopGate) fail("pi_ext_tool_call_replay_missing");
+				return { gate: existingMessage.extra.sopGate, message: existingMessage, replayed: true };
+			}
+			throw error;
+		}
+		if (!message) fail("invalid_input", "gate record was not created");
+		this.deps.changeBus?.publish(ctx.threadId, ["messages", "thread"]);
+		return { gate: record, message, replayed: false };
+	}
+
+	private latestDiscussionParticipants(threadId: string): string[] {
+		const recent = this.deps.messages.getByThread(threadId, 50);
+		for (let index = recent.length - 1; index >= 0; index -= 1) {
+			const discussion = recent[index]?.extra?.sopDiscussion;
+			if (discussion) return [...discussion.participants];
+		}
+		return [];
 	}
 
 	requestApproval(ctx: A2AToolContext, input: Record<string, unknown>): Record<string, unknown> {

@@ -5,6 +5,7 @@ import type { ApprovalCardExtra, ApprovalDecisionExtra, ApprovalMaterializationE
 import type { MessageAttachment } from "./attachment.ts";
 import type { HoldMessageExtra } from "./hold.ts";
 import type { ProviderFailureDiagnostics } from "./provider-diagnostics.ts";
+import type { SopDiscussionRecord, SopGateRecord } from "./sop-gate.ts";
 import type { SopSelectionRecord } from "./sop-selection.ts";
 
 // ---------------------------------------------------------------- 0007 §3.1
@@ -206,6 +207,10 @@ export interface StoredMessage {
 		multiMention?: MultiMentionExtra;
 		/** F092.2: daemon-side SOP role selection provenance for role-targeted dispatches. */
 		sopSelection?: SopSelectionRecord[];
+		/** F092.3: single-point gate decision record (signer + consulted + evidence). */
+		sopGate?: SopGateRecord;
+		/** F092.3: multi-architect design discussion provenance (trigger + participants). */
+		sopDiscussion?: SopDiscussionRecord;
 		/** F079: operator-uploaded images for this message. */
 		attachments?: MessageAttachment[];
 	};

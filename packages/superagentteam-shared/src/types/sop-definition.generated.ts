@@ -38,6 +38,46 @@ export const SOP_DEFINITIONS = {
       "acceptance_gate",
       "completion_gate"
     ],
+    "gateAuthorities": {
+      "acceptance_gate": {
+        "roles": [
+          "acceptor"
+        ],
+        "authorities": []
+      },
+      "completion_gate": {
+        "roles": [
+          "acceptor"
+        ],
+        "authorities": []
+      },
+      "design_gate": {
+        "roles": [
+          "architect"
+        ],
+        "authorities": [
+          "operator"
+        ]
+      },
+      "merge_gate": {
+        "roles": [
+          "coder"
+        ],
+        "authorities": []
+      },
+      "quality_gate": {
+        "roles": [
+          "coder"
+        ],
+        "authorities": []
+      },
+      "review_gate": {
+        "roles": [
+          "reviewer"
+        ],
+        "authorities": []
+      }
+    },
     "lanes": [
       "docs_fast_lane",
       "product_fast_lane",

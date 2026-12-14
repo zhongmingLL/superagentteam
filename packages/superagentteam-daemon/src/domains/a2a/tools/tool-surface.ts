@@ -15,13 +15,15 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_get_approval",
 	"superagentteam_withdraw_approval",
 	"superagentteam_propose_schedule",
+	"superagentteam_record_sop_gate",
 ] as const;
 
 export type A2A_V1ToolName = (typeof A2A_V1_TOOL_NAMES)[number];
 
 /** Shared model guidance for the A2A tool surface. */
 export const A2A_PROMPT_GUIDELINES = [
-	"A2A targets are typed {kind:'agent', id}; text @ does not route.",
+	"A2A targets are typed {kind:'agent', id} (or {kind:'role', id} where the tool allows role targets); text @ does not route.",
+	"On SOP-bound threads, superagentteam_post_message role targets resolve daemon-side: coder by requiredCapability, reviewer/acceptor by model diversity. The lead architect starts a design discussion with superagentteam_multi_mention targeting {kind:'role', id:'architect'} plus sopDiscussion.trigger; record gate decisions with superagentteam_record_sop_gate (one signer + evidence + consulted).",
 	"Your ordinary final answer is committed to this thread automatically. Do NOT call superagentteam_post_message just to publish your final answer; use it only for a separate mid-turn update or to wake another agent.",
 	"Use superagentteam_thread_context to read a bounded window before replying.",
 	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody.",
@@ -61,6 +63,16 @@ const POST_TARGET_SCHEMA = {
 	},
 } as const;
 
+const MULTI_TARGET_SCHEMA = {
+	type: "object",
+	additionalProperties: false,
+	required: ["kind", "id"],
+	properties: {
+		kind: { type: "string", enum: ["agent", "role"] },
+		id: { type: "string", minLength: 1 },
+	},
+} as const;
+
 export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_post_message",
@@ -96,16 +108,27 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_multi_mention",
 		description:
-			"Fan out one question to 2-3 agents in the current thread, aggregate their responses, and wake callbackTo with the aggregate.",
+			"Fan out one question to 2-3 agents in the current thread, aggregate their responses, and wake callbackTo with the aggregate. The lead architect on an SOP-bound thread may instead pass a single {kind:'role', id:'architect'} target to discuss a design with other architect candidates; this requires sopDiscussion.trigger.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
 			required: ["targets", "question", "callbackTo"],
 			properties: {
-				targets: { type: "array", items: AGENT_TARGET_SCHEMA, minItems: 2, maxItems: 3 },
+				targets: { type: "array", items: MULTI_TARGET_SCHEMA, minItems: 1, maxItems: 3 },
 				question: { type: "string", minLength: 1, maxLength: 5 * 1024 },
 				context: { type: "string", maxLength: 5 * 1024 },
 				callbackTo: { type: "string", minLength: 1 },
+				sopDiscussion: {
+					type: "object",
+					additionalProperties: false,
+					required: ["trigger"],
+					properties: {
+						trigger: {
+							type: "string",
+							enum: ["key_design", "large_design", "lead_request", "operator_request"],
+						},
+					},
+				},
 				timeoutMinutes: { type: "integer", minimum: 3, maximum: 20 },
 				triggerType: {
 					type: "string",
@@ -336,6 +359,24 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 					required: ["action", "rationale", "triggerId"],
 				},
 			],
+		},
+	},
+	{
+		name: "superagentteam_record_sop_gate",
+		description:
+			"Record one single-point SOP gate decision on the current SOP-bound thread. The caller is the signer; evidenceRefs are required; consulted lists the other participants (for design_gate, defaults to the latest design-discussion participants). Writes a durable thread message with the gate record.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["gateId", "decision", "evidenceRefs"],
+			properties: {
+				gateId: { type: "string", minLength: 1, maxLength: 100 },
+				decision: { type: "string", enum: ["approved", "changes_requested", "blocked"] },
+				evidenceRefs: { type: "array", items: { type: "string", minLength: 1 }, minItems: 1 },
+				exactRevision: { type: "string", minLength: 1, maxLength: 200 },
+				consulted: { type: "array", items: { type: "string", minLength: 1 } },
+				bodyMd: { type: "string", minLength: 1, maxLength: 32 * 1024 },
+			},
 		},
 	},
 ];

@@ -273,9 +273,10 @@ roles:
 
 ## Open Questions
 
-1. **候选池范围**：用全局 catalog 里绑定该 SOP role 的 agent（建议），还是仅 thread participants？
-2. **不同 provider + 同模型排哪档**：建议
-   `不同 provider+不同模型 > 同 provider+不同模型 > 不同 provider+同模型 > 同 provider+同模型`。
-3. **acceptor 的多样性基准**：相对 coder（建议；与 reviewer 的差异做同档 tie-break），
-   还是要求同时与 coder 和 reviewer 都不同？
-4. **多架构师讨论触发**：建议由主架构师或 operator 显式触发并记录原因，不自动猜「关键设计」。
+已收口到 **DP-F092**（`docs/architecture/decision-packets/2026-12-14-dp-f092-multi-agent-sop.md`）：
+
+1. 候选池范围（DP-F092-1）；
+2. 模型多样性完整排序，含不同 provider + 同模型档位与兜底（DP-F092-2）；
+3. acceptor 的多样性基准（DP-F092-3）；
+4. 多架构师讨论触发方式（DP-F092-4）；
+5. 弱 coder 失败后的升级预算（DP-F092-5）。

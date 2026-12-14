@@ -50,8 +50,9 @@ untracked），核目标分支方向，再按风险选择载体。
 
 ### `regular_development`
 
-切到 `docs/SOP.md` / `AGENTS.md` 的五轴风险路由。脚本、skill、SOP definition
-或第一方执行面不能伪装成“也是 Markdown”；regular 只决定载体进入开发车道，
+切到 `docs/sop/develop-sop.md` / `AGENTS.md` 的五轴风险路由（机器定义见
+`sop-definitions/develop-sop.yaml`）。脚本、skill、SOP definition 或第一方执行面
+不能伪装成“也是 Markdown”；regular 只决定载体进入开发车道，
 不自动串联 planning / TDD / local + cloud / full gate。
 
 ## 验证

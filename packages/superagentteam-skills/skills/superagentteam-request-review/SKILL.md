@@ -6,12 +6,14 @@ triggers: ["请求 review", "request review", "找人 review", "review packet"]
 
 # Request Review：把风险交给独立验证源
 
-**MS-REVIEW-1：** 动作类型不是触发器；review 由风险 / 来源选择，不由“开了 PR”自动触发。
+**MS-REVIEW-1：** 动作类型不是触发器；review 来源 / 强度由风险选择，不由“开了 PR”
+自动叠加全套。
 
-先过风险路由：行为 / 数据 / 安全 / 契约 / 不可逆哪一轴需要独立验证？只有真实
-风险支持时才选 review。小、可逆、不碰共享底座的改动走作者自检；治理 / SOP /
-skill / stateful 语义通常选本地有状态 reviewer；安全 / 数据 / 契约的
-context-blind 扫描可选外部 / 云端 review。
+SAT 代码 / 第一方执行面改动始终需要风险匹配验证 + 至少一个非作者 review
+（DP-SOP-1）；docs / 机械改动可走 fast lane，不因此新开 review。先过风险路由：
+行为 / 数据 / 安全 / 契约 / 不可逆哪一轴需要独立验证？治理 / SOP / skill /
+stateful 语义通常选本地有状态 reviewer；安全 / 数据 / 契约的 context-blind 扫描
+可选外部 / 云端 review（未配置前用本地独立 reviewer fallback）。
 
 ## 先理解本次交付
 

@@ -9,7 +9,7 @@ triggers: ["合入", "merge", "准备 merge", "merge gate", "PR 合入"]
 合入不是“PR 开了就合”，也不是“review 说了 approve 就合”。先确认五条同时成立：
 
 1. PR / 变更说明写清五轴风险（行为 / 数据 / 安全 / 契约 / 不可逆），以及所选的验证和 review 来源。
-2. 产品快车道有作者自检；否则至少有一个非作者独立 review verdict 覆盖本次变更。
+2. 代码 / 第一方执行面改动至少有一个非作者独立 review verdict 覆盖本次变更；docs / 机械 fast lane 按规则并记录理由。
 3. 所有 P1 / P2 已修复，并由提出 finding 的 active source 覆盖。
 4. Feature / BACKLOG 真相不过度声称；变更集与实际文件、声明的结果一致。
 5. 验证与影响面匹配。纯文档做文档检查；窄改跑受影响检查；targeted 覆盖不了跨包 / 门禁链风险时才跑全量。
@@ -190,7 +190,7 @@ gh pr view <n> --json state,mergeCommit,baseRefName,headRefOid
 
 | 错误 | 正确做法 |
 |---|---|
-| 开了 PR 就自动三连（review / gate / 全员） | 先按五轴风险选择验证与 review |
+| 开了 PR 就自动叠加 cloud / full gate / 全员 review | 按五轴风险选择验证与 review 来源；代码改动仍保留一个非作者 review |
 | review approve 旧 HEAD，直接合新 HEAD | 核对 exact HEAD 或 continuity |
 | P2 留到下一 PR | P1 / P2 必须当轮关闭 |
 | 作者自己 merge 高风险 / hotfix | 非作者 review；merge 与 review 分离 |

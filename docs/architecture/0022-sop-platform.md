@@ -3,7 +3,7 @@ title: "SuperAgentTeam SOP platform — definition, layering, isolation, runtime
 doc_kind: architecture
 status: active
 created: 2026-12-08
-updated: 2026-12-13
+updated: 2026-12-14
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related_features: [F089, F018, F019]
 source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开发 SOP 覆盖代码开发、review、验收，后续 SOP 是其他领域（如小说撰写，未定），不是 review/release/docs 各自成为 SOP"
@@ -943,6 +943,15 @@ HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
 > `a70e0e5828cfe77789f7e29a9c540de9b0f4ea7aa146b2192cee0b9c573daa54`.
 > The catalog is 31 skills (7 base + 24 dev SOP). This batch is also after the
 > alpha dogfood and is not covered by its trace.
+>
+> **SOP narrative v2 + F092 + DP-SOP-1（2026-12-14）：** `docs/sop/develop-sop.md`
+> now carries the F092 lead-architect / dynamic-role-selection / single-point
+> gate model and the DP-SOP-1 review boundary (SAT code changes need a non-author
+> review; docs / mechanical changes use the fast lane). The canonical definition
+> is v0.9.0: Clowder's `product_fast_lane` was replaced by `mechanical_fast_lane`
+> and the review routing rule now matches DP-SOP-1. Clowder → SAT isolation
+> decisions are recorded in
+> `docs/features/F089/clowder-sop-isolation-mapping.md`.
 
 F089 cleanup 后的 catalog 归属：
 
@@ -1263,7 +1272,7 @@ Review 是 stage；acceptance 是 completion 内的 gate，两者都不是独立
 | `kickoff` | lane | 新 feature / 方向未定 / 价值取舍 | architect | `feat-lifecycle` | feature doc、BACKLOG 行、design gate |
 | `impl` | required | 代码 / skill / 脚本 / 执行面 | coder | `worktree`、`tdd`、`debugging` | worktree、RED/GREEN、upstream 记录 |
 | `quality_gate` | required | 所有交付 | coder | `quality-gate` | 验证命令 + 输出、愿景覆盖 |
-| `review` | required（处置） | 风险路由选择独立 review | reviewer | `request-review` / `receive-review` | verdict、reviewer test evidence、exact HEAD、finding stance |
+| `review` | required（处置） | 代码改动至少一个非作者 review；来源按风险选 | reviewer | `request-review` / `receive-review` | verdict、reviewer test evidence、exact HEAD、finding stance |
 | `merge` | required | 进入受保护分支 | coder（operator 只硬门） | `merge-gate` | PR、风险轴、验证、review / fast lane 证据 |
 | `completion` | required（feature close） | feature close / acceptance / 真相同步 | acceptor（coder / reviewer acceptance 证据） | `feat-lifecycle` + 验收 | acceptance gate、AC 证据、BACKLOG 状态、closeout |
 
@@ -1280,8 +1289,9 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 暂不需要；fresh_context 是可选 skill/lane，不是 stage。
 
 **stage 不是串行状态机。** `required` 表示“必须处置”，不表示“必须按顺序
-全部执行”；小改动可以走产品快车道 / docs lane，但必须在对应 stage 记录
-“跳过了什么、为什么”。
+全部执行”；docs / 机械改动可走 fast lane，但必须在对应 stage 记录“跳过了
+什么、为什么”；SAT 代码改动仍需风险匹配验证 + 至少一个非作者 review
+（DP-SOP-1）。
 
 ### 6.3 五轴风险路由
 

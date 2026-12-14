@@ -18,6 +18,12 @@ related_features: [F089]
 > 机器真相以 YAML 为准。当前 `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP /
 > 迁移源；operator review 通过前不迁移它。SAT 开发 SOP 叙事目标为
 > `docs/sop/develop-sop.md`。
+>
+> **2026-12-14 更新：** F089.1–F092 已落地。运行时真相是
+> `sop-definitions/develop-sop.yaml` + `docs/sop/develop-sop.md`；本文保留 F089
+> 设计阶段摘要，其中“v1 一 role 一 agent / product fast lane”等已被 F092 与
+> DP-SOP-1 取代。Clowder → SAT 逐项隔离决策见
+> [`clowder-sop-isolation-mapping.md`](clowder-sop-isolation-mapping.md)。
 
 ## 一句话
 
@@ -65,8 +71,9 @@ related_features: [F089]
   有 `sopDefinitionId` 时 `roleId` 指向 SOP role；无绑定时仍只是 generic
   workflow hint。两种情况都不授予 gate / 工具权限。
 - A / B / C / D 是 V1 测试成员，已退役；目标模型是按 role 创建匹配 agent。
-- v1 一个 role 对应一个 agent；`required_roles` 是执行准入，不自动推进
-  stage；下一棒仍由当前 agent 显式 A2A 触发。
+- F092 后：thread 创建 / 绑定只设主架构师；coder / reviewer / acceptor 从 catalog
+  同 role agent 候选池动态选（可显式 pin）；`required_roles` 是执行准入，不自动
+  推进 stage；下一棒仍由当前 agent 显式 A2A 触发。
 
 **角色定义与 prompt 资产：**
 
@@ -137,8 +144,8 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 
 - **Docs fast lane**：纯文档、可逆、无冲突、单 commit 可回滚 → direct push；
   治理面 / SOP / skill / 架构契约文档除外。
-- **Product fast lane**：方向已确认、影响局部、一个 commit 可回滚 → 作者实现
-  + 真实入口自检；共享底座、数据、安全、契约、不可逆仍加严。
+- **Product fast lane（不采用，DP-SOP-1）**：Clowder 低风险代码可跳过独立 review
+  的规则不迁移到 SAT；SAT 代码改动始终需要非作者 review，docs / 机械改动走 fast lane。
 - **Hotfix**：非作者 review；两周内做 keep / tune / rollback 升级 review。
 - **Kernel gap**：改 pi kernel 前必须记录 KERNEL_GAPS.md。
 - **Reuse**：复用 Clowder 前读 REUSE-MATRIX + reuse card，记录 divergence。
@@ -151,7 +158,7 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 | `design_gate` | 已接受的设计 / 决定、开放问题处置 | architect + operator |
 | `quality_gate` | 本次命令 + 输出、愿景覆盖、测试价值处置 | coder |
 | `review_gate` | 非作者 verdict、reviewer 测试证据、exact HEAD、finding stance | reviewer |
-| `merge_gate` | 五轴风险、验证、review / fast lane、truth check | coder（operator 只在硬门触发） |
+| `merge_gate` | 五轴风险、验证、非作者 review（代码）/ fast lane（docs / 机械）、truth check | coder（operator 只在硬门触发） |
 | `acceptance_gate`（completion 内） | coder / reviewer 证据、隔离环境、约定的可验证结果（真实入口，或契约 / 行为验证）、对照 AC | acceptor |
 | `completion_gate` | 每条 AC 证据、BACKLOG 状态、设计真相 | acceptor（coder / reviewer acceptance 证据输入） |
 

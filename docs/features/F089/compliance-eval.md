@@ -16,6 +16,8 @@ related_features: [F089]
 > `a70e0e5828cfe77789f7e29a9c540de9b0f4ea7aa146b2192cee0b9c573daa54` / v0.8.0，
 > 见 §2 注）
 > 的一个真实开发 thread。
+> 2026-12-14：definition 已继续演进到 v0.9.0（DP-SOP-1 lane 修复 + SOP narrative
+> v2）；本文件保留 dogfood 时点的 revision 证据，不回写历史。
 > 证据优先级：`SopTurnTrace` > reviewer verdict / PR / merge commit >
 > acceptance record > 聊天叙述。本文件记录评估与证据；F089 整体 close 仍待
 > 独立愿景守护 + operator 硬门，不在这里自我批准。

@@ -129,7 +129,7 @@ describe("F089.3 SOP turn plan", () => {
 			thread: thread({ sopBinding: developmentBinding() }),
 			agent: agent({ sopDefinitionId: "development", roleId: "coder" }),
 		});
-		expect(plan.sopPromptPrefix).toContain("## SOP: Development SOP (development@0.8.0)");
+		expect(plan.sopPromptPrefix).toContain("## SOP: Development SOP (development@0.9.0)");
 		expect(plan.sopPromptPrefix).toContain("### SOP role: coder");
 		expect(plan.sopPromptPrefix).toContain("### Agent overlay");
 		expect(plan.sopPromptPrefix).toContain("### Workflow hints");

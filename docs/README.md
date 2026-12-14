@@ -3,7 +3,7 @@ title: "SuperAgentTeam 文档索引"
 doc_kind: index
 status: active
 created: 2026-10-21
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # SuperAgentTeam 文档
@@ -34,7 +34,8 @@ updated: 2026-12-11
 
 | 文档 | 内容 |
 |---|---|
-| [`SOP.md`](SOP.md) | 通用开发 SOP（Clowder AI 精简基线；项目特定事实见 `AGENTS.md` / `docs/plans/`） |
+| [`sop/develop-sop.md`](sop/develop-sop.md) | **SAT 开发 SOP 人类叙事**（机器真相 `sop-definitions/develop-sop.yaml`；F089 / F092） |
+| [`SOP.md`](SOP.md) | Clowder 开发 SOP 迁移快照（208 行；不是 SAT 运行时 SOP；项目事实见 `AGENTS.md`） |
 | [`design/typography.md`](design/typography.md) | Hub / Workspace 字号标准：以轨迹页为基线，统一 token、可读下限与迁移规则 |
 | [`runbooks/F033-local-runtime.md`](runbooks/F033-local-runtime.md) | F033 本地运行 runbook：正式入口、runtime/test 布局、env、端口、Windows 3005（无代理）、故障恢复 |
 | [`architecture/0000-architecture-map.md`](architecture/0000-architecture-map.md) | **架构入口**：文档分层、阅读顺序、canonical/source-of-truth 规则、全局不变量与 2026-11-14 检视结论 |
@@ -146,7 +147,7 @@ updated: 2026-12-11
 | [`features/F086-scheduled-trigger-engine.md`](features/F086-scheduled-trigger-engine.md) | F086：Scheduled Trigger Engine v1（once/cron、fire admission、message+queue delivery、run ledger、recovery） |
 | [`features/F087-hold-ball.md`](features/F087-hold-ball.md) | F087：Agent hold ball（F086 scheduler consumer；有界自唤醒等待；timer/command/event 分期） |
 | [`features/F088-message-receipts.md`](features/F088-message-receipts.md) | F088：Message receipts（Clowder-style per-target delivery/reply receipt；用户/agent 消息回执 + 看回复/跳到原文） |
-| [`features/F089-sop-platform.md`](features/F089-sop-platform.md) | F089：SOP 平台化（agent-first SOP binding、五角色、Clowder 7 stage、acceptance completion gate、DP-F089；设计通过前不写产品代码） |
+| [`features/F089-sop-platform.md`](features/F089-sop-platform.md) | F089：SOP 平台化（机器定义、三层 skill、agent + thread binding、四角色、6 stage、acceptance completion gate；F092 动态选人；Clowder→SAT 隔离映射） |
 | [`features/F090-approval-hub-needs-me.md`](features/F090-approval-hub-needs-me.md) | F090：Approval Hub / Needs Me（Clowder F246/F310 调研；通用 approval.request producer、operator-only decide、receipt、Needs Me 读投影；design gate） |
 | [`features/F091-system-prompt-builder.md`](features/F091-system-prompt-builder.md) | F091：SAT SystemPromptBuilder（L0 / identity / A2A / governance / role contract；worker `--append-system-prompt`，不替代 pi 默认 prompt） |
 | [`features/F092-multi-agent-sop-roles.md`](features/F092-multi-agent-sop-roles.md) | F092：多 agent SOP 角色（role slot、能力/风险路由、多架构师讨论、单点 gate 责任；0022 §2.6 的 v2） |

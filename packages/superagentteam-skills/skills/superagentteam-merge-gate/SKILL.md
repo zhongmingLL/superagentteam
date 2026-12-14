@@ -185,6 +185,10 @@ gh pr view <n> --json state,mergeCommit,baseRefName,headRefOid
 - 报告同时写清 `worktree/cwd` 与目标 URL；两者对不上 = 证据无效。
 - 视觉 / 可交互 claim 的 review 证据按风险选择截图、DOM assertion 或
   Playwright 输出，不把“缺截图”转成 operator 的劳动。
+- UI / 体验改动可对照
+  [`../superagentteam-feat-lifecycle/refs/design-in-context-checklist.md`](../superagentteam-feat-lifecycle/refs/design-in-context-checklist.md)
+  与 [`../superagentteam-quality-gate/refs/vision-evidence-workflow.md`](../superagentteam-quality-gate/refs/vision-evidence-workflow.md)
+  核对；不强制无视觉面的改动补截图。
 
 ## 常见错误
 

@@ -63,6 +63,9 @@ SuperAgentTeam 的取证入口：
 
 小问题可以只记“现象 → 证据 → 假设 / 根因 → 修复 → 验证”，也可以直接引用已有 PR / issue。需要独立报告时可放在 `docs/reports/<bug-name>.md`，保留来源、复现、根因、修复和验证；无需先写工作表、再重复写一份报告。
 
+可选 8 栏诊断胶囊（含超时 / 预警策略，以及外部 bug 报告的完备度评估）见
+[`refs/bug-diagnosis-capsule.md`](refs/bug-diagnosis-capsule.md)。
+
 ## 常见误区
 
 | 误区 | 正确做法 |

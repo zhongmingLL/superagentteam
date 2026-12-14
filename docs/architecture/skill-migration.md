@@ -226,6 +226,9 @@ repo-local skill。为满足“没有矩阵行不允许加载”，在此补行�
 ### 5.3 格式
 
 - 单文件 `SKILL.md`；多文件 references 在 fork 时合并，或标 `defer`。
+  > **2026-12-15 update**：SAT skill 是目录，`SKILL.md` 为入口；模板 / 清单 / 案例可放
+  > 同目录 `refs/`（按需读取，不自动进 prompt）。首批 SAT-native refs 见 F089 refs
+  > migration batch 1；仍不整包复制 Clowder 全局 `refs/`。
 - frontmatter 是 name/description/triggers 唯一权威；manifest 不复制这些字段。
 - `tips_exempt` drop。
 - `manifest.yaml` 只留 skillId/path/sourceKind/category/not_for/output/next/sop_step。

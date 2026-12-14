@@ -3,7 +3,7 @@ title: "F089 Clowder development SOP skill / refs inventory"
 doc_kind: note
 status: draft
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-15
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related_features: [F089]
 ---
@@ -165,6 +165,34 @@ related_features: [F089]
 > **P2 batch 1（2026-12-13）：** skill-local refs 已随技能迁移——`plain-language/refs`
 > 3 个文件（含迁移的 `narrative-clarity.md`）、`tech-writing/refs` 4 个文件。
 > 全局 40 个 refs 仍按“不整包迁移、语义映射”处理，不为迁移而复制第二套文档。
+
+### 5.4 Refs migration batch 1（2026-12-15）
+
+对照已迁 SAT skill 与原 Clowder skill，19 个被引用 shared refs 的处置：
+
+| Clowder ref | 承载 SAT skill | 处置 |
+|---|---|---|
+| `feature-doc-template.md` | `feat-lifecycle/refs/` | 迁移并 SAT 化（Fxxx / BACKLOG / AC-E2E / User Journey） |
+| `requirements-checklist-template.md` | `feat-lifecycle/refs/` | 迁移并 SAT 化 |
+| `close-gate.md` | `feat-lifecycle/refs/` | 迁移并 SAT 化（`operator_signoff` 四件套） |
+| `delivery-intent-judgment.md` | `feat-lifecycle/refs/` | 迁移并 SAT 化；`writing-plans` / `request-review` / `receive-review` / `quality-gate` 交叉引用 |
+| `design-in-context-checklist.md` | `feat-lifecycle/refs/` | 迁移并 SAT 化；`console-dev` / `merge-gate` 交叉引用 |
+| `in-context-observability-checklist.md` | `feat-lifecycle/refs/` | 迁移并 SAT 化 |
+| `interaction-narrative.md` | `console-dev/refs/` | 迁移并 SAT 化 |
+| `vision-evidence-workflow.md` | `quality-gate/refs/` | 迁移并 SAT 化（0021 U 层 + runtime guard） |
+| `mcp-tool-description-standard.md` | `writing-skills/refs/` | 迁移并 SAT 化（A2A tool surface / MCP） |
+| `bug-diagnosis-capsule.md` | `debugging/refs/` | 迁移并 SAT 化；`tdd` 引用 |
+| `review-request-template.md` | `request-review/refs/` | 迁移并 SAT 化（对齐 merge-gate provenance） |
+| `shared-rules.md`（856 行） | — | 不迁：Clowder 家规；SAT 有自身规则 / L0 / base skills |
+| `decision-matrix.md` | — | 不迁：SAT base `decision` skill 已覆盖决策漏斗与 Decision Packet |
+| `pr-signals.md` / `pr-template.md` | — | 不迁：Clowder PR bot / 双仓模板；SAT merge-gate 已含自身证据与 provenance 契约 |
+| `f190-frontend-lessons.md` | — | 不迁：Clowder 历史事故；SAT `console-dev` 已有自身 Common Mistakes |
+| `evidence-output-contract.md` | — | 已内联进 SAT `quality-gate` 的 Artifact hygiene |
+| `rich-blocks.md` | — | 暂不迁：SAT `rich-messaging` 最小字段表 + tool schema 已覆盖；需要时再补 SAT 字段参考 |
+| `narrative-clarity.md` | `plain-language/refs/` | 已迁（P2 batch 1） |
+
+同批基础设施：`sop-turn-plan` 的 `skillContentHashes` / `planHash` 改为对整个 skill
+目录（含 `refs/`）做确定性 hash；skills 测试新增 refs 链接闭合 + 无孤儿 ref 校验。
 
 ## 6. SAT 覆盖与缺口
 

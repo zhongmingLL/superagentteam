@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentConfig, AgentSession, Thread } from "@superagentteam/shared/types";
 import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
-import { loadCuratedCatalog } from "@superagentteam/skills";
+import { type CuratedSkill, loadCuratedCatalog, type ResolvedCatalog } from "@superagentteam/skills";
 import { afterEach, describe, expect, it } from "vitest";
 import { InvocationRecordStore } from "../src/domains/invocation/records/store.ts";
 import { TurnExecutionStore } from "../src/domains/invocation/turns/store.ts";
@@ -77,7 +77,7 @@ function developmentBinding(): NonNullable<Thread["sopBinding"]> {
 	};
 }
 
-function fixtureDefinitions(): typeof SOP_DEFINITIONS_BY_ID {
+function fixtureDefinitions(skills: readonly string[] = []): typeof SOP_DEFINITIONS_BY_ID {
 	return {
 		fixture: {
 			id: "fixture",
@@ -91,7 +91,7 @@ function fixtureDefinitions(): typeof SOP_DEFINITIONS_BY_ID {
 			stages: ["impl"],
 			gates: [],
 			lanes: [],
-			skills: [],
+			skills: [...skills],
 			stageSkillsByRole: { coder: [] },
 			revision: "r1",
 		},
@@ -283,6 +283,84 @@ describe("F089.3 SOP turn plan", () => {
 		});
 		const skills = args.flatMap((arg, index) => (arg === "--skill" ? [args[index + 1]] : []));
 		expect(skills).toEqual(["/skills/base", "/skills/sop-role"]);
+	});
+
+	it("hashes skill refs into skillContentHashes and planHash", () => {
+		const root = tempDir("f089-skill-ref-hash-");
+		const assetRoot = join(root, "sop-assets", "fixture-sop");
+		mkdirSync(assetRoot, { recursive: true });
+		mkdirSync(join(root, "docs", "sop"), { recursive: true });
+		writeFileSync(join(root, "docs", "sop", "fixture-sop.md"), "# Fixture\n");
+		writeFileSync(
+			join(assetRoot, "workflow-triggers.yaml"),
+			[
+				"schema: superagentteam/sop-workflow-triggers@v1",
+				"sop: fixture",
+				"slug: fixture-sop",
+				"roles:",
+				"  coder:",
+				"    base_prompt: fixture role prompt",
+				"    next_role: coder",
+				"",
+			].join("\n"),
+		);
+		const skill = (skillId: string, layer: "base" | "sop"): CuratedSkill => {
+			const dirPath = join(root, "skills", skillId);
+			mkdirSync(join(dirPath, "refs"), { recursive: true });
+			const filePath = join(dirPath, "SKILL.md");
+			writeFileSync(
+				filePath,
+				`---\nname: ${skillId}\ndescription: ${skillId}\ntriggers: ["x"]\n---\n\n# ${skillId}\n`,
+			);
+			writeFileSync(join(dirPath, "refs", "detail.md"), "ref-v1\n");
+			return {
+				skillId,
+				path: `skills/${skillId}`,
+				sourceKind: "repo-local",
+				category: "test",
+				notFor: [],
+				output: "test",
+				next: null,
+				sopStep: "test",
+				aliases: [],
+				layer,
+				sops: layer === "sop" ? ["fixture"] : [],
+				load: "always",
+				name: skillId,
+				description: skillId,
+				triggers: ["x"],
+				dirPath,
+				filePath,
+			};
+		};
+		const baseSkill = skill("superagentteam-demo-base", "base");
+		const sopSkill = skill("superagentteam-demo-sop", "sop");
+		const catalog: ResolvedCatalog = {
+			catalogRoot: root,
+			manifestPath: join(root, "manifest.yaml"),
+			skills: [baseSkill, sopSkill],
+			skillPaths: [baseSkill.dirPath, sopSkill.dirPath],
+			aliases: {},
+			diagnostics: [],
+		};
+		const definitions = fixtureDefinitions(["superagentteam-demo-sop"]);
+		const run = () => {
+			const planner = createSopTurnPlanner({ catalog, repoRoot: root, definitions });
+			return planner({
+				thread: thread({ sopBinding: fixtureBinding() }),
+				agent: agent({ sopDefinitionId: "fixture", roleId: "coder" }),
+			});
+		};
+		const first = run();
+		writeFileSync(join(sopSkill.dirPath, "refs", "detail.md"), "ref-v2\n");
+		const second = run();
+		expect(first.trace.skillContentHashes["superagentteam-demo-sop"]).not.toBe(
+			second.trace.skillContentHashes["superagentteam-demo-sop"],
+		);
+		expect(first.trace.planHash).not.toBe(second.trace.planHash);
+		expect(first.trace.skillContentHashes["superagentteam-demo-base"]).toBe(
+			second.trace.skillContentHashes["superagentteam-demo-base"],
+		);
 	});
 });
 

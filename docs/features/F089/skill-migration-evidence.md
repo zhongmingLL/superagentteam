@@ -205,6 +205,40 @@ catalog 23 skills（7 base + 16 dev SOP）。该批在 dogfood 之后，未覆�
 **验证：** skills 16/16；plan/runtime 10/10；`check:sop-definitions` 50 rules；
 `check:doc-index` 100/90；`git diff --check` clean。
 
+## 15. Refs migration batch 1（2026-12-15）
+
+按 operator 指示，对照已迁 SAT skill 与 Clowder 源，补齐缺失的 `refs/`；内容全部
+SAT 化（去除 Clowder 家规 / 路径 / PR bot / 私有 thread / 历史 F 号）。
+
+| SAT skill | 新增 refs | Clowder 源 | SAT 适配要点 |
+|---|---|---|---|
+| `superagentteam-feat-lifecycle` | `feature-doc-template.md`、`requirements-checklist-template.md`、`close-gate.md`、`delivery-intent-judgment.md`、`design-in-context-checklist.md`、`in-context-observability-checklist.md` | Clowder `refs/` 同名 + F309/A2A 案例 | 对齐 SAT `docs/features/TEMPLATE.md`、Fxxx / BACKLOG override、AC-E2E（0021）、`operator_signoff` 四件套；案例改 SAT 上下文 |
+| `superagentteam-console-dev` | `interaction-narrative.md` | `refs/interaction-narrative.md` | 保留参考→机制→行动→交接→真实路径方法；去 Clowder issue / Guide Engine / thread id |
+| `superagentteam-quality-gate` | `vision-evidence-workflow.md` | `refs/vision-evidence-workflow.md` | 对齐 0021 U 层、SAT runtime guard（不重启 3005/3014）、`docs/design/Fxxx/` 落点 |
+| `superagentteam-writing-skills` | `mcp-tool-description-standard.md` | `refs/mcp-tool-description-standard.md` | 保留四要素 + 条件 Gotcha / schema / 错误返回 / checklist；示例换 SAT tool |
+| `superagentteam-debugging` | `bug-diagnosis-capsule.md` | `refs/bug-diagnosis-capsule.md` | 保留 8 栏胶囊与外部 bug 完备度评估；去 Clowder 社区流程专名 |
+| `superagentteam-request-review` | `review-request-template.md` | `refs/review-request-template.md` | 对齐 SAT review packet 与 merge-gate provenance 字段；去 Clowder Review-Target-ID / pnpm sandbox |
+
+交叉引用：`console-dev` / `merge-gate` → `feat-lifecycle` 的 design-in-context；
+`writing-plans` / `request-review` / `receive-review` / `quality-gate` →
+`feat-lifecycle` 的 delivery-intent；`tdd` → `debugging` 的 capsule；
+`fresh-context-review` → `request-review` 的 template。
+
+明确不迁：`shared-rules.md`（Clowder 家规）、`decision-matrix.md`（SAT base
+`decision` 已覆盖）、`pr-signals.md` / `pr-template.md`（Clowder PR bot）、
+`f190-frontend-lessons.md`（Clowder 历史事故）、`evidence-output-contract.md`
+（已内联进 quality-gate）、`rich-blocks.md`（暂由 SAT SKILL.md + tool schema 覆盖）。
+
+基础设施同批补齐：
+
+- `sop-turn-plan` 的 `skillHash` 从只 hash `SKILL.md` 扩为整个 skill 目录（排序
+  相对路径 + 内容）；refs 改动进入 `skillContentHashes` / `planHash` / `SopTurnTrace`。
+- `packages/superagentteam-skills/test/refs-links.test.ts`：校验所有 `refs/...`
+  相对链接存在、不越出 skills root，且 `refs/` 文件无孤儿。
+
+**验证：** skills 18/18；daemon `f089-sop-turn-plan` 10/10；`check:sop-definitions`
+50 rules；`check:doc-index` 102/92；`git diff --check` clean。
+
 ## 14. P2 support skills batch 1（2026-12-13）
 
 迁移两个交付类 skill，并把参考实现的 skill-local refs 一起适配：

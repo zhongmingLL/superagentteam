@@ -33,7 +33,9 @@ Reviewer 要回读原始需求 / 讨论 / 已接受决定，再看计划与实�
 
 ## Packet 内容
 
-在 review 请求里写清：
+在 review 请求里写清（模板见
+[`refs/review-request-template.md`](refs/review-request-template.md)；原问题判断见
+[`../superagentteam-feat-lifecycle/refs/delivery-intent-judgment.md`](../superagentteam-feat-lifecycle/refs/delivery-intent-judgment.md)）：
 
 1. **Subject**：PR URL / branch / task / exact head SHA + base。
 2. **Risk axes**：behavior / data / security / contract / irreversible，各命中什么。

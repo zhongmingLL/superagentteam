@@ -110,7 +110,8 @@ targeted 能覆盖风险时不机械跑全量；targeted 覆盖不了跨包 / �
 
 用户可见交付要在真实入口走关键交互：入口、组合操作、最终结果、返回 / 重进。
 运行未合入改动时使用当前工位的独立端口，不能拿 runtime 的 `3005/3014` 当开发
-证据；证据同时写清 worktree/cwd 与 URL。
+证据；证据同时写清 worktree/cwd 与 URL。视觉证据工作流（适用性判断、落点、
+runtime guard）见 [`refs/vision-evidence-workflow.md`](refs/vision-evidence-workflow.md)。
 
 有已接受的设计 / 参考时，把参考与实际页面放在一起看，并实际操作关键状态：
 
@@ -161,7 +162,10 @@ Scope: ✅ 必做 / 🆗 可豁免（理由）
 ```
 
 feature close 的 CloseGateReport / unmet AC 三路处置由
-`superagentteam-feat-lifecycle` 的 completion 负责；本 skill 只做完成声明前的自检。
+`superagentteam-feat-lifecycle` 的 completion 负责（schema 见
+[`../superagentteam-feat-lifecycle/refs/close-gate.md`](../superagentteam-feat-lifecycle/refs/close-gate.md)）；
+本 skill 只做完成声明前的自检；原问题判断见
+[`../superagentteam-feat-lifecycle/refs/delivery-intent-judgment.md`](../superagentteam-feat-lifecycle/refs/delivery-intent-judgment.md)。
 
 ## 常见错误
 

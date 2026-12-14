@@ -33,10 +33,15 @@ mobile 中实际相关的状态。矩阵用于发现独有风险，不要求全�
 ## Gate 2：Design-System Gate
 
 首启、多步任务或跨界面交接的理解顺序仍不清楚时，先核对：用户问题是什么、可见结果
-是什么、真实推进条件是什么、完成后返回哪里。已有明确路径的实现 / 点改不新增设计关卡。
+是什么、真实推进条件是什么、完成后返回哪里（方法见
+[`refs/interaction-narrative.md`](refs/interaction-narrative.md)）。已有明确路径的
+实现 / 点改不新增设计关卡。
 
 新增或实质改变 UI/UX，先按 `superagentteam-feat-lifecycle` 的 Design Gate 确认用户
 任务与体验方向，并在真实宿主和可信内容态里验证主对象、主动作与状态反馈：
+
+设计检查单见
+[`../superagentteam-feat-lifecycle/refs/design-in-context-checklist.md`](../superagentteam-feat-lifecycle/refs/design-in-context-checklist.md)。
 
 - 参考同类产品与 operator 给的参考，保留成立的操作与空间关系；
 - 需要共创时拿具体稿和推荐及时校准；
@@ -63,7 +68,8 @@ primitive。旧代码迁移可以渐进，但 debt 清单只能减少，不能�
 ## Gate 4：Verification Gate
 
 UI 工作必须打开真实入口。证据写清 URL / 操作 / 结果，并按 0021 的 U 层要求给浏览器
-证据；读代码不等于看效果。
+证据；读代码不等于看效果。视觉证据的适用性、落点与 runtime guard 见
+[`../superagentteam-quality-gate/refs/vision-evidence-workflow.md`](../superagentteam-quality-gate/refs/vision-evidence-workflow.md)。
 
 必须给证据：
 

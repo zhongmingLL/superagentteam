@@ -95,7 +95,8 @@ Description 决定 agent“要不要触发”。三层加载：
 ```
 
 1–4 是完整路由契约；5 由真实混淆证据触发。缺路由契约不合格，缺一个不存在的
-GOTCHA 不算缺陷。
+GOTCHA 不算缺陷。完整模板、好/差示例、inputSchema 与错误返回检查见
+[`refs/mcp-tool-description-standard.md`](refs/mcp-tool-description-standard.md)。
 
 ## SKILL.md 结构模板
 

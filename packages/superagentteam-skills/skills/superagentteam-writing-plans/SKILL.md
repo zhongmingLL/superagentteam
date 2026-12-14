@@ -10,6 +10,9 @@ triggers: ["写计划", "implementation plan", "拆分步骤", "plan doc"]
 
 先判断输入是否已经是可实施的约定。愿望过宽、结果不可承诺或关键取舍未定时，先澄清真正影响方案的问题，不用模板替用户制造一个目标。已有清楚约定则直接沿用。
 
+原问题到交付的判断方法见
+[`../superagentteam-feat-lifecycle/refs/delivery-intent-judgment.md`](../superagentteam-feat-lifecycle/refs/delivery-intent-judgment.md)。
+
 ## 必须做到
 
 - 回读已接受的原始需求、feature / spec 与相关决定，写清本计划的目标、覆盖范围、验收要求和来源。计划分步不等于缩减愿景或把未完成包装成已完成。

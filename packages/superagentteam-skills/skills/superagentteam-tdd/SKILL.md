@@ -66,6 +66,10 @@ NODE_ENV=development ./test.sh
 
 未知根因、跨层或非确定性 bug 先加载 `superagentteam-debugging` 定位；确定根因后再选 RED：
 
+复杂调查可用可选诊断胶囊
+[`../superagentteam-debugging/refs/bug-diagnosis-capsule.md`](../superagentteam-debugging/refs/bug-diagnosis-capsule.md)
+整理现象、证据与候选原因。
+
 - 没有现成复现 → 新增失败回归测试；
 - 已有精确失败检查 → 直接把它当 RED；
 - 安全、权限、生产数据、外部契约与不可逆面即使已有 RED，也不因此降级其他门禁；RED 只回答测试入口，不回答授权与合入风险。

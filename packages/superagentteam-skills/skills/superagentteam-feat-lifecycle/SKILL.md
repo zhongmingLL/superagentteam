@@ -34,7 +34,9 @@ Feature 只有在约定的可验证结果达成时才算完成。代码写完、
 实现前：
 
 1. 回读原始诉求、已有设计 / 约束 / 相关 feature。
-2. 写清用户结果、验收标准（AC）、需求 checklist、不在范围内的内容。
+2. 写清用户结果、验收标准（AC）、需求 checklist、不在范围内的内容。模板见
+   [`refs/feature-doc-template.md`](refs/feature-doc-template.md)；需求 checklist
+   见 [`refs/requirements-checklist-template.md`](refs/requirements-checklist-template.md)。
 3. 在 `BACKLOG.md` 分配下一个 `Fxxx`，创建 `docs/features/Fxxx-*.md`；本项目的
    done 行保留，不按通用 skill 的“删除 done 行”处理。
 4. Feature doc 至少包含：frontmatter（`feature_ids` / `related_features` /
@@ -46,7 +48,8 @@ Feature 只有在约定的可验证结果达成时才算完成。代码写完、
 
 ### 1.3 把愿景写成可判断的目标
 
-写 AC 前先判断目标是否清楚、是否在可承诺范围内：
+写 AC 前先判断目标是否清楚、是否在可承诺范围内（判断方法见
+[`refs/delivery-intent-judgment.md`](refs/delivery-intent-judgment.md)）：
 
 | 维度 | 要求 | 反模式 |
 |---|---|---|
@@ -95,6 +98,11 @@ Feature 只有在约定的可验证结果达成时才算完成。代码写完、
 - 设计通过前不做实现；设计分支的产品代码改动必须有明确授权与 provenance。
 - “先看真页面”不是新 stage：收到后停止用 schema、字段表或抽象 wireframe
   证明体验成立，把方案放回真实产品壳，展示主旅程与关键状态。
+- 前端 UI/UX 设计检查单见
+  [`refs/design-in-context-checklist.md`](refs/design-in-context-checklist.md)；
+  涉及 agent 状态、runtime failure、后台任务、诊断等可观测面时，按
+  [`refs/in-context-observability-checklist.md`](refs/in-context-observability-checklist.md)
+  在 Design Gate 记录 `in_context_observability` 字段。
 
 ## 4. Phases 与进度
 
@@ -116,6 +124,8 @@ Feature 只有在约定的可验证结果达成时才算完成。代码写完、
 ### 5.1 Step 0：愿景对照
 
 AC 全打勾 ≠ 完成。回读原始诉求和后来明确接受的范围变更，回答：
+
+（判断方法见 [`refs/delivery-intent-judgment.md`](refs/delivery-intent-judgment.md)。）
 
 1. 用户要解决什么问题？
 2. 本次实际得到了什么？
@@ -151,7 +161,8 @@ AC 全打勾 ≠ 完成。回读原始诉求和后来明确接受的范围变更
 ### 5.4 CloseGateReport 与 unmet AC
 
 输出 CloseGateReport（可放在 feature doc / closeout 消息），逐条列明每个 AC 的
-证据和处置。unmet AC 只有三条合法路径：
+证据和处置；完整 schema 与 operator signoff 四件套见
+[`refs/close-gate.md`](refs/close-gate.md)。unmet AC 只有三条合法路径：
 
 1. **immediate**：当前 session 做完，做完后改为 met + 补 evidence；
 2. **delete(why)**：经判断确实不属于已接受需求的误列项，写清依据；缩减已接受

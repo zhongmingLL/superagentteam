@@ -8,7 +8,8 @@ triggers: ["收到 review", "review 反馈", "处理 finding", "receive review"]
 
 收到 review 后先判断模式：iterative（同一 reviewer 覆盖 delta）还是 one-shot
 （一次 verdict，后续靠作者自检 + merge-gate）。再逐条处理，不把“回复了”当成
-“解决了”。
+“解决了”。回读原问题与判断偏差的方法见
+[`../superagentteam-feat-lifecycle/refs/delivery-intent-judgment.md`](../superagentteam-feat-lifecycle/refs/delivery-intent-judgment.md)。
 
 **MS-REVIEW-2：** feedback 归属：findings 回提出它的 source；local / cloud 不串线。
 

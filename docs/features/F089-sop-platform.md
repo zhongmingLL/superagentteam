@@ -6,7 +6,7 @@ doc_kind: spec
 status: in-progress
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-08
-updated: 2026-12-14
+updated: 2026-12-15
 source_decision: "operator 2026-12-08: 调研 Clowder 开发 SOP，产出 SAT 的 SOP 平台设计 + 第一份开发 SOP 定义，交 operator review；设计通过前不做实现。Operator correction: 开发 SOP 本身覆盖代码开发、代码 review、需求验收；未来其他 SOP 是别的领域（如小说撰写，尚不确定），不是 review/release/docs/research 各自独立成 SOP。"
 ---
 
@@ -228,6 +228,14 @@ alpha dogfood 之后、尚未被 dogfood trace 覆盖：
   （`superagentteam-runtime` `3005/3014`、`superagentteam-alpha` `3007/3016`）；
   移除文档内全部 Clowder / `docs/SOP.md` 引用，改为自包含。映射文档 §2/§3
   由“不采用”更新为“SAT 自有机制改写”；旧草案 YAML 标 superseded。
+- **Skill refs migration batch 1（2026-12-15）**：对照 Clowder 源补齐已迁 skill
+  缺失的 `refs/`——`feat-lifecycle`（feature doc 模板 / 需求 checklist / close-gate /
+  delivery-intent / design-in-context / in-context observability）、`console-dev`
+  （interaction-narrative）、`quality-gate`（vision-evidence-workflow）、
+  `writing-skills`（mcp-tool-description-standard）、`debugging`（bug-diagnosis-capsule）、
+  `request-review`（review-request-template）；不迁 Clowder 家规 / PR bot / 历史教训类
+  refs。`sop-turn-plan` skill hash 扩到整个 skill 目录（含 refs），skills 测试加
+  refs 链接闭合校验。
 
 ## Dependencies
 

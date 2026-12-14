@@ -87,4 +87,6 @@ Reviewer 仍独立判断，fresh-context findings 只是参考，不是替代。
 
 ## 下一步
 
-处理完 findings → `superagentteam-request-review`；在 review packet 里附 finding 摘要。
+处理完 findings → `superagentteam-request-review`；在 review packet
+（[`../superagentteam-request-review/refs/review-request-template.md`](../superagentteam-request-review/refs/review-request-template.md)）
+里附 finding 摘要。

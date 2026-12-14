@@ -10,7 +10,6 @@ import { type A2AToolContext, A2AToolError } from "../src/domains/a2a/tools/tool
 import { buildRegistry } from "../src/domains/agents/registry.ts";
 import type { WorkerRpcConnection, WorkerSpawnPort } from "../src/domains/workers/pool.ts";
 import { F018Database } from "../src/infrastructure/db/database.ts";
-import type { RpcEvent } from "../src/pi-worker/rpc-client.ts";
 
 const dirs: string[] = [];
 

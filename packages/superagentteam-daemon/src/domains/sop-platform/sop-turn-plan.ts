@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AgentConfig, SopTurnTrace, Thread } from "@superagentteam/shared/types";
@@ -161,9 +161,29 @@ function resolveRoleWorkflow(input: {
 	return { basePrompt, basePromptHash: sha256(basePrompt), hints };
 }
 
+function listSkillFiles(dir: string, prefix = ""): string[] {
+	const files: string[] = [];
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const rel = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+		if (entry.isDirectory()) {
+			files.push(...listSkillFiles(join(dir, entry.name), rel));
+		} else if (entry.isFile()) {
+			files.push(rel);
+		}
+	}
+	return files.sort();
+}
+
 function skillHash(skill: CuratedSkill): string {
 	try {
-		return sha256(readFileSync(skill.filePath, "utf8"));
+		const hash = createHash("sha256");
+		for (const rel of listSkillFiles(skill.dirPath)) {
+			hash.update(rel);
+			hash.update("\0");
+			hash.update(readFileSync(join(skill.dirPath, rel)));
+			hash.update("\0");
+		}
+		return hash.digest("hex");
 	} catch (error) {
 		throw new SopTurnPlanError(
 			"skill_plan_invalid",

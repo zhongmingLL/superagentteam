@@ -1,5 +1,13 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { AgentConfig, AgentSession, QueueEntry, QueueTarget, StoredMessage } from "@superagentteam/shared/types";
+import type {
+	AgentCapabilityTier,
+	AgentConfig,
+	AgentSession,
+	HardFailureExtra,
+	QueueEntry,
+	QueueTarget,
+	StoredMessage,
+} from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../../observability/runtime-telemetry.ts";
 import type { SpanContext } from "../../../observability/tracer.ts";
@@ -16,6 +24,7 @@ import type { InvocationAttemptStore, InvocationRecordStore, TurnExecutionStore 
 import { foldOlderFailedResponses } from "../../messages/fold-failed-responses.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import type { AgentSessionStore } from "../../sessions/store.ts";
+import { resolveCapabilityTier, resolveRoleCandidates } from "../../sop-platform/sop-role-selection.ts";
 import type { ResponseDraftStore } from "../../streaming/store.ts";
 import type { ThreadStore } from "../../threads/store.ts";
 import type { QueueLedgerStore } from "../ledger/store.ts";
@@ -30,6 +39,8 @@ import type { InvocationTracker } from "../tracker/index.ts";
 // (F044b).
 
 export type { PreparedDispatch } from "../../execution/invoke-single-agent.ts";
+
+const CAPABILITY_RANK: Record<AgentCapabilityTier, number> = { light: 0, standard: 1, strong: 2 };
 
 /** Optional capacity preflight (R2-b: WorkerPool.checkCapacity). */
 export interface CapacityChecker {
@@ -832,6 +843,15 @@ export class QueueProcessor {
 						});
 					}
 				}
+				if (retryExhausted && !canceled) {
+					this.notifyHardFailure(
+						entry,
+						prepared,
+						responseMessageId,
+						{ attempts: attemptNumber, maxAutoRetries: MAX_PROVIDER_RETRIES, terminalReason },
+						nowP,
+					);
+				}
 				if (willRetry) {
 					const restored = this.deps.queue.restoreTargets(entry.threadId, entry.queueEntryId, claimId, {
 						targets: [{ kind: "agent", id: prepared.agentId }],
@@ -847,6 +867,133 @@ export class QueueProcessor {
 			void convergenceError;
 		} finally {
 			if (willRetry) this.deferrals.defer(entry.threadId, prepared.agentId, nowP);
+		}
+	}
+
+	/**
+	 * F092.5: provider retries exhausted. Wake the previous-hop agent so it can
+	 * hand off to another eligible agent; when no alternative agent exists (or
+	 * there is no previous-hop agent to wake), report to the operator (@operator).
+	 */
+	private notifyHardFailure(
+		entry: QueueEntry,
+		prepared: { agentId: string; turnExecutionId: string },
+		responseMessageId: string,
+		info: { attempts: number; maxAutoRetries: number; terminalReason: string },
+		now: number,
+	): void {
+		const thread = this.deps.threads.get(entry.threadId);
+		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) return;
+		const failedAgent = this.deps.registry.agents.get(prepared.agentId);
+		const binding = thread.sopBinding?.status === "active" ? thread.sopBinding : null;
+		const roleId = binding && failedAgent?.sopDefinitionId === binding.sopDefinitionId ? failedAgent.roleId : null;
+		const triggerMessageId = entry.payload.messageId ?? entry.payload.sourceRecordId;
+		const triggerMessage = triggerMessageId
+			? this.deps.messages.get(triggerMessageId, { includeDeleted: true })
+			: null;
+		const previousFrom = triggerMessage?.from ?? entry.from;
+		const previousAgentId = previousFrom.kind === "agent" ? previousFrom.agentId : null;
+		const priorSelection = triggerMessage?.extra?.sopSelection?.find((item) => item.roleId === roleId);
+		const requiredCapability = priorSelection?.requiredCapability;
+
+		let alternatives: string[] = [];
+		if (binding && roleId) {
+			const pool = { agents: this.deps.registry.agents, accounts: this.deps.registry.accounts };
+			const candidates = resolveRoleCandidates(binding, roleId, pool);
+			if (candidates.ok) {
+				alternatives = candidates.agents
+					.filter((agent) => agent.id !== prepared.agentId && agent.enabled !== false)
+					.filter((agent) => {
+						if (roleId !== "coder" || !requiredCapability) return true;
+						return CAPABILITY_RANK[resolveCapabilityTier(agent)] >= CAPABILITY_RANK[requiredCapability];
+					})
+					.map((agent) => agent.id)
+					.slice(0, 5);
+			}
+		}
+
+		const previousAgent = previousAgentId ? this.deps.registry.agents.get(previousAgentId) : undefined;
+		const canWakePrevious =
+			previousFrom.kind === "agent" &&
+			previousAgentId !== null &&
+			previousAgent !== undefined &&
+			previousAgent.enabled !== false &&
+			previousAgentId !== prepared.agentId &&
+			(binding === null || alternatives.length > 0);
+		const action: "wake_previous" | "report_operator" = canWakePrevious ? "wake_previous" : "report_operator";
+		const notice: HardFailureExtra = {
+			failedAgentId: prepared.agentId,
+			roleId,
+			previousAgentId,
+			attempts: info.attempts,
+			maxAutoRetries: info.maxAutoRetries,
+			terminalReason: info.terminalReason,
+			...(requiredCapability ? { requiredCapability } : {}),
+			alternatives,
+			action,
+			failedTurnExecutionId: prepared.turnExecutionId,
+			failedResponseMessageId: responseMessageId,
+		};
+		const lines: string[] = [];
+		if (action === "report_operator") lines.push("@operator");
+		lines.push(
+			`[hard failure] ${prepared.agentId}${roleId ? ` (${roleId})` : ""} failed after ${info.attempts} attempts (${info.terminalReason}).`,
+		);
+		if (action === "wake_previous" && previousAgentId) {
+			lines.push(
+				`Previous hop ${previousAgentId}: please hand off to another agent. Available alternatives: ${alternatives.length > 0 ? alternatives.join(", ") : "none"}.`,
+			);
+			lines.push(
+				`When re-dispatching, exclude ${prepared.agentId} (role target excludeAgentIds, or target an alternative agent directly).`,
+			);
+		} else if (roleId && alternatives.length === 0) {
+			lines.push(`No other available ${roleId} agent to hand off to; operator attention required.`);
+		} else {
+			lines.push("No previous-hop agent to wake; operator attention required.");
+		}
+		const content = lines.join("\n");
+		const noticeId = `hf:${prepared.turnExecutionId}`;
+		this.deps.messages.append({
+			id: noticeId,
+			threadId: entry.threadId,
+			from: { kind: "system", service: "queue" },
+			content,
+			replyTo: responseMessageId,
+			...(action === "report_operator" ? { mentionsUser: true } : {}),
+			extra: { hardFailure: notice },
+			now,
+		});
+		if (action === "wake_previous" && previousAgentId) {
+			try {
+				this.deps.queue.enqueue(
+					{
+						threadId: entry.threadId,
+						sourceRecordId: noticeId,
+						messageId: noticeId,
+						attempt: 1,
+						owner: { kind: "system", service: "queue" },
+						kind: "message_wake",
+						from: { kind: "system", service: "queue" },
+						content,
+						targets: [{ kind: "agent", id: previousAgentId }],
+						priority: "normal",
+						execution: {
+							a2aParentTurnExecutionId: null,
+							a2aTriggerMessageId: noticeId,
+							a2aDepth: 0,
+							multiMentionRequestId: null,
+							multiMentionCallbackDepth: null,
+						},
+					},
+					now,
+				);
+			} catch (error) {
+				this.deps.log?.("warn", "hard_failure_wake_enqueue_failed", {
+					thread_id: entry.threadId,
+					notice_message_id: noticeId,
+					error: error instanceof Error ? error.message : String(error),
+				});
+			}
 		}
 	}
 

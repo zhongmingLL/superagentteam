@@ -60,6 +60,7 @@ const POST_TARGET_SCHEMA = {
 		kind: { type: "string", enum: ["agent", "role"] },
 		id: { type: "string", minLength: 1 },
 		requiredCapability: { type: "string", enum: ["light", "standard", "strong"] },
+		excludeAgentIds: { type: "array", items: { type: "string", minLength: 1 } },
 	},
 } as const;
 
@@ -77,7 +78,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_post_message",
 		description:
-			"Write a separate durable message to the current thread or wake one agent. Your ordinary final response is already committed as the thread reply — do NOT call this just to publish your final answer. Use for a proactive mid-turn update or to wake one agent; empty targets are message-only. On SOP-bound threads a role target ({kind:'role', id:'architect'|'coder'|'reviewer'|'acceptor', requiredCapability?:'light'|'standard'|'strong'}) is resolved daemon-side: lead architect, coder by task difficulty, reviewer/acceptor by model diversity. Text @ does not route.",
+			"Write a separate durable message to the current thread or wake one agent. Your ordinary final response is already committed as the thread reply — do NOT call this just to publish your final answer. Use for a proactive mid-turn update or to wake one agent; empty targets are message-only. On SOP-bound threads a role target ({kind:'role', id:'architect'|'coder'|'reviewer'|'acceptor', requiredCapability?:'light'|'standard'|'strong', excludeAgentIds?:string[]}) is resolved daemon-side: lead architect, coder by task difficulty, reviewer/acceptor by model diversity; excludeAgentIds skips agents (e.g. a hard-failed coder when handing off again). Text @ does not route.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,

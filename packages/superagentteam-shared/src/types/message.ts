@@ -166,6 +166,21 @@ export interface MultiMentionExtra {
 	allFailed?: boolean;
 }
 
+/** F092.5: retry-exhausted hard-failure notice (wake previous hop or report operator). */
+export interface HardFailureExtra {
+	failedAgentId: string;
+	roleId: string | null;
+	previousAgentId: string | null;
+	attempts: number;
+	maxAutoRetries: number;
+	terminalReason: string;
+	requiredCapability?: AgentCapabilityTier;
+	alternatives: string[];
+	action: "wake_previous" | "report_operator";
+	failedTurnExecutionId: string;
+	failedResponseMessageId: string;
+}
+
 /** v1 single-layer message record; no domain Message (0005 D9). */
 export interface StoredMessage {
 	id: string;
@@ -211,6 +226,8 @@ export interface StoredMessage {
 		sopGate?: SopGateRecord;
 		/** F092.3: multi-architect design discussion provenance (trigger + participants). */
 		sopDiscussion?: SopDiscussionRecord;
+		/** F092.5: hard-failure notice produced after provider retries are exhausted. */
+		hardFailure?: HardFailureExtra;
 		/** F079: operator-uploaded images for this message. */
 		attachments?: MessageAttachment[];
 	};

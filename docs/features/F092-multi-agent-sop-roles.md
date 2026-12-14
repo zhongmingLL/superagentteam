@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F092]
 related_features: [superagentteam/F018, superagentteam/F089, superagentteam/F091]
 topics: [sop, multi-agent, dispatch, model-diversity, capability-tier]
 doc_kind: spec
-status: spec
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-14
 updated: 2026-12-14
@@ -205,7 +205,7 @@ roles:
 ### A2A 接线（F092.2 实现）
 
 - `superagentteam_post_message` 的 `targets` 支持 role target：
-  `{ kind: "role", id: "architect"|"coder"|"reviewer"|"acceptor", requiredCapability?: "light"|"standard"|"strong" }`；
+  `{ kind: "role", id: "architect"|"coder"|"reviewer"|"acceptor", requiredCapability?: "light"|"standard"|"strong", excludeAgentIds?: string[] }`；
   仅限同 thread（`cross_post_message` 与 `multi_mention` 仍只接受 agent target）。
 - daemon 在落消息前按角色策略把 role target 解析成具体 agent：
   - `architect` → 主架构师（`lead_architect`）；
@@ -220,9 +220,14 @@ roles:
 - fail-closed 错误码：`sop_binding_not_active`、`sop_role_unknown`、
   `sop_capability_unfilled`、`sop_reviewer_unavailable`、`sop_acceptor_unavailable`、
   `sop_model_identity_missing`、`sop_lead_architect_missing/invalid`、`sop_role_pin_invalid`。
-- 硬失败重试沿用 SAT 现有 provider 自动重试（3 次 / 4 attempts，耗尽后
-  `provider_retry_exhausted` + 线程内 failed response + diagnostics）；「3 次失败后
-  上报」的主动通知（如唤醒主架构师/operator attention）作为 follow-up，不涉及选人升级。
+- 硬失败重试（F092.5）：沿用 SAT 现有 provider 自动重试 3 次（共 4 attempts）；耗尽后
+  `provider_retry_exhausted`，daemon 在 thread 追加系统通知 `extra.hardFailure`：
+  - 有可用替代 agent 且上一棒是可唤醒的 agent → 发 message_wake 唤醒上一棒 agent，
+    告知 failed agent、terminal reason 与可用 alternatives；上一棒重派时用
+    `excludeAgentIds: [failedAgentId]`（或直接点名另一 agent）；
+  - 无可用替代 agent、或上一棒不是 agent（user/system）→ 通知 operator：内容行首
+    `@operator`、`mentionsUser: true`，不排队唤醒；
+  - 不自动升级 `capabilityTier`；任务/质量失败由主架构师显式重派。
 
 ### 多架构师讨论与 gate 记录（F092.3 实现）
 
@@ -297,9 +302,10 @@ roles:
 | 阶段 | 范围 | 出口 |
 |---|---|---|
 | F092.1 | **已实现**：主架构师绑定 + 角色候选池解析 + provider/model 元数据 + `AgentConfig.capabilityTier` | thread 可只设主架构师；候选池按 SOP role 过滤；旧绑定兼容 |
-| F092.2 | **已实现（选人规则部分）**：`post_message` role target + coder capability dispatch + reviewer/acceptor 模型多样性选择 + `extra.sopSelection` | 选人规则与 fail-closed 有测试；handoff metadata 可追溯；硬失败重试用现有机制，上报 follow-up |
+| F092.2 | **已实现**：`post_message` role target + coder capability dispatch + reviewer/acceptor 模型多样性选择 + `extra.sopSelection` | 选人规则与 fail-closed 有测试；handoff metadata 可追溯 |
 | F092.3 | **已实现**：`multi_mention` architect role target（主架构师 + `sopDiscussion.trigger` 展开其他 architect）+ `superagentteam_record_sop_gate`（单点 signer + consulted + evidence + exactRevision）+ `extra.sopGate`/`extra.sopDiscussion` + 编译 `gateAuthorities` | 讨论 fan-out + 主架构师收敛 + consulted 记录 + gate 记录可审计 |
 | F092.4 | **已实现**：`POST /api/threads` 可选 `sopBinding`（原子写入 + 幂等比较）；Hub `NewThreadDialog` 主架构师下拉；Playwright + web 单测 | 用户可在创建 thread 时指定主架构师 |
+| F092.5 | **已实现**：硬失败重试耗尽后唤醒上一棒 agent（`extra.hardFailure` + alternatives）或 `@operator`；role target `excludeAgentIds` | 重试 3 次耗尽不再静默；上一棒可换人重派；无替代则 operator 可见 |
 
 ## Acceptance Criteria
 

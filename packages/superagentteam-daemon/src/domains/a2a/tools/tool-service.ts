@@ -144,6 +144,8 @@ export interface A2ATarget {
 	id: string;
 	/** F092.2: coder difficulty; only valid on `kind: "role"` targets. */
 	requiredCapability?: AgentCapabilityTier;
+	/** F092.5: agents to exclude from role selection (e.g. a hard-failed coder). */
+	excludeAgentIds?: string[];
 }
 
 export interface PostMessageInput {
@@ -244,8 +246,8 @@ export function normalizeTargets(
 		}
 		const id = target.id.trim();
 		if (target.kind === "agent") {
-			if (target.requiredCapability !== undefined) {
-				fail("invalid_input", "requiredCapability is only valid on role targets");
+			if (target.requiredCapability !== undefined || target.excludeAgentIds !== undefined) {
+				fail("invalid_input", "requiredCapability/excludeAgentIds are only valid on role targets");
 			}
 			const key = `agent:${id}`;
 			if (seen.has(key)) continue;
@@ -264,10 +266,27 @@ export function normalizeTargets(
 			) {
 				fail("invalid_input", "requiredCapability must be light/standard/strong");
 			}
-			const key = `role:${id}:${capability ?? ""}`;
+			let excludeAgentIds: string[] | undefined;
+			const rawExclude = (target as { excludeAgentIds?: unknown }).excludeAgentIds;
+			if (rawExclude !== undefined) {
+				if (
+					!Array.isArray(rawExclude) ||
+					rawExclude.some((item: unknown) => typeof item !== "string" || item.trim() === "")
+				) {
+					fail("invalid_input", "excludeAgentIds must be a string array");
+				}
+				const unique = [...new Set((rawExclude as string[]).map((item) => item.trim()))].sort();
+				if (unique.length > 0) excludeAgentIds = unique;
+			}
+			const key = `role:${id}:${capability ?? ""}:${excludeAgentIds?.join(",") ?? ""}`;
 			if (seen.has(key)) continue;
 			seen.add(key);
-			targets.push({ kind: "role", id, ...(capability ? { requiredCapability: capability } : {}) });
+			targets.push({
+				kind: "role",
+				id,
+				...(capability ? { requiredCapability: capability } : {}),
+				...(excludeAgentIds ? { excludeAgentIds } : {}),
+			});
 			continue;
 		}
 		fail("invalid_input", "targets must be { kind: 'agent' | 'role', id: string }");
@@ -302,7 +321,9 @@ export function computeA2AToolIntentHash(input: {
 		targetThreadId: input.targetThreadId,
 		targets: input.targets
 			.map((target) =>
-				target.kind === "role" ? `role:${target.id}:${target.requiredCapability ?? ""}` : `agent:${target.id}`,
+				target.kind === "role"
+					? `role:${target.id}:${target.requiredCapability ?? ""}:${[...(target.excludeAgentIds ?? [])].sort().join(",")}`
+					: `agent:${target.id}`,
 			)
 			.sort(),
 		body: input.bodyMd,
@@ -714,7 +735,7 @@ export class A2AToolService {
 				if (!candidates.ok) fail(candidates.code, candidates.message);
 				const selected = selectCoderCandidate(candidates.agents, {
 					requiredCapability: target.requiredCapability,
-					excludeAgentIds: [ctx.callerAgentId],
+					excludeAgentIds: [...new Set([...(target.excludeAgentIds ?? []), ctx.callerAgentId])],
 					accounts: pool.accounts,
 				});
 				if (!selected.ok) fail(selected.code, selected.message);
@@ -727,6 +748,7 @@ export class A2AToolService {
 				if (!candidates.ok) fail(candidates.code, candidates.message);
 				const selected = selectReviewerCandidate(candidates.agents, {
 					authorAgentId: ctx.callerAgentId,
+					...(target.excludeAgentIds ? { excludeAgentIds: target.excludeAgentIds } : {}),
 					pool,
 				});
 				if (!selected.ok) fail(selected.code, selected.message);
@@ -741,6 +763,7 @@ export class A2AToolService {
 				const selected = selectAcceptorCandidate(candidates.agents, {
 					coderAgentId: ctx.callerAgentId,
 					...(reviewerAgentId ? { reviewerAgentId } : {}),
+					...(target.excludeAgentIds ? { excludeAgentIds: target.excludeAgentIds } : {}),
 					pool,
 				});
 				if (!selected.ok) fail(selected.code, selected.message);

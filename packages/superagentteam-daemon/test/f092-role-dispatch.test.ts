@@ -378,6 +378,47 @@ describe("F092.2 role-target dispatch through post_message", () => {
 		expect(strong.sopSelection?.[0]).toMatchObject({ requiredCapability: "strong", capabilityTier: "strong" });
 	});
 
+	it("excludes specified agents from role selection for hard-failure re-dispatch", () => {
+		const w = makeWorld({ binding: binding({ architect: "arch" }) });
+		const other = w.service.postMessage(ctx("arch", "call-1"), {
+			targets: [{ kind: "role", id: "coder", requiredCapability: "light", excludeAgentIds: ["coder-light"] }],
+			bodyMd: "hand off to another coder",
+		});
+		expect(other.message.extra?.targetAgentIds).toEqual(["coder-strong"]);
+		expect(other.sopSelection?.[0]).toMatchObject({
+			roleId: "coder",
+			selectedAgentId: "coder-strong",
+			capabilityTier: "strong",
+		});
+
+		try {
+			w.service.postMessage(ctx("arch", "call-2"), {
+				targets: [
+					{
+						kind: "role",
+						id: "coder",
+						requiredCapability: "light",
+						excludeAgentIds: ["coder-light", "coder-strong"],
+					},
+				],
+				bodyMd: "no coder left",
+			});
+			throw new Error("expected error");
+		} catch (error) {
+			expectCode(error, "sop_capability_unfilled");
+		}
+
+		try {
+			w.service.postMessage(ctx("arch", "call-3"), {
+				targets: [{ kind: "agent", id: "coder-strong", excludeAgentIds: ["coder-light"] }],
+				bodyMd: "exclude on agent target is invalid",
+			});
+			throw new Error("expected error");
+		} catch (error) {
+			expectCode(error, "invalid_input");
+		}
+	});
+
 	it("resolves reviewer and acceptor targets by model diversity excluding the caller", () => {
 		const w = makeWorld({ binding: binding({ architect: "arch" }) });
 		const review = w.service.postMessage(ctx("coder-light", "call-1"), {

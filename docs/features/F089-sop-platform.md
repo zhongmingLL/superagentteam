@@ -223,6 +223,11 @@ alpha dogfood 之后、尚未被 dogfood trace 覆盖：
   `F089/clowder-sop-isolation-mapping.md`。机器定义修掉 Clowder 产品快车道的
   `product_fast_lane`（SAT 代码始终需要非作者 review；docs / 机械走 fast lane），
   `development` 升到 v0.9.0。F089 close 仍待独立愿景守护 + operator 硬门。
+- **SOP narrative v2.1（2026-12-14）**：按 operator 纠偏，`docs/sop/develop-sop.md`
+  新增“愿景驱动（核心原则）”、SAT Runtime 单实例保护（P0）与 Alpha 验收通道
+  （`superagentteam-runtime` `3005/3014`、`superagentteam-alpha` `3007/3016`）；
+  移除文档内全部 Clowder / `docs/SOP.md` 引用，改为自包含。映射文档 §2/§3
+  由“不采用”更新为“SAT 自有机制改写”；旧草案 YAML 标 superseded。
 
 ## Dependencies
 

@@ -949,7 +949,10 @@ HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
 > gate model and the DP-SOP-1 review boundary (SAT code changes need a non-author
 > review; docs / mechanical changes use the fast lane). The canonical definition
 > is v0.9.0: Clowder's `product_fast_lane` was replaced by `mechanical_fast_lane`
-> and the review routing rule now matches DP-SOP-1. Clowder → SAT isolation
+> and the review routing rule now matches DP-SOP-1. The narrative leads with
+> the vision-driven core principle and documents SAT's own Runtime
+> single-instance protection (P0) and Alpha acceptance channel; it stays
+> self-contained with no Clowder SOP references. Clowder → SAT isolation
 > decisions are recorded in
 > `docs/features/F089/clowder-sop-isolation-mapping.md`.
 

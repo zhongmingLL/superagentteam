@@ -243,6 +243,22 @@ roles:
   - 编译定义新增 `gateAuthorities`（gate → roles + platform authorities），由
     `scripts/generate-sop-definitions.mjs` 生成。
 
+### Thread 创建时指定主架构师（F092.4 实现）
+
+- `POST /api/threads` 支持可选
+  `sopBinding: { sopDefinitionId, roleAssignments, expectedRevision? }`：
+  daemon 在创建前按与 `PUT /api/threads/:id/sop-binding` 相同规则校验（主架构师必填、
+  role/agent 匹配），创建线程后写入 binding；响应即带 `sopBinding`。
+- 幂等：同 `idempotencyKey` 的 replay 同时比较 `projectPath`、`title`、`sopBinding`
+  意图（`sopDefinitionId` + 排序后的 `roleAssignments`）；不一致 →
+  409 `idempotency_conflict`。
+- Hub `NewThreadDialog`：存在 `development/architect` agent 时显示
+  「主架构师（可选 · 启用开发 SOP）」下拉；留空 = 不启用 SOP，选中则创建时带
+  `roleAssignments.architect`。
+- U 证据：`packages/superagentteam-web/test/new-thread-dialog.test.tsx`（组件行为）+
+  `packages/superagentteam-web/e2e/tests/f092-thread-create-lead.spec.ts`（真实浏览器创建并核对
+  `sopBinding`）。
+
 ## Gate 单点责任（动态、不静态绑定）
 
 - 不再有 per-role `signer` 字段。
@@ -279,7 +295,7 @@ roles:
 | F092.1 | **已实现**：主架构师绑定 + 角色候选池解析 + provider/model 元数据 + `AgentConfig.capabilityTier` | thread 可只设主架构师；候选池按 SOP role 过滤；旧绑定兼容 |
 | F092.2 | **已实现（选人规则部分）**：`post_message` role target + coder capability dispatch + reviewer/acceptor 模型多样性选择 + `extra.sopSelection` | 选人规则与 fail-closed 有测试；handoff metadata 可追溯；弱 coder 自动升级 follow-up |
 | F092.3 | **已实现**：`multi_mention` architect role target（主架构师 + `sopDiscussion.trigger` 展开其他 architect）+ `superagentteam_record_sop_gate`（单点 signer + consulted + evidence + exactRevision）+ `extra.sopGate`/`extra.sopDiscussion` + 编译 `gateAuthorities` | 讨论 fan-out + 主架构师收敛 + consulted 记录 + gate 记录可审计 |
-| F092.4 | thread 创建时可设主架构师（API/Hub）+ 文档/0022 更新 | 用户可在创建 thread 时指定主架构师 |
+| F092.4 | **已实现**：`POST /api/threads` 可选 `sopBinding`（原子写入 + 幂等比较）；Hub `NewThreadDialog` 主架构师下拉；Playwright + web 单测 | 用户可在创建 thread 时指定主架构师 |
 
 ## Acceptance Criteria
 
@@ -299,8 +315,9 @@ roles:
 - B: planned — daemon tests：主架构师绑定与缺省 fail-closed、coder capability 选择、
   reviewer/acceptor 模型多样性排序与排 author、旧 v1 binding 兼容、trace 记录选择
   （实现阶段落到 `packages/superagentteam-daemon/test/f092-*.test.ts`）。
-- U: planned — 若 F092.4 提供 thread 创建时的主架构师选择 UI，则真实浏览器操作；
-  否则 n/a — v1 只走 API/绑定接口。
+- U: `packages/superagentteam-web/e2e/tests/f092-thread-create-lead.spec.ts`（真实浏览器在
+  新建对话选择主架构师并创建，核对 `/api/threads` 返回 `sopBinding`）+
+  `packages/superagentteam-web/test/new-thread-dialog.test.tsx`（组件行为）。
 - P: planned — 隔离环境 real pi worker + real provider：按难度选 coder、
   reviewer/acceptor 与 author 不同体；不涉及 release / 3005/3014。
 

@@ -47,7 +47,7 @@ decision_state: "5 decided / 0 open"
 | DP-F092-2 | 模型多样性排序 | **三档 + 兜底**：不同 provider+不同模型 > 同 provider+不同模型 > 同 provider+同模型（兜底，标 low diversity）；「不同 provider+同模型」视为不存在 |
 | DP-F092-3 | acceptor 基准 | **A**：硬排除实现 coder；按与 coder 多样性排序；reviewer 差异做同档 tie-break |
 | DP-F092-4 | 多架构师讨论触发 | **A**：主架构师或 operator 显式发起并记录原因 |
-| DP-F092-5 | 弱 coder 升级预算 | **A**：失败自动升一级（最多一次），再失败回主架构师/operator |
+| DP-F092-5 | 硬失败重试与上报（2026-12-14 修订） | **撤销自动升 tier**：弱 coder 是任务难度档位，不因任务失败升级；coder turn 终止为 failed（provider/worker 硬失败）→ 重试（现有 3 次自动重试 / 4 attempts）→ 3 次失败后上报 |
 
 ## 2. 拍板详情（已决定）
 
@@ -157,8 +157,19 @@ operator。主架构师交接 coder 时：
 
 ### DP-F092-5：弱 coder 失败后的升级预算
 
-**结论（2026-12-14）：** 选项 A。失败一次自动升一级（最多一次），再失败回
-主架构师/operator 重派；升级/重派留证据。
+**2026-12-14 修订（operator）：** 原「失败自动升一级 tier」过度设计，撤销。
+operator 澄清：**「弱 coder」是任务难度 / 成本档位（capabilityTier），不是「会失败的
+coder」**。修正后语义：
+
+- 只有 coder 的 turn 终止为 `failed`（provider / worker 硬失败）才进入重试；
+- 重试沿用 SAT 现有机制：provider 阶段自动重试 3 次（`MAX_PROVIDER_AUTO_RETRIES=3`，
+  共 4 attempts），耗尽后 `provider_retry_exhausted` + 线程内 failed response + diagnostics；
+- 3 次重试失败后**上报**；不自动升级 capabilityTier；
+- 任务 / 质量失败（review `changes_requested`、测试不过等）不触发自动升级，由主架构师
+  显式重派（可按任务难度重新选 coder）。
+
+**原结论（2026-12-14，已撤销）：** 选项 A。失败一次自动升一级（最多一次），再失败回
+主架构师/operator 重派。
 
 **问题是什么：** 弱 coder 明确失败（test / CI / review 失败）后，自动升级还是回主架构师？
 
@@ -190,3 +201,6 @@ operator。主架构师交接 coder 时：
 
 - 2026-12-14：operator 拍板 `DP-F092: 1=A；2=不同 provider+同模型不存在（三档排序，
   同 provider+同模型兜底）；3=A；4=A；5=A`。
+- 2026-12-14（修订）：operator 指 DP-F092-5 过度设计——弱 coder 不等于会失败；
+  撤销自动升 tier。新语义：turn `failed`（provider/worker 硬失败）→ 重试 3 次 → 上报；
+  任务/质量失败由主架构师显式重派。

@@ -1,18 +1,19 @@
 ---
 title: "DP-F092: 多 agent 开发 SOP — 选人策略与模型多样性拍板包"
 doc_kind: decision-packet
-status: pending
+status: decided
 created: 2026-12-14
 updated: 2026-12-14
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related: ../0022-sop-platform.md
 related_features: [F092]
-decision_state: "0 decided / 5 open"
+decision_state: "5 decided / 0 open"
 ---
 
 # DP-F092: 多 agent 开发 SOP — 选人策略与模型多样性拍板包
 
-> 快速拍板：回复 `DP-F092: 1=A/2=A/3=A/4=A/5=A`（或改其中项）。
+> **2026-12-14 已拍板：** `DP-F092 = 1=A | 2=三档排序（无「不同 provider+同模型」档；
+> 同 provider+同模型兜底并标 low diversity）| 3=A | 4=A | 5=A`。
 >
 > 本 packet 只给价值取舍与推荐；不要求选技术实现。
 
@@ -28,8 +29,9 @@ decision_state: "0 decided / 5 open"
 - **不设静态 per-role signer**；gate 责任由当次实际选中的 agent 单点签署并写入
   gate record（讨论可多人，签字仍一人）。
 
-**待拍板（5 项）：** 候选池范围、模型多样性完整排序、acceptor 的多样性基准、
-多架构师讨论触发方式、弱 coder 升级预算。
+**已拍板（5 项，2026-12-14）：** 候选池=catalog 候选（A）、模型多样性三档排序 +
+同 provider 同模型兜底、acceptor 基准=排除 coder + 与 coder 比多样性（A）、
+多架构师讨论=显式触发（A）、弱 coder 升级预算=自动升一级一次（A）。
 
 ## 1. 已定（不再拍）
 
@@ -41,10 +43,18 @@ decision_state: "0 decided / 5 open"
 | DP-F092-0d | reviewer | 排除 author，按模型多样性选 |
 | DP-F092-0e | acceptor | 排除实现 coder，按模型多样性选 |
 | DP-F092-0f | gate 责任 | 当次选中的 agent 单点签，记录 signer + consulted |
+| DP-F092-1 | 候选池范围 | **A**：catalog 中绑定同一 SOP role 的 agent 都是候选；thread 可 pin 或禁用个别 agent |
+| DP-F092-2 | 模型多样性排序 | **三档 + 兜底**：不同 provider+不同模型 > 同 provider+不同模型 > 同 provider+同模型（兜底，标 low diversity）；「不同 provider+同模型」视为不存在 |
+| DP-F092-3 | acceptor 基准 | **A**：硬排除实现 coder；按与 coder 多样性排序；reviewer 差异做同档 tie-break |
+| DP-F092-4 | 多架构师讨论触发 | **A**：主架构师或 operator 显式发起并记录原因 |
+| DP-F092-5 | 弱 coder 升级预算 | **A**：失败自动升一级（最多一次），再失败回主架构师/operator |
 
-## 2. 待拍板决定
+## 2. 拍板详情（已决定）
 
 ### DP-F092-1：动态选人的候选池范围
+
+**结论（2026-12-14）：** 选项 A。catalog 中绑定同一 SOP role 的 agent 都是候选；
+thread 可用显式 pin 锁人或禁用个别 agent。
 
 **问题是什么：** thread 创建时只设主架构师，不再预绑 coder / reviewer / acceptor。
 那主架构师交接 coder、coder 选 reviewer、选 acceptor 时，候选人从哪里来？
@@ -65,6 +75,12 @@ operator。主架构师交接 coder 时：
 **推荐 A。不拍的后果：** F092.1 无法确定绑定形态与选人入口，动态 dispatch 无法落地。
 
 ### DP-F092-2：模型多样性完整排序与兜底
+
+**结论（2026-12-14）：** operator 指出「不同 provider + 同模型」这种情况不存在
+（同模型归属同一 provider）。排序按三档：
+`不同 provider+不同模型 > 同 provider+不同模型 > 同 provider+同模型`；
+同 provider+同模型允许作为最后兜底，记录/UI 标 `diversity: low`。
+实现若真遇到同模型跨 provider，按同模型低多样性档处理并记录，不新增档位。
 
 **问题是什么：** 你给的顺序是 不同 provider+不同模型 > 同 provider+不同模型 >
 同 provider+同模型；没覆盖「不同 provider + 同模型」；另外只剩同 provider+同模型
@@ -92,6 +108,9 @@ operator。主架构师交接 coder 时：
 
 ### DP-F092-3：acceptor 的模型多样性基准
 
+**结论（2026-12-14）：** 选项 A。硬约束 = 排除实现 coder；按与 coder 的多样性
+排序；与 reviewer 的差异做同档 tie-break。
+
 **问题是什么：** acceptor 要跟谁比多样性？只跟实现 coder 比，还是也要与 reviewer 不同？
 
 **例子：** coder = `(P1, M1)`，reviewer = `(P2, M2)`；候选 acceptor：
@@ -115,6 +134,9 @@ operator。主架构师交接 coder 时：
 
 ### DP-F092-4：多架构师讨论的触发方式
 
+**结论（2026-12-14）：** 选项 A。由主架构师或 operator 显式发起 `multi_mention`，
+记录触发原因（key_design / large_design / lead_request / operator_request）。
+
 **问题是什么：** 什么时候从主架构师单人设计变为多架构师讨论？谁决定？
 
 **例子：** 主架构师接到跨模块 API 设计；或 operator 想听第二种方案。
@@ -134,6 +156,9 @@ operator。主架构师交接 coder 时：
 **推荐 A。不拍的后果：** 讨论触发规则无法实现，F092.3 不能开工。
 
 ### DP-F092-5：弱 coder 失败后的升级预算
+
+**结论（2026-12-14）：** 选项 A。失败一次自动升一级（最多一次），再失败回
+主架构师/operator 重派；升级/重派留证据。
 
 **问题是什么：** 弱 coder 明确失败（test / CI / review 失败）后，自动升级还是回主架构师？
 
@@ -163,4 +188,5 @@ operator。主架构师交接 coder 时：
 
 ## 4. 拍板记录
 
-- 待 operator 拍板。
+- 2026-12-14：operator 拍板 `DP-F092: 1=A；2=不同 provider+同模型不存在（三档排序，
+  同 provider+同模型兜底）；3=A；4=A；5=A`。

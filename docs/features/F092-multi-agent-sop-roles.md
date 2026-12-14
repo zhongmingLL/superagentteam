@@ -50,6 +50,8 @@ operator 2026-12-14 明确方向：
 
 - Thread 创建/绑定只固定**主架构师**（design owner）；其他角色不再静态绑死。
 - 候选池来自 agent catalog 中绑定同一 SOP role 的 agent；按角色规则动态选人。
+- 候选池范围（DP-F092-1=A）：catalog 中绑定同一 SOP role 的 agent 都是候选；
+  thread 可用显式 pin 锁人，或禁用个别 agent。
 - 设计：主架构师默认独立完成；按条件触发多架构师讨论。
 - Coder：按任务难度 `requiredCapability` 选能力档位够用的 coder。
 - Reviewer / acceptor：按与 coder 的 provider/model 多样性排序，且满足非作者/独立性硬约束。
@@ -156,7 +158,9 @@ roles:
 
 - Thread 创建/绑定时设主架构师（`roleAssignments.architect`）。
 - 默认：主架构师独立完成设计并签 design gate。
-- 多架构师讨论触发条件：关键设计、大设计、主架构师认为需要、或 operator 要求。
+- 多架构师讨论触发条件（DP-F092-4=A）：主架构师或 operator 显式触发，并记录
+  原因（`key_design` / `large_design` / `lead_request` / `operator_request`）；
+  不自动猜「关键设计」。
 - 方式：主架构师通过 `superagentteam_multi_mention` 邀请其他 architect 候选参与；
   收敛后由主架构师签 design gate，其他 architect 记为 `consulted`。
 - 缺主架构师 → design gate blocked。
@@ -168,18 +172,19 @@ roles:
 - 从 coder 候选池选：`capabilityTier >= requiredCapability` 的最低档；同档按可用性 /
   顺序 / 历史负载决定。
 - `capabilityTier` 由 operator 在 `AgentConfig` 设置一次；模型/成本是运行时属性。
-- 失败升级：弱 coder 记录失败（test/CI/review 明确失败）后允许升一级，最多一次；
+- 失败升级（DP-F092-5=A）：弱 coder 记录失败（test/CI/review 明确失败）后允许升一级，最多一次；
   再失败回主架构师/operator 重派，不无限重试。
 - 无满足者 → typed block `sop_capability_unfilled`，不降级硬塞。
 
 ### 3. reviewer 选择（coder → reviewer，模型多样性）
 
 - 硬约束：reviewer agent ≠ 本次 author coder。
-- 模型多样性排序（相对 author coder 的 provider/model）：
+- 模型多样性排序（DP-F092-2；相对 author coder 的 provider/model）：
   1. 不同 provider + 不同模型
   2. 同 provider + 不同模型
-  3. 不同 provider + 同模型（operator 顺序未列；建议放此档，待确认）
-  4. 同 provider + 同模型
+  3. 同 provider + 同模型（最后兜底，记录/UI 标 `diversity: low`）
+- 「不同 provider + 同模型」按 operator 判断不存在（模型归属单一 provider）；
+  若实现遇到同模型跨 provider，按同模型低多样性档处理并记录，不新增档位。
 - 同档 tie-break：可用性 / 顺序。
 - 选中者签该次 review gate；记录所选 agent + provider/model + diversity tier。
 - 无候选 → review gate blocked。
@@ -187,7 +192,8 @@ roles:
 ### 4. acceptor 选择（模型多样性）
 
 - 硬约束：acceptor agent ≠ 实现 coder（至少 ≠ 本次 author；feature close 时 ≠ 所有实现 coder）。
-- 同样按与 coder 的 provider/model 多样性排序；同档可再用与 reviewer 的差异做 tie-break。
+- 同样按与 coder 的 provider/model 多样性排序；与 reviewer 的差异做同档 tie-break
+  （DP-F092-3=A）。
 - 选中者签 acceptance / completion gate。
 
 显式指派（主架构师 / operator 在 A2A 消息里点名）优先于动态策略，但必须满足硬约束；
@@ -271,12 +277,13 @@ roles:
 - **R5 多架构师讨论烧 token**：只在显式触发条件（关键/大设计、主架构师或 operator 要求）下 fan-out。
 - **R6 多样性档位歧义**：不同 provider + 同模型未在 operator 顺序中，需确认；先按建议档位实现并在记录中标注。
 
-## Open Questions
+## 已拍板（DP-F092，2026-12-14）
 
-已收口到 **DP-F092**（`docs/architecture/decision-packets/2026-12-14-dp-f092-multi-agent-sop.md`）：
+- DP-F092-1 = A：catalog 中绑定同一 SOP role 的 agent 都是候选；thread 可 pin / 禁用。
+- DP-F092-2 = 三档排序：不同 provider+不同模型 > 同 provider+不同模型 >
+  同 provider+同模型（兜底，标 low diversity）；不同 provider+同模型不存在。
+- DP-F092-3 = A：acceptor 排除实现 coder，与 coder 比多样性，与 reviewer 差异做 tie-break。
+- DP-F092-4 = A：多架构师讨论由主架构师或 operator 显式触发并记录原因。
+- DP-F092-5 = A：弱 coder 失败自动升一级（最多一次），再失败回主架构师。
 
-1. 候选池范围（DP-F092-1）；
-2. 模型多样性完整排序，含不同 provider + 同模型档位与兜底（DP-F092-2）；
-3. acceptor 的多样性基准（DP-F092-3）；
-4. 多架构师讨论触发方式（DP-F092-4）；
-5. 弱 coder 失败后的升级预算（DP-F092-5）。
+详见 `docs/architecture/decision-packets/2026-12-14-dp-f092-multi-agent-sop.md`。

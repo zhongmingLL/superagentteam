@@ -12,7 +12,7 @@ function validBinding(): ThreadSopBinding {
 		sopDefinitionId: "development",
 		sopVersion: "0.8.0",
 		sopRevision: "rev",
-		roleAssignments: { coder: "coder" },
+		roleAssignments: { coder: { agents: ["coder"], signer: "coder" } },
 		boundAt: 1,
 		boundBy: "u1",
 		status: "active",

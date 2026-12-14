@@ -125,7 +125,7 @@ describe("F089.3 thread SOP binding API", () => {
 				sopRevision: string;
 				status: string;
 				boundBy: string;
-				roleAssignments: Record<string, string>;
+				roleAssignments: Record<string, { agents: string[]; signer: string } | string>;
 			};
 		};
 		expect(body.sopBinding).toMatchObject({
@@ -133,7 +133,11 @@ describe("F089.3 thread SOP binding API", () => {
 			sopVersion: definition.version,
 			sopRevision: definition.revision,
 			status: "active",
-			roleAssignments: { architect: "arch", coder: "coder", operator: "human:operator" },
+			roleAssignments: {
+				architect: { agents: ["arch"], signer: "arch" },
+				coder: { agents: ["coder"], signer: "coder" },
+				operator: "human:operator",
+			},
 		});
 		expect(body.sopBinding.boundBy).toBeTruthy();
 

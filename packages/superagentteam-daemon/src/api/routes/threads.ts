@@ -3,13 +3,18 @@ import { statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isAbsolute } from "node:path";
 import type {
+	SopRoleAssignmentInput,
 	StoredMessage,
 	Thread,
 	ThreadGoal,
 	ThreadSopBinding,
 	ThreadTitleSource,
 } from "@superagentteam/shared/types";
-import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
+import {
+	canonicalizeSopRoleAssignments,
+	parseSopRoleAssignmentsInput,
+	SOP_DEFINITIONS_BY_ID,
+} from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import type { UpdateSopStageBulletinInput } from "../../domains/threads/store.ts";
@@ -537,35 +542,40 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		return definitions[sopDefinitionId] ?? null;
 	}
 
-	function parseRoleAssignments(value: unknown): Record<string, string> | null {
+	function parseRoleAssignments(
+		value: unknown,
+		definition: CompiledSopDefinition,
+	): Record<string, SopRoleAssignmentInput> | null {
 		if (value === undefined) return {};
-		if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-		const assignments: Record<string, string> = {};
-		for (const [roleId, agentId] of Object.entries(value)) {
-			if (typeof agentId !== "string" || agentId.trim() === "") return null;
-			assignments[roleId] = agentId.trim();
-		}
-		return assignments;
+		return parseSopRoleAssignmentsInput(value, new Set(definition.humanOnlyAuthorities));
 	}
 
 	function validateRoleAssignments(
 		definition: CompiledSopDefinition,
-		assignments: Record<string, string>,
+		assignments: Record<string, SopRoleAssignmentInput>,
 	): string | null {
 		const roles: ReadonlySet<string> = new Set(definition.roles);
 		const humanOnly: ReadonlySet<string> = new Set(definition.humanOnlyAuthorities);
-		for (const [roleId, assignee] of Object.entries(assignments)) {
+		for (const [roleId, assignment] of Object.entries(assignments)) {
 			if (roles.has(roleId)) {
-				if (assignee === "human:operator") return `role ${roleId} must be assigned to a SOP-bound agent`;
-				const agent = options.runtime.registry.agents.get(assignee);
-				if (!agent) return `agent ${assignee} not found`;
-				if (agent.sopDefinitionId !== definition.id || agent.roleId !== roleId) {
-					return `agent ${assignee} is not bound to ${definition.id}/${roleId}`;
+				if (typeof assignment === "string") return `role ${roleId} must be assigned to a SOP-bound agent`;
+				for (const agentId of assignment.agents) {
+					const agent = options.runtime.registry.agents.get(agentId);
+					if (!agent) return `agent ${agentId} not found`;
+					if (agent.sopDefinitionId !== definition.id || agent.roleId !== roleId) {
+						return `agent ${agentId} is not bound to ${definition.id}/${roleId}`;
+					}
+				}
+				if (assignment.signer !== undefined && !assignment.agents.includes(assignment.signer)) {
+					return `signer ${assignment.signer} is not in role ${roleId} agents`;
+				}
+				if (assignment.agents.length > 1 && assignment.signer === undefined) {
+					return `role ${roleId} has multiple agents and requires a signer`;
 				}
 				continue;
 			}
 			if (humanOnly.has(roleId)) {
-				if (assignee !== "human:operator") return `authority ${roleId} must be assigned to human:operator`;
+				if (assignment !== "human:operator") return `authority ${roleId} must be assigned to human:operator`;
 				continue;
 			}
 			return `${roleId} is not a role or authority of SOP ${definition.id}`;
@@ -641,19 +651,37 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 				return fail(response, 409, "sop_revision_mismatch", `SOP ${definition.id} revision changed`);
 			}
 		}
-		const roleAssignments = parseRoleAssignments(input.roleAssignments);
-		if (roleAssignments === null) {
-			return fail(response, 400, "invalid_input", "roleAssignments must map role ids to non-empty assignees");
+		const roleAssignmentsInput = parseRoleAssignments(input.roleAssignments, definition);
+		if (roleAssignmentsInput === null) {
+			return fail(
+				response,
+				400,
+				"invalid_input",
+				"roleAssignments must map role ids to non-empty agent ids or { agents, signer } slots",
+			);
 		}
-		const assignmentError = validateRoleAssignments(definition, roleAssignments);
+		const assignmentError = validateRoleAssignments(definition, roleAssignmentsInput);
 		if (assignmentError !== null) return fail(response, 422, "sop_role_assignment_invalid", assignmentError);
+		const canonicalAssignments = canonicalizeSopRoleAssignments(
+			roleAssignmentsInput,
+			new Set(definition.humanOnlyAuthorities),
+		);
+		if (!canonicalAssignments.ok) {
+			const message =
+				canonicalAssignments.error === "signer_required"
+					? `role ${canonicalAssignments.roleId} has multiple agents and requires a signer`
+					: canonicalAssignments.error === "signer_not_in_agents"
+						? `signer is not in role ${canonicalAssignments.roleId} agents`
+						: `authority ${canonicalAssignments.roleId} must be assigned to human:operator`;
+			return fail(response, 422, "sop_role_assignment_invalid", message);
+		}
 		const sealError = sealSopSessions(resolved.threadId, context);
 		if (sealError !== null) return fail(response, 409, "sop_rebind_busy", sealError);
 		const binding: ThreadSopBinding = {
 			sopDefinitionId: definition.id,
 			sopVersion: definition.version,
 			sopRevision: definition.revision,
-			roleAssignments,
+			roleAssignments: canonicalAssignments.assignments,
 			boundAt: clock(),
 			boundBy: context.session.userId,
 			status: "active",

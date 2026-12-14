@@ -8,7 +8,13 @@ import type {
 	ThreadSopBinding,
 	ThreadSopStageBulletin,
 } from "@superagentteam/shared/types";
-import { isSopStageForDefinition, isSopStageId } from "@superagentteam/shared/types";
+import {
+	canonicalizeSopRoleAssignments,
+	isSopStageForDefinition,
+	isSopStageId,
+	parseSopRoleAssignmentsInput,
+	SOP_DEFINITIONS_BY_ID,
+} from "@superagentteam/shared/types";
 
 // F018 R1-a ThreadStore (0009). Written fresh against the v1 schema; legacy
 // task-first thread code is frozen and was not used as a skeleton.
@@ -192,17 +198,24 @@ function parseSopBinding(raw: string | null): ThreadSopBinding | undefined {
 			typeof value.boundAt !== "number" ||
 			typeof value.boundBy !== "string" ||
 			(value.status !== "active" && value.status !== "detached") ||
-			!isRecord(value.roleAssignments) ||
-			!Object.values(value.roleAssignments).every((item) => typeof item === "string")
+			!isRecord(value.roleAssignments)
 		) {
 			return undefined;
 		}
+		const definition = (
+			SOP_DEFINITIONS_BY_ID as Record<string, { humanOnlyAuthorities: readonly string[] } | undefined>
+		)[value.sopDefinitionId];
+		const humanOnly = new Set(definition?.humanOnlyAuthorities ?? []);
+		const parsedAssignments = parseSopRoleAssignmentsInput(value.roleAssignments, humanOnly);
+		if (parsedAssignments === null) return undefined;
+		const canonicalAssignments = canonicalizeSopRoleAssignments(parsedAssignments, humanOnly);
+		if (!canonicalAssignments.ok) return undefined;
 		const bulletin = parseSopStageBulletin((value as { bulletin?: unknown }).bulletin, value.sopDefinitionId);
 		return {
 			sopDefinitionId: value.sopDefinitionId,
 			sopVersion: value.sopVersion,
 			sopRevision: value.sopRevision,
-			roleAssignments: value.roleAssignments as Record<string, string>,
+			roleAssignments: canonicalAssignments.assignments,
 			boundAt: value.boundAt,
 			boundBy: value.boundBy,
 			status: value.status,

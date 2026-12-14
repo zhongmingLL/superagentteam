@@ -45,8 +45,22 @@ export interface ThreadGoal {
 	updatedAt: number;
 }
 
-/** F089.3: roleId -> agent id, or "human:operator" for a human-only authority. */
-export type SopRoleAssignments = Record<string, string>;
+/** F092: one SOP role slot — ordered candidate agents plus the single gate signer. */
+export interface SopRoleSlot {
+	/** Ordered candidate agents; the first is the default executor. */
+	agents: string[];
+	/** Single gate signer. Filled for every valid slot (auto for single-agent slots). */
+	signer: string;
+}
+
+/** F092: human-only authority literal, e.g. "human:operator". */
+export type HumanSopAuthority = `human:${string}`;
+
+/** F092: canonical assignment value — SOP roles use slots, human authorities stay literal. */
+export type SopRoleAssignment = SopRoleSlot | HumanSopAuthority;
+
+/** F092: roleId -> slot (or human-only authority literal). */
+export type SopRoleAssignments = Record<string, SopRoleAssignment>;
 
 /** F089.4: lightweight thread-level SOP stage bulletin; a signboard, not a controller. */
 export interface ThreadSopStageBulletin {

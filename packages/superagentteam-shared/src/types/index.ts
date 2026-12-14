@@ -20,6 +20,7 @@ export * from "./provider-diagnostics.ts";
 export * from "./schedule.ts";
 export * from "./session.ts";
 export * from "./sop-definition.generated.ts";
+export * from "./sop-role-assignments.ts";
 export * from "./sop-stage.ts";
 export * from "./thread.ts";
 export * from "./thread-context.ts";

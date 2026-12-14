@@ -78,26 +78,31 @@ operator 2026-12-14 明确扩大范围：
 ### thread binding（向后兼容）
 
 ```ts
+/** 规范形态：每个合法 slot 都有 signer（单 agent 自动填）。 */
 export interface SopRoleSlot {
   /** 有序候选；第一个是默认执行者。 */
   agents: string[];
-  /** 多 agent gate role 必填；单 agent 可省略。 */
-  signer?: string;
+  /** 单一 gate signer；多 agent 时必须在绑定里显式给出。 */
+  signer: string;
 }
 
-/** 旧 shape `roleId: "agentId"` 在解析时归一化为 `{ agents: [agentId] }`。 */
-export type SopRoleAssignments = Record<string, string | SopRoleSlot>;
+/** 人类专属权威保持字面量（例如 "human:operator"）。 */
+export type HumanSopAuthority = `human:${string}`;
+export type SopRoleAssignment = SopRoleSlot | HumanSopAuthority;
+export type SopRoleAssignments = Record<string, SopRoleAssignment>;
 ```
 
-运行时内部统一归一化为 `SopRoleSlot`；API 响应使用归一化后的新 shape。
-旧持久化 JSON 在 store 读取时按单元素 slot 解析，不需要强制 DB migration。
+输入兼容：`roleAssignments[roleId]` 仍接受旧 shape `"agentId"`，解析时归一化为
+`{ agents: ["agentId"], signer: "agentId" }`；单 agent 的 `{ agents: [...] }` 自动
+补 `signer`。运行时内部与 API 响应统一为规范 `SopRoleSlot`；旧持久化 JSON 在
+store 读取时归一化，不需要强制 DB migration。
 
 校验：
 
 - `agents` 非空、去重、每个 agent 存在于 registry 且 `sopDefinitionId + roleId` 匹配；
 - `signer` 必须在 `agents` 内；
 - gate-bearing role 且 `agents.length > 1` 时 `signer` 必填；
-- slot 大小上限（建议 8）防止路由/提示爆炸。
+- slot 大小上限待 F092.2/4 按真实使用再定，不在 F092.1 硬编码任意常数。
 
 ### AgentConfig 扩展
 

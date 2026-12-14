@@ -1,7 +1,13 @@
 import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from "node:fs";
 import { dirname } from "node:path";
 
-import type { AccountConfig, AgentCatalog, AgentConfig, AgentThinkingLevel } from "@superagentteam/shared/types";
+import type {
+	AccountConfig,
+	AgentCapabilityTier,
+	AgentCatalog,
+	AgentConfig,
+	AgentThinkingLevel,
+} from "@superagentteam/shared/types";
 
 import { CatalogError, type CatalogPaths, validateCatalog } from "./registry.ts";
 
@@ -20,6 +26,8 @@ export interface CreateAgentInput {
 	roleId: string;
 	/** F089.3: optional SOP binding; roleId must match the SOP role when set. */
 	sopDefinitionId?: string;
+	/** F092: SOP capability tier; absent = standard. */
+	capabilityTier?: AgentCapabilityTier;
 	roleDescription?: string;
 	enabled?: boolean;
 	contextWindow?: number;
@@ -36,6 +44,8 @@ export interface UpdateAgentInput {
 	roleId?: string;
 	/** F089.3: string binds, null clears, undefined keeps. */
 	sopDefinitionId?: string | null;
+	/** F092: string sets, null clears, undefined keeps. */
+	capabilityTier?: AgentCapabilityTier | null;
 	roleDescription?: string;
 	contextWindow?: number;
 	enabled?: boolean;
@@ -76,6 +86,7 @@ export function toAgentConfig(input: CreateAgentInput): AgentConfig {
 		contextWindow: input.contextWindow ?? 128_000,
 		roleId: input.roleId.trim(),
 		...(input.sopDefinitionId?.trim() ? { sopDefinitionId: input.sopDefinitionId.trim() } : {}),
+		...(input.capabilityTier ? { capabilityTier: input.capabilityTier } : {}),
 		roleDescription: input.roleDescription?.trim() ?? "",
 		restrictions: [],
 		strengths: [],
@@ -115,12 +126,16 @@ export function updateAgent(catalog: AgentCatalog, id: string, input: UpdateAgen
 		...(input.sopDefinitionId !== undefined && input.sopDefinitionId !== null
 			? { sopDefinitionId: input.sopDefinitionId.trim() }
 			: {}),
+		...(input.capabilityTier !== undefined && input.capabilityTier !== null
+			? { capabilityTier: input.capabilityTier }
+			: {}),
 		...(input.roleDescription !== undefined ? { roleDescription: input.roleDescription.trim() } : {}),
 		...(input.contextWindow !== undefined ? { contextWindow: input.contextWindow } : {}),
 		...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
 	};
 	if (input.thinkingLevel === null) delete next.thinkingLevel;
 	if (input.sopDefinitionId === null) delete next.sopDefinitionId;
+	if (input.capabilityTier === null) delete next.capabilityTier;
 	if (input.avatar === null) delete next.avatar;
 	else if (input.avatar !== undefined) next.avatar = input.avatar.trim();
 	if (input.color === null) delete next.color;

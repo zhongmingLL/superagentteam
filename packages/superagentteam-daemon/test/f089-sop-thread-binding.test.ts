@@ -194,7 +194,7 @@ describe("F089.3 thread SOP binding API", () => {
 		await fetch(url, {
 			method: "PUT",
 			headers: headers(auth),
-			body: JSON.stringify({ sopDefinitionId: "development" }),
+			body: JSON.stringify({ sopDefinitionId: "development", roleAssignments: { architect: "arch" } }),
 		});
 
 		const detached = await fetch(url, { method: "DELETE", headers: headers(auth) });
@@ -207,7 +207,7 @@ describe("F089.3 thread SOP binding API", () => {
 		const rebind = await fetch(url, {
 			method: "PUT",
 			headers: headers(auth),
-			body: JSON.stringify({ sopDefinitionId: "development" }),
+			body: JSON.stringify({ sopDefinitionId: "development", roleAssignments: { architect: "arch" } }),
 		});
 		expect(rebind.status).toBe(200);
 		expect(((await rebind.json()) as { sopBinding: { status: string } }).sopBinding.status).toBe("active");

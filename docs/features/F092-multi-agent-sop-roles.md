@@ -232,7 +232,7 @@ roles:
 
 | 阶段 | 范围 | 出口 |
 |---|---|---|
-| F092.1 | 主架构师绑定 + 角色候选池解析 + provider/model 元数据 | thread 可只设主架构师；候选池按 SOP role 过滤；旧绑定兼容 |
+| F092.1 | **已实现**：主架构师绑定 + 角色候选池解析 + provider/model 元数据 + `AgentConfig.capabilityTier` | thread 可只设主架构师；候选池按 SOP role 过滤；旧绑定兼容 |
 | F092.2 | coder capability dispatch + reviewer/acceptor 模型多样性选择 | 选人规则与 fail-closed 有测试；trace 可见 |
 | F092.3 | 多架构师讨论（multi_mention）+ design gate 责任记录 | 讨论 fan-out + 主架构师收敛 + consulted 记录 |
 | F092.4 | thread 创建时可设主架构师（API/Hub）+ 文档/0022 更新 | 用户可在创建 thread 时指定主架构师 |

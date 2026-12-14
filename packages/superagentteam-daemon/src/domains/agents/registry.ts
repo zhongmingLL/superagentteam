@@ -20,6 +20,7 @@ export type CatalogErrorCode =
 	| "sop_definition_unknown"
 	| "sop_definition_inactive"
 	| "sop_role_unknown"
+	| "capability_tier_invalid"
 	| "account_ref_unresolved"
 	| "default_model_not_in_account"
 	| "account_models_empty"
@@ -123,6 +124,17 @@ export function validateCatalog(catalog: AgentCatalog, accounts: readonly Accoun
 			throw new CatalogError("context_window_invalid", `agent ${agent.id} contextWindow must be positive`);
 		}
 		if (!agent.roleId) throw new CatalogError("role_id_empty", `agent ${agent.id} roleId empty`);
+		if (
+			agent.capabilityTier !== undefined &&
+			agent.capabilityTier !== "light" &&
+			agent.capabilityTier !== "standard" &&
+			agent.capabilityTier !== "strong"
+		) {
+			throw new CatalogError(
+				"capability_tier_invalid",
+				`agent ${agent.id} capabilityTier must be light/standard/strong`,
+			);
+		}
 		if (agent.sopDefinitionId !== undefined && agent.sopDefinitionId !== null) {
 			if (!agent.sopDefinitionId) {
 				throw new CatalogError("sop_definition_unknown", `agent ${agent.id} sopDefinitionId empty`);

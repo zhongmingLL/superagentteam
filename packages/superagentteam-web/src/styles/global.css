@@ -9957,6 +9957,26 @@ svg {
 	margin: 0;
 }
 
+.st-new-thread-lead-architect {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	color: var(--st-muted);
+	font-size: var(--st-text-ui);
+}
+
+.st-new-thread-lead-architect select {
+	max-width: 220px;
+	padding: 4px 6px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-1);
+	color: var(--st-ink);
+	font: inherit;
+	font-size: var(--st-text-ui);
+}
+
 .st-new-thread-agent-toggle {
 	margin-left: auto;
 	padding: 4px 6px;

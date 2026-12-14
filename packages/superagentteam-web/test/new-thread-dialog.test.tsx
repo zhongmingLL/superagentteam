@@ -134,6 +134,46 @@ describe("new thread dialog", () => {
 		expect(updateSettings).toHaveBeenCalledWith(created.id, { pinned: true, preferredAgents: ["agent:1"] });
 	});
 
+	it("creates with a lead architect SOP binding when selected", async () => {
+		const create = vi.fn(async () => created);
+		useThreadStore.setState({ threads: [thread({ projectPath: "/tmp/a" })], status: "ready", create });
+		useAgentStore.setState({
+			agents: [
+				{ id: "agent:worker", displayName: "Worker", enabled: true, roleId: "worker" },
+				{
+					id: "agent:arch",
+					displayName: "Dev Architect",
+					enabled: true,
+					roleId: "architect",
+					sopDefinitionId: "development",
+				},
+			],
+			status: "ready",
+		});
+		const onCreated = vi.fn();
+		render(<NewThreadDialog open onClose={() => {}} onCreated={onCreated} />);
+
+		fireEvent.change(screen.getByLabelText("主架构师"), { target: { value: "agent:arch" } });
+		fireEvent.click(screen.getByRole("button", { name: "创建对话" }));
+
+		await waitFor(() => expect(onCreated).toHaveBeenCalled());
+		expect(create).toHaveBeenCalledWith(
+			expect.objectContaining({
+				projectPath: "/tmp/a",
+				sopBinding: { sopDefinitionId: "development", roleAssignments: { architect: "agent:arch" } },
+			}),
+		);
+	});
+
+	it("hides the lead architect selector when no SOP architect exists", () => {
+		useAgentStore.setState({
+			agents: [{ id: "agent:1", displayName: "Agent One", enabled: true }],
+			status: "ready",
+		});
+		render(<NewThreadDialog open onClose={() => {}} onCreated={() => {}} />);
+		expect(screen.queryByLabelText("主架构师")).not.toBeInTheDocument();
+	});
+
 	it("uses the project-group quick-create preset", async () => {
 		useNewThreadDialog.setState({ open: true, presetProjectPath: "/tmp/preset" });
 		useThreadStore.setState({ threads: [thread({ projectPath: "/tmp/other" })], status: "ready" });

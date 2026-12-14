@@ -12,6 +12,11 @@ export interface CreateThreadInput {
 	projectPath: string;
 	title?: string;
 	idempotencyKey: string;
+	/** F092.4: optional atomic SOP binding at thread creation (lead architect). */
+	sopBinding?: {
+		sopDefinitionId: string;
+		roleAssignments: Record<string, string>;
+	};
 }
 
 export interface ThreadSettingsPatch {

@@ -143,6 +143,56 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		const parsedTitle = parseTitle(input);
 		if (!parsedTitle) return fail(response, 400, "invalid_input", "title must be a non-empty string when provided");
 
+		// F092.4: optional atomic SOP binding at thread creation (lead architect only).
+		let requestedBinding: { definition: CompiledSopDefinition; roleAssignments: Record<string, string> } | null =
+			null;
+		if (input.sopBinding !== undefined) {
+			const raw = input.sopBinding;
+			if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+				return fail(response, 400, "invalid_input", "sopBinding must be an object");
+			}
+			const bindingInput = raw as Record<string, unknown>;
+			const sopDefinitionId = bindingInput.sopDefinitionId;
+			if (typeof sopDefinitionId !== "string" || sopDefinitionId.trim() === "") {
+				return fail(response, 400, "invalid_input", "sopBinding.sopDefinitionId is required");
+			}
+			const definition = findSopDefinition(sopDefinitionId.trim());
+			if (!definition) {
+				return fail(response, 422, "sop_definition_unknown", `SOP ${sopDefinitionId} not found`);
+			}
+			if (definition.status !== "active") {
+				return fail(
+					response,
+					422,
+					"sop_definition_inactive",
+					`SOP ${definition.id} is ${definition.status}, not active`,
+				);
+			}
+			if (bindingInput.expectedRevision !== undefined) {
+				if (
+					typeof bindingInput.expectedRevision !== "string" ||
+					bindingInput.expectedRevision !== definition.revision
+				) {
+					return fail(response, 409, "sop_revision_mismatch", `SOP ${definition.id} revision changed`);
+				}
+			}
+			const roleAssignments = parseRoleAssignments(bindingInput.roleAssignments);
+			if (roleAssignments === null) {
+				return fail(
+					response,
+					400,
+					"invalid_input",
+					"sopBinding.roleAssignments must map role ids to non-empty assignees",
+				);
+			}
+			const assignmentError = validateRoleAssignments(definition, roleAssignments);
+			if (assignmentError !== null) return fail(response, 422, assignmentError.code, assignmentError.message);
+			requestedBinding = { definition, roleAssignments };
+		}
+		const requestedBindingIntent = requestedBinding
+			? stableSopBindingIntent(requestedBinding.definition.id, requestedBinding.roleAssignments)
+			: null;
+
 		const id = `thread:${createHash("sha256")
 			.update(`${context.session.userId}\0${idempotencyKey}`)
 			.digest("hex")
@@ -153,7 +203,8 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 				existing.createdBy === context.session.userId &&
 				existing.projectPath === projectPath &&
 				(existing.title ?? null) === (parsedTitle.title ?? null) &&
-				existing.titleSource === parsedTitle.titleSource;
+				existing.titleSource === parsedTitle.titleSource &&
+				activeSopBindingIntent(existing.sopBinding) === requestedBindingIntent;
 			if (!replay)
 				return fail(response, 409, "idempotency_conflict", "idempotencyKey was used with another payload");
 			options.changeBus?.publish(existing.id, ["thread"]);
@@ -176,16 +227,31 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		}
 
 		try {
+			const now = clock();
 			const thread = threads.create({
 				id,
 				projectPath,
 				title: parsedTitle.title,
 				titleSource: parsedTitle.titleSource,
 				createdBy: context.session.userId,
-				now: clock(),
+				now,
 			});
+			let createdThread = thread;
+			if (requestedBinding) {
+				const binding: ThreadSopBinding = {
+					sopDefinitionId: requestedBinding.definition.id,
+					sopVersion: requestedBinding.definition.version,
+					sopRevision: requestedBinding.definition.revision,
+					roleAssignments: requestedBinding.roleAssignments,
+					boundAt: now,
+					boundBy: context.session.userId,
+					status: "active",
+				};
+				const bound = threads.setSopBinding(thread.id, binding, now);
+				if (bound) createdThread = bound;
+			}
 			options.changeBus?.publish(thread.id, ["thread"]);
-			sendJson(response, 201, toView(thread));
+			sendJson(response, 201, toView(createdThread));
 		} catch (error) {
 			const raced = threads.get(id);
 			if (!raced) throw error;
@@ -193,7 +259,8 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 				raced.createdBy === context.session.userId &&
 				raced.projectPath === projectPath &&
 				(raced.title ?? null) === (parsedTitle.title ?? null) &&
-				raced.titleSource === parsedTitle.titleSource;
+				raced.titleSource === parsedTitle.titleSource &&
+				activeSopBindingIntent(raced.sopBinding) === requestedBindingIntent;
 			if (!replay)
 				return fail(response, 409, "idempotency_conflict", "idempotencyKey was used with another payload");
 			options.changeBus?.publish(raced.id, ["thread"]);
@@ -546,6 +613,18 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 			assignments[roleId] = agentId.trim();
 		}
 		return assignments;
+	}
+
+	function stableSopBindingIntent(sopDefinitionId: string, roleAssignments: Record<string, string>): string {
+		const sorted = Object.fromEntries(
+			Object.entries(roleAssignments).sort(([left], [right]) => left.localeCompare(right)),
+		);
+		return JSON.stringify({ sopDefinitionId, roleAssignments: sorted });
+	}
+
+	function activeSopBindingIntent(binding: ThreadSopBinding | undefined): string | null {
+		if (!binding || binding.status !== "active") return null;
+		return stableSopBindingIntent(binding.sopDefinitionId, binding.roleAssignments);
 	}
 
 	function validateRoleAssignments(

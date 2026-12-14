@@ -27,6 +27,7 @@ export function NewThreadDialog({ open, onClose, onCreated }: NewThreadDialogPro
 	const [projectPath, setProjectPath] = useState("");
 	const [pinOnCreate, setPinOnCreate] = useState(false);
 	const [selectedAgents, setSelectedAgents] = useState<string[]>([]);
+	const [leadArchitect, setLeadArchitect] = useState("");
 	const [agentsOpen, setAgentsOpen] = useState(false);
 	const [browserOpen, setBrowserOpen] = useState(false);
 	const [error, setError] = useState<string | undefined>();
@@ -43,6 +44,13 @@ export function NewThreadDialog({ open, onClose, onCreated }: NewThreadDialogPro
 
 	const projects = useMemo(() => listThreadProjects(threads), [threads]);
 	const enabledAgents = useMemo(() => agents.filter((agent) => agent.enabled), [agents]);
+	const architectAgents = useMemo(
+		() =>
+			enabledAgents.filter(
+				(agent) => agent.sopDefinitionId === "development" && agent.roleId === "architect",
+			),
+		[enabledAgents],
+	);
 
 	useEffect(() => {
 		if (!open) return;
@@ -52,6 +60,7 @@ export function NewThreadDialog({ open, onClose, onCreated }: NewThreadDialogPro
 		setProjectPath(presetRef.current ?? initialProjects[0]?.path ?? "");
 		setPinOnCreate(false);
 		setSelectedAgents([]);
+		setLeadArchitect("");
 		setAgentsOpen(false);
 		setBrowserOpen(false);
 		setError(undefined);
@@ -114,6 +123,14 @@ export function NewThreadDialog({ open, onClose, onCreated }: NewThreadDialogPro
 					projectPath: trimmedPath,
 					...(title.trim() === "" ? {} : { title: title.trim() }),
 					idempotencyKey: idempotencyKey.current,
+					...(leadArchitect !== ""
+						? {
+								sopBinding: {
+									sopDefinitionId: "development",
+									roleAssignments: { architect: leadArchitect },
+								},
+							}
+						: {}),
 				});
 				createdThread.current = thread;
 			}
@@ -253,6 +270,23 @@ export function NewThreadDialog({ open, onClose, onCreated }: NewThreadDialogPro
 					)}
 
 					<div className="st-new-thread-options">
+						{architectAgents.length > 0 ? (
+							<label className="st-new-thread-lead-architect">
+								<span>主架构师（可选 · 启用开发 SOP）</span>
+								<select
+									aria-label="主架构师"
+									value={leadArchitect}
+									onChange={(event) => setLeadArchitect(event.target.value)}
+								>
+									<option value="">不启用 SOP</option>
+									{architectAgents.map((agent) => (
+										<option key={agent.id} value={agent.id}>
+											{agent.displayName}
+										</option>
+									))}
+								</select>
+							</label>
+						) : null}
 						<label className="st-new-thread-pin">
 							<input
 								type="checkbox"

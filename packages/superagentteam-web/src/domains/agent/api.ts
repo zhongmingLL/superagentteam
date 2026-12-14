@@ -17,6 +17,7 @@ export interface AgentView {
 	thinkingLevel?: AgentThinkingLevel;
 	mentionPatterns?: string[];
 	roleId?: string;
+	sopDefinitionId?: string;
 	roleDescription?: string;
 }
 

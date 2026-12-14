@@ -204,7 +204,7 @@ export interface StoredMessage {
 		/** F090 v2: scheduler proposal materialization result. */
 		approvalMaterialization?: ApprovalMaterializationExtra;
 		multiMention?: MultiMentionExtra;
-		/** F092.2: daemon-side SOP role selection provenance for role-targeted handoffs. */
+		/** F092.2: daemon-side SOP role selection provenance for role-targeted dispatches. */
 		sopSelection?: SopSelectionRecord[];
 		/** F079: operator-uploaded images for this message. */
 		attachments?: MessageAttachment[];

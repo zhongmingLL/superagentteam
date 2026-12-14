@@ -551,7 +551,7 @@ export class A2AToolService {
 		return { targets: resolved, selections };
 	}
 
-	/** Latest reviewer chosen in this thread (from prior role-target handoffs). */
+	/** Latest reviewer chosen in this thread (from prior role-target dispatches). */
 	private latestReviewerSelection(threadId: string): string | undefined {
 		const recent = this.deps.messages.getByThread(threadId, 50);
 		for (let index = recent.length - 1; index >= 0; index -= 1) {

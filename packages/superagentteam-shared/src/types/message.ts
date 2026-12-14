@@ -5,6 +5,7 @@ import type { ApprovalCardExtra, ApprovalDecisionExtra, ApprovalMaterializationE
 import type { MessageAttachment } from "./attachment.ts";
 import type { HoldMessageExtra } from "./hold.ts";
 import type { ProviderFailureDiagnostics } from "./provider-diagnostics.ts";
+import type { SopSelectionRecord } from "./sop-selection.ts";
 
 // ---------------------------------------------------------------- 0007 §3.1
 
@@ -203,6 +204,8 @@ export interface StoredMessage {
 		/** F090 v2: scheduler proposal materialization result. */
 		approvalMaterialization?: ApprovalMaterializationExtra;
 		multiMention?: MultiMentionExtra;
+		/** F092.2: daemon-side SOP role selection provenance for role-targeted dispatches. */
+		sopSelection?: SopSelectionRecord[];
 		/** F079: operator-uploaded images for this message. */
 		attachments?: MessageAttachment[];
 	};

@@ -40,7 +40,7 @@ export interface A2A_V1ToolSpec {
 	readonly inputSchema: Record<string, unknown>;
 }
 
-const TARGET_SCHEMA = {
+const AGENT_TARGET_SCHEMA = {
 	type: "object",
 	additionalProperties: false,
 	required: ["kind", "id"],
@@ -50,17 +50,28 @@ const TARGET_SCHEMA = {
 	},
 } as const;
 
+const POST_TARGET_SCHEMA = {
+	type: "object",
+	additionalProperties: false,
+	required: ["kind", "id"],
+	properties: {
+		kind: { type: "string", enum: ["agent", "role"] },
+		id: { type: "string", minLength: 1 },
+		requiredCapability: { type: "string", enum: ["light", "standard", "strong"] },
+	},
+} as const;
+
 export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_post_message",
 		description:
-			"Write a separate durable message to the current thread or wake one agent. Your ordinary final response is already committed as the thread reply — do NOT call this just to publish your final answer. Use for a proactive mid-turn update or to wake one agent; empty targets are message-only. Text @ does not route.",
+			"Write a separate durable message to the current thread or wake one agent. Your ordinary final response is already committed as the thread reply — do NOT call this just to publish your final answer. Use for a proactive mid-turn update or to wake one agent; empty targets are message-only. On SOP-bound threads a role target ({kind:'role', id:'architect'|'coder'|'reviewer'|'acceptor', requiredCapability?:'light'|'standard'|'strong'}) is resolved daemon-side: lead architect, coder by task difficulty, reviewer/acceptor by model diversity. Text @ does not route.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
 			required: ["bodyMd"],
 			properties: {
-				targets: { type: "array", items: TARGET_SCHEMA },
+				targets: { type: "array", items: POST_TARGET_SCHEMA },
 				bodyMd: { type: "string", minLength: 1, maxLength: 32 * 1024 },
 				replyTo: { type: "string", minLength: 1 },
 			},
@@ -69,14 +80,14 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_cross_post_message",
 		description:
-			"Write a separate durable message to another thread and optionally wake one agent there. Use for cross-thread notifications, not to publish your final reply in the current thread. Text @ does not route.",
+			"Write a separate durable message to another thread and optionally wake one agent there (agent targets only). Use for cross-thread notifications, not to publish your final reply in the current thread. Text @ does not route.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
 			required: ["threadId", "bodyMd"],
 			properties: {
 				threadId: { type: "string", minLength: 1 },
-				targets: { type: "array", items: TARGET_SCHEMA },
+				targets: { type: "array", items: AGENT_TARGET_SCHEMA },
 				bodyMd: { type: "string", minLength: 1, maxLength: 32 * 1024 },
 				replyTo: { type: "string", minLength: 1 },
 			},
@@ -91,7 +102,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 			additionalProperties: false,
 			required: ["targets", "question", "callbackTo"],
 			properties: {
-				targets: { type: "array", items: TARGET_SCHEMA, minItems: 2, maxItems: 3 },
+				targets: { type: "array", items: AGENT_TARGET_SCHEMA, minItems: 2, maxItems: 3 },
 				question: { type: "string", minLength: 1, maxLength: 5 * 1024 },
 				context: { type: "string", maxLength: 5 * 1024 },
 				callbackTo: { type: "string", minLength: 1 },

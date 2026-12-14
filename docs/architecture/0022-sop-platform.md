@@ -427,7 +427,8 @@ SOP definition.roles[].agent_template
 **执行边界：** `required_roles` 是执行准入，不是自动状态机。v1 不自动唤醒
 下一 stage 的 role agent；下一棒仍由 owner / current agent 显式 A2A 触发。
 自动 role-based handoff 是 v2。v1 一个 role 对应一个 agent；同一 role 的
-多 agent 候选放 v2。
+多 agent 候选放 v2（由 **F092** 实现：thread 只钉主架构师，coder/reviewer/
+acceptor 从 catalog 候选池按规则动态选；见 `docs/features/F092-multi-agent-sop-roles.md`）。
 
 **绑定对象扩展：**
 
@@ -585,7 +586,7 @@ SOP definition.roles[].agent_template
   → 缺 role → sop_role_unfilled；多个候选 → 显式选择
 ```
 
-- 一个 agent 在 v1 只绑定一个 SOP role；同一 role 多 agent 候选放 v2。
+- 一个 agent 在 v1 只绑定一个 SOP role；同一 role 多 agent 候选放 v2（F092）。
 - Generic agent 也可以加入任何 thread，但只拿 base + platform 能力；不会因为
   thread 有 SOP 就自动获得 SOP skill。
 - 有 `sopDefinitionId` 时，`roleId` 指向该 SOP 的 role；无 `sopDefinitionId`

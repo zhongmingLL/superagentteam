@@ -14,6 +14,7 @@ import {
 	type MultiMentionResponse,
 	type MultiMentionStatus,
 	type MultiMentionTriggerType,
+	type QueueTarget,
 	type StoredMessage,
 } from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
@@ -262,7 +263,7 @@ export class MultiMentionOrchestrator {
 							kind: "message_wake",
 							from: { kind: "agent", agentId: ctx.callerAgentId },
 							content: body,
-							targets,
+							targets: targets.map((target): QueueTarget => ({ kind: "agent", id: target.id })),
 							priority: "normal",
 							execution: {
 								a2aParentTurnExecutionId: ctx.callerTurnExecutionId,

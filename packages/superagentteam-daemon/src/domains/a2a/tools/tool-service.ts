@@ -2,9 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
 import {
+	type AgentCapabilityTier,
 	type ApprovalRequestInput,
 	MAX_A2A_DEPTH,
+	type QueueTarget,
 	SOP_DEFINITIONS_BY_ID,
+	type SopSelectionRecord,
 	type StoredMessage,
 	type ThreadSopBinding,
 } from "@superagentteam/shared/types";
@@ -18,6 +21,13 @@ import { hasLineStartOperatorMention } from "../../messages/user-mention.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
 import { buildSchedulerProposalApproval, SchedulerProposalError } from "../../scheduler/proposal.ts";
 import type { SchedulerStore } from "../../scheduler/store.ts";
+import {
+	resolveRoleCandidates,
+	selectAcceptorCandidate,
+	selectCoderCandidate,
+	selectLeadArchitect,
+	selectReviewerCandidate,
+} from "../../sop-platform/sop-role-selection.ts";
 import type { ThreadStore, UpdateSopStageBulletinInput } from "../../threads/store.ts";
 import type { LoopGuardService } from "../loop-guard.ts";
 
@@ -83,7 +93,15 @@ export type A2AToolErrorCode =
 	| "multi_mention_auto_delivery"
 	| "sop_binding_not_active"
 	| "sop_stage_unknown"
-	| "sop_stage_version_conflict";
+	| "sop_stage_version_conflict"
+	| "sop_role_unknown"
+	| "sop_role_pin_invalid"
+	| "sop_lead_architect_missing"
+	| "sop_lead_architect_invalid"
+	| "sop_capability_unfilled"
+	| "sop_reviewer_unavailable"
+	| "sop_acceptor_unavailable"
+	| "sop_model_identity_missing";
 
 export class A2AToolError extends Error {
 	readonly code: A2AToolErrorCode;
@@ -114,8 +132,10 @@ export interface A2AToolContext {
 }
 
 export interface A2ATarget {
-	kind: "agent";
+	kind: "agent" | "role";
 	id: string;
+	/** F092.2: coder difficulty; only valid on `kind: "role"` targets. */
+	requiredCapability?: AgentCapabilityTier;
 }
 
 export interface PostMessageInput {
@@ -146,6 +166,8 @@ export interface PostMessageResult {
 	queueEntryId: string | null;
 	replayed: boolean;
 	warnPingPong?: boolean;
+	/** F092.2: provenance when a role target was resolved daemon-side. */
+	sopSelection?: SopSelectionRecord[];
 }
 
 export interface CrossPostMessageResult extends PostMessageResult {
@@ -176,6 +198,7 @@ interface AdmittedMessage {
 	targetThreadId: string;
 	sourceThreadId: string;
 	warnPingPong?: boolean;
+	sopSelection?: SopSelectionRecord[];
 }
 
 class ReplayRace extends Error {}
@@ -184,18 +207,47 @@ function fail(code: A2AToolErrorCode, message?: string): never {
 	throw new A2AToolError(code, message);
 }
 
-export function normalizeTargets(raw: readonly A2ATarget[] | undefined): A2ATarget[] {
+export function normalizeTargets(
+	raw: readonly A2ATarget[] | undefined,
+	options: { allowRole?: boolean } = {},
+): A2ATarget[] {
 	if (raw === undefined) return [];
 	if (!Array.isArray(raw)) fail("invalid_input", "targets must be an array");
 	const seen = new Set<string>();
 	const targets: A2ATarget[] = [];
 	for (const target of raw) {
-		if (!target || target.kind !== "agent" || typeof target.id !== "string" || !target.id.trim()) {
-			fail("invalid_input", "targets must be { kind: 'agent', id: string }");
+		if (!target || typeof target.id !== "string" || !target.id.trim()) {
+			fail("invalid_input", "targets must be { kind: 'agent' | 'role', id: string }");
 		}
-		if (seen.has(target.id)) continue;
-		seen.add(target.id);
-		targets.push({ kind: "agent", id: target.id });
+		const id = target.id.trim();
+		if (target.kind === "agent") {
+			if (target.requiredCapability !== undefined) {
+				fail("invalid_input", "requiredCapability is only valid on role targets");
+			}
+			const key = `agent:${id}`;
+			if (seen.has(key)) continue;
+			seen.add(key);
+			targets.push({ kind: "agent", id });
+			continue;
+		}
+		if (target.kind === "role") {
+			if (!options.allowRole) fail("invalid_input", "targets must be { kind: 'agent', id: string }");
+			const capability = target.requiredCapability;
+			if (
+				capability !== undefined &&
+				capability !== "light" &&
+				capability !== "standard" &&
+				capability !== "strong"
+			) {
+				fail("invalid_input", "requiredCapability must be light/standard/strong");
+			}
+			const key = `role:${id}:${capability ?? ""}`;
+			if (seen.has(key)) continue;
+			seen.add(key);
+			targets.push({ kind: "role", id, ...(capability ? { requiredCapability: capability } : {}) });
+			continue;
+		}
+		fail("invalid_input", "targets must be { kind: 'agent' | 'role', id: string }");
 	}
 	return targets;
 }
@@ -225,7 +277,11 @@ export function computeA2AToolIntentHash(input: {
 		tool: input.tool,
 		sourceThreadId: input.sourceThreadId,
 		targetThreadId: input.targetThreadId,
-		targets: input.targets.map((target) => `agent:${target.id}`).sort(),
+		targets: input.targets
+			.map((target) =>
+				target.kind === "role" ? `role:${target.id}:${target.requiredCapability ?? ""}` : `agent:${target.id}`,
+			)
+			.sort(),
 		body: input.bodyMd,
 		replyTo: input.replyTo ?? null,
 	};
@@ -250,6 +306,7 @@ export class A2AToolService {
 			queueEntryId: admitted.queueEntryId,
 			replayed: admitted.replayed,
 			...(admitted.warnPingPong ? { warnPingPong: true } : {}),
+			...(admitted.sopSelection ? { sopSelection: admitted.sopSelection } : {}),
 		};
 	}
 
@@ -264,6 +321,7 @@ export class A2AToolService {
 			sourceThreadId: admitted.sourceThreadId,
 			targetThreadId: admitted.targetThreadId,
 			...(admitted.warnPingPong ? { warnPingPong: true } : {}),
+			...(admitted.sopSelection ? { sopSelection: admitted.sopSelection } : {}),
 		};
 	}
 
@@ -428,6 +486,83 @@ export class A2AToolService {
 		};
 	}
 
+	private resolveSopRoleTargets(
+		ctx: A2AToolContext,
+		binding: ThreadSopBinding,
+		targets: readonly A2ATarget[],
+	): { targets: A2ATarget[]; selections: SopSelectionRecord[] } {
+		const pool = { agents: this.deps.registry.agents, accounts: this.deps.registry.accounts };
+		const resolved: A2ATarget[] = [];
+		const selections: SopSelectionRecord[] = [];
+		for (const target of targets) {
+			if (target.kind === "agent") {
+				resolved.push(target);
+				continue;
+			}
+			const roleId = target.id;
+			if (roleId === "architect") {
+				const selected = selectLeadArchitect(binding, pool);
+				if (!selected.ok) fail(selected.code, selected.message);
+				resolved.push({ kind: "agent", id: selected.agent.id });
+				selections.push(selected.selection);
+				continue;
+			}
+			if (roleId === "coder") {
+				const candidates = resolveRoleCandidates(binding, "coder", pool);
+				if (!candidates.ok) fail(candidates.code, candidates.message);
+				const selected = selectCoderCandidate(candidates.agents, {
+					requiredCapability: target.requiredCapability,
+					excludeAgentIds: [ctx.callerAgentId],
+					accounts: pool.accounts,
+				});
+				if (!selected.ok) fail(selected.code, selected.message);
+				resolved.push({ kind: "agent", id: selected.agent.id });
+				selections.push(selected.selection);
+				continue;
+			}
+			if (roleId === "reviewer") {
+				const candidates = resolveRoleCandidates(binding, "reviewer", pool);
+				if (!candidates.ok) fail(candidates.code, candidates.message);
+				const selected = selectReviewerCandidate(candidates.agents, {
+					authorAgentId: ctx.callerAgentId,
+					pool,
+				});
+				if (!selected.ok) fail(selected.code, selected.message);
+				resolved.push({ kind: "agent", id: selected.agent.id });
+				selections.push(selected.selection);
+				continue;
+			}
+			if (roleId === "acceptor") {
+				const candidates = resolveRoleCandidates(binding, "acceptor", pool);
+				if (!candidates.ok) fail(candidates.code, candidates.message);
+				const reviewerAgentId = this.latestReviewerSelection(ctx.threadId);
+				const selected = selectAcceptorCandidate(candidates.agents, {
+					coderAgentId: ctx.callerAgentId,
+					...(reviewerAgentId ? { reviewerAgentId } : {}),
+					pool,
+				});
+				if (!selected.ok) fail(selected.code, selected.message);
+				resolved.push({ kind: "agent", id: selected.agent.id });
+				selections.push(selected.selection);
+				continue;
+			}
+			fail("sop_role_unknown", `role ${roleId} is not supported for SOP role dispatch`);
+		}
+		return { targets: resolved, selections };
+	}
+
+	/** Latest reviewer chosen in this thread (from prior role-target handoffs). */
+	private latestReviewerSelection(threadId: string): string | undefined {
+		const recent = this.deps.messages.getByThread(threadId, 50);
+		for (let index = recent.length - 1; index >= 0; index -= 1) {
+			const selections = recent[index]?.extra?.sopSelection;
+			if (!selections) continue;
+			const reviewer = selections.find((selection) => selection.roleId === "reviewer");
+			if (reviewer) return reviewer.selectedAgentId;
+		}
+		return undefined;
+	}
+
 	private admit(
 		ctx: A2AToolContext,
 		input: PostMessageInput,
@@ -445,12 +580,12 @@ export class A2AToolService {
 			ctx.callerTurnExecutionId,
 			crossPost ? "cross_post_message" : "post_message",
 		);
-		const targets = normalizeTargets(input.targets);
-		if (targets.length > 1) {
+		const requestedTargets = normalizeTargets(input.targets, { allowRole: !crossPost });
+		if (requestedTargets.length > 1) {
 			if (!crossPost) fail("use_multi_mention", "same-thread messages with multiple targets must use multi_mention");
 			fail("invalid_input", "cross_post_message supports at most 1 agent target");
 		}
-		if (!crossPost && ctx.multiMentionRequestId && targets.length === 1) {
+		if (!crossPost && ctx.multiMentionRequestId && requestedTargets.length === 1) {
 			const request = this.deps.db
 				.prepare(
 					"SELECT callback_to_agent_id, target_agent_ids_json FROM multi_mention_requests WHERE request_id = ?",
@@ -465,7 +600,11 @@ export class A2AToolService {
 				} catch {
 					requestTargets = [];
 				}
-				if (requestTargets.includes(ctx.callerAgentId) && targets[0]!.id === request.callback_to_agent_id) {
+				if (
+					requestTargets.includes(ctx.callerAgentId) &&
+					requestedTargets[0]!.kind === "agent" &&
+					requestedTargets[0]!.id === request.callback_to_agent_id
+				) {
 					fail(
 						"multi_mention_auto_delivery",
 						"multi-mention 的回答会自动汇总并投递给发起者；不要再用 post_message 发送同一回答。",
@@ -488,8 +627,42 @@ export class A2AToolService {
 			fail("thread_deleted", `thread ${targetThreadId} is deleted`);
 		}
 		if (targetThread.createdBy !== ctx.userId) fail("thread_access_denied", "target thread belongs to another user");
-		if (targets.length > 0 && !targetThread.projectPath.trim()) {
+		if (requestedTargets.length > 0 && !targetThread.projectPath.trim()) {
 			fail("thread_project_path_required");
+		}
+		const intentHash = computeA2AToolIntentHash({
+			tool: crossPost ? "cross_post_message" : "post_message",
+			sourceThreadId: ctx.threadId,
+			targetThreadId,
+			targets: requestedTargets,
+			bodyMd: input.bodyMd,
+			replyTo: input.replyTo,
+		});
+		const existingClaim = this.deps.credentials.getToolCallClaim(ctx.callerTurnExecutionId, ctx.piExtToolCallId);
+		if (existingClaim) {
+			if (existingClaim.intentHash !== intentHash) fail("pi_ext_tool_call_conflict");
+			const message = this.deps.messages.get(existingClaim.messageId, { includeDeleted: true });
+			if (!message) fail("pi_ext_tool_call_replay_missing");
+			return {
+				message,
+				queueEntryId: existingClaim.queueEntryId ?? null,
+				replayed: true,
+				sourceThreadId: ctx.threadId,
+				targetThreadId,
+				...(message.extra?.sopSelection ? { sopSelection: message.extra.sopSelection } : {}),
+			};
+		}
+
+		let targets = requestedTargets;
+		let sopSelection: SopSelectionRecord[] | undefined;
+		if (requestedTargets.some((target) => target.kind === "role")) {
+			const binding = targetThread.sopBinding;
+			if (!binding || binding.status !== "active") {
+				fail("sop_binding_not_active", `thread ${targetThreadId} has no active SOP binding`);
+			}
+			const resolved = this.resolveSopRoleTargets(ctx, binding, requestedTargets);
+			targets = resolved.targets;
+			sopSelection = resolved.selections;
 		}
 
 		for (const target of targets) {
@@ -515,27 +688,6 @@ export class A2AToolService {
 
 		const depth = Math.max(0, ctx.a2aDepth ?? 0) + 1;
 		if (depth > MAX_A2A_DEPTH) fail("a2a_depth_exceeded");
-		const intentHash = computeA2AToolIntentHash({
-			tool: crossPost ? "cross_post_message" : "post_message",
-			sourceThreadId: ctx.threadId,
-			targetThreadId,
-			targets,
-			bodyMd: input.bodyMd,
-			replyTo: input.replyTo,
-		});
-		const existingClaim = this.deps.credentials.getToolCallClaim(ctx.callerTurnExecutionId, ctx.piExtToolCallId);
-		if (existingClaim) {
-			if (existingClaim.intentHash !== intentHash) fail("pi_ext_tool_call_conflict");
-			const message = this.deps.messages.get(existingClaim.messageId, { includeDeleted: true });
-			if (!message) fail("pi_ext_tool_call_replay_missing");
-			return {
-				message,
-				queueEntryId: existingClaim.queueEntryId ?? null,
-				replayed: true,
-				sourceThreadId: ctx.threadId,
-				targetThreadId,
-			};
-		}
 
 		let warnPingPong = false;
 		if (targets.length > 0) {
@@ -573,6 +725,7 @@ export class A2AToolService {
 							? {
 									targetAgentIds: targets.map((target) => target.id),
 									producerTurnExecutionId: ctx.callerTurnExecutionId,
+									...(sopSelection ? { sopSelection } : {}),
 								}
 							: undefined,
 					now,
@@ -584,6 +737,7 @@ export class A2AToolService {
 				// `pendingSuccessor` claims (from pre-F075 credentials) are still
 				// flushed by T2/T4.
 				if (targets.length > 0) {
+					const queueTargets: QueueTarget[] = targets.map((target) => ({ kind: "agent", id: target.id }));
 					let enqueued: ReturnType<QueueLedgerStore["enqueue"]>;
 					try {
 						enqueued = this.deps.queue.enqueue(
@@ -596,7 +750,7 @@ export class A2AToolService {
 								kind: "message_wake",
 								from: { kind: "agent", agentId: ctx.callerAgentId },
 								content: input.bodyMd,
-								targets,
+								targets: queueTargets,
 								priority: "normal",
 								execution: {
 									a2aParentTurnExecutionId: ctx.callerTurnExecutionId,
@@ -642,6 +796,7 @@ export class A2AToolService {
 					sourceThreadId: ctx.threadId,
 					targetThreadId,
 					...(warnPingPong ? { warnPingPong } : {}),
+					...(existing.extra?.sopSelection ? { sopSelection: existing.extra.sopSelection } : {}),
 				};
 			}
 			if (error instanceof Error && error.message === "credential_not_found") fail("credential_not_found");
@@ -655,6 +810,7 @@ export class A2AToolService {
 			sourceThreadId: ctx.threadId,
 			targetThreadId,
 			...(warnPingPong ? { warnPingPong } : {}),
+			...(sopSelection ? { sopSelection } : {}),
 		};
 	}
 }

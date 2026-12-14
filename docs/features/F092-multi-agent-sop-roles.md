@@ -199,6 +199,27 @@ roles:
 显式指派（主架构师 / operator 在 A2A 消息里点名）优先于动态策略，但必须满足硬约束；
 选择记录写明 `policy / reason / requiredCapability / provider / model / diversityTier`。
 
+### A2A 接线（F092.2 实现）
+
+- `superagentteam_post_message` 的 `targets` 支持 role target：
+  `{ kind: "role", id: "architect"|"coder"|"reviewer"|"acceptor", requiredCapability?: "light"|"standard"|"strong" }`；
+  仅限同 thread（`cross_post_message` 与 `multi_mention` 仍只接受 agent target）。
+- daemon 在落消息前按角色策略把 role target 解析成具体 agent：
+  - `architect` → 主架构师（`lead_architect`）；
+  - `coder` → 按 `requiredCapability` 选最低够用 tier（`capability`）；
+  - `reviewer` → 以 caller 为 author 的 `model_diversity`，排除 caller；
+  - `acceptor` → 以 caller 为实现 coder 的 `model_diversity`，排除 caller；若本 thread
+    已有 review selection，用与 reviewer 的差异做同档 tie-break。
+- 解析结果：消息 `extra.sopSelection` + tool result `sopSelection` 记录完整选择
+  依据；`targetAgentIds` 是解析后的真实 agent id；replay 用同一 `piExtToolCallId`
+  与原始 role target 返回原消息与原 selection。
+- 排序确定性：同档按候选池顺序（catalog 顺序 / 显式 pin 顺序），不依赖 Map 哈希或时间。
+- fail-closed 错误码：`sop_binding_not_active`、`sop_role_unknown`、
+  `sop_capability_unfilled`、`sop_reviewer_unavailable`、`sop_acceptor_unavailable`、
+  `sop_model_identity_missing`、`sop_lead_architect_missing/invalid`、`sop_role_pin_invalid`。
+- 弱 coder 失败后的自动升级（DP-F092-5）需要失败事件触发器与自动重派编排，
+  不在 F092.2 的选人规则内；作为后续 follow-up 实现（失败一次升一级、最多一次）。
+
 ## Gate 单点责任（动态、不静态绑定）
 
 - 不再有 per-role `signer` 字段。
@@ -233,7 +254,7 @@ roles:
 | 阶段 | 范围 | 出口 |
 |---|---|---|
 | F092.1 | **已实现**：主架构师绑定 + 角色候选池解析 + provider/model 元数据 + `AgentConfig.capabilityTier` | thread 可只设主架构师；候选池按 SOP role 过滤；旧绑定兼容 |
-| F092.2 | coder capability dispatch + reviewer/acceptor 模型多样性选择 | 选人规则与 fail-closed 有测试；trace 可见 |
+| F092.2 | **已实现（选人规则部分）**：`post_message` role target + coder capability dispatch + reviewer/acceptor 模型多样性选择 + `extra.sopSelection` | 选人规则与 fail-closed 有测试；handoff metadata 可追溯；弱 coder 自动升级 follow-up |
 | F092.3 | 多架构师讨论（multi_mention）+ design gate 责任记录 | 讨论 fan-out + 主架构师收敛 + consulted 记录 |
 | F092.4 | thread 创建时可设主架构师（API/Hub）+ 文档/0022 更新 | 用户可在创建 thread 时指定主架构师 |
 

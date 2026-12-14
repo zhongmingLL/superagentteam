@@ -77,7 +77,7 @@ function developmentBinding(): NonNullable<Thread["sopBinding"]> {
 	};
 }
 
-function fixtureDefinitions(): typeof SOP_DEFINITIONS_BY_ID {
+function fixtureDefinitions(skills: readonly string[] = []): typeof SOP_DEFINITIONS_BY_ID {
 	return {
 		fixture: {
 			id: "fixture",
@@ -91,7 +91,7 @@ function fixtureDefinitions(): typeof SOP_DEFINITIONS_BY_ID {
 			stages: ["impl"],
 			gates: [],
 			lanes: [],
-			skills: [],
+			skills: [...skills],
 			stageSkillsByRole: { coder: [] },
 			revision: "r1",
 		},
@@ -343,12 +343,7 @@ describe("F089.3 SOP turn plan", () => {
 			aliases: {},
 			diagnostics: [],
 		};
-		const definitions = {
-			fixture: {
-				...fixtureDefinitions().fixture,
-				skills: ["superagentteam-demo-sop"],
-			},
-		} as unknown as typeof SOP_DEFINITIONS_BY_ID;
+		const definitions = fixtureDefinitions(["superagentteam-demo-sop"]);
 		const run = () => {
 			const planner = createSopTurnPlanner({ catalog, repoRoot: root, definitions });
 			return planner({

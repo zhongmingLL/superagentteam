@@ -392,6 +392,7 @@ describe("F018 R3-b multi_mention create", () => {
 					"multi_mention",
 					"post_message",
 					"propose_schedule",
+					"record_sop_gate",
 					"request_approval",
 					"thread_context",
 					"update_workflow_stage",

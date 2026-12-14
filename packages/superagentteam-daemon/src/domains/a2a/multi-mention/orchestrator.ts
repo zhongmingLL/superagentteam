@@ -15,6 +15,8 @@ import {
 	type MultiMentionStatus,
 	type MultiMentionTriggerType,
 	type QueueTarget,
+	type SopDiscussionRecord,
+	type SopDiscussionTrigger,
 	type StoredMessage,
 } from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
@@ -23,6 +25,11 @@ import type { InvocationCredentialStore } from "../../credentials/store.ts";
 import type { InvocationAttemptStore, InvocationRecordStore, TurnExecutionStore } from "../../invocation/index.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
+import {
+	resolveLeadArchitect,
+	resolveRoleCandidates,
+	type SopAgentPool,
+} from "../../sop-platform/sop-role-selection.ts";
 import type { ThreadStore } from "../../threads/store.ts";
 import type { LoopGuardService } from "../loop-guard.ts";
 import {
@@ -48,6 +55,8 @@ export interface MultiMentionInput {
 	callbackTo: string;
 	timeoutMinutes?: number;
 	triggerType?: MultiMentionTriggerType;
+	/** F092.3: design-discussion trigger; required with an architect role target. */
+	sopDiscussion?: { trigger: SopDiscussionTrigger };
 	searchEvidenceRefs?: readonly string[];
 	overrideReason?: string;
 }
@@ -92,18 +101,24 @@ export function computeMultiMentionIntentHash(input: {
 	callbackTo: string;
 	timeoutMinutes: number;
 	triggerType?: MultiMentionTriggerType;
+	sopDiscussion?: { trigger: SopDiscussionTrigger };
 	searchEvidenceRefs?: readonly string[];
 	overrideReason?: string;
 }): string {
 	const stable = {
 		tool: "multi_mention",
 		threadId: input.threadId,
-		targets: input.targets.map((target) => `agent:${target.id}`).sort(),
+		targets: input.targets
+			.map((target) =>
+				target.kind === "role" ? `role:${target.id}:${target.requiredCapability ?? ""}` : `agent:${target.id}`,
+			)
+			.sort(),
 		question: input.question,
 		context: input.context ?? null,
 		callbackTo: input.callbackTo,
 		timeoutMinutes: input.timeoutMinutes,
 		triggerType: input.triggerType ?? null,
+		sopDiscussion: input.sopDiscussion?.trigger ?? null,
 		searchEvidenceRefs: input.searchEvidenceRefs ? [...input.searchEvidenceRefs].sort() : null,
 		overrideReason: input.overrideReason ?? null,
 	};
@@ -124,13 +139,7 @@ export class MultiMentionOrchestrator {
 		if (typeof ctx.piExtToolCallId !== "string" || !ctx.piExtToolCallId.trim()) {
 			fail("invalid_input", "piExtToolCallId is required");
 		}
-		const targets = normalizeTargets(input.targets);
-		if (targets.length < MULTI_MENTION_MIN_TARGETS || targets.length > MULTI_MENTION_MAX_TARGETS) {
-			fail("multi_mention_invalid_targets");
-		}
-		if (targets.some((target) => target.id === input.callbackTo)) {
-			fail("multi_mention_invalid_callback", "callbackTo cannot be a target");
-		}
+		const requestedTargets = normalizeTargets(input.targets, { allowRole: true });
 		if (typeof input.question !== "string" || !input.question.trim()) fail("invalid_input", "question is required");
 		if (Buffer.byteLength(input.question, "utf8") > MAX_QUESTION_BYTES) {
 			fail("invalid_input", "question exceeds 5 KiB");
@@ -153,20 +162,43 @@ export class MultiMentionOrchestrator {
 		if (sourceThread.deletedAt !== null && sourceThread.deletedAt !== undefined) fail("thread_deleted");
 		if (sourceThread.createdBy !== ctx.userId) fail("thread_access_denied");
 
-		for (const target of targets) {
-			const agent = this.deps.registry.agents.get(target.id);
-			if (!agent) fail("agent_not_found", `agent ${target.id} not found`);
-			if (!agent.enabled) fail("agent_disabled", `agent ${target.id} is disabled`);
-			if (!this.deps.registry.accounts.get(agent.accountRef)) {
-				fail("account_not_found", `account ${agent.accountRef} not found`);
+		const roleTargets = requestedTargets.filter((target) => target.kind === "role");
+		const isDiscussion = roleTargets.length > 0;
+		let discussionTrigger: SopDiscussionTrigger | undefined;
+		if (isDiscussion) {
+			if (requestedTargets.length !== 1) {
+				fail("multi_mention_invalid_targets", "an architect role target must be the only target");
 			}
-		}
-		const callbackAgent = this.deps.registry.agents.get(input.callbackTo);
-		if (!callbackAgent || !callbackAgent.enabled) {
-			fail("multi_mention_invalid_callback", "callbackTo must be an enabled agent");
-		}
-		if (!this.deps.registry.accounts.get(callbackAgent.accountRef)) {
-			fail("multi_mention_invalid_callback", "callbackTo account is missing");
+			const roleTarget = roleTargets[0]!;
+			if (roleTarget.requiredCapability !== undefined) {
+				fail("invalid_input", "requiredCapability is not valid for multi_mention");
+			}
+			if (roleTarget.id !== "architect") {
+				fail("sop_role_unknown", `role ${roleTarget.id} is not a design-discussion role`);
+			}
+			const trigger = input.sopDiscussion?.trigger;
+			if (
+				trigger !== "key_design" &&
+				trigger !== "large_design" &&
+				trigger !== "lead_request" &&
+				trigger !== "operator_request"
+			) {
+				fail(
+					"invalid_input",
+					"sopDiscussion.trigger must be key_design/large_design/lead_request/operator_request",
+				);
+			}
+			discussionTrigger = trigger;
+		} else {
+			if (input.sopDiscussion !== undefined) {
+				fail("invalid_input", "sopDiscussion requires an architect role target");
+			}
+			if (
+				requestedTargets.length < MULTI_MENTION_MIN_TARGETS ||
+				requestedTargets.length > MULTI_MENTION_MAX_TARGETS
+			) {
+				fail("multi_mention_invalid_targets");
+			}
 		}
 
 		const depth = Math.max(0, ctx.a2aDepth ?? 0) + 1;
@@ -174,14 +206,16 @@ export class MultiMentionOrchestrator {
 		const callbackDepth = Math.max(0, ctx.multiMentionCallbackDepth ?? 0) + 1;
 		if (callbackDepth > MULTI_MENTION_MAX_CALLBACK_DEPTH) fail("multi_mention_cascade");
 		if (this.deps.store.isActiveTarget(ctx.callerAgentId)) fail("multi_mention_cascade");
+
 		const intentHash = computeMultiMentionIntentHash({
 			threadId: ctx.threadId,
-			targets,
+			targets: requestedTargets,
 			question: input.question,
 			context: input.context,
 			callbackTo: input.callbackTo,
 			timeoutMinutes,
 			triggerType: input.triggerType,
+			sopDiscussion: input.sopDiscussion,
 			searchEvidenceRefs: input.searchEvidenceRefs,
 			overrideReason: input.overrideReason,
 		});
@@ -201,6 +235,56 @@ export class MultiMentionOrchestrator {
 				callbackTo: existing.callbackToAgentId,
 				replayed: true,
 			};
+		}
+
+		let targets = requestedTargets;
+		let sopDiscussion: SopDiscussionRecord | undefined;
+		if (isDiscussion) {
+			const binding = sourceThread.sopBinding;
+			if (!binding || binding.status !== "active") {
+				fail("sop_binding_not_active", "thread has no active SOP binding");
+			}
+			const pool: SopAgentPool = { agents: this.deps.registry.agents, accounts: this.deps.registry.accounts };
+			const lead = resolveLeadArchitect(binding, pool);
+			if (!lead.ok) fail(lead.code, lead.message);
+			if (lead.agent.id !== ctx.callerAgentId) {
+				fail("sop_discussion_not_authorized", "only the lead architect can start a design discussion");
+			}
+			const candidates = resolveRoleCandidates(binding, "architect", pool);
+			if (!candidates.ok) fail(candidates.code, candidates.message);
+			const peers = candidates.agents
+				.filter((agent) => agent.id !== ctx.callerAgentId)
+				.slice(0, MULTI_MENTION_MAX_TARGETS);
+			if (peers.length === 0) {
+				fail("sop_discussion_unavailable", "no other architect candidates are available");
+			}
+			targets = peers.map((agent) => ({ kind: "agent" as const, id: agent.id }));
+			sopDiscussion = {
+				roleId: "architect",
+				trigger: discussionTrigger as SopDiscussionTrigger,
+				leadArchitectId: ctx.callerAgentId,
+				participants: peers.map((agent) => agent.id),
+			};
+		}
+
+		if (targets.some((target) => target.id === input.callbackTo)) {
+			fail("multi_mention_invalid_callback", "callbackTo cannot be a target");
+		}
+
+		for (const target of targets) {
+			const agent = this.deps.registry.agents.get(target.id);
+			if (!agent) fail("agent_not_found", `agent ${target.id} not found`);
+			if (!agent.enabled) fail("agent_disabled", `agent ${target.id} is disabled`);
+			if (!this.deps.registry.accounts.get(agent.accountRef)) {
+				fail("account_not_found", `account ${agent.accountRef} not found`);
+			}
+		}
+		const callbackAgent = this.deps.registry.agents.get(input.callbackTo);
+		if (!callbackAgent || !callbackAgent.enabled) {
+			fail("multi_mention_invalid_callback", "callbackTo must be an enabled agent");
+		}
+		if (!this.deps.registry.accounts.get(callbackAgent.accountRef)) {
+			fail("multi_mention_invalid_callback", "callbackTo account is missing");
 		}
 
 		let warnPingPong = false;
@@ -249,6 +333,7 @@ export class MultiMentionOrchestrator {
 					from: { kind: "agent", agentId: ctx.callerAgentId },
 					content: body,
 					lifecycle: { kind: "input", dispatchRefs: [] },
+					...(sopDiscussion ? { extra: { sopDiscussion } } : {}),
 					now,
 				});
 				let enqueued: ReturnType<QueueLedgerStore["enqueue"]>;

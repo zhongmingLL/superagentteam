@@ -336,7 +336,7 @@ describe("F018 R5-a A2A control bridge", () => {
 		).toMatchObject({ stage: "impl", version: 1 });
 	});
 
-	it("registers the seven v1 tools and executes through the extension", async () => {
+	it("registers the v1 tools and executes through the extension", async () => {
 		const w = makeWorld();
 		runtimes.push(w.runtime);
 		await w.runtime.control!.start();
@@ -359,6 +359,7 @@ describe("F018 R5-a A2A control bridge", () => {
 			"superagentteam_multi_mention",
 			"superagentteam_post_message",
 			"superagentteam_propose_schedule",
+			"superagentteam_record_sop_gate",
 			"superagentteam_request_approval",
 			"superagentteam_thread_context",
 			"superagentteam_update_workflow_stage",

@@ -11,6 +11,8 @@
 # agent_template.roleDescription is the default seed; AgentConfig.roleDescription is the per-agent overlay.
 # Role workflow text is advisory; runtime advances only via explicit A2A.
 # completion follows merge because it is feature close (PR merged + check:features + guardian + acceptance).
+# F092: thread binding pins the lead architect (architect role); coder / reviewer / acceptor are selected
+# dynamically from SOP-bound catalog agents by capabilityTier / model diversity (DP-F092).
 schema: superagentteam/sop-definition@v1
 id: development
 slug: develop-sop
@@ -20,14 +22,14 @@ description: >
   风险车道驱动的开发工作流。覆盖需求 / 设计门、计划、代码开发、自检、代码
   review、合入、需求验收与 feature close。Stage 是告示牌车道，不是必须串行
   经过的状态机；按行为、数据、安全、契约、不可逆五轴选择真实需要的车道。
-version: 0.8.0
+version: 0.9.0
 status: active
 extends: base-collaboration
 
 roles:
   - id: architect
     label: 架构师
-    description: 负责设计、架构、计划、AC、测试设计与设计真相；为行为 / 前端 / API / 集成面规划验证策略。
+    description: 主架构师（thread 创建 / 绑定时设置）负责设计、架构、计划、AC、测试设计与设计真相；为行为 / 前端 / API / 集成面规划验证策略。
     maps_to: agent_sop_binding
     agent_template:
       roleDescription: 负责设计、架构、计划、AC、测试设计与设计真相；为行为 / 前端 / API / 集成面规划单元、集成、前后端 E2E 验证。
@@ -124,12 +126,12 @@ gates:
 lanes:
   - id: docs_fast_lane
     trigger: 纯文档、可逆、无已知冲突、单 commit 可回滚
-    effect: 允许 direct push；跳过 worktree / 独立 review / full gate
+    effect: 允许 direct push 或短 PR；跳过 worktree / 独立 review / full gate
     forbidden_when: 文档属于治理面 / SOP / skill / 架构契约，或存在真实冲突
-  - id: product_fast_lane
-    trigger: 方向已确认、影响局部、一个 commit 可回滚
-    effect: 作者实现 + 真实入口自检 + 受影响检查；默认不选独立 review
-    forbidden_when: 共享底座、生产数据、持久化 / 迁移、auth / 权限 / secret、API / MCP / 事件契约、不可逆操作
+  - id: mechanical_fast_lane
+    trigger: 确定性生成物 / 格式 / 机械改写；可逆、无已知冲突、单 commit 可回滚，且有精确机器检查
+    effect: 作者跑精确机器检查后合入；跳过 worktree / 独立 review / full gate
+    forbidden_when: 行为 / 契约 / 数据 / 安全变化，SOP / skill / 门禁自身，或无法用精确检查证明机械等价
   - id: hotfix
     trigger: fix/hotfix/quick fix/minimal fix/band-aid/temp/workaround
     effect: 非作者 review，不允许 self-merge；两周内做 keep / tune / rollback 升级 review
@@ -368,11 +370,11 @@ stages:
           type: manual_only
           reason: 个体独立性需要按 AgentConfig / session 核对；v1 无稳定 reviewer receipt。
       - id: review-risk-routing
-        text: review 由风险 / 来源选择，不由“开了 PR”或“写了代码”自动触发
+        text: review 来源与强度由风险选择，不因“开了 PR”自动叠加全套；但 SAT 代码 / 第一方执行面改动至少一个非作者 review（DP-SOP-1）
         severity: blocker
         predicate:
           type: manual_only
-          reason: 风险路由是语义判断；动作类型不是触发器（MS-REVIEW-1）。
+          reason: 风险路由选择 review 来源与验证强度；代码改动的非作者 review 下限是 SAT AGENTS 规则（DP-SOP-1 / MS-REVIEW-1）。
       - id: review-exact-head
         text: verdict 必须覆盖最终实质 HEAD；SHA-only / 可证明机械变化用 continuityProof，不重开 reviewer
         severity: blocker

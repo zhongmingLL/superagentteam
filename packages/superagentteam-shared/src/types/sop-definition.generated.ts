@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -80,7 +80,7 @@ export const SOP_DEFINITIONS = {
     },
     "lanes": [
       "docs_fast_lane",
-      "product_fast_lane",
+      "mechanical_fast_lane",
       "hotfix",
       "kernel_gap",
       "reuse",
@@ -151,7 +151,7 @@ export const SOP_DEFINITIONS = {
         "superagentteam-request-review"
       ]
     },
-    "revision": "a70e0e5828cfe77789f7e29a9c540de9b0f4ea7aa146b2192cee0b9c573daa54"
+    "revision": "9a287136d67f41ec3488d846312ed05ed3f436e7f8ec4a7c9c8ed3bc8e1c243d"
   }
 } as const;
 

@@ -65,17 +65,22 @@
 ## Before working
 
 - Read the relevant docs and the current task or backlog item.
-- Read `docs/SOP.md` in full before planning or editing. It is the project-local,
-  generic Clowder AI development SOP baseline.
+- Read `docs/sop/develop-sop.md` (SAT development SOP narrative) and
+  `sop-definitions/develop-sop.yaml` (machine truth) before planning or editing.
+  `docs/SOP.md` is the Clowder baseline snapshot kept for migration history, not
+  the SAT runtime SOP.
 - For any feature validation, read `docs/architecture/0021-e2e-acceptance-standard.md`
   (the operator's F044 testing intent and method). It is mandatory for F037's
   remaining matrix and F044–F051; `AC-E2E` in a feature doc means this standard.
-- Load the matching Clowder skill when its trigger applies: `feat-lifecycle`,
+- Load the matching skill when its trigger applies: `feat-lifecycle`,
   `writing-plans`, `worktree`, `tdd`, `debugging`, `quality-gate`,
-  `request-review`, `receive-review`, `merge-gate`.
-- Keep `docs/SOP.md` generic. Project-specific commands, branches and
-  constraints belong in this file and `docs/plans/`.
-- If this file and `docs/SOP.md` differ on project facts, this file wins.
+  `request-review`, `receive-review`, `merge-gate` (Clowder-side names).
+  SAT runtime agents get the `superagentteam-*` catalog equivalents via SOP
+  binding instead of loading them manually.
+- Keep `docs/sop/develop-sop.md` generic. Project-specific commands, branches and
+  constraints belong in this file and `docs/plans/`; machine ids, skills, gates
+  and rules belong in `sop-definitions/develop-sop.yaml`.
+- If this file and the SAT SOP differ on project facts, this file wins.
   Safety, identity, review and irreversible-action boundaries are never relaxed.
 - Check `git status` and use an isolated worktree for code changes.
 - For pi package work, also read `docs/upstream/pi-development-rules.md`. That file contains upstream pi rules; this file adds project-specific rules.

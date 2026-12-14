@@ -10,7 +10,7 @@ import { F018Database } from "../src/infrastructure/db/database.ts";
 function validBinding(): ThreadSopBinding {
 	return {
 		sopDefinitionId: "development",
-		sopVersion: "0.8.0",
+		sopVersion: "0.9.0",
 		sopRevision: "rev",
 		roleAssignments: { coder: "coder" },
 		boundAt: 1,

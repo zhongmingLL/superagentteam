@@ -3,12 +3,20 @@ title: "开发 SOP（通用基线）"
 doc_kind: sop
 status: active
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-12-14
 source: "精简自 Clowder AI docs/SOP.md"
 ---
 
 # 开发 SOP（通用基线）
 
+> **Status: Clowder 迁移快照（不是 SAT 运行时 SOP）。** 本文件是 F089 迁移时保留的
+> Clowder 精简基线，供对照与历史参考。SAT 当前运行时叙事是
+> [`docs/sop/develop-sop.md`](sop/develop-sop.md)，机器真相是
+> [`sop-definitions/develop-sop.yaml`](../sop-definitions/develop-sop.yaml)。逐项
+> 保留 / 改写 / 不采用理由见
+> [`docs/features/F089/clowder-sop-isolation-mapping.md`](features/F089/clowder-sop-isolation-mapping.md)。
+> 与本文件冲突时，以 SAT `AGENTS.md`、运行时 SOP 与机器定义为准。
+>
 > **适用范围。** 这是面向 Clowder AI agent 的通用、与项目无关的开发 SOP。
 > 规划或改代码前先完整读一遍。
 >

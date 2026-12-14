@@ -6,7 +6,7 @@ doc_kind: spec
 status: in-progress
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-08
-updated: 2026-12-13
+updated: 2026-12-14
 source_decision: "operator 2026-12-08: 调研 Clowder 开发 SOP，产出 SAT 的 SOP 平台设计 + 第一份开发 SOP 定义，交 operator review；设计通过前不做实现。Operator correction: 开发 SOP 本身覆盖代码开发、代码 review、需求验收；未来其他 SOP 是别的领域（如小说撰写，尚不确定），不是 review/release/docs/research 各自独立成 SOP。"
 ---
 
@@ -140,6 +140,7 @@ operator 在 thread 中明确授权：“这两个 skill 是之前 task-first �
 | 角色 workflow / prompt 草案 | [`docs/features/F089/workflow-triggers.draft.yaml`](F089/workflow-triggers.draft.yaml) | draft |
 | base vs SOP skill 清单 / 映射 | [`docs/features/F089/base-vs-sop-skills.md`](F089/base-vs-sop-skills.md) | draft |
 | 当前 SOP 逐节 review / 适配结论 | [`docs/features/F089/current-sop-review.md`](F089/current-sop-review.md) | draft |
+| Clowder SOP → SAT SOP 隔离映射 | [`docs/features/F089/clowder-sop-isolation-mapping.md`](F089/clowder-sop-isolation-mapping.md) | active |
 | Decision Packet（D1–D15） | [`docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md`](../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) | 15 decided / 0 open / 0 confirm |
 
 > F089.1–F089.4 落地后，canonical 资产为 `sop-definitions/develop-sop.yaml`、
@@ -216,6 +217,12 @@ alpha dogfood 之后、尚未被 dogfood trace 覆盖：
   SAT Console 面 re-scope 为 A；catalog 变为 31 skills（7 base + 24 dev SOP），
   `development` 升到 v0.8.0 / revision `a70e0e58...`（50 rules）。该批同样在
   dogfood 之后，未被 dogfood trace 覆盖。
+- **SOP narrative v2 + Clowder 隔离映射（2026-12-14）**：`docs/sop/develop-sop.md`
+  补齐 F092（主架构师、动态选人、模型多样性、`record_sop_gate`、硬失败唤醒）与
+  DP-SOP-1 review 边界；按 Clowder 当前 `docs/SOP.md`（553 行）整理
+  `F089/clowder-sop-isolation-mapping.md`。机器定义修掉 Clowder 产品快车道的
+  `product_fast_lane`（SAT 代码始终需要非作者 review；docs / 机械走 fast lane），
+  `development` 升到 v0.9.0。F089 close 仍待独立愿景守护 + operator 硬门。
 
 ## Dependencies
 

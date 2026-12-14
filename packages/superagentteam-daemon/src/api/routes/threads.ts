@@ -551,24 +551,46 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 	function validateRoleAssignments(
 		definition: CompiledSopDefinition,
 		assignments: Record<string, string>,
-	): string | null {
+	): { code: string; message: string } | null {
 		const roles: ReadonlySet<string> = new Set(definition.roles);
 		const humanOnly: ReadonlySet<string> = new Set(definition.humanOnlyAuthorities);
 		for (const [roleId, assignee] of Object.entries(assignments)) {
 			if (roles.has(roleId)) {
-				if (assignee === "human:operator") return `role ${roleId} must be assigned to a SOP-bound agent`;
+				if (assignee === "human:operator") {
+					return {
+						code: "sop_role_assignment_invalid",
+						message: `role ${roleId} must be assigned to a SOP-bound agent`,
+					};
+				}
 				const agent = options.runtime.registry.agents.get(assignee);
-				if (!agent) return `agent ${assignee} not found`;
+				if (!agent) return { code: "sop_role_assignment_invalid", message: `agent ${assignee} not found` };
 				if (agent.sopDefinitionId !== definition.id || agent.roleId !== roleId) {
-					return `agent ${assignee} is not bound to ${definition.id}/${roleId}`;
+					return {
+						code: "sop_role_assignment_invalid",
+						message: `agent ${assignee} is not bound to ${definition.id}/${roleId}`,
+					};
 				}
 				continue;
 			}
 			if (humanOnly.has(roleId)) {
-				if (assignee !== "human:operator") return `authority ${roleId} must be assigned to human:operator`;
+				if (assignee !== "human:operator") {
+					return {
+						code: "sop_role_assignment_invalid",
+						message: `authority ${roleId} must be assigned to human:operator`,
+					};
+				}
 				continue;
 			}
-			return `${roleId} is not a role or authority of SOP ${definition.id}`;
+			return {
+				code: "sop_role_assignment_invalid",
+				message: `${roleId} is not a role or authority of SOP ${definition.id}`,
+			};
+		}
+		if ((definition.roles as readonly string[]).includes("architect") && !assignments.architect) {
+			return {
+				code: "sop_lead_architect_required",
+				message: `role architect (lead architect) is required for SOP ${definition.id}`,
+			};
 		}
 		return null;
 	}
@@ -646,7 +668,7 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 			return fail(response, 400, "invalid_input", "roleAssignments must map role ids to non-empty assignees");
 		}
 		const assignmentError = validateRoleAssignments(definition, roleAssignments);
-		if (assignmentError !== null) return fail(response, 422, "sop_role_assignment_invalid", assignmentError);
+		if (assignmentError !== null) return fail(response, 422, assignmentError.code, assignmentError.message);
 		const sealError = sealSopSessions(resolved.threadId, context);
 		if (sealError !== null) return fail(response, 409, "sop_rebind_busy", sealError);
 		const binding: ThreadSopBinding = {

@@ -2,7 +2,13 @@ import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 
-import type { AccountConfig, AccountProtocol, AgentConfig, AgentThinkingLevel } from "@superagentteam/shared/types";
+import type {
+	AccountConfig,
+	AccountProtocol,
+	AgentCapabilityTier,
+	AgentConfig,
+	AgentThinkingLevel,
+} from "@superagentteam/shared/types";
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import { ACCOUNT_PROVIDERS, findAccountProvider } from "../../domains/accounts/providers.ts";
 import { AccountError, AccountStore, type AccountView } from "../../domains/accounts/store.ts";
@@ -25,6 +31,7 @@ import type { ApiRouteContext } from "./context.ts";
 export type AgentStatus = "idle" | "thinking" | "working" | "error" | "offline";
 
 const THINKING_LEVELS: ReadonlySet<string> = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+const CAPABILITY_TIERS: ReadonlySet<string> = new Set(["light", "standard", "strong"]);
 
 export interface AgentView {
 	id: string;
@@ -39,6 +46,7 @@ export interface AgentView {
 	mentionPatterns: string[];
 	roleId: string;
 	sopDefinitionId?: string;
+	capabilityTier?: AgentCapabilityTier;
 	roleDescription: string;
 }
 
@@ -83,6 +91,7 @@ function toView(agent: AgentConfig, activeAgents: ReadonlySet<string>): AgentVie
 		mentionPatterns: [...agent.mentionPatterns],
 		roleId: agent.roleId,
 		...(agent.sopDefinitionId ? { sopDefinitionId: agent.sopDefinitionId } : {}),
+		...(agent.capabilityTier ? { capabilityTier: agent.capabilityTier } : {}),
 		roleDescription: agent.roleDescription,
 	};
 }
@@ -133,6 +142,14 @@ function parseUpdateInput(body: Record<string, unknown>): ParsedUpdate | ParsedC
 			input.thinkingLevel = body.thinkingLevel as AgentThinkingLevel;
 		} else {
 			return { ok: false, message: "thinkingLevel must be off/minimal/low/medium/high/xhigh/max or null" };
+		}
+	}
+	if (body.capabilityTier !== undefined) {
+		if (body.capabilityTier === null) input.capabilityTier = null;
+		else if (typeof body.capabilityTier === "string" && CAPABILITY_TIERS.has(body.capabilityTier)) {
+			input.capabilityTier = body.capabilityTier as AgentCapabilityTier;
+		} else {
+			return { ok: false, message: "capabilityTier must be light/standard/strong or null" };
 		}
 	}
 	if (body.contextWindow !== undefined) {
@@ -249,6 +266,13 @@ function parseCreateInput(body: Record<string, unknown>): ParsedCreate | ParsedC
 	) {
 		return { ok: false, message: "thinkingLevel must be off/minimal/low/medium/high/xhigh/max" };
 	}
+	const capabilityTierRaw = body.capabilityTier;
+	if (
+		capabilityTierRaw !== undefined &&
+		(typeof capabilityTierRaw !== "string" || !CAPABILITY_TIERS.has(capabilityTierRaw))
+	) {
+		return { ok: false, message: "capabilityTier must be light/standard/strong" };
+	}
 	const roleId = readRequiredString(body, "roleId", 100) ?? "worker";
 	const sopDefinitionId = readOptionalString(body, "sopDefinitionId", 100);
 	if (sopDefinitionId === null) return { ok: false, message: "sopDefinitionId must be a string (<=100 chars)" };
@@ -283,6 +307,7 @@ function parseCreateInput(body: Record<string, unknown>): ParsedCreate | ParsedC
 			accountRef,
 			defaultModel,
 			...(thinkingLevelRaw !== undefined ? { thinkingLevel: thinkingLevelRaw as AgentThinkingLevel } : {}),
+			...(capabilityTierRaw !== undefined ? { capabilityTier: capabilityTierRaw as AgentCapabilityTier } : {}),
 			roleId,
 			...(sopDefinitionId !== undefined ? { sopDefinitionId } : {}),
 			...(roleDescription !== undefined ? { roleDescription } : {}),

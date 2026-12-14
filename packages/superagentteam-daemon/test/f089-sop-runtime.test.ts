@@ -78,7 +78,10 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		mkdirSync(installationRoot);
 		mkdirSync(projectDir);
 		initOperatorCredential({ dataDir });
-		const catalog: AgentCatalog = { version: 1, agents: [agentConfig("coder", "coder")] };
+		const catalog: AgentCatalog = {
+			version: 1,
+			agents: [agentConfig("arch", "architect"), agentConfig("coder", "coder")],
+		};
 		const account: AccountConfig = { ref: "main", provider: "mock", apiKeyRef: "KEY", models: ["a-model"] };
 		writeFileSync(join(dataDir, "agent-catalog.json"), JSON.stringify(catalog));
 		writeFileSync(join(dataDir, "accounts.json"), JSON.stringify([account]));
@@ -150,7 +153,10 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		const binding = await fetch(`${base}/api/threads/${thread.id}/sop-binding`, {
 			method: "PUT",
 			headers,
-			body: JSON.stringify({ sopDefinitionId: "development", roleAssignments: { coder: "coder" } }),
+			body: JSON.stringify({
+				sopDefinitionId: "development",
+				roleAssignments: { architect: "arch", coder: "coder" },
+			}),
 		});
 		expect(binding.status).toBe(200);
 		const stage = await fetch(`${base}/api/threads/${thread.id}/sop-stage`, {

@@ -226,6 +226,8 @@ export interface AgentConfig {
 	roleId: string;
 	/** F089.3: bound SOP definition id; absent/null = generic agent. */
 	sopDefinitionId?: string;
+	/** F092: SOP task capability tier; operator-set, not inferred from the model. */
+	capabilityTier?: AgentCapabilityTier;
 	roleDescription: string;
 	restrictions: string[];
 	strengths: string[];
@@ -239,6 +241,9 @@ export interface AgentConfig {
 }
 
 export type AgentThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+
+/** F092: capability tier used for task-difficulty dispatch (default: standard). */
+export type AgentCapabilityTier = "light" | "standard" | "strong";
 
 /** Wire protocol used by an account endpoint. Mirrors pi's model `api` ids. */
 export type AccountProtocol = "openai-completions" | "openai-responses" | "anthropic-messages" | "google-generative-ai";

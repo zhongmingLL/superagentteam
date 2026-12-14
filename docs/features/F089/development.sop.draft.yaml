@@ -1,5 +1,7 @@
 # F089 development SOP — historical machine definition draft.
 # Canonical machine definition: sop-definitions/develop-sop.yaml (F089.1).
+# Superseded by canonical sop-definitions/develop-sop.yaml v0.9.0 (2026-12-14);
+# product_fast_lane below is historical and not adopted (DP-SOP-1).
 # Validated by npm run check:sop-definitions; this file is kept for design traceability.
 # 6 stages: kickoff / impl / quality_gate / review / merge / completion.
 # fresh_context and plan are optional skills/lanes; acceptance is a gate inside completion.

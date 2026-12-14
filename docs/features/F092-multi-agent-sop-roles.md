@@ -172,8 +172,11 @@ roles:
 - 从 coder 候选池选：`capabilityTier >= requiredCapability` 的最低档；同档按可用性 /
   顺序 / 历史负载决定。
 - `capabilityTier` 由 operator 在 `AgentConfig` 设置一次；模型/成本是运行时属性。
-- 失败升级（DP-F092-5=A）：弱 coder 记录失败（test/CI/review 明确失败）后允许升一级，最多一次；
-  再失败回主架构师/operator 重派，不无限重试。
+- 失败处理（DP-F092-5，2026-12-14 修订）：`capabilityTier` 是任务难度/成本档位，不是
+  失败预测；任务/质量失败（review `changes_requested`、测试不过等）不自动升级，由
+  主架构师显式重派。只有 coder turn 终止为 `failed`（provider/worker 硬失败）进入
+  重试：现有自动重试 3 次（`MAX_PROVIDER_AUTO_RETRIES=3`，4 attempts）→ 耗尽后上报；
+  不升级 capabilityTier。
 - 无满足者 → typed block `sop_capability_unfilled`，不降级硬塞。
 
 ### 3. reviewer 选择（coder → reviewer，模型多样性）
@@ -217,8 +220,9 @@ roles:
 - fail-closed 错误码：`sop_binding_not_active`、`sop_role_unknown`、
   `sop_capability_unfilled`、`sop_reviewer_unavailable`、`sop_acceptor_unavailable`、
   `sop_model_identity_missing`、`sop_lead_architect_missing/invalid`、`sop_role_pin_invalid`。
-- 弱 coder 失败后的自动升级（DP-F092-5）需要失败事件触发器与自动重派编排，
-  不在 F092.2 的选人规则内；作为后续 follow-up 实现（失败一次升一级、最多一次）。
+- 硬失败重试沿用 SAT 现有 provider 自动重试（3 次 / 4 attempts，耗尽后
+  `provider_retry_exhausted` + 线程内 failed response + diagnostics）；「3 次失败后
+  上报」的主动通知（如唤醒主架构师/operator attention）作为 follow-up，不涉及选人升级。
 
 ### 多架构师讨论与 gate 记录（F092.3 实现）
 
@@ -293,7 +297,7 @@ roles:
 | 阶段 | 范围 | 出口 |
 |---|---|---|
 | F092.1 | **已实现**：主架构师绑定 + 角色候选池解析 + provider/model 元数据 + `AgentConfig.capabilityTier` | thread 可只设主架构师；候选池按 SOP role 过滤；旧绑定兼容 |
-| F092.2 | **已实现（选人规则部分）**：`post_message` role target + coder capability dispatch + reviewer/acceptor 模型多样性选择 + `extra.sopSelection` | 选人规则与 fail-closed 有测试；handoff metadata 可追溯；弱 coder 自动升级 follow-up |
+| F092.2 | **已实现（选人规则部分）**：`post_message` role target + coder capability dispatch + reviewer/acceptor 模型多样性选择 + `extra.sopSelection` | 选人规则与 fail-closed 有测试；handoff metadata 可追溯；硬失败重试用现有机制，上报 follow-up |
 | F092.3 | **已实现**：`multi_mention` architect role target（主架构师 + `sopDiscussion.trigger` 展开其他 architect）+ `superagentteam_record_sop_gate`（单点 signer + consulted + evidence + exactRevision）+ `extra.sopGate`/`extra.sopDiscussion` + 编译 `gateAuthorities` | 讨论 fan-out + 主架构师收敛 + consulted 记录 + gate 记录可审计 |
 | F092.4 | **已实现**：`POST /api/threads` 可选 `sopBinding`（原子写入 + 幂等比较）；Hub `NewThreadDialog` 主架构师下拉；Playwright + web 单测 | 用户可在创建 thread 时指定主架构师 |
 
@@ -334,7 +338,7 @@ roles:
 - **R1 选人黑箱**：动态选择必须记录 policy/reason/provider/model/diversity tier；显式 pin / 点名优先；无候选 fail closed。
 - **R2 模型元数据缺失**：agent 的 account/provider 或 defaultModel 无法解析时不能假装多样性；fail closed 或显式降级并告警。
 - **R3 候选池过宽 / 成本失控**：候选池限定为绑定该 SOP role 的 catalog agent；可用显式 pin 或禁用 agent 收敛。
-- **R4 弱 coder 无限重试**：一次升级预算 + 回主架构师/operator。
+- **R4 硬失败无限重试**：沿用现有 3 次自动重试上限（4 attempts）；耗尽后上报，不无限重试。
 - **R5 多架构师讨论烧 token**：只在显式触发条件（关键/大设计、主架构师或 operator 要求）下 fan-out。
 - **R6 多样性档位歧义**：不同 provider + 同模型未在 operator 顺序中，需确认；先按建议档位实现并在记录中标注。
 
@@ -345,6 +349,7 @@ roles:
   同 provider+同模型（兜底，标 low diversity）；不同 provider+同模型不存在。
 - DP-F092-3 = A：acceptor 排除实现 coder，与 coder 比多样性，与 reviewer 差异做 tie-break。
 - DP-F092-4 = A：多架构师讨论由主架构师或 operator 显式触发并记录原因。
-- DP-F092-5 = A：弱 coder 失败自动升一级（最多一次），再失败回主架构师。
+- DP-F092-5（2026-12-14 修订）：撤销自动升 tier；turn `failed`（provider/worker 硬失败）
+  → 重试（现有 3 次）→ 上报；任务/质量失败由主架构师显式重派。
 
 详见 `docs/architecture/decision-packets/2026-12-14-dp-f092-multi-agent-sop.md`。

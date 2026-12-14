@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("F092 creates a thread with a lead architect at creation time", async ({ page }) => {
 	await page.goto("/");
-	await page.getByRole("button", { name: "新对话" }).click();
+	await page.getByRole("complementary", { name: "对话列表" }).getByRole("button", { name: "新对话" }).click();
 	const dialog = page.getByRole("dialog", { name: "新建对话" });
 	await expect(dialog).toBeVisible();
 

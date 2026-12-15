@@ -134,7 +134,7 @@ export interface BuildThreadPromptInput {
 	participants: readonly string[];
 	rows: readonly StoredMessage[];
 	selfAgentId: string;
-	/** Enabled agents the caller may target; ids/names only, no secrets. */
+	/** Enabled agents used for name/handle lookup; ids/names only, no secrets. */
 	knownAgents?: readonly PromptAgent[];
 	/** Approximate character budget for the rendered body (token trim). */
 	maxChars?: number;
@@ -180,6 +180,30 @@ function promptText(value: string): string {
 }
 
 /**
+ * F093.3: the inline roster is bounded to the agents this thread can already
+ * route to — participants, the acting agent, the lead architect and explicit
+ * role pins. The full enabled catalog is queried explicitly through
+ * `superagentteam_list_agents` instead of being injected every turn.
+ */
+export function threadRosterIds(thread: Thread, participants: readonly string[], selfAgentId: string): string[] {
+	const ids: string[] = [];
+	const seen = new Set<string>();
+	const add = (value: unknown): void => {
+		if (typeof value !== "string") return;
+		const id = value.trim();
+		if (id === "" || id.startsWith("human:") || seen.has(id)) return;
+		seen.add(id);
+		ids.push(id);
+	};
+	for (const id of participants) add(id);
+	add(selfAgentId);
+	const binding = thread.sopBinding?.status === "active" ? thread.sopBinding : null;
+	const assignments = binding?.roleAssignments ?? {};
+	for (const roleId of Object.keys(assignments).sort()) add(assignments[roleId]);
+	return ids;
+}
+
+/**
  * 0020 R2: buildThreadPrompt — thread/participants/recent messages for the
  * agent's prompt. Contract: no task-first scaffolding ("# Task" heading);
  * token trimming only affects the rendered prompt, never the assembler's
@@ -190,14 +214,19 @@ export function buildThreadPromptSections(input: BuildThreadPromptInput): Thread
 	const self = knownAgents?.find((agent) => agent.id === selfAgentId);
 	const displayNameOf = (agentId: string): string =>
 		knownAgents?.find((agent) => agent.id === agentId)?.displayName ?? agentId;
+	const knownById = new Map((knownAgents ?? []).map((agent) => [agent.id, agent]));
+	const rosterAgents = threadRosterIds(thread, participants, selfAgentId)
+		.map((id) => knownById.get(id))
+		.filter((agent): agent is PromptAgent => agent !== undefined);
 	const roster =
-		knownAgents && knownAgents.length > 0
+		rosterAgents.length > 0
 			? [
-					"Available agents:",
-					...knownAgents.map(
+					"Thread roster (participants + lead/pins):",
+					...rosterAgents.map(
 						(agent) =>
 							`- id=${agent.id} displayName=${JSON.stringify(agent.displayName)} mentions=${agent.mentionPatterns.join(", ")}`,
 					),
+					"Use superagentteam_list_agents to search the full enabled roster by sopDefinitionId, roleId, or capabilityTier.",
 				].join("\n")
 			: null;
 	const goal = thread.goal?.objective

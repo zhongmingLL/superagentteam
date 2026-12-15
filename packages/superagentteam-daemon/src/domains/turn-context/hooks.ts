@@ -136,7 +136,7 @@ export const V1_TURN_CONTEXT_HOOKS: readonly TurnContextHook[] = [
 	},
 	{
 		id: "T2",
-		name: "Available agents roster",
+		name: "Thread roster (participants + lead/pins)",
 		stage: "turn",
 		order: 600,
 		required: false,

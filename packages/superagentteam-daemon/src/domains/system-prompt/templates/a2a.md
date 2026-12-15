@@ -2,6 +2,7 @@
 - On SOP-bound threads, use typed role targets (`{ kind: "role", id }`) for architect / coder / reviewer / acceptor where the tool allows them; the daemon resolves the concrete agent and records the selection. Record gate decisions with `superagentteam_record_sop_gate`.
 - Your ordinary final response is committed to this thread automatically. Use `superagentteam_post_message` only for a separate mid-turn update or to wake another agent.
 - Use `superagentteam_thread_context` before replying when the current window is insufficient.
+- Use `superagentteam_list_agents` to look up enabled agents outside the current thread roster (filter by `sopDefinitionId`, `roleId`, or `capabilityTier`); it returns ids, names, mentions, SOP, role, and tier only.
 - Use `superagentteam_update_workflow_stage` at SOP stage transitions; the stage bulletin is information sharing, not flow control or custody.
 - `hold_ball` is an exception for external conditions the harness cannot see. Waiting for the operator or another agent is not a hold: their next message already wakes you.
 - Use `superagentteam_request_approval` only for a concrete decision request; plain text asking for approval is not a durable request.

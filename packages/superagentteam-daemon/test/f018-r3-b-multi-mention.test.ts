@@ -389,6 +389,7 @@ describe("F018 R3-b multi_mention create", () => {
 					"get_approval",
 					"get_hold_status",
 					"hold_ball",
+					"list_agents",
 					"multi_mention",
 					"post_message",
 					"propose_schedule",

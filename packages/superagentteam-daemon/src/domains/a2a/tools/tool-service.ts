@@ -24,6 +24,7 @@ import { buildSchedulerProposalApproval, SchedulerProposalError } from "../../sc
 import type { SchedulerStore } from "../../scheduler/store.ts";
 import {
 	resolveAgentModelIdentity,
+	resolveCapabilityTier,
 	resolveLeadArchitect,
 	resolveRoleCandidates,
 	selectAcceptorCandidate,
@@ -46,6 +47,7 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"cross_post_message",
 	"multi_mention",
 	"thread_context",
+	"list_agents",
 	"update_workflow_stage",
 	"hold_ball",
 	"get_hold_status",
@@ -200,6 +202,34 @@ export interface CrossPostMessageResult extends PostMessageResult {
 	targetThreadId: string;
 }
 
+export const AGENT_ROSTER_DEFAULT_LIMIT = 20;
+export const AGENT_ROSTER_MAX_LIMIT = 50;
+export const MAX_AGENT_ROSTER_FILTER_LENGTH = 100;
+
+/** F093.3: read-only enabled-agent lookup input (all filters optional). */
+export interface ListAgentsInput {
+	sopDefinitionId?: string;
+	roleId?: string;
+	capabilityTier?: AgentCapabilityTier;
+	limit?: number;
+}
+
+/** F093.3: minimal roster projection — no account/model/credential/profile data. */
+export interface AgentRosterEntry {
+	id: string;
+	displayName: string;
+	mentionPatterns: string[];
+	sopDefinitionId: string | null;
+	roleId: string;
+	capabilityTier: AgentCapabilityTier;
+}
+
+export interface ListAgentsResult {
+	agents: AgentRosterEntry[];
+	total: number;
+	truncated: boolean;
+}
+
 export interface A2AToolServiceDeps {
 	db: DatabaseSync;
 	registry: AgentRegistry;
@@ -332,6 +362,65 @@ export function computeA2AToolIntentHash(input: {
 	return createHash("sha256").update(JSON.stringify(stable)).digest("hex");
 }
 
+function readRosterFilter(value: unknown, field: string): string | undefined {
+	if (value === undefined || value === null) return undefined;
+	if (typeof value !== "string") fail("invalid_input", `${field} must be a string`);
+	const trimmed = value.trim();
+	if (trimmed === "" || trimmed.length > MAX_AGENT_ROSTER_FILTER_LENGTH) {
+		fail("invalid_input", `${field} must be 1-${MAX_AGENT_ROSTER_FILTER_LENGTH} chars`);
+	}
+	return trimmed;
+}
+
+function readRosterTier(value: unknown): AgentCapabilityTier | undefined {
+	if (value === undefined || value === null) return undefined;
+	if (value !== "light" && value !== "standard" && value !== "strong") {
+		fail("invalid_input", "capabilityTier must be light/standard/strong");
+	}
+	return value;
+}
+
+function readRosterLimit(value: unknown): number {
+	if (value === undefined || value === null) return AGENT_ROSTER_DEFAULT_LIMIT;
+	if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > AGENT_ROSTER_MAX_LIMIT) {
+		fail("invalid_input", `limit must be an integer in 1..${AGENT_ROSTER_MAX_LIMIT}`);
+	}
+	return value;
+}
+
+/**
+ * F093.3: read-only, bounded enabled-agent lookup. The projection is limited
+ * to roster fields (no account ref, model, credential or profile text) and
+ * sorted by id so the same registry always yields the same result.
+ */
+export function listAgentsFromRegistry(registry: AgentRegistry, input: ListAgentsInput = {}): ListAgentsResult {
+	const raw = (input ?? {}) as Record<string, unknown>;
+	const sopDefinitionId = readRosterFilter(raw.sopDefinitionId, "sopDefinitionId");
+	const roleId = readRosterFilter(raw.roleId, "roleId");
+	const capabilityTierFilter = readRosterTier(raw.capabilityTier);
+	const limit = readRosterLimit(raw.limit);
+	const matched: AgentRosterEntry[] = [];
+	for (const agent of registry.agents.values()) {
+		if (agent.enabled === false) continue;
+		if (sopDefinitionId !== undefined && agent.sopDefinitionId !== sopDefinitionId) continue;
+		if (roleId !== undefined && agent.roleId !== roleId) continue;
+		const capabilityTier = resolveCapabilityTier(agent);
+		if (capabilityTierFilter !== undefined && capabilityTier !== capabilityTierFilter) continue;
+		matched.push({
+			id: agent.id,
+			displayName: agent.displayName,
+			mentionPatterns: [...agent.mentionPatterns],
+			sopDefinitionId: agent.sopDefinitionId ?? null,
+			roleId: agent.roleId,
+			capabilityTier,
+		});
+	}
+	matched.sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+	const total = matched.length;
+	const agents = matched.slice(0, limit);
+	return { agents, total, truncated: total > agents.length };
+}
+
 export class A2AToolService {
 	private readonly deps: A2AToolServiceDeps;
 	private readonly clock: () => number;
@@ -339,6 +428,10 @@ export class A2AToolService {
 	constructor(deps: A2AToolServiceDeps) {
 		this.deps = deps;
 		this.clock = deps.clock ?? Date.now;
+	}
+
+	listAgents(input: ListAgentsInput = {}): ListAgentsResult {
+		return listAgentsFromRegistry(this.deps.registry, input);
 	}
 
 	postMessage(ctx: A2AToolContext, input: PostMessageInput): PostMessageResult {

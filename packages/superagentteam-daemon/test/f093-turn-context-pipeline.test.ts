@@ -227,7 +227,7 @@ describe("F093.2 turn-context hook pipeline", () => {
 		const plan = runTurnContextPipeline(input, withHook("T2", { enabled: false }));
 		const turn = plan.trace.stages.find((stage) => stage.stage === "turn")!;
 		expect(turn.hooks.find((hook) => hook.hookId === "T2")!.status).toBe("disabled");
-		expect(plan.prompt).not.toContain("Available agents:");
+		expect(plan.prompt).not.toContain("Thread roster");
 		expect(plan.sections.map((section) => section.hookId)).not.toContain("T2");
 	});
 
@@ -246,6 +246,20 @@ describe("F093.2 turn-context hook pipeline", () => {
 				V1_TURN_CONTEXT_HOOKS.filter((hook) => hook.id !== "T8"),
 			),
 		).toThrowError(TurnContextError);
+	});
+
+	it("trims T2 to thread participants + lead/pins and points to list_agents", () => {
+		const input = inputFor({
+			knownAgents: [...knownAgents, { id: "out-1", displayName: "Outsider", mentionPatterns: ["@out-1"] }],
+		});
+		const plan = runTurnContextPipeline(input);
+		expect(plan.prompt).toContain("Thread roster (participants + lead/pins):");
+		expect(plan.prompt).toContain('id=arch-1 displayName="Architect" mentions=@arch-1');
+		expect(plan.prompt).toContain('id=coder-1 displayName="Coder One" mentions=@coder-1');
+		expect(plan.prompt).not.toContain("out-1");
+		expect(plan.prompt).toContain("Use superagentteam_list_agents to search the full enabled roster");
+		const t2 = plan.sections.find((section) => section.hookId === "T2")!;
+		expect(t2.content).not.toContain("out-1");
 	});
 
 	it("changes planHash when prior responses change", () => {
@@ -273,6 +287,7 @@ describe("F093.2 turn-context hook pipeline", () => {
 				agents: new Map([
 					[arch.id, arch],
 					[a.id, a],
+					["out-1", { ...a, id: "out-1", displayName: "Outsider", mentionPatterns: ["@out-1"] }],
 				]),
 			} as unknown as AgentRegistry,
 			threads: { get: () => t, listParticipants: () => t.participants } as unknown as ThreadStore,
@@ -292,6 +307,7 @@ describe("F093.2 turn-context hook pipeline", () => {
 		const context = assemble(prepared, prior);
 
 		expect(context.prompt).toBe(legacyPrompt(inputFor()));
+		expect(context.prompt).not.toContain("out-1");
 		expect(context.turnContextTrace?.planHash).toMatch(/^[0-9a-f]{64}$/u);
 		expect(context.turnContextTrace?.stages.every((stage) => stage.hooks.length > 0)).toBe(true);
 		const routeLog = logs.find((entry) => entry.event === "route_context_assembled");

@@ -80,7 +80,7 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		initOperatorCredential({ dataDir });
 		const catalog: AgentCatalog = {
 			version: 1,
-			agents: [agentConfig("arch", "architect"), agentConfig("coder", "coder")],
+			agents: [agentConfig("arch", "architect"), agentConfig("coder", "coder"), agentConfig("outsider", "coder")],
 		};
 		const account: AccountConfig = { ref: "main", provider: "mock", apiKeyRef: "KEY", models: ["a-model"] };
 		writeFileSync(join(dataDir, "agent-catalog.json"), JSON.stringify(catalog));
@@ -257,6 +257,12 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("Operator hard gates"))).toBe(true);
 		expect(providerUserMessages.every((prompt) => !prompt.includes("### SOP role:"))).toBe(true);
 		expect(providerUserMessages.every((prompt) => !prompt.includes("### Agent overlay"))).toBe(true);
+		expect(
+			providerUserMessages.some((prompt) => prompt.includes("Thread roster (participants + lead/pins):")),
+		).toBe(true);
+		expect(providerUserMessages.some((prompt) => prompt.includes("id=arch"))).toBe(true);
+		expect(providerUserMessages.some((prompt) => prompt.includes("id=coder"))).toBe(true);
+		expect(providerUserMessages.every((prompt) => !prompt.includes("outsider"))).toBe(true);
 		const promptsBeforeReviewTurn = providerSystemPrompts.length;
 		const updatedBinding = await fetch(`${base}/api/threads/${thread.id}/sop-binding`, {
 			headers: { cookie },

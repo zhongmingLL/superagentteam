@@ -12,10 +12,11 @@ source_decision: "operator 2026-12-15: SAT 向 Clowder 的 L0 / D-hooks 分层�
 
 # F093: Per-session L0 分层与动态 turn context
 
-> **Status: in-progress — F093.1 merged（PR #506）；F093.2 implemented / verified locally。**
+> **Status: in-progress — F093.1 merged（PR #506）；F093.2 merged（PR #507）；F093.3 implemented（PR #508，待 review）。**
 > F093.1 已落地稳定 per-session L0 + 去重；F093.2 已落地 `0023` 最小 2-stage
-> typed hook pipeline + golden prompt；F093.3 只读花名册工具与 SOP narrative
-> 按 stage 切片仍待做。
+> typed hook pipeline + golden prompt；F093.3 已落地只读
+> `superagentteam_list_agents` 与精简 thread roster。SOP narrative 按 stage
+> 切片仍留后续。
 >
 > **Runtime/A2A mandatory pre-read：** 先读 `docs/architecture/0007-a2a-runtime-chain.md`、
 > `0019-a2a-runtime-chain-as-built.md`、`0022-sop-platform.md`、
@@ -69,7 +70,7 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
    `systemPromptRevision` / `builtSystemPromptRevision` 继续记录实际注入与
    本轮构建，revision 覆盖新增 L0 段落；不记录 prompt 正文。
 
-### F093.2 — `0023` 最小 turn-context pipeline（已实现 / 待 review）
+### F093.2 — `0023` 最小 turn-context pipeline（已合入 PR #507）
 
 - 按 `0023` 建立 2-stage（session / turn）最小 hook pipeline：12 个 hook
   （S1/S2 + T1–T9 + X1），不复制 Clowder 45 hooks；session hooks 消费 F091/F093
@@ -84,12 +85,20 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
   prior responses），required hook fail-closed，optional hook skipped/disabled 可观测。
 - SOP narrative 仍保持原语义；按 stage 切片留到后续，避免本片改变模型输入。
 
-### F093.3 — 花名册可查询工具（下一片）
+### F093.3 — 花名册可查询工具与精简 thread roster（已实现 / 待 review PR #508）
 
-- 新增只读 `superagentteam_list_agents`（按 SOP / role / capabilityTier 过滤，
-  只返回 id / displayName / mentionPatterns / sop / role / capabilityTier）。
-- L0 只保留 self identity；turn hook 只保留当前 thread participants +
-  lead/pins；不再把全量 enabled agents 塞进每轮 prompt。
+- 新增只读 `superagentteam_list_agents`：
+  - 过滤：`sopDefinitionId` / `roleId` / `capabilityTier`（缺省 tier 按
+    `standard`）；`limit` 默认 20、上限 50。
+  - 只返回 enabled agents 的最小字段：id / displayName / mentionPatterns /
+    sopDefinitionId / roleId / capabilityTier（按 id 确定性排序）；外加
+    `total` / `truncated`。不返回 accountRef、model、credential、profile 文本。
+  - 走既有 worker credential allowlist（`list_agents`）、control bridge 与 pi
+    extension；工具指南 / L0 `a2a.md` / roster 行内均给出认知入口。
+- 精简 turn roster（T2）：只渲染当前 thread participants + acting agent +
+  active SOP binding 的 lead architect / 显式 pins（`human:*` 与 detached
+  binding 不计入），并指向 `superagentteam_list_agents` 查询全量目录；每轮
+  prompt 不再注入全量 enabled agents。L0 自 F093.1 起就不含全量 roster。
 
 ### 不在范围
 
@@ -116,16 +125,17 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
   `systemPromptRevision` / `builtSystemPromptRevision`，日志不写 prompt 正文。
 - [x] AC-6：现有 F091 / F089 tests 更新后全过；无 pi kernel 变更、无 DB migration。
 - [x] AC-7（F093.2）：`0023` 最小 hook pipeline 有 session/turn trace，golden prompt 通过。
-- [ ] AC-8（F093.3）：`superagentteam_list_agents` 只读、有界、无 secret；H1 prompt
-  不再注入全量 enabled agents。
+- [x] AC-8（F093.3）：`superagentteam_list_agents` 只读、有界、无 secret；
+  turn prompt（T1/T2）不再注入全量 enabled agents。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
 - B: implemented — `packages/superagentteam-daemon/test/f089-sop-runtime.test.ts`（真实
   daemon + 真实 pi worker + mock provider），断言 provider system prompt 含新 L0
-  role/profile/SOP invariants，user prompt 不再重复 role/overlay，stage 变化仍更新
+  role/profile/SOP invariants，user prompt 不再重复 role/overlay、T2 只含
+  participants + lead/pins（不含无关 enabled agent），stage 变化仍更新
   revision；unit/golden 覆盖 `f091-system-prompt`、`f089-sop-turn-plan`、
-  `f093-turn-context-pipeline` 与 `f018-r2-session-history`。
+  `f093-turn-context-pipeline`、`f093-agent-roster` 与 `f018-r2-session-history`。
 - U: n/a — 无 Hub 页面或用户可见交互变化；效果在 provider 请求与 `SopTurnTrace`
   中验证。
 - P: planned — 若隔离 feature checkout 有可用测试 account，再跑真实 provider 确认

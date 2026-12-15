@@ -8,6 +8,7 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_cross_post_message",
 	"superagentteam_multi_mention",
 	"superagentteam_thread_context",
+	"superagentteam_list_agents",
 	"superagentteam_update_workflow_stage",
 	"superagentteam_hold_ball",
 	"superagentteam_get_hold_status",
@@ -26,6 +27,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"On SOP-bound threads, superagentteam_post_message role targets resolve daemon-side: coder by requiredCapability, reviewer/acceptor by model diversity. The lead architect starts a design discussion with superagentteam_multi_mention targeting {kind:'role', id:'architect'} plus sopDiscussion.trigger; record gate decisions with superagentteam_record_sop_gate (one signer + evidence + consulted).",
 	"Your ordinary final answer is committed to this thread automatically. Do NOT call superagentteam_post_message just to publish your final answer; use it only for a separate mid-turn update or to wake another agent.",
 	"Use superagentteam_thread_context to read a bounded window before replying.",
+	"Use superagentteam_list_agents to find enabled agents outside the current thread roster by sopDefinitionId, roleId, or capabilityTier; it returns ids, names, mentions, SOP, role, and tier only (no credentials or model details).",
 	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody.",
 	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
 	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
@@ -154,6 +156,21 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				after: { type: "integer", minimum: 0, maximum: 50 },
 				limit: { type: "integer", minimum: 1, maximum: 200 },
 				cursor: { type: "string", minLength: 1 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_list_agents",
+		description:
+			"Read-only lookup of enabled agents. Use when you need an agent outside the current thread roster (participants + lead/pins). Returns only id, displayName, mentionPatterns, sopDefinitionId, roleId, and capabilityTier — no credentials, accounts, or model details. Optional filters: sopDefinitionId, roleId, capabilityTier; default limit 20, max 50.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			properties: {
+				sopDefinitionId: { type: "string", minLength: 1, maxLength: 100 },
+				roleId: { type: "string", minLength: 1, maxLength: 100 },
+				capabilityTier: { type: "string", enum: ["light", "standard", "strong"] },
+				limit: { type: "integer", minimum: 1, maximum: 50 },
 			},
 		},
 	},

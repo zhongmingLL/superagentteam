@@ -353,6 +353,15 @@ export function validateDefinition(data, { file, stem }) {
 						}
 					}
 				}
+				if (gate.operator_hard_gates !== undefined) {
+					addStringArrayErrors(
+						errors,
+						at(gatePath),
+						gate.operator_hard_gates,
+						"operator_hard_gates",
+						{ min: 1 },
+					);
+				}
 				if (isNonEmptyString(gate.id)) addUniqueId(errors, at(gatePath), gate.id, gateIds);
 				if (isNonEmptyString(gate.id) && isNonEmptyString(gate.stage)) gateStages.set(gate.id, gate.stage);
 			}
@@ -795,6 +804,12 @@ export function compileDefinitions(entries) {
 							},
 						];
 					})
+					.sort(([left], [right]) => String(left).localeCompare(String(right))),
+			),
+			gateOperatorHardGates: Object.fromEntries(
+				(data.gates ?? [])
+					.filter((gate) => Array.isArray(gate.operator_hard_gates) && gate.operator_hard_gates.length > 0)
+					.map((gate) => [gate.id, [...new Set(gate.operator_hard_gates)].sort()])
 					.sort(([left], [right]) => String(left).localeCompare(String(right))),
 			),
 			lanes: (data.lanes ?? []).map((lane) => lane.id),

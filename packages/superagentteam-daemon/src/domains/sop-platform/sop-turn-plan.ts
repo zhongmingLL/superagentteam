@@ -6,12 +6,14 @@ import type { AgentConfig, SopTurnTrace, Thread } from "@superagentteam/shared/t
 import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
 import type { CuratedSkill, ResolvedCatalog } from "@superagentteam/skills";
 import { parse as parseYaml } from "yaml";
+import type { SystemPromptSopContext } from "../system-prompt/builder.ts";
 
-// F089.3: daemon-owned SOP turn-plan resolver. This is the SOP slice of a turn:
-// prompt sections + skill paths + SOP trace. Thread prompt, system prompt and
-// prior responses are assembled by the route/context layer; the unified hook
-// pipeline is designed in docs/architecture/0023-turn-context-assembly.md.
-// Workers never discover these paths.
+// F089.3/F093: daemon-owned SOP turn-plan resolver. It produces the dynamic
+// SOP turn slice (header / bulletin / narrative / workflow hints), explicit
+// skill paths, the SOP trace, and the stable SOP facts compiled into L0.
+// Thread prompt, system prompt and prior responses are assembled by the
+// route/context layer; the unified hook pipeline is designed in
+// docs/architecture/0023-turn-context-assembly.md. Workers never discover paths.
 
 export type SopTurnPlanErrorCode =
 	| "sop_thread_binding_mismatch"
@@ -31,12 +33,14 @@ export class SopTurnPlanError extends Error {
 }
 
 export interface SopTurnPlan {
-	/** SOP-only prompt text injected before the thread snapshot; empty for a generic unbound thread. */
+	/** Dynamic SOP turn slice injected before the thread snapshot; empty for a generic unbound thread. */
 	sopPromptPrefix: string;
 	/** Explicit `--skill` dirs, base first then SOP role skills. */
 	skillPaths: string[];
 	trace: SopTurnTrace;
 	warnings: string[];
+	/** F093: per-session SOP facts compiled into the system prompt L0; null when no active SOP. */
+	l0: SystemPromptSopContext | null;
 }
 
 export type SopTurnPlanner = (input: { thread: Thread; agent: AgentConfig }) => SopTurnPlan;
@@ -245,6 +249,7 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 		let actingRole: string | null = null;
 		let sopSkillList: CuratedSkill[] = [];
 		let degraded: SopTurnTrace["degraded"];
+		let l0: SystemPromptSopContext | null = null;
 
 		if (binding && !definition) {
 			degraded = "sop_invalid";
@@ -280,6 +285,35 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 				roleWorkflow = resolveRoleWorkflow({ repoRoot, definition, roleId: agent.roleId });
 				sopSkillList = sopSkills({ catalog: options.catalog, definition, warnings });
 			}
+			const roleAssignments = binding.roleAssignments ?? {};
+			const sopRoles = new Set<string>(definition.roles);
+			const leadArchitectId =
+				typeof roleAssignments.architect === "string" && roleAssignments.architect.trim() !== ""
+					? roleAssignments.architect.trim()
+					: null;
+			const pinnedRoles = Object.entries(roleAssignments)
+				.filter(
+					([roleId, agentId]) =>
+						roleId !== "architect" &&
+						sopRoles.has(roleId) &&
+						typeof agentId === "string" &&
+						agentId.trim() !== "",
+				)
+				.map(([roleId, agentId]) => ({ roleId, agentId: agentId.trim() }))
+				.sort((left, right) => left.roleId.localeCompare(right.roleId));
+			l0 = {
+				sopDefinitionId: definition.id,
+				sopVersion: binding.sopVersion,
+				sopRevision: binding.sopRevision,
+				actingRole,
+				roleBasePrompt: roleWorkflow?.basePrompt ?? null,
+				roleBasePromptHash: roleWorkflow?.basePromptHash ?? null,
+				leadArchitectId,
+				pinnedRoles,
+				gateAuthorities: definition.gateAuthorities ?? {},
+				humanOnlyAuthorities: definition.humanOnlyAuthorities ?? [],
+				operatorHardGates: definition.gateOperatorHardGates ?? {},
+			};
 			sections.push(`## SOP: ${definition.label} (${definition.id}@${binding.sopVersion})`);
 			if (binding.bulletin) {
 				const bulletin = binding.bulletin;
@@ -304,17 +338,9 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 				degraded = "sop_narrative_missing";
 			}
 			if (roleWorkflow) {
-				sections.push(`### SOP role: ${actingRole}\n${roleWorkflow.basePrompt}`);
-				if (agent.roleDescription.trim() !== "") {
-					sections.push(`### Agent overlay\n${agent.roleDescription.trim()}`);
-				}
 				if (roleWorkflow.hints.length > 0) {
 					sections.push(`### Workflow hints\n${roleWorkflow.hints.join("\n")}`);
 				}
-			} else {
-				sections.push(
-					"### Generic participant\nYou are a generic agent in this SOP thread. You have no SOP role, role skill, or gate authority.",
-				);
 			}
 		} else if (agentDefinition && agent.sopDefinitionId) {
 			// SOP-bound agent in an unbound thread: keep base-only, but expose the mismatch for audit.
@@ -353,6 +379,6 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 			...(binding?.bulletin?.stage ? { stageHint: binding.bulletin.stage } : {}),
 			...(degraded ? { degraded } : {}),
 		};
-		return { sopPromptPrefix, skillPaths, trace, warnings };
+		return { sopPromptPrefix, skillPaths, trace, warnings, l0 };
 	};
 }

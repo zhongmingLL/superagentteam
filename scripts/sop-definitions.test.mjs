@@ -191,6 +191,45 @@ test("compileDefinitions emits deterministic role/stage/gate ids", () => {
 	assert.deepEqual(compiled["demo-sop"].gates, []);
 });
 
+test("compileDefinitions exposes gate operator hard gates deterministically", () => {
+	const definition = validDefinition();
+	definition.gates = [
+		{
+			id: "merge_gate",
+			stage: "impl",
+			evidence: ["verification"],
+			authority: "coder + operator",
+			evaluator: "manual",
+			operator_hard_gates: ["third_party_pr", "irreversible_git", "third_party_pr"],
+		},
+	];
+	definition.stages[0].gates = ["merge_gate"];
+	const compiled = compileDefinitions([{ file: "demo-sop.yaml", stem: "demo-sop", data: definition }]);
+	assert.deepEqual(compiled["demo-sop"].gateAuthorities.merge_gate, {
+		roles: ["coder"],
+		authorities: ["operator"],
+	});
+	assert.deepEqual(compiled["demo-sop"].gateOperatorHardGates, {
+		merge_gate: ["irreversible_git", "third_party_pr"],
+	});
+});
+
+test("operator_hard_gates must be a non-empty string array when provided", () => {
+	const definition = validDefinition();
+	definition.gates = [
+		{
+			id: "merge_gate",
+			stage: "impl",
+			evidence: ["verification"],
+			authority: "coder + operator",
+			evaluator: "manual",
+			operator_hard_gates: [""],
+		},
+	];
+	definition.stages[0].gates = ["merge_gate"];
+	assert.match(errorsFor(definition).join("\n"), /operator_hard_gates/);
+});
+
 test("canonical catalog membership resolves every stage skill", () => {
 	const { entries } = loadDefinitionFiles(join(repoRoot, "sop-definitions"));
 	const catalog = loadSkillCatalog(repoRoot);

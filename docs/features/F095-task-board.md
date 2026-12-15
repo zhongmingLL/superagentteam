@@ -1,0 +1,161 @@
+---
+feature_ids: [superagentteam/F095]
+related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F089, superagentteam/F090, superagentteam/F092]
+topics: [task, work-item, schedule, thread, hub]
+doc_kind: spec
+status: draft
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+created: 2026-12-15
+updated: 2026-12-15
+source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定时任务（F086），考虑 Task 与定时任务的关系。"
+---
+
+# F095: Task 任务板 — thread-scoped 工作项（毛线球等价物）
+
+> **Status: draft — 设计待 operator 拍板（见 DP-F095）。** 本 feature 补齐
+> `docs/features/F089/clowder-dev-sop-action-gap.md` P0 #1 缺口：SAT 没有
+> 跨轮/跨会话的「工作项」实体，只有 thread goal（单目标）、SOP stage bulletin
+> （告示牌）和 scheduled trigger（定时唤醒）。
+>
+> **Mandatory pre-read：** `docs/architecture/0005-thread-first-runtime.md`、
+> `docs/architecture/0019-a2a-runtime-chain-as-built.md`、`docs/architecture/0022-sop-platform.md`、
+> F086（`docs/features/F086-scheduled-trigger-engine.md`）、F090（Approval Hub）、
+> F089（开发 SOP 动作缺口）。本 feature 不复活 task-first；不改 A2A 投递/授权模型。
+
+## Why
+
+- Clowder 开发 SOP 用「毛线球」（`create_task` / `update_task` / `list_tasks`）
+  追踪跨轮、跨会话工作项（review finding 修复、验收待办、后续跟进），挂在
+  thread 任务面板，不随 session 结束丢失。
+- SAT 目前只有：
+  - `Thread.goal`（单目标，不是工作项列表）；
+  - `ThreadSopBinding.bulletin`（stage / baton / resumeCapsule，是告示牌，不是任务账本）；
+  - F086 `scheduled_triggers`（定时唤醒/注入消息，是时间触发器，不是工作项）。
+- 开发 SOP（`sop-definitions/develop-sop.yaml`）要求 `review_verdict`、`acceptance_record`、
+  `closeout` 等产物的追踪；没有 task 实体时，这些只能散在消息里，无法查询/续接/收口。
+
+## Goals
+
+1. **Task 实体**：thread-scoped 持久工作项（title / why / status / owner / timestamps / revision）。
+2. **工具面**：A2A `superagentteam_create_task` / `update_task` / `list_tasks`；operator API + Hub thread 任务面板。
+3. **与 F086 定时任务的关系**：两个独立实体 + 可选单向链接（trigger → task）；不合并、不互相自动驱动（见 §关系）。
+4. **不回归 task-first**：Task 是纯跟踪（information sharing, not flow control）；不授予权限、不绑定执行、不创建 queue/wake。
+
+## Non-goals
+
+- 不做 `pr_tracking` / `issue_tracking` 等自动跟踪 Task（Clowder 的自动化 kind；后续按需另立）。
+- 不做 task 模板 / probe 自动解除 blocked（Clowder F233）/ dispatch gate（Clowder F193）。
+- 不做自动派活/唤醒（创建/更新 Task 不创建 queue entry；派活仍用 `post_message`）。
+- 不做全局任务看板（v1 thread-scoped；global 视图留 v2）。
+- 不做 task-first 的 task-scope auth / task-bound worker / custody / execution ownership。
+- 不允许 cron 触发器按次生成 Task（v2 再评估）。
+
+## 模型（草案）
+
+### Task
+
+```ts
+type TaskStatus = "todo" | "doing" | "blocked" | "done";
+
+interface TaskItem {
+  id: string;                    // task:<uuid>
+  threadId: string;              // 归属 thread（thread-first 主体不变）
+  title: string;
+  why: string;                   // 背景 / 验收提示（可为空串）
+  status: TaskStatus;            // todo | doing | blocked | done
+  ownerAgentId: string | null;   // 可选负责人（单个 agent；不自动唤醒）
+  createdBy:
+    | { kind: "agent"; agentId: string }
+    | { kind: "operator"; userId: string }
+    | { kind: "system"; service: string };
+  sourceMessageId: string | null; // 触发创建的消息（可追溯）
+  relatedFeatureId: string | null; // 可选 F 号引用（plain string，v1 不做 dispatch gate）
+  revision: number;               // CAS 更新用
+  createdAt: number;
+  updatedAt: number;
+}
+```
+
+- 存储：`tasks` 表（新 migration）；**不是** task-first legacy 的 `tasks`（F032.2 已删除，不复用）。
+- 状态迁移：v1 四态自由迁移（含 reopen `done → doing`），每次更新 `revision + 1`（CAS 可选）。
+- 无隐式消息/唤醒：创建/更新 Task 只写 task 表 + 发 change event（Hub 刷新）；需要通知他人时由调用方 `post_message`。
+
+### A2A 工具面
+
+| 工具 | 输入 | 输出 |
+|---|---|---|
+| `superagentteam_create_task` | `title`(必填)、`why?`、`ownerAgentId?`、`relatedFeatureId?` | `{ task }` |
+| `superagentteam_update_task` | `taskId`(+ 变更字段：`status?`、`title?`、`why?`、`ownerAgentId?`(null=取消)、`expectedRevision?`) | `{ task }` |
+| `superagentteam_list_tasks` | `threadId?`(默认当前 thread)、`status?`、`ownerAgentId?`、`limit?`(默认 50 / 上限 200) | `{ tasks, total }` |
+
+- `ownerAgentId` 校验：必须存在且 enabled（缺失/disabled → typed error）；不校验是否 thread participant（与 `post_message` 目标语义一致）。
+- 幂等：沿用 A2A `piExtToolCallId` replay（同 `post_message`）；不做额外 client key。
+- 写权限：沿用 worker credential allowlist（`create_task` / `update_task` / `list_tasks`）。
+- Loop guard：Task 工具不改变 ping-pong 语义（实现时按 substantive 处理，单列测试）。
+
+### operator API + Hub
+
+- `GET /api/tasks?threadId=&status=&ownerAgentId=&limit=`、`POST /api/tasks`、`PATCH /api/tasks/:id`。
+- Hub：thread 右侧/侧栏「任务」面板（列表 + 状态 + owner + 新建/更新）；不新增独立全局页（v2）。
+
+## Task 与 F086 定时任务的关系（核心设计）
+
+**结论（推荐 A）：两个独立实体 + 可选单向链接（trigger → task）。**
+
+| 维度 | Task（F095） | Scheduled Trigger（F086） |
+|---|---|---|
+| 回答什么 | **做什么**（工作项、状态、负责人） | **何时醒/注入什么**（once/cron → message_wake / hold_wake） |
+| 生命周期 | todo → doing → blocked → done（可 reopen） | active → firing → completed/cancelled；runs ledger |
+| 主体 | thread-scoped | thread + target agent（message_wake） |
+| 触发副作用 | 无（纯记录） | 写 message + queue → 唤醒目标 agent |
+| Owner | ownerAgentId（可空，不自动唤醒） | operator / system（+ `propose_schedule` 经 F090 审批） |
+
+**可选链接（v1）**：
+- `MessageWakePayload` 增加可选 `taskId?: string`；必须指向**同一 thread** 的 task（跨 thread 拒绝）。
+- `superagentteam_propose_schedule` 接受可选 `taskId`（沿用 F090 审批 → 物化 trigger 流程）。
+- trigger fire 时，handler 在注入消息后附带 task 上下文（如
+  `Related task: task:<id> — <title> (status: doing)`），并在 `message.extra.taskRef` 留下 `{ taskId }`。
+- **默认不自动联动**：Task `done` 不自动取消/暂停 linked trigger（避免隐式状态机）；需要时由 agent/operator 单独 pause/remove trigger（v2 可加 `onTaskDone` 策略）。
+- 反向链接：`list_tasks` 可返回 `linkedTriggers` 摘要（可选读投影）；Task 实体本身不存 trigger 列表（单一真相在 `scheduled_triggers`）。
+
+**为什么不合并：**
+- 定时触发器可以没有 Task（周期巡检、摘要、提醒）；Task 大多没有定时（普通工作项）。
+- 两者的不变式完全不同：trigger 有 `next_fire_at` / run ledger / defer policy / owner；task 有 status / ownerAgentId / revision。
+- F086 已落地并有完整 race/幂等/fire ledger 测试；合并会强迫两个正交状态机进一张表。
+
+**例子：**
+1. 任务 + 提醒：agent `create_task("检查 F095 PR CI")` → `propose_schedule(fireAt, taskId)` → operator 批准 → 到点 wake，消息带 task 上下文。
+2. 纯任务：receive-review 产生「修复 P1 finding」todo/doing/done，无定时。
+3. 纯定时：operator 每天 9 点唤醒猫做巡检，不建 task。
+
+## 分层对照（不混用）
+
+| 层 | 载体 | 回答什么 |
+|---|---|---|
+| Thread goal | `Thread.goal` | 这个 thread 的总体目标 |
+| Task | `tasks`（F095） | 有哪些具体工作项、状态与负责人 |
+| SOP stage bulletin | `sop_binding_json.bulletin` | 当前 SOP stage / baton / resumeCapsule |
+| Scheduled trigger | `scheduled_triggers`（F086） | 什么时候唤醒谁、注入什么消息 |
+| Approval | `approval_requests`（F090） | operator 对提案（含 propose_schedule）的决定 |
+| Hold | `holds`（F087） | 当前 turn 的有界自等待 |
+
+## Acceptance Criteria（草案，待 P0 拍板后定稿）
+
+- [ ] AC-1：Task 实体/tool/API 上线；`create/update/list` 支持 title/why/status/owner/relatedFeatureId，thread-scoped，revision CAS。
+- [ ] AC-2：Task 创建/更新**不**创建 queue entry、不唤醒 agent、不授予任何权限或 execution 绑定（显式测试）。
+- [ ] AC-3：ownerAgentId 校验（存在 + enabled）；空/disabled 拒绝；可 null 取消。
+- [ ] AC-4：与 F086 的关系：`message_wake` 可选 `taskId` 同 thread 校验；fire 附 task 上下文 + `extra.taskRef`；Task done 不自动改 trigger。无 taskId 的 F086 行为完全不变。
+- [ ] AC-5：Hub thread 任务面板 + operator API 可用（创建/改状态/改 owner/列表）。
+- [ ] AC-6：A2A 工具 schema/allowlist/loop-guard/幂等测试与 F095 专测、全量回归通过。
+- [ ] AC-7：文档同步（backlog、F095、F086 交叉引用、SOP 动作缺口清单）。
+
+## AC-E2E（0021；新 feature 必填，不可删除）
+
+- B: planned — `packages/superagentteam-daemon/test/f095-task-board.test.ts`（real daemon + real pi worker + mock provider：create/update/list + schedule link）与 `f089-sop-runtime` 回归。
+- U: planned — Hub thread 任务面板 Playwright（`f095-task-panel.spec.ts`）。
+- P: n/a — Task 是内部协作元数据/工作项，不新增外部 provider 成功路径；如后续接入 PR tracking 另评。
+
+## Dependencies / Risk
+
+- 依赖 F018（thread/runtime）、F086（scheduler）、F090（approval/propose_schedule）、F089/F092（SOP 角色）。
+- 风险：滑回 task-first（→ 明确 non-goal + 无自动唤醒/无权限测试）；与 F086 命名混淆（→ UI「任务」vs「定时任务」，代码 `tasks` vs `scheduled_triggers`）；数据表迁移（→ 独立新表，无数据回填）。

@@ -20,6 +20,7 @@ import { useThreadEvents } from "@/domains/events/use-thread-events";
 import type { HoldView } from "@/domains/holds/api";
 import { useHoldsStore } from "@/domains/holds/store";
 import { useThreadStore } from "@/domains/thread/store";
+import { useTasksStore } from "@/domains/tasks/store";
 import { trajectoryApi } from "@/domains/trajectory/api";
 import { useWorkspaceStore } from "@/domains/workspace/store";
 import { usePolling } from "@/lib/polling";
@@ -244,6 +245,7 @@ export function ThreadPage() {
 				void refreshHolds();
 				if (threadId) void loadThreadApprovals(threadId);
 			}
+			if (topics.includes("tasks") && threadId) void useTasksStore.getState().refresh();
 			if (topics.includes("queue") || topics.includes("live")) void refreshA2A();
 			if (topics.includes("thread") && threadId) {
 				void loadDetail(threadId);
@@ -275,10 +277,12 @@ export function ThreadPage() {
 		void loadA2A(threadId);
 		void loadHolds(threadId);
 		void loadThreadApprovals(threadId);
+		void useTasksStore.getState().load(threadId);
 		return () => {
 			reset();
 			resetA2A();
 			resetHolds();
+			useTasksStore.getState().reset();
 			const workspace = useWorkspaceStore.getState();
 			if (workspace.threadId === threadId) workspace.close();
 		};

@@ -8,6 +8,7 @@ import type {
 } from "@superagentteam/shared/types";
 
 import type { AgentRegistry } from "../agents/registry.ts";
+import type { TaskStore } from "../tasks/index.ts";
 import type { ThreadStore } from "../threads/store.ts";
 import { createOperatorSchedule, previewOperatorSchedule } from "./operator.ts";
 import type { SchedulerStore } from "./store.ts";
@@ -33,6 +34,8 @@ export interface SchedulerProposalDeps {
 	store: SchedulerStore;
 	threads: ThreadStore;
 	registry: AgentRegistry;
+	/** F095: optional linked task store for `message_wake.taskId`. */
+	tasks?: TaskStore;
 }
 
 export interface SchedulerProposalContext {
@@ -112,6 +115,7 @@ export function readSchedulerProposal(value: unknown): SchedulerProposal {
 	if (raw.kind !== "scheduler") fail("scheduler_proposal_invalid", "proposal.kind must be scheduler");
 	const action = readAction(raw.action);
 	if (action === "create") {
+		const taskId = optionalString(raw.taskId, "taskId", 200);
 		return {
 			kind: "scheduler",
 			action,
@@ -120,6 +124,7 @@ export function readSchedulerProposal(value: unknown): SchedulerProposal {
 			content: readString(raw.content, "content", CONTENT_MAX),
 			trigger: readTrigger(raw.trigger),
 			nextFires: readNextFires(raw.nextFires),
+			...(taskId !== undefined ? { taskId } : {}),
 		};
 	}
 	return {
@@ -160,6 +165,7 @@ export function buildSchedulerProposalApproval(
 		const targetAgentId = optionalString(raw.targetAgentId, "targetAgentId", 200) ?? ctx.callerAgentId;
 		const content = readString(raw.content, "content", CONTENT_MAX);
 		const trigger = readTrigger(raw.trigger);
+		const taskId = optionalString(raw.taskId, "taskId", 200);
 		const thread = deps.threads.get(threadId);
 		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) {
 			fail("scheduler_proposal_thread_unavailable", "thread is unavailable", 404);
@@ -170,6 +176,12 @@ export function buildSchedulerProposalApproval(
 		const agent = deps.registry.agents.get(targetAgentId);
 		if (!agent || !agent.enabled) {
 			fail("scheduler_proposal_agent_unavailable", "target agent is unavailable", 400);
+		}
+		if (taskId !== undefined) {
+			const task = deps.tasks?.get(taskId);
+			if (!task || task.threadId !== threadId) {
+				fail("scheduler_proposal_task_unavailable", `task ${taskId} is not in thread ${threadId}`, 400);
+			}
 		}
 		let nextFires: number[];
 		try {
@@ -193,6 +205,7 @@ export function buildSchedulerProposalApproval(
 			content,
 			trigger,
 			nextFires,
+			...(taskId !== undefined ? { taskId } : {}),
 		};
 		const title = titleInput ?? `创建定时任务：${content.slice(0, 60)}`;
 		const impact = `批准后将在 ${formatFires(nextFires)} 向 thread ${threadId} 的 agent ${targetAgentId} 发送消息；schedule owner 为 operator，之后可暂停或取消。`;
@@ -202,6 +215,7 @@ export function buildSchedulerProposalApproval(
 			`- target agent: ${targetAgentId}`,
 			`- trigger: ${formatTrigger(trigger)}`,
 			`- next fires (preview): ${formatFires(nextFires)}`,
+			...(taskId !== undefined ? [`- linked task: ${taskId}`] : []),
 			`- rationale: ${rationale}`,
 			"",
 			"content:",
@@ -215,6 +229,7 @@ export function buildSchedulerProposalApproval(
 					targetAgentId,
 					content,
 					trigger,
+					...(taskId !== undefined ? { taskId } : {}),
 				})}`,
 				title,
 				summary: rationale,
@@ -304,6 +319,7 @@ export function executeSchedulerProposal(input: {
 						targetAgentId: proposal.targetAgentId,
 						content: proposal.content,
 						idempotencyKey: `approval:${input.approvalId}`,
+						...(proposal.taskId !== undefined ? { taskId: proposal.taskId } : {}),
 					}
 				: {
 						kind: "cron",
@@ -313,6 +329,7 @@ export function executeSchedulerProposal(input: {
 						targetAgentId: proposal.targetAgentId,
 						content: proposal.content,
 						idempotencyKey: `approval:${input.approvalId}`,
+						...(proposal.taskId !== undefined ? { taskId: proposal.taskId } : {}),
 					},
 			operatorUserId,
 			deps,

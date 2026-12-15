@@ -94,7 +94,12 @@ export function createSchedulerRoutes(options: SchedulerRoutesOptions): Schedule
 					const result = createOperatorSchedule(
 						body,
 						context.session.userId,
-						{ store: runtime.schedulerStore, threads: runtime.threads, registry: runtime.registry },
+						{
+							store: runtime.schedulerStore,
+							threads: runtime.threads,
+							registry: runtime.registry,
+							tasks: runtime.taskStore,
+						},
 						clock(),
 					);
 					sendJson(response, result.replayed ? 200 : 201, {

@@ -1,17 +1,20 @@
 ---
 title: "DP-F095: Task 工作项设计 — 与定时任务的关系与边界"
 doc_kind: decision-packet
-status: draft
+status: decided
 created: 2026-12-15
 updated: 2026-12-15
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related: ../0023-turn-context-assembly.md
 related_features: [F095, F086]
-decision_state: "0 decided / 5 open"
+decision_state: "5 decided / 0 open"
 ---
 
 # DP-F095: Task 工作项设计 — 与定时任务的关系与边界
 
+> **2026-12-15 已拍板：** `DP-F095-1=A | 2=A | 3=A | 4=A | 5=A`（operator「可以，开工」）。
+> F095 按推荐 A 实现：独立实体 + 可选单向链接、thread-scoped、纯跟踪、可选单 owner + 四态自由迁移、v1 不自动联动。
+>
 > 本 packet 只给价值取舍、推荐、例子与「不拍的后果」，不要求 operator 选技术实现。
 > 背景：`docs/features/F095-task-board.md`（设计草案）+
 > `docs/features/F089/clowder-dev-sop-action-gap.md`（P0 #1 缺口）。
@@ -25,11 +28,11 @@ decision_state: "0 decided / 5 open"
 
 | ID | 问题 | 推荐 | 结论 |
 |---|---|---|---|
-| DP-F095-1 | Task 与 F086 定时任务的关系 | **A**：独立实体 + 可选单向链接（trigger → taskId） | open |
-| DP-F095-2 | Task 的作用域 | **A**：thread-scoped（v1） | open |
-| DP-F095-3 | Task 边界：纯跟踪 vs 自动派活/执行 | **A**：纯跟踪（information sharing, not flow control） | open |
-| DP-F095-4 | owner 与状态模型 | **A**：可选单 ownerAgentId + 四态自由迁移（含 reopen） | open |
-| DP-F095-5 | linked trigger 在 task done 时的行为 | **A**：v1 不自动联动（只展示 + fire 时附 task 上下文） | open |
+| DP-F095-1 | Task 与 F086 定时任务的关系 | **A**：独立实体 + 可选单向链接（trigger → taskId） | A（decided） |
+| DP-F095-2 | Task 的作用域 | **A**：thread-scoped（v1） | A（decided） |
+| DP-F095-3 | Task 边界：纯跟踪 vs 自动派活/执行 | **A**：纯跟踪（information sharing, not flow control） | A（decided） |
+| DP-F095-4 | owner 与状态模型 | **A**：可选单 ownerAgentId + 四态自由迁移（含 reopen） | A（decided） |
+| DP-F095-5 | linked trigger 在 task done 时的行为 | **A**：v1 不自动联动（只展示 + fire 时附 task 上下文） | A（decided） |
 
 ## 2. 拍板详情
 

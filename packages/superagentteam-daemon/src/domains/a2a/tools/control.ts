@@ -13,6 +13,7 @@ import { HoldError } from "../../holds/index.ts";
 import type { HoldService } from "../../holds/service.ts";
 import type { TurnExecutionStore } from "../../invocation/index.ts";
 import { RichBlockError, type RichBlockService } from "../../rich-blocks/service.ts";
+import { TaskError } from "../../tasks/index.ts";
 import type { WorkerBindingStore, WorkerStore } from "../../workers/store.ts";
 import type { MultiMentionInput, MultiMentionOrchestrator } from "../multi-mention/orchestrator.ts";
 import type { ThreadContextService } from "./thread-context.ts";
@@ -240,7 +241,8 @@ export class A2AControlServer {
 				error instanceof A2AToolError ||
 				error instanceof RichBlockError ||
 				error instanceof HoldError ||
-				error instanceof ApprovalError
+				error instanceof ApprovalError ||
+				error instanceof TaskError
 			) {
 				this.reply(socket, { id: request.id, ok: false, error: { code: error.code, message: error.message } });
 				return;
@@ -358,6 +360,15 @@ export class A2AControlServer {
 					break;
 				case "superagentteam_list_agents":
 					result = this.deps.a2aTools.listAgents(input as unknown as ListAgentsInput);
+					break;
+				case "superagentteam_create_task":
+					result = this.deps.a2aTools.createTask(ctx, input);
+					break;
+				case "superagentteam_update_task":
+					result = this.deps.a2aTools.updateTask(ctx, input);
+					break;
+				case "superagentteam_list_tasks":
+					result = this.deps.a2aTools.listTasks(ctx, input);
 					break;
 				case "superagentteam_update_workflow_stage":
 					result = this.deps.a2aTools.updateWorkflowStage(ctx, input as unknown as UpdateWorkflowStageInput);

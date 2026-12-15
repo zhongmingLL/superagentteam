@@ -7,6 +7,7 @@ import type {
 } from "@superagentteam/shared/types";
 
 import type { AgentRegistry } from "../agents/registry.ts";
+import type { TaskStore } from "../tasks/index.ts";
 import type { ThreadStore } from "../threads/store.ts";
 import { CronError, nextCronFire, parseCronExpression, validateTimezone } from "./cron.ts";
 import type { SchedulerStore } from "./store.ts";
@@ -34,6 +35,8 @@ export interface ScheduleOperatorDeps {
 	store: SchedulerStore;
 	threads: ThreadStore;
 	registry: AgentRegistry;
+	/** F095: optional linked task store for `message_wake.taskId`. */
+	tasks?: TaskStore;
 	maxActivePerUser?: number;
 }
 
@@ -111,14 +114,33 @@ function readCreateInput(input: unknown, now: number): CreateScheduledMessageWak
 	const targetAgentId = readString(body.targetAgentId, "targetAgentId", 200);
 	const content = readString(body.content, "content", MAX_CONTENT);
 	const idempotencyKey = readString(body.idempotencyKey, "idempotencyKey", MAX_IDEMPOTENCY_KEY);
+	const taskId =
+		body.taskId === undefined || body.taskId === null ? undefined : readString(body.taskId, "taskId", 200);
 	if (kind === "once") {
 		const fireAt = validateOnce(readInteger(body.fireAt, "fireAt"), now);
-		return { kind, fireAt, threadId, targetAgentId, content, idempotencyKey };
+		return {
+			kind,
+			fireAt,
+			threadId,
+			targetAgentId,
+			content,
+			idempotencyKey,
+			...(taskId !== undefined ? { taskId } : {}),
+		};
 	}
 	const expression = readString(body.expression, "expression", 200);
 	const timezone = readString(body.timezone, "timezone", 100);
 	cronSpec(expression, timezone, now);
-	return { kind, expression, timezone, threadId, targetAgentId, content, idempotencyKey };
+	return {
+		kind,
+		expression,
+		timezone,
+		threadId,
+		targetAgentId,
+		content,
+		idempotencyKey,
+		...(taskId !== undefined ? { taskId } : {}),
+	};
 }
 
 function previewInput(input: unknown, now: number): { input: ScheduledTriggerPreviewInput; next: number[] } {
@@ -157,11 +179,12 @@ function triggerIdFor(userId: string, idempotencyKey: string): string {
 
 function sameTrigger(existing: ScheduledTrigger, input: CreateScheduledMessageWakeInput): boolean {
 	if (existing.owner.kind !== "operator" || existing.handlerKind !== "message_wake") return false;
-	const payload = existing.payload as { threadId?: string; targetAgentId?: string; content?: string };
+	const payload = existing.payload as { threadId?: string; targetAgentId?: string; content?: string; taskId?: string };
 	if (
 		payload.threadId !== input.threadId ||
 		payload.targetAgentId !== input.targetAgentId ||
-		payload.content !== input.content
+		payload.content !== input.content ||
+		payload.taskId !== input.taskId
 	) {
 		return false;
 	}
@@ -201,6 +224,16 @@ export function createOperatorSchedule(
 			`agent ${parsed.targetAgentId} is not enabled or has no account`,
 		);
 	}
+	if (parsed.taskId !== undefined) {
+		const task = deps.tasks?.get(parsed.taskId);
+		if (!task || task.threadId !== parsed.threadId) {
+			throw new ScheduleOperatorError(
+				400,
+				"scheduler_task_unavailable",
+				`task ${parsed.taskId} is not in thread ${parsed.threadId}`,
+			);
+		}
+	}
 
 	const triggerId = triggerIdFor(userId, parsed.idempotencyKey);
 	const existing = deps.store.get(triggerId);
@@ -233,6 +266,7 @@ export function createOperatorSchedule(
 			targetAgentId: parsed.targetAgentId,
 			content: parsed.content,
 			source: "operator",
+			...(parsed.taskId !== undefined ? { taskId: parsed.taskId } : {}),
 		},
 		owner: { kind: "operator", userId },
 		now,

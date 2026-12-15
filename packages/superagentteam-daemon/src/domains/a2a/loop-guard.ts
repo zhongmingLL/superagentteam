@@ -21,6 +21,7 @@ const NON_SUBSTANTIVE_TOOL_PATTERNS = [
 	"multi_mention",
 	"thread_context",
 	"list_agents",
+	"list_tasks",
 	"hold_ball",
 ];
 

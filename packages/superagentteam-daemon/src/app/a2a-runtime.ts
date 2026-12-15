@@ -42,6 +42,7 @@ import {
 	type SopTurnPlanner,
 } from "../domains/sop-platform/sop-turn-plan.ts";
 import { ResponseDraftStore } from "../domains/streaming/store.ts";
+import { TaskService, TaskStore } from "../domains/tasks/index.ts";
 import { ThreadStore } from "../domains/threads/store.ts";
 import { WorkerPool, type WorkerSpawnPort } from "../domains/workers/pool.ts";
 import { WorkerBindingStore, WorkerStore } from "../domains/workers/store.ts";
@@ -115,6 +116,9 @@ export interface A2ARuntime {
 	recovery: ResponseRecoveryService;
 	schedulerStore: SchedulerStore;
 	scheduler: SchedulerService;
+	/** F095: thread-scoped task board. */
+	taskStore: TaskStore;
+	tasks: TaskService;
 	holdStore: HoldStore;
 	holds: HoldService;
 	holdCommands: HoldCommandRunner | null;
@@ -141,6 +145,15 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 	const queue = new QueueLedgerStore(db);
 	const tracker = new InvocationTracker(clock);
 	const schedulerStore = new SchedulerStore(db);
+	const taskStore = new TaskStore(db);
+	const tasks = new TaskService({
+		store: taskStore,
+		threads,
+		registry: deps.registry,
+		schedulerStore,
+		changeBus: deps.changeBus,
+		clock,
+	});
 	const holdStore = new HoldStore(db);
 	const holds = new HoldService({
 		db,
@@ -160,7 +173,15 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		handlers: new Map([
 			[
 				"message_wake",
-				new MessageWakeHandler({ db, messages, queue, threads, registry: deps.registry, store: schedulerStore }),
+				new MessageWakeHandler({
+					db,
+					messages,
+					queue,
+					threads,
+					registry: deps.registry,
+					store: schedulerStore,
+					tasks: taskStore,
+				}),
 			],
 		]),
 		clock,
@@ -215,7 +236,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		changeBus: deps.changeBus,
 		onQueueAdmitted: deps.onQueueAdmitted,
 		clock,
-		schedulerProposals: { store: schedulerStore, threads, registry: deps.registry },
+		schedulerProposals: { store: schedulerStore, threads, registry: deps.registry, tasks: taskStore },
 	});
 	const a2aTools = new A2AToolService({
 		db,
@@ -227,6 +248,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		loopGuard,
 		approvals,
 		schedulerStore,
+		tasks,
 		changeBus: deps.changeBus,
 		onQueueAdmitted: deps.onQueueAdmitted,
 		clock,
@@ -424,6 +446,8 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		recovery: new ResponseRecoveryService(settlementDeps),
 		schedulerStore,
 		scheduler,
+		taskStore,
+		tasks,
 		holdStore,
 		holds,
 		holdCommands,

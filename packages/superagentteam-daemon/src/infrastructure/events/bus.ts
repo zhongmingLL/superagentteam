@@ -1,6 +1,6 @@
 import type { AgentStreamEvent } from "@superagentteam/shared/types";
 
-export type ChangeTopic = "messages" | "queue" | "live" | "thread";
+export type ChangeTopic = "messages" | "queue" | "live" | "thread" | "tasks";
 
 export interface ChangeEvent {
 	threadId: string;

@@ -5,6 +5,7 @@ import { runInTransaction } from "../../../infrastructure/db/database.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
+import type { TaskStore } from "../../tasks/index.ts";
 import type { ThreadStore } from "../../threads/store.ts";
 import type { SchedulerStore } from "../store.ts";
 
@@ -37,6 +38,8 @@ export interface MessageWakeHandlerDeps {
 	threads: ThreadStore;
 	registry: AgentRegistry;
 	store: SchedulerStore;
+	/** F095: optional linked task lookup for `message_wake.taskId`. */
+	tasks?: TaskStore;
 }
 
 /**
@@ -106,17 +109,28 @@ export class MessageWakeHandler {
 				}
 				throw new SchedulerHandlerError("scheduler_delivery_incomplete");
 			}
+			let taskContent = payload.content;
+			let taskRef: { taskId: string } | undefined;
+			if (payload.taskId !== undefined) {
+				const task = this.deps.tasks?.get(payload.taskId);
+				if (!task || task.threadId !== payload.threadId) {
+					throw new SchedulerHandlerError("scheduler_task_unavailable");
+				}
+				taskContent = `${payload.content}\n\n关联任务：${task.title}（${task.id}，状态：${task.status}）`;
+				taskRef = { taskId: task.id };
+			}
 			const message = this.deps.messages.append({
 				id: messageId,
 				threadId: payload.threadId,
 				from: { kind: "system", service: "scheduler" },
-				content: payload.content,
+				content: taskContent,
 				extra: {
 					scheduler: {
 						triggerId: ctx.trigger.triggerId,
 						runId: ctx.run.runId,
 						slotKey: ctx.run.slotKey,
 					},
+					...(taskRef ? { taskRef } : {}),
 				},
 				now: ctx.now,
 			});
@@ -129,7 +143,7 @@ export class MessageWakeHandler {
 					owner: { kind: "system", service: "scheduler" },
 					kind: "message_wake",
 					from: { kind: "system", service: "scheduler" },
-					content: payload.content,
+					content: taskContent,
 					targets: [{ kind: "agent", id: payload.targetAgentId }],
 					priority: "normal",
 					execution: {

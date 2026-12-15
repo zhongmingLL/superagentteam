@@ -1,0 +1,156 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+import type { A2ARuntime } from "../../app/a2a-runtime.ts";
+import { TaskError } from "../../domains/tasks/index.ts";
+import { HttpError, readJsonBody, sendError, sendJson } from "../http.ts";
+import { requireCsrf } from "../session.ts";
+import type { ApiRouteContext } from "./context.ts";
+
+const THREAD_TASKS_PATH = /^\/api\/threads\/([^/]+)\/tasks$/;
+const THREAD_TASK_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)$/;
+
+export interface TaskRoutes {
+	handle(request: IncomingMessage, response: ServerResponse, url: URL, context: ApiRouteContext): Promise<boolean>;
+}
+
+export interface TaskRoutesOptions {
+	runtime: A2ARuntime;
+}
+
+function decode(value: string): string | null {
+	try {
+		const decoded = decodeURIComponent(value);
+		return decoded.trim() === "" ? null : decoded;
+	} catch {
+		return null;
+	}
+}
+
+function csrfOf(request: IncomingMessage): string | undefined {
+	const csrf = request.headers["x-csrf-token"];
+	return Array.isArray(csrf) ? csrf[0] : csrf;
+}
+
+function failTask(response: ServerResponse, error: unknown): true {
+	if (error instanceof TaskError) {
+		sendError(response, error.status, error.code, error.message);
+		return true;
+	}
+	if (error instanceof HttpError) {
+		sendError(response, error.status, error.code, error.message);
+		return true;
+	}
+	throw error;
+}
+
+async function readObjectBody(
+	request: IncomingMessage,
+	response: ServerResponse,
+): Promise<Record<string, unknown> | null> {
+	let body: unknown;
+	try {
+		body = await readJsonBody(request);
+	} catch (error) {
+		if (error instanceof HttpError) {
+			sendError(response, error.status, error.code, error.message);
+			return null;
+		}
+		throw error;
+	}
+	if (typeof body !== "object" || body === null || Array.isArray(body)) {
+		sendError(response, 400, "invalid_input", "request body must be a JSON object");
+		return null;
+	}
+	return body as Record<string, unknown>;
+}
+
+export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
+	const { runtime } = options;
+
+	return {
+		async handle(request, response, url, context): Promise<boolean> {
+			const listMatch = THREAD_TASKS_PATH.exec(url.pathname);
+			if (listMatch) {
+				const threadId = decode(listMatch[1]!);
+				if (!threadId) {
+					sendError(response, 400, "invalid_thread_id", "invalid thread id");
+					return true;
+				}
+				const actor = { userId: context.session.userId };
+				if (request.method === "GET") {
+					const rawLimit = url.searchParams.get("limit");
+					let limit: number | undefined;
+					if (rawLimit !== null) {
+						const parsed = Number(rawLimit);
+						if (!Number.isInteger(parsed)) {
+							sendError(response, 400, "invalid_input", "limit must be an integer");
+							return true;
+						}
+						limit = parsed;
+					}
+					try {
+						const result = runtime.tasks.list(
+							threadId,
+							{
+								status: url.searchParams.get("status") ?? undefined,
+								ownerAgentId: url.searchParams.get("ownerAgentId") ?? undefined,
+								limit,
+							},
+							actor,
+						);
+						sendJson(response, 200, { threadId, ...result });
+					} catch (error) {
+						failTask(response, error);
+					}
+					return true;
+				}
+				if (request.method === "POST") {
+					if (!requireCsrf(context.session, csrfOf(request))) {
+						sendError(response, 403, "csrf_failed", "invalid CSRF token");
+						return true;
+					}
+					const body = await readObjectBody(request, response);
+					if (!body) return true;
+					try {
+						const task = runtime.tasks.create(threadId, body, actor);
+						sendJson(response, 201, { task });
+					} catch (error) {
+						failTask(response, error);
+					}
+					return true;
+				}
+				return false;
+			}
+
+			const itemMatch = THREAD_TASK_PATH.exec(url.pathname);
+			if (itemMatch && request.method === "PATCH") {
+				const threadId = decode(itemMatch[1]!);
+				const taskId = decode(itemMatch[2]!);
+				if (!threadId || !taskId) {
+					sendError(response, 400, "invalid_input", "invalid thread or task id");
+					return true;
+				}
+				if (!requireCsrf(context.session, csrfOf(request))) {
+					sendError(response, 403, "csrf_failed", "invalid CSRF token");
+					return true;
+				}
+				const existing = runtime.taskStore.get(taskId);
+				if (!existing || existing.threadId !== threadId) {
+					sendError(response, 404, "task_not_found", `task ${taskId} not found`);
+					return true;
+				}
+				const body = await readObjectBody(request, response);
+				if (!body) return true;
+				try {
+					const task = runtime.tasks.update(taskId, body, { userId: context.session.userId });
+					sendJson(response, 200, { task });
+				} catch (error) {
+					failTask(response, error);
+				}
+				return true;
+			}
+
+			return false;
+		},
+	};
+}

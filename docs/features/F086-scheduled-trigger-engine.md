@@ -321,7 +321,7 @@ operator API + expired claim recovery + max attempts + telemetry + E2E。
 | cron/DST 计算错误 | P1 | parser 单测 + DST 明确限制；不支持 expression typed reject |
 | agent 注册 cron 变后门 | P1 | v1 只允许 system/operator；operator API 仅 message_wake，domain service 内部注册 |
 | busy defer 无限延迟 | P2 | maxDefers + force fire + run ledger |
-| 范围滑向毛线球/hold/command | P1 | 明确非目标；F087 另立 |
+| 范围滑向毛线球/hold/command | P1 | 明确非目标；F087（hold）/ F095（tasks）另立；F095 仅以 `message_wake.taskId` 可选链接，不合并实体 |
 
 ## 9. 实施落点
 

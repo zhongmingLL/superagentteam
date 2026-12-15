@@ -74,7 +74,9 @@ const RETIRED_TOOL_NAMES = [
   "handoff_withdraw",
 ];
 const LEGACY_TABLES = [
-  "tasks",
+  // F095: `tasks` is now the v1 thread-scoped work-item table (毛线球 equivalent,
+  // no custody/dispatch/task-scope auth). The task-first `tasks` schema was
+  // deleted in F032.2, so the name no longer implies legacy task-first.
   "handoffs",
   "custody_events",
   "budgets",
@@ -173,7 +175,7 @@ function selfTest() {
   check("normal v1 import", importsLegacy("domains/x.ts", 'import { x } from "./store.ts";'), false);
   check("retired tool", v1ReferenceErrors("domains/x.ts", 'const tool = "a2a_send";').length, 1);
   check("retired handoff tool", v1ReferenceErrors("domains/x.ts", 'const tool = "handoff_create";').length, 1);
-  check("frozen table", v1ReferenceErrors("domains/x.ts", "SELECT * FROM tasks;").length, 1);
+  check("frozen table", v1ReferenceErrors("domains/x.ts", "SELECT * FROM custody_events;").length, 1);
   check("clean v1 source", v1ReferenceErrors("domains/x.ts", "SELECT * FROM threads;").length, 0);
   if (failures.length > 0) {
     console.error("check-legacy-boundary: self-test failed");

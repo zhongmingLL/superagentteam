@@ -1,6 +1,6 @@
 import type { AgentStreamEvent } from "@superagentteam/shared/types";
 
-export const CHANGE_TOPICS = ["messages", "queue", "live", "thread"] as const;
+export const CHANGE_TOPICS = ["messages", "queue", "live", "thread", "tasks"] as const;
 export type ChangeTopic = (typeof CHANGE_TOPICS)[number];
 
 export interface ThreadChangeEvent {

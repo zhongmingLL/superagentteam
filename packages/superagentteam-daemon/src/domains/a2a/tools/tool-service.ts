@@ -10,6 +10,8 @@ import {
 	type SopGateRecord,
 	type SopSelectionRecord,
 	type StoredMessage,
+	type TaskListResult,
+	type TaskView,
 	type ThreadSopBinding,
 } from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
@@ -32,6 +34,7 @@ import {
 	selectLeadArchitect,
 	selectReviewerCandidate,
 } from "../../sop-platform/sop-role-selection.ts";
+import type { TaskActor, TaskService } from "../../tasks/index.ts";
 import type { ThreadStore, UpdateSopStageBulletinInput } from "../../threads/store.ts";
 import type { LoopGuardService } from "../loop-guard.ts";
 
@@ -48,6 +51,9 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"multi_mention",
 	"thread_context",
 	"list_agents",
+	"create_task",
+	"update_task",
+	"list_tasks",
 	"update_workflow_stage",
 	"hold_ball",
 	"get_hold_status",
@@ -240,6 +246,8 @@ export interface A2AToolServiceDeps {
 	loopGuard: LoopGuardService;
 	approvals: ApprovalService;
 	schedulerStore?: SchedulerStore;
+	/** F095: thread-scoped task board. */
+	tasks?: TaskService;
 	changeBus?: ChangeBus;
 	/** F075: kick the daemon drain immediately after a targeted tool admission. */
 	onQueueAdmitted?: (threadId: string) => void;
@@ -432,6 +440,36 @@ export class A2AToolService {
 
 	listAgents(input: ListAgentsInput = {}): ListAgentsResult {
 		return listAgentsFromRegistry(this.deps.registry, input);
+	}
+
+	private requireTasks(): TaskService {
+		if (!this.deps.tasks) fail("invalid_input", "task surface is unavailable");
+		return this.deps.tasks;
+	}
+
+	private taskActor(ctx: A2AToolContext): TaskActor {
+		return {
+			userId: ctx.userId,
+			agentId: ctx.callerAgentId,
+			sourceMessageId: ctx.triggerMessageId ?? null,
+		};
+	}
+
+	createTask(ctx: A2AToolContext, input: Record<string, unknown>): TaskView {
+		return this.requireTasks().create(ctx.threadId, input, this.taskActor(ctx));
+	}
+
+	updateTask(ctx: A2AToolContext, input: Record<string, unknown>): TaskView {
+		const taskId = typeof input.taskId === "string" ? input.taskId : "";
+		return this.requireTasks().update(taskId, input, this.taskActor(ctx));
+	}
+
+	listTasks(ctx: A2AToolContext, input: Record<string, unknown>): TaskListResult {
+		return this.requireTasks().list(
+			ctx.threadId,
+			{ status: input.status, ownerAgentId: input.ownerAgentId, limit: input.limit },
+			this.taskActor(ctx),
+		);
 	}
 
 	postMessage(ctx: A2AToolContext, input: PostMessageInput): PostMessageResult {

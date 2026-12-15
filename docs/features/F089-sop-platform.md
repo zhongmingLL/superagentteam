@@ -141,6 +141,7 @@ operator 在 thread 中明确授权：“这两个 skill 是之前 task-first �
 | base vs SOP skill 清单 / 映射 | [`docs/features/F089/base-vs-sop-skills.md`](F089/base-vs-sop-skills.md) | draft |
 | 当前 SOP 逐节 review / 适配结论 | [`docs/features/F089/current-sop-review.md`](F089/current-sop-review.md) | draft |
 | Clowder SOP → SAT SOP 隔离映射 | [`docs/features/F089/clowder-sop-isolation-mapping.md`](F089/clowder-sop-isolation-mapping.md) | active |
+| Clowder 开发 SOP 动作清单 → SAT 现状与待办 | [`docs/features/F089/clowder-dev-sop-action-gap.md`](F089/clowder-dev-sop-action-gap.md) | active（F089 close 前补齐动作缺口） |
 | Decision Packet（D1–D15） | [`docs/architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md`](../architecture/decision-packets/2026-12-10-dp-f089-sop-platform.md) | 15 decided / 0 open / 0 confirm |
 
 > F089.1–F089.4 落地后，canonical 资产为 `sop-definitions/develop-sop.yaml`、

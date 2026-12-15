@@ -12,6 +12,7 @@ related_features: [superagentteam/F095, superagentteam/F093]
 
 > Worktree: `/home/ming/agent/codeteam-f095-task`, branch `feat/f095-task-usage-loop`, base `62ba71760`.
 > Direction: operator 2026-12-15 —（1）给 operator 一个手动创建任务入口（借鉴 Clowder）；（2）P0-1；（3）P0-2 先只改 skill；不建新 feature，在 F095 上继续做。
+> Merge: PR #515 merged `78d2bb5ca`（reviewed exact HEAD `4cd2424d1`, 砚砚 approve, CI 7/7）。
 
 ## 1. 交付
 
@@ -28,3 +29,12 @@ related_features: [superagentteam/F095, superagentteam/F093]
 - Playwright：`f095-task-panel` 1 passed——顶栏 `任务，1 项未完成` 入口 → 任务面板 → 新建 / 改状态 / 改负责人 / 390 无横向溢出。
 - skills：2 files / 18 passed。
 - 静态门禁：`check:doc-index`（105 / 95）、`check:sop-definitions`、`check:prompt-assets`、`check:legacy-boundary`、`check:daemon-layout`、`check:ts-imports`、`check:entry-graphs`、`tsc --noEmit`、web typecheck、changed-file biome、`git diff --check`。
+
+## 3. Review & merge
+
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `4cd2424d1` —— **approve，无 P2/P3**。
+  - T10 注入安全：caps / 七层 sanitize（含 `[Task Snapshot…]` 自引用剥离防伪造）/ 排序确定性 / 无任务字节兼容 / 读取失败降级均核过。
+  - 顶栏入口 + 计数语义 + 390、skill 软引导口径、0023 13 hooks 同步核过。
+- **PR CI**：`changes` / `verify` / `tests` / `supply-chain` / `mcp-conformance` / `e2e-browser` / `build-check-test` 7/7 success（run `49601337287`）。
+- **Merge**：PR #515 merged `78d2bb5ca`；merge tree `b2960143` 与 reviewed HEAD `4cd2424d1` tree 一致。
+- **Post-merge push CI**：`49601996382`（`superagentteam-work` @ `78d2bb5ca`）。

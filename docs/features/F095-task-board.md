@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定�
 
 # F095: Task 任务板 — thread-scoped 工作项（毛线球等价物）
 
-> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 续做中（operator 入口 / turn-context 任务快照 / skill 引导）。** 本 feature 补齐
+> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）。** 本 feature 补齐
 > `docs/features/F089/clowder-dev-sop-action-gap.md` P0 #1 缺口：SAT 没有
 > 跨轮/跨会话的「工作项」实体，只有 thread goal（单目标）、SOP stage bulletin
 > （告示牌）和 scheduled trigger（定时唤醒）。
@@ -217,3 +217,4 @@ interface TaskItem {
 - daemon：`f095-task-snapshot`（8）+ `f093-turn-context-pipeline`（9）passed；F095 既有 board/api 回归。
 - web：`thread-tasks-button` + `tasks-pane` unit；Playwright `f095-task-panel`（改为从顶栏入口进入）。
 - `check:doc-index` / `check:sop-definitions` / `check:prompt-assets` / `tsc` / biome / `git diff --check`。
+- Review & merge：砚砚 review **approve，无 P2/P3**（T10 sanitize 七层防伪造、caps、排序确定性、无任务字节兼容、读取失败降级逐项核过）；PR CI 7/7 全绿；PR #515 merged `78d2bb5ca`（merge tree 与 reviewed exact HEAD `4cd2424d1` 一致：`b2960143`）。

@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15: SAT 向 Clowder 的 L0 / D-hooks 分层�
 
 # F093: Per-session L0 分层与动态 turn context
 
-> **Status: in-progress — F093.1 merged（PR #506）；F093.2 merged（PR #507）；F093.3 implemented（待 review）。**
+> **Status: in-progress — F093.1 merged（PR #506）；F093.2 merged（PR #507）；F093.3 implemented（PR #508，待 review）。**
 > F093.1 已落地稳定 per-session L0 + 去重；F093.2 已落地 `0023` 最小 2-stage
 > typed hook pipeline + golden prompt；F093.3 已落地只读
 > `superagentteam_list_agents` 与精简 thread roster。SOP narrative 按 stage
@@ -85,7 +85,7 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
   prior responses），required hook fail-closed，optional hook skipped/disabled 可观测。
 - SOP narrative 仍保持原语义；按 stage 切片留到后续，避免本片改变模型输入。
 
-### F093.3 — 花名册可查询工具与精简 thread roster（已实现 / 待 review）
+### F093.3 — 花名册可查询工具与精简 thread roster（已实现 / 待 review PR #508）
 
 - 新增只读 `superagentteam_list_agents`：
   - 过滤：`sopDefinitionId` / `roleId` / `capabilityTier`（缺省 tier 按

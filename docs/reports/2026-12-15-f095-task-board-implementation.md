@@ -10,7 +10,7 @@ related_features: [superagentteam/F095, superagentteam/F086, superagentteam/F090
 
 # F095 Task board — implementation & verification evidence
 
-> Worktree: `/home/ming/agent/codeteam-f095-task`，branch `feat/f095-task-board`，base `e70e7217b`。
+> Worktree: `/home/ming/agent/codeteam-f095-task`，branch `feat/f095-task-board`，base `e70e7217b`，PR #513。
 > Decisions: `DP-F095-1=A | 2=A | 3=A | 4=A | 5=A`（operator 2026-12-15「可以，开工」）。
 
 ## 1. 交付范围

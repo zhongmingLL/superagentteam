@@ -162,7 +162,7 @@ interface TaskItem {
 
 ## Implementation record（2026-12-15）
 
-- 工位：`/home/ming/agent/codeteam-f095-task`，分支 `feat/f095-task-board`，base `e70e7217b`。
+- 工位：`/home/ming/agent/codeteam-f095-task`，分支 `feat/f095-task-board`，base `e70e7217b`，PR #513。
 - DP-F095：`DP-F095-1=A | 2=A | 3=A | 4=A | 5=A`（operator 2026-12-15「可以，开工」）。
 - 落地：
   - shared：`task.ts`（`TaskItem/TaskView/TaskListResult/LinkedTriggerSummary`）、`MessageWakePayload.taskId`、`SchedulerCreateProposal.taskId`、`message.extra.taskRef`。

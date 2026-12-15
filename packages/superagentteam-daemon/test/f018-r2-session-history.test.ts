@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { StoredMessage } from "@superagentteam/shared/types";
+import type { StoredMessage, Thread } from "@superagentteam/shared/types";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildThreadPrompt, HistoryAssembler } from "../src/domains/context/assembler.ts";
 import { AgentReadStateStore, MessageStore } from "../src/domains/messages/store.ts";
@@ -601,6 +601,51 @@ describe("round-1 review fixes (P3)", () => {
 // 0020 R2: buildThreadPrompt
 // ------------------------------------------------------------------
 describe("buildThreadPrompt (0020 R2)", () => {
+	it("preserves the exact legacy prompt layout (F093 golden guard)", () => {
+		const thread: Thread = {
+			id: "thread:f093",
+			projectPath: "/tmp/project",
+			title: "F093 golden",
+			createdBy: "u1",
+			participants: ["a1", "a2"],
+			lastActiveAt: 1,
+			createdAt: 1,
+			updatedAt: 1,
+			goal: { objective: "ship hooks", status: "active", revision: 1, updatedAt: 1 },
+		};
+		const prompt = buildThreadPrompt({
+			thread,
+			participants: ["a1", "a2"],
+			rows: [],
+			selfAgentId: "a1",
+			knownAgents: [
+				{ id: "a1", displayName: "Agent A", mentionPatterns: ["@a1"] },
+				{ id: "a2", displayName: "Agent B", mentionPatterns: ["@a2"] },
+			],
+		});
+		const expected = [
+			"# Thread: F093 golden",
+			"Project: /tmp/project",
+			"Participants: Agent A (agent id a1), Agent B (agent id a2)",
+			"You are Agent A (agent id a1); your @-mention handles: @a1. A leading @ is addressing syntax, not part of your name.",
+			"Your ordinary final response is committed to this thread automatically; use superagentteam_post_message only for a separate proactive message or to wake another agent.",
+			"To get the operator's attention, put @operator at the start of a line in your ordinary final response; this is an attention marker, not A2A routing, and no tool call is needed.",
+			"",
+			"Available agents:",
+			'- id=a1 displayName="Agent A" mentions=@a1',
+			'- id=a2 displayName="Agent B" mentions=@a2',
+			"",
+			"## Thread goal",
+			"Status: active",
+			"ship hooks",
+			"",
+			"## Recent messages",
+			"(no messages)",
+			"",
+		].join("\n");
+		expect(prompt).toBe(expected);
+	});
+
 	it("renders thread header, participants and recent messages; no '# Task' heading", () => {
 		const w = makeWorld();
 		appendMsg(w.messages, { content: "hello team" });

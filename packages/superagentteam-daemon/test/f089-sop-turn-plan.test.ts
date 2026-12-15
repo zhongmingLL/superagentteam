@@ -137,6 +137,11 @@ describe("F089.3 SOP turn plan", () => {
 		expect(plan.sopPromptPrefix).not.toContain("### SOP role:");
 		expect(plan.sopPromptPrefix).not.toContain("### Agent overlay");
 		expect(plan.sopPromptPrefix).not.toContain("### Generic participant");
+		expect(plan.turnSections.map((section) => section.kind)).toEqual([
+			"sop-header",
+			"sop-narrative",
+			"workflow-hints",
+		]);
 		expect(plan.l0).not.toBeNull();
 		expect(plan.l0!.sopDefinitionId).toBe("development");
 		expect(plan.l0!.sopVersion).toBe("0.9.0");

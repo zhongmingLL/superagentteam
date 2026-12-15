@@ -12,10 +12,10 @@ source_decision: "operator 2026-12-15: SAT 向 Clowder 的 L0 / D-hooks 分层�
 
 # F093: Per-session L0 分层与动态 turn context
 
-> **Status: in-progress — F093.1 implemented / verified locally。** 方案已由
-> operator 批准；F093.1 已落地稳定 per-session L0 + 去重，F093.2 接 `0023`
-> 最小 hook pipeline，F093.3 加只读花名册工具；SOP narrative 按 stage 切片
-> 留到后续。
+> **Status: in-progress — F093.1 merged（PR #506）；F093.2 implemented / verified locally。**
+> F093.1 已落地稳定 per-session L0 + 去重；F093.2 已落地 `0023` 最小 2-stage
+> typed hook pipeline + golden prompt；F093.3 只读花名册工具与 SOP narrative
+> 按 stage 切片仍待做。
 >
 > **Runtime/A2A mandatory pre-read：** 先读 `docs/architecture/0007-a2a-runtime-chain.md`、
 > `0019-a2a-runtime-chain-as-built.md`、`0022-sop-platform.md`、
@@ -69,13 +69,20 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
    `systemPromptRevision` / `builtSystemPromptRevision` 继续记录实际注入与
    本轮构建，revision 覆盖新增 L0 段落；不记录 prompt 正文。
 
-### F093.2 — `0023` 最小 turn-context pipeline（下一片）
+### F093.2 — `0023` 最小 turn-context pipeline（已实现 / 待 review）
 
-- 按 `0023` 建立 2-stage（session / turn）最小 hook pipeline（约 10 个 hook，
-  不复制 Clowder 45 hooks）；session hooks 消费 F091 的 canonical L0 builder，
-  turn hooks 接管 thread header / participants / goal / stage / history /
-  prior responses / skill plan。
-- 先以 golden prompt 对比保证迁移行为，再评估 SOP narrative 按 stage 切片。
+- 按 `0023` 建立 2-stage（session / turn）最小 hook pipeline：12 个 hook
+  （S1/S2 + T1–T9 + X1），不复制 Clowder 45 hooks；session hooks 消费 F091/F093
+  的 canonical L0 builder 做 audit，turn hooks 接管 SOP header/bulletin/narrative/
+  workflow hints、thread header/roster/goal、history、prior responses 与 skill plan。
+- v1 用 code-owned typed registry（`domains/turn-context/hooks.ts`）而不是 YAML
+  manifest 扫描；保留 id/stage/order/required/enabled/kind/trace，新增 hook 不改
+  pipeline 主代码。
+- hook 层纯只读：不承载 gate authority、球权或流程控制；所有 hook 标明
+  `classification: { safetyTier: "readonly", governanceTier: "none" }`。
+- golden prompt 字节级保护（SOP slice → thread header/roster/goal → history →
+  prior responses），required hook fail-closed，optional hook skipped/disabled 可观测。
+- SOP narrative 仍保持原语义；按 stage 切片留到后续，避免本片改变模型输入。
 
 ### F093.3 — 花名册可查询工具（下一片）
 
@@ -108,7 +115,7 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
 - [x] AC-5：`SopTurnTrace` 继续记录 role/overlay hashes 与
   `systemPromptRevision` / `builtSystemPromptRevision`，日志不写 prompt 正文。
 - [x] AC-6：现有 F091 / F089 tests 更新后全过；无 pi kernel 变更、无 DB migration。
-- [ ] AC-7（F093.2）：`0023` 最小 hook pipeline 有 session/turn trace，golden prompt 通过。
+- [x] AC-7（F093.2）：`0023` 最小 hook pipeline 有 session/turn trace，golden prompt 通过。
 - [ ] AC-8（F093.3）：`superagentteam_list_agents` 只读、有界、无 secret；H1 prompt
   不再注入全量 enabled agents。
 
@@ -117,7 +124,8 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
 - B: implemented — `packages/superagentteam-daemon/test/f089-sop-runtime.test.ts`（真实
   daemon + 真实 pi worker + mock provider），断言 provider system prompt 含新 L0
   role/profile/SOP invariants，user prompt 不再重复 role/overlay，stage 变化仍更新
-  revision；unit 覆盖 `f091-system-prompt` 与 `f089-sop-turn-plan`。
+  revision；unit/golden 覆盖 `f091-system-prompt`、`f089-sop-turn-plan`、
+  `f093-turn-context-pipeline` 与 `f018-r2-session-history`。
 - U: n/a — 无 Hub 页面或用户可见交互变化；效果在 provider 请求与 `SopTurnTrace`
   中验证。
 - P: planned — 若隔离 feature checkout 有可用测试 account，再跑真实 provider 确认
@@ -132,6 +140,7 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
 |---|---|---|
 | Unit | L0 段内容 / determinism / revision / 元数据清洗 / generic vs active SOP / 不包含 roster & narrative | 缺段、重复、注入换行、revision 不变或错误 |
 | Unit | `sop-turn-plan` 返回结构化 L0 context，`sopPromptPrefix` 不含 role/overlay | 仍重复或 L0 context 缺 hash/lead/pins |
+| Unit | F093.2 hook pipeline：12 hook session/turn trace、golden prompt、required fail-closed、optional skip/disabled | 字节变化、缺 trace、required 不 fail-closed、hook 携带权限 |
 | Integration | route 将 thread + SOP context 传给 system prompt builder；trace 记录 built/injected revision | system prompt 不含 role/invariant 或 revision 漂移 |
 | B | 真实 daemon + pi worker + mock provider 请求体 | system prompt 缺新段或 user prompt 仍重复 |
 | U | n/a | — |
@@ -157,6 +166,8 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
   不含 `### SOP role:` / `### Agent overlay`。
 - **revision 抖动**：花名册不进 L0；catalog 中其他 agent 的改动不应改变本 agent
   的 L0 revision。
+- **hook 越权**：hook 只接收纯数据并返回文本/trace，不写状态、不决定 gate/球权；
+  任何 gate/flow 语义仍归 SOP definition / route /工具。
 - **回滚**：无 DB migration；回退 builder 参数/模板与路由传参即可回到 F091 行为。
 
 ## Open Questions
@@ -184,6 +195,23 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
   - `npm run check:sop-definitions` / `check:doc-index` / `check:ts-imports` / `check:daemon-layout` / `check:pinned-deps` / `check:runtime-deps` / `check:runtime-ports` / `check:account-provider-catalog` / `check:entry-graphs` / `check:install-lock:coding-agent` / `tsc --noEmit` / `check:web` / `check:browser-smoke`：全绿。
   - 改动文件定向 biome check（`--error-on-warnings`）：无诊断。
   - L0 体积测量（完整 coder + development SOP + stage）：2,725 chars / 约 682 tokens，低于 `0022` 的 ~1.5k token 目标。
-- 已知缺口：未跑真实 provider P 层；未部署 runtime。F093.2（0023 hooks）与
-  F093.3（roster 工具）待做。
+- 合入：PR **#506** merged `1f523981bca8b92c0a01df431489315536ba5e64`（reviewed head `7aa614a82`；merge tree `584e0f763` 与 reviewed tree 一致；PR CI 全绿；post-merge push CI attempt 1 仅无关 `f087-hold-message` flake，attempt 2 全绿）。
+- 已知缺口：未跑真实 provider P 层；未部署 runtime。F093.2 见下；F093.3（roster 工具）待做。
+
+## Implementation record（F093.2，2026-12-15）
+
+- 工位：`/home/ming/agent/codeteam-f093-hooks`，分支 `feat/f093.2-turn-context-hooks`，基于 `origin/superagentteam-work` @ `1f523981b`。
+- 代码：
+  - 新增 `domains/turn-context/{types,hooks,pipeline}.ts`：2-stage typed hook registry（S1/S2 + T1–T9 + X1，共 12 hooks）、逐 hook trace（fired/skipped/disabled + contentHash + tokenEstimate + reasonCode）、required fail-closed、planHash。
+  - `context/assembler.ts` 抽出 `buildThreadPromptSections`，`buildThreadPrompt` 保持旧字节布局；T1/T2/T3/T8 复用它。
+  - `sop-turn-plan.ts` 增加结构化 `turnSections`（sop-header / sop-bulletin / sop-narrative / workflow-hints）；T4–T7 复用它，`sopPromptPrefix` 由同序 join 保持兼容。
+  - `a2a/routing/route.ts` 的 `createContextAssembler` 改由 `runTurnContextPipeline` 产出 prompt/systemPrompt/trace；日志记录 `turn_context_plan_hash` / `turn_context_hooks_fired`，不记录正文。
+  - hook 均为只读上下文组装（`safetyTier: readonly`, `governanceTier: none`），不承载 gate authority / 球权 / flow control；v1 用 typed registry 而非 YAML manifest。
+  - `0023` 更新为 active as-built，`0022` 标注 turn-context implemented；F093 plan/spec/BACKLOG/README 同步。
+- 验证（本工位 fresh run）：
+  - `NODE_ENV=development npm test --workspace @superagentteam/daemon -- f093-turn-context-pipeline f018-r2-session-history f089-sop-turn-plan f091-system-prompt f089-sop-runtime`：5 files / 65 tests passed（含 real daemon + pi worker + mock provider B 层）。
+  - `NODE_ENV=development npm test --workspace @superagentteam/daemon`：135 files passed / 4 skipped；852 tests passed / 5 skipped。
+  - `npm run test:scripts`：101 tests passed。
+  - `check:sop-definitions` / `check:doc-index` / `check:ts-imports` / `check:daemon-layout` / `check:entry-graphs` / `tsc --noEmit` / `check:web` / `check:browser-smoke` / `git diff --check`：全绿；改动 TS 文件定向 biome check 无诊断。
+- 已知缺口：未跑真实 provider P 层；未部署 runtime；SOP narrative 按 stage 切片未做。
 

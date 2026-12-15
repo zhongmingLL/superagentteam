@@ -3,14 +3,14 @@ import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../../observ
 import type { A2ALog } from "../../../shared/a2a-log.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
 import type { AttachmentStore } from "../../attachments/store.ts";
-import type { HistoryWindow } from "../../context/assembler.ts";
-import { buildThreadPrompt, type HistoryAssembler } from "../../context/assembler.ts";
+import type { HistoryAssembler, HistoryWindow } from "../../context/assembler.ts";
 import type { PreparedDispatch } from "../../execution/invoke-single-agent.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import type { SopTurnPlanner } from "../../sop-platform/sop-turn-plan.ts";
 import type { SystemPromptBuildResult, SystemPromptOptions } from "../../system-prompt/builder.ts";
-import { buildSystemPrompt } from "../../system-prompt/builder.ts";
 import type { ThreadStore } from "../../threads/store.ts";
+import { runTurnContextPipeline } from "../../turn-context/pipeline.ts";
+import type { TurnContextTrace, TurnPriorResponse } from "../../turn-context/types.ts";
 
 // F044 route layer (0007 §3.5): QueueProcessor hands the Phase-A prepared
 // targets to AgentRouter. routeParallel MUST assemble every child context at
@@ -35,12 +35,11 @@ export interface TurnContext {
 	systemPrompt?: string;
 	/** F091: revision built for this turn; the actually injected revision lands on SopTurnTrace after worker acquisition. */
 	systemPromptRevision?: string;
+	/** F093.2: per-hook turn-context trace (not persisted yet; logged by the route). */
+	turnContextTrace?: TurnContextTrace;
 }
 
-export interface PriorResponse {
-	agentId: string;
-	content: string;
-}
+export type PriorResponse = TurnPriorResponse;
 
 export interface AgentTurnResult {
 	agentId: string;
@@ -277,10 +276,24 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 		});
 		const thread = deps.threads.get(prepared.threadId);
 		if (!thread) throw new Error(`route_thread_missing: ${prepared.threadId}`);
-		const sopTurnPlan = deps.sopTurnPlanner?.({ thread, agent: prepared.agentConfig });
-		const systemPromptPlan = (deps.systemPromptBuilder ?? buildSystemPrompt)(prepared.agentConfig, {
-			sopStageHint: sopTurnPlan?.trace.stageHint ?? null,
-			...(sopTurnPlan?.l0 ? { sop: sopTurnPlan.l0 } : {}),
+		const sopTurnPlan = deps.sopTurnPlanner?.({ thread, agent: prepared.agentConfig }) ?? null;
+		const participants = deps.threads.listParticipants(prepared.threadId);
+		const knownAgents = [...deps.registry.agents.values()]
+			.filter((agent) => agent.enabled)
+			.map((agent) => ({
+				id: agent.id,
+				displayName: agent.displayName,
+				mentionPatterns: agent.mentionPatterns,
+			}));
+		const turnContextPlan = runTurnContextPipeline({
+			thread,
+			agent: prepared.agentConfig,
+			window,
+			participants,
+			knownAgents,
+			priorResponses,
+			sopTurnPlan,
+			...(deps.systemPromptBuilder ? { systemPromptBuilder: deps.systemPromptBuilder } : {}),
 		});
 		if (sopTurnPlan && sopTurnPlan.warnings.length > 0) {
 			deps.log?.("warn", "sop_plan_warning", {
@@ -289,24 +302,15 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 				warnings: sopTurnPlan.warnings,
 			});
 		}
-		const basePrompt = buildThreadPrompt({
-			thread,
-			participants: deps.threads.listParticipants(prepared.threadId),
-			rows: window.rows,
-			selfAgentId: prepared.agentId,
-			knownAgents: [...deps.registry.agents.values()]
-				.filter((agent) => agent.enabled)
-				.map((agent) => ({
-					id: agent.id,
-					displayName: agent.displayName,
-					mentionPatterns: agent.mentionPatterns,
-				})),
-		});
-		const promptWithSop = sopTurnPlan?.sopPromptPrefix
-			? `${sopTurnPlan.sopPromptPrefix}\n\n${basePrompt}`
-			: basePrompt;
-		const prompt =
-			priorResponses.length === 0 ? promptWithSop : `${promptWithSop}\n${renderPriorResponses(priorResponses)}`;
+		const sopWarnings = new Set(sopTurnPlan?.warnings ?? []);
+		const hookWarnings = turnContextPlan.warnings.filter((warning) => !sopWarnings.has(warning));
+		if (hookWarnings.length > 0) {
+			deps.log?.("warn", "turn_context_warning", {
+				thread_id: prepared.threadId,
+				agent_id: prepared.agentId,
+				warnings: hookWarnings,
+			});
+		}
 		const images: NonNullable<TurnContext["images"]> = [];
 		if (deps.attachments && sourceMessage?.extra?.attachments) {
 			for (const attachment of sourceMessage.extra.attachments) {
@@ -323,26 +327,31 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			mode: window.mode,
 			boundary_seq: window.boundarySeq,
 			row_count: window.rows.length,
-			system_prompt_revision: systemPromptPlan.revision,
+			system_prompt_revision: turnContextPlan.systemPromptRevision,
+			turn_context_plan_hash: turnContextPlan.trace.planHash,
+			turn_context_hooks_fired: turnContextPlan.trace.stages.reduce(
+				(count, stage) => count + stage.hooks.filter((hook) => hook.status === "fired").length,
+				0,
+			),
+			turn_context_hooks: turnContextPlan.trace.stages.flatMap((stage) =>
+				stage.hooks.map((hook) => ({
+					stage: stage.stage,
+					hookId: hook.hookId,
+					status: hook.status,
+					...(hook.reasonCode ? { reasonCode: hook.reasonCode } : {}),
+				})),
+			),
 			...(prepared.sourceMessageId !== null ? { source_record_id: prepared.sourceMessageId } : {}),
 		});
-		const sopTrace = sopTurnPlan ? sopTurnPlan.trace : undefined;
 		return {
 			window,
-			prompt,
-			systemPrompt: systemPromptPlan.text,
-			systemPromptRevision: systemPromptPlan.revision,
+			prompt: turnContextPlan.prompt,
+			systemPrompt: turnContextPlan.systemPrompt,
+			systemPromptRevision: turnContextPlan.systemPromptRevision,
 			...(images.length > 0 ? { images } : {}),
-			...(sopTurnPlan && sopTurnPlan.skillPaths.length > 0 ? { skillPaths: sopTurnPlan.skillPaths } : {}),
-			...(sopTrace ? { sopTrace } : {}),
+			...(turnContextPlan.skillPaths.length > 0 ? { skillPaths: [...turnContextPlan.skillPaths] } : {}),
+			...(turnContextPlan.sopTrace ? { sopTrace: turnContextPlan.sopTrace } : {}),
+			turnContextTrace: turnContextPlan.trace,
 		};
 	};
-}
-
-function renderPriorResponses(priorResponses: readonly PriorResponse[]): string {
-	return [
-		"## Responses from earlier agents in this route",
-		...priorResponses.map((prior) => `- ${prior.agentId}: ${prior.content}`),
-		"",
-	].join("\n");
 }

@@ -35,12 +35,21 @@ export class SopTurnPlanError extends Error {
 export interface SopTurnPlan {
 	/** Dynamic SOP turn slice injected before the thread snapshot; empty for a generic unbound thread. */
 	sopPromptPrefix: string;
+	/** F093.2: structured SOP blocks used by the turn-context hook pipeline. */
+	turnSections: SopTurnSection[];
 	/** Explicit `--skill` dirs, base first then SOP role skills. */
 	skillPaths: string[];
 	trace: SopTurnTrace;
 	warnings: string[];
 	/** F093: per-session SOP facts compiled into the system prompt L0; null when no active SOP. */
 	l0: SystemPromptSopContext | null;
+}
+
+export type SopTurnSectionKind = "sop-header" | "sop-bulletin" | "sop-narrative" | "workflow-hints";
+
+export interface SopTurnSection {
+	readonly kind: SopTurnSectionKind;
+	readonly content: string;
 }
 
 export type SopTurnPlanner = (input: { thread: Thread; agent: AgentConfig }) => SopTurnPlan;
@@ -244,7 +253,7 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 				: undefined;
 		const definition = binding ? definitions[binding.sopDefinitionId as keyof typeof definitions] : undefined;
 
-		const sections: string[] = [];
+		const turnSections: SopTurnSection[] = [];
 		let roleWorkflow: RoleWorkflow | null = null;
 		let actingRole: string | null = null;
 		let sopSkillList: CuratedSkill[] = [];
@@ -314,7 +323,10 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 				humanOnlyAuthorities: definition.humanOnlyAuthorities ?? [],
 				operatorHardGates: definition.gateOperatorHardGates ?? {},
 			};
-			sections.push(`## SOP: ${definition.label} (${definition.id}@${binding.sopVersion})`);
+			turnSections.push({
+				kind: "sop-header",
+				content: `## SOP: ${definition.label} (${definition.id}@${binding.sopVersion})`,
+			});
 			if (binding.bulletin) {
 				const bulletin = binding.bulletin;
 				const lines = [`stage: ${bulletin.stage}`];
@@ -325,12 +337,18 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 				if (bulletin.resumeCapsule?.currentFocus) {
 					lines.push(`current focus: ${bulletin.resumeCapsule.currentFocus}`);
 				}
-				sections.push(`### SOP stage bulletin\n${lines.join("\n")}`);
+				turnSections.push({
+					kind: "sop-bulletin",
+					content: `### SOP stage bulletin\n${lines.join("\n")}`,
+				});
 			}
 			const narrativePath = join("docs", "sop", `${definition.slug}.md`);
 			try {
 				const narrative = readContainedFile(repoRoot, narrativePath, "sop_prompt_asset_missing", narrativePath);
-				sections.push(`### SOP narrative\n${narrative.trim()}`);
+				turnSections.push({
+					kind: "sop-narrative",
+					content: `### SOP narrative\n${narrative.trim()}`,
+				});
 			} catch (error) {
 				if (!(error instanceof SopTurnPlanError) || error.code !== "sop_prompt_asset_missing") throw error;
 				if (!/does not exist/u.test(error.message)) throw error;
@@ -339,7 +357,10 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 			}
 			if (roleWorkflow) {
 				if (roleWorkflow.hints.length > 0) {
-					sections.push(`### Workflow hints\n${roleWorkflow.hints.join("\n")}`);
+					turnSections.push({
+						kind: "workflow-hints",
+						content: `### Workflow hints\n${roleWorkflow.hints.join("\n")}`,
+					});
 				}
 			}
 		} else if (agentDefinition && agent.sopDefinitionId) {
@@ -354,7 +375,7 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 			if (!sopHashes.has(skill.skillId)) sopHashes.set(skill.skillId, skillHash(skill));
 			skillContentHashes[skill.skillId] = sopHashes.get(skill.skillId)!;
 		}
-		const sopPromptPrefix = sections.join("\n\n");
+		const sopPromptPrefix = turnSections.map((section) => section.content).join("\n\n");
 		const promptPlanHash = sha256(sopPromptPrefix);
 		const baseSkillIds = base.map((skill) => skill.skillId);
 		const sopSkillIds = sopSkillList.map((skill) => skill.skillId);
@@ -379,6 +400,6 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 			...(binding?.bulletin?.stage ? { stageHint: binding.bulletin.stage } : {}),
 			...(degraded ? { degraded } : {}),
 		};
-		return { sopPromptPrefix, skillPaths, trace, warnings, l0 };
+		return { sopPromptPrefix, turnSections, skillPaths, trace, warnings, l0 };
 	};
 }

@@ -151,7 +151,7 @@ updated: 2026-12-14
 | [`features/F090-approval-hub-needs-me.md`](features/F090-approval-hub-needs-me.md) | F090：Approval Hub / Needs Me（Clowder F246/F310 调研；通用 approval.request producer、operator-only decide、receipt、Needs Me 读投影；design gate） |
 | [`features/F091-system-prompt-builder.md`](features/F091-system-prompt-builder.md) | F091：SAT SystemPromptBuilder（L0 / identity / A2A / governance / role contract；worker `--append-system-prompt`，不替代 pi 默认 prompt） |
 | [`features/F092-multi-agent-sop-roles.md`](features/F092-multi-agent-sop-roles.md) | F092：多 agent SOP 角色（role slot、能力/风险路由、多架构师讨论、单点 gate 责任；0022 §2.6 的 v2） |
-| [`features/F093-per-session-l0-context.md`](features/F093-per-session-l0-context.md) | F093：Per-session L0 分层与动态 turn context（稳定身份/agent 特点/SOP role/家规进 L0，动态内容走 turn hooks；F093.1 先落地） |
+| [`features/F093-per-session-l0-context.md`](features/F093-per-session-l0-context.md) | F093：Per-session L0 分层与动态 turn context（F093.1 L0 merged；F093.2 12-hook 2-stage typed pipeline + golden prompt + trace） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

@@ -596,8 +596,10 @@ SOP definition.roles[].agent_template
 
 #### 2.7.5 Skill plan / gate / 版本
 
-> **Turn context assembly（proposed）：** 一轮 prompt 的统一组装、hook 边界与迁移计划见
-> `0023-turn-context-assembly.md`；本节继续描述 0022 的 SOP 计划语义，两者不互相替代。
+> **Turn context assembly（F093.2 implemented）：** 一轮 prompt 的统一组装已由
+> `domains/turn-context` 的 2-stage typed hook pipeline 产出（`TurnContextPlan` +
+> per-hook trace + golden prompt）；hook 边界与 as-built 见
+> `0023-turn-context-assembly.md`。本节继续描述 0022 的 SOP 计划语义，两者不互相替代。
 
 - **System prompt / prompt plan**：F093 起 `L0` 是 per `(thread, agent)` session
   宪章（identity / handles + agent profile + active SOP role base prompt + 紧凑

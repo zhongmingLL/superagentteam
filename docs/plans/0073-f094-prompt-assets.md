@@ -1,7 +1,7 @@
 ---
 title: "F094 implementation plan — unified prompt assets (assets/l0 + assets/sop-assets)"
 doc_kind: plan
-status: in-progress
+status: implemented
 created: 2026-12-15
 updated: 2026-12-15
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -60,6 +60,6 @@ related_features: [superagentteam/F089, superagentteam/F091, superagentteam/F093
 
 ## 5. F094 implementation record（2026-12-15）
 
-- 工位 `/home/ming/agent/codeteam-f094-assets`，分支 `feat/f094-prompt-assets`，base `495bc9a3c`，PR #510。
+- 工位 `/home/ming/agent/codeteam-f094-assets`，分支 `feat/f094-prompt-assets`，base `495bc9a3c`，PR #510 merged `333b12e54`。
 - W1–W4 全部落地：`assets/l0`（9 模板）+ `assets/sop-assets` + `0024` 资产总表 + `check:prompt-assets` + `f094-prompt-assets` 守卫；L0 golden 逐字节不变。
 - 验证：targeted 6 files / 73 tests；daemon full 137 files / 866 passed（5 skipped）；scripts 101 passed；静态门禁 + tsc + web + browser-smoke + diff-check 全绿。

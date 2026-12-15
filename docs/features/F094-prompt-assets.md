@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F094]
 related_features: [superagentteam/F089, superagentteam/F091, superagentteam/F093]
 topics: [prompt-assets, l0, templates, sop-assets, discoverability]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-15
 updated: 2026-12-15
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15：L0 内联段也模板化 + 一份资产�
 
 # F094: Prompt 资产统一 — L0 全模板化 + assets 总表
 
-> **Status: in-progress — 实施完成，待 review（PR #510）。** 统一顶层 `assets/`：`assets/l0/` 是平台 L0
+> **Status: implemented — PR #510 merged `333b12e54`。** 统一顶层 `assets/`：`assets/l0/` 是平台 L0
 > 模板（SOP 无关、不可被 SOP 覆盖），`assets/sop-assets/<slug>/` 是 per-SOP 资产
 > （原 `sop-assets/` 迁入）。L0 内联段全部模板化，并用
 > `docs/architecture/0024-prompt-assets.md` 作为唯一资产总表。
@@ -112,7 +112,7 @@ assets/
 
 ## Implementation record（2026-12-15）
 
-- 工位：`/home/ming/agent/codeteam-f094-assets`，分支 `feat/f094-prompt-assets`，base `495bc9a3c`，PR #510。
+- 工位：`/home/ming/agent/codeteam-f094-assets`，分支 `feat/f094-prompt-assets`，base `495bc9a3c`，PR #510 merged `333b12e54`。
 - 落地：
   - `assets/` 统一根：`sop-assets/develop-sop/workflow-triggers.yaml` → `assets/sop-assets/develop-sop/workflow-triggers.yaml`；daemon/scripts/tests/活跃文档同步。
   - `assets/l0/` 9 个模板（`identity/profile/role/sop-role/sop-participant/sop-thread/sop-stage/a2a/governance.md`）；`builder.ts` 支持 `{{?VAR}}` 可选行、`templateRoot` option、`L0_TEMPLATE_FILES` / `L0_TEMPLATE_VARIABLES`；daemon build 不再拷贝模板。
@@ -122,4 +122,4 @@ assets/
   - targeted 6 files / 73 tests（`f094-prompt-assets` 6、`f091-system-prompt`、`f089-sop-turn-plan`、`f089-sop-runtime`（real worker）、`f093-turn-context-pipeline`、`f018-r2-session-history` golden）；daemon full 137 files / 866 passed（5 skipped）。
   - `test:scripts` 101 passed；`check:sop-definitions`（50 rules）、`check:prompt-assets`（9 L0 templates）、`check:doc-index`（104 feature docs / 94 BACKLOG rows）、`check:ts-imports`、legacy boundary、tsc、web typecheck、browser-smoke、changed-file biome、`git diff --check` 全绿。
   - L0 输出与 F093 后字节级一致（golden `sha256-d9c64262...` revision 不变）。
-- 下一步：PR review（砚砚）→ 合入；F089 close 仍待独立愿景守护 + operator 硬门。
+- 收口：PR #510 经砚砚 review approve 后合入 `333b12e54`；P3（package.json 被重写为空格缩进）已在合入前修复（仅空白，语义与 reviewed HEAD 一致）。F089 close 仍待独立愿景守护 + operator 硬门。

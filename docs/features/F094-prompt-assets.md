@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15：L0 内联段也模板化 + 一份资产�
 
 # F094: Prompt 资产统一 — L0 全模板化 + assets 总表
 
-> **Status: in-progress — 实施完成，待 review。** 统一顶层 `assets/`：`assets/l0/` 是平台 L0
+> **Status: in-progress — 实施完成，待 review（PR #510）。** 统一顶层 `assets/`：`assets/l0/` 是平台 L0
 > 模板（SOP 无关、不可被 SOP 覆盖），`assets/sop-assets/<slug>/` 是 per-SOP 资产
 > （原 `sop-assets/` 迁入）。L0 内联段全部模板化，并用
 > `docs/architecture/0024-prompt-assets.md` 作为唯一资产总表。
@@ -112,7 +112,7 @@ assets/
 
 ## Implementation record（2026-12-15）
 
-- 工位：`/home/ming/agent/codeteam-f094-assets`，分支 `feat/f094-prompt-assets`，base `495bc9a3c`。
+- 工位：`/home/ming/agent/codeteam-f094-assets`，分支 `feat/f094-prompt-assets`，base `495bc9a3c`，PR #510。
 - 落地：
   - `assets/` 统一根：`sop-assets/develop-sop/workflow-triggers.yaml` → `assets/sop-assets/develop-sop/workflow-triggers.yaml`；daemon/scripts/tests/活跃文档同步。
   - `assets/l0/` 9 个模板（`identity/profile/role/sop-role/sop-participant/sop-thread/sop-stage/a2a/governance.md`）；`builder.ts` 支持 `{{?VAR}}` 可选行、`templateRoot` option、`L0_TEMPLATE_FILES` / `L0_TEMPLATE_VARIABLES`；daemon build 不再拷贝模板。

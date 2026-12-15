@@ -90,6 +90,8 @@ function fixtureDefinitions(skills: readonly string[] = []): typeof SOP_DEFINITI
 			humanOnlyAuthorities: [],
 			stages: ["impl"],
 			gates: [],
+			gateAuthorities: {},
+			gateOperatorHardGates: {},
 			lanes: [],
 			skills: [...skills],
 			stageSkillsByRole: { coder: [] },
@@ -115,6 +117,7 @@ describe("F089.3 SOP turn plan", () => {
 		const planner = createSopTurnPlanner({ catalog: catalog() });
 		const plan = planner({ thread: thread(), agent: agent() });
 		expect(plan.sopPromptPrefix).toBe("");
+		expect(plan.l0).toBeNull();
 		expect(plan.skillPaths.length).toBeGreaterThanOrEqual(7);
 		expect(plan.trace.sopDefinitionId).toBeNull();
 		expect(plan.trace.actingRole).toBeNull();
@@ -123,18 +126,31 @@ describe("F089.3 SOP turn plan", () => {
 		expect(plan.trace.planHash).toMatch(/^[0-9a-f]{64}$/u);
 	});
 
-	it("injects narrative, role prompt, overlay, workflow hints, and all SOP skills for a bound role agent", () => {
+	it("keeps narrative and workflow hints in the turn slice and exposes role contract through L0", () => {
 		const planner = createSopTurnPlanner({ catalog: catalog() });
 		const plan = planner({
 			thread: thread({ sopBinding: developmentBinding() }),
 			agent: agent({ sopDefinitionId: "development", roleId: "coder" }),
 		});
 		expect(plan.sopPromptPrefix).toContain("## SOP: Development SOP (development@0.9.0)");
-		expect(plan.sopPromptPrefix).toContain("### SOP role: coder");
-		expect(plan.sopPromptPrefix).toContain("### Agent overlay");
 		expect(plan.sopPromptPrefix).toContain("### Workflow hints");
+		expect(plan.sopPromptPrefix).not.toContain("### SOP role:");
+		expect(plan.sopPromptPrefix).not.toContain("### Agent overlay");
+		expect(plan.sopPromptPrefix).not.toContain("### Generic participant");
+		expect(plan.l0).not.toBeNull();
+		expect(plan.l0!.sopDefinitionId).toBe("development");
+		expect(plan.l0!.sopVersion).toBe("0.9.0");
+		expect(plan.l0!.actingRole).toBe("coder");
+		expect(plan.l0!.roleBasePrompt).toContain("开发 SOP 的编码");
+		expect(plan.l0!.roleBasePromptHash).toMatch(/^[0-9a-f]{64}$/u);
+		expect(plan.l0!.leadArchitectId).toBeNull();
+		expect(plan.l0!.pinnedRoles).toEqual([]);
+		expect(plan.l0!.gateAuthorities.review_gate?.roles).toEqual(["reviewer"]);
+		expect(plan.l0!.humanOnlyAuthorities).toEqual(["operator"]);
+		expect(plan.l0!.operatorHardGates.merge_gate).toContain("third_party_pr");
 		expect(plan.trace.actingRole).toBe("coder");
 		expect(plan.trace.roleBasePromptHash).toMatch(/^[0-9a-f]{64}$/u);
+		expect(plan.trace.roleBasePromptHash).toBe(plan.l0!.roleBasePromptHash);
 		expect(plan.trace.degraded).toBeUndefined();
 		expect(plan.sopPromptPrefix).toContain("开发 SOP");
 		expect(plan.trace.sopSkillIds).toEqual([
@@ -166,16 +182,36 @@ describe("F089.3 SOP turn plan", () => {
 		expect(plan.warnings.some((warning) => warning.includes("not in the catalog"))).toBe(false);
 	});
 
-	it("keeps a generic participant base-only inside a bound thread", () => {
+	it("keeps a generic participant base-only inside a bound thread without duplicating role text", () => {
 		const planner = createSopTurnPlanner({ catalog: catalog() });
 		const plan = planner({
 			thread: thread({ sopBinding: developmentBinding() }),
 			agent: agent(),
 		});
-		expect(plan.sopPromptPrefix).toContain("### Generic participant");
+		expect(plan.sopPromptPrefix).toContain("## SOP: Development SOP");
+		expect(plan.sopPromptPrefix).not.toContain("### Generic participant");
 		expect(plan.sopPromptPrefix).not.toContain("### SOP role:");
+		expect(plan.sopPromptPrefix).not.toContain("### Agent overlay");
+		expect(plan.l0).not.toBeNull();
+		expect(plan.l0!.sopDefinitionId).toBe("development");
+		expect(plan.l0!.actingRole).toBeNull();
+		expect(plan.l0!.roleBasePrompt).toBeNull();
 		expect(plan.trace.actingRole).toBeNull();
 		expect(plan.trace.sopSkillIds).toEqual([]);
+	});
+
+	it("exposes the thread lead architect and explicit role pins in the L0 context", () => {
+		const planner = createSopTurnPlanner({ catalog: catalog() });
+		const binding = {
+			...developmentBinding(),
+			roleAssignments: { architect: "arch", reviewer: "rev" },
+		};
+		const plan = planner({
+			thread: thread({ sopBinding: binding }),
+			agent: agent({ sopDefinitionId: "development", roleId: "coder" }),
+		});
+		expect(plan.l0!.leadArchitectId).toBe("arch");
+		expect(plan.l0!.pinnedRoles).toEqual([{ roleId: "reviewer", agentId: "rev" }]);
 	});
 
 	it("reports revision drift without silently changing the pinned binding", () => {
@@ -266,7 +302,8 @@ describe("F089.3 SOP turn plan", () => {
 		expect(plan.trace.degraded).toBe("sop_narrative_missing");
 		expect(plan.warnings.some((warning) => warning.includes("docs/sop/fixture-sop.md"))).toBe(true);
 		expect(plan.trace.actingRole).toBe("coder");
-		expect(plan.sopPromptPrefix).toContain("fixture role prompt");
+		expect(plan.l0!.roleBasePrompt).toContain("fixture role prompt");
+		expect(plan.sopPromptPrefix).not.toContain("fixture role prompt");
 	});
 
 	it("passes skill paths to the worker in base-then-SOP order", () => {

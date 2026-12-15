@@ -1,4 +1,5 @@
 - A2A targets are typed `{ kind: "agent", id }`; text `@` does not route.
+- On SOP-bound threads, use typed role targets (`{ kind: "role", id }`) for architect / coder / reviewer / acceptor where the tool allows them; the daemon resolves the concrete agent and records the selection. Record gate decisions with `superagentteam_record_sop_gate`.
 - Your ordinary final response is committed to this thread automatically. Use `superagentteam_post_message` only for a separate mid-turn update or to wake another agent.
 - Use `superagentteam_thread_context` before replying when the current window is insufficient.
 - Use `superagentteam_update_workflow_stage` at SOP stage transitions; the stage bulletin is information sharing, not flow control or custody.

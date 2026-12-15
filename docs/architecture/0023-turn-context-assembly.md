@@ -21,14 +21,15 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 
 ## 1. 当前真相（as-built）
 
-当前一轮 prompt 由四处拼成：
+当前一轮 prompt 由以下几处拼成（F091/F093 后）：
 
 | 层 | 当前 owner | 来源 |
 |---|---|---|
-| system prompt | pi coding-agent | 默认 system prompt + `<available_skills>`（SKILL.md frontmatter） |
-| L0（未接线） | `superagentteam-pi-adapter` | `src/l0/templates/<role>.md` + governance + optional sections |
-| SOP slice | `domains/sop-platform/sop-turn-plan.ts` | SOP definition + thread binding + workflow-triggers + `docs/sop/<slug>.md` + catalog |
+| system prompt shell | pi coding-agent | 默认 system prompt + `<available_skills>`（SKILL.md frontmatter） |
+| SAT L0 | `domains/system-prompt/builder.ts`（F091/F093） | per `(thread, agent)` identity / handles / agent profile / active SOP role + invariants / lead+pins / governance / A2A + optional stage；经 `--append-system-prompt` |
+| SOP slice | `domains/sop-platform/sop-turn-plan.ts` | SOP header + stage bulletin + `docs/sop/<slug>.md` + workflow hints + skill plan；F093.1 起 role base prompt / agent overlay 上移 L0，不再重复 |
 | thread prompt | `domains/context/assembler.ts` | thread header / participants / roster / goal / recent messages |
+| L0 historical | `superagentteam-pi-adapter` | `src/l0/compiler.ts` 是未接线历史实现，不是 daemon 生产真相 |
 
 最终 user prompt（`domains/a2a/routing/route.ts`）：
 
@@ -40,8 +41,8 @@ sopPromptPrefix + "\n\n" + threadPrompt + priorResponses?
 
 1. `plan.ts` 名字既像工作规划，又只覆盖 SOP；真正组装被拆在 3 个文件里。
 2. 没有单一 `TurnContextPlan` 或逐段 trace；排查“哪段没注入”只能读代码。
-3. `superagentteam-pi-adapter` 的 `compileL0()` 有实现，但当前 daemon 生产链没有调用点。
-4. SOP narrative 约 12KB，每轮 prepend 到 user prompt；没有 section budget。
+3. `superagentteam-pi-adapter` 的旧 `compileL0()` 尚未接线；daemon 生产真相已是 F091/F093 的 `domains/system-prompt/`。
+4. `docs/sop/develop-sop.md` 约 23KB，每轮 prepend 到 user prompt；没有 section budget。
 5. 新增上下文来源只能改 TS；没有 manifest / template / resolver 的扩展点。
 
 ## 2. Goals / non-goals
@@ -72,7 +73,7 @@ sopPromptPrefix + "\n\n" + threadPrompt + priorResponses?
 | `session` | 每 session 一次 | system prompt 片段（可选） | L0 role / governance |
 | `turn` | 每轮 | user prompt 片段 + skill plan | thread / SOP / history / prior responses |
 
-如果 v1 暂不接 L0，`session` stage 可以为空；pipeline 仍保留该 stage，避免未来接线时改协议。
+`session` stage 已在 F091/F093 接线：pipeline 应消费现有 `buildSystemPrompt`，而不是再编译一套 L0。
 
 > **F091 关系：** daemon-owned `domains/system-prompt/` 的 `SystemPromptBuilder` 是 SAT
 > L0 / system prompt 的 canonical 实现，通过 `--append-system-prompt` 注入 pi。
@@ -128,15 +129,15 @@ classification:
 
 | id | stage | order | 作用 | required |
 |---|---:|---:|---|---|
-| `S1` | session | 100 | L0 role template（可选接线） | false |
-| `S2` | session | 200 | L0 governance digest（可选接线） | false |
+| `S1` | session | 100 | F091/F093 L0（identity / profile / active SOP role / thread anchor） | true |
+| `S2` | session | 200 | L0 governance + A2A digest（F091/F093 builder 内已有） | true |
 | `T1` | turn | 100 | thread header / participants / self | true |
 | `T2` | turn | 200 | available agents roster | false |
 | `T3` | turn | 300 | thread goal | false |
 | `T4` | turn | 400 | SOP header + version | false |
 | `T5` | turn | 500 | SOP stage bulletin | false |
 | `T6` | turn | 600 | SOP narrative | false |
-| `T7` | turn | 700 | SOP role prompt + agent overlay + workflow hints | false |
+| `T7` | turn | 700 | workflow hints（role prompt / agent overlay 已在 F093.1 上移 L0） | false |
 | `T8` | turn | 800 | thread history window | true |
 | `T9` | turn | 900 | prior serial responses | false |
 | `X1` | turn | — | skill plan（side output，不渲染正文） | true |
@@ -147,6 +148,10 @@ classification:
 2. 再给 thread goal 与 SOP 身份 / 角色；
 3. 最后放历史与 prior responses，方便按预算截断；
 4. skill plan 是结构化输出，不占 prompt 正文。
+
+> **F093.1 note：** `S1` / `S2` 不再另建模板，而是消费 F091/F093 的 canonical
+> `buildSystemPrompt`；`T7` 只保留 turn 侧的 workflow hints，role base prompt 与
+> agent profile 已在 L0。完整 SOP narrative 仍是 turn hook（后续按 stage 预算治理）。
 
 不放进 hook 的内容：
 
@@ -255,11 +260,12 @@ export interface TurnContextTrace {
 - `X1` 接管 `skillPaths`。
 - `SopTurnTrace` 继续输出；`TurnContextTrace` 增加 hook 级事件。
 
-### Phase 4（可选）：L0 接线
+### Phase 4（已由 F091/F093 落地）：L0 接线
 
-- 决定 L0 走 pi adapter 的 `createAgentSessionWithL0` 还是 `--system-prompt-file`。
-- 先证明 L0 在真实 worker 会话中生效，再拆 `S1` / `S2`。
-- 未接线前，`session` stage 为空，不假装 L0 已生效。
+- F091 已把 `buildSystemPrompt` 通过 `--append-system-prompt` 接入 pi worker；
+  F093.1 扩展为 per-session 宪章并移出 turn prompt 的 role/overlay 重复。
+- `session` stage 直接消费 `buildSystemPrompt`；不引入 pi-adapter 的第二套 L0。
+- 真实 worker provider request 断言见 `f089-sop-runtime` / `f091-system-prompt`。
 
 ### Phase 5（可选）：per-hook trace 持久化
 

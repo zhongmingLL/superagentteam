@@ -599,9 +599,12 @@ SOP definition.roles[].agent_template
 > **Turn context assembly（proposed）：** 一轮 prompt 的统一组装、hook 边界与迁移计划见
 > `0023-turn-context-assembly.md`；本节继续描述 0022 的 SOP 计划语义，两者不互相替代。
 
-- **System prompt / prompt plan**：`L0 base + thread 绑定的 sop.md + role base
-  prompt（workflow-triggers.yaml）+ roleDescription overlay + agent SOP role
-  skill plan`。未绑定 thread 只有 L0 + base。
+- **System prompt / prompt plan**：F093 起 `L0` 是 per `(thread, agent)` session
+  宪章（identity / handles + agent profile + active SOP role base prompt + 紧凑
+  SOP invariants + lead architect / 显式 pins + governance / A2A），通过
+  `--append-system-prompt` 注入；turn prompt 保留 thread 绑定的 `sop.md`
+  叙事、stage bulletin、workflow hints + agent SOP role skill plan。未绑定
+  thread 只有 L0 + base。
 - **Skill plan 按 agent 解析**：`base skills + 该 SOP 的全部 skills + task
   skills`；role 只决定 role prompt / gate 责任，不再收窄 skill 集合；generic
   agent 只拿 base + thread `sop.md`，不拿 SOP skill。
@@ -789,6 +792,16 @@ base。开发 SOP 的 `workflow-triggers.yaml` 在 F089.2 落地，role base pro
 > stage 是闭集：builder 对 `sopStageHint` 做编译后枚举校验 + 长度上限，
 > 未知值抛 `sop_stage_unknown`；thread store parser / writer 同样拒绝
 > 非枚举 stage，避免任意字符串进入最高信任上下文。
+
+> **F093.1 update（2026-12-15）：** L0 进一步升级为 per `(thread, agent)`
+> session 宪章：在 F091 四段上加入 agent profile（`roleDescription` /
+> `strengths` / `restrictions` / `capabilityTier`）、匹配 active thread binding
+> 时的 SOP role base prompt、精简 SOP invariants（gate authorities /
+> human-only authorities / operator hard gates）、lead architect 与显式 pins。
+> F091.1 stage 行保留为唯一每轮可变的 system 行。role base prompt 与 agent
+> overlay 从 turn prompt 移出，不再重复；完整 SOP narrative / stage bulletin /
+> workflow hints 仍在 turn slice。`0023` 的 `session` stage 消费同一 F091
+> builder，不另编一套 L0。
 
 **roleDescription overlay 的边界：** 它排在 role base prompt 之后，用于补充
 当前 agent 的风格 / 强项 / 特点；不能删除或放宽 role base prompt 里的硬约束、
@@ -1076,12 +1089,19 @@ interface ThreadSopBinding {
 **system prompt 合成：**
 
 ```text
-L0 base（身份 / 安全 / 证据 / A2A）
+L0（system prompt，per thread × agent session）
+  + identity / handles
+  + agent profile（roleDescription / strengths / restrictions / capabilityTier）
+  + active SOP role base prompt + 精简 SOP invariants
+  + lead architect / explicit pins
+  + governance / A2A
+  + optional stage signboard
+turn prompt
   + thread 绑定的 sop.md（叙事 / 执行说明）
-  + workflow-triggers.yaml 的 role base prompt
-  + AgentConfig.roleDescription overlay（agent 个体特点）
-  + agent SOP role 的 skill plan
-  + task skills（v2）
+  + stage bulletin / workflow hints
+  + thread header / participants / goal / history
+skill plan
+  + agent SOP role 的 skills + task skills（v2）
 ```
 
 generic agent 在 SOP thread 里也会看到 `sop.md`，但没有 SOP role prompt /

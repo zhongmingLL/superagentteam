@@ -78,6 +78,16 @@ export const SOP_DEFINITIONS = {
         "authorities": []
       }
     },
+    "gateOperatorHardGates": {
+      "merge_gate": [
+        "close_feature",
+        "credentials",
+        "external_release",
+        "irreversible_git",
+        "runtime_activation",
+        "third_party_pr"
+      ]
+    },
     "lanes": [
       "docs_fast_lane",
       "mechanical_fast_lane",

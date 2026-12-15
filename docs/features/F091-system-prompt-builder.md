@@ -1,16 +1,22 @@
 ---
 feature_ids: [superagentteam/F091]
-related_features: [superagentteam/F018, superagentteam/F089]
+related_features: [superagentteam/F018, superagentteam/F089, superagentteam/F093]
 topics: [system-prompt, l0, a2a, prompt-assembly, governance]
 doc_kind: spec
 status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-13
-updated: 2026-12-14
+updated: 2026-12-15
 source_decision: "operator 2026-12-13：SAT 没有明确的 SystemPromptBuilder；参考 Clowder 统一实现 SAT 层面的 L0 prompt / system prompt（含 A2A 规则等），作为新 feature"
 ---
 
 # F091: SAT SystemPromptBuilder — L0 / system prompt 统一组装
+
+> **F093.1 follow-up（2026-12-15）：** L0 已扩展为 per `(thread, agent)`
+> session 宪章：新增 agent profile（roleDescription / strengths / restrictions /
+> capabilityTier）、active SOP role base prompt、精简 SOP invariants、lead
+> architect / 显式 pins；role prompt / overlay 不再在 turn prompt 重复。本文下方
+> 保留 F091 初始切片的边界描述，当前 as-built 以 F093 与 `0022`/`0023` 为准。
 
 ## Why
 

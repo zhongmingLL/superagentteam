@@ -100,8 +100,10 @@ describe("F089.3 SOP-bound runtime turn", () => {
 	it("injects the SOP plan and stores the SopTurnTrace", async () => {
 		let providerRequests = 0;
 		const providerSystemPrompts: string[] = [];
+		const providerUserMessages: string[] = [];
 		provider = await startMockAnthropic((request) => {
 			providerSystemPrompts.push(JSON.stringify(request.body.system ?? ""));
+			providerUserMessages.push(JSON.stringify(request.body.messages ?? []));
 			if (lastMessageHasToolResult(request.body)) return textResponse("STAGE_DONE");
 			providerRequests += 1;
 			if (providerRequests === 1) return textResponse("SOP_DONE");
@@ -248,6 +250,13 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("SAT L0"))).toBe(true);
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("A2A collaboration"))).toBe(true);
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("Current SOP stage: impl"))).toBe(true);
+		expect(providerSystemPrompts.every((prompt) => prompt.includes("Agent profile"))).toBe(true);
+		expect(providerSystemPrompts.every((prompt) => prompt.includes("F089.3 runtime agent"))).toBe(true);
+		expect(providerSystemPrompts.every((prompt) => prompt.includes("开发 SOP 的编码"))).toBe(true);
+		expect(providerSystemPrompts.every((prompt) => prompt.includes("Lead architect: arch"))).toBe(true);
+		expect(providerSystemPrompts.every((prompt) => prompt.includes("Operator hard gates"))).toBe(true);
+		expect(providerUserMessages.every((prompt) => !prompt.includes("### SOP role:"))).toBe(true);
+		expect(providerUserMessages.every((prompt) => !prompt.includes("### Agent overlay"))).toBe(true);
 		const promptsBeforeReviewTurn = providerSystemPrompts.length;
 		const updatedBinding = await fetch(`${base}/api/threads/${thread.id}/sop-binding`, {
 			headers: { cookie },

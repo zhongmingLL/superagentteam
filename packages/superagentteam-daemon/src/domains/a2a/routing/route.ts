@@ -280,6 +280,7 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 		const sopTurnPlan = deps.sopTurnPlanner?.({ thread, agent: prepared.agentConfig });
 		const systemPromptPlan = (deps.systemPromptBuilder ?? buildSystemPrompt)(prepared.agentConfig, {
 			sopStageHint: sopTurnPlan?.trace.stageHint ?? null,
+			...(sopTurnPlan?.l0 ? { sop: sopTurnPlan.l0 } : {}),
 		});
 		if (sopTurnPlan && sopTurnPlan.warnings.length > 0) {
 			deps.log?.("warn", "sop_plan_warning", {

@@ -146,6 +146,15 @@ export interface PromptAgent {
 	mentionPatterns: readonly string[];
 }
 
+/** F093.2: structured thread-prompt blocks consumed by the turn-context hook pipeline. */
+export interface ThreadPromptSections {
+	header: string;
+	roster: string | null;
+	goal: string | null;
+	/** Includes the `## Recent messages` heading and any truncation marker, without a trailing newline. */
+	history: string;
+}
+
 function renderSender(message: StoredMessage): string {
 	if (message.from.kind === "user") return `user:${message.from.userId}`;
 	if (message.from.kind === "agent") {
@@ -176,12 +185,12 @@ function promptText(value: string): string {
  * token trimming only affects the rendered prompt, never the assembler's
  * boundary (boundary is decided in loadHistory).
  */
-export function buildThreadPrompt(input: BuildThreadPromptInput): string {
+export function buildThreadPromptSections(input: BuildThreadPromptInput): ThreadPromptSections {
 	const { thread, participants, rows, selfAgentId, knownAgents, maxChars } = input;
 	const self = knownAgents?.find((agent) => agent.id === selfAgentId);
 	const displayNameOf = (agentId: string): string =>
 		knownAgents?.find((agent) => agent.id === agentId)?.displayName ?? agentId;
-	const rosterLines =
+	const roster =
 		knownAgents && knownAgents.length > 0
 			? [
 					"Available agents:",
@@ -189,9 +198,11 @@ export function buildThreadPrompt(input: BuildThreadPromptInput): string {
 						(agent) =>
 							`- id=${agent.id} displayName=${JSON.stringify(agent.displayName)} mentions=${agent.mentionPatterns.join(", ")}`,
 					),
-					"",
-				]
-			: [];
+				].join("\n")
+			: null;
+	const goal = thread.goal?.objective
+		? ["## Thread goal", `Status: ${thread.goal.status}`, thread.goal.objective].join("\n")
+		: null;
 	const header = [
 		`# Thread: ${thread.title ?? thread.id}`,
 		`Project: ${thread.projectPath}`,
@@ -206,13 +217,10 @@ export function buildThreadPrompt(input: BuildThreadPromptInput): string {
 			: `You are agent ${promptText(selfAgentId)}. A leading @ in messages is addressing syntax, not part of your name.`,
 		"Your ordinary final response is committed to this thread automatically; use superagentteam_post_message only for a separate proactive message or to wake another agent.",
 		"To get the operator's attention, put @operator at the start of a line in your ordinary final response; this is an attention marker, not A2A routing, and no tool call is needed.",
-		"",
-		...rosterLines,
-		...(thread.goal?.objective ? ["## Thread goal", `Status: ${thread.goal.status}`, thread.goal.objective, ""] : []),
-		"## Recent messages",
 	].join("\n");
+	const prefix = [header, roster, goal].filter((part): part is string => part !== null).join("\n\n");
 	const lines: string[] = [];
-	let used = header.length;
+	let used = `${prefix}\n\n## Recent messages`.length;
 	let truncated = false;
 	for (const message of rows) {
 		const line = `[seq ${message.seq}] ${renderSender(message)}: ${message.content}${renderAttachmentRefs(message)}`;
@@ -225,5 +233,19 @@ export function buildThreadPrompt(input: BuildThreadPromptInput): string {
 	}
 	const body = lines.length > 0 ? lines.join("\n") : "(no messages)";
 	const tail = truncated ? `\n…(truncated; older messages omitted by prompt budget)` : "";
-	return `${header}\n${body}${tail}\n`;
+	return { header, roster, goal, history: `## Recent messages\n${body}${tail}` };
+}
+
+/**
+ * 0020 R2: buildThreadPrompt — thread/participants/recent messages for the
+ * agent's prompt. Contract: no task-first scaffolding ("# Task" heading);
+ * token trimming only affects the rendered prompt, never the assembler's
+ * boundary (boundary is decided by loadHistory).
+ */
+export function buildThreadPrompt(input: BuildThreadPromptInput): string {
+	const sections = buildThreadPromptSections(input);
+	const blocks = [sections.header, sections.roster, sections.goal, sections.history].filter(
+		(part): part is string => part !== null,
+	);
+	return `${blocks.join("\n\n")}\n`;
 }

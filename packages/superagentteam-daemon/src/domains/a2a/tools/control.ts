@@ -21,6 +21,7 @@ import {
 	A2AToolError,
 	type A2AToolService,
 	type CrossPostMessageInput,
+	type ListAgentsInput,
 	type PostMessageInput,
 	type RecordSopGateInput,
 	type UpdateWorkflowStageInput,
@@ -354,6 +355,9 @@ export class A2AControlServer {
 						},
 						input as ThreadContextInput,
 					);
+					break;
+				case "superagentteam_list_agents":
+					result = this.deps.a2aTools.listAgents(input as unknown as ListAgentsInput);
 					break;
 				case "superagentteam_update_workflow_stage":
 					result = this.deps.a2aTools.updateWorkflowStage(ctx, input as unknown as UpdateWorkflowStageInput);

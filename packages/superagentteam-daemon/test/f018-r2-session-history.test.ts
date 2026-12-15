@@ -631,9 +631,10 @@ describe("buildThreadPrompt (0020 R2)", () => {
 			"Your ordinary final response is committed to this thread automatically; use superagentteam_post_message only for a separate proactive message or to wake another agent.",
 			"To get the operator's attention, put @operator at the start of a line in your ordinary final response; this is an attention marker, not A2A routing, and no tool call is needed.",
 			"",
-			"Available agents:",
+			"Thread roster (participants + lead/pins):",
 			'- id=a1 displayName="Agent A" mentions=@a1',
 			'- id=a2 displayName="Agent B" mentions=@a2',
+			"Use superagentteam_list_agents to search the full enabled roster by sopDefinitionId, roleId, or capabilityTier.",
 			"",
 			"## Thread goal",
 			"Status: active",
@@ -671,9 +672,61 @@ describe("buildThreadPrompt (0020 R2)", () => {
 		expect(prompt).not.toContain("# Task");
 	});
 
-	it("renders the enabled-agent roster for A2A target discovery", () => {
+	it("renders only participants + lead/pins in the thread roster (F093.3)", () => {
 		const w = makeWorld();
-		const thread = w.threads.get("t1")!;
+		const thread: Thread = {
+			...w.threads.get("t1")!,
+			sopBinding: {
+				sopDefinitionId: "development",
+				sopVersion: "1",
+				sopRevision: "r1",
+				roleAssignments: {
+					architect: "arch-1",
+					reviewer: "rev-1",
+					operator: "human:operator",
+				},
+				boundAt: 1,
+				boundBy: "u1",
+				status: "active",
+			},
+		};
+		const prompt = buildThreadPrompt({
+			thread,
+			participants: ["a1", "a2"],
+			rows: [],
+			selfAgentId: "a1",
+			knownAgents: [
+				{ id: "a1", displayName: "Agent A", mentionPatterns: ["@a1"] },
+				{ id: "a2", displayName: 'Agent "B"', mentionPatterns: ["@a2", "@bee"] },
+				{ id: "arch-1", displayName: "Architect", mentionPatterns: ["@arch-1"] },
+				{ id: "rev-1", displayName: "Reviewer", mentionPatterns: ["@rev-1"] },
+				{ id: "out-1", displayName: "Outsider", mentionPatterns: ["@out-1"] },
+			],
+		});
+		expect(prompt).toContain("Thread roster (participants + lead/pins):");
+		expect(prompt).toContain('id=a1 displayName="Agent A" mentions=@a1');
+		expect(prompt).toContain('id=a2 displayName="Agent \\"B\\"" mentions=@a2, @bee');
+		expect(prompt).toContain('id=arch-1 displayName="Architect" mentions=@arch-1');
+		expect(prompt).toContain('id=rev-1 displayName="Reviewer" mentions=@rev-1');
+		expect(prompt).not.toContain("out-1");
+		expect(prompt).not.toContain("human:operator");
+		expect(prompt).toContain("Use superagentteam_list_agents to search the full enabled roster");
+	});
+
+	it("ignores lead/pins from a detached SOP binding (F093.3)", () => {
+		const w = makeWorld();
+		const thread: Thread = {
+			...w.threads.get("t1")!,
+			sopBinding: {
+				sopDefinitionId: "development",
+				sopVersion: "1",
+				sopRevision: "r1",
+				roleAssignments: { architect: "arch-1", reviewer: "rev-1" },
+				boundAt: 1,
+				boundBy: "u1",
+				status: "detached",
+			},
+		};
 		const prompt = buildThreadPrompt({
 			thread,
 			participants: ["a1"],
@@ -681,12 +734,13 @@ describe("buildThreadPrompt (0020 R2)", () => {
 			selfAgentId: "a1",
 			knownAgents: [
 				{ id: "a1", displayName: "Agent A", mentionPatterns: ["@a1"] },
-				{ id: "a2", displayName: 'Agent "B"', mentionPatterns: ["@a2", "@bee"] },
+				{ id: "arch-1", displayName: "Architect", mentionPatterns: ["@arch-1"] },
+				{ id: "rev-1", displayName: "Reviewer", mentionPatterns: ["@rev-1"] },
 			],
 		});
-		expect(prompt).toContain("Available agents:");
-		expect(prompt).toContain('id=a1 displayName="Agent A" mentions=@a1');
-		expect(prompt).toContain('id=a2 displayName="Agent \\"B\\"" mentions=@a2, @bee');
+		expect(prompt).toContain('id=a1 displayName="Agent A"');
+		expect(prompt).not.toContain("arch-1");
+		expect(prompt).not.toContain("rev-1");
 	});
 
 	it("marks cross-thread messages with their source thread", () => {

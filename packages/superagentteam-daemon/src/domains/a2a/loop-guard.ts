@@ -20,6 +20,7 @@ const NON_SUBSTANTIVE_TOOL_PATTERNS = [
 	"cross_post_message",
 	"multi_mention",
 	"thread_context",
+	"list_agents",
 	"hold_ball",
 ];
 

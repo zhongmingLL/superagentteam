@@ -67,6 +67,9 @@ operator 在 Hub 中：
 
 - Account/secret 管理 UI（`accounts.json` 仍 config-as-code；key 只从 env 读）。
 - 新的 A2A 工具面（不增加 `list_threads` / `list_agents` 工具）。
+  > 演进：F093.3 已新增只读 `superagentteam_list_agents` 查询 enabled agents
+  > 的最小花名册（过滤 SOP / role / capabilityTier，有界、无 secret）；
+  > `list_threads` 仍不新增。
 - 自动跨 thread 回复路由（不做隐式回帖；由 agent 显式 `cross_post`）。
 - F018 runtime 语义/day-1 schema 变更。
 

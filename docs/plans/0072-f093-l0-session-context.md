@@ -20,8 +20,8 @@ Clowder 45 hooks、不改 pi kernel、不新增状态机。
 ## 2. Scope
 
 - F093.1（本片）：L0 扩容、去重、trace/revision 保护、B 层验证。
-- F093.2（已实现 / 待 review）：`0023` 最小 2-stage hook pipeline + golden prompt。
-- F093.3（后续）：只读 `superagentteam_list_agents` + 精简 thread roster。
+- F093.2（已合入 PR #507 / `ed8a91060`）：`0023` 最小 2-stage hook pipeline + golden prompt。
+- F093.3（已实现 / 待 review）：只读 `superagentteam_list_agents` + 精简 thread roster。
 
 ## 3. Work units
 
@@ -70,7 +70,7 @@ Clowder 45 hooks、不改 pi kernel、不新增状态机。
 ### W5 — truth sync
 
 - 更新 `docs/architecture/0022-sop-platform.md` 与 `0023` 的 L0 split 说明
-  （F093.1 已落地部分；F093.2/3 仍 proposed）。
+  （F093.1–F093.3 已落地；SOP narrative 按 stage 切片仍留后续）。
 - 更新 `docs/README.md`、`BACKLOG.md` 与 F093 status。
 
 ## 4. Key decisions
@@ -103,7 +103,9 @@ Clowder 45 hooks、不改 pi kernel、不新增状态机。
 
 - `F093.1` 无 DB migration；回退 builder 输入/模板和 route 传参即可回到 F091
   行为。生成类型新增可选字段向后兼容，可随代码一起回退。
-- F093.2/3 尚未实施；分别可独立回退。
+- F093.2 / F093.3 均已落地且无 DB migration，分别可独立回退：回退 F093.3
+  即撤掉 `superagentteam_list_agents` 并恢复全量 roster；回退 F093.2 即恢复
+  F093.1 的旧组装路径。
 
 ## 8. F093.1 implementation record（2026-12-15）
 
@@ -122,4 +124,11 @@ Clowder 45 hooks、不改 pi kernel、不新增状态机。
 - 落地：`domains/turn-context/{types,hooks,pipeline}.ts`（2-stage typed registry，12 hooks）；`buildThreadPromptSections`；`SopTurnPlan.turnSections`；`createContextAssembler` 接入 pipeline 并记录 plan hash/fired count；`0023` 更新为 active as-built（typed registry 替代 YAML）。
 - 验证：targeted 5 files / 65 tests；daemon full 135 files / 852 passed（5 skipped）；scripts 101 passed；静态门禁 + tsc + web + browser-smoke + diff-check 全绿。
 - 下一步：F093.3 只读 `superagentteam_list_agents` + 精简 thread roster；SOP narrative stage budget 仍留后续。
+
+## 10. F093.3 implementation record（2026-12-15）
+
+- 工位：`/home/ming/agent/codeteam-f093-roster`，分支 `feat/f093.3-agent-roster`，base `ed8a91060`。
+- 落地：`A2A_V1_TOOL_NAMES` / `A2A_V1_TOOL_SPECS` / `A2A_PROMPT_GUIDELINES` 增加只读 `superagentteam_list_agents`；`tool-service.ts` 增加 `listAgentsFromRegistry`（enabled/minimal fields/deterministic sort/limit 20–50）与 `list_agents` allowlist；`control.ts` 接通 dispatch；`context/assembler.ts` 的 `threadRosterIds` 把 T2 裁剪为 participants + acting agent + active binding lead/pins（`human:*` 与 detached 排除）并指向 `list_agents`；`a2a.md` / T2 hook 名称同步。
+- 验证：`f093-agent-roster` 6 例、`f093-turn-context-pipeline` 9 例、`f018-r2-session-history` golden 等 targeted 6 files / 78 tests；`f018-r4-loop-guard` 6 passed；real-worker `f089-sop-runtime` 等 3 files / 23 tests；daemon full 136 files / 860 passed（5 skipped）；scripts 101 passed；静态门禁 + tsc + web + browser-smoke + diff-check 全绿。
+- 下一步：F093.3 review 合入；SOP narrative stage budget 仍留后续。
 

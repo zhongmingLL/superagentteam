@@ -596,7 +596,7 @@ SOP definition.roles[].agent_template
 
 #### 2.7.5 Skill plan / gate / 版本
 
-> **Turn context assembly（F093.2 implemented）：** 一轮 prompt 的统一组装已由
+> **Turn context assembly（F093.2 merged / F093.3 implemented）：** 一轮 prompt 的统一组装已由
 > `domains/turn-context` 的 2-stage typed hook pipeline 产出（`TurnContextPlan` +
 > per-hook trace + golden prompt）；hook 边界与 as-built 见
 > `0023-turn-context-assembly.md`。本节继续描述 0022 的 SOP 计划语义，两者不互相替代。
@@ -607,6 +607,12 @@ SOP definition.roles[].agent_template
   `--append-system-prompt` 注入；turn prompt 保留 thread 绑定的 `sop.md`
   叙事、stage bulletin、workflow hints + agent SOP role skill plan。未绑定
   thread 只有 L0 + base。
+- **Roster（F093.3）**：L0 自 F093.1 起不含全量花名册；turn prompt 的 T2 只列
+  当前 thread participants + acting agent + active binding 的 lead / 显式 pins。
+  需要 thread 外 agent 时，模型调用只读 `superagentteam_list_agents`（按
+  `sopDefinitionId` / `roleId` / `capabilityTier` 过滤，默认 20 / 上限 50，只返回
+  id / displayName / mentionPatterns / sop / role / capabilityTier，无
+  account / model / credential / profile 文本）。
 - **Skill plan 按 agent 解析**：`base skills + 该 SOP 的全部 skills + task
   skills`；role 只决定 role prompt / gate 责任，不再收窄 skill 集合；generic
   agent 只拿 base + thread `sop.md`，不拿 SOP skill。

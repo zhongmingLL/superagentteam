@@ -15,12 +15,13 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 
 - **采用 hook 思路，但不复制 Clowder 的 45 个 hook。** SAT v1 做 **2 个 stage、12 个 hook** 的最小统一层。
 - **daemon 统一产出 `TurnContextPlan`**：system prompt 片段（可选）、user prompt、skill plan、逐 hook trace。
-- **pi kernel 保持只读。** 不把 identity / roster / MCP / skills 再复制进 daemon；pi 自己的 system prompt 与 skills XML 仍由 pi 负责。
+- **pi kernel 保持只读。** 不把 identity / roster / MCP / skills 再复制进 daemon；pi 自己的 system prompt 与 skills XML 仍由 pi 负责；SAT 的 A2A 花名册查询走只读 `superagentteam_list_agents`（F093.3），不塞进 L0 或每轮全量 roster。
 - **先改名、再迁移。** `plan.ts` → `sop-turn-plan.ts`，它只负责 SOP slice；统一层另建 `domains/turn-context/`。
 - **行为不变优先。** 迁移期用 golden prompt 对比，要求现有 fixture 的 prompt 字节级一致；不借重构顺手改 prompt 顺序。
 - **F093.2 as-built（2026-12-15）：** `domains/turn-context/{types,hooks,pipeline}.ts` 已按 typed hook registry 落地；S1/S2 + T1–T9 + X1 全部有 trace；`f093-turn-context-pipeline` 与 `f018-r2-session-history` golden 守卫 byte-level 兼容。v1 不引入 YAML manifest/DSL，见 §3.2。
+- **F093.3 as-built（2026-12-15）：** T2 只渲染当前 thread roster（participants + acting agent + active binding lead/pins；`human:*` 与 detached binding 排除），并指向只读 `superagentteam_list_agents`（按 `sopDefinitionId` / `roleId` / `capabilityTier` 过滤，默认 20 / 上限 50）；每轮 prompt 不再注入全量 enabled agents。
 
-## 1. 当前真相（as-built，F093.2 后）
+## 1. 当前真相（as-built，F093.3 后）
 
 当前一轮 prompt 由以下几处拼成（F091/F093 后）：
 
@@ -29,7 +30,7 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 | system prompt shell | pi coding-agent | 默认 system prompt + `<available_skills>`（SKILL.md frontmatter） |
 | SAT L0 | `domains/system-prompt/builder.ts`（F091/F093） | per `(thread, agent)` identity / handles / agent profile / active SOP role + invariants / lead+pins / governance / A2A + optional stage；经 `--append-system-prompt` |
 | SOP slice | `domains/sop-platform/sop-turn-plan.ts` → turn hooks T4–T7 | SOP header + stage bulletin + `docs/sop/<slug>.md` + workflow hints；F093.1 起 role base prompt / agent overlay 上移 L0，不再重复 |
-| thread prompt | `domains/context/assembler.ts` → turn hooks T1/T2/T3/T8 | `buildThreadPromptSections` 输出 header / roster / goal / history 块 |
+| thread prompt | `domains/context/assembler.ts` → turn hooks T1/T2/T3/T8 | `buildThreadPromptSections` 输出 header / thread roster（participants + lead/pins）/ goal / history 块 |
 | prior responses / skill plan | turn hooks T9 / X1 | T9 渲染同轮串行前序回复；X1 是 skill plan side output，不占正文 |
 | 统一组装 | `domains/turn-context/pipeline.ts` | 校验 hooks → 执行 session/turn stages → 生成 prompt/sections/trace/planHash |
 | L0 historical | `superagentteam-pi-adapter` | `src/l0/compiler.ts` 是未接线历史实现，不是 daemon 生产真相 |
@@ -114,7 +115,7 @@ packages/superagentteam-daemon/src/domains/turn-context/
 | `T6` | turn | 300 | SOP narrative | false |
 | `T7` | turn | 400 | workflow hints（role prompt / agent overlay 已在 F093.1 上移 L0） | false |
 | `T1` | turn | 500 | thread header / participants / self | true |
-| `T2` | turn | 600 | available agents roster | false |
+| `T2` | turn | 600 | thread roster（participants + lead/pins；全量经 `superagentteam_list_agents`） | false |
 | `T3` | turn | 700 | thread goal | false |
 | `T8` | turn | 800 | thread history window | true |
 | `T9` | turn | 900 | prior serial responses | false |
@@ -131,6 +132,8 @@ packages/superagentteam-daemon/src/domains/turn-context/
 > agent profile 已在 L0。完整 SOP narrative 仍是 turn hook（后续按 stage 预算治理）。
 
 > **F093.2 note：** `S1`/`S2` 是 audit hook，只计算 L0 角色段 / 治理段的 hash 与 token estimate，不重写 system prompt；turn hooks 才渲染 user prompt 块。hook 层只读上下文，不承载 gate authority、球权或流程控制。
+
+> **F093.3 note：** T2 的输入仍是 `knownAgents`（enabled catalog 仅作名字 / handle 查找），但渲染集合由 `threadRosterIds(thread, participants, selfAgentId)` 限定为 thread participants + acting agent + active SOP binding 的 lead/pins；`human:*` 与 detached binding 不计入。需要 thread 外 agent 时，模型调用只读 `superagentteam_list_agents`，不把全量目录每轮注入上下文。
 
 不放进 hook 的内容：
 
@@ -269,6 +272,8 @@ export interface TurnContextTrace {
 
 > **F093.2 verification（2026-12-15）：** `f093-turn-context-pipeline` + `f018-r2-session-history` golden + `f089-sop-turn-plan` + `f091-system-prompt` + `f089-sop-runtime`（real worker）共 65 tests passed；daemon full 852 passed / 5 skipped。
 
+> **F093.3 verification（2026-12-15）：** `f093-agent-roster` + `f093-turn-context-pipeline` + `f018-r2-session-history` golden + `f018-r5-a-tool-bridge` + `f018-r3-b-multi-mention` + `f025-tool-schema` 共 78 tests passed；`f018-r4-loop-guard` 6 passed；real-worker `f089-sop-runtime` + `f089-sop-turn-plan` + `f091-system-prompt` 23 passed；daemon full 136 files / 860 passed（5 skipped）。
+
 ## 6. 风险
 
 | 风险 | 处置 |
@@ -299,3 +304,4 @@ export interface TurnContextTrace {
 - `0022-sop-platform.md` 继续定义 SOP 定义、角色、skill 分层与 thread 绑定。
 - 0023 只定义 **一轮上下文如何组装**；不改变 SOP 定义格式，不新增 stage / gate。
 - F093.2 已回写 `0022` 的 “每轮 prompt plan” / turn context 说明，指向本文的 as-built。
+- F093.3 新增只读 `superagentteam_list_agents` 并精简 T2 roster；`0005` §3.3 工具表与 `0022` §2.7.5 同步。

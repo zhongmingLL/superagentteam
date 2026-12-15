@@ -406,6 +406,7 @@ thread message / A2A tool
 | `superagentteam_cross_post_message` | 跨 thread 发言并唤醒 agents | `threadId`, `targets`, `bodyMd` | source/target thread 同 user；target thread active/not deleted/有 projectPath；写 `extra.crossPost`；depth/loop guard；targets 同上 |
 | `superagentteam_multi_mention` | 同一问题 fan-out 给 2-3 个 agent，聚合结果并 callback | `targets` (2-3 agents), `question`, `context?`, `callbackTo`, `timeoutMinutes?` | one source message + one queue entry + one InvocationRecord + N TurnExecutions；terminal 后 one aggregate system message + one callback queue/parent/child；status/timeout/aggregate |
 | `superagentteam_thread_context` | 读当前/指定 thread 的有界上下文 | 无 / `threadId` | 只读；不能跨 user |
+| `superagentteam_list_agents` | 读 enabled agents 的最小花名册（可按 SOP / role / capabilityTier 过滤） | 无（过滤可选） | F093.3；只读、有界（默认 20 / 上限 50）、无 secret / account / model 细节 |
 
 约束：
 

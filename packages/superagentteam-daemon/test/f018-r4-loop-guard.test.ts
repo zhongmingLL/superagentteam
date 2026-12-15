@@ -240,6 +240,16 @@ describe("F018 R4-b loop guard", () => {
 		});
 		expect(w.guard.checkPush({ ...readContextDraft, targetAgentId: "a2" }).block).toBe(true);
 
+		const listAgentsDraft = buildChain(w, [
+			{ from: "a2", to: "a1" },
+			{ from: "a1", to: "a2" },
+			{ from: "a2", to: "a1" },
+		]);
+		addDraft(w, listAgentsDraft.callerTurnExecutionId, listAgentsDraft.callerAgentId, {
+			toolName: "list_agents",
+		});
+		expect(w.guard.checkPush({ ...listAgentsDraft, targetAgentId: "a2" }).block).toBe(true);
+
 		const pairChange = buildChain(w, [
 			{ from: "a2", to: "a1" },
 			{ from: "a1", to: "a2" },

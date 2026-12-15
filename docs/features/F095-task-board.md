@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定�
 
 # F095: Task 任务板 — thread-scoped 工作项（毛线球等价物）
 
-> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地。** 本 feature 补齐
+> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）。** 本 feature 补齐
 > `docs/features/F089/clowder-dev-sop-action-gap.md` P0 #1 缺口：SAT 没有
 > 跨轮/跨会话的「工作项」实体，只有 thread goal（单目标）、SOP stage bulletin
 > （告示牌）和 scheduled trigger（定时唤醒）。
@@ -175,4 +175,5 @@ interface TaskItem {
   - daemon：`f095-task-board` 8 + `f095-task-api` 2 + 受影响回归（migration/schema/f018/f037/f094/f086/f090）；daemon 全量见 PR 记录。
   - web：unit 334 passed（含 `task-store` / `tasks-pane`）；Playwright `f095-task-panel` 1 passed。
   - `check:legacy-boundary` / `check:doc-index` / `check:sop-definitions` / `check:prompt-assets` / `tsc` / `check:web` / `browser-smoke` / `test:scripts` / `git diff --check` 全绿。
-- 下一步：PR review（砚砚，含 meta-risk：legacy-boundary guard 的 `tasks` 条目变更）→ 合入。
+- Review & merge：砚砚 review **approve，无 P2/P3**（meta-risk：`check-legacy-boundary` 放行 `tasks` 可接受且守卫仍拦 task-first 回归；纯跟踪边界、F086 链接、API/Hub 逐条通过）；PR CI 7/7 全绿；PR #513 merged `fe8cf5753`（merge tree 与 reviewed exact HEAD `043d66604` 一致：`e14f2e103`）。
+- 下一步：F095 收口完成；后续 P0 缺口（Workflow board 补全 / Memory 工具化 / Feature 索引 / Review 工具化 / PR-CI 跟踪）按 operator 排期另立 F096+。

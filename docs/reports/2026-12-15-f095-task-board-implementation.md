@@ -12,6 +12,7 @@ related_features: [superagentteam/F095, superagentteam/F086, superagentteam/F090
 
 > Worktree: `/home/ming/agent/codeteam-f095-task`，branch `feat/f095-task-board`，base `e70e7217b`，PR #513。
 > Decisions: `DP-F095-1=A | 2=A | 3=A | 4=A | 5=A`（operator 2026-12-15「可以，开工」）。
+> Merge: PR #513 merged `fe8cf5753`（reviewed exact HEAD `043d66604`, 砚砚 approve, CI 7/7）。
 
 ## 1. 交付范围
 
@@ -47,3 +48,12 @@ related_features: [superagentteam/F095, superagentteam/F086, superagentteam/F090
 ### 静态门禁
 
 - `check:legacy-boundary`（OK）、`check:doc-index`（105 feature docs / 95 BACKLOG rows）、`check:sop-definitions`、`check:prompt-assets`、`check:daemon-layout`、`check:ts-imports`、`check:entry-graphs`、`tsc --noEmit`、`check:web`、`check:browser-smoke`、`test:scripts` 101 passed、changed-file biome、`git diff --check`。
+
+## 3. Review & merge
+
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `043d66604` —— **approve，无 P2/P3**。
+  - meta-risk：`check-legacy-boundary` 放行 `tasks` 可接受，`custody_events`/`handoffs`/retired tools 等禁令与 self-test 仍有效。
+  - 纯跟踪边界（无 queue/wake/执行/权限）、`list_tasks` loop-guard 归类、Task↔F086 链接语义、API thread ownership/CSRF/CAS 与 Hub 390 布局逐项核过。
+- **PR CI**：`changes` / `verify` / `tests`（7m19s）/ `supply-chain` / `mcp-conformance` / `e2e-browser` / `build-check-test` 7/7 success（run `49560622499`）。
+- **Merge**：PR #513 merged `fe8cf5753`；merge tree `e14f2e103` 与 reviewed HEAD `043d66604` tree 一致。
+- **Post-merge push CI**：`49562863558`（`superagentteam-work` @ `fe8cf5753`）。

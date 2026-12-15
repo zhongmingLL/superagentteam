@@ -11,6 +11,7 @@ import { ThreadSidebar } from "@/components/threads/ThreadSidebar";
 import { NewThreadDialog } from "@/components/threads/NewThreadDialog";
 import { NavRail } from "@/components/layout/NavRail";
 import { RightRailButton } from "@/components/layout/RightRailButton";
+import { ThreadTasksButton } from "@/components/tasks/ThreadTasksButton";
 import { NeedsMeTopbarButton } from "@/components/approvals/NeedsMeTopbarButton";
 import { Icon } from "@/components/ui/Icon";
 import { usePolling } from "@/lib/polling";
@@ -113,6 +114,7 @@ export function AppShell() {
 								)}
 							</div>
 							<div className="st-topbar-actions">
+								<ThreadTasksButton threadId={activeThreadId} />
 								<NeedsMeTopbarButton />
 								<RightRailButton threadId={activeThreadId} />
 								<button

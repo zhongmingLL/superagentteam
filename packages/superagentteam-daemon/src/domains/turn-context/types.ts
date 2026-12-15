@@ -1,4 +1,4 @@
-import type { AgentConfig, SopTurnTrace, Thread } from "@superagentteam/shared/types";
+import type { AgentConfig, SopTurnTrace, TaskItem, Thread } from "@superagentteam/shared/types";
 import type { HistoryWindow, PromptAgent, ThreadPromptSections } from "../context/assembler.ts";
 import type { SopTurnPlan } from "../sop-platform/sop-turn-plan.ts";
 import type { SystemPromptBuildResult, SystemPromptOptions } from "../system-prompt/builder.ts";
@@ -19,6 +19,8 @@ export interface TurnContextInput {
 	readonly knownAgents: readonly PromptAgent[];
 	readonly priorResponses: readonly TurnPriorResponse[];
 	readonly sopTurnPlan: SopTurnPlan | null;
+	/** F095.5: current thread task snapshot input (read-only tracking records). */
+	readonly tasks?: readonly TaskItem[];
 	readonly maxChars?: number;
 	readonly systemPromptBuilder?: (agent: AgentConfig, options?: SystemPromptOptions) => SystemPromptBuildResult;
 }

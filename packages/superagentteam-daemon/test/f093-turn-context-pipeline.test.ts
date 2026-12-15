@@ -171,6 +171,7 @@ describe("F093.2 turn-context hook pipeline", () => {
 			["T1", "fired"],
 			["T2", "fired"],
 			["T3", "fired"],
+			["T10", "skipped"],
 			["T8", "fired"],
 			["T9", "fired"],
 			["X1", "fired"],
@@ -196,7 +197,7 @@ describe("F093.2 turn-context hook pipeline", () => {
 		expect(plan.sections.map((section) => section.hookId)).toEqual(["T1", "T8"]);
 		expect(plan.skillPaths).toEqual([]);
 		const turn = plan.trace.stages.find((stage) => stage.stage === "turn")!;
-		for (const hookId of ["T2", "T3", "T4", "T5", "T6", "T7", "T9", "X1"]) {
+		for (const hookId of ["T2", "T3", "T10", "T4", "T5", "T6", "T7", "T9", "X1"]) {
 			expect(turn.hooks.find((hook) => hook.hookId === hookId)!.status).toBe("skipped");
 		}
 		expect(turn.hooks.find((hook) => hook.hookId === "X1")!.reasonCode).toBe("skill_plan_unavailable");

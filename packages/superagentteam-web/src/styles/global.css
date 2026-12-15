@@ -823,6 +823,43 @@ svg {
 	min-width: 0;
 }
 
+.st-topbar-tasks {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 32px;
+	padding: 0 8px;
+	border: 1px solid transparent;
+	border-radius: var(--st-radius-md);
+	background: transparent;
+	color: var(--st-muted);
+	font-size: var(--st-text-value);
+	cursor: pointer;
+}
+
+.st-topbar-tasks:hover {
+	background: var(--st-surface-3);
+	color: var(--st-ink);
+}
+
+.st-topbar-tasks.is-active {
+	color: var(--st-primary);
+}
+
+.st-topbar-tasks-count {
+	min-width: 16px;
+	height: 16px;
+	padding: 0 4px;
+	border-radius: 999px;
+	background: var(--st-primary-soft);
+	color: var(--st-primary);
+	font-size: var(--st-text-caption);
+	font-weight: 600;
+	line-height: 16px;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+
 .st-icon-button {
 	width: 32px;
 	height: 32px;
@@ -6289,7 +6326,8 @@ svg {
 	}
 
 	.st-observability-button span,
-	.st-session-chain-button span {
+	.st-session-chain-button span,
+	.st-topbar-tasks-label {
 		display: none;
 	}
 

@@ -21,12 +21,17 @@ related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F090
 - **W2（F095.2）**：Hub `TasksPane` + `tasks` store/api；RightRail `tasks` surface 替换 placeholder；ThreadPage 刷新接线；unit + Playwright。
 - **W3（F095.3）**：`message_wake.taskId` 可选链接（同 thread 校验）；fire 附 task 上下文 + `extra.taskRef`；`list_tasks.linkedTriggers`；`propose_schedule` / operator schedule 支持 taskId；task done 不自动联动。
 - **W4**：legacy-boundary guard 明确 `tasks` 不是 task-first 表；文档/README/BACKLOG 同步。
+- **W5（F095.4）**：operator 顶栏任务入口（`ThreadTasksButton`，未完成数 + 直达 `tasks` surface），复用面板内联创建表单。
+- **W6（F095.5）**：`domains/tasks/snapshot.ts` + `T10` hook（order 750）；`createContextAssembler` 读取 taskStore 并注入有界快照；无任务 skipped、读取失败降级。
+- **W7（F095.6）**：`feat-lifecycle` / `receive-review` skill 增加任务引导（软提示，非强制门禁）。
 
 ## 3. Verification
 
 - `NODE_ENV=development npm test --workspace @superagentteam/daemon -- f095-task-board f095-task-api f018-db-migrations f047-schema-parity f018-r1c-review2 f037-fullstack-e2e f094-prompt-assets f086-scheduler f090-approval-service`
+- `NODE_ENV=development npm test --workspace @superagentteam/daemon -- f095-task-snapshot f093-turn-context-pipeline`
 - `NODE_ENV=development npm test --workspace @superagentteam/daemon`（全量）
 - `npm test --workspace @superagentteam/web`；`npm run e2e --workspace @superagentteam/web -- f095-task-panel`
+- `npm test --workspace @superagentteam/web -- thread-tasks-button tasks-pane`
 - `npm run test:scripts`；`check:legacy-boundary` / `check:doc-index` / `check:sop-definitions` / `check:prompt-assets` / `tsc --noEmit` / `check:web` / `browser-smoke` / `git diff --check`
 
 ## 4. Rollback

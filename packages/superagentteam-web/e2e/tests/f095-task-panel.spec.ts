@@ -116,10 +116,12 @@ test("F095 opens the thread task panel, lists tasks, creates one, and updates st
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/");
 	await page.getByRole("link", { name: /F095 Tasks E2E/ }).click();
-	await page.getByRole("button", { name: "打开 Workspace" }).click();
+	const tasksEntry = page.getByTestId("tasks-topbar");
+	await expect(tasksEntry).toBeVisible();
+	await expect(tasksEntry).toHaveAttribute("aria-label", "任务，1 项未完成");
+	await tasksEntry.click();
 	const rail = page.locator("aside[aria-label='Workspace 侧栏']");
 	await expect(rail).toBeVisible();
-	await rail.locator(".st-workspace-home-card").filter({ hasText: "任务" }).click();
 
 	const pane = page.locator("section[aria-label='任务']");
 	await expect(pane).toBeVisible();

@@ -55,7 +55,7 @@ export interface SopTurnSection {
 export type SopTurnPlanner = (input: { thread: Thread; agent: AgentConfig }) => SopTurnPlan;
 
 export interface SopTurnPlannerOptions {
-	/** Repository root containing sop-definitions/, sop-assets/, docs/sop/. */
+	/** Repository root containing sop-definitions/, assets/sop-assets/, docs/sop/. */
 	repoRoot?: string;
 	/** Curated catalog loaded from packages/superagentteam-skills. */
 	catalog: ResolvedCatalog;
@@ -121,8 +121,8 @@ function resolveRoleWorkflow(input: {
 	definition: { id: string; slug: string; label: string; roles: readonly string[] };
 	roleId: string;
 }): RoleWorkflow {
-	const assetRoot = join(input.repoRoot, "sop-assets", input.definition.slug);
-	const relativePath = join("sop-assets", input.definition.slug, "workflow-triggers.yaml");
+	const assetRoot = join(input.repoRoot, "assets", "sop-assets", input.definition.slug);
+	const relativePath = join("assets", "sop-assets", input.definition.slug, "workflow-triggers.yaml");
 	const raw = readContainedFile(
 		input.repoRoot,
 		relativePath,

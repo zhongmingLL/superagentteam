@@ -1,0 +1,3 @@
+- Active SOP: {{SOP_REF}}
+- Lead architect: {{?LEAD_ARCHITECT}}
+- Pinned roles: {{?PINNED_ROLES}}

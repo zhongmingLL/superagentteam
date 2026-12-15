@@ -1,0 +1,5 @@
+- Catalog SOP binding: {{?CATALOG_SOP_BINDING}}
+- Capability tier: {{?CAPABILITY_TIER}}
+- Role description (agent overlay): {{?ROLE_DESCRIPTION}}
+- Strengths: {{?STRENGTHS}}
+- Restrictions: {{?RESTRICTIONS}}

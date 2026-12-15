@@ -256,7 +256,7 @@ test("a stage skill missing from catalog and deferrals is rejected", () => {
 test("canonical workflow-triggers asset validates", () => {
 	const { entries } = loadDefinitionFiles(join(repoRoot, "sop-definitions"));
 	const definition = entries[0].data;
-	const assetPath = join(repoRoot, "sop-assets", definition.slug, "workflow-triggers.yaml");
+	const assetPath = join(repoRoot, "assets", "sop-assets", definition.slug, "workflow-triggers.yaml");
 	const data = YAML.parse(readFileSync(assetPath, "utf8"));
 	assert.deepEqual(validateWorkflowTriggers(data, { file: "workflow-triggers.yaml", definition, repoRoot }), []);
 });
@@ -264,7 +264,7 @@ test("canonical workflow-triggers asset validates", () => {
 test("workflow-triggers rejects an unknown next role", () => {
 	const { entries } = loadDefinitionFiles(join(repoRoot, "sop-definitions"));
 	const definition = entries[0].data;
-	const assetPath = join(repoRoot, "sop-assets", definition.slug, "workflow-triggers.yaml");
+	const assetPath = join(repoRoot, "assets", "sop-assets", definition.slug, "workflow-triggers.yaml");
 	const data = YAML.parse(readFileSync(assetPath, "utf8"));
 	data.roles.architect.next_role = "not-a-role";
 	assert.match(
@@ -293,7 +293,7 @@ test("SOP secret patterns stay in sync with the catalog copy", () => {
 test("workflow-triggers rejects a base_prompt_file symlink escape", () => {
 	const root = mkdtempSync(join(tmpdir(), "sat-sop-assets-"));
 	try {
-		const assetRoot = join(root, "sop-assets", "demo-sop");
+		const assetRoot = join(root, "assets", "sop-assets", "demo-sop");
 		mkdirSync(join(assetRoot, "roles"), { recursive: true });
 		const outside = join(root, "outside.md");
 		writeFileSync(outside, "# external\n");

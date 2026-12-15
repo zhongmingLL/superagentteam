@@ -25,7 +25,7 @@ cross-checks, predicate vocabulary/shape checks, and deterministic compile.
 
 - Catalog entries now carry `layer` / `sops` / `load`; six base collaboration
   skills plus `rich-messaging` are `layer: base`.
-- `sop-assets/develop-sop/workflow-triggers.yaml` is canonical and validated
+- `assets/sop-assets/develop-sop/workflow-triggers.yaml` is canonical and validated
   for role coverage, base prompts, stages, and next roles.
 - Secret scan runs over SOP definitions, workflow-triggers assets, and the
   deferral ledger.
@@ -45,7 +45,7 @@ symlink escape. Daemon injection independently re-checks containment at runtime
 `stage.description` remains optional in the validator, matching the 0022 §2.2
 field table.
 
-SOP prompts/assets are in `sop-assets/develop-sop/workflow-triggers.yaml`; the
+SOP prompts/assets are in `assets/sop-assets/develop-sop/workflow-triggers.yaml`; the
 human narrative (`docs/sop/<slug>.md`) remains F089.4. The old
 `development.yaml` + `scripts/sop-definitions.mjs` WorkflowSop orphan was
 removed in F089.1; do not reintroduce that schema.

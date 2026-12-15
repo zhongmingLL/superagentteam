@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F093]
 related_features: [superagentteam/F089, superagentteam/F091, superagentteam/F092]
 topics: [system-prompt, l0, turn-context, sop, roster, prompt-assembly]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-15
 updated: 2026-12-15
@@ -12,11 +12,12 @@ source_decision: "operator 2026-12-15: SAT 向 Clowder 的 L0 / D-hooks 分层�
 
 # F093: Per-session L0 分层与动态 turn context
 
-> **Status: in-progress — F093.1 merged（PR #506）；F093.2 merged（PR #507）；F093.3 implemented（PR #508，待 review）。**
+> **Status: implemented — F093.1 merged（PR #506）；F093.2 merged（PR #507）；F093.3 merged（PR #508 / `2fde3a2d6`）。**
 > F093.1 已落地稳定 per-session L0 + 去重；F093.2 已落地 `0023` 最小 2-stage
 > typed hook pipeline + golden prompt；F093.3 已落地只读
-> `superagentteam_list_agents` 与精简 thread roster。SOP narrative 按 stage
-> 切片仍留后续。
+> `superagentteam_list_agents` 与精简 thread roster。AC-1..AC-8 全部通过并经
+> 非作者 review 确认。SOP narrative 按 stage 切片与 feature close（独立愿景
+> 守护 + operator 硬门）仍留后续。
 >
 > **Runtime/A2A mandatory pre-read：** 先读 `docs/architecture/0007-a2a-runtime-chain.md`、
 > `0019-a2a-runtime-chain-as-built.md`、`0022-sop-platform.md`、
@@ -85,7 +86,7 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
   prior responses），required hook fail-closed，optional hook skipped/disabled 可观测。
 - SOP narrative 仍保持原语义；按 stage 切片留到后续，避免本片改变模型输入。
 
-### F093.3 — 花名册可查询工具与精简 thread roster（已实现 / 待 review PR #508）
+### F093.3 — 花名册可查询工具与精简 thread roster（已合入 PR #508）
 
 - 新增只读 `superagentteam_list_agents`：
   - 过滤：`sopDefinitionId` / `roleId` / `capabilityTier`（缺省 tier 按

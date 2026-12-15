@@ -8,9 +8,10 @@ import type { PreparedDispatch } from "../../execution/invoke-single-agent.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import type { SopTurnPlanner } from "../../sop-platform/sop-turn-plan.ts";
 import type { SystemPromptBuildResult, SystemPromptOptions } from "../../system-prompt/builder.ts";
+import type { TaskStore } from "../../tasks/store.ts";
 import type { ThreadStore } from "../../threads/store.ts";
 import { runTurnContextPipeline } from "../../turn-context/pipeline.ts";
-import type { TurnContextTrace, TurnPriorResponse } from "../../turn-context/types.ts";
+import type { TurnContextInput, TurnContextTrace, TurnPriorResponse } from "../../turn-context/types.ts";
 
 // F044 route layer (0007 §3.5): QueueProcessor hands the Phase-A prepared
 // targets to AgentRouter. routeParallel MUST assemble every child context at
@@ -253,6 +254,8 @@ export interface ContextAssemblerDeps {
 	attachments?: AttachmentStore | null;
 	/** F089.3: daemon-owned SOP turn-plan resolver. */
 	sopTurnPlanner?: SopTurnPlanner;
+	/** F095.5: thread-scoped task reader for the per-turn task snapshot hook. */
+	tasks?: Pick<TaskStore, "list">;
 	/** F091: system prompt builder (test seam). */
 	systemPromptBuilder?: (agent: AgentConfig, options?: SystemPromptOptions) => SystemPromptBuildResult;
 	log?: A2ALog;
@@ -276,6 +279,18 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 		});
 		const thread = deps.threads.get(prepared.threadId);
 		if (!thread) throw new Error(`route_thread_missing: ${prepared.threadId}`);
+		let tasks: TurnContextInput["tasks"];
+		if (deps.tasks) {
+			try {
+				tasks = deps.tasks.list({ threadId: prepared.threadId, limit: 200 }).tasks;
+			} catch (error) {
+				deps.log?.("warn", "task_snapshot_unavailable", {
+					thread_id: prepared.threadId,
+					agent_id: prepared.agentId,
+					error: error instanceof Error ? error.message : String(error),
+				});
+			}
+		}
 		const sopTurnPlan = deps.sopTurnPlanner?.({ thread, agent: prepared.agentConfig }) ?? null;
 		const participants = deps.threads.listParticipants(prepared.threadId);
 		const knownAgents = [...deps.registry.agents.values()]
@@ -293,6 +308,7 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			knownAgents,
 			priorResponses,
 			sopTurnPlan,
+			...(tasks !== undefined ? { tasks } : {}),
 			...(deps.systemPromptBuilder ? { systemPromptBuilder: deps.systemPromptBuilder } : {}),
 		});
 		if (sopTurnPlan && sopTurnPlan.warnings.length > 0) {

@@ -5,6 +5,7 @@ export {
 	TaskService,
 	type TaskServiceDeps,
 } from "./service.ts";
+export { formatTaskSnapshot, type TaskSnapshotOptions } from "./snapshot.ts";
 export {
 	type CreateTaskRecordInput,
 	type ListTaskRecordsFilter,

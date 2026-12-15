@@ -338,6 +338,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 			threads,
 			messages,
 			attachments,
+			tasks: taskStore,
 			sopTurnPlanner:
 				deps.sopTurnPlanner ??
 				createSopTurnPlanner({ catalog: loadCuratedCatalog({ catalogRoot: resolveSkillsCatalogRoot() }) }),

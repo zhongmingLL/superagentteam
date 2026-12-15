@@ -1,5 +1,6 @@
 import { canonicalJson } from "../../infrastructure/canonical-json.ts";
 import type { SopTurnSectionKind } from "../sop-platform/sop-turn-plan.ts";
+import { formatTaskSnapshot } from "../tasks/snapshot.ts";
 import type { TurnContextHook, TurnContextRuntime } from "./types.ts";
 
 const READONLY_CONTEXT = { safetyTier: "readonly", governanceTier: "none" } as const;
@@ -161,6 +162,25 @@ export const V1_TURN_CONTEXT_HOOKS: readonly TurnContextHook[] = [
 			runtime.threadSections.goal
 				? { status: "fired", content: runtime.threadSections.goal }
 				: { status: "skipped", reasonCode: "no_goal" },
+	},
+	{
+		id: "T10",
+		name: "Thread task snapshot",
+		stage: "turn",
+		order: 750,
+		required: false,
+		enabled: true,
+		kind: "prompt",
+		classification: READONLY_CONTEXT,
+		resolve: (runtime) => {
+			const tasks = runtime.input.tasks;
+			if (!tasks || tasks.length === 0) return { status: "skipped", reasonCode: "no_tasks" };
+			const content = formatTaskSnapshot(tasks, {
+				agentLabel: (agentId) =>
+					runtime.input.knownAgents.find((agent) => agent.id === agentId)?.displayName ?? agentId,
+			});
+			return content ? { status: "fired", content } : { status: "skipped", reasonCode: "no_tasks" };
+		},
 	},
 	{
 		id: "T8",

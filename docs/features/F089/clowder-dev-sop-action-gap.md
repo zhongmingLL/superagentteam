@@ -64,7 +64,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 | Gate 记录 | 🟡 | `record_sop_gate`（单点签 + evidenceRefs + exactRevision）；无 evidence manifest / HEAD 校验工具 |
 | 审批 / Needs Me | ✅ | F090 `request/get/withdraw_approval` + Needs Me |
 | 等待 / 定时唤醒 | ✅ | F087 `hold_ball`（wakeWhen/wakeAfterMs）+ F086 `scheduled_triggers` + `propose_schedule` |
-| 任务板（毛线球） | ❌ | 无 task 实体/工具（thread 只有 goal + stage bulletin）→ **F095 设计中** |
+| 任务板（毛线球） | ✅ | F095：`tasks`（thread-scoped）+ A2A `create_task/update_task/list_tasks` + Hub 任务面板 + 与 F086 单向链接（PR #513 merged `fe8cf5753`） |
 | 记忆检索（agent-facing） | 🟡 | `superagentteam memory index/status/recall/read/trigger` CLI + SOP triggers 已有（F012），但未暴露为 A2A 工具、未进 turn context |
 | Feature 索引 / 追踪链 | 🟡 | `BACKLOG.md` / `docs/features/` + `check:doc-index`；无 `feat_index` 工具、无 ROADMAP 冷热层 |
 | Worktree / review 沙箱 | 🟡 | SOP 文档约定 + agent 自行 `git worktree`；无固化脚本/工具与隔离回执 |
@@ -84,7 +84,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 ### P0 — 开发 SOP 真跑起来缺的运行时动作
 
-- [x] **F095 Task（任务 / 工作项）**：`create_task` / `list_tasks` / `update_task` + thread 任务面板；与 F086 定时任务分离 + 可选链接（见 `docs/features/F095-task-board.md`；implemented）。
+- [x] **F095 Task（任务 / 工作项）**：`create_task` / `list_tasks` / `update_task` + thread 任务面板；与 F086 定时任务分离 + 可选链接（见 `docs/features/F095-task-board.md`；PR #513 merged `fe8cf5753`）。
 - [ ] **Workflow board 补全**：`get_workflow_sop` 等价物（thread 级读取）+ checks（quality/review/vision/sync）+ feature/BACKLOG 关联；现有 `update_workflow_stage` 只覆盖 stage/baton/resumeCapsule。
 - [ ] **Memory 工具化**：把 `superagentteam memory`（F012）暴露为 A2A 工具（`search_evidence`/`recall` 等价物）并按 SOP stage 的 trigger recall 接入 turn context。
 - [ ] **Feature 索引 / 追踪链**：`feat_index` 等价物（按 F 号/关键词查 feature、plan、BACKLOG、状态），供 kickoff 关联检测与派活引用。
@@ -107,6 +107,6 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 ## 4. 后续
 
-- P0 第 1 项已进入设计：`docs/features/F095-task-board.md` +
-  `docs/architecture/decision-packets/2026-12-15-dp-f095-task-vs-schedule.md`（待 operator 拍板）。
-- 其余 P0 项待 F095 定稿后按 operator 排期逐项立项（F096+）。
+- P0 第 1 项已实现并合入：`docs/features/F095-task-board.md` +
+  `docs/architecture/decision-packets/2026-12-15-dp-f095-task-vs-schedule.md`（DP-F095 5=A；PR #513 merged `fe8cf5753`）。
+- 其余 P0 项待 operator 排期逐项立项（F096+）。

@@ -32,3 +32,8 @@ related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F090
 ## 4. Rollback
 
 - 新表/新工具/新 API/新 UI 均为增量；回退单 PR 即可（migration 020 down = drop `tasks`）。F086 无 taskId 时行为不变。
+
+## 5. Outcome（2026-12-15）
+
+- PR #513 merged `fe8cf5753`（reviewed exact HEAD `043d66604`，砚砚 approve，CI 7/7；merge tree `e14f2e103` 与 reviewed HEAD 一致）。
+- 证据：`docs/reports/2026-12-15-f095-task-board-implementation.md`；状态：`docs/features/F095-task-board.md`（implemented）。

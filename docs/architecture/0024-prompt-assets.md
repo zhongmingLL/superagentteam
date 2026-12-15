@@ -91,7 +91,7 @@ L0（assets/l0/，平台宪章） > base skills > SOP（sop-definitions + assets
 |---|---|---|
 | `assets/system-prompts/system-prompt-l0.md` + compile script | `assets/l0/*.md` + `builder.ts` | SAT L0 按 `(thread, agent)` 运行时渲染；模板只是文案，语义与变量在 builder |
 | `assets/prompt-templates/workflow-triggers.yaml`（按 breedId） | `assets/sop-assets/<slug>/workflow-triggers.yaml` | 按 SOP slug 隔离，不按 breed |
-| `assets/prompt-hooks/`（45 hooks，YAML manifest） | `domains/turn-context/hooks.ts`（12 hooks typed registry） | **不照搬**：v1 code-owned，见 0023 §3.2；`assets/` 里没有 hook manifest |
+| `assets/prompt-hooks/`（45 hooks，YAML manifest） | `domains/turn-context/hooks.ts`（13 hooks typed registry） | **不照搬**：v1 code-owned，见 0023 §3.2；`assets/` 里没有 hook manifest |
 | `assets/prompt-templates/*.md`（D14 等） | `assets/l0/sop-stage.md` + `sop-turn-plan.ts` turn sections | stage 告示牌由 L0 模板渲染；SOP narrative / workflow hints 走 turn hooks |
 
 ## 5. 新增 / 修改资产 checklist

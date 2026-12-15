@@ -60,6 +60,9 @@ triggers: ["收到 review", "review 反馈", "处理 finding", "receive review"]
 - 修复后复验同一信号与受影响路径；按一组实际改动安排回归，不为每条 finding
   重跑整个套件。
 - 无法稳定自动化复现时，提供可复核的手工步骤、结果和限制，不跳过验证结论。
+- 需要跨轮 / 跨会话跟进的 P1/P2 finding，优先复用已有任务；没有才用
+  `superagentteam_create_task` 建修复任务（`why` 写 finding 摘要与证据），修完用
+  `superagentteam_update_task` 标 `done`。
 - P3 当场修或明确放下，不新增跟踪债务。
 
 ## 修复后确认（按 engagement mode）

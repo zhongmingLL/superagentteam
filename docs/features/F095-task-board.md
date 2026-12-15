@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定�
 
 # F095: Task 任务板 — thread-scoped 工作项（毛线球等价物）
 
-> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）。** 本 feature 补齐
+> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 续做中（operator 入口 / turn-context 任务快照 / skill 引导）。** 本 feature 补齐
 > `docs/features/F089/clowder-dev-sop-action-gap.md` P0 #1 缺口：SAT 没有
 > 跨轮/跨会话的「工作项」实体，只有 thread goal（单目标）、SOP stage bulletin
 > （告示牌）和 scheduled trigger（定时唤醒）。
@@ -148,11 +148,14 @@ interface TaskItem {
 - [x] AC-5：Hub thread 任务面板 + operator API 可用（创建/改状态/改 owner/列表）。
 - [x] AC-6：A2A 工具 schema/allowlist/loop-guard/幂等测试与 F095 专测、全量回归通过。
 - [x] AC-7：文档同步（backlog、F095、F086 交叉引用、SOP 动作缺口清单）。
+- [x] AC-8：operator 可从对话顶栏「任务」入口（显示未完成数）直达任务面板并手动创建任务；当前 thread 任务未加载时不显示误导数字。
+- [x] AC-9：turn context 在存在任务时注入有界任务快照（doing > blocked > todo > done；最多 8 open + 2 done；blocked 提醒），无任务时 skipped 且既有 prompt 字节不变；任务读取失败不阻塞本轮。
+- [x] AC-10：`feat-lifecycle` 立项/close 与 `receive-review` P1/P2 修复带上任务指引（软提示，不宣称硬保证）。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
-- B: implemented — `packages/superagentteam-daemon/test/f095-task-board.test.ts`（task service + control bridge tools + F086 定时链接 + approval 物化 + loop guard）、`f095-task-api.test.ts`（operator API）；`f089-sop-runtime` / `f093-turn-context-pipeline` 回归。
-- U: implemented — `packages/superagentteam-web/test/tasks-pane.test.tsx` + `task-store.test.ts`；Playwright `packages/superagentteam-web/e2e/tests/f095-task-panel.spec.ts`（真实 Hub 右栏任务面板：列表 / 新建 / 改状态 / 改负责人 / 390 无横向溢出）。
+- B: implemented — `packages/superagentteam-daemon/test/f095-task-board.test.ts`（task service + control bridge tools + F086 定时链接 + approval 物化 + loop guard）、`f095-task-api.test.ts`（operator API）、`f095-task-snapshot.test.ts`（F095.5 snapshot 格式/T10/assembler 接线与降级）；`f089-sop-runtime` / `f093-turn-context-pipeline` 回归。
+- U: implemented — `packages/superagentteam-web/test/tasks-pane.test.tsx` + `task-store.test.ts` + `thread-tasks-button.test.tsx`（F095.4 顶栏入口与计数）；Playwright `packages/superagentteam-web/e2e/tests/f095-task-panel.spec.ts`（顶栏入口 → 任务面板：列表 / 新建 / 改状态 / 改负责人 / 390 无横向溢出）。
 - P: n/a — Task 是内部协作元数据/工作项，不新增外部 provider 成功路径；如后续接入 PR tracking 另评。
 
 ## Dependencies / Risk
@@ -177,3 +180,40 @@ interface TaskItem {
   - `check:legacy-boundary` / `check:doc-index` / `check:sop-definitions` / `check:prompt-assets` / `tsc` / `check:web` / `browser-smoke` / `test:scripts` / `git diff --check` 全绿。
 - Review & merge：砚砚 review **approve，无 P2/P3**（meta-risk：`check-legacy-boundary` 放行 `tasks` 可接受且守卫仍拦 task-first 回归；纯跟踪边界、F086 链接、API/Hub 逐条通过）；PR CI 7/7 全绿；PR #513 merged `fe8cf5753`（merge tree 与 reviewed exact HEAD `043d66604` 一致：`e14f2e103`）。
 - 下一步：F095 收口完成；后续 P0 缺口（Workflow board 补全 / Memory 工具化 / Feature 索引 / Review 工具化 / PR-CI 跟踪）按 operator 排期另立 F096+。
+
+## Follow-up（2026-12-16：让任务真正进入循环）
+
+> operator 2026-12-15 定向：「1）提供一个 operator 能够手动创建任务入口，可以借鉴 clowder；
+> 2）P0-1；3）P0-2，先只改 skill；不建新 feature，在 F095 上继续做。」
+
+### F095.4 — operator 任务入口（Hub topbar）
+
+- 新增 `ThreadTasksButton`（`components/tasks/ThreadTasksButton.tsx`），放在顶栏（`AppShell`）：
+  图标 + 「任务」+ 当前 thread 未完成任务数；点击 `openFor(threadId, "tasks")` 直达 Workspace 任务面板。
+- 借鉴 Clowder `HeaderCounts.ThreadTasksButton`（毛线球 chip → tasks mode）；面板内已有内联
+  「新建任务」表单（标题 / 说明 / 负责人）作为手动创建入口。390 宽隐藏文字标签，保留图标与计数。
+
+### F095.5 — 每轮任务快照注入 turn context（P0-1）
+
+- 新增 `domains/tasks/snapshot.ts` + turn hook `T10`（order 750，readonly prompt hook，位于 goal 与 history 之间）：
+  当前 thread 任务按 `doing > blocked > todo > done` 排序，最多 8 open + 2 done；有 blocked 时顶部提醒且附 why；
+  title 80 / why 120 截断并 sanitize（防换行/标题/代码块/结束标记注入）；owner 用 displayName。
+- `createContextAssembler` 读取 `taskStore.list({ threadId, limit: 200 })` 并传入 `TurnContextInput.tasks`；
+  无任务时 `T10` skipped（`no_tasks`），无任务 thread 的既有 prompt 字节不变；读取失败记
+  `task_snapshot_unavailable` warning，不阻塞本轮。`planHash` 随任务内容变化，trace 可见 T10。
+
+### F095.6 — 开发 SOP skill 引导（P0-2，先只改 skill）
+
+- `feat-lifecycle`：立项建档时用 `superagentteam_create_task` 建「完成 Fxxx」任务并带 `relatedFeatureId`；
+  close 真相同步时用 `superagentteam_update_task` 标 `done`，未完成项留在任务板。
+- `receive-review`：需要跨轮跟进的 P1/P2 优先复用已有任务，没有才 `superagentteam_create_task`
+  建修复任务（why 写 finding 摘要与证据），修完 `superagentteam_update_task` → `done`。
+- 口径：skill 文案是**软引导**（pi 仅注入技能名/简介/路径，模型自行决定读与做），不宣称保证执行；
+  保证「看得见」的是 F095.5 的系统通道注入。
+
+### Verification（follow-up）
+
+- 完整证据：`docs/reports/2026-12-16-f095-task-loop-followup.md`。
+- daemon：`f095-task-snapshot`（8）+ `f093-turn-context-pipeline`（9）passed；F095 既有 board/api 回归。
+- web：`thread-tasks-button` + `tasks-pane` unit；Playwright `f095-task-panel`（改为从顶栏入口进入）。
+- `check:doc-index` / `check:sop-definitions` / `check:prompt-assets` / `tsc` / biome / `git diff --check`。

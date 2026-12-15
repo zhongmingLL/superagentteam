@@ -13,13 +13,14 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 
 ## 0. 结论
 
-- **采用 hook 思路，但不复制 Clowder 的 45 个 hook。** SAT v1 做 **2 个 stage、12 个 hook** 的最小统一层。
+- **采用 hook 思路，但不复制 Clowder 的 45 个 hook。** SAT v1 做 **2 个 stage、13 个 hook** 的最小统一层。
 - **daemon 统一产出 `TurnContextPlan`**：system prompt 片段（可选）、user prompt、skill plan、逐 hook trace。
 - **pi kernel 保持只读。** 不把 identity / roster / MCP / skills 再复制进 daemon；pi 自己的 system prompt 与 skills XML 仍由 pi 负责；SAT 的 A2A 花名册查询走只读 `superagentteam_list_agents`（F093.3），不塞进 L0 或每轮全量 roster。
 - **先改名、再迁移。** `plan.ts` → `sop-turn-plan.ts`，它只负责 SOP slice；统一层另建 `domains/turn-context/`。
 - **行为不变优先。** 迁移期用 golden prompt 对比，要求现有 fixture 的 prompt 字节级一致；不借重构顺手改 prompt 顺序。
-- **F093.2 as-built（2026-12-15）：** `domains/turn-context/{types,hooks,pipeline}.ts` 已按 typed hook registry 落地；S1/S2 + T1–T9 + X1 全部有 trace；`f093-turn-context-pipeline` 与 `f018-r2-session-history` golden 守卫 byte-level 兼容。v1 不引入 YAML manifest/DSL，见 §3.2。
+- **F093.2 as-built（2026-12-15）：** `domains/turn-context/{types,hooks,pipeline}.ts` 已按 typed hook registry 落地；S1/S2 + T1–T10 + X1 全部有 trace；`f093-turn-context-pipeline` 与 `f018-r2-session-history` golden 守卫 byte-level 兼容。v1 不引入 YAML manifest/DSL，见 §3.2。
 - **F093.3 as-built（2026-12-15）：** T2 只渲染当前 thread roster（participants + acting agent + active binding lead/pins；`human:*` 与 detached binding 排除），并指向只读 `superagentteam_list_agents`（按 `sopDefinitionId` / `roleId` / `capabilityTier` 过滤，默认 20 / 上限 50）；每轮 prompt 不再注入全量 enabled agents。
+- **F095.5 as-built（2026-12-16）：** T10 在 turn prompt 注入当前 thread 的任务快照（doing > blocked > todo > done；最多 8 open + 2 done；blocked 提醒 + why；title/why 截断与 sanitize）；无任务时 skipped（`no_tasks`），既有无任务 prompt 字节不变。任务读取失败只记 `task_snapshot_unavailable` warning，不阻塞本轮。
 
 ## 1. 当前真相（as-built，F093.3 后）
 
@@ -31,6 +32,7 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 | SAT L0 | `domains/system-prompt/builder.ts`（F091/F093）+ `assets/l0/*.md` 模板（F094；见 0024） | per `(thread, agent)` identity / handles / agent profile / active SOP role + invariants / lead+pins / governance / A2A + optional stage；经 `--append-system-prompt` |
 | SOP slice | `domains/sop-platform/sop-turn-plan.ts` → turn hooks T4–T7 | SOP header + stage bulletin + `docs/sop/<slug>.md` + workflow hints；F093.1 起 role base prompt / agent overlay 上移 L0，不再重复 |
 | thread prompt | `domains/context/assembler.ts` → turn hooks T1/T2/T3/T8 | `buildThreadPromptSections` 输出 header / thread roster（participants + lead/pins）/ goal / history 块 |
+| task snapshot | `domains/tasks/snapshot.ts` → turn hook T10 | 当前 thread 的持久任务摘要（F095.5）；仅做只读上下文，不触达 gate / 球权 / 调度 |
 | prior responses / skill plan | turn hooks T9 / X1 | T9 渲染同轮串行前序回复；X1 是 skill plan side output，不占正文 |
 | 统一组装 | `domains/turn-context/pipeline.ts` | 校验 hooks → 执行 session/turn stages → 生成 prompt/sections/trace/planHash |
 | L0 historical | `superagentteam-pi-adapter` | `src/l0/compiler.ts` 是未接线历史实现，不是 daemon 生产真相 |
@@ -38,7 +40,7 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 最终 user prompt（`domains/turn-context/pipeline.ts`，`route.ts` 只做数据查询与附件收集）：
 
 ```text
-turn prompt blocks (T4–T7 → T1/T2/T3/T8 → T9) joined by "\n\n" + trailing "\n"
+turn prompt blocks (T4–T7 → T1/T2/T3/T10/T8 → T9) joined by "\n\n" + trailing "\n"
 ```
 
 历史缺口（F093.2 前）与处置：
@@ -89,11 +91,11 @@ turn prompt blocks (T4–T7 → T1/T2/T3/T8 → T9) joined by "\n\n" + trailing 
 ```text
 packages/superagentteam-daemon/src/domains/turn-context/
   types.ts        # TurnContextInput / Plan / Section / Trace / Hook
-  hooks.ts        # V1 typed hook registry（12 hooks）+ 纯只读 resolvers
+  hooks.ts        # V1 typed hook registry（13 hooks）+ 纯只读 resolvers
   pipeline.ts     # 校验 registry → 执行 session/turn stages → trace/planHash
 ```
 
-> **F093.2 intentional divergence：** v1 不扫描 `assets/turn-context/hooks/*/hook.yaml`，而使用 code-owned typed registry。原因：12 个平台固定 hook 不需要运行时 DSL/manifest 解析；typed registry 仍保留 `id / stage / order / required / enabled / kind / classification` 与逐 hook trace，新增 hook 只改 `hooks.ts`，不改 `pipeline.ts`。若未来需要 owner/repo 可配置 hook，再把 manifest 编译成同一 `TurnContextHook` 形状。
+> **F093.2 intentional divergence：** v1 不扫描 `assets/turn-context/hooks/*/hook.yaml`，而使用 code-owned typed registry。原因：13 个平台固定 hook 不需要运行时 DSL/manifest 解析；typed registry 仍保留 `id / stage / order / required / enabled / kind / classification` 与逐 hook trace，新增 hook 只改 `hooks.ts`，不改 `pipeline.ts`。若未来需要 owner/repo 可配置 hook，再把 manifest 编译成同一 `TurnContextHook` 形状。
 
 `pipeline.ts` 校验：
 
@@ -117,13 +119,14 @@ packages/superagentteam-daemon/src/domains/turn-context/
 | `T1` | turn | 500 | thread header / participants / self | true |
 | `T2` | turn | 600 | thread roster（participants + lead/pins；全量经 `superagentteam_list_agents`） | false |
 | `T3` | turn | 700 | thread goal | false |
+| `T10` | turn | 750 | current thread task snapshot（F095.5；无任务时 skipped `no_tasks`） | false |
 | `T8` | turn | 800 | thread history window | true |
 | `T9` | turn | 900 | prior serial responses | false |
 | `X1` | turn | 1000 | skill plan（side output，不渲染正文） | false |
 
 排序理由：
 
-1. 保持 F093.1 之前的 prompt 字节顺序：SOP slice → thread header/roster/goal → history → prior responses；
+1. 保持 F093.1 之前的 prompt 字节顺序：SOP slice → thread header/roster/goal →（有任务时）task snapshot → history → prior responses；
 2. 不借 F093.2 重构改变模型看到的顺序；如未来要改为 thread-first，单独 PR + golden review；
 3. skill plan 是结构化 side output，不占 prompt 正文；无 planner 配置时 X1 skipped（`skill_plan_unavailable`）。
 
@@ -278,7 +281,7 @@ export interface TurnContextTrace {
 
 | 风险 | 处置 |
 |---|---|
-| 过度工程：为十几段 prompt 建一套 hook 框架 | 先做 12 个 hooks；用 typed registry + 约 200 行 pipeline；不引入 YAML DSL / 运行时 override |
+| 过度工程：为十几段 prompt 建一套 hook 框架 | 先做 13 个 hooks；用 typed registry + 约 200 行 pipeline；不引入 YAML DSL / 运行时 override |
 | prompt 顺序变化改变模型行为 | golden prompt 字节级对比；顺序变更单独 PR + review |
 | 与 pi system prompt / skills 重复注入 | 明确 non-goal；hook 只渲染 daemon-owned 部分 |
 | trace 过大 | 只存 hash / token / reason code，不存正文 |

@@ -45,6 +45,9 @@ Feature 只有在约定的可验证结果达成时才算完成。代码写完、
 5. 涉及行为 / 前端 / API / 集成面的 feature，architect 同时产出测试设计：测试
    层级（unit / integration / E2E）、真实入口、前后端 E2E 覆盖、数据与环境、
    失败判据、AC 覆盖映射；不能只写架构。
+6. 需要跨轮 / 跨会话跟踪时，用 `superagentteam_create_task` 建一条任务（标题如
+   「完成 Fxxx」，带 `relatedFeatureId`）；close 时用 `superagentteam_update_task`
+   标 `done`。任务只做跟踪，不代替派活（派活仍走 `superagentteam_post_message`）。
 
 ### 1.3 把愿景写成可判断的目标
 
@@ -197,6 +200,8 @@ close 前一次性核对三类真相：
 - feature doc Status / Phase / AC / Timeline 与代码现实一致；
 - `BACKLOG.md` 保留 done 行并更新状态（项目 override，不删除）；
 - 相关架构 / 设计文档 / 交付物索引同步；
+- feature 对应任务状态收口（`superagentteam_update_task` → `done`）；未完成项留在
+  任务板，不伪装成已完成；
 - 跑 `npm run check:doc-index`；
 - 区分 `implemented` / `verified locally` / `merged` / `live` / `accepted`，
   没有完成的层级要如实说明。

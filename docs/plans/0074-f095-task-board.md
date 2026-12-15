@@ -42,3 +42,8 @@ related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F090
 
 - PR #513 merged `fe8cf5753`（reviewed exact HEAD `043d66604`，砚砚 approve，CI 7/7；merge tree `e14f2e103` 与 reviewed HEAD 一致）。
 - 证据：`docs/reports/2026-12-15-f095-task-board-implementation.md`；状态：`docs/features/F095-task-board.md`（implemented）。
+
+## 6. Follow-up outcome（2026-12-16）
+
+- PR #515 merged `78d2bb5ca`（reviewed exact HEAD `4cd2424d1`，砚砚 approve，CI 7/7；merge tree `b2960143` 与 reviewed HEAD 一致）。
+- 交付：F095.4 顶栏 operator「任务」入口 + 未完成计数；F095.5 `T10` turn-context 任务快照；F095.6 `feat-lifecycle` / `receive-review` skill 软引导。

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { DatabaseSync } from "node:sqlite";
 import type {
+	LinkedTriggerSummary,
 	ScheduleCronTrigger,
 	ScheduledHandlerKind,
 	ScheduledRun,
@@ -134,7 +135,7 @@ function nextFireForSpec(spec: ScheduleTriggerSpec, now: number): number {
 
 function validatePayload(handlerKind: ScheduledHandlerKind, payload: ScheduledTriggerPayload): void {
 	if (handlerKind === "message_wake") {
-		const wake = payload as { threadId?: unknown; targetAgentId?: unknown; content?: unknown };
+		const wake = payload as { threadId?: unknown; targetAgentId?: unknown; content?: unknown; taskId?: unknown };
 		if (
 			typeof wake.threadId !== "string" ||
 			!wake.threadId ||
@@ -143,6 +144,9 @@ function validatePayload(handlerKind: ScheduledHandlerKind, payload: ScheduledTr
 			typeof wake.content !== "string" ||
 			!wake.content
 		) {
+			throw new Error("scheduler_invalid_message_wake_payload");
+		}
+		if (wake.taskId !== undefined && (typeof wake.taskId !== "string" || wake.taskId.trim() === "")) {
 			throw new Error("scheduler_invalid_message_wake_payload");
 		}
 		return;
@@ -222,6 +226,29 @@ export class SchedulerStore {
 					.prepare("SELECT * FROM scheduled_triggers ORDER BY created_at DESC LIMIT ?")
 					.all(limit)) as unknown as TriggerRow[];
 		return rows.map(mapTrigger);
+	}
+
+	/** F095: read-only projection of triggers linked to a task via `message_wake.taskId`. */
+	listByTaskId(taskId: string): LinkedTriggerSummary[] {
+		const rows = this.db
+			.prepare(
+				`SELECT trigger_id, kind, status, enabled, next_fire_at FROM scheduled_triggers
+				 WHERE json_extract(payload_json, '$.taskId') = ? ORDER BY created_at DESC`,
+			)
+			.all(taskId) as Array<{
+			trigger_id: string;
+			kind: "once" | "cron";
+			status: ScheduledTriggerStatus;
+			enabled: number;
+			next_fire_at: number | null;
+		}>;
+		return rows.map((row) => ({
+			triggerId: row.trigger_id,
+			kind: row.kind,
+			status: row.status,
+			enabled: row.enabled === 1,
+			nextFireAt: row.next_fire_at,
+		}));
 	}
 
 	getRun(runId: string): ScheduledRun | null {

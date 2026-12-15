@@ -352,17 +352,20 @@ describe("F018 R5-a A2A control bridge", () => {
 		});
 		expect([...tools.keys()].sort()).toEqual([
 			"superagentteam_create_rich_block",
+			"superagentteam_create_task",
 			"superagentteam_cross_post_message",
 			"superagentteam_get_approval",
 			"superagentteam_get_hold_status",
 			"superagentteam_hold_ball",
 			"superagentteam_list_agents",
+			"superagentteam_list_tasks",
 			"superagentteam_multi_mention",
 			"superagentteam_post_message",
 			"superagentteam_propose_schedule",
 			"superagentteam_record_sop_gate",
 			"superagentteam_request_approval",
 			"superagentteam_thread_context",
+			"superagentteam_update_task",
 			"superagentteam_update_workflow_stage",
 			"superagentteam_withdraw_approval",
 		]);

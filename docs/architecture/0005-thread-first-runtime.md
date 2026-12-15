@@ -407,6 +407,9 @@ thread message / A2A tool
 | `superagentteam_multi_mention` | 同一问题 fan-out 给 2-3 个 agent，聚合结果并 callback | `targets` (2-3 agents), `question`, `context?`, `callbackTo`, `timeoutMinutes?` | one source message + one queue entry + one InvocationRecord + N TurnExecutions；terminal 后 one aggregate system message + one callback queue/parent/child；status/timeout/aggregate |
 | `superagentteam_thread_context` | 读当前/指定 thread 的有界上下文 | 无 / `threadId` | 只读；不能跨 user |
 | `superagentteam_list_agents` | 读 enabled agents 的最小花名册（可按 SOP / role / capabilityTier 过滤） | 无（过滤可选） | F093.3；只读、有界（默认 20 / 上限 50）、无 secret / account / model 细节 |
+| `superagentteam_create_task` | 创建 thread-scoped 工作项（任务） | `title` | F095；纯跟踪：不唤醒、不建 queue、不授权/绑执行；`ownerAgentId` 仅记录 |
+| `superagentteam_update_task` | 更新任务状态/标题/说明/负责人/F 引用 | `taskId` | F095；`status` 四态自由迁移；`expectedRevision` CAS；纯跟踪 |
+| `superagentteam_list_tasks` | 列出当前 thread 任务（可按 status/owner 过滤） | 无 | F095；只读、有界（limit 默认 50/上限 200）；含 `linkedTriggers` 投影 |
 
 约束：
 

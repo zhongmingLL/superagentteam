@@ -84,7 +84,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 ### P0 — 开发 SOP 真跑起来缺的运行时动作
 
-- [ ] **F095 Task（任务 / 工作项）**：`create_task` / `list_tasks` / `update_task` + thread 任务面板；与 F086 定时任务分离 + 可选链接（见 `docs/features/F095-task-board.md`）。
+- [x] **F095 Task（任务 / 工作项）**：`create_task` / `list_tasks` / `update_task` + thread 任务面板；与 F086 定时任务分离 + 可选链接（见 `docs/features/F095-task-board.md`；implemented）。
 - [ ] **Workflow board 补全**：`get_workflow_sop` 等价物（thread 级读取）+ checks（quality/review/vision/sync）+ feature/BACKLOG 关联；现有 `update_workflow_stage` 只覆盖 stage/baton/resumeCapsule。
 - [ ] **Memory 工具化**：把 `superagentteam memory`（F012）暴露为 A2A 工具（`search_evidence`/`recall` 等价物）并按 SOP stage 的 trigger recall 接入 turn context。
 - [ ] **Feature 索引 / 追踪链**：`feat_index` 等价物（按 F 号/关键词查 feature、plan、BACKLOG、状态），供 kickoff 关联检测与派活引用。

@@ -28,6 +28,8 @@ export interface MessageWakePayload {
 	targetAgentId: string;
 	content: string;
 	source?: string;
+	/** F095: optional link to a task in the same thread; the wake message carries task context. */
+	taskId?: string;
 }
 
 export interface HoldWakePayload {
@@ -73,6 +75,8 @@ export interface CreateScheduledMessageWakeInput {
 	targetAgentId: string;
 	content: string;
 	idempotencyKey: string;
+	/** F095: optional link to a task in the same thread. */
+	taskId?: string;
 }
 
 export interface ScheduledTriggerPreviewInput {

@@ -65,15 +65,16 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).toContain("hold_events");
 		expect(tables).toContain("hold_commands");
 		expect(tables).toContain("approval_requests");
-		// Greenfield guarantee: no task-first tables.
-		for (const legacyTable of ["tasks", "runs", "handoffs", "custody_events", "budgets", "reviews", "merges"]) {
+		expect(tables).toContain("tasks"); // F095 thread-scoped work items (not task-first)
+		// Greenfield guarantee: no task-first tables. F095 `tasks` is thread-scoped tracking only.
+		for (const legacyTable of ["runs", "handoffs", "custody_events", "budgets", "reviews", "merges"]) {
 			expect(tables).not.toContain(legacyTable);
 		}
 	});
 
 	it("applies pending migrations and is idempotent on re-run", () => {
 		const { db } = makeDb();
-		expect(db.migrateUp()).toBe(19);
+		expect(db.migrateUp()).toBe(20);
 		expect(db.migrateUp()).toBe(0);
 		expect(db.appliedVersions().map((row) => row.name)).toEqual([
 			"core",
@@ -95,6 +96,7 @@ describe("F018 greenfield migration harness", () => {
 			"approvals",
 			"approval-materialization",
 			"sop-binding",
+			"tasks",
 		]);
 	});
 
@@ -121,6 +123,7 @@ describe("F018 greenfield migration harness", () => {
 			"approvals",
 			"approval-materialization",
 			"sop-binding",
+			"tasks",
 		];
 		for (let length = names.length; length > 0; length -= 1) {
 			expect(db.appliedVersions().map((row) => row.name)).toEqual(names.slice(0, length));
@@ -139,7 +142,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).not.toContain("holds");
 		expect(tables).not.toContain("hold_events");
 		expect(tables).not.toContain("hold_commands");
-		expect(db.migrateUp()).toBe(19);
+		expect(db.migrateUp()).toBe(20);
 	});
 
 	it("adds SOP binding / trace JSON columns with object checks", () => {
@@ -195,6 +198,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).toContain("multi_mention_requests");
 		expect(tables).toContain("multi_mention_responses");
 		expect(tables).toContain("multi_mention_callbacks");
+		expect(db.migrateDown()).toBe(true); // tasks
 		expect(db.migrateDown()).toBe(true); // sop-binding
 		expect(db.migrateDown()).toBe(true); // approval-materialization
 		expect(db.migrateDown()).toBe(true); // approvals
@@ -221,6 +225,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(after).not.toContain("thread_read_state");
 		expect(after).not.toContain("scheduled_triggers");
 		expect(after).not.toContain("scheduled_runs");
+		expect(after).not.toContain("tasks");
 	});
 
 	it("backfills historical response reply_to from invocation_records", () => {

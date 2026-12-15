@@ -1,0 +1,199 @@
+import type { TaskItem, TaskListResult, TaskStatus, TaskView } from "@superagentteam/shared/types";
+
+import type { ChangeBus } from "../../infrastructure/events/bus.ts";
+import type { AgentRegistry } from "../agents/registry.ts";
+import type { SchedulerStore } from "../scheduler/store.ts";
+import type { ThreadStore } from "../threads/store.ts";
+import { TaskError } from "./errors.ts";
+import type { TaskStore, UpdateTaskRecordPatch } from "./store.ts";
+
+const MAX_TITLE = 200;
+const MAX_WHY = 2_000;
+const MAX_FEATURE_ID = 120;
+const FEATURE_ID_PATTERN = /^F\d+$/u;
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 200;
+const TASK_STATUSES: readonly TaskStatus[] = ["todo", "doing", "blocked", "done"];
+
+export interface TaskServiceDeps {
+	store: TaskStore;
+	threads: ThreadStore;
+	registry: AgentRegistry;
+	schedulerStore?: SchedulerStore;
+	changeBus?: ChangeBus;
+	clock?: () => number;
+}
+
+export interface TaskActor {
+	userId: string;
+	/** Present for A2A agent calls; absent for operator API calls. */
+	agentId?: string;
+	sourceMessageId?: string | null;
+}
+
+export interface ListTasksQuery {
+	status?: unknown;
+	ownerAgentId?: unknown;
+	limit?: unknown;
+}
+
+function fail(code: ConstructorParameters<typeof TaskError>[0], message: string, status?: number): never {
+	throw new TaskError(code, message, status);
+}
+
+function readTitle(value: unknown): string {
+	if (typeof value !== "string") fail("invalid_input", "title must be a string");
+	const trimmed = value.trim();
+	if (trimmed === "") fail("invalid_input", "title must not be empty");
+	if (trimmed.length > MAX_TITLE) fail("invalid_input", `title must be at most ${MAX_TITLE} characters`);
+	return trimmed;
+}
+
+function readWhy(value: unknown): string {
+	if (value === undefined || value === null) return "";
+	if (typeof value !== "string") fail("invalid_input", "why must be a string");
+	const trimmed = value.trim();
+	if (trimmed.length > MAX_WHY) fail("invalid_input", `why must be at most ${MAX_WHY} characters`);
+	return trimmed;
+}
+
+function readFeatureId(value: unknown): string | null {
+	if (value === undefined || value === null) return null;
+	if (typeof value !== "string") fail("invalid_input", "relatedFeatureId must be a string or null");
+	const trimmed = value.trim();
+	if (trimmed === "") return null;
+	if (trimmed.length > MAX_FEATURE_ID || !FEATURE_ID_PATTERN.test(trimmed)) {
+		fail("invalid_input", "relatedFeatureId must look like F123");
+	}
+	return trimmed;
+}
+
+function readStatus(value: unknown): TaskStatus {
+	if (typeof value !== "string" || !(TASK_STATUSES as readonly string[]).includes(value)) {
+		fail("invalid_input", "status must be todo, doing, blocked, or done");
+	}
+	return value as TaskStatus;
+}
+
+function readLimit(value: unknown): number {
+	if (value === undefined || value === null) return DEFAULT_LIMIT;
+	if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > MAX_LIMIT) {
+		fail("invalid_input", `limit must be an integer in 1..${MAX_LIMIT}`);
+	}
+	return value;
+}
+
+export class TaskService {
+	private readonly deps: TaskServiceDeps;
+	private readonly clock: () => number;
+
+	constructor(deps: TaskServiceDeps) {
+		this.deps = deps;
+		this.clock = deps.clock ?? Date.now;
+	}
+
+	create(threadId: string, input: Record<string, unknown>, actor: TaskActor): TaskView {
+		this.requireThread(threadId, actor.userId);
+		const title = readTitle(input.title);
+		const why = readWhy(input.why);
+		const ownerAgentId = this.readOwner(input.ownerAgentId, { allowNull: true }) ?? null;
+		const relatedFeatureId = readFeatureId(input.relatedFeatureId);
+		const createdBy = actor.agentId
+			? { kind: "agent" as const, agentId: actor.agentId }
+			: { kind: "operator" as const, userId: actor.userId };
+		const task = this.deps.store.create({
+			threadId,
+			title,
+			why,
+			ownerAgentId,
+			createdBy,
+			sourceMessageId: actor.agentId ? (actor.sourceMessageId ?? null) : null,
+			relatedFeatureId,
+			now: this.clock(),
+		});
+		this.deps.changeBus?.publish(threadId, ["tasks"]);
+		return this.view(task);
+	}
+
+	update(taskId: string, input: Record<string, unknown>, actor: TaskActor): TaskView {
+		if (typeof taskId !== "string" || taskId.trim() === "") fail("invalid_input", "taskId is required");
+		const current = this.deps.store.get(taskId);
+		if (!current) fail("task_not_found", `task ${taskId} not found`, 404);
+		this.requireThread(current.threadId, actor.userId);
+		const patch: UpdateTaskRecordPatch = {};
+		if (input.title !== undefined) patch.title = readTitle(input.title);
+		if (input.why !== undefined) patch.why = readWhy(input.why);
+		if (input.status !== undefined) patch.status = readStatus(input.status);
+		if (input.ownerAgentId !== undefined)
+			patch.ownerAgentId = this.readOwner(input.ownerAgentId, { allowNull: true });
+		if (input.relatedFeatureId !== undefined) patch.relatedFeatureId = readFeatureId(input.relatedFeatureId);
+		let expectedRevision: number | undefined;
+		if (input.expectedRevision !== undefined) {
+			if (
+				typeof input.expectedRevision !== "number" ||
+				!Number.isInteger(input.expectedRevision) ||
+				input.expectedRevision < 1
+			) {
+				fail("invalid_input", "expectedRevision must be a positive integer");
+			}
+			expectedRevision = input.expectedRevision;
+		}
+		if (Object.keys(patch).length === 0) {
+			return this.view(current);
+		}
+		const updated = this.deps.store.update(current.id, patch, expectedRevision, this.clock());
+		this.deps.changeBus?.publish(updated.threadId, ["tasks"]);
+		return this.view(updated);
+	}
+
+	list(threadId: string, query: ListTasksQuery, actor: TaskActor): TaskListResult {
+		this.requireThread(threadId, actor.userId);
+		const status = query.status === undefined || query.status === null ? undefined : readStatus(query.status);
+		let ownerAgentId: string | undefined;
+		if (query.ownerAgentId !== undefined && query.ownerAgentId !== null) {
+			if (typeof query.ownerAgentId !== "string" || query.ownerAgentId.trim() === "") {
+				fail("invalid_input", "ownerAgentId must be a non-empty string");
+			}
+			ownerAgentId = query.ownerAgentId.trim();
+		}
+		const limit = readLimit(query.limit);
+		const result = this.deps.store.list({ threadId, status, ownerAgentId, limit });
+		return {
+			tasks: result.tasks.map((task) => this.view(task)),
+			total: result.total,
+		};
+	}
+
+	private requireThread(threadId: string, userId: string): void {
+		const thread = this.deps.threads.get(threadId);
+		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) {
+			fail("thread_not_found", `thread ${threadId} not found`, 404);
+		}
+		if (thread.createdBy !== userId) {
+			fail("thread_access_denied", `thread ${threadId} belongs to another user`, 403);
+		}
+	}
+
+	private readOwner(value: unknown, options: { allowNull: boolean }): string | null | undefined {
+		if (value === undefined) return undefined;
+		if (value === null) {
+			if (options.allowNull) return null;
+			fail("invalid_input", "ownerAgentId cannot be null");
+		}
+		if (typeof value !== "string" || value.trim() === "") {
+			fail("invalid_input", "ownerAgentId must be a non-empty string");
+		}
+		const agentId = value.trim();
+		const agent = this.deps.registry.agents.get(agentId);
+		if (!agent) fail("agent_not_found", `agent ${agentId} not found`, 400);
+		if (!agent.enabled) fail("agent_disabled", `agent ${agentId} is disabled`, 400);
+		return agentId;
+	}
+
+	private view(task: TaskItem): TaskView {
+		return {
+			...task,
+			linkedTriggers: this.deps.schedulerStore?.listByTaskId(task.id) ?? [],
+		};
+	}
+}

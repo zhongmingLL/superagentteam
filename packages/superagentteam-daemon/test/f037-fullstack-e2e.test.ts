@@ -258,7 +258,7 @@ describe("F037 full-stack thread-first E2E", () => {
 			expect(completed.count).toBeGreaterThanOrEqual(2);
 			const legacy = db.db
 				.prepare(
-					"SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name IN ('tasks','handoffs','custody','reviews','merges')",
+					"SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name IN ('handoffs','custody','reviews','merges')",
 				)
 				.get() as { count: number };
 			expect(legacy.count).toBe(0);

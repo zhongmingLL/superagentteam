@@ -1,0 +1,61 @@
+import type { TaskListResult, TaskStatus, TaskView } from "@superagentteam/shared/types";
+
+import { api } from "@/lib/api";
+import type { ApiClient } from "@/lib/api/client.ts";
+
+export interface TaskListResponse extends TaskListResult {
+	threadId: string;
+}
+
+export interface TaskSnapshot {
+	task: TaskView;
+}
+
+export interface CreateTaskRequest {
+	title: string;
+	why?: string;
+	ownerAgentId?: string;
+	relatedFeatureId?: string;
+}
+
+export interface UpdateTaskRequest {
+	status?: TaskStatus;
+	title?: string;
+	why?: string;
+	ownerAgentId?: string | null;
+	relatedFeatureId?: string | null;
+	expectedRevision?: number;
+}
+
+export interface TasksApi {
+	list(
+		threadId: string,
+		query?: { status?: TaskStatus; ownerAgentId?: string; limit?: number },
+	): Promise<TaskListResponse>;
+	create(threadId: string, input: CreateTaskRequest): Promise<TaskSnapshot>;
+	update(threadId: string, taskId: string, input: UpdateTaskRequest): Promise<TaskSnapshot>;
+}
+
+export function createTasksApi(client: Pick<ApiClient, "get" | "post" | "request">): TasksApi {
+	return {
+		list(threadId, query = {}) {
+			const params = new URLSearchParams();
+			if (query.status) params.set("status", query.status);
+			if (query.ownerAgentId) params.set("ownerAgentId", query.ownerAgentId);
+			if (query.limit !== undefined) params.set("limit", String(query.limit));
+			const suffix = params.size > 0 ? `?${params.toString()}` : "";
+			return client.get<TaskListResponse>(`/api/threads/${encodeURIComponent(threadId)}/tasks${suffix}`);
+		},
+		create(threadId, input) {
+			return client.post<TaskSnapshot>(`/api/threads/${encodeURIComponent(threadId)}/tasks`, input);
+		},
+		update(threadId, taskId, input) {
+			return client.request<TaskSnapshot>(
+				`/api/threads/${encodeURIComponent(threadId)}/tasks/${encodeURIComponent(taskId)}`,
+				{ method: "PATCH", body: JSON.stringify(input) },
+			);
+		},
+	};
+}
+
+export const tasksApi = createTasksApi(api);

@@ -23,6 +23,7 @@ export * from "./sop-definition.generated.ts";
 export * from "./sop-gate.ts";
 export * from "./sop-selection.ts";
 export * from "./sop-stage.ts";
+export * from "./task.ts";
 export * from "./thread.ts";
 export * from "./thread-context.ts";
 export * from "./trajectory.ts";

@@ -71,7 +71,7 @@ describe("useThreadEvents", () => {
 		expect(useEventStore.getState()).toMatchObject({ threadId: "thread:1", status: "connecting" });
 		sources[0]?.emit("ready");
 		expect(useEventStore.getState().status).toBe("live");
-		expect(onRefresh).toHaveBeenLastCalledWith(["messages", "queue", "live", "thread"]);
+		expect(onRefresh).toHaveBeenLastCalledWith(["messages", "queue", "live", "thread", "tasks"]);
 		sources[0]?.emit(
 			"stream",
 			JSON.stringify({

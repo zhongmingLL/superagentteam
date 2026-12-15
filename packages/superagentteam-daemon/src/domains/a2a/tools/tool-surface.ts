@@ -9,6 +9,9 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_multi_mention",
 	"superagentteam_thread_context",
 	"superagentteam_list_agents",
+	"superagentteam_create_task",
+	"superagentteam_update_task",
+	"superagentteam_list_tasks",
 	"superagentteam_update_workflow_stage",
 	"superagentteam_hold_ball",
 	"superagentteam_get_hold_status",
@@ -28,6 +31,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Your ordinary final answer is committed to this thread automatically. Do NOT call superagentteam_post_message just to publish your final answer; use it only for a separate mid-turn update or to wake another agent.",
 	"Use superagentteam_thread_context to read a bounded window before replying.",
 	"Use superagentteam_list_agents to find enabled agents outside the current thread roster by sopDefinitionId, roleId, or capabilityTier; it returns ids, names, mentions, SOP, role, and tier only (no credentials or model details).",
+	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done). Tasks are tracking records only: they never wake agents or grant execution/permissions — use superagentteam_post_message to hand off work.",
 	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody.",
 	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
 	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
@@ -171,6 +175,55 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				roleId: { type: "string", minLength: 1, maxLength: 100 },
 				capabilityTier: { type: "string", enum: ["light", "standard", "strong"] },
 				limit: { type: "integer", minimum: 1, maximum: 50 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_create_task",
+		description:
+			"Create a thread-scoped task (work item) to track persistent work across turns and sessions. Pure tracking: no wake, no queue entry, no execution, no permissions — use superagentteam_post_message to hand off work. Optional ownerAgentId records intent without waking. Returns the created task (id, status, owner, revision).",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["title"],
+			properties: {
+				title: { type: "string", minLength: 1, maxLength: 200 },
+				why: { type: "string", maxLength: 2_000 },
+				ownerAgentId: { type: "string", minLength: 1, maxLength: 200 },
+				relatedFeatureId: { type: "string", minLength: 1, maxLength: 120, pattern: "^F\\d+$" },
+			},
+		},
+	},
+	{
+		name: "superagentteam_update_task",
+		description:
+			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId). Set ownerAgentId=null to unassign. Pass expectedRevision for compare-and-swap. Pure tracking: no wake or execution side effects.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["taskId"],
+			properties: {
+				taskId: { type: "string", minLength: 1, maxLength: 200 },
+				title: { type: "string", minLength: 1, maxLength: 200 },
+				why: { type: "string", maxLength: 2_000 },
+				status: { type: "string", enum: ["todo", "doing", "blocked", "done"] },
+				ownerAgentId: { type: ["string", "null"], minLength: 1, maxLength: 200 },
+				relatedFeatureId: { type: ["string", "null"], minLength: 1, maxLength: 120, pattern: "^F\\d+$" },
+				expectedRevision: { type: "integer", minimum: 1 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_list_tasks",
+		description:
+			"List tasks in the current thread (optional status / ownerAgentId filters; limit default 50, max 200). Each task includes linkedTriggers: scheduled triggers linked via message_wake.taskId (read-only projection).",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			properties: {
+				status: { type: "string", enum: ["todo", "doing", "blocked", "done"] },
+				ownerAgentId: { type: "string", minLength: 1, maxLength: 200 },
+				limit: { type: "integer", minimum: 1, maximum: 200 },
 			},
 		},
 	},

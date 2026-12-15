@@ -211,6 +211,8 @@ export interface StoredMessage {
 		crossPost?: { sourceThreadId: string; sourceTriggerMessageId?: string };
 		/** F086: scheduler-originated wake provenance. */
 		scheduler?: { triggerId: string; runId: string; slotKey: string };
+		/** F095: scheduler wake linked to a thread task. */
+		taskRef?: { taskId: string };
 		/** F087: hold timeline provenance. */
 		hold?: HoldMessageExtra;
 		/** F090: explicit operator-approval request card. */

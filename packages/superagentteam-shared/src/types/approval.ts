@@ -40,6 +40,8 @@ export interface SchedulerCreateProposal {
 	trigger: ScheduleTriggerSpec;
 	/** Preview computed when the proposal was created; may be stale by decision time. */
 	nextFires: number[];
+	/** F095: optional linked task in the same thread. */
+	taskId?: string;
 }
 
 export interface SchedulerMutationProposal {

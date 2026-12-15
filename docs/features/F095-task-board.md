@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F095]
 related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F089, superagentteam/F090, superagentteam/F092]
 topics: [task, work-item, schedule, thread, hub]
 doc_kind: spec
-status: draft
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-15
 updated: 2026-12-15
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定�
 
 # F095: Task 任务板 — thread-scoped 工作项（毛线球等价物）
 
-> **Status: draft — 设计待 operator 拍板（见 DP-F095）。** 本 feature 补齐
+> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地。** 本 feature 补齐
 > `docs/features/F089/clowder-dev-sop-action-gap.md` P0 #1 缺口：SAT 没有
 > 跨轮/跨会话的「工作项」实体，只有 thread goal（单目标）、SOP stage bulletin
 > （告示牌）和 scheduled trigger（定时唤醒）。
@@ -141,21 +141,38 @@ interface TaskItem {
 
 ## Acceptance Criteria（草案，待 P0 拍板后定稿）
 
-- [ ] AC-1：Task 实体/tool/API 上线；`create/update/list` 支持 title/why/status/owner/relatedFeatureId，thread-scoped，revision CAS。
-- [ ] AC-2：Task 创建/更新**不**创建 queue entry、不唤醒 agent、不授予任何权限或 execution 绑定（显式测试）。
-- [ ] AC-3：ownerAgentId 校验（存在 + enabled）；空/disabled 拒绝；可 null 取消。
-- [ ] AC-4：与 F086 的关系：`message_wake` 可选 `taskId` 同 thread 校验；fire 附 task 上下文 + `extra.taskRef`；Task done 不自动改 trigger。无 taskId 的 F086 行为完全不变。
-- [ ] AC-5：Hub thread 任务面板 + operator API 可用（创建/改状态/改 owner/列表）。
-- [ ] AC-6：A2A 工具 schema/allowlist/loop-guard/幂等测试与 F095 专测、全量回归通过。
-- [ ] AC-7：文档同步（backlog、F095、F086 交叉引用、SOP 动作缺口清单）。
+- [x] AC-1：Task 实体/tool/API 上线；`create/update/list` 支持 title/why/status/owner/relatedFeatureId，thread-scoped，revision CAS。
+- [x] AC-2：Task 创建/更新**不**创建 queue entry、不唤醒 agent、不授予任何权限或 execution 绑定（显式测试）。
+- [x] AC-3：ownerAgentId 校验（存在 + enabled）；空/disabled 拒绝；可 null 取消。
+- [x] AC-4：与 F086 的关系：`message_wake` 可选 `taskId` 同 thread 校验；fire 附 task 上下文 + `extra.taskRef`；Task done 不自动改 trigger。无 taskId 的 F086 行为完全不变。
+- [x] AC-5：Hub thread 任务面板 + operator API 可用（创建/改状态/改 owner/列表）。
+- [x] AC-6：A2A 工具 schema/allowlist/loop-guard/幂等测试与 F095 专测、全量回归通过。
+- [x] AC-7：文档同步（backlog、F095、F086 交叉引用、SOP 动作缺口清单）。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
-- B: planned — `packages/superagentteam-daemon/test/f095-task-board.test.ts`（real daemon + real pi worker + mock provider：create/update/list + schedule link）与 `f089-sop-runtime` 回归。
-- U: planned — Hub thread 任务面板 Playwright（`f095-task-panel.spec.ts`）。
+- B: implemented — `packages/superagentteam-daemon/test/f095-task-board.test.ts`（task service + control bridge tools + F086 定时链接 + approval 物化 + loop guard）、`f095-task-api.test.ts`（operator API）；`f089-sop-runtime` / `f093-turn-context-pipeline` 回归。
+- U: implemented — `packages/superagentteam-web/test/tasks-pane.test.tsx` + `task-store.test.ts`；Playwright `packages/superagentteam-web/e2e/tests/f095-task-panel.spec.ts`（真实 Hub 右栏任务面板：列表 / 新建 / 改状态 / 改负责人 / 390 无横向溢出）。
 - P: n/a — Task 是内部协作元数据/工作项，不新增外部 provider 成功路径；如后续接入 PR tracking 另评。
 
 ## Dependencies / Risk
 
 - 依赖 F018（thread/runtime）、F086（scheduler）、F090（approval/propose_schedule）、F089/F092（SOP 角色）。
 - 风险：滑回 task-first（→ 明确 non-goal + 无自动唤醒/无权限测试）；与 F086 命名混淆（→ UI「任务」vs「定时任务」，代码 `tasks` vs `scheduled_triggers`）；数据表迁移（→ 独立新表，无数据回填）。
+
+## Implementation record（2026-12-15）
+
+- 工位：`/home/ming/agent/codeteam-f095-task`，分支 `feat/f095-task-board`，base `e70e7217b`，PR #513。
+- DP-F095：`DP-F095-1=A | 2=A | 3=A | 4=A | 5=A`（operator 2026-12-15「可以，开工」）。
+- 落地：
+  - shared：`task.ts`（`TaskItem/TaskView/TaskListResult/LinkedTriggerSummary`）、`MessageWakePayload.taskId`、`SchedulerCreateProposal.taskId`、`message.extra.taskRef`。
+  - daemon：migration 020 `tasks`；`domains/tasks/{store,service,errors}.ts`；A2A 工具 `create_task` / `update_task` / `list_tasks`（surface + allowlist + control dispatch + loop guard：`list_tasks` non-substantive）；`api/routes/tasks.ts` + `api/browser.ts`（`GET/POST /api/threads/:id/tasks`、`PATCH /api/threads/:id/tasks/:taskId`）；change topic `tasks`。
+  - schedule link（F095.3）：`message_wake.taskId`（同 thread 校验）→ fire 时消息附 `关联任务：…` + `extra.taskRef`；`list_tasks` 返回 `linkedTriggers` 投影；Task done 不自动改 trigger；`propose_schedule` / operator API 支持 taskId。
+  - web：`domains/tasks/{api,store}.ts`、`components/tasks/TasksPane.tsx`、RightRail `tasks` surface 接入（移除 placeholder）；ThreadPage 按 `tasks` topic 刷新。
+  - guard：`scripts/check-legacy-boundary.mjs` 将 `tasks` 移出冻结表名（F095 thread-scoped 工作项，非 task-first；其它 legacy 表/工具禁令不变），并更新自测样例。
+  - 文档：F095 spec/plan（`docs/plans/0074-f095-task-board.md`）、DP-F095 decided、F089 缺口表 P0 #1 勾选、0005 工具表、F086 互链、BACKLOG、docs/README。
+- 验证：完整证据见 `docs/reports/2026-12-15-f095-task-board-implementation.md`。
+  - daemon：`f095-task-board` 8 + `f095-task-api` 2 + 受影响回归（migration/schema/f018/f037/f094/f086/f090）；daemon 全量见 PR 记录。
+  - web：unit 334 passed（含 `task-store` / `tasks-pane`）；Playwright `f095-task-panel` 1 passed。
+  - `check:legacy-boundary` / `check:doc-index` / `check:sop-definitions` / `check:prompt-assets` / `tsc` / `check:web` / `browser-smoke` / `test:scripts` / `git diff --check` 全绿。
+- 下一步：PR review（砚砚，含 meta-risk：legacy-boundary guard 的 `tasks` 条目变更）→ 合入。

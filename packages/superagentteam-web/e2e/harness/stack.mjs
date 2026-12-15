@@ -1385,6 +1385,7 @@ async function main() {
 		"F087 Hold Message E2E",
 	]);
 	seedHoldMessageThread(holdMessageThread);
+	jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F095 Tasks E2E"]);
 	const composerThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F079 Composer E2E"]);
 	seedAttachmentThread(composerThread);
 	const actionsThread = jsonCli([

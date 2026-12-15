@@ -132,9 +132,10 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
 
 - B: implemented — `packages/superagentteam-daemon/test/f089-sop-runtime.test.ts`（真实
   daemon + 真实 pi worker + mock provider），断言 provider system prompt 含新 L0
-  role/profile/SOP invariants，user prompt 不再重复 role/overlay，stage 变化仍更新
+  role/profile/SOP invariants，user prompt 不再重复 role/overlay、T2 只含
+  participants + lead/pins（不含无关 enabled agent），stage 变化仍更新
   revision；unit/golden 覆盖 `f091-system-prompt`、`f089-sop-turn-plan`、
-  `f093-turn-context-pipeline` 与 `f018-r2-session-history`。
+  `f093-turn-context-pipeline`、`f093-agent-roster` 与 `f018-r2-session-history`。
 - U: n/a — 无 Hub 页面或用户可见交互变化；效果在 provider 请求与 `SopTurnTrace`
   中验证。
 - P: planned — 若隔离 feature checkout 有可用测试 account，再跑真实 provider 确认

@@ -129,6 +129,6 @@ Clowder 45 hooks、不改 pi kernel、不新增状态机。
 
 - 工位：`/home/ming/agent/codeteam-f093-roster`，分支 `feat/f093.3-agent-roster`，base `ed8a91060`，PR #508。
 - 落地：`A2A_V1_TOOL_NAMES` / `A2A_V1_TOOL_SPECS` / `A2A_PROMPT_GUIDELINES` 增加只读 `superagentteam_list_agents`；`tool-service.ts` 增加 `listAgentsFromRegistry`（enabled/minimal fields/deterministic sort/limit 20–50）与 `list_agents` allowlist；`control.ts` 接通 dispatch；`context/assembler.ts` 的 `threadRosterIds` 把 T2 裁剪为 participants + acting agent + active binding lead/pins（`human:*` 与 detached 排除）并指向 `list_agents`；`a2a.md` / T2 hook 名称同步。
-- 验证：`f093-agent-roster` 6 例、`f093-turn-context-pipeline` 9 例、`f018-r2-session-history` golden 等 targeted 6 files / 78 tests；`f018-r4-loop-guard` 6 passed；real-worker `f089-sop-runtime` 等 3 files / 23 tests；daemon full 136 files / 860 passed（5 skipped）；scripts 101 passed；静态门禁 + tsc + web + browser-smoke + diff-check 全绿。
+- 验证：`f093-agent-roster` 6 例、`f093-turn-context-pipeline` 9 例、`f018-r2-session-history` golden 等 targeted 6 files / 78 tests；`f018-r4-loop-guard` 6 passed；real-worker `f089-sop-runtime`（含 T2 不含无关 enabled agent 的断言）等 3 files / 23 tests；daemon full 136 files / 860 passed（5 skipped）；scripts 101 passed；静态门禁 + tsc + web + browser-smoke + diff-check 全绿。
 - 下一步：F093.3 review 合入；SOP narrative stage budget 仍留后续。
 

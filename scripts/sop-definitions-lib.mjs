@@ -509,7 +509,7 @@ export function validateDefinitions(entries, { repoRoot = null } = {}) {
 			}
 			if (repoRoot !== null) {
 				const narrativePath = join(repoRoot, "docs", "sop", `${entry.data.slug}.md`);
-				const assetPath = join(repoRoot, "sop-assets", entry.data.slug, "workflow-triggers.yaml");
+				const assetPath = join(repoRoot, "assets", "sop-assets", entry.data.slug, "workflow-triggers.yaml");
 				try {
 					readFileSync(narrativePath, "utf8");
 				} catch {
@@ -518,7 +518,7 @@ export function validateDefinitions(entries, { repoRoot = null } = {}) {
 				try {
 					readFileSync(assetPath, "utf8");
 				} catch {
-					warnings.push(`${entry.file}: sop-assets/${entry.data.slug}/workflow-triggers.yaml not present yet (F089.2)`);
+					warnings.push(`${entry.file}: assets/sop-assets/${entry.data.slug}/workflow-triggers.yaml not present yet (F089.2)`);
 				}
 			}
 		}
@@ -690,7 +690,7 @@ export function validateWorkflowTriggers(data, { file, definition, repoRoot }) {
 		if (!Object.hasOwn(data.roles, roleId)) errors.push(`${at("roles")}: missing role "${roleId}"`);
 	}
 
-	const assetRoot = join(repoRoot, "sop-assets", definition.slug);
+	const assetRoot = join(repoRoot, "assets", "sop-assets", definition.slug);
 	for (const [roleId, roleWorkflow] of Object.entries(data.roles)) {
 		const rolePath = `roles.${roleId}`;
 		if (!isObject(roleWorkflow)) {

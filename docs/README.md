@@ -152,6 +152,7 @@ updated: 2026-12-14
 | [`features/F091-system-prompt-builder.md`](features/F091-system-prompt-builder.md) | F091：SAT SystemPromptBuilder（L0 / identity / A2A / governance / role contract；worker `--append-system-prompt`，不替代 pi 默认 prompt） |
 | [`features/F092-multi-agent-sop-roles.md`](features/F092-multi-agent-sop-roles.md) | F092：多 agent SOP 角色（role slot、能力/风险路由、多架构师讨论、单点 gate 责任；0022 §2.6 的 v2） |
 | [`features/F093-per-session-l0-context.md`](features/F093-per-session-l0-context.md) | F093：Per-session L0 分层与动态 turn context（implemented — F093.1 L0、F093.2 12-hook pipeline、F093.3 只读 `list_agents` + 精简 thread roster 全合入） |
+| [`features/F094-prompt-assets.md`](features/F094-prompt-assets.md) | F094：Prompt 资产统一 — L0 全模板化 + `assets/l0` + `assets/sop-assets` + 资产总表 `0024` |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |
@@ -182,6 +183,7 @@ updated: 2026-12-14
 | [`architecture/0021-e2e-acceptance-standard.md`](architecture/0021-e2e-acceptance-standard.md) | **E2E 验收标准（F044 方法）**：真实前后端/真实 provider、B/U/P 分层、隔离与证据包；F037 后续与 F044–F051 的 `AC-E2E` 强制引用 |
 | [`architecture/0022-sop-platform.md`](architecture/0022-sop-platform.md) | **SOP 平台设计（F089 draft）**：agent-first binding、五角色、Clowder 7 stage、thread context、运行时 plan / 观测、DP-F089 |
 | [`architecture/0023-turn-context-assembly.md`](architecture/0023-turn-context-assembly.md) | **Turn context assembly（proposed）**：hook 驱动的统一 turn-context 计划；2 stage / 12 hooks、golden prompt 迁移、SOP slice 与 thread prompt 的边界 |
+| [`architecture/0024-prompt-assets.md`](architecture/0024-prompt-assets.md) | **Prompt assets（F094 active）**：统一资产根 `assets/`（`assets/l0/` 平台 L0 模板 + `assets/sop-assets/<slug>/`）；总表 / 模板变量 / Clowder 对照 / 新增资产 checklist |
 | [`architecture/0020-daemon-module-layout.md`](architecture/0020-daemon-module-layout.md) | Daemon module layout（proposed）：Clowder-aligned domain-first 目录、composition root 外置、F051 迁移映射 |
 | [`plans/0005-plan-review-resolutions.md`](plans/0005-plan-review-resolutions.md) | 三猫计划评审 P1/P2 处置与已修正项 |
 | [`plans/0007-architecture-plan-coverage.md`](plans/0007-architecture-plan-coverage.md) | 架构卡 / Decision Packet → W 任务/验收/风险覆盖矩阵与缺口修复记录；三猫 accept，冻结为 DP→plans 唯一对账索引 |

@@ -12,7 +12,7 @@ related_features: [F089, F091, F092]
 
 > **适用范围。** 这是 SuperAgentTeam 开发 agent 的领域工作流叙事。机器真相是
 > `sop-definitions/develop-sop.yaml`；角色 prompt / workflow 提示在
-> `sop-assets/develop-sop/workflow-triggers.yaml`；本文解释“为什么 / 怎么判断”，
+> `assets/sop-assets/develop-sop/workflow-triggers.yaml`；本文解释“为什么 / 怎么判断”，
 > 不重新定义 id 集合。
 >
 > **项目覆盖层。** 项目命令、分支、环境与约束在 `AGENTS.md` 和 `docs/plans/`。
@@ -364,7 +364,7 @@ consumer census：
 ## 12. 与其他 SOP / 平台的边界
 
 - 本文是 `development` SOP 的人类叙事；其他领域 SOP 使用各自的
-  `sop-definitions/<slug>.yaml`、`docs/sop/<slug>.md` 与 `sop-assets/<slug>/`。
+  `sop-definitions/<slug>.yaml`、`docs/sop/<slug>.md` 与 `assets/sop-assets/<slug>/`。
 - 同一 thread 只绑定一个 active SOP；跨 SOP 协作新开 thread（`sop.import` 留 v2）。
 - Agent 先绑 SOP（`AgentConfig.sopDefinitionId + roleId`）；generic agent 只拿
   base 协作层。thread 显式绑定 SOP 后，system prompt 注入 `sop.md`、role prompt
@@ -375,7 +375,7 @@ consumer census：
 
 ## 13. 维护
 
-- 机器定义变化时同步本文与 `sop-assets/develop-sop/workflow-triggers.yaml`；
+- 机器定义变化时同步本文与 `assets/sop-assets/develop-sop/workflow-triggers.yaml`；
   `npm run check:sop-definitions` 校验引用、secret、revision 与 workflow，
   `npm run check:doc-index` 校验 feature / 文档索引。
 - 本文解释“为什么 / 怎么判断”，不重复定义 id 集合；id 冲突以机器定义为准。

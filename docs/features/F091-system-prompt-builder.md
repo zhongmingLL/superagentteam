@@ -43,7 +43,7 @@ Clowder 的 `SystemPromptBuilder` 是兼容门面，真正组装在 hook pipelin
      - optional SOP stage signboard：thread 有 active `bulletin.stage` 时，增加一行 `Current SOP stage`；只是告示牌
      - stage 必须命中编译后的 SOP stage 枚举；未知 / 超长值 typed abort（`sop_stage_unknown`），不静默插入 system prompt
    - 不包含：SOP narrative、SOP gates、thread history、skills XML、MCP tool docs、team roster（这些各有 owner）
-   - 模板放 `src/domains/system-prompt/templates/*.md`，build 时复制到 dist。
+   - 模板放 `src/domains/system-prompt/templates/*.md`，build 时复制到 dist。（F094 起迁至 `assets/l0/*.md`，见 `0024-prompt-assets.md`）
 
 2. **worker 注入**
    - `pi-spawn` 把编译结果写入 worker agent dir 的 `system-prompt.md`；

@@ -29,7 +29,7 @@ const workflowErrors = [];
 for (const entry of entries) {
 	const definition = entry.data;
 	if (!definition || typeof definition.slug !== "string") continue;
-	const assetPath = join(repoRoot, "sop-assets", definition.slug, "workflow-triggers.yaml");
+	const assetPath = join(repoRoot, "assets", "sop-assets", definition.slug, "workflow-triggers.yaml");
 	if (!existsSync(assetPath)) continue;
 	const fileName = relative(repoRoot, assetPath);
 	try {

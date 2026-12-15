@@ -253,7 +253,7 @@ describe("F089.3 SOP turn plan", () => {
 
 	it("rejects a base_prompt_file symlink escape at runtime", () => {
 		const repoRoot = tempDir("f089-sop-turn-plan-");
-		const assetRoot = join(repoRoot, "sop-assets", "fixture-sop");
+		const assetRoot = join(repoRoot, "assets", "sop-assets", "fixture-sop");
 		mkdirSync(join(assetRoot, "roles"), { recursive: true });
 		mkdirSync(join(repoRoot, "docs", "sop"), { recursive: true });
 		writeFileSync(join(repoRoot, "docs", "sop", "fixture-sop.md"), "# Fixture\n");
@@ -284,7 +284,7 @@ describe("F089.3 SOP turn plan", () => {
 
 	it("degrades with sop_narrative_missing when the narrative is absent", () => {
 		const repoRoot = tempDir("f089-sop-narrative-");
-		const assetRoot = join(repoRoot, "sop-assets", "fixture-sop");
+		const assetRoot = join(repoRoot, "assets", "sop-assets", "fixture-sop");
 		mkdirSync(assetRoot, { recursive: true });
 		writeFileSync(
 			join(assetRoot, "workflow-triggers.yaml"),
@@ -329,7 +329,7 @@ describe("F089.3 SOP turn plan", () => {
 
 	it("hashes skill refs into skillContentHashes and planHash", () => {
 		const root = tempDir("f089-skill-ref-hash-");
-		const assetRoot = join(root, "sop-assets", "fixture-sop");
+		const assetRoot = join(root, "assets", "sop-assets", "fixture-sop");
 		mkdirSync(assetRoot, { recursive: true });
 		mkdirSync(join(root, "docs", "sop"), { recursive: true });
 		writeFileSync(join(root, "docs", "sop", "fixture-sop.md"), "# Fixture\n");

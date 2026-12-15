@@ -141,7 +141,7 @@ development 内的 stage，不是独立 SOP。
 ```yaml
 schema: superagentteam/sop-definition@v1
 id: development                # 机器 id；catalog sops / agent binding 用它
-slug: develop-sop              # 文件 / 资产路径 key；docs/sop、sop-definitions、sop-assets 用它
+slug: develop-sop              # 文件 / 资产路径 key；docs/sop、sop-definitions、assets/sop-assets 用它
 domain: engineering
 label: Development SOP
 description: >
@@ -702,7 +702,7 @@ S6 **prompt 片段**：`compile-system-prompt-l0.mjs` / `SystemPromptBuilder`
 把它注入 L0；它不是运行时状态机。D14 `sopStageHint` 是 per-turn 提示，同样
 不是自动推进器。
 
-SAT 对应为**每个 SOP 一份** `sop-assets/<slug>/workflow-triggers.yaml`，按
+SAT 对应为**每个 SOP 一份** `assets/sop-assets/<slug>/workflow-triggers.yaml`，按
 `roleId` 组织，承载：
 
 - role 的 base prompt（inline 或 `base_prompt_file` 指向长文）；
@@ -712,7 +712,7 @@ SAT 对应为**每个 SOP 一份** `sop-assets/<slug>/workflow-triggers.yaml`，
 示意：
 
 ```yaml
-# sop-assets/develop-sop/workflow-triggers.yaml
+# assets/sop-assets/develop-sop/workflow-triggers.yaml
 roles:
   architect:
     base_prompt: |
@@ -732,7 +732,7 @@ roles:
     next_role: reviewer
 ```
 
-`base_prompt_file` 是相对 `sop-assets/<slug>/` 的路径；`workflow[].when` 是
+`base_prompt_file` 是相对 `assets/sop-assets/<slug>/` 的路径；`workflow[].when` 是
 prompt 提示文本，v1 不把它解析成 predicate。
 
 SAT 的权威链仍是三条：
@@ -755,18 +755,23 @@ SAT 的权威链仍是三条：
 `sop-assets` 使用）。两者分开，避免文件名与 id 强绑。
 
 ```text
-sop-definitions/<slug>.yaml                     # 机器真相：roles / stages / skills / gates
-docs/sop/<slug>.md                              # 人类叙事（thread 绑定时注入）
-sop-assets/<slug>/workflow-triggers.yaml        # role base prompt / workflow / next_role
-sop-assets/<slug>/roles/<role-id>.md            # 可选：长文 base prompt（base_prompt_file 指向）
-sop-assets/<slug>/stages/<stage-id>.md          # 可选：stage hint（v2）
+assets/l0/<name>.md                              # 平台 L0 模板（SOP 无关，不可覆盖；F094）
+assets/sop-assets/<slug>/workflow-triggers.yaml  # role base prompt / workflow / next_role
+assets/sop-assets/<slug>/roles/<role-id>.md      # 可选：长文 base prompt（base_prompt_file 指向）
+assets/sop-assets/<slug>/stages/<stage-id>.md    # 可选：stage hint（v2）
+sop-definitions/<slug>.yaml                      # 机器真相：roles / stages / skills / gates
+docs/sop/<slug>.md                               # 人类叙事（thread 绑定时注入）
 ```
+
+> **F094 路径迁移：** 原 `sop-assets/` 已迁入 `assets/sop-assets/`；平台 L0 模板统一到
+> `assets/l0/`（原 `packages/superagentteam-daemon/src/domains/system-prompt/templates/`）。
+> 唯一资产总表见 `docs/architecture/0024-prompt-assets.md`；历史 feature/plan 文档保留当时路径。
 
 F089 草案实物：`docs/features/F089/workflow-triggers.draft.yaml`。
 
 base prompt / base skill 是平台资产，不属于任何 SOP bundle；SOP 不能覆盖
 base。开发 SOP 的 `workflow-triggers.yaml` 在 F089.2 落地，role base prompt
-可以 inline，也可以放 `sop-assets/develop-sop/roles/<role-id>.md` 由
+可以 inline，也可以放 `assets/sop-assets/develop-sop/roles/<role-id>.md` 由
 `base_prompt_file` 引用。
 
 **每轮 prompt plan（daemon 解析，worker 不自动发现）：**
@@ -820,7 +825,7 @@ gate 义务或工具权限。若 roleDescription 为空，就不注入 overlay�
 Clowder 原样。Clowder 的真实链路是 `assets/system-prompts/system-prompt-l0.md`
 模板 + `IDENTITY_BLOCK` / `TEAMMATE_ROSTER` / `GOVERNANCE_L0` + S6
 `workflow-triggers.yaml` + D14 `sopStageHint`，由 `SystemPromptBuilder` /
-HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
+HookPipeline 组装；它没有 per-SOP `assets/sop-assets`、SOP role catalog、完整
 `docs/sop/<slug>.md` 注入。SAT 保留“分层 + 先身份/规则、后领域提示”的思路，
 把全局 per-breed 文件替换为按 `sopId/slug` 隔离的 SOP bundle。
 
@@ -829,7 +834,7 @@ HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
 - loader 以 `sopId` 查找 definition，再按 definition 的 `slug` 解析 docs /
   assets；daemon 不出现 `development` 分支。
 - 新增一个 SOP 只需要：`sop-definitions/<slug>.yaml` + `docs/sop/<slug>.md` +
-  `sop-assets/<slug>/workflow-triggers.yaml`（+ optional roles / stages）+
+  `assets/sop-assets/<slug>/workflow-triggers.yaml`（+ optional roles / stages）+
   catalog 中声明 `sops: [<id>]` 的 skill；不改 daemon。
 - 校验器对每个 `sop-definitions/*.yaml` 检查：每个 role 都有
   `workflow-triggers.yaml` 条目；`base_prompt_file` 存在；workflow / next_role
@@ -845,9 +850,9 @@ HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
 | Clowder | SAT 对应 | 说明 |
 |---|---|---|
 | cat config / dossier 的 `roleDescription` / `strengths` / `restrictions` + SystemPromptBuilder roster | `sop-definitions/<slug>.yaml` `roles[]` + `AgentConfig.sopDefinitionId + roleId` + workflow-triggers | SAT 把 role catalog 放进 SOP，支持多 SOP；`roleDescription` 只做 agent overlay |
-| `assets/prompt-templates/workflow-triggers.yaml`（按 breedId，S6） | 每个 SOP 的 `sop-assets/<slug>/workflow-triggers.yaml`（base prompt / workflow / next_role） | 不做全局 per-breed 文件；workflow / next 只是 prompt 提示，不是状态机 |
+| `assets/prompt-templates/workflow-triggers.yaml`（按 breedId，S6） | 每个 SOP 的 `assets/sop-assets/<slug>/workflow-triggers.yaml`（base prompt / workflow / next_role） | 不做全局 per-breed 文件；workflow / next 只是 prompt 提示，不是状态机 |
 | D14 `sopStageHint` per-turn hook | thread SOP binding + role / stage prompt plan | v1 不依赖 Mission Hub workflow-sop 状态 |
-| `assets/system-prompts/` + `assets/prompt-templates/` + `assets/prompt-hooks/` + compile script | daemon 显式 prompt plan + `sop-assets/<slug>/` | 不做全局自动发现；SOP 资产按 slug 隔离 |
+| `assets/system-prompts/` + `assets/prompt-templates/` + `assets/prompt-hooks/` + compile script | `assets/l0/` + daemon 显式 prompt plan + `assets/sop-assets/<slug>/`（hook registry 是 code-owned，不是 manifest） | 不做全局自动发现；L0 与 SOP 资产分层；hook 仍为 12 个 typed registry（0023 §3.2 / 0024） |
 
 ## 3. 三层 skill 架构
 
@@ -882,7 +887,7 @@ HookPipeline 组装；它没有 per-SOP `sop-assets`、SOP role catalog、完整
 
 > **F089.2 status（done, PR #465 / merge `a33a42a7d`）:** the six base skills are
 > in the shipped catalog with `layer: base`; catalog `layer/sops/load` and
-> `sop-assets/develop-sop/workflow-triggers.yaml` are covered by
+> `assets/sop-assets/develop-sop/workflow-triggers.yaml` are covered by
 > `check:sop-definitions` (secret scan, membership, workflow refs); development
 > SOP skills that still need six-gate migration are listed in
 > `sop-definitions/deferrals/skill-deferrals.yaml` for F089.3.
@@ -1384,7 +1389,7 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 |---|---|---|---|
 | P0（本文） | 设计 + 开发 SOP 草案 + skill 清单 | operator review | 产品代码、`docs/SOP.md`、`docs/sop/develop-sop.md` |
 | P1 | 先删除 legacy orphan `sop-definitions/development.yaml` + `scripts/sop-definitions.mjs`；再落 `sop-definitions/develop-sop.yaml` + schema 校验 + codegen / check | legacy 孤儿不存在；`check:sop-definitions` 通过；非法定义被拒 | worker 注入 |
-| P2 | base skills 落地 + manifest 分层元数据 + `sop-assets/develop-sop/workflow-triggers.yaml` + 静态校验 | base / SOP skill、role base prompt、workflow / next_role 可校验 | agent SOP binding |
+| P2 | base skills 落地 + manifest 分层元数据 + `assets/sop-assets/develop-sop/workflow-triggers.yaml` + 静态校验 | base / SOP skill、role base prompt、workflow / next_role 可校验 | agent SOP binding |
 | P3 | `AgentConfig.sopDefinitionId + roleId` + thread context + prompt / skill plan + worker 注入 + `sopTrace` | generic / SOP-bound agent 的 prompt / skill plan 可观测；缺 role / prompt asset fail closed | 旧 thread 默认行为（base-only） |
 | P4 | 开发 SOP dogfood（四角色 agents）+ compliance eval + close | 一个真实开发 thread 走完；AC 证据齐全 | 不强制全量 SOP |
 

@@ -18,7 +18,7 @@ related_features: [F089, F092]
 > - SAT 迁移快照：本仓 `docs/SOP.md`，2026-10-26，208 行，精简自 Clowder；保留为
 >   迁移参考，不是 SAT 运行时叙事。
 > - SAT 运行时叙事：`docs/sop/develop-sop.md`（2026-12-14 当前版，自包含、不引用 Clowder 文档）。
-> - SAT 机器真相：`sop-definitions/develop-sop.yaml`、`sop-assets/develop-sop/workflow-triggers.yaml`；
+> - SAT 机器真相：`sop-definitions/develop-sop.yaml`、`assets/sop-assets/develop-sop/workflow-triggers.yaml`（F094 起）；
 >   F092 选人 / gate 规则由 daemon 运行时执行。
 
 ## 0. 结论先行
@@ -74,7 +74,7 @@ merge gate、证据与安全、hotfix / fallback。差异来自三类：
 | 能力 | SAT 机制 | 来源 |
 |---|---|---|
 | SOP 机器定义 + schema / secret / membership / revision 校验 | `sop-definitions/develop-sop.yaml`、`npm run check:sop-definitions`、generated shared type | F089.1 |
-| 三层 skill 架构 + catalog 分层 + SOP assets | base skills → SOP skills（按 SOP 注入全部）→ task skills（v2）；`sop-assets/develop-sop/workflow-triggers.yaml` | F089.2 / F089.3 |
+| 三层 skill 架构 + catalog 分层 + SOP assets | base skills → SOP skills（按 SOP 注入全部）→ task skills（v2）；`assets/sop-assets/develop-sop/workflow-triggers.yaml` | F089.2 / F089.3 |
 | agent-first + thread 显式 SOP 绑定、版本 pin、rebind session seal | `AgentConfig.sopDefinitionId + roleId`；`ThreadSopBinding`；`SopTurnTrace`；revision drift warning | F089.3 |
 | 四角色与 stage → role 映射 | architect / coder / reviewer / acceptor + operator 硬门；6 stages + gate authorities | F089 / DP-SOP-5/6 |
 | 主架构师 + 动态选人（F092） | thread 创建 / 绑定设主架构师；coder 按 `requiredCapability` + `capabilityTier`；reviewer / acceptor 按模型多样性且排除 author / coder；无候选 fail closed | F092.1 / F092.2 |

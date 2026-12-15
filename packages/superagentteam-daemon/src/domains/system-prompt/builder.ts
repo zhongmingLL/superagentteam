@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AgentCapabilityTier } from "@superagentteam/shared/types";
 import { isSopStageId } from "@superagentteam/shared/types";
@@ -58,6 +59,41 @@ export interface SystemPromptOptions {
 	readonly sopStageHint?: string | null;
 	/** F093: active SOP context for the current (thread, agent) session. */
 	readonly sop?: SystemPromptSopContext | null;
+	/** F094: override the L0 template root (defaults to repo `assets/l0`); test seam. */
+	readonly templateRoot?: string;
+}
+
+/** F094: platform L0 templates under `assets/l0/`; SOP-agnostic and never overridden per SOP. */
+export const L0_TEMPLATE_FILES = [
+	"a2a.md",
+	"governance.md",
+	"identity.md",
+	"profile.md",
+	"role.md",
+	"sop-participant.md",
+	"sop-role.md",
+	"sop-stage.md",
+	"sop-thread.md",
+] as const;
+
+export type L0TemplateFile = (typeof L0_TEMPLATE_FILES)[number];
+
+/** Declared template variables: `{{VAR}}` required, `{{?VAR}}` drops the line when empty. */
+export const L0_TEMPLATE_VARIABLES: Readonly<Record<L0TemplateFile, readonly string[]>> = {
+	"a2a.md": [],
+	"governance.md": [],
+	"identity.md": ["DISPLAY_NAME", "AGENT_ID", "ROLE_ID", "HANDLES_LINE"],
+	"profile.md": ["CATALOG_SOP_BINDING", "CAPABILITY_TIER", "ROLE_DESCRIPTION", "STRENGTHS", "RESTRICTIONS"],
+	"role.md": ["ROLE_ID", "CATALOG_BINDING_NOTICE"],
+	"sop-participant.md": ["SOP_REF"],
+	"sop-role.md": ["ACTING_ROLE", "SOP_REF", "ROLE_BASE_PROMPT", "INVARIANTS"],
+	"sop-stage.md": ["STAGE"],
+	"sop-thread.md": ["SOP_REF", "LEAD_ARCHITECT", "PINNED_ROLES"],
+};
+
+/** F094: repo-root prompt assets live beside `packages/` and `docs/` (same convention as SOP assets). */
+export function resolveL0TemplateRoot(): string {
+	return resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "assets", "l0");
 }
 
 export const MAX_SOP_STAGE_HINT_LENGTH = 64;
@@ -84,14 +120,21 @@ function resolveSopStageHint(value: unknown): string | null {
 	return stage;
 }
 
-const TEMPLATE_DIR = fileURLToPath(new URL("./templates/", import.meta.url));
-
-function loadTemplate(name: string): string {
-	return readFileSync(`${TEMPLATE_DIR}${name}`, "utf8").trim();
+function loadTemplate(templateRoot: string, name: L0TemplateFile): string {
+	return readFileSync(join(templateRoot, name), "utf8").trim();
 }
 
-function render(template: string, vars: Record<string, string>): string {
-	return template.replace(/\{\{([A-Z0-9_]+)\}\}/gu, (match, key: string) => vars[key] ?? match);
+type TemplateVars = Record<string, string | undefined>;
+
+function render(template: string, vars: TemplateVars): string {
+	const kept = template
+		.split("\n")
+		.filter((line) => {
+			const optional = [...line.matchAll(/\{\{\?([A-Z0-9_]+)\}\}/gu)];
+			return optional.every((match) => (vars[match[1]] ?? "") !== "");
+		})
+		.join("\n");
+	return kept.replace(/\{\{\??([A-Z0-9_]+)\}\}/gu, (match, key: string) => vars[key] ?? match);
 }
 
 function normalize(text: string): string {
@@ -115,12 +158,12 @@ function inlineList(values: readonly string[] | undefined, maxLength: number): s
 	return inlineMetadata(parts.join("; "), maxLength);
 }
 
-function buildIdentitySection(agent: SystemPromptAgent): string {
+function buildIdentitySection(agent: SystemPromptAgent, templateRoot: string): string {
 	const handles = (agent.mentionPatterns ?? [])
 		.map((pattern) => inlineMetadata(pattern, 100))
 		.filter(Boolean)
 		.join(", ");
-	return render(loadTemplate("identity.md"), {
+	return render(loadTemplate(templateRoot, "identity.md"), {
 		AGENT_ID: inlineMetadata(agent.id, 200),
 		DISPLAY_NAME: inlineMetadata(agent.displayName, 200),
 		ROLE_ID: inlineMetadata(agent.roleId, 100),
@@ -130,23 +173,20 @@ function buildIdentitySection(agent: SystemPromptAgent): string {
 	});
 }
 
-function buildProfileSection(agent: SystemPromptAgent): string | null {
-	const lines: string[] = [];
+function buildProfileSection(agent: SystemPromptAgent, templateRoot: string): string | null {
 	const sopDefinitionId = agent.sopDefinitionId?.trim();
 	const roleId = inlineMetadata(agent.roleId, 100);
-	if (sopDefinitionId) {
-		lines.push(`- Catalog SOP binding: ${inlineMetadata(sopDefinitionId, 100)} / ${roleId}`);
-	}
-	if (agent.capabilityTier) lines.push(`- Capability tier: ${agent.capabilityTier}`);
 	const roleDescription = agent.roleDescription?.trim();
-	if (roleDescription) {
-		lines.push(`- Role description (agent overlay): ${inlineMetadata(roleDescription, MAX_ROLE_DESCRIPTION_LENGTH)}`);
-	}
 	const strengths = inlineList(agent.strengths, MAX_PROFILE_LIST_LENGTH);
-	if (strengths) lines.push(`- Strengths: ${strengths}`);
 	const restrictions = inlineList(agent.restrictions, MAX_PROFILE_LIST_LENGTH);
-	if (restrictions) lines.push(`- Restrictions: ${restrictions}`);
-	return lines.length > 0 ? lines.join("\n") : null;
+	const rendered = render(loadTemplate(templateRoot, "profile.md"), {
+		CATALOG_SOP_BINDING: sopDefinitionId ? `${inlineMetadata(sopDefinitionId, 100)} / ${roleId}` : undefined,
+		CAPABILITY_TIER: agent.capabilityTier,
+		ROLE_DESCRIPTION: roleDescription ? inlineMetadata(roleDescription, MAX_ROLE_DESCRIPTION_LENGTH) : undefined,
+		STRENGTHS: strengths || undefined,
+		RESTRICTIONS: restrictions || undefined,
+	}).trim();
+	return rendered === "" ? null : rendered;
 }
 
 function formatGateAuthorities(gateAuthorities: SystemPromptSopContext["gateAuthorities"]): string {
@@ -185,8 +225,13 @@ function formatPinnedRoles(pinnedRoles: SystemPromptSopContext["pinnedRoles"]): 
 		.join(", ");
 }
 
-function buildRoleSection(agent: SystemPromptAgent, sop: SystemPromptSopContext | null | undefined): string {
+function buildRoleSection(
+	agent: SystemPromptAgent,
+	sop: SystemPromptSopContext | null | undefined,
+	templateRoot: string,
+): string {
 	const roleId = inlineMetadata(agent.roleId, 100);
+	const sopRef = sop ? `${inlineMetadata(sop.sopDefinitionId, 100)}@${inlineMetadata(sop.sopVersion, 50)}` : "";
 	if (sop?.actingRole && sop.roleBasePrompt) {
 		const invariants: string[] = [];
 		const gateAuthorities = formatGateAuthorities(sop.gateAuthorities);
@@ -202,31 +247,32 @@ function buildRoleSection(agent: SystemPromptAgent, sop: SystemPromptSopContext 
 		invariants.push(
 			"- Gate authority is not a tool grant; a role may sign only gates authorized to it, and each gate has one actual signer.",
 		);
-		return [
-			`Your active SOP role is ${inlineMetadata(sop.actingRole, 100)} in ${inlineMetadata(sop.sopDefinitionId, 100)}@${inlineMetadata(sop.sopVersion, 50)}.`,
-			"Follow this role contract:",
-			"",
-			normalize(sop.roleBasePrompt).trim(),
-			"",
-			"SOP invariants:",
-			...invariants,
-		].join("\n");
+		return render(loadTemplate(templateRoot, "sop-role.md"), {
+			ACTING_ROLE: inlineMetadata(sop.actingRole, 100),
+			SOP_REF: sopRef,
+			ROLE_BASE_PROMPT: normalize(sop.roleBasePrompt).trim(),
+			INVARIANTS: invariants.join("\n"),
+		});
 	}
 	if (sop) {
-		return `You are a generic participant in ${inlineMetadata(sop.sopDefinitionId, 100)}@${inlineMetadata(sop.sopVersion, 50)}. You have no SOP role, role skill, or gate authority.`;
+		return render(loadTemplate(templateRoot, "sop-participant.md"), { SOP_REF: sopRef });
 	}
-	const base = render(loadTemplate("role.md"), { ROLE_ID: roleId });
 	const catalogSop = agent.sopDefinitionId?.trim();
-	if (!catalogSop) return base;
-	return `${base}\n\nYour catalog SOP binding is ${inlineMetadata(catalogSop, 100)} / ${roleId}, but this thread has no active SOP binding; it does not grant SOP authority in this thread.`;
+	return render(loadTemplate(templateRoot, "role.md"), {
+		ROLE_ID: roleId,
+		CATALOG_BINDING_NOTICE: catalogSop
+			? `Your catalog SOP binding is ${inlineMetadata(catalogSop, 100)} / ${roleId}, but this thread has no active SOP binding; it does not grant SOP authority in this thread.`
+			: undefined,
+	}).trim();
 }
 
-function buildSopThreadSection(sop: SystemPromptSopContext): string {
-	const lines = [`- Active SOP: ${inlineMetadata(sop.sopDefinitionId, 100)}@${inlineMetadata(sop.sopVersion, 50)}`];
-	if (sop.leadArchitectId) lines.push(`- Lead architect: ${inlineMetadata(sop.leadArchitectId, 200)}`);
+function buildSopThreadSection(sop: SystemPromptSopContext, templateRoot: string): string {
 	const pinnedRoles = formatPinnedRoles(sop.pinnedRoles);
-	if (pinnedRoles) lines.push(`- Pinned roles: ${pinnedRoles}`);
-	return lines.join("\n");
+	return render(loadTemplate(templateRoot, "sop-thread.md"), {
+		SOP_REF: `${inlineMetadata(sop.sopDefinitionId, 100)}@${inlineMetadata(sop.sopVersion, 50)}`,
+		LEAD_ARCHITECT: sop.leadArchitectId ? inlineMetadata(sop.leadArchitectId, 200) : undefined,
+		PINNED_ROLES: pinnedRoles || undefined,
+	}).trim();
 }
 
 function sectionTitle(id: string): string {
@@ -254,24 +300,25 @@ export function buildSystemPrompt(
 	agent: SystemPromptAgent,
 	options: SystemPromptOptions = {},
 ): SystemPromptBuildResult {
+	const templateRoot = options.templateRoot ?? resolveL0TemplateRoot();
 	const rawSections: Array<{ id: string; content: string }> = [
-		{ id: "identity", content: buildIdentitySection(agent) },
+		{ id: "identity", content: buildIdentitySection(agent, templateRoot) },
 	];
-	const profile = buildProfileSection(agent);
+	const profile = buildProfileSection(agent, templateRoot);
 	if (profile) rawSections.push({ id: "profile", content: profile });
 	rawSections.push(
-		{ id: "a2a", content: loadTemplate("a2a.md") },
-		{ id: "governance", content: loadTemplate("governance.md") },
-		{ id: "role", content: buildRoleSection(agent, options.sop) },
+		{ id: "a2a", content: loadTemplate(templateRoot, "a2a.md") },
+		{ id: "governance", content: loadTemplate(templateRoot, "governance.md") },
+		{ id: "role", content: buildRoleSection(agent, options.sop, templateRoot) },
 	);
 	if (options.sop) {
-		rawSections.push({ id: "sop-thread", content: buildSopThreadSection(options.sop) });
+		rawSections.push({ id: "sop-thread", content: buildSopThreadSection(options.sop, templateRoot) });
 	}
 	const stage = resolveSopStageHint(options.sopStageHint);
 	if (stage) {
 		rawSections.push({
 			id: "sop-stage",
-			content: `Current SOP stage: ${stage}. This is a signboard; role and gate obligations remain in the SOP turn context.`,
+			content: render(loadTemplate(templateRoot, "sop-stage.md"), { STAGE: stage }),
 		});
 	}
 	const sections = rawSections.map((section) => ({

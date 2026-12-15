@@ -28,7 +28,7 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 | 层 | 当前 owner | 来源 |
 |---|---|---|
 | system prompt shell | pi coding-agent | 默认 system prompt + `<available_skills>`（SKILL.md frontmatter） |
-| SAT L0 | `domains/system-prompt/builder.ts`（F091/F093） | per `(thread, agent)` identity / handles / agent profile / active SOP role + invariants / lead+pins / governance / A2A + optional stage；经 `--append-system-prompt` |
+| SAT L0 | `domains/system-prompt/builder.ts`（F091/F093）+ `assets/l0/*.md` 模板（F094；见 0024） | per `(thread, agent)` identity / handles / agent profile / active SOP role + invariants / lead+pins / governance / A2A + optional stage；经 `--append-system-prompt` |
 | SOP slice | `domains/sop-platform/sop-turn-plan.ts` → turn hooks T4–T7 | SOP header + stage bulletin + `docs/sop/<slug>.md` + workflow hints；F093.1 起 role base prompt / agent overlay 上移 L0，不再重复 |
 | thread prompt | `domains/context/assembler.ts` → turn hooks T1/T2/T3/T8 | `buildThreadPromptSections` 输出 header / thread roster（participants + lead/pins）/ goal / history 块 |
 | prior responses / skill plan | turn hooks T9 / X1 | T9 渲染同轮串行前序回复；X1 是 skill plan side output，不占正文 |

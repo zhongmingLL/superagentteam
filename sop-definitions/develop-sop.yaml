@@ -6,8 +6,8 @@
 # 6 stages: kickoff / impl / quality_gate / review / merge / completion.
 # fresh_context and plan are optional skills/lanes; acceptance is a gate inside completion.
 # D15: result = agreed verifiable result (user-visible, or internal contract/behavior).
-# Role base prompt / workflow / next_role: sop-assets/develop-sop/workflow-triggers.yaml (F089.2).
-# Optional long prompt: sop-assets/develop-sop/roles/<role-id>.md via base_prompt_file.
+# Role base prompt / workflow / next_role: assets/sop-assets/develop-sop/workflow-triggers.yaml (F089.2; F094 path).
+# Optional long prompt: assets/sop-assets/develop-sop/roles/<role-id>.md via base_prompt_file.
 # agent_template.roleDescription is the default seed; AgentConfig.roleDescription is the per-agent overlay.
 # Role workflow text is advisory; runtime advances only via explicit A2A.
 # completion follows merge because it is feature close (PR merged + check:features + guardian + acceptance).

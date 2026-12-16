@@ -97,3 +97,4 @@ source_decision: "operator 2026-12-16：开工 PR/CI 跟踪并入 Task（F089 P0
 - **Daemon**：`TaskService.update` 设置/清除 `stoppedAt`（走 `store.updateTracking` + `changeBus`）；`PrTrackingService.pollOnce` 跳过 `stoppedAt` 已设置的任务；恢复后下一轮继续轮询（fingerprint 不变则不唤醒）。
 - **Hub**：PR 任务卡显示「已停止跟踪」chip + 「停止跟踪 / 恢复跟踪」按钮；全局 `/tasks` 只读页在 stopped 时显示同 chip。
 - **边界**：不删除任务、不清空 `subjectKey`/快照；不自动恢复；poller 的“首次静默/变化才唤醒/终态停止/错误隔离”语义不变。
+- **Review & merge**：砚砚 approve，无 P2/P3（同批 PR #525，reviewed exact HEAD `8969ea234`，CI 7/7）；merged `bcd7c5981`；runtime 已部署 `bcd7c5981`。

@@ -29,6 +29,21 @@ export interface PrTrackingState {
 	fingerprint?: string;
 	/** F095.9: operator stopped polling for this PR; snapshot stays frozen until resumed. */
 	stoppedAt?: number;
+	/** F096 follow-up: total observed conversation comments + review bodies. */
+	commentCount?: number;
+	/** F096 follow-up: latest observed comment (shown on the PR task card). */
+	lastComment?: PrCommentSummary;
+	/** F096 follow-up: cursor tuple — newest processed comment (createdAt + id). */
+	commentCursorAt?: number;
+	commentCursorId?: string;
+}
+
+/** F096 follow-up: one observed PR conversation comment or review body. */
+export interface PrCommentSummary {
+	author: string;
+	body: string;
+	createdAt: number;
+	kind: "comment" | "review";
 }
 
 export type TaskCreator =

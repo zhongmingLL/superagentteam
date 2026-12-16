@@ -22,6 +22,11 @@ function errorText(error: unknown, fallback: string): string {
 	return error instanceof Error ? error.message : fallback;
 }
 
+function commentPreview(body: string): string {
+	const single = body.replace(/\s+/g, " ").trim();
+	return single.length > 40 ? `${single.slice(0, 37)}...` : single;
+}
+
 export function TasksPane({
 	threadId,
 	agents,
@@ -359,7 +364,24 @@ export function TasksPane({
 								>
 									{task.prTracking.stoppedAt ? "恢复跟踪" : "停止跟踪"}
 								</button>
+								<span className="st-pr-checked" data-testid={`task-pr-checked-${task.id}`}>
+									{task.prTracking.lastCheckedAt > 0
+										? `上次检查 ${formatRelative(task.prTracking.lastCheckedAt)}`
+										: "等待首次检查"}
+								</span>
 							</div>
+						) : null}
+						{task.kind === "pr_tracking" && task.prTracking && (task.prTracking.commentCount ?? 0) > 0 ? (
+							<p
+								className="st-pr-comments"
+								title={task.prTracking.lastComment?.body}
+								data-testid={`task-pr-comments-${task.id}`}
+							>
+								评论 ×{task.prTracking.commentCount}
+								{task.prTracking.lastComment
+									? ` · @${task.prTracking.lastComment.author}: ${commentPreview(task.prTracking.lastComment.body)}`
+									: ""}
+							</p>
 						) : null}
 						{task.why ? <p className="st-task-why">{task.why}</p> : null}
 						<div className="st-task-meta">

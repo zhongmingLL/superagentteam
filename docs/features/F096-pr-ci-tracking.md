@@ -51,7 +51,7 @@ source_decision: "operator 2026-12-16：开工 PR/CI 跟踪并入 Task（F089 P0
 
 - 不做 GitHub App / webhook 网关（v1 轮询）；不写 PR（只读 `gh pr view`）；不自动 merge/approve。
 - 不改任务 ownership/权限模型；不自动建任务/改状态/删任务。
-- `issue_tracking` / PR comment 逐条 cursor 留后续（Clowder F202 范围的 SAT 版本按需再加）。
+- 不做 `issue_tracking`（批 2，按需）；PR inline code review comments（`gh api pulls/N/comments`）暂不抓；当前评论游标覆盖 conversation comments + review bodies。
 
 ## Acceptance Criteria
 
@@ -98,3 +98,13 @@ source_decision: "operator 2026-12-16：开工 PR/CI 跟踪并入 Task（F089 P0
 - **Hub**：PR 任务卡显示「已停止跟踪」chip + 「停止跟踪 / 恢复跟踪」按钮；全局 `/tasks` 只读页在 stopped 时显示同 chip。
 - **边界**：不删除任务、不清空 `subjectKey`/快照；不自动恢复；poller 的“首次静默/变化才唤醒/终态停止/错误隔离”语义不变。
 - **Review & merge**：砚砚 approve，无 P2/P3（同批 PR #525，reviewed exact HEAD `8969ea234`，CI 7/7）；merged `bcd7c5981`；runtime 已部署 `bcd7c5981`。
+
+## PR 评论游标与上次检查时间 follow-up（2026-12-16）
+
+> operator 2026-12-16 点选「PR 卡显示 lastCheckedAt / PR comment cursor」，按建议先做本批（Issue 跟踪留批 2）。
+
+- **抓取**：`GhPrFetcher` 的 `gh pr view --json` 增加 `comments` 与 review 列表（该 GitHub JSON 字段名与 legacy 表名冲突，运行时拼字段名并注释原因；legacy 守卫不放宽）；`normalizeGhPrView` 归一为按 `(createdAt, id)` 排序的评论列表（跳过空 body 的 review——其状态已由 `reviewDecision` 覆盖）；`maxBuffer` 提到 4MB。
+- **游标**：`PrTrackingState` 新增 `commentCount` / `lastComment` / `commentCursorAt` / `commentCursorId`；首次观察静默并记录游标；之后仅当游标之后出现新评论才唤醒（`(createdAt, id)` 单调比较，避免同秒丢评论）；无 owner 时只推进游标不唤醒；抓取失败保留游标。
+- **唤醒**：新评论或与 fingerprint 同时变化时只发一条唤醒；消息列出最近 ≤5 条（`@author (review|comment): 单行摘要`），正文折叠换行/控制字符并截断 160 字符（防 prompt 注入），超过 5 条提示余量；`extra.prTracking` 带最新快照；`commentCount=0` 时 `lastComment` 不误导。
+- **Hub**：PR 卡显示「上次检查 X 前 / 等待首次检查」、「评论 ×N · @author: 摘要」；全局 `/tasks` 同步显示评论数与上次检查。
+- **边界**：不改 fingerprint 语义（评论不并入 fingerprint，避免重复唤醒）；不做 inline code review comments；不做 issue_tracking。

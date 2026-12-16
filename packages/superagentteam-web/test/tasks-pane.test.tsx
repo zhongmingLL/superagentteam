@@ -195,6 +195,30 @@ describe("F095 TasksPane", () => {
 		await waitFor(() => expect(update).toHaveBeenCalledWith("task:pr", { trackingStopped: false }));
 	});
 
+	it("shows the last-checked time and latest PR comment on the PR card", () => {
+		const checkedAt = Date.now() - 30_000;
+		const withComments: TaskView = {
+			...PR_TASK,
+			prTracking: {
+				...PR_TASK.prTracking!,
+				lastCheckedAt: checkedAt,
+				commentCount: 3,
+				lastComment: {
+					author: "alice",
+					body: "请修一下这个边界情况，\n谢谢",
+					createdAt: checkedAt,
+					kind: "comment",
+				},
+			},
+		};
+		useTasksStore.setState({ threadId: "t1", tasks: [withComments], total: 1, status: "ready" });
+		render(<TasksPane threadId="t1" agents={agents} />);
+		expect(screen.getByTestId("task-pr-checked-task:pr")).toHaveTextContent("上次检查 刚刚");
+		expect(screen.getByTestId("task-pr-comments-task:pr")).toHaveTextContent(
+			"评论 ×3 · @alice: 请修一下这个边界情况， 谢谢",
+		);
+	});
+
 	it("tracks a PR from the inline form", async () => {
 		render(<TasksPane threadId="t1" agents={agents} />);
 		fireEvent.click(screen.getByRole("button", { name: "跟踪 PR" }));

@@ -12230,6 +12230,18 @@ button.st-task-triggers:hover {
 	color: var(--st-muted);
 }
 
+.st-pr-checked {
+	color: var(--st-muted);
+	font-size: 11px;
+}
+
+.st-pr-comments {
+	margin: 0;
+	color: var(--st-muted);
+	font-size: 11px;
+	word-break: break-word;
+}
+
 .st-scheduled-filter {
 	display: flex;
 	align-items: center;

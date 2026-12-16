@@ -10,9 +10,12 @@ import type { MessageStore } from "../messages/store.ts";
 import type { QueueLedgerStore } from "../queue/ledger/store.ts";
 import type { TaskStore } from "../tasks/store.ts";
 import type { ThreadStore } from "../threads/store.ts";
-import { computePrFingerprint, type PrFetcher } from "./github.ts";
+import { computePrFingerprint, type PrFetcher, type PrObservedComment } from "./github.ts";
 
 export const DEFAULT_PR_POLL_INTERVAL_MS = 60_000;
+const MAX_WAKE_COMMENTS = 5;
+const MAX_COMMENT_BODY = 160;
+const MAX_STORED_COMMENT = 200;
 
 export interface PrTrackingServiceDeps {
 	db: DatabaseSync;
@@ -31,15 +34,60 @@ function errorMessage(error: unknown): string {
 	return (error instanceof Error ? error.message : String(error)).slice(0, 500);
 }
 
-function formatUpdate(task: TaskItem, next: PrTrackingState): string {
-	return [
-		`[PR 跟踪] ${next.repo}#${next.number} 状态更新`,
-		`- state: ${next.state}`,
-		`- CI: ${next.ciStatus}`,
-		`- mergeable: ${next.mergeable}`,
-		`- review: ${next.reviewDecision}`,
-		`任务：${task.title}（${task.id}）`,
-	].join("\n");
+function sanitizeAuthor(value: string): string {
+	const cleaned = value.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60);
+	return cleaned || "unknown";
+}
+
+function sanitizeCommentBody(value: string, max: number): string {
+	const single = value
+		.replace(/\r?\n/g, " ")
+		.replace(/[\x00-\x1f]/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+	return single.length > max ? `${single.slice(0, max - 3)}...` : single;
+}
+
+function commentIsNewer(
+	comment: PrObservedComment,
+	cursorAt: number | undefined,
+	cursorId: string | undefined,
+): boolean {
+	if (cursorAt === undefined) return true;
+	if (comment.createdAt !== cursorAt) return comment.createdAt > cursorAt;
+	return comment.id > (cursorId ?? "");
+}
+
+function formatUpdate(
+	task: TaskItem,
+	next: PrTrackingState,
+	statusChanged: boolean,
+	newComments: readonly PrObservedComment[],
+): string {
+	const lines = [
+		`[PR 跟踪] ${next.repo}#${next.number} ${statusChanged ? "状态更新" : `新评论 ${newComments.length} 条`}`,
+	];
+	if (statusChanged) {
+		lines.push(
+			`- state: ${next.state}`,
+			`- CI: ${next.ciStatus}`,
+			`- mergeable: ${next.mergeable}`,
+			`- review: ${next.reviewDecision}`,
+		);
+	}
+	if (newComments.length > 0) {
+		lines.push(`- 新评论: ${newComments.length} 条`);
+		for (const comment of newComments.slice(-MAX_WAKE_COMMENTS)) {
+			lines.push(
+				`  - @${sanitizeAuthor(comment.author)} (${comment.kind}): ${sanitizeCommentBody(comment.body, MAX_COMMENT_BODY)}`,
+			);
+		}
+		if (newComments.length > MAX_WAKE_COMMENTS) {
+			lines.push(`  - ...还有 ${newComments.length - MAX_WAKE_COMMENTS} 条`);
+		}
+	}
+	lines.push(`任务：${task.title}（${task.id}）`);
+	return lines.join("\n");
 }
 
 /**
@@ -90,6 +138,32 @@ export class PrTrackingService {
 				try {
 					const observed = await this.deps.fetcher.fetchPr(tracking.url);
 					const fingerprint = computePrFingerprint(observed);
+					const firstObservation = tracking.fingerprint === undefined;
+					const observedComments = observed.comments;
+					const newComments =
+						observedComments === undefined || firstObservation
+							? []
+							: observedComments.filter((comment) =>
+									commentIsNewer(comment, tracking.commentCursorAt, tracking.commentCursorId),
+								);
+					const newestComment =
+						observedComments !== undefined && observedComments.length > 0
+							? observedComments[observedComments.length - 1]
+							: undefined;
+					let commentCursorAt = tracking.commentCursorAt;
+					let commentCursorId = tracking.commentCursorId;
+					if (newestComment && commentIsNewer(newestComment, tracking.commentCursorAt, tracking.commentCursorId)) {
+						commentCursorAt = newestComment.createdAt;
+						commentCursorId = newestComment.id;
+					}
+					const lastComment = newestComment
+						? {
+								author: sanitizeAuthor(newestComment.author),
+								body: sanitizeCommentBody(newestComment.body, MAX_STORED_COMMENT),
+								createdAt: newestComment.createdAt,
+								kind: newestComment.kind,
+							}
+						: tracking.lastComment;
 					const next: PrTrackingState = {
 						provider: "github",
 						repo: tracking.repo,
@@ -103,9 +177,17 @@ export class PrTrackingService {
 						reviewDecision: observed.reviewDecision,
 						lastCheckedAt: now,
 						fingerprint,
+						...(observedComments !== undefined
+							? { commentCount: observedComments.length }
+							: tracking.commentCount !== undefined
+								? { commentCount: tracking.commentCount }
+								: {}),
+						...(lastComment !== undefined ? { lastComment } : {}),
+						...(commentCursorAt !== undefined ? { commentCursorAt, commentCursorId } : {}),
 					};
-					const changedSinceLast = tracking.fingerprint !== undefined && tracking.fingerprint !== fingerprint;
-					if (!changedSinceLast) {
+					const changedSinceLast = !firstObservation && tracking.fingerprint !== fingerprint;
+					const changedComments = newComments.length > 0;
+					if (!changedSinceLast && !changedComments) {
 						this.deps.tasks.updateTracking(task.id, next, now);
 						continue;
 					}
@@ -118,7 +200,7 @@ export class PrTrackingService {
 					}
 					runInTransaction(this.deps.db, () => {
 						this.deps.tasks.updateTracking(task.id, next, now);
-						this.appendWake(task, ownerAgentId, next, now);
+						this.appendWake(task, ownerAgentId, next, now, changedSinceLast, newComments);
 					});
 					this.deps.changeBus?.publish(task.threadId, ["tasks", "messages", "queue"]);
 				} catch (error) {
@@ -142,9 +224,16 @@ export class PrTrackingService {
 		return agent.id;
 	}
 
-	private appendWake(task: TaskItem, ownerAgentId: string, next: PrTrackingState, now: number): void {
+	private appendWake(
+		task: TaskItem,
+		ownerAgentId: string,
+		next: PrTrackingState,
+		now: number,
+		statusChanged: boolean,
+		newComments: readonly PrObservedComment[],
+	): void {
 		const messageId = `msg:prtrack:${task.id}:${now}:${randomUUID().slice(0, 8)}`;
-		const content = formatUpdate(task, next);
+		const content = formatUpdate(task, next, statusChanged, newComments);
 		this.deps.messages.append({
 			id: messageId,
 			threadId: task.threadId,

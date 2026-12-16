@@ -357,8 +357,16 @@ describe("F095 task ↔ scheduled trigger link", () => {
 			},
 		]);
 
-		// Task completion does not change the linked trigger (no implicit coupling).
+		// F095.10: marking a task done pauses its active linked trigger (does not cancel it).
 		world.runtime.tasks.update(task.id, { status: "done" }, { userId: "u1" });
+		const paused = world.runtime.schedulerStore.get(created.trigger.triggerId);
+		expect(paused?.status).toBe("paused");
+		expect(paused?.payload).toMatchObject({ taskId: task.id });
+
+		// Reopening the task does not auto-resume; the operator resumes the trigger manually.
+		world.runtime.tasks.update(task.id, { status: "doing" }, { userId: "u1" });
+		expect(world.runtime.schedulerStore.get(created.trigger.triggerId)?.status).toBe("paused");
+		world.runtime.schedulerStore.resumeTrigger(created.trigger.triggerId, world.now());
 		expect(world.runtime.schedulerStore.get(created.trigger.triggerId)?.status).toBe("active");
 
 		// Firing the trigger delivers the task context and the typed taskRef.
@@ -368,7 +376,7 @@ describe("F095 task ↔ scheduled trigger link", () => {
 		expect(runs).toHaveLength(1);
 		const messageId = `msg:sched:${runs[0]!.runId}`;
 		const message = world.runtime.messages.get(messageId);
-		expect(message?.content).toBe(`查看 CI 状态\n\n关联任务：检查 F095 PR CI（${task.id}，状态：done）`);
+		expect(message?.content).toBe(`查看 CI 状态\n\n关联任务：检查 F095 PR CI（${task.id}，状态：doing）`);
 		expect(message?.extra?.taskRef).toEqual({ taskId: task.id });
 	});
 

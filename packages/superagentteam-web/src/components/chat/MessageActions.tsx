@@ -14,6 +14,7 @@ export interface MessageActionsProps {
 	onDelete(message: MessageView): Promise<void>;
 	onSelect(message: MessageView): void;
 	onTrajectory?(message: MessageView): void;
+	onCreateTask?(message: MessageView): void;
 }
 
 export function MessageActions({
@@ -25,6 +26,7 @@ export function MessageActions({
 	onDelete,
 	onSelect,
 	onTrajectory,
+	onCreateTask,
 }: MessageActionsProps) {
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const [feedback, setFeedback] = useState<string | null>(null);
@@ -142,6 +144,18 @@ export function MessageActions({
 							<Icon name="reply" size={19} />
 							<span>引用回复</span>
 						</button>
+						{onCreateTask ? (
+							<button
+								type="button"
+								onClick={() => {
+									onCreateTask(message);
+									onClose();
+								}}
+							>
+								<Icon name="tasks" size={19} />
+								<span>建任务</span>
+							</button>
+						) : null}
 						<button
 							type="button"
 							onClick={() => {

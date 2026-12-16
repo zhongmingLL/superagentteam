@@ -12,16 +12,18 @@ export interface MessageHoverActionsProps {
 	onDelete(message: MessageView): Promise<void>;
 	onSelect(message: MessageView): void;
 	onTrajectory?(message: MessageView): void;
+	onCreateTask?(message: MessageView): void;
 }
 
 interface ActionItem {
-	key: "trajectory" | "copy-id" | "copy-text" | "reply" | "select" | "branch" | "delete";
+	key: "trajectory" | "copy-id" | "copy-text" | "reply" | "create-task" | "select" | "branch" | "delete";
 	label: string;
 	icon: IconName;
 	danger?: boolean;
 }
 
 const TRAJECTORY_ACTION: ActionItem = { key: "trajectory", label: "查看这轮轨迹", icon: "trajectory" };
+const CREATE_TASK_ACTION: ActionItem = { key: "create-task", label: "建任务", icon: "tasks" };
 
 const ACTIONS: readonly ActionItem[] = [
 	{ key: "copy-id", label: "复制消息 ID", icon: "copy" },
@@ -41,6 +43,7 @@ export function MessageHoverActions({
 	onDelete,
 	onSelect,
 	onTrajectory,
+	onCreateTask,
 }: MessageHoverActionsProps) {
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const [deleting, setDeleting] = useState(false);
@@ -173,6 +176,9 @@ export function MessageHoverActions({
 			case "reply":
 				onReply(message);
 				return;
+			case "create-task":
+				onCreateTask?.(message);
+				return;
 			case "select":
 				onSelect(message);
 				return;
@@ -184,7 +190,12 @@ export function MessageHoverActions({
 				return;
 		}
 	};
-	const actions = onTrajectory ? [TRAJECTORY_ACTION, ...ACTIONS] : ACTIONS;
+	const actions = [
+		...(onTrajectory ? [TRAJECTORY_ACTION] : []),
+		...ACTIONS.slice(0, 3),
+		...(onCreateTask ? [CREATE_TASK_ACTION] : []),
+		...ACTIONS.slice(3),
+	];
 
 	return (
 		<>

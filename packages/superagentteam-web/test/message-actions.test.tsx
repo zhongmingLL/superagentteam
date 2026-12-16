@@ -37,12 +37,14 @@ function renderList({
 	onBranchMessage = vi.fn(),
 	onDeleteMessage = vi.fn(async () => {}),
 	onTrajectoryMessage,
+	onCreateTask,
 }: {
 	messages?: MessageView[];
 	onReplyMessage?: (message: MessageView) => void;
 	onBranchMessage?: (message: MessageView) => void;
 	onDeleteMessage?: (message: MessageView) => Promise<void>;
 	onTrajectoryMessage?: (message: MessageView) => void;
+	onCreateTask?: (message: MessageView) => void;
 } = {}) {
 	return render(
 		<MessageList
@@ -60,6 +62,7 @@ function renderList({
 			onBranchMessage={onBranchMessage}
 			onDeleteMessage={onDeleteMessage}
 			onTrajectoryMessage={onTrajectoryMessage}
+			onCreateTask={onCreateTask}
 		/>,
 	);
 }
@@ -125,6 +128,21 @@ describe("message actions", () => {
 		const dialog = screen.getByRole("dialog", { name: "消息操作" });
 		fireEvent.click(within(dialog).getByRole("button", { name: "轨迹" }));
 		expect(onTrajectoryMessage).toHaveBeenCalledTimes(2);
+		expect(screen.queryByRole("dialog", { name: "消息操作" })).not.toBeInTheDocument();
+	});
+
+	it("creates a task from a message via the hover bar and the mobile sheet", () => {
+		const onCreateTask = vi.fn();
+		renderList({ onCreateTask });
+
+		const toolbar = screen.getByTestId("message-hover-actions");
+		fireEvent.click(within(toolbar).getByRole("button", { name: "建任务" }));
+		expect(onCreateTask).toHaveBeenCalledWith(expect.objectContaining({ id: "msg:1" }));
+
+		fireEvent.click(screen.getByRole("button", { name: "打开消息操作" }));
+		const dialog = screen.getByRole("dialog", { name: "消息操作" });
+		fireEvent.click(within(dialog).getByRole("button", { name: "建任务" }));
+		expect(onCreateTask).toHaveBeenCalledTimes(2);
 		expect(screen.queryByRole("dialog", { name: "消息操作" })).not.toBeInTheDocument();
 	});
 

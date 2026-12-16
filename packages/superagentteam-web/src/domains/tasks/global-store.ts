@@ -8,7 +8,7 @@ const GLOBAL_TASK_LIMIT = 100;
 export type GlobalTasksStatus = "idle" | "loading" | "ready" | "error";
 
 export interface GlobalTasksQuery {
-	status?: TaskStatus;
+	status?: TaskStatus | "open";
 	kind?: TaskKind;
 	ownerAgentId?: string;
 }

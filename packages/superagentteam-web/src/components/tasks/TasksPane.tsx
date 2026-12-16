@@ -1,9 +1,10 @@
-import type { TaskStatus } from "@superagentteam/shared/types";
+import type { TaskStatus, TaskView } from "@superagentteam/shared/types";
 import { useEffect, useState } from "react";
 
 import type { AgentView } from "@/domains/agent/api";
 import { PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS } from "@/domains/tasks/labels";
 import { TASK_STATUSES, TASK_STATUS_LABELS, useTasksStore } from "@/domains/tasks/store";
+import { ApiError } from "@/lib/api/client";
 import { formatRelative } from "@/lib/time";
 
 export interface TasksPaneProps {
@@ -59,6 +60,13 @@ export function TasksPane({
 	const [prOwnerAgentId, setPrOwnerAgentId] = useState("");
 	const [prBusy, setPrBusy] = useState(false);
 	const [actionError, setActionError] = useState<string | undefined>();
+	const [statusNotice, setStatusNotice] = useState<string | undefined>();
+	const [doneOpen, setDoneOpen] = useState(false);
+	const [editingId, setEditingId] = useState<string | null>(null);
+	const [editTitle, setEditTitle] = useState("");
+	const [editWhy, setEditWhy] = useState("");
+	const [editFeatureId, setEditFeatureId] = useState("");
+	const [editBusy, setEditBusy] = useState(false);
 
 	useEffect(() => {
 		if (loadedThreadId !== threadId) void useTasksStore.getState().load(threadId);
@@ -67,6 +75,15 @@ export function TasksPane({
 	const labelOf = (agentId: string): string => {
 		if (agentLabel) return agentLabel(agentId);
 		return agents.find((agent) => agent.id === agentId)?.displayName ?? agentId;
+	};
+
+	const handleMutationError = async (error: unknown, fallback: string): Promise<void> => {
+		if (error instanceof ApiError && error.status === 409) {
+			setActionError("任务已被更新，已刷新，请重试");
+			await useTasksStore.getState().refresh();
+			return;
+		}
+		setActionError(errorText(error, fallback));
 	};
 
 	const handleCreate = async (): Promise<void> => {
@@ -98,21 +115,29 @@ export function TasksPane({
 		}
 	};
 
-	const handleStatus = async (taskId: string, next: TaskStatus): Promise<void> => {
+	const handleStatus = async (taskId: string, next: TaskStatus, expectedRevision: number): Promise<void> => {
 		setActionError(undefined);
+		setStatusNotice(undefined);
 		try {
-			await updateTask(taskId, { status: next });
+			const updated = await updateTask(taskId, { status: next, expectedRevision });
+			if (next === "done") {
+				const paused = updated.linkedTriggers.filter((trigger) => trigger.status === "paused").length;
+				if (paused > 0) {
+					setStatusNotice(`任务已完成，已暂停关联的定时触发（${paused} 个，可在 Schedule 恢复）`);
+				}
+			}
 		} catch (error) {
-			setActionError(errorText(error, "更新任务失败"));
+			await handleMutationError(error, "更新任务失败");
 		}
 	};
 
-	const handleOwner = async (taskId: string, next: string): Promise<void> => {
+	const handleOwner = async (taskId: string, next: string, expectedRevision: number): Promise<void> => {
 		setActionError(undefined);
+		setStatusNotice(undefined);
 		try {
-			await updateTask(taskId, { ownerAgentId: next === "" ? null : next });
+			await updateTask(taskId, { ownerAgentId: next === "" ? null : next, expectedRevision });
 		} catch (error) {
-			setActionError(errorText(error, "更新负责人失败"));
+			await handleMutationError(error, "更新负责人失败");
 		}
 	};
 
@@ -123,7 +148,7 @@ export function TasksPane({
 			await removeTask(taskId);
 			setConfirmingId(null);
 		} catch (error) {
-			setActionError(errorText(error, "删除任务失败"));
+			await handleMutationError(error, "删除任务失败");
 		} finally {
 			setDeletingId(null);
 		}
@@ -153,16 +178,265 @@ export function TasksPane({
 		}
 	};
 
-	const handleToggleTracking = async (taskId: string, stopped: boolean): Promise<void> => {
+	const handleToggleTracking = async (
+		taskId: string,
+		stopped: boolean,
+		expectedRevision: number,
+	): Promise<void> => {
 		setActionError(undefined);
 		try {
-			await updateTask(taskId, { trackingStopped: !stopped });
+			await updateTask(taskId, { trackingStopped: !stopped, expectedRevision });
 		} catch (error) {
-			setActionError(errorText(error, "更新跟踪状态失败"));
+			await handleMutationError(error, "更新跟踪状态失败");
+		}
+	};
+
+	const startEdit = (task: TaskView): void => {
+		setEditingId(task.id);
+		setEditTitle(task.title);
+		setEditWhy(task.why);
+		setEditFeatureId(task.relatedFeatureId ?? "");
+		setActionError(undefined);
+	};
+
+	const cancelEdit = (): void => {
+		setEditingId(null);
+		setActionError(undefined);
+	};
+
+	const handleEdit = async (taskId: string, expectedRevision: number): Promise<void> => {
+		const trimmedTitle = editTitle.trim();
+		if (trimmedTitle === "") {
+			setActionError("任务标题不能为空");
+			return;
+		}
+		const trimmedFeature = editFeatureId.trim();
+		if (trimmedFeature !== "" && !/^F\d+$/u.test(trimmedFeature)) {
+			setActionError("关联 Feature 需形如 F095");
+			return;
+		}
+		setEditBusy(true);
+		setActionError(undefined);
+		try {
+			await updateTask(taskId, {
+				title: trimmedTitle,
+				why: editWhy.trim(),
+				relatedFeatureId: trimmedFeature === "" ? null : trimmedFeature,
+				expectedRevision,
+			});
+			setEditingId(null);
+		} catch (error) {
+			await handleMutationError(error, "保存任务失败");
+		} finally {
+			setEditBusy(false);
 		}
 	};
 
 	const enabledAgents = agents.filter((agent) => agent.enabled);
+	const openTasks = tasks.filter((task) => task.status !== "done");
+	const doneTasks = tasks.filter((task) => task.status === "done");
+
+	const renderTask = (task: TaskView) => (
+		<li key={task.id} className={`st-task-item is-${task.status}`} data-testid={`task-item-${task.id}`}>
+			<div className="st-task-main">
+				<select
+					className="st-task-status"
+					aria-label="任务状态"
+					value={task.status}
+					onChange={(event) =>
+						void handleStatus(task.id, event.target.value as TaskStatus, task.revision)
+					}
+				>
+					{TASK_STATUSES.map((value) => (
+						<option key={value} value={value}>
+							{TASK_STATUS_LABELS[value]}
+						</option>
+					))}
+				</select>
+				<span className="st-task-title">{task.title}</span>
+				{task.relatedFeatureId ? <span className="st-task-feature">{task.relatedFeatureId}</span> : null}
+			</div>
+			{task.kind === "pr_tracking" && task.prTracking ? (
+				<div className="st-task-pr" data-testid={`task-pr-${task.id}`}>
+					<a className="st-task-pr-link" href={task.prTracking.url} target="_blank" rel="noreferrer">
+						{task.prTracking.repo}#{task.prTracking.number}
+					</a>
+					<span className={`st-pr-chip is-${task.prTracking.state}`}>
+						{PR_STATE_LABELS[task.prTracking.state]}
+					</span>
+					<span className={`st-pr-chip is-${task.prTracking.ciStatus}`}>
+						{PR_CI_LABELS[task.prTracking.ciStatus]}
+					</span>
+					{task.prTracking.mergeable === "conflicting" ? (
+						<span className="st-pr-chip is-failure">有冲突</span>
+					) : null}
+					{PR_REVIEW_LABELS[task.prTracking.reviewDecision] ? (
+						<span className={`st-pr-chip is-${task.prTracking.reviewDecision}`}>
+							{PR_REVIEW_LABELS[task.prTracking.reviewDecision]}
+						</span>
+					) : null}
+					{task.prTracking.lastError ? (
+						<span className="st-pr-error" title={task.prTracking.lastError}>
+							同步失败
+						</span>
+					) : null}
+					{task.prTracking.stoppedAt ? <span className="st-pr-chip is-stopped">已停止跟踪</span> : null}
+					<button
+						type="button"
+						className="st-task-pr-toggle"
+						onClick={() =>
+							void handleToggleTracking(
+								task.id,
+								task.prTracking?.stoppedAt !== undefined,
+								task.revision,
+							)
+						}
+					>
+						{task.prTracking.stoppedAt ? "恢复跟踪" : "停止跟踪"}
+					</button>
+					<span className="st-pr-checked" data-testid={`task-pr-checked-${task.id}`}>
+						{task.prTracking.lastCheckedAt > 0
+							? `上次检查 ${formatRelative(task.prTracking.lastCheckedAt)}`
+							: "等待首次检查"}
+					</span>
+				</div>
+			) : null}
+			{task.kind === "pr_tracking" && task.prTracking && (task.prTracking.commentCount ?? 0) > 0 ? (
+				<p
+					className="st-pr-comments"
+					title={task.prTracking.lastComment?.body}
+					data-testid={`task-pr-comments-${task.id}`}
+				>
+					评论 ×{task.prTracking.commentCount}
+					{task.prTracking.lastComment
+						? ` · @${task.prTracking.lastComment.author}: ${commentPreview(task.prTracking.lastComment.body)}`
+						: ""}
+				</p>
+			) : null}
+			{task.why ? <p className="st-task-why">{task.why}</p> : null}
+			<div className="st-task-meta">
+				<select
+					className="st-task-owner"
+					aria-label="任务负责人"
+					value={task.ownerAgentId ?? ""}
+					onChange={(event) => void handleOwner(task.id, event.target.value, task.revision)}
+				>
+					<option value="">未分配</option>
+					{enabledAgents.map((agent) => (
+						<option key={agent.id} value={agent.id}>
+							{labelOf(agent.id)}
+						</option>
+					))}
+					{task.ownerAgentId && !enabledAgents.some((agent) => agent.id === task.ownerAgentId) ? (
+						<option value={task.ownerAgentId}>{labelOf(task.ownerAgentId)}</option>
+					) : null}
+				</select>
+				{task.sourceMessageId && onOpenSource ? (
+					<button
+						type="button"
+						className="st-task-source"
+						onClick={() => onOpenSource(task.sourceMessageId!)}
+					>
+						来源消息
+					</button>
+				) : null}
+				{task.linkedTriggers.length > 0 && onOpenLinkedTrigger ? (
+					<button
+						type="button"
+						className="st-task-triggers"
+						title={task.linkedTriggers.length === 1 ? "查看定时触发" : "查看该任务的定时触发"}
+						onClick={() =>
+							onOpenLinkedTrigger(
+								task.linkedTriggers.map((trigger) => trigger.triggerId),
+								task.id,
+							)
+						}
+					>
+						定时触发 ×{task.linkedTriggers.length}
+					</button>
+				) : task.linkedTriggers.length > 0 ? (
+					<span className="st-task-triggers">定时触发 ×{task.linkedTriggers.length}</span>
+				) : null}
+				{onAddReminder ? (
+					<button type="button" className="st-task-source" onClick={() => onAddReminder(task.id)}>
+						加定时提醒
+					</button>
+				) : null}
+				<button type="button" className="st-task-source" onClick={() => startEdit(task)}>
+					编辑
+				</button>
+				<span className="st-task-updated">{formatRelative(task.updatedAt)}</span>
+				<button
+					type="button"
+					className="st-task-delete"
+					aria-label={`删除任务 ${task.title}`}
+					onClick={() => setConfirmingId((current) => (current === task.id ? null : task.id))}
+				>
+					删除
+				</button>
+			</div>
+			{editingId === task.id ? (
+				<form
+					className="st-tasks-form st-tasks-edit-form"
+					onSubmit={(event) => {
+						event.preventDefault();
+						void handleEdit(task.id, task.revision);
+					}}
+				>
+					<input
+						aria-label="编辑任务标题"
+						placeholder="任务标题"
+						value={editTitle}
+						maxLength={200}
+						onChange={(event) => setEditTitle(event.target.value)}
+					/>
+					<input
+						aria-label="编辑任务说明"
+						placeholder="说明 / 验收提示（可选）"
+						value={editWhy}
+						maxLength={2_000}
+						onChange={(event) => setEditWhy(event.target.value)}
+					/>
+					<input
+						aria-label="编辑关联 Feature"
+						placeholder="关联 Feature（可选，如 F095）"
+						value={editFeatureId}
+						maxLength={20}
+						onChange={(event) => setEditFeatureId(event.target.value)}
+					/>
+					<div className="st-tasks-edit-actions">
+						<button type="button" className="st-task-source" onClick={cancelEdit} disabled={editBusy}>
+							取消
+						</button>
+						<button type="submit" className="st-tasks-new" disabled={editBusy}>
+							{editBusy ? "保存中…" : "保存"}
+						</button>
+					</div>
+				</form>
+			) : null}
+			{confirmingId === task.id ? (
+				<div className="st-task-confirm" role="alertdialog" aria-label="确认删除任务">
+					<span>
+						删除这个任务？
+						{task.linkedTriggers.length > 0
+							? ` 将解除 ${task.linkedTriggers.length} 个定时触发器的关联（触发器继续运行）。`
+							: ""}
+					</span>
+					<button type="button" onClick={() => setConfirmingId(null)} disabled={deletingId === task.id}>
+						取消
+					</button>
+					<button
+						type="button"
+						className="is-danger"
+						onClick={() => void handleDelete(task.id)}
+						disabled={deletingId === task.id}
+					>
+						{deletingId === task.id ? "删除中…" : "确认删除"}
+					</button>
+				</div>
+			) : null}
+		</li>
+	);
 
 	return (
 		<section className="st-tasks-pane" aria-label="任务">
@@ -276,7 +550,11 @@ export function TasksPane({
 						onChange={(event) => setFeatureId(event.target.value)}
 					/>
 					<div className="st-tasks-form-row">
-						<select aria-label="新任务负责人" value={ownerAgentId} onChange={(event) => setOwnerAgentId(event.target.value)}>
+						<select
+							aria-label="新任务负责人"
+							value={ownerAgentId}
+							onChange={(event) => setOwnerAgentId(event.target.value)}
+						>
 							<option value="">未分配</option>
 							{enabledAgents.map((agent) => (
 								<option key={agent.id} value={agent.id}>
@@ -300,180 +578,32 @@ export function TasksPane({
 					{loadError}
 				</p>
 			) : null}
+			{statusNotice ? (
+				<p className="st-tasks-notice" role="status">
+					{statusNotice}
+				</p>
+			) : null}
 			{status === "loading" && tasks.length === 0 ? <p className="st-tasks-empty">加载中…</p> : null}
 			{status === "ready" && tasks.length === 0 ? (
 				<p className="st-tasks-empty">还没有任务。可以新建，或让 agent 调用 superagentteam_create_task。</p>
 			) : null}
-			<ul className="st-tasks-list">
-				{tasks.map((task) => (
-					<li key={task.id} className={`st-task-item is-${task.status}`} data-testid={`task-item-${task.id}`}>
-						<div className="st-task-main">
-							<select
-								className="st-task-status"
-								aria-label="任务状态"
-								value={task.status}
-								onChange={(event) => void handleStatus(task.id, event.target.value as TaskStatus)}
-							>
-								{TASK_STATUSES.map((value) => (
-									<option key={value} value={value}>
-										{TASK_STATUS_LABELS[value]}
-									</option>
-								))}
-							</select>
-							<span className="st-task-title">{task.title}</span>
-							{task.relatedFeatureId ? (
-								<span className="st-task-feature">{task.relatedFeatureId}</span>
-							) : null}
-						</div>
-						{task.kind === "pr_tracking" && task.prTracking ? (
-							<div className="st-task-pr" data-testid={`task-pr-${task.id}`}>
-								<a
-									className="st-task-pr-link"
-									href={task.prTracking.url}
-									target="_blank"
-									rel="noreferrer"
-								>
-									{task.prTracking.repo}#{task.prTracking.number}
-								</a>
-								<span className={`st-pr-chip is-${task.prTracking.state}`}>
-									{PR_STATE_LABELS[task.prTracking.state]}
-								</span>
-								<span className={`st-pr-chip is-${task.prTracking.ciStatus}`}>
-									{PR_CI_LABELS[task.prTracking.ciStatus]}
-								</span>
-								{task.prTracking.mergeable === "conflicting" ? (
-									<span className="st-pr-chip is-failure">有冲突</span>
-								) : null}
-								{PR_REVIEW_LABELS[task.prTracking.reviewDecision] ? (
-									<span className={`st-pr-chip is-${task.prTracking.reviewDecision}`}>
-										{PR_REVIEW_LABELS[task.prTracking.reviewDecision]}
-									</span>
-								) : null}
-								{task.prTracking.lastError ? (
-									<span className="st-pr-error" title={task.prTracking.lastError}>
-										同步失败
-									</span>
-								) : null}
-								{task.prTracking.stoppedAt ? <span className="st-pr-chip is-stopped">已停止跟踪</span> : null}
-								<button
-									type="button"
-									className="st-task-pr-toggle"
-									onClick={() =>
-										void handleToggleTracking(task.id, task.prTracking?.stoppedAt !== undefined)
-									}
-								>
-									{task.prTracking.stoppedAt ? "恢复跟踪" : "停止跟踪"}
-								</button>
-								<span className="st-pr-checked" data-testid={`task-pr-checked-${task.id}`}>
-									{task.prTracking.lastCheckedAt > 0
-										? `上次检查 ${formatRelative(task.prTracking.lastCheckedAt)}`
-										: "等待首次检查"}
-								</span>
-							</div>
-						) : null}
-						{task.kind === "pr_tracking" && task.prTracking && (task.prTracking.commentCount ?? 0) > 0 ? (
-							<p
-								className="st-pr-comments"
-								title={task.prTracking.lastComment?.body}
-								data-testid={`task-pr-comments-${task.id}`}
-							>
-								评论 ×{task.prTracking.commentCount}
-								{task.prTracking.lastComment
-									? ` · @${task.prTracking.lastComment.author}: ${commentPreview(task.prTracking.lastComment.body)}`
-									: ""}
-							</p>
-						) : null}
-						{task.why ? <p className="st-task-why">{task.why}</p> : null}
-						<div className="st-task-meta">
-							<select
-								className="st-task-owner"
-								aria-label="任务负责人"
-								value={task.ownerAgentId ?? ""}
-								onChange={(event) => void handleOwner(task.id, event.target.value)}
-							>
-								<option value="">未分配</option>
-								{enabledAgents.map((agent) => (
-									<option key={agent.id} value={agent.id}>
-										{labelOf(agent.id)}
-									</option>
-								))}
-								{task.ownerAgentId && !enabledAgents.some((agent) => agent.id === task.ownerAgentId) ? (
-									<option value={task.ownerAgentId}>{labelOf(task.ownerAgentId)}</option>
-								) : null}
-							</select>
-							{task.sourceMessageId && onOpenSource ? (
-								<button
-									type="button"
-									className="st-task-source"
-									onClick={() => onOpenSource(task.sourceMessageId!)}
-								>
-									来源消息
-								</button>
-							) : null}
-							{task.linkedTriggers.length > 0 && onOpenLinkedTrigger ? (
-								<button
-									type="button"
-									className="st-task-triggers"
-									title={task.linkedTriggers.length === 1 ? "查看定时触发" : "查看该任务的定时触发"}
-									onClick={() =>
-										onOpenLinkedTrigger(
-											task.linkedTriggers.map((trigger) => trigger.triggerId),
-											task.id,
-										)
-									}
-								>
-									定时触发 ×{task.linkedTriggers.length}
-								</button>
-							) : task.linkedTriggers.length > 0 ? (
-								<span className="st-task-triggers">定时触发 ×{task.linkedTriggers.length}</span>
-							) : null}
-							{onAddReminder ? (
-								<button
-									type="button"
-									className="st-task-source"
-									onClick={() => onAddReminder(task.id)}
-								>
-									加定时提醒
-								</button>
-							) : null}
-							<span className="st-task-updated">{formatRelative(task.updatedAt)}</span>
-							<button
-								type="button"
-								className="st-task-delete"
-								aria-label={`删除任务 ${task.title}`}
-								onClick={() => setConfirmingId((current) => (current === task.id ? null : task.id))}
-							>
-								删除
-							</button>
-						</div>
-						{confirmingId === task.id ? (
-							<div className="st-task-confirm" role="alertdialog" aria-label="确认删除任务">
-								<span>
-									删除这个任务？
-									{task.linkedTriggers.length > 0
-										? ` 将解除 ${task.linkedTriggers.length} 个定时触发器的关联（触发器继续运行）。`
-										: ""}
-								</span>
-								<button
-									type="button"
-									onClick={() => setConfirmingId(null)}
-									disabled={deletingId === task.id}
-								>
-									取消
-								</button>
-								<button
-									type="button"
-									className="is-danger"
-									onClick={() => void handleDelete(task.id)}
-									disabled={deletingId === task.id}
-								>
-									{deletingId === task.id ? "删除中…" : "确认删除"}
-								</button>
-							</div>
-						) : null}
-					</li>
-				))}
-			</ul>
+			{status === "ready" && tasks.length > 0 && openTasks.length === 0 ? (
+				<p className="st-tasks-empty">没有未完成任务。</p>
+			) : null}
+			<ul className="st-tasks-list">{openTasks.map(renderTask)}</ul>
+			{doneTasks.length > 0 ? (
+				<div className="st-tasks-done">
+					<button
+						type="button"
+						className="st-tasks-done-toggle"
+						aria-expanded={doneOpen}
+						onClick={() => setDoneOpen((open) => !open)}
+					>
+						{doneOpen ? "收起已完成" : "已完成"} ×{doneTasks.length}
+					</button>
+					{doneOpen ? <ul className="st-tasks-list">{doneTasks.map(renderTask)}</ul> : null}
+				</div>
+			) : null}
 		</section>
 	);
 }

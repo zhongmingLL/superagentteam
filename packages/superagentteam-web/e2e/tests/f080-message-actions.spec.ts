@@ -152,7 +152,7 @@ test("F080 mobile sheet shows actions three per row", async ({ browser }) => {
 	await page.locator("[data-message-id]").first().getByRole("button", { name: "打开消息操作" }).click();
 
 	const buttons = page.getByTestId("message-action-grid").getByRole("button");
-	await expect(buttons).toHaveCount(7);
+	await expect(buttons).toHaveCount(8);
 	await expect(buttons.first()).toHaveAccessibleName("轨迹");
 	const positions = await buttons.evaluateAll((elements) =>
 		elements.map((element) => {
@@ -166,5 +166,6 @@ test("F080 mobile sheet shows actions three per row", async ({ browser }) => {
 	expect(positions[3].y).toBeCloseTo(positions[4].y, 0);
 	expect(positions[4].y).toBeCloseTo(positions[5].y, 0);
 	expect(positions[6].y).toBeGreaterThan(positions[3].y + 20);
+	expect(positions[7].y).toBeCloseTo(positions[6].y, 0);
 	await context.close();
 });

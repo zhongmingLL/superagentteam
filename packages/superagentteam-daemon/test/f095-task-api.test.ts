@@ -327,4 +327,52 @@ describe("F095 task operator API", () => {
 		);
 		expect(invalid.status).toBe(400);
 	});
+
+	it("accepts an operator sourceMessageId from the same thread and rejects invalid ones", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		const threadId = "thread:api-source";
+		const otherThreadId = "thread:api-source-other";
+		runtime.threads.create({ id: threadId, projectPath: projectDir, createdBy: auth.userId, now: Date.now() });
+		runtime.threads.create({
+			id: otherThreadId,
+			projectPath: projectDir,
+			createdBy: auth.userId,
+			now: Date.now(),
+		});
+		runtime.messages.append({
+			id: "msg:source:1",
+			threadId,
+			from: { kind: "user", userId: auth.userId },
+			content: "从这条消息建任务",
+			now: Date.now(),
+		});
+		runtime.messages.append({
+			id: "msg:source:other",
+			threadId: otherThreadId,
+			from: { kind: "user", userId: auth.userId },
+			content: "另一个线程的消息",
+			now: Date.now(),
+		});
+		const post = (body: Record<string, unknown>) =>
+			fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/tasks`, {
+				method: "POST",
+				headers: headers(auth),
+				body: JSON.stringify(body),
+			});
+
+		const created = await post({ title: "从消息创建", sourceMessageId: "msg:source:1" });
+		expect(created.status).toBe(201);
+		const createdBody = (await created.json()) as {
+			task: { sourceMessageId: string | null; createdBy: { kind: string } };
+		};
+		expect(createdBody.task.createdBy.kind).toBe("operator");
+		expect(createdBody.task.sourceMessageId).toBe("msg:source:1");
+
+		for (const sourceMessageId of ["msg:source:other", "msg:ghost", "   ", 123]) {
+			const rejected = await post({ title: "非法来源", sourceMessageId });
+			expect(rejected.status, String(sourceMessageId)).toBe(400);
+		}
+	});
 });

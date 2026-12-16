@@ -8,10 +8,11 @@ import { PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS } from "@/domains/tasks
 import { TASK_STATUSES, TASK_STATUS_LABELS } from "@/domains/tasks/store";
 import { formatRelative } from "@/lib/time";
 
-type StatusFilter = "all" | TaskStatus;
+type StatusFilter = "open" | "all" | TaskStatus;
 type KindFilter = "all" | TaskKind;
 
 const STATUS_FILTERS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
+	{ value: "open", label: "未完成" },
 	{ value: "all", label: "全部" },
 	...TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value] })),
 ];
@@ -28,7 +29,7 @@ export function TasksPage() {
 	const agentStatus = useAgentStore((state) => state.status);
 	const loadAgents = useAgentStore((state) => state.load);
 
-	const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+	const [statusFilter, setStatusFilter] = useState<StatusFilter>("open");
 	const [kindFilter, setKindFilter] = useState<KindFilter>("all");
 	const [ownerFilter, setOwnerFilter] = useState<string>("all");
 
@@ -46,7 +47,7 @@ export function TasksPage() {
 
 	const labelOf = (agentId: string): string =>
 		agents.find((agent) => agent.id === agentId)?.displayName ?? agentId;
-	const hasFilters = statusFilter !== "all" || kindFilter !== "all" || ownerFilter !== "all";
+	const hasFilters = statusFilter !== "open" || kindFilter !== "all" || ownerFilter !== "all";
 
 	return (
 		<main className="st-tasks-page" data-testid="tasks-page">
@@ -111,7 +112,9 @@ export function TasksPage() {
 			{status === "loading" ? <p className="st-tasks-page-empty">加载中…</p> : null}
 			{status === "ready" && tasks.length === 0 ? (
 				<p className="st-tasks-page-empty">
-					{hasFilters
+					{statusFilter === "open" && kindFilter === "all" && ownerFilter === "all"
+						? "没有未完成任务。切到「全部」可查看已完成任务。"
+						: hasFilters
 						? "没有符合筛选的任务。"
 						: "还没有任务。可以在某个对话里新建，或让 agent 调用 superagentteam_create_task。"}
 				</p>

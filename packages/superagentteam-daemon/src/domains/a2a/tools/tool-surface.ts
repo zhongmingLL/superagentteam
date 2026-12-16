@@ -199,7 +199,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_update_task",
 		description:
-			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId). Set ownerAgentId=null to unassign. Pass expectedRevision for compare-and-swap. Pure tracking: no wake or execution side effects.",
+			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId). Set ownerAgentId=null to unassign. Pass expectedRevision for compare-and-swap. Marking a task done pauses its active linked scheduled triggers (resume them manually in Schedule; reopening does not auto-resume). Pure tracking: no wake or execution side effects.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,

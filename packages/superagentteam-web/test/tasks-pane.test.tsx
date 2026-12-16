@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TasksPane } from "@/components/tasks/TasksPane";
 import type { AgentView } from "@/domains/agent/api";
 import { useTasksStore } from "@/domains/tasks/store";
+import { ApiError } from "@/lib/api/client";
 
 const agents: AgentView[] = [
 	{ id: "a1", displayName: "Agent A1", enabled: true, status: "idle" },
@@ -82,13 +83,19 @@ describe("F095 TasksPane", () => {
 		expect(screen.getByText("定时触发 ×1")).toBeInTheDocument();
 
 		fireEvent.change(screen.getByLabelText("任务状态"), { target: { value: "doing" } });
-		await waitFor(() => expect(update).toHaveBeenCalledWith("task:1", { status: "doing" }));
+		await waitFor(() =>
+			expect(update).toHaveBeenCalledWith("task:1", { status: "doing", expectedRevision: 1 }),
+		);
 
 		fireEvent.change(screen.getByLabelText("任务负责人"), { target: { value: "a2" } });
-		await waitFor(() => expect(update).toHaveBeenCalledWith("task:1", { ownerAgentId: "a2" }));
+		await waitFor(() =>
+			expect(update).toHaveBeenCalledWith("task:1", { ownerAgentId: "a2", expectedRevision: 1 }),
+		);
 
 		fireEvent.change(screen.getByLabelText("任务负责人"), { target: { value: "" } });
-		await waitFor(() => expect(update).toHaveBeenCalledWith("task:1", { ownerAgentId: null }));
+		await waitFor(() =>
+			expect(update).toHaveBeenCalledWith("task:1", { ownerAgentId: null, expectedRevision: 1 }),
+		);
 	});
 
 	it("creates a task from the inline form", async () => {
@@ -180,7 +187,9 @@ describe("F095 TasksPane", () => {
 		useTasksStore.setState({ threadId: "t1", tasks: [PR_TASK], total: 1, status: "ready" });
 		const first = render(<TasksPane threadId="t1" agents={agents} />);
 		fireEvent.click(screen.getByRole("button", { name: "停止跟踪" }));
-		await waitFor(() => expect(update).toHaveBeenCalledWith("task:pr", { trackingStopped: true }));
+		await waitFor(() =>
+			expect(update).toHaveBeenCalledWith("task:pr", { trackingStopped: true, expectedRevision: 1 }),
+		);
 		first.unmount();
 
 		useTasksStore.setState({
@@ -192,7 +201,9 @@ describe("F095 TasksPane", () => {
 		render(<TasksPane threadId="t1" agents={agents} />);
 		expect(screen.getByText("已停止跟踪")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "恢复跟踪" }));
-		await waitFor(() => expect(update).toHaveBeenCalledWith("task:pr", { trackingStopped: false }));
+		await waitFor(() =>
+			expect(update).toHaveBeenCalledWith("task:pr", { trackingStopped: false, expectedRevision: 1 }),
+		);
 	});
 
 	it("shows the last-checked time and latest PR comment on the PR card", () => {
@@ -228,6 +239,77 @@ describe("F095 TasksPane", () => {
 		fireEvent.click(screen.getByRole("button", { name: "开始跟踪" }));
 		await waitFor(() =>
 			expect(create).toHaveBeenCalledWith({ pr: "acme/app#12", title: "跟踪 PR 12", ownerAgentId: "a2" }),
+		);
+	});
+
+	it("edits title, why and relatedFeatureId with expectedRevision CAS", async () => {
+		render(<TasksPane threadId="t1" agents={agents} />);
+		fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+		fireEvent.change(screen.getByLabelText("编辑任务标题"), { target: { value: "检查 CI（改）" } });
+		fireEvent.change(screen.getByLabelText("编辑任务说明"), { target: { value: "等 PR 绿再合" } });
+		fireEvent.change(screen.getByLabelText("编辑关联 Feature"), { target: { value: "bad" } });
+		fireEvent.click(screen.getByRole("button", { name: "保存" }));
+		expect(screen.getByRole("alert")).toHaveTextContent("关联 Feature 需形如 F095");
+		expect(update).not.toHaveBeenCalled();
+
+		fireEvent.change(screen.getByLabelText("编辑关联 Feature"), { target: { value: "F096" } });
+		fireEvent.click(screen.getByRole("button", { name: "保存" }));
+		await waitFor(() =>
+			expect(update).toHaveBeenCalledWith("task:1", {
+				title: "检查 CI（改）",
+				why: "等 PR 绿再合",
+				relatedFeatureId: "F096",
+				expectedRevision: 1,
+			}),
+		);
+	});
+
+	it("surfaces a CAS conflict and refreshes the list", async () => {
+		const refresh = vi.fn(async () => true);
+		const conflict = vi.fn(async () => {
+			throw new ApiError(409, "task_revision_conflict", "task task:1 revision is 2, expected 1", null);
+		});
+		useTasksStore.setState({
+			threadId: "t1",
+			tasks: [TASK],
+			total: 1,
+			status: "ready",
+			update: conflict as never,
+			refresh: refresh as never,
+		});
+		render(<TasksPane threadId="t1" agents={agents} />);
+		fireEvent.change(screen.getByLabelText("任务状态"), { target: { value: "doing" } });
+		await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("任务已被更新，已刷新，请重试"));
+		expect(refresh).toHaveBeenCalled();
+	});
+
+	it("collapses completed tasks until expanded", () => {
+		const done: TaskView = { ...TASK, id: "task:done", title: "已完成任务", status: "done" };
+		useTasksStore.setState({ threadId: "t1", tasks: [TASK, done], total: 2, status: "ready" });
+		render(<TasksPane threadId="t1" agents={agents} />);
+		expect(screen.queryByTestId("task-item-task:done")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: /已完成 ×1/ }));
+		expect(screen.getByTestId("task-item-task:done")).toBeInTheDocument();
+	});
+
+	it("notices when marking a task done pauses linked triggers", async () => {
+		const pausedTask: TaskView = {
+			...TASK,
+			status: "done",
+			linkedTriggers: [{ ...TASK.linkedTriggers[0]!, status: "paused", enabled: false }],
+		};
+		const pausedUpdate = vi.fn(async () => pausedTask);
+		useTasksStore.setState({
+			threadId: "t1",
+			tasks: [TASK],
+			total: 1,
+			status: "ready",
+			update: pausedUpdate as never,
+		});
+		render(<TasksPane threadId="t1" agents={agents} />);
+		fireEvent.change(screen.getByLabelText("任务状态"), { target: { value: "done" } });
+		await waitFor(() =>
+			expect(screen.getByRole("status")).toHaveTextContent("已暂停关联的定时触发（1 个"),
 		);
 	});
 });

@@ -194,6 +194,7 @@ export class A2ADaemonControlPlane {
 				this.recordLoopError(error);
 			}
 			this.runtime.scheduler.start();
+			this.runtime.prTracking.start();
 			this.started = true;
 			this.sweepWorkerDirs();
 			this.drainTimer = setInterval(() => {
@@ -264,6 +265,7 @@ export class A2ADaemonControlPlane {
 			// sweep records its own error; cleanup still proceeds.
 		}
 		this.runtime.scheduler.stop();
+		this.runtime.prTracking.stop();
 		await this.runtime.pool.closeAll("daemon-shutdown").catch(() => {});
 		await this.runtime.control?.stop().catch(() => {});
 		if (this.ownsDatabase) {

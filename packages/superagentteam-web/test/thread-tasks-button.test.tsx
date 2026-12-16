@@ -10,6 +10,7 @@ function task(id: string, status: TaskView["status"]): TaskView {
 	return {
 		id,
 		threadId: "t1",
+		kind: "work",
 		title: `Task ${id}`,
 		why: "",
 		status,
@@ -17,6 +18,8 @@ function task(id: string, status: TaskView["status"]): TaskView {
 		createdBy: { kind: "operator", userId: "u1" },
 		sourceMessageId: null,
 		relatedFeatureId: null,
+		subjectKey: null,
+		prTracking: null,
 		revision: 1,
 		createdAt: 1,
 		updatedAt: 1,

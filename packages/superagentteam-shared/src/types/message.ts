@@ -7,6 +7,7 @@ import type { HoldMessageExtra } from "./hold.ts";
 import type { ProviderFailureDiagnostics } from "./provider-diagnostics.ts";
 import type { SopDiscussionRecord, SopGateRecord } from "./sop-gate.ts";
 import type { SopSelectionRecord } from "./sop-selection.ts";
+import type { PrTrackingState } from "./task.ts";
 
 // ---------------------------------------------------------------- 0007 §3.1
 
@@ -213,6 +214,8 @@ export interface StoredMessage {
 		scheduler?: { triggerId: string; runId: string; slotKey: string };
 		/** F095: scheduler wake linked to a thread task. */
 		taskRef?: { taskId: string };
+		/** F096: PR/CI tracking change notice for a `kind=pr_tracking` task. */
+		prTracking?: PrTrackingState;
 		/** F087: hold timeline provenance. */
 		hold?: HoldMessageExtra;
 		/** F090: explicit operator-approval request card. */

@@ -50,13 +50,14 @@ export interface TaskSnapshotOptions {
 }
 
 export function formatTaskSnapshot(tasks: readonly TaskItem[], options: TaskSnapshotOptions = {}): string | null {
-	if (tasks.length === 0) return null;
+	const workTasks = tasks.filter((task) => (task.kind ?? "work") === "work");
+	if (workTasks.length === 0) return null;
 	const now = options.now ?? Date.now();
 	const labelOf = options.agentLabel ?? ((agentId: string) => agentId);
 	const counts: Record<TaskStatus, number> = { doing: 0, blocked: 0, todo: 0, done: 0 };
-	for (const task of tasks) counts[task.status] += 1;
+	for (const task of workTasks) counts[task.status] += 1;
 
-	const sorted = [...tasks].sort((left, right) => {
+	const sorted = [...workTasks].sort((left, right) => {
 		const priority = (STATUS_PRIORITY[left.status] ?? 99) - (STATUS_PRIORITY[right.status] ?? 99);
 		if (priority !== 0) return priority;
 		if (left.updatedAt !== right.updatedAt) return right.updatedAt - left.updatedAt;
@@ -73,7 +74,9 @@ export function formatTaskSnapshot(tasks: readonly TaskItem[], options: TaskSnap
 	if (counts.done > 0) countParts.push(`${counts.done} done`);
 
 	const lines: string[] = [];
-	lines.push(`[Task Snapshot — ${tasks.length} task${tasks.length === 1 ? "" : "s"} (${countParts.join(", ")})]`);
+	lines.push(
+		`[Task Snapshot — ${workTasks.length} task${workTasks.length === 1 ? "" : "s"} (${countParts.join(", ")})]`,
+	);
 	if (counts.blocked > 0) {
 		lines.push(
 			`⚠️ ${counts.blocked} blocked task${counts.blocked === 1 ? "" : "s"} — resolve the blocker or update status:`,
@@ -110,7 +113,7 @@ export function formatTaskSnapshot(tasks: readonly TaskItem[], options: TaskSnap
 		lines.push(line);
 	}
 
-	const omitted = tasks.length - display.length;
+	const omitted = workTasks.length - display.length;
 	if (omitted > 0) lines.push(`  ... and ${omitted} more task${omitted === 1 ? "" : "s"}`);
 	lines.push("[/Task Snapshot]");
 	return lines.join("\n");

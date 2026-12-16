@@ -227,4 +227,52 @@ describe("F095 task operator API", () => {
 		});
 		await expect(list.json()).resolves.toMatchObject({ total: 0, tasks: [] });
 	});
+
+	it("creates pr_tracking tasks via POST pr and filters by kind", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		const threadId = "thread:api-pr";
+		runtime.threads.create({ id: threadId, projectPath: projectDir, createdBy: auth.userId, now: Date.now() });
+
+		const created = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/tasks`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({ pr: "https://github.com/acme/app/pull/3", ownerAgentId: "a2" }),
+		});
+		expect(created.status).toBe(201);
+		const body = (await created.json()) as {
+			task: { id: string; kind: string; subjectKey: string; prTracking: { repo: string; number: number } };
+		};
+		expect(body.task).toMatchObject({
+			kind: "pr_tracking",
+			subjectKey: "pr:acme/app#3",
+			prTracking: { repo: "acme/app", number: 3 },
+		});
+
+		const duplicate = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/tasks`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({ pr: "acme/app#3" }),
+		});
+		expect(duplicate.status).toBe(201);
+		const duplicateBody = (await duplicate.json()) as { task: { id: string } };
+		expect(duplicateBody.task.id).toBe(body.task.id);
+
+		const invalid = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/tasks`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({ pr: "not-a-pr" }),
+		});
+		expect(invalid.status).toBe(400);
+
+		const prOnly = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/tasks?kind=pr_tracking`, {
+			headers: { cookie: auth.cookie },
+		});
+		await expect(prOnly.json()).resolves.toMatchObject({ total: 1 });
+		const workOnly = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/tasks?kind=work`, {
+			headers: { cookie: auth.cookie },
+		});
+		await expect(workOnly.json()).resolves.toMatchObject({ total: 0, tasks: [] });
+	});
 });

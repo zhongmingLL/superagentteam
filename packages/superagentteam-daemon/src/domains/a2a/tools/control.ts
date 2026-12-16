@@ -370,6 +370,9 @@ export class A2AControlServer {
 				case "superagentteam_list_tasks":
 					result = this.deps.a2aTools.listTasks(ctx, input);
 					break;
+				case "superagentteam_track_pr":
+					result = this.deps.a2aTools.trackPr(ctx, input);
+					break;
 				case "superagentteam_update_workflow_stage":
 					result = this.deps.a2aTools.updateWorkflowStage(ctx, input as unknown as UpdateWorkflowStageInput);
 					break;

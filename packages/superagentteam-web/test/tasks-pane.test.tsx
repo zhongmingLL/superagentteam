@@ -14,6 +14,7 @@ const agents: AgentView[] = [
 const TASK: TaskView = {
 	id: "task:1",
 	threadId: "t1",
+	kind: "work",
 	title: "检查 CI",
 	why: "等 PR 绿",
 	status: "todo",
@@ -21,10 +22,34 @@ const TASK: TaskView = {
 	createdBy: { kind: "operator", userId: "u1" },
 	sourceMessageId: "msg:source-1",
 	relatedFeatureId: "F095",
+	subjectKey: null,
+	prTracking: null,
 	revision: 1,
 	createdAt: 1_000,
 	updatedAt: Date.now(),
 	linkedTriggers: [{ triggerId: "sched:1", kind: "once", status: "active", enabled: true, nextFireAt: null }],
+};
+
+const PR_TASK: TaskView = {
+	...TASK,
+	id: "task:pr",
+	kind: "pr_tracking",
+	title: "acme/app#9",
+	relatedFeatureId: null,
+	subjectKey: "pr:acme/app#9",
+	prTracking: {
+		provider: "github",
+		repo: "acme/app",
+		number: 9,
+		url: "https://github.com/acme/app/pull/9",
+		state: "open",
+		ciStatus: "failure",
+		mergeable: "conflicting",
+		reviewDecision: "changes_requested",
+		lastCheckedAt: 1_000,
+		lastError: "gh failed",
+	},
+	linkedTriggers: [],
 };
 
 describe("F095 TasksPane", () => {
@@ -115,6 +140,34 @@ describe("F095 TasksPane", () => {
 		fireEvent.click(screen.getByRole("button", { name: "创建" }));
 		await waitFor(() =>
 			expect(create).toHaveBeenCalledWith({ title: "带 Feature 的任务", relatedFeatureId: "F095" }),
+		);
+	});
+
+	it("renders PR tracking status chips and the PR link", () => {
+		useTasksStore.setState({ threadId: "t1", tasks: [PR_TASK], total: 1, status: "ready" });
+		render(<TasksPane threadId="t1" agents={agents} />);
+		const pr = screen.getByTestId("task-pr-task:pr");
+		expect(pr).toHaveTextContent("acme/app#9");
+		expect(pr).toHaveTextContent("开启中");
+		expect(pr).toHaveTextContent("CI 失败");
+		expect(pr).toHaveTextContent("有冲突");
+		expect(pr).toHaveTextContent("需修改");
+		expect(pr).toHaveTextContent("同步失败");
+		expect(screen.getByRole("link", { name: "acme/app#9" })).toHaveAttribute(
+			"href",
+			"https://github.com/acme/app/pull/9",
+		);
+	});
+
+	it("tracks a PR from the inline form", async () => {
+		render(<TasksPane threadId="t1" agents={agents} />);
+		fireEvent.click(screen.getByRole("button", { name: "跟踪 PR" }));
+		fireEvent.change(screen.getByLabelText("PR 链接或引用"), { target: { value: "acme/app#12" } });
+		fireEvent.change(screen.getByLabelText("PR 任务标题"), { target: { value: "跟踪 PR 12" } });
+		fireEvent.change(screen.getByLabelText("PR 跟踪负责人"), { target: { value: "a2" } });
+		fireEvent.click(screen.getByRole("button", { name: "开始跟踪" }));
+		await waitFor(() =>
+			expect(create).toHaveBeenCalledWith({ pr: "acme/app#12", title: "跟踪 PR 12", ownerAgentId: "a2" }),
 		);
 	});
 });

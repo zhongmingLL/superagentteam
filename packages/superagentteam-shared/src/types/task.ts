@@ -4,6 +4,31 @@
 
 export type TaskStatus = "todo" | "doing" | "blocked" | "done";
 
+/** F096: work items vs GitHub PR/CI tracking tasks share the `tasks` ledger. */
+export type TaskKind = "work" | "pr_tracking";
+
+export type PrCiStatus = "success" | "failure" | "pending" | "none" | "unknown";
+export type PrMergeableStatus = "mergeable" | "conflicting" | "unknown";
+export type PrReviewDecision = "approved" | "changes_requested" | "review_required" | "none" | "unknown";
+export type PrLifecycleState = "open" | "merged" | "closed" | "unknown";
+
+/** F096: last observed GitHub PR snapshot (polled by the daemon; read-only). */
+export interface PrTrackingState {
+	provider: "github";
+	repo: string;
+	number: number;
+	url: string;
+	state: PrLifecycleState;
+	title?: string;
+	ciStatus: PrCiStatus;
+	mergeable: PrMergeableStatus;
+	reviewDecision: PrReviewDecision;
+	headSha?: string;
+	lastCheckedAt: number;
+	lastError?: string;
+	fingerprint?: string;
+}
+
 export type TaskCreator =
 	| { kind: "agent"; agentId: string }
 	| { kind: "operator"; userId: string }
@@ -12,6 +37,8 @@ export type TaskCreator =
 export interface TaskItem {
 	id: string;
 	threadId: string;
+	/** F096: `work` (default) or `pr_tracking`. */
+	kind: TaskKind;
 	title: string;
 	/** Context / acceptance hint for whoever picks the task up. */
 	why: string;
@@ -23,6 +50,10 @@ export interface TaskItem {
 	sourceMessageId: string | null;
 	/** Optional plain F-number reference (v1 does not enforce a dispatch gate). */
 	relatedFeatureId: string | null;
+	/** F096: dedup key for tracked PRs, e.g. `pr:owner/repo#123`. */
+	subjectKey: string | null;
+	/** F096: last observed PR/CI state for `kind=pr_tracking`. */
+	prTracking: PrTrackingState | null;
 	revision: number;
 	createdAt: number;
 	updatedAt: number;

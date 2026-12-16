@@ -18,10 +18,12 @@ export interface DeleteTaskResponse {
 }
 
 export interface CreateTaskRequest {
-	title: string;
+	title?: string;
 	why?: string;
 	ownerAgentId?: string;
 	relatedFeatureId?: string;
+	/** F096: GitHub PR URL or `owner/repo#123` to create a pr_tracking task. */
+	pr?: string;
 }
 
 export interface UpdateTaskRequest {

@@ -352,6 +352,7 @@ describe("004 down rebuilds attempts without session/worker FKs", () => {
 		dirs.push(dir);
 		const db = new F018Database({ path: join(dir, "f018.db"), noMigrate: true });
 		db.migrateUp();
+		db.migrateDown(); // drops 021 (pr tracking)
 		db.migrateDown(); // drops 020 (tasks)
 		db.migrateDown(); // drops 019 (sop binding)
 		db.migrateDown(); // drops 018 (approval materialization)

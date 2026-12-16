@@ -1,7 +1,15 @@
-import type { TaskItem, TaskListResult, TaskStatus, TaskView } from "@superagentteam/shared/types";
+import type {
+	PrTrackingState,
+	TaskItem,
+	TaskKind,
+	TaskListResult,
+	TaskStatus,
+	TaskView,
+} from "@superagentteam/shared/types";
 
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
 import type { AgentRegistry } from "../agents/registry.ts";
+import { parsePrReference } from "../pr-tracking/ref.ts";
 import type { SchedulerStore } from "../scheduler/store.ts";
 import type { ThreadStore } from "../threads/store.ts";
 import { TaskError } from "./errors.ts";
@@ -14,6 +22,7 @@ const FEATURE_ID_PATTERN = /^F\d+$/u;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 const TASK_STATUSES: readonly TaskStatus[] = ["todo", "doing", "blocked", "done"];
+const TASK_KINDS: readonly TaskKind[] = ["work", "pr_tracking"];
 
 export interface TaskServiceDeps {
 	store: TaskStore;
@@ -32,6 +41,7 @@ export interface TaskActor {
 }
 
 export interface ListTasksQuery {
+	kind?: unknown;
 	status?: unknown;
 	ownerAgentId?: unknown;
 	limit?: unknown;
@@ -75,6 +85,13 @@ function readStatus(value: unknown): TaskStatus {
 	return value as TaskStatus;
 }
 
+function readKind(value: unknown): TaskKind {
+	if (typeof value !== "string" || !(TASK_KINDS as readonly string[]).includes(value)) {
+		fail("invalid_input", "kind must be work or pr_tracking");
+	}
+	return value as TaskKind;
+}
+
 function readLimit(value: unknown): number {
 	if (value === undefined || value === null) return DEFAULT_LIMIT;
 	if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > MAX_LIMIT) {
@@ -94,6 +111,12 @@ export class TaskService {
 
 	create(threadId: string, input: Record<string, unknown>, actor: TaskActor): TaskView {
 		this.requireThread(threadId, actor.userId);
+		if (input.kind !== undefined || input.pr !== undefined) {
+			const kind = input.kind === undefined ? "work" : readKind(input.kind);
+			if (kind === "pr_tracking" || input.pr !== undefined) {
+				return this.createPrTracking(threadId, input, actor);
+			}
+		}
 		const title = readTitle(input.title);
 		const why = readWhy(input.why);
 		const ownerAgentId = this.readOwner(input.ownerAgentId, { allowNull: true }) ?? null;
@@ -109,6 +132,49 @@ export class TaskService {
 			createdBy,
 			sourceMessageId: actor.agentId ? (actor.sourceMessageId ?? null) : null,
 			relatedFeatureId,
+			now: this.clock(),
+		});
+		this.deps.changeBus?.publish(threadId, ["tasks"]);
+		return this.view(task);
+	}
+
+	private createPrTracking(threadId: string, input: Record<string, unknown>, actor: TaskActor): TaskView {
+		const parsed = parsePrReference(input.pr);
+		if (!parsed) fail("invalid_input", "pr must be a GitHub PR URL or owner/repo#123");
+		const existing = this.deps.store.getBySubject(threadId, parsed.subjectKey);
+		if (existing) {
+			this.deps.changeBus?.publish(threadId, ["tasks"]);
+			return this.view(existing);
+		}
+		const title = input.title === undefined ? `${parsed.repoFullName}#${parsed.number}` : readTitle(input.title);
+		const why = readWhy(input.why);
+		const ownerAgentId = this.readOwner(input.ownerAgentId, { allowNull: true }) ?? null;
+		const relatedFeatureId = readFeatureId(input.relatedFeatureId);
+		const createdBy = actor.agentId
+			? { kind: "agent" as const, agentId: actor.agentId }
+			: { kind: "operator" as const, userId: actor.userId };
+		const initialTracking: PrTrackingState = {
+			provider: "github",
+			repo: parsed.repoFullName,
+			number: parsed.number,
+			url: parsed.url,
+			state: "unknown",
+			ciStatus: "unknown",
+			mergeable: "unknown",
+			reviewDecision: "unknown",
+			lastCheckedAt: 0,
+		};
+		const task = this.deps.store.create({
+			threadId,
+			kind: "pr_tracking",
+			title,
+			why,
+			ownerAgentId,
+			createdBy,
+			sourceMessageId: actor.agentId ? (actor.sourceMessageId ?? null) : null,
+			relatedFeatureId,
+			subjectKey: parsed.subjectKey,
+			prTracking: initialTracking,
 			now: this.clock(),
 		});
 		this.deps.changeBus?.publish(threadId, ["tasks"]);
@@ -160,6 +226,7 @@ export class TaskService {
 
 	list(threadId: string, query: ListTasksQuery, actor: TaskActor): TaskListResult {
 		this.requireThread(threadId, actor.userId);
+		const kind = query.kind === undefined || query.kind === null ? undefined : readKind(query.kind);
 		const status = query.status === undefined || query.status === null ? undefined : readStatus(query.status);
 		let ownerAgentId: string | undefined;
 		if (query.ownerAgentId !== undefined && query.ownerAgentId !== null) {
@@ -169,7 +236,7 @@ export class TaskService {
 			ownerAgentId = query.ownerAgentId.trim();
 		}
 		const limit = readLimit(query.limit);
-		const result = this.deps.store.list({ threadId, status, ownerAgentId, limit });
+		const result = this.deps.store.list({ threadId, kind, status, ownerAgentId, limit });
 		return {
 			tasks: result.tasks.map((task) => this.view(task)),
 			total: result.total,

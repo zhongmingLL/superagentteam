@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import type { TaskCreator, TaskItem, TaskStatus } from "@superagentteam/shared/types";
+import type { PrTrackingState, TaskCreator, TaskItem, TaskKind, TaskStatus } from "@superagentteam/shared/types";
 
 import { TaskError } from "./errors.ts";
 
@@ -11,6 +11,7 @@ import { TaskError } from "./errors.ts";
 interface TaskRow {
 	task_id: string;
 	thread_id: string;
+	kind: TaskKind;
 	title: string;
 	why: string;
 	status: TaskStatus;
@@ -18,6 +19,8 @@ interface TaskRow {
 	created_by_json: string;
 	source_message_id: string | null;
 	related_feature_id: string | null;
+	subject_key: string | null;
+	tracking_json: string | null;
 	revision: number;
 	created_at: number;
 	updated_at: number;
@@ -26,6 +29,7 @@ interface TaskRow {
 export interface CreateTaskRecordInput {
 	taskId?: string;
 	threadId: string;
+	kind?: TaskKind;
 	title: string;
 	why: string;
 	status?: TaskStatus;
@@ -33,6 +37,8 @@ export interface CreateTaskRecordInput {
 	createdBy: TaskCreator;
 	sourceMessageId: string | null;
 	relatedFeatureId: string | null;
+	subjectKey?: string | null;
+	prTracking?: PrTrackingState | null;
 	now: number;
 }
 
@@ -46,6 +52,7 @@ export interface UpdateTaskRecordPatch {
 
 export interface ListTaskRecordsFilter {
 	threadId: string;
+	kind?: TaskKind;
 	status?: TaskStatus;
 	ownerAgentId?: string;
 	limit?: number;
@@ -55,6 +62,7 @@ function mapTask(row: TaskRow): TaskItem {
 	return {
 		id: row.task_id,
 		threadId: row.thread_id,
+		kind: (row.kind ?? "work") as TaskKind,
 		title: row.title,
 		why: row.why,
 		status: row.status,
@@ -62,6 +70,8 @@ function mapTask(row: TaskRow): TaskItem {
 		createdBy: JSON.parse(row.created_by_json) as TaskCreator,
 		sourceMessageId: row.source_message_id,
 		relatedFeatureId: row.related_feature_id,
+		subjectKey: row.subject_key ?? null,
+		prTracking: row.tracking_json ? (JSON.parse(row.tracking_json) as PrTrackingState) : null,
 		revision: row.revision,
 		createdAt: row.created_at,
 		updatedAt: row.updated_at,
@@ -80,13 +90,14 @@ export class TaskStore {
 		this.db
 			.prepare(
 				`INSERT INTO tasks (
-					task_id, thread_id, title, why, status, owner_agent_id, created_by_json,
-					source_message_id, related_feature_id, revision, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+					task_id, thread_id, kind, title, why, status, owner_agent_id, created_by_json,
+					source_message_id, related_feature_id, subject_key, tracking_json, revision, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
 			)
 			.run(
 				taskId,
 				input.threadId,
+				input.kind ?? "work",
 				input.title,
 				input.why,
 				input.status ?? "todo",
@@ -94,6 +105,8 @@ export class TaskStore {
 				JSON.stringify(input.createdBy),
 				input.sourceMessageId,
 				input.relatedFeatureId,
+				input.subjectKey ?? null,
+				input.prTracking ? JSON.stringify(input.prTracking) : null,
 				input.now,
 				input.now,
 			);
@@ -108,6 +121,10 @@ export class TaskStore {
 	list(filter: ListTaskRecordsFilter): { tasks: TaskItem[]; total: number } {
 		const clauses = ["thread_id = ?"];
 		const params: Array<string | number> = [filter.threadId];
+		if (filter.kind !== undefined) {
+			clauses.push("kind = ?");
+			params.push(filter.kind);
+		}
 		if (filter.status !== undefined) {
 			clauses.push("status = ?");
 			params.push(filter.status);
@@ -125,6 +142,29 @@ export class TaskStore {
 			.prepare(`SELECT * FROM tasks WHERE ${where} ORDER BY updated_at DESC, task_id ASC LIMIT ?`)
 			.all(...params, limit) as unknown as TaskRow[];
 		return { tasks: rows.map(mapTask), total: totalRow.count };
+	}
+
+	getBySubject(threadId: string, subjectKey: string): TaskItem | null {
+		const row = this.db
+			.prepare("SELECT * FROM tasks WHERE thread_id = ? AND subject_key = ?")
+			.get(threadId, subjectKey) as TaskRow | undefined;
+		return row ? mapTask(row) : null;
+	}
+
+	listByKind(kind: TaskKind, limit = 200): TaskItem[] {
+		const bounded = Math.max(1, Math.min(limit, 500));
+		const rows = this.db
+			.prepare("SELECT * FROM tasks WHERE kind = ? ORDER BY updated_at DESC, task_id ASC LIMIT ?")
+			.all(kind, bounded) as unknown as TaskRow[];
+		return rows.map(mapTask);
+	}
+
+	/** F096: poller updates the PR snapshot without bumping the user-edit revision. */
+	updateTracking(taskId: string, prTracking: PrTrackingState | null, now: number): TaskItem | null {
+		const result = this.db
+			.prepare("UPDATE tasks SET tracking_json = ?, updated_at = ? WHERE task_id = ?")
+			.run(prTracking ? JSON.stringify(prTracking) : null, now, taskId);
+		return result.changes > 0 ? this.get(taskId) : null;
 	}
 
 	update(taskId: string, patch: UpdateTaskRecordPatch, expectedRevision: number | undefined, now: number): TaskItem {

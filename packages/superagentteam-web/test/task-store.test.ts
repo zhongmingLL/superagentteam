@@ -7,6 +7,7 @@ import { createTasksStore } from "@/domains/tasks/store";
 const TASK: TaskView = {
 	id: "task:1",
 	threadId: "thread:1",
+	kind: "work",
 	title: "检查 CI",
 	why: "等 PR 绿",
 	status: "todo",
@@ -14,6 +15,8 @@ const TASK: TaskView = {
 	createdBy: { kind: "operator", userId: "u1" },
 	sourceMessageId: null,
 	relatedFeatureId: "F095",
+	subjectKey: null,
+	prTracking: null,
 	revision: 1,
 	createdAt: 1_000,
 	updatedAt: 1_000,

@@ -69,7 +69,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 | Feature 索引 / 追踪链 | 🟡 | `BACKLOG.md` / `docs/features/` + `check:doc-index`；无 `feat_index` 工具、无 ROADMAP 冷热层 |
 | Worktree / review 沙箱 | 🟡 | SOP 文档约定 + agent 自行 `git worktree`；无固化脚本/工具与隔离回执 |
 | Review 工具化 | 🟡 | reviewer/acceptor 角色 + role-target 派发 + `record_sop_gate`；无 review packet / verdict 工具、exact-HEAD 绑定、consumption 测量、receive-review 闭环 |
-| PR / CI 跟踪 | ✅ | F096：`kind=pr_tracking` 任务 + daemon `gh pr view` 轮询（CI/冲突/review/state）+ fingerprint 变化唤醒 owner + Hub 状态卡（PR comments 逐条 cursor 留后续） |
+| PR / CI 跟踪 | ✅ | F096：`kind=pr_tracking` 任务 + daemon `gh pr view` 轮询（CI/冲突/review/state）+ fingerprint 变化唤醒 owner + Hub 状态卡 + PR 评论游标（新评论游标唤醒、上次检查时间/评论数展示；inline review comments 留后续） |
 | 约定面预检（convention graph） | ❌ | F089 已决定推迟（`rg`/LSP + 显式 references） |
 | Entrusted work / custody | ➖ | SAT v1 明确无 custody（0005）；由 SOP role binding + gate 部分替代 |
 | 愿景守护 / feature close | 🟡 | SOP 有 acceptance/completion gate + acceptor；无独立愿景守护流程/工具，close 靠 operator |

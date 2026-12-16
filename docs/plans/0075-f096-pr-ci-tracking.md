@@ -45,3 +45,8 @@ related_features: [superagentteam/F095, superagentteam/F086]
 - `PrTrackingState.stoppedAt`；`PATCH task { trackingStopped }`；poller 跳过 stopped 任务；Hub PR 卡「停止跟踪 / 恢复跟踪」+ 已停止跟踪 chip。
 - 验证：daemon `f096-pr-tracking`（stop/resume + poller skip）、`f095-task-api`（PATCH 校验）；web `tasks-pane` / `tasks-page`；e2e `f095-task-ux`。
 - Outcome：PR #525 merged `bcd7c5981`（reviewed exact HEAD `8969ea234`，砚砚 approve，CI 7/7）；runtime 已部署 `bcd7c5981`。
+
+## 7. PR 评论游标 + 上次检查时间（2026-12-16）
+
+- `GhPrFetcher` 增加 `comments` + review bodies；`normalizeGhPrView` 产出排序评论列表；poller 增加 `(createdAt, id)` 游标 + 新评论唤醒（≤5 条摘要、正文清洗/截断、无 owner 只推进游标）；PR 卡与全局页显示「上次检查 / 评论 ×N」。
+- 验证：daemon `f096-pr-tracking`（normalize + 评论游标唤醒 + 无 owner 不唤醒）；web `tasks-pane` / `tasks-page`；e2e `f096-pr-tracking`；静态门禁（含 legacy-boundary 误伤处置）。

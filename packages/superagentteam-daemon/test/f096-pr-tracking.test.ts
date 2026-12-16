@@ -229,6 +229,38 @@ describe("F096 PR reference & GitHub normalization", () => {
 			reviewDecision: "changes_requested",
 		});
 	});
+
+	it("normalizes conversation comments and review bodies into a sorted comment list", () => {
+		const state = normalizeGhPrView({
+			state: "OPEN",
+			statusCheckRollup: [],
+			comments: [
+				{ id: "IC_2", author: { login: "bob" }, body: "second", createdAt: "2026-12-16T10:01:00Z" },
+				{ id: "IC_1", author: { login: "alice" }, body: "first", createdAt: "2026-12-16T10:00:00Z" },
+			],
+			reviews: [
+				{
+					id: "PRR_1",
+					author: { login: "carol" },
+					body: "",
+					state: "APPROVED",
+					submittedAt: "2026-12-16T10:02:00Z",
+				},
+				{
+					id: "PRR_2",
+					author: { login: "dave" },
+					body: "Please fix",
+					state: "CHANGES_REQUESTED",
+					submittedAt: "2026-12-16T10:03:00Z",
+				},
+			],
+		});
+		expect(state.comments?.map((comment) => [comment.kind, comment.author, comment.body])).toEqual([
+			["comment", "alice", "first"],
+			["comment", "bob", "second"],
+			["review", "dave", "Please fix"],
+		]);
+	});
 });
 
 describe("F096 PR-tracking tasks (service)", () => {
@@ -415,6 +447,86 @@ describe("F096 PR-tracking poller", () => {
 		expect(resumed.prTracking?.stoppedAt).toBeUndefined();
 		await world.runtime.prTracking.pollOnce(30_000);
 		expect(calls).toBe(2);
+	});
+
+	it("tracks PR comments with a cursor and wakes once per new comment batch", async () => {
+		const base = observed();
+		const c1 = { id: "c1", author: "alice", body: "先看看", createdAt: 1_000, kind: "comment" as const };
+		const c2 = { id: "c2", author: "bob", body: "CI 红了\n请修", createdAt: 2_000, kind: "review" as const };
+		const c3 = { id: "c3", author: "carol", body: "LGTM", createdAt: 3_000, kind: "comment" as const };
+		const states: PrObservedState[] = [
+			{ ...base, comments: [c1] },
+			{ ...base, comments: [c1, c2] },
+			{ ...base, comments: [c1, c2] },
+			{ ...base, comments: [c1, c2, c3] },
+		];
+		let index = 0;
+		const fetcher: PrFetcher = { fetchPr: async () => states[Math.min(index++, states.length - 1)]! };
+		const world = await makeWorld(fetcher);
+		const task = world.runtime.tasks.create(
+			"t1",
+			{ kind: "pr_tracking", pr: "acme/app#30", ownerAgentId: "a1" },
+			{ userId: "u1" },
+		);
+		const messagesBefore = world.runtime.messages.getByThread("t1", 200).length;
+
+		// First observation: silent; cursor + count + latest comment recorded.
+		expect(await world.runtime.prTracking.pollOnce(10_000)).toBe(0);
+		expect(world.runtime.taskStore.get(task.id)!.prTracking).toMatchObject({
+			commentCount: 1,
+			commentCursorAt: 1_000,
+			commentCursorId: "c1",
+			lastComment: { author: "alice", body: "先看看", kind: "comment" },
+		});
+		expect(world.runtime.messages.getByThread("t1", 200)).toHaveLength(messagesBefore);
+
+		// New comment with unchanged PR fingerprint → one wake, body collapsed to a single line.
+		expect(await world.runtime.prTracking.pollOnce(20_000)).toBe(1);
+		expect(world.runtime.taskStore.get(task.id)!.prTracking).toMatchObject({
+			commentCount: 2,
+			commentCursorAt: 2_000,
+			commentCursorId: "c2",
+			lastComment: { author: "bob", body: "CI 红了 请修", kind: "review" },
+		});
+		const firstMessages = world.runtime.messages.getByThread("t1", 200);
+		expect(firstMessages).toHaveLength(messagesBefore + 1);
+		const notice = firstMessages.at(-1)!;
+		expect(notice.content).toContain("[PR 跟踪] acme/app#30 新评论 1 条");
+		expect(notice.content).toContain("@bob (review): CI 红了 请修");
+		expect(notice.extra?.prTracking).toMatchObject({ commentCount: 2 });
+		expect(world.runtime.queue.listQueued("t1")).toHaveLength(1);
+
+		// Same comments → no duplicate wake.
+		expect(await world.runtime.prTracking.pollOnce(30_000)).toBe(0);
+		expect(world.runtime.messages.getByThread("t1", 200)).toHaveLength(messagesBefore + 1);
+		expect(world.runtime.queue.listQueued("t1")).toHaveLength(1);
+
+		// Another comment → second wake.
+		expect(await world.runtime.prTracking.pollOnce(40_000)).toBe(1);
+		expect(world.runtime.messages.getByThread("t1", 200)).toHaveLength(messagesBefore + 2);
+		expect(world.runtime.messages.getByThread("t1", 200).at(-1)!.content).toContain("@carol (comment): LGTM");
+	});
+
+	it("advances the comment cursor without waking when a PR task has no owner", async () => {
+		const base = observed();
+		const c1 = { id: "c1", author: "alice", body: "one", createdAt: 1_000, kind: "comment" as const };
+		const c2 = { id: "c2", author: "bob", body: "two", createdAt: 2_000, kind: "comment" as const };
+		const states: PrObservedState[] = [
+			{ ...base, comments: [c1] },
+			{ ...base, comments: [c1, c2] },
+		];
+		let index = 0;
+		const world = await makeWorld({ fetchPr: async () => states[Math.min(index++, states.length - 1)]! });
+		const task = world.runtime.tasks.create("t1", { kind: "pr_tracking", pr: "acme/app#31" }, { userId: "u1" });
+		const messagesBefore = world.runtime.messages.getByThread("t1", 200).length;
+		await world.runtime.prTracking.pollOnce(10_000);
+		await world.runtime.prTracking.pollOnce(20_000);
+		expect(world.runtime.taskStore.get(task.id)!.prTracking).toMatchObject({
+			commentCount: 2,
+			commentCursorId: "c2",
+		});
+		expect(world.runtime.messages.getByThread("t1", 200)).toHaveLength(messagesBefore);
+		expect(world.runtime.queue.listQueued("t1")).toHaveLength(0);
 	});
 });
 

@@ -23,6 +23,8 @@ interface MockTask {
 		reviewDecision: "approved" | "changes_requested" | "review_required" | "none" | "unknown";
 		lastCheckedAt: number;
 		lastError?: string;
+		commentCount?: number;
+		lastComment?: { author: string; body: string; createdAt: number; kind: "comment" | "review" };
 	} | null;
 	revision: number;
 	createdAt: number;
@@ -41,7 +43,9 @@ test("F096 tracks a PR from the task pane and renders CI/conflict/review chips",
 		ciStatus: "failure" as const,
 		mergeable: "conflicting" as const,
 		reviewDecision: "changes_requested" as const,
-		lastCheckedAt: now,
+		lastCheckedAt: now - 30_000,
+		commentCount: 1,
+		lastComment: { author: "alice", body: "看起来不错", createdAt: now - 30_000, kind: "comment" as const },
 	};
 	let tasks: MockTask[] = [
 		{
@@ -135,6 +139,9 @@ test("F096 tracks a PR from the task pane and renders CI/conflict/review chips",
 	await expect(seeded).toContainText("CI 失败");
 	await expect(seeded).toContainText("有冲突");
 	await expect(seeded).toContainText("需修改");
+	await expect(seeded).toContainText("上次检查");
+	await expect(pane.getByTestId("task-pr-comments-task:pr:seed")).toContainText("评论 ×1");
+	await expect(pane.getByTestId("task-pr-comments-task:pr:seed")).toContainText("@alice: 看起来不错");
 	await expect(pane.getByRole("link", { name: "acme/app#9" })).toHaveAttribute(
 		"href",
 		"https://github.com/acme/app/pull/9",

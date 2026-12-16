@@ -51,7 +51,9 @@ const PR_TASK = task({
 		ciStatus: "failure",
 		mergeable: "unknown",
 		reviewDecision: "changes_requested",
-		lastCheckedAt: 1_000,
+		lastCheckedAt: Date.now() - 30_000,
+		commentCount: 2,
+		lastComment: { author: "alice", body: "检查一下", createdAt: Date.now() - 30_000, kind: "comment" },
 	},
 });
 
@@ -93,6 +95,8 @@ describe("F095.8 TasksPage", () => {
 		expect(screen.getByTestId("global-task-task:pr")).toHaveTextContent("PR 跟踪");
 		expect(screen.getByTestId("global-task-task:pr")).toHaveTextContent("CI 失败");
 		expect(screen.getByTestId("global-task-task:pr")).toHaveTextContent("定时触发 ×1");
+		expect(screen.getByTestId("global-task-task:pr")).toHaveTextContent("评论 ×2");
+		expect(screen.getByTestId("global-task-task:pr")).toHaveTextContent(/上次检查/);
 
 		const threadLink = screen.getByRole("link", { name: "Thread One" });
 		expect(threadLink).toHaveAttribute("href", "/thread/t1?pane=tasks");

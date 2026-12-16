@@ -167,6 +167,16 @@ export function TasksPage() {
 										{task.prTracking.stoppedAt ? (
 											<span className="st-pr-chip is-stopped">已停止跟踪</span>
 										) : null}
+										{(task.prTracking.commentCount ?? 0) > 0 ? (
+											<span className="st-pr-chip" title={task.prTracking.lastComment?.body}>
+												评论 ×{task.prTracking.commentCount}
+											</span>
+										) : null}
+										<span className="st-pr-checked">
+											{task.prTracking.lastCheckedAt > 0
+												? `上次检查 ${formatRelative(task.prTracking.lastCheckedAt)}`
+												: "等待首次检查"}
+										</span>
 									</div>
 								) : null}
 								{task.why ? <p className="st-task-why">{task.why}</p> : null}

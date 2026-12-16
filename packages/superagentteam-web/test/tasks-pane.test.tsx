@@ -26,6 +26,7 @@ const TASK: TaskView = {
 	subjectKey: null,
 	prTracking: null,
 	completion: null,
+	wait: null,
 	revision: 1,
 	createdAt: 1_000,
 	updatedAt: Date.now(),
@@ -352,5 +353,27 @@ describe("F095 TasksPane", () => {
 		fireEvent.click(screen.getByRole("button", { name: /已完成 ×2/ }));
 		expect(screen.getByTestId("task-completion-task:verified")).toHaveTextContent("✓ 系统确认");
 		expect(screen.getByTestId("task-completion-task:unverified")).toHaveTextContent("未验证（agent 自报）");
+	});
+
+	it("shows a task wait condition and lets the operator cancel it", async () => {
+		const waiting: TaskView = {
+			...TASK,
+			id: "task:wait",
+			title: "等 PR 合并",
+			status: "blocked",
+			wait: {
+				condition: { source: "github_pr", pr: "acme/app#9", expect: "merged" },
+				status: "active",
+				createdAt: 1_000,
+				lastCheckedAt: 2_000,
+			},
+		};
+		useTasksStore.setState({ threadId: "t1", tasks: [waiting], total: 1, status: "ready" });
+		render(<TasksPane threadId="t1" agents={agents} />);
+		expect(screen.getByTestId("task-wait-task:wait")).toHaveTextContent("等待中：PR acme/app#9 合并");
+		fireEvent.click(screen.getByRole("button", { name: "取消等待" }));
+		await waitFor(() =>
+			expect(update).toHaveBeenCalledWith("task:wait", { wait: null, expectedRevision: 1 }),
+		);
 	});
 });

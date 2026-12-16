@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定�
 
 # F095: Task 任务板 — thread-scoped 工作项（毛线球等价物）
 
-> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）；F095.8 已合入（PR #523 merge `298bc525c`，砚砚 approve @ exact HEAD `daffc8115`，CI 7/7）；F095.9 已合入（PR #525 merge `bcd7c5981`，砚砚 approve @ exact HEAD `8969ea234`，CI 7/7）；F095.10 已合入（PR #529 merge `52385c992`，砚砚 approve @ exact HEAD `8770a4991`，CI 7/7）；F095.11 已合入（PR #531 merge `5ce567072`，砚砚 approve @ exact HEAD `9e1992fcf`，CI 7/7）。** 本 feature 补齐
+> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）；F095.8 已合入（PR #523 merge `298bc525c`，砚砚 approve @ exact HEAD `daffc8115`，CI 7/7）；F095.9 已合入（PR #525 merge `bcd7c5981`，砚砚 approve @ exact HEAD `8969ea234`，CI 7/7）；F095.10 已合入（PR #529 merge `52385c992`，砚砚 approve @ exact HEAD `8770a4991`，CI 7/7）；F095.11 已合入（PR #531 merge `5ce567072`，砚砚 approve @ exact HEAD `9e1992fcf`，CI 7/7）；F095.12（任务级等待 + 统一 task watcher）实现中。** 本 feature 补齐
 > `docs/features/F089/clowder-dev-sop-action-gap.md` P0 #1 缺口：SAT 没有
 > 跨轮/跨会话的「工作项」实体，只有 thread goal（单目标）、SOP stage bulletin
 > （告示牌）和 scheduled trigger（定时唤醒）。
@@ -327,3 +327,24 @@ interface TaskItem {
 完整证据：`docs/reports/2026-12-17-f095-task-ownership-harness.md`。
 
 - Review & merge：砚砚 review **approve，无 P2/P3**（归属/认领、TaskNudgeService、done 校验、migration 022 + 徽标逐项核过）；PR CI 7/7 全绿；PR #531 merged `5ce567072`（merge tree `486b4002a` 与 reviewed exact HEAD `9e1992fcf` 一致）；post-merge push CI `49866182181`；runtime 已部署 `5ce567072`。
+
+## F095.12 follow-up（2026-12-16：任务级等待 + 统一 task watcher）
+
+> operator 2026-12-16：「可以做任务级等待，感觉之前做的 PR 跟踪是不是就被它包括了？」—— 结论：统一成一个 task watcher 引擎，`track`（持续观察）+ `await`（一次性等待）两种模式共用调度/抓取/唤醒底座。
+
+- **统一 task watcher（`TaskWatcherService`）**：
+  - 一条 daemon 后台循环（默认 60s）同时驱动 `track`（现有 `pr_tracking`，行为/数据不变：state/CI/冲突/review/评论、PR 卡、停止/恢复、T10 只渲染 work）与 `await`（work 任务 wait 条件，满足/超时唤醒一次）。
+  - 两种模式共用**每 tick 的 PR 抓取缓存**（`PrFetchCache`）：同一 PR 每 tick 只 `gh pr view` 一次（`PrTrackingService.pollOnce(now, fetchCache?)` + `TaskWaitService.pollOnce(now, fetchCache?)`）。
+  - daemon 生命周期从 `prTracking.start()` 改为 `taskWatcher.start()`（单循环）；`PrTrackingService.start/stop` 保留兼容。
+- **任务级等待（`await`）**：
+  - 条件（v1）：
+    - `github_pr`：`{ source: "github_pr", pr: "owner/repo#123", expect: "merged" | "closed" | "ci_success" | "review_approved" }`（`expect` 默认 `merged`）；
+    - `deployment_revision`：`{ source: "deployment_revision", revision: "<4-64 hex sha>" }` → 与 daemon 自身 `runningRevision` 比较（相等或短/全 sha 前缀）。
+  - `superagentteam_update_task` 新增 `wait` 参数（object 设置/替换；`null` 取消）；仅 `kind=work`（`pr_tracking` 拒绝）；可选 `expiresAt`（未来 epoch ms）；每任务最多一个 active wait。
+  - `TaskWaitService.pollOnce`：满足 → `[任务等待] 等待条件已满足` system 消息（带证据）+ `message_wake` owner；过期 → `[任务等待·超时]` + wake owner；状态 `active/satisfied/expired/cancelled`；**不改任务 status/revision/updatedAt**。
+  - 无 owner / owner 禁用 / thread 删除 → 只更新 wait 状态；抓取失败记 `lastError`（per-task 错误隔离）；任务标 done → active wait 自动 `cancelled` 并停止轮询；`wait: null` 显式取消。
+  - 唤醒消息 `extra: { taskRef: { taskId }, taskWait: { status, source, detail } }`；`MessageExtra.taskWait` 类型新增；migration 023 `tasks.wait_json`。
+- **Hub**：任务卡显示等待 chip（「等待中：PR acme/app#9 合并」/「已满足：…」/「已超时：…」/「已取消等待」）+ 上次检查 + 同步失败提示 +「取消等待」按钮（`wait: null` + `expectedRevision`）；全局 `/tasks` 同步显示等待 chip。
+- **A2A/L0**：`update_task` schema 加 `wait`（object|null）+ 描述；`list_tasks` 说明补 wait；L0 `a2a.md` 任务指引补 wait 一句（golden revision 同步）。
+
+完整证据：`docs/reports/2026-12-17-f095-task-wait.md`。

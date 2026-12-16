@@ -8,6 +8,7 @@ import type {
 	TaskItem,
 	TaskKind,
 	TaskStatus,
+	TaskWaitState,
 } from "@superagentteam/shared/types";
 
 import { TaskError } from "./errors.ts";
@@ -31,6 +32,7 @@ interface TaskRow {
 	completion_json: string | null;
 	last_nudge_at: number | null;
 	nudge_count: number;
+	wait_json: string | null;
 	revision: number;
 	created_at: number;
 	updated_at: number;
@@ -59,6 +61,7 @@ export interface UpdateTaskRecordPatch {
 	ownerAgentId?: string | null;
 	relatedFeatureId?: string | null;
 	completion?: TaskCompletion | null;
+	wait?: TaskWaitState | null;
 }
 
 export interface ListTaskRecordsFilter {
@@ -104,6 +107,7 @@ function mapTask(row: TaskRow): TaskItem {
 		subjectKey: row.subject_key ?? null,
 		prTracking: row.tracking_json ? (JSON.parse(row.tracking_json) as PrTrackingState) : null,
 		completion: row.completion_json ? (JSON.parse(row.completion_json) as TaskCompletion) : null,
+		wait: row.wait_json ? (JSON.parse(row.wait_json) as TaskWaitState) : null,
 		revision: row.revision,
 		createdAt: row.created_at,
 		updatedAt: row.updated_at,
@@ -247,6 +251,27 @@ export class TaskStore {
 		return result.changes > 0 ? this.get(taskId) : null;
 	}
 
+	/** F095.12: watcher updates wait state without bumping the manual-edit revision or updated_at. */
+	updateWait(taskId: string, wait: TaskWaitState | null): TaskItem | null {
+		const result = this.db
+			.prepare("UPDATE tasks SET wait_json = ? WHERE task_id = ?")
+			.run(wait ? JSON.stringify(wait) : null, taskId);
+		return result.changes > 0 ? this.get(taskId) : null;
+	}
+
+	/** F095.12: work tasks with an active wait (satisfied/expired/cancelled rows are never re-polled). */
+	listWaitCandidates(limit = 500): TaskItem[] {
+		const bounded = Math.max(1, Math.min(limit, 500));
+		const rows = this.db
+			.prepare(
+				`SELECT * FROM tasks WHERE kind = 'work' AND wait_json IS NOT NULL
+				 AND json_extract(wait_json, '$.status') = 'active'
+				 ORDER BY updated_at ASC, task_id ASC LIMIT ?`,
+			)
+			.all(bounded) as unknown as TaskRow[];
+		return rows.map(mapTask);
+	}
+
 	/** F095.11: work tasks that could be stale-nudged (owner present, open status). */
 	listNudgeCandidates(limit = 500): Array<{ task: TaskItem; lastNudgeAt: number | null; nudgeCount: number }> {
 		const bounded = Math.max(1, Math.min(limit, 500));
@@ -281,11 +306,12 @@ export class TaskStore {
 			ownerAgentId: patch.ownerAgentId !== undefined ? patch.ownerAgentId : current.ownerAgentId,
 			relatedFeatureId: patch.relatedFeatureId !== undefined ? patch.relatedFeatureId : current.relatedFeatureId,
 			completion: patch.completion !== undefined ? patch.completion : current.completion,
+			wait: patch.wait !== undefined ? patch.wait : current.wait,
 		};
 		this.db
 			.prepare(
 				`UPDATE tasks SET title = ?, why = ?, status = ?, owner_agent_id = ?, related_feature_id = ?,
-					completion_json = ?, last_nudge_at = NULL, nudge_count = 0,
+					completion_json = ?, wait_json = ?, last_nudge_at = NULL, nudge_count = 0,
 					revision = revision + 1, updated_at = ? WHERE task_id = ?`,
 			)
 			.run(
@@ -295,6 +321,7 @@ export class TaskStore {
 				next.ownerAgentId,
 				next.relatedFeatureId,
 				next.completion ? JSON.stringify(next.completion) : null,
+				next.wait ? JSON.stringify(next.wait) : null,
 				now,
 				taskId,
 			);

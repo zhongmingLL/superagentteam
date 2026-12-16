@@ -9,6 +9,8 @@ import type {
 	TaskListResult,
 	TaskStatus,
 	TaskView,
+	TaskWaitExpectation,
+	TaskWaitState,
 } from "@superagentteam/shared/types";
 
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
@@ -29,6 +31,8 @@ const MAX_LIMIT = 200;
 const TASK_STATUSES: readonly TaskStatus[] = ["todo", "doing", "blocked", "done"];
 const TASK_KINDS: readonly TaskKind[] = ["work", "pr_tracking"];
 const COMPLETION_GATES = new Set(["quality_gate", "review_gate", "merge_gate", "acceptance_gate", "completion_gate"]);
+const WAIT_EXPECTATIONS: readonly TaskWaitExpectation[] = ["merged", "closed", "ci_success", "review_approved"];
+const REVISION_PATTERN = /^[0-9a-f]{4,64}$/iu;
 
 export interface TaskServiceDeps {
 	store: TaskStore;
@@ -112,6 +116,50 @@ function readLimit(value: unknown): number {
 		fail("invalid_input", `limit must be an integer in 1..${MAX_LIMIT}`);
 	}
 	return value;
+}
+
+function readWaitExpectation(value: unknown): TaskWaitExpectation {
+	if (typeof value !== "string" || !(WAIT_EXPECTATIONS as readonly string[]).includes(value)) {
+		fail("invalid_input", "wait.expect must be merged, closed, ci_success, or review_approved");
+	}
+	return value as TaskWaitExpectation;
+}
+
+function readWaitState(value: unknown, now: number): TaskWaitState {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		fail("invalid_input", "wait must be an object or null");
+	}
+	const input = value as Record<string, unknown>;
+	let expiresAt: number | undefined;
+	if (input.expiresAt !== undefined) {
+		if (typeof input.expiresAt !== "number" || !Number.isInteger(input.expiresAt) || input.expiresAt <= now) {
+			fail("invalid_input", "wait.expiresAt must be an integer epoch ms in the future");
+		}
+		expiresAt = input.expiresAt;
+	}
+	if (input.source === "github_pr") {
+		const parsed = parsePrReference(input.pr);
+		if (!parsed) fail("invalid_input", "wait.pr must be a GitHub PR URL or owner/repo#123");
+		const expect = input.expect === undefined ? "merged" : readWaitExpectation(input.expect);
+		return {
+			condition: { source: "github_pr", pr: `${parsed.repoFullName}#${parsed.number}`, expect },
+			status: "active",
+			createdAt: now,
+			...(expiresAt !== undefined ? { expiresAt } : {}),
+		};
+	}
+	if (input.source === "deployment_revision") {
+		if (typeof input.revision !== "string" || !REVISION_PATTERN.test(input.revision.trim())) {
+			fail("invalid_input", "wait.revision must be a 4-64 char hex revision");
+		}
+		return {
+			condition: { source: "deployment_revision", revision: input.revision.trim().toLowerCase() },
+			status: "active",
+			createdAt: now,
+			...(expiresAt !== undefined ? { expiresAt } : {}),
+		};
+	}
+	fail("invalid_input", "wait.source must be github_pr or deployment_revision");
 }
 
 export class TaskService {
@@ -229,6 +277,10 @@ export class TaskService {
 			}
 			expectedRevision = input.expectedRevision;
 		}
+		if (input.wait !== undefined) {
+			if (current.kind !== "work") fail("invalid_input", "wait only applies to work tasks");
+			patch.wait = input.wait === null ? null : readWaitState(input.wait, now);
+		}
 		// F095.11: ownership — an assigned task is only writable by its owner or the operator.
 		// An unassigned task stays open to the thread; an agent claim (status -> doing, no
 		// explicit owner field) assigns the caller as owner.
@@ -249,6 +301,13 @@ export class TaskService {
 			patch.completion = this.resolveCompletion(current, actor, now);
 		} else if (nextStatus !== "done" && current.status === "done") {
 			patch.completion = null;
+		}
+		if (nextStatus === "done") {
+			if (patch.wait?.status === "active") {
+				patch.wait = { ...patch.wait, status: "cancelled", cancelledAt: now };
+			} else if (patch.wait === undefined && current.wait?.status === "active") {
+				patch.wait = { ...current.wait, status: "cancelled", cancelledAt: now };
+			}
 		}
 		if (Object.keys(patch).length === 0 && trackingStopped === undefined) {
 			return this.view(current);

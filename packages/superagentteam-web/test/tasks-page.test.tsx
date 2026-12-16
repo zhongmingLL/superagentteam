@@ -24,6 +24,7 @@ function task(overrides: Partial<GlobalTaskView> = {}): GlobalTaskView {
 		subjectKey: null,
 		prTracking: null,
 		completion: null,
+		wait: null,
 		revision: 1,
 		createdAt: 1_000,
 		updatedAt: Date.now() - 60_000,

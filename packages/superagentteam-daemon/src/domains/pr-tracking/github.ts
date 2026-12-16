@@ -28,6 +28,9 @@ export interface PrFetcher {
 	fetchPr(url: string): Promise<PrObservedState>;
 }
 
+/** F095.12: per-tick shared PR fetch cache so track + await share one `gh pr view` call. */
+export type PrFetchCache = Map<string, Promise<PrObservedState>>;
+
 const FAILURE_CONCLUSIONS = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"]);
 const FAILURE_STATES = new Set(["FAILURE", "ERROR"]);
 const PENDING_STATUSES = new Set(["IN_PROGRESS", "QUEUED", "PENDING", "WAITING", "REQUESTED"]);

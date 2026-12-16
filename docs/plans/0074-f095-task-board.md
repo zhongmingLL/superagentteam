@@ -87,4 +87,4 @@ related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F090
 
 - **W10（任务体验四件）**：任务卡编辑 + expectedRevision CAS（含 409 冲突提示刷新）；从消息建任务（消息操作 + 弹窗 + operator `sourceMessageId` 校验 + 建后打开任务面板）；done 自动暂停 active linked trigger（不自动恢复）；已完成折叠 + `/api/global-tasks?status=open` + TasksPage 默认未完成。
 - 验证：daemon `f095-task-board` / `f095-task-api` / `f095-global-tasks`；web `tasks-pane` / `tasks-page` / `message-actions` / `create-task-from-message-dialog`；Playwright `f095-task-polish` + 既有全量；静态门禁。
-- Outcome（收口时补 PR/merge 记录）：见 `docs/reports/2026-12-17-f095-task-polish.md`。
+- Outcome：PR #529 merged `52385c992`（reviewed exact HEAD `8770a4991`，砚砚 approve，CI 7/7；post-merge push CI `49848250800`；merge tree `f597a323e` 与 reviewed HEAD 一致）；runtime 已部署 `52385c992`；证据见 `docs/reports/2026-12-17-f095-task-polish.md`。

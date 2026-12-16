@@ -50,3 +50,8 @@ related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F090
 
 - PR #515 merged `78d2bb5ca`（reviewed exact HEAD `4cd2424d1`，砚砚 approve，CI 7/7；merge tree `b2960143` 与 reviewed HEAD 一致）。
 - 交付：F095.4 顶栏 operator「任务」入口 + 未完成计数；F095.5 `T10` turn-context 任务快照；F095.6 `feat-lifecycle` / `receive-review` skill 软引导。
+
+## 7. F095.7 outcome（2026-12-16）
+
+- PR #519 merged `fcccdee6e`（reviewed exact HEAD `6591a7059`，砚砚 approve，CI 7/7；merge tree `a6554640` 与 reviewed HEAD 一致）。
+- 交付：来源消息跳转；operator DELETE（解绑关联定时触发器，不级联取消）；T10 ≥3d 滞留提醒；新建表单 `relatedFeatureId`。

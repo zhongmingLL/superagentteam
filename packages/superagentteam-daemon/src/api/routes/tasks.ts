@@ -8,6 +8,7 @@ import type { ApiRouteContext } from "./context.ts";
 
 const THREAD_TASKS_PATH = /^\/api\/threads\/([^/]+)\/tasks$/;
 const THREAD_TASK_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)$/;
+const GLOBAL_TASKS_PATH = "/api/global-tasks";
 
 export interface TaskRoutes {
 	handle(request: IncomingMessage, response: ServerResponse, url: URL, context: ApiRouteContext): Promise<boolean>;
@@ -69,6 +70,34 @@ export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
 
 	return {
 		async handle(request, response, url, context): Promise<boolean> {
+			if (request.method === "GET" && url.pathname === GLOBAL_TASKS_PATH) {
+				const rawLimit = url.searchParams.get("limit");
+				let limit: number | undefined;
+				if (rawLimit !== null) {
+					const parsed = Number(rawLimit);
+					if (!Number.isInteger(parsed)) {
+						sendError(response, 400, "invalid_input", "limit must be an integer");
+						return true;
+					}
+					limit = parsed;
+				}
+				try {
+					const result = runtime.tasks.listGlobal(
+						{
+							kind: url.searchParams.get("kind") ?? undefined,
+							status: url.searchParams.get("status") ?? undefined,
+							ownerAgentId: url.searchParams.get("ownerAgentId") ?? undefined,
+							limit,
+						},
+						{ userId: context.session.userId },
+					);
+					sendJson(response, 200, result);
+				} catch (error) {
+					failTask(response, error);
+				}
+				return true;
+			}
+
 			const listMatch = THREAD_TASKS_PATH.exec(url.pathname);
 			if (listMatch) {
 				const threadId = decode(listMatch[1]!);

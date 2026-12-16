@@ -1,4 +1,10 @@
-import type { TaskListResult, TaskStatus, TaskView } from "@superagentteam/shared/types";
+import type {
+	GlobalTaskListResult,
+	TaskKind,
+	TaskListResult,
+	TaskStatus,
+	TaskView,
+} from "@superagentteam/shared/types";
 
 import { api } from "@/lib/api";
 import type { ApiClient } from "@/lib/api/client.ts";
@@ -40,6 +46,12 @@ export interface TasksApi {
 		threadId: string,
 		query?: { status?: TaskStatus; ownerAgentId?: string; limit?: number },
 	): Promise<TaskListResponse>;
+	listGlobal(query?: {
+		status?: TaskStatus;
+		kind?: TaskKind;
+		ownerAgentId?: string;
+		limit?: number;
+	}): Promise<GlobalTaskListResult>;
 	create(threadId: string, input: CreateTaskRequest): Promise<TaskSnapshot>;
 	update(threadId: string, taskId: string, input: UpdateTaskRequest): Promise<TaskSnapshot>;
 	remove(threadId: string, taskId: string): Promise<DeleteTaskResponse>;
@@ -54,6 +66,15 @@ export function createTasksApi(client: Pick<ApiClient, "get" | "post" | "request
 			if (query.limit !== undefined) params.set("limit", String(query.limit));
 			const suffix = params.size > 0 ? `?${params.toString()}` : "";
 			return client.get<TaskListResponse>(`/api/threads/${encodeURIComponent(threadId)}/tasks${suffix}`);
+		},
+		listGlobal(query = {}) {
+			const params = new URLSearchParams();
+			if (query.status) params.set("status", query.status);
+			if (query.kind) params.set("kind", query.kind);
+			if (query.ownerAgentId) params.set("ownerAgentId", query.ownerAgentId);
+			if (query.limit !== undefined) params.set("limit", String(query.limit));
+			const suffix = params.size > 0 ? `?${params.toString()}` : "";
+			return client.get<GlobalTaskListResult>(`/api/global-tasks${suffix}`);
 		},
 		create(threadId, input) {
 			return client.post<TaskSnapshot>(`/api/threads/${encodeURIComponent(threadId)}/tasks`, input);

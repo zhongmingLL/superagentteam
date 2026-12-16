@@ -55,3 +55,11 @@ related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F090
 
 - PR #519 merged `fcccdee6e`（reviewed exact HEAD `6591a7059`，砚砚 approve，CI 7/7；merge tree `a6554640` 与 reviewed HEAD 一致）。
 - 交付：来源消息跳转；operator DELETE（解绑关联定时触发器，不级联取消）；T10 ≥3d 滞留提醒；新建表单 `relatedFeatureId`。
+
+## 8. F095.8 work unit（2026-12-16）
+
+- **W8（全局只读总览）**：`GET /api/tasks`（本人未删 thread 聚合 + `threadTitle` + status/kind/owner/limit 过滤）；
+  `TasksPage`（`/tasks`）+ NavRail 启用 + 状态/类型/负责人筛选 + 跳回原 thread 任务面板（`?pane=tasks`）。
+- 验证：daemon `f095-global-tasks` + F095/F096 定向回归；web `tasks-page` / `global-tasks-store` / 全量；
+  Playwright `f095-global-tasks`（含 390 溢出）；静态门禁。
+- Outcome（收口时补 PR/merge 记录）：见 `docs/reports/2026-12-16-f095-global-tasks.md`。

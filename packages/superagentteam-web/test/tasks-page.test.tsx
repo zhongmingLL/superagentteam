@@ -1,0 +1,145 @@
+import type { GlobalTaskView } from "@superagentteam/shared/types";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { TasksPage } from "@/app/TasksPage";
+import { NavRail } from "@/components/layout/NavRail";
+import { useAgentStore } from "@/domains/agent/store";
+import { useGlobalTasksStore } from "@/domains/tasks/global-store";
+
+function task(overrides: Partial<GlobalTaskView> = {}): GlobalTaskView {
+	return {
+		id: "task:1",
+		threadId: "t1",
+		threadTitle: "Thread One",
+		kind: "work",
+		title: "检查 CI",
+		why: "等 PR 绿",
+		status: "blocked",
+		ownerAgentId: "a1",
+		createdBy: { kind: "operator", userId: "u1" },
+		sourceMessageId: null,
+		relatedFeatureId: "F095",
+		subjectKey: null,
+		prTracking: null,
+		revision: 1,
+		createdAt: 1_000,
+		updatedAt: Date.now() - 60_000,
+		linkedTriggers: [],
+		...overrides,
+	};
+}
+
+const PR_TASK = task({
+	id: "task:pr",
+	threadId: "t2",
+	threadTitle: "Thread Two",
+	kind: "pr_tracking",
+	title: "acme/app#9",
+	status: "todo",
+	ownerAgentId: null,
+	relatedFeatureId: null,
+	subjectKey: "pr:acme/app#9",
+	linkedTriggers: [{ triggerId: "sched:1", kind: "once", status: "active", enabled: true, nextFireAt: null }],
+	prTracking: {
+		provider: "github",
+		repo: "acme/app",
+		number: 9,
+		url: "https://github.com/acme/app/pull/9",
+		state: "open",
+		ciStatus: "failure",
+		mergeable: "unknown",
+		reviewDecision: "changes_requested",
+		lastCheckedAt: 1_000,
+	},
+});
+
+beforeEach(() => {
+	vi.restoreAllMocks();
+	useAgentStore.setState({
+		agents: [
+			{ id: "a1", displayName: "Agent A1", enabled: true } as never,
+			{ id: "a2", displayName: "Agent A2", enabled: true } as never,
+		],
+		status: "ready",
+		load: vi.fn(async () => {}),
+	});
+	useGlobalTasksStore.setState({
+		tasks: [],
+		total: 0,
+		status: "idle",
+		error: undefined,
+		query: {},
+	});
+});
+
+describe("F095.8 TasksPage", () => {
+	it("renders cross-thread tasks, links back to the thread task pane, and applies filters", async () => {
+		const load = vi.fn(async () => true);
+		useGlobalTasksStore.setState({ tasks: [task(), PR_TASK], total: 2, status: "ready", load });
+
+		render(
+			<MemoryRouter>
+				<TasksPage />
+			</MemoryRouter>,
+		);
+
+		expect(screen.getByRole("heading", { name: "Tasks" })).toBeInTheDocument();
+		await waitFor(() => expect(load).toHaveBeenCalledWith({}));
+		expect(screen.getByTestId("global-tasks-summary")).toHaveTextContent("共 2 项");
+		expect(screen.getByTestId("global-task-task:1")).toHaveTextContent("检查 CI");
+		expect(screen.getByTestId("global-task-task:1")).toHaveTextContent("Agent A1");
+		expect(screen.getByTestId("global-task-task:pr")).toHaveTextContent("PR 跟踪");
+		expect(screen.getByTestId("global-task-task:pr")).toHaveTextContent("CI 失败");
+		expect(screen.getByTestId("global-task-task:pr")).toHaveTextContent("定时触发 ×1");
+
+		const threadLink = screen.getByRole("link", { name: "Thread One" });
+		expect(threadLink).toHaveAttribute("href", "/thread/t1?pane=tasks");
+
+		fireEvent.click(screen.getByRole("tab", { name: "阻塞" }));
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "blocked" }));
+
+		fireEvent.change(screen.getByLabelText("任务类型筛选"), { target: { value: "pr_tracking" } });
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "blocked", kind: "pr_tracking" }));
+
+		fireEvent.change(screen.getByLabelText("负责人筛选"), { target: { value: "a2" } });
+		await waitFor(() =>
+			expect(load).toHaveBeenLastCalledWith({ status: "blocked", kind: "pr_tracking", ownerAgentId: "a2" }),
+		);
+	});
+
+	it("shows empty and error states", async () => {
+		const load = vi.fn(async () => true);
+		useGlobalTasksStore.setState({ tasks: [], total: 0, status: "ready", load });
+		const { rerender } = render(
+			<MemoryRouter>
+				<TasksPage />
+			</MemoryRouter>,
+		);
+		expect(screen.getByText(/还没有任务/)).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("tab", { name: "阻塞" }));
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "blocked" }));
+		expect(screen.getByText("没有符合筛选的任务。")).toBeInTheDocument();
+
+		useGlobalTasksStore.setState({ status: "error", error: "daemon offline" });
+		rerender(
+			<MemoryRouter>
+				<TasksPage />
+			</MemoryRouter>,
+		);
+		expect(screen.getByRole("alert")).toHaveTextContent("daemon offline");
+	});
+
+	it("enables the Tasks entry in the navigation rail", () => {
+		render(
+			<MemoryRouter initialEntries={["/"]}>
+				<NavRail theme="light" onToggleTheme={() => {}} />
+			</MemoryRouter>,
+		);
+		const link = screen.getByRole("link", { name: "Tasks" });
+		expect(link).toHaveAttribute("href", "/tasks");
+		expect(link).not.toBeDisabled();
+	});
+});

@@ -1,12 +1,8 @@
-import type {
-	PrCiStatus,
-	PrLifecycleState,
-	PrReviewDecision,
-	TaskStatus,
-} from "@superagentteam/shared/types";
+import type { TaskStatus } from "@superagentteam/shared/types";
 import { useEffect, useState } from "react";
 
 import type { AgentView } from "@/domains/agent/api";
+import { PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS } from "@/domains/tasks/labels";
 import { TASK_STATUSES, TASK_STATUS_LABELS, useTasksStore } from "@/domains/tasks/store";
 import { formatRelative } from "@/lib/time";
 
@@ -21,29 +17,6 @@ export interface TasksPaneProps {
 function errorText(error: unknown, fallback: string): string {
 	return error instanceof Error ? error.message : fallback;
 }
-
-const PR_STATE_LABELS: Record<PrLifecycleState, string> = {
-	open: "开启中",
-	merged: "已合并",
-	closed: "已关闭",
-	unknown: "状态未知",
-};
-
-const PR_CI_LABELS: Record<PrCiStatus, string> = {
-	success: "CI 通过",
-	failure: "CI 失败",
-	pending: "CI 运行中",
-	none: "无 CI",
-	unknown: "CI 未知",
-};
-
-const PR_REVIEW_LABELS: Record<PrReviewDecision, string | null> = {
-	approved: "已批准",
-	changes_requested: "需修改",
-	review_required: "待 review",
-	none: null,
-	unknown: null,
-};
 
 export function TasksPane({ threadId, agents, agentLabel, onOpenSource }: TasksPaneProps) {
 	const tasks = useTasksStore((state) => state.tasks);

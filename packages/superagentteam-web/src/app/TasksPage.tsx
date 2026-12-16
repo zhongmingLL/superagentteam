@@ -1,0 +1,192 @@
+import type { TaskKind, TaskStatus } from "@superagentteam/shared/types";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+
+import { useAgentStore } from "@/domains/agent/store";
+import { useGlobalTasksStore } from "@/domains/tasks/global-store";
+import { PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS } from "@/domains/tasks/labels";
+import { TASK_STATUSES, TASK_STATUS_LABELS } from "@/domains/tasks/store";
+import { formatRelative } from "@/lib/time";
+
+type StatusFilter = "all" | TaskStatus;
+type KindFilter = "all" | TaskKind;
+
+const STATUS_FILTERS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
+	{ value: "all", label: "全部" },
+	...TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value] })),
+];
+
+/** F095.8: read-only cross-thread task overview; edits stay in the owning thread's task pane. */
+export function TasksPage() {
+	const tasks = useGlobalTasksStore((state) => state.tasks);
+	const total = useGlobalTasksStore((state) => state.total);
+	const status = useGlobalTasksStore((state) => state.status);
+	const error = useGlobalTasksStore((state) => state.error);
+	const load = useGlobalTasksStore((state) => state.load);
+	const refresh = useGlobalTasksStore((state) => state.refresh);
+	const agents = useAgentStore((state) => state.agents);
+	const agentStatus = useAgentStore((state) => state.status);
+	const loadAgents = useAgentStore((state) => state.load);
+
+	const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+	const [kindFilter, setKindFilter] = useState<KindFilter>("all");
+	const [ownerFilter, setOwnerFilter] = useState<string>("all");
+
+	useEffect(() => {
+		if (agentStatus === "idle") void loadAgents();
+	}, [agentStatus, loadAgents]);
+
+	useEffect(() => {
+		void load({
+			...(statusFilter !== "all" ? { status: statusFilter } : {}),
+			...(kindFilter !== "all" ? { kind: kindFilter } : {}),
+			...(ownerFilter !== "all" ? { ownerAgentId: ownerFilter } : {}),
+		});
+	}, [kindFilter, load, ownerFilter, statusFilter]);
+
+	const labelOf = (agentId: string): string =>
+		agents.find((agent) => agent.id === agentId)?.displayName ?? agentId;
+	const hasFilters = statusFilter !== "all" || kindFilter !== "all" || ownerFilter !== "all";
+
+	return (
+		<main className="st-tasks-page" data-testid="tasks-page">
+			<header className="st-tasks-page-head">
+				<div>
+					<h1>Tasks</h1>
+					<p>跨对话查看所有任务。任务是 thread-scoped 的账本，点对话可回到原 thread 的任务面板处理。</p>
+				</div>
+				<button
+					type="button"
+					className="st-button st-button-secondary"
+					disabled={status === "loading"}
+					onClick={() => void refresh()}
+				>
+					刷新
+				</button>
+			</header>
+			<div className="st-tasks-page-toolbar">
+				<div className="st-scheduled-tabs" role="tablist" aria-label="任务状态筛选">
+					{STATUS_FILTERS.map((item) => (
+						<button
+							key={item.value}
+							type="button"
+							role="tab"
+							aria-selected={statusFilter === item.value}
+							className={statusFilter === item.value ? "is-active" : ""}
+							onClick={() => setStatusFilter(item.value)}
+						>
+							{item.label}
+						</button>
+					))}
+				</div>
+				<div className="st-tasks-page-filters">
+					<select
+						aria-label="任务类型筛选"
+						value={kindFilter}
+						onChange={(event) => setKindFilter(event.target.value as KindFilter)}
+					>
+						<option value="all">全部类型</option>
+						<option value="work">工作项</option>
+						<option value="pr_tracking">PR 跟踪</option>
+					</select>
+					<select
+						aria-label="负责人筛选"
+						value={ownerFilter}
+						onChange={(event) => setOwnerFilter(event.target.value)}
+					>
+						<option value="all">全部负责人</option>
+						{agents.map((agent) => (
+							<option key={agent.id} value={agent.id}>
+								{agent.displayName || agent.id}
+							</option>
+						))}
+					</select>
+				</div>
+			</div>
+			{error ? (
+				<p className="st-tasks-error" role="alert">
+					{error}
+				</p>
+			) : null}
+			{status === "loading" ? <p className="st-tasks-page-empty">加载中…</p> : null}
+			{status === "ready" && tasks.length === 0 ? (
+				<p className="st-tasks-page-empty">
+					{hasFilters
+						? "没有符合筛选的任务。"
+						: "还没有任务。可以在某个对话里新建，或让 agent 调用 superagentteam_create_task。"}
+				</p>
+			) : null}
+			{status === "ready" && tasks.length > 0 ? (
+				<>
+					<p className="st-tasks-page-summary" data-testid="global-tasks-summary">
+						共 {total} 项{tasks.length < total ? `，显示前 ${tasks.length} 项` : ""}
+					</p>
+					<ul className="st-global-task-list">
+						{tasks.map((task) => (
+							<li
+								key={task.id}
+								className={`st-global-task is-${task.status}`}
+								data-testid={`global-task-${task.id}`}
+							>
+								<div className="st-global-task-main">
+									<span className={`st-task-status-pill is-${task.status}`}>
+										{TASK_STATUS_LABELS[task.status]}
+									</span>
+									<span className="st-task-title">{task.title}</span>
+									{task.relatedFeatureId ? (
+										<span className="st-task-feature">{task.relatedFeatureId}</span>
+									) : null}
+									{task.kind === "pr_tracking" ? <span className="st-task-kind">PR 跟踪</span> : null}
+								</div>
+								{task.kind === "pr_tracking" && task.prTracking ? (
+									<div className="st-task-pr">
+										<a
+											className="st-task-pr-link"
+											href={task.prTracking.url}
+											target="_blank"
+											rel="noreferrer"
+										>
+											{task.prTracking.repo}#{task.prTracking.number}
+										</a>
+										<span className={`st-pr-chip is-${task.prTracking.state}`}>
+											{PR_STATE_LABELS[task.prTracking.state]}
+										</span>
+										<span className={`st-pr-chip is-${task.prTracking.ciStatus}`}>
+											{PR_CI_LABELS[task.prTracking.ciStatus]}
+										</span>
+										{PR_REVIEW_LABELS[task.prTracking.reviewDecision] ? (
+											<span className={`st-pr-chip is-${task.prTracking.reviewDecision}`}>
+												{PR_REVIEW_LABELS[task.prTracking.reviewDecision]}
+											</span>
+										) : null}
+										{task.prTracking.lastError ? (
+											<span className="st-pr-error" title={task.prTracking.lastError}>
+												同步失败
+											</span>
+										) : null}
+									</div>
+								) : null}
+								{task.why ? <p className="st-task-why">{task.why}</p> : null}
+								<div className="st-task-meta">
+									<Link
+										className="st-global-task-thread"
+										to={`/thread/${encodeURIComponent(task.threadId)}?pane=tasks`}
+									>
+										{task.threadTitle ?? task.threadId}
+									</Link>
+									<span className="st-global-task-owner">
+										{task.ownerAgentId ? labelOf(task.ownerAgentId) : "未分配"}
+									</span>
+									{task.linkedTriggers.length > 0 ? (
+										<span className="st-task-triggers">定时触发 ×{task.linkedTriggers.length}</span>
+									) : null}
+									<span className="st-task-updated">{formatRelative(task.updatedAt)}</span>
+								</div>
+							</li>
+						))}
+					</ul>
+				</>
+			) : null}
+		</main>
+	);
+}

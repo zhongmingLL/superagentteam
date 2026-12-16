@@ -9,6 +9,7 @@ import { NeedsMePage } from "./app/NeedsMePage";
 import { ReloginPage } from "./app/ReloginPage";
 import { ScheduledPage } from "./app/ScheduledPage";
 import { SettingsPage } from "./app/SettingsPage";
+import { TasksPage } from "./app/TasksPage";
 import { ThreadPage } from "./app/ThreadPage";
 
 export function App() {
@@ -55,6 +56,7 @@ export function App() {
 				<Route index element={<HomePage />} />
 				<Route path="thread/:threadId" element={<ThreadPage />} />
 				<Route path="scheduled" element={<ScheduledPage />} />
+				<Route path="tasks" element={<TasksPage />} />
 				<Route path="needs-me" element={<NeedsMePage />} />
 				<Route path="settings" element={<SettingsPage />} />
 			</Route>

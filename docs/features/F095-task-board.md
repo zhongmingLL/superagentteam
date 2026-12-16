@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定�
 
 # F095: Task 任务板 — thread-scoped 工作项（毛线球等价物）
 
-> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）；F095.8 已合入（PR #523 merge `298bc525c`，砚砚 approve @ exact HEAD `daffc8115`，CI 7/7）；F095.9 已合入（PR #525 merge `bcd7c5981`，砚砚 approve @ exact HEAD `8969ea234`，CI 7/7）；F095.10 已合入（PR #529 merge `52385c992`，砚砚 approve @ exact HEAD `8770a4991`，CI 7/7）；F095.11 已合入（PR #531 merge `5ce567072`，砚砚 approve @ exact HEAD `9e1992fcf`，CI 7/7）；F095.12（任务级等待 + 统一 task watcher）实现中。** 本 feature 补齐
+> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）；F095.8 已合入（PR #523 merge `298bc525c`，砚砚 approve @ exact HEAD `daffc8115`，CI 7/7）；F095.9 已合入（PR #525 merge `bcd7c5981`，砚砚 approve @ exact HEAD `8969ea234`，CI 7/7）；F095.10 已合入（PR #529 merge `52385c992`，砚砚 approve @ exact HEAD `8770a4991`，CI 7/7）；F095.11 已合入（PR #531 merge `5ce567072`，砚砚 approve @ exact HEAD `9e1992fcf`，CI 7/7）；F095.12 已合入（PR #533 merge `24dce369f`，砚砚 approve @ exact HEAD `b91bbd017`，CI 7/7）。** 本 feature 补齐
 > `docs/features/F089/clowder-dev-sop-action-gap.md` P0 #1 缺口：SAT 没有
 > 跨轮/跨会话的「工作项」实体，只有 thread goal（单目标）、SOP stage bulletin
 > （告示牌）和 scheduled trigger（定时唤醒）。
@@ -326,7 +326,7 @@ interface TaskItem {
 
 完整证据：`docs/reports/2026-12-17-f095-task-ownership-harness.md`。
 
-- Review & merge：砚砚 review **approve，无 P2/P3**（归属/认领、TaskNudgeService、done 校验、migration 022 + 徽标逐项核过）；PR CI 7/7 全绿；PR #531 merged `5ce567072`（merge tree `486b4002a` 与 reviewed exact HEAD `9e1992fcf` 一致）；post-merge push CI `49866182181`；runtime 已部署 `5ce567072`。
+- Review & merge：砚砚 review **approve，无 P2/P3**（归属/认领、TaskNudgeService、done 校验、migration 022 + 徽标逐项核过）；PR CI 7/7 全绿；PR #531 merged `5ce567072`（merge tree `486b4002a` 与 reviewed exact HEAD `9e1992fcf` 一致）；post-merge push CI 被 #532 docs push 取代（PR #531 CI 已覆盖同一 tree）；runtime 已部署 `5ce567072`。
 
 ## F095.12 follow-up（2026-12-16：任务级等待 + 统一 task watcher）
 
@@ -348,3 +348,5 @@ interface TaskItem {
 - **A2A/L0**：`update_task` schema 加 `wait`（object|null）+ 描述；`list_tasks` 说明补 wait；L0 `a2a.md` 任务指引补 wait 一句（golden revision 同步）。
 
 完整证据：`docs/reports/2026-12-17-f095-task-wait.md`。
+
+- Review & merge：砚砚 review **approve，无 P2/P3**（统一 watcher 单循环 + 共享抓取、wait 校验/归一、轮询语义、migration 023 + UI 逐项核过）；PR CI 7/7 全绿；PR #533 merged `24dce369f`（merge tree `eaeb436a7` 与 reviewed exact HEAD `b91bbd017` 一致）；post-merge push CI `49872561625`；runtime 已部署 `24dce369f`。

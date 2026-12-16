@@ -44,5 +44,5 @@ related_features: [superagentteam/F095, superagentteam/F093]
 - **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `9e1992fcf` —— **approve，无 P2/P3**：ownership（仅 agent actor 受限、403 `task_not_owner`、auto-claim 三条件、转派/释放、CAS）、TaskNudgeService（阈值/冷却/升级/不改 status/revision/updatedAt/unassigned 跳过）、done 校验（`recordedAt >= createdAt`、COMPLETION_GATES 白名单、PR 实际状态、operator_confirmed、reopen 清空、不阻塞）、migration 022 + Hub 徽标 + L0 golden 逐项核过。
 - **PR CI**：7/7 success（`changes` / `verify` / `tests` / `supply-chain` / `mcp-conformance` / `e2e-browser` / `build-check-test`）。
 - **Merge**：PR #531 merged `5ce567072`；merge tree `486b4002a` 与 reviewed HEAD `9e1992fcf` tree 一致。
-- **post-merge push CI**：`49866182181`（`superagentteam-work` @ `5ce567072`）。
+- **post-merge push CI**：`49866182181`（`superagentteam-work` @ `5ce567072`）被紧随的 #532 docs push（`49868112051`，success）取代；PR #531 CI 7/7 已覆盖同一 tree（`486b4002a`）。
 - **Runtime**：`superagentteam-runtime` 已更新到 `5ce567072`（`build:offline` + production web rebuild 854.59 kB），重启后 running / health ready（bootSequence 253）/ `--check-write` ok / web 200 / `/api/threads` 200；migration 022 已应用（`completion_json` / `last_nudge_at` / `nudge_count`）；部署前备份 `f018.db.bak-f095.11-runtime-20261216T180039Z`（0600）。

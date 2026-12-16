@@ -50,3 +50,4 @@ related_features: [superagentteam/F095, superagentteam/F086]
 
 - `GhPrFetcher` 增加 `comments` + review bodies；`normalizeGhPrView` 产出排序评论列表；poller 增加 `(createdAt, id)` 游标 + 新评论唤醒（≤5 条摘要、正文清洗/截断、无 owner 只推进游标）；PR 卡与全局页显示「上次检查 / 评论 ×N」。
 - 验证：daemon `f096-pr-tracking`（normalize + 评论游标唤醒 + 无 owner 不唤醒）；web `tasks-pane` / `tasks-page`；e2e `f096-pr-tracking`；静态门禁（含 legacy-boundary 误伤处置）。
+- Outcome：PR #527 merged `edbbe17b6`（reviewed exact HEAD `517794d58`，砚砚 approve，CI 7/7；merge tree `cdadc902d` 与 reviewed HEAD 一致）；runtime 已部署 `edbbe17b6`。

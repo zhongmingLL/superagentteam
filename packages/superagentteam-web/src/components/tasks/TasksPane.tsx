@@ -149,7 +149,7 @@ export function TasksPane({ threadId, agents, agentLabel }: TasksPaneProps) {
 			) : null}
 			{status === "loading" && tasks.length === 0 ? <p className="st-tasks-empty">加载中…</p> : null}
 			{status === "ready" && tasks.length === 0 ? (
-				<p className="st-tasks-empty">还没有任务。可以新建，或让猫猫调用 superagentteam_create_task。</p>
+				<p className="st-tasks-empty">还没有任务。可以新建，或让 agent 调用 superagentteam_create_task。</p>
 			) : null}
 			<ul className="st-tasks-list">
 				{tasks.map((task) => (

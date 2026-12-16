@@ -74,4 +74,11 @@ describe("F095 TasksPane", () => {
 			expect(create).toHaveBeenCalledWith({ title: "验收 F095", why: "E2E 创建", ownerAgentId: "a2" }),
 		);
 	});
+
+	it("uses agent wording in the empty state", () => {
+		useTasksStore.setState({ threadId: "t1", tasks: [], total: 0, status: "ready" });
+		render(<TasksPane threadId="t1" agents={agents} />);
+		expect(screen.getByText("还没有任务。可以新建，或让 agent 调用 superagentteam_create_task。")).toBeInTheDocument();
+		expect(screen.queryByText(/猫猫/u)).toBeNull();
+	});
 });

@@ -282,6 +282,18 @@ export function RightRail({
 						onOpenSource={(messageId) =>
 							navigate(`/thread/${encodeURIComponent(threadId)}?message=${encodeURIComponent(messageId)}`)
 						}
+						onOpenLinkedTrigger={(triggerIds, taskId) => {
+							if (triggerIds.length === 1) {
+								navigate(`/scheduled?triggerId=${encodeURIComponent(triggerIds[0]!)}`);
+								return;
+							}
+							navigate(`/scheduled?taskId=${encodeURIComponent(taskId)}`);
+						}}
+						onAddReminder={(taskId) =>
+							navigate(
+								`/scheduled?new=1&threadId=${encodeURIComponent(threadId)}&taskId=${encodeURIComponent(taskId)}`,
+							)
+						}
 					/>
 				) : null}
 				{placeholder ? (

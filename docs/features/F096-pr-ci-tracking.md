@@ -90,3 +90,10 @@ source_decision: "operator 2026-12-16：开工 PR/CI 跟踪并入 Task（F089 P0
 - **Merge**：PR #521 merged `91470cdf2`（merge tree `7af43b362` 与 reviewed HEAD `d5af08d72` tree 一致）。
 - **Runtime**：`superagentteam-runtime` 已更新到 `91470cdf2`（`build:offline` + production web rebuild），重启后 running / health ready（bootSequence 243）/ `--check-write` ok；migration 021 已应用；部署前备份 `f018.db.bak-f096-runtime-20261216T111614Z`。
 - **后续运维观察（不阻塞）**：永不终态的 `pr_tracking` 任务会持续 60s 轮询（有 500 批次上限保护）；后续可在任务卡补「停止跟踪」入口（detach 语义已有）。
+
+## 停止跟踪 follow-up（2026-12-16）
+
+- **Shared**：`PrTrackingState.stoppedAt?: number`——停止期间保留最后快照，poller 跳过该任务；`PATCH /api/threads/:id/tasks/:taskId` 新增 `{ trackingStopped: boolean }`（仅 `pr_tracking` 任务，非 PR 任务 400；不 bump revision；`expectedRevision` 若提供仍校验）。
+- **Daemon**：`TaskService.update` 设置/清除 `stoppedAt`（走 `store.updateTracking` + `changeBus`）；`PrTrackingService.pollOnce` 跳过 `stoppedAt` 已设置的任务；恢复后下一轮继续轮询（fingerprint 不变则不唤醒）。
+- **Hub**：PR 任务卡显示「已停止跟踪」chip + 「停止跟踪 / 恢复跟踪」按钮；全局 `/tasks` 只读页在 stopped 时显示同 chip。
+- **边界**：不删除任务、不清空 `subjectKey`/快照；不自动恢复；poller 的“首次静默/变化才唤醒/终态停止/错误隔离”语义不变。

@@ -39,6 +39,8 @@ export interface UpdateTaskRequest {
 	ownerAgentId?: string | null;
 	relatedFeatureId?: string | null;
 	expectedRevision?: number;
+	/** F095.9: stop/resume the PR poller for a pr_tracking task. */
+	trackingStopped?: boolean;
 }
 
 export interface TasksApi {

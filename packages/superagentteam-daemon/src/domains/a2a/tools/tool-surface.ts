@@ -218,11 +218,12 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_list_tasks",
 		description:
-			"List tasks in the current thread (optional status / ownerAgentId filters; limit default 50, max 200). Each task includes linkedTriggers: scheduled triggers linked via message_wake.taskId (read-only projection).",
+			"List tasks in the current thread (optional kind / status / ownerAgentId filters; limit default 50, max 200). Each task includes linkedTriggers: scheduled triggers linked via message_wake.taskId (read-only projection).",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
 			properties: {
+				kind: { type: "string", enum: ["work", "pr_tracking"] },
 				status: { type: "string", enum: ["todo", "doing", "blocked", "done"] },
 				ownerAgentId: { type: "string", minLength: 1, maxLength: 200 },
 				limit: { type: "integer", minimum: 1, maximum: 200 },

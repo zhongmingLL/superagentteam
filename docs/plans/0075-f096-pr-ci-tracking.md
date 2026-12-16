@@ -39,3 +39,8 @@ related_features: [superagentteam/F095, superagentteam/F086]
 - F096.1–F096.4 全部落地：migration 021、`PrTrackingService`、`superagentteam_track_pr`、API/Web/T10 过滤；验证见
   `docs/reports/2026-12-16-f096-pr-tracking-implementation.md`。
 - PR #521 merged `91470cdf2`（reviewed exact HEAD `d5af08d72`，砚砚 approve，CI 7/7；merge tree `7af43b362` 与 reviewed HEAD 一致）；runtime 已部署 `91470cdf2`。
+
+## 6. 停止跟踪 follow-up（2026-12-16，同批 F095.9）
+
+- `PrTrackingState.stoppedAt`；`PATCH task { trackingStopped }`；poller 跳过 stopped 任务；Hub PR 卡「停止跟踪 / 恢复跟踪」+ 已停止跟踪 chip。
+- 验证：daemon `f096-pr-tracking`（stop/resume + poller skip）、`f095-task-api`（PATCH 校验）；web `tasks-pane` / `tasks-page`；e2e `f095-task-ux`。

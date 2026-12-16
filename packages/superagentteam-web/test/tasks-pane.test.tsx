@@ -117,6 +117,23 @@ describe("F095 TasksPane", () => {
 		expect(onOpenSource).toHaveBeenCalledWith("msg:source-1");
 	});
 
+	it("opens linked triggers and starts a reminder from the task card", () => {
+		const onOpenLinkedTrigger = vi.fn();
+		const onAddReminder = vi.fn();
+		render(
+			<TasksPane
+				threadId="t1"
+				agents={agents}
+				onOpenLinkedTrigger={onOpenLinkedTrigger}
+				onAddReminder={onAddReminder}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "定时触发 ×1" }));
+		expect(onOpenLinkedTrigger).toHaveBeenCalledWith(["sched:1"], "task:1");
+		fireEvent.click(screen.getByRole("button", { name: "加定时提醒" }));
+		expect(onAddReminder).toHaveBeenCalledWith("task:1");
+	});
+
 	it("deletes a task after inline confirmation", async () => {
 		render(<TasksPane threadId="t1" agents={agents} />);
 		fireEvent.click(screen.getByRole("button", { name: "删除任务 检查 CI" }));
@@ -157,6 +174,25 @@ describe("F095 TasksPane", () => {
 			"href",
 			"https://github.com/acme/app/pull/9",
 		);
+	});
+
+	it("stops and resumes PR tracking from the PR card", async () => {
+		useTasksStore.setState({ threadId: "t1", tasks: [PR_TASK], total: 1, status: "ready" });
+		const first = render(<TasksPane threadId="t1" agents={agents} />);
+		fireEvent.click(screen.getByRole("button", { name: "停止跟踪" }));
+		await waitFor(() => expect(update).toHaveBeenCalledWith("task:pr", { trackingStopped: true }));
+		first.unmount();
+
+		useTasksStore.setState({
+			threadId: "t1",
+			tasks: [{ ...PR_TASK, prTracking: { ...PR_TASK.prTracking!, stoppedAt: 123 } }],
+			total: 1,
+			status: "ready",
+		});
+		render(<TasksPane threadId="t1" agents={agents} />);
+		expect(screen.getByText("已停止跟踪")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "恢复跟踪" }));
+		await waitFor(() => expect(update).toHaveBeenCalledWith("task:pr", { trackingStopped: false }));
 	});
 
 	it("tracks a PR from the inline form", async () => {

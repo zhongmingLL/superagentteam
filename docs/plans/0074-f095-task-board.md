@@ -68,3 +68,12 @@ related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F090
 
 - PR #523 merged `298bc525c`（reviewed exact HEAD `daffc8115`，砚砚 approve，CI 7/7；merge tree `2be4848e3` 与 reviewed HEAD 一致）。
 - 交付：`GET /api/global-tasks`（本人未删 thread 只读聚合 + filters + `threadTitle`）；`TasksPage` `/tasks`（状态/类型/负责人筛选 + 跳回 `/thread/:id?pane=tasks`）；NavRail「Tasks」启用；runtime 已部署 `298bc525c`。
+
+## 10. F095.9 work unit（2026-12-16）
+
+- **W9（任务体验小步）**：任务卡「定时触发 ×N」可点（1 个 → `/scheduled?triggerId=`，多个 → `/scheduled?taskId=`）；
+  任务卡「加定时提醒」→ `/scheduled?new=1&threadId=&taskId=` 预选；ScheduleDialog「关联任务」下拉 + `taskId` 提交；
+  Schedule 列表/详情显示关联任务；`superagentteam_list_tasks` schema 补 `kind`。
+- 验证：daemon `f095-task-api` + `f096-pr-tracking`（含 poller stop/resume 与 list_tasks kind）；web 单测；
+  Playwright `f095-task-ux`（触发跳转 / 加提醒 / 停止恢复 / 390）；静态门禁。
+- Outcome（收口时补 PR/merge 记录）：见 `docs/reports/2026-12-16-f095-task-ux.md`。

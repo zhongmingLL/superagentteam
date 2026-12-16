@@ -1,10 +1,12 @@
 import type { ScheduledRun, ScheduledTrigger } from "@superagentteam/shared/types";
 import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { ScheduleDialog } from "@/components/scheduler/ScheduleDialog";
 import { useAgentStore } from "@/domains/agent/store";
 import { schedulerApi } from "@/domains/scheduler/api";
 import { useSchedulerStore } from "@/domains/scheduler/store";
+import { tasksApi } from "@/domains/tasks/api";
 import { useThreadStore } from "@/domains/thread/store";
 
 type Filter = "all" | "active" | "paused";
@@ -54,7 +56,13 @@ function runStatusLabel(status: ScheduledRun["status"]): string {
 	return { running: "运行中", delivered: "已投递", skipped: "跳过", failed: "失败", cancelled: "已取消" }[status] ?? status;
 }
 
+function linkedTaskIdOf(trigger: ScheduledTrigger): string | undefined {
+	const taskId = (trigger.payload as { taskId?: unknown }).taskId;
+	return typeof taskId === "string" && taskId !== "" ? taskId : undefined;
+}
+
 export function ScheduledPage() {
+	const [searchParams, setSearchParams] = useSearchParams();
 	const triggers = useSchedulerStore((state) => state.triggers);
 	const scheduleStatus = useSchedulerStore((state) => state.status);
 	const scheduleError = useSchedulerStore((state) => state.error);
@@ -71,9 +79,13 @@ export function ScheduledPage() {
 	const loadAgents = useAgentStore((state) => state.load);
 	const [filter, setFilter] = useState<Filter>("all");
 	const [dialogOpen, setDialogOpen] = useState(false);
+	const [dialogSeed, setDialogSeed] = useState<{ threadId?: string; taskId?: string } | null>(null);
 	const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
 	const [detail, setDetail] = useState<{ trigger: ScheduledTrigger; runs: ScheduledRun[] } | null>(null);
 	const [detailError, setDetailError] = useState<string | null>(null);
+	const [taskTitles, setTaskTitles] = useState<Record<string, string>>({});
+
+	const taskFilterId = searchParams.get("new") === "1" ? null : searchParams.get("taskId");
 
 	useEffect(() => {
 		if (threadStatus !== "ready") void loadThreads();
@@ -81,11 +93,64 @@ export function ScheduledPage() {
 		void loadSchedules();
 	}, [agentStatus, loadAgents, loadSchedules, loadThreads, threadStatus]);
 
+	useEffect(() => {
+		let cancelled = false;
+		void tasksApi
+			.listGlobal({ limit: 200 })
+			.then((body) => {
+				if (cancelled) return;
+				const next: Record<string, string> = {};
+				for (const task of body.tasks) next[task.id] = task.title;
+				setTaskTitles(next);
+			})
+			.catch(() => {});
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	useEffect(() => {
+		if (searchParams.get("new") !== "1") return;
+		setDialogSeed({
+			threadId: searchParams.get("threadId") ?? undefined,
+			taskId: searchParams.get("taskId") ?? undefined,
+		});
+		setDialogOpen(true);
+		const next = new URLSearchParams(searchParams);
+		next.delete("new");
+		next.delete("threadId");
+		next.delete("taskId");
+		setSearchParams(next, { replace: true });
+	}, [searchParams, setSearchParams]);
+
+	useEffect(() => {
+		const triggerId = searchParams.get("triggerId");
+		if (!triggerId) return;
+		setDetailError(null);
+		void schedulerApi
+			.get(triggerId)
+			.then((body) => setDetail(body))
+			.catch((error: unknown) => {
+				setDetailError(error instanceof Error ? error.message : "无法加载运行记录");
+			});
+		const next = new URLSearchParams(searchParams);
+		next.delete("triggerId");
+		setSearchParams(next, { replace: true });
+	}, [searchParams, setSearchParams]);
+
 	const visible = useMemo(() => {
-		if (filter === "active") return triggers.filter((trigger) => trigger.status === "active");
-		if (filter === "paused") return triggers.filter((trigger) => trigger.status === "paused");
-		return triggers;
-	}, [filter, triggers]);
+		let list = triggers;
+		if (filter === "active") list = list.filter((trigger) => trigger.status === "active");
+		if (filter === "paused") list = list.filter((trigger) => trigger.status === "paused");
+		if (taskFilterId) list = list.filter((trigger) => linkedTaskIdOf(trigger) === taskFilterId);
+		return list;
+	}, [filter, taskFilterId, triggers]);
+
+	const clearTaskFilter = (): void => {
+		const next = new URLSearchParams(searchParams);
+		next.delete("taskId");
+		setSearchParams(next, { replace: true });
+	};
 
 	const threadTitle = (threadId: string): string =>
 		threads.find((thread) => thread.id === threadId)?.title ?? threadId;
@@ -106,7 +171,15 @@ export function ScheduledPage() {
 					<h1>Schedule</h1>
 					<p>到点向指定 thread 发消息并唤醒目标 agent。它不是 hold，也不是一次性的自唤醒。</p>
 				</div>
-				<button type="button" className="st-button" onClick={() => setDialogOpen(true)} data-testid="scheduled-create">
+				<button
+					type="button"
+					className="st-button"
+					onClick={() => {
+						setDialogSeed(null);
+						setDialogOpen(true);
+					}}
+					data-testid="scheduled-create"
+				>
 					＋ 新建定时任务
 				</button>
 			</header>
@@ -126,6 +199,14 @@ export function ScheduledPage() {
 				</div>
 				<span className="st-scheduled-hint">时区按任务保存 · 下次触发按本地时间显示</span>
 			</div>
+			{taskFilterId ? (
+				<div className="st-scheduled-filter" data-testid="scheduled-task-filter">
+					<span>仅显示任务「{taskTitles[taskFilterId] ?? taskFilterId}」的定时触发</span>
+					<button type="button" className="st-button st-button-secondary" onClick={clearTaskFilter}>
+						显示全部
+					</button>
+				</div>
+			) : null}
 			{scheduleError ? <p className="st-schedule-error" role="alert">{scheduleError}</p> : null}
 			{detailError ? <p className="st-schedule-error" role="alert">{detailError}</p> : null}
 			<section className="st-scheduled-list" aria-busy={scheduleStatus === "loading"}>
@@ -142,6 +223,17 @@ export function ScheduledPage() {
 								<span>@{(trigger.payload as { targetAgentId?: string }).targetAgentId ?? ""}</span>
 								<span>·</span>
 								<span>{scheduleText(trigger)}</span>
+								{linkedTaskIdOf(trigger) ? (
+									<>
+										<span>·</span>
+										<Link
+											className="st-scheduled-task-link"
+											to={`/thread/${encodeURIComponent((trigger.payload as { threadId?: string }).threadId ?? "")}?pane=tasks`}
+										>
+											任务：{taskTitles[linkedTaskIdOf(trigger)!] ?? linkedTaskIdOf(trigger)}
+										</Link>
+									</>
+								) : null}
 							</div>
 						</div>
 						<div className="st-scheduled-next">
@@ -168,11 +260,29 @@ export function ScheduledPage() {
 						</div>
 					</article>
 				))}
-				{visible.length === 0 && scheduleStatus !== "loading" ? (
+				{visible.length === 0 && scheduleStatus !== "loading" && taskFilterId ? (
+					<div className="st-scheduled-empty">
+						<h2>这个任务还没有关联的定时触发</h2>
+						<p>可以从任务卡点「加定时提醒」创建一条，或显示全部定时任务。</p>
+						<button type="button" className="st-button" onClick={clearTaskFilter}>
+							显示全部定时任务
+						</button>
+					</div>
+				) : null}
+				{visible.length === 0 && scheduleStatus !== "loading" && !taskFilterId ? (
 					<div className="st-scheduled-empty">
 						<h2>还没有定时任务</h2>
 						<p>创建一个每日站会提醒，或让某个 thread 在固定时间被唤醒。</p>
-						<button type="button" className="st-button" onClick={() => setDialogOpen(true)}>＋ 新建定时任务</button>
+						<button
+							type="button"
+							className="st-button"
+							onClick={() => {
+								setDialogSeed(null);
+								setDialogOpen(true);
+							}}
+						>
+							＋ 新建定时任务
+						</button>
 					</div>
 				) : null}
 			</section>
@@ -180,7 +290,12 @@ export function ScheduledPage() {
 				<ScheduleDialog
 					threads={threads}
 					agents={agents}
-					onClose={() => setDialogOpen(false)}
+					initialThreadId={dialogSeed?.threadId}
+					initialTaskId={dialogSeed?.taskId}
+					onClose={() => {
+						setDialogOpen(false);
+						setDialogSeed(null);
+					}}
 					onCreate={(input) => createSchedule(input)}
 				/>
 			) : null}
@@ -194,6 +309,17 @@ export function ScheduledPage() {
 						<div className="st-schedule-dialog-body">
 							<p className="st-schedule-detail-title">{(detail.trigger.payload as { content?: string }).content}</p>
 							<p className="st-schedule-hint">{scheduleText(detail.trigger)} · {STATUS_LABELS[detail.trigger.status] ?? detail.trigger.status}</p>
+							{linkedTaskIdOf(detail.trigger) ? (
+								<p className="st-schedule-hint">
+									关联任务：
+									<Link
+										className="st-scheduled-task-link"
+										to={`/thread/${encodeURIComponent((detail.trigger.payload as { threadId?: string }).threadId ?? "")}?pane=tasks`}
+									>
+										{taskTitles[linkedTaskIdOf(detail.trigger)!] ?? linkedTaskIdOf(detail.trigger)}
+									</Link>
+								</p>
+							) : null}
 							<div className="st-schedule-runs">
 								{detail.runs.length === 0 ? <p className="st-schedule-hint">还没有运行记录。</p> : null}
 								{detail.runs.map((run) => (

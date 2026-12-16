@@ -12081,6 +12081,18 @@ svg {
 	color: var(--st-ink);
 }
 
+button.st-task-triggers {
+	border: 0;
+	font: inherit;
+	font-size: 11px;
+	cursor: pointer;
+}
+
+button.st-task-triggers:hover {
+	background: var(--st-primary-soft);
+	color: var(--st-primary);
+}
+
 .st-task-updated {
 	margin-left: auto;
 }
@@ -12197,6 +12209,48 @@ svg {
 
 .st-pr-error {
 	color: var(--st-danger);
+}
+
+.st-task-pr-toggle {
+	border: 0;
+	background: transparent;
+	padding: 0;
+	font: inherit;
+	font-size: 11px;
+	color: var(--st-muted);
+	cursor: pointer;
+}
+
+.st-task-pr-toggle:hover {
+	color: var(--st-primary);
+	text-decoration: underline;
+}
+
+.st-pr-chip.is-stopped {
+	color: var(--st-muted);
+}
+
+.st-scheduled-filter {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 12px;
+	padding: 8px 12px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-2);
+	color: var(--st-muted);
+	font-size: 12px;
+}
+
+.st-scheduled-task-link {
+	color: var(--st-primary);
+	text-decoration: none;
+}
+
+.st-scheduled-task-link:hover {
+	text-decoration: underline;
 }
 
 /* F095.8 — global read-only Tasks overview */

@@ -196,6 +196,16 @@ export class TaskService {
 		if (input.ownerAgentId !== undefined)
 			patch.ownerAgentId = this.readOwner(input.ownerAgentId, { allowNull: true });
 		if (input.relatedFeatureId !== undefined) patch.relatedFeatureId = readFeatureId(input.relatedFeatureId);
+		let trackingStopped: boolean | undefined;
+		if (input.trackingStopped !== undefined) {
+			if (typeof input.trackingStopped !== "boolean") {
+				fail("invalid_input", "trackingStopped must be a boolean");
+			}
+			if (current.kind !== "pr_tracking" || !current.prTracking) {
+				fail("invalid_input", "trackingStopped only applies to pr_tracking tasks");
+			}
+			trackingStopped = input.trackingStopped;
+		}
 		let expectedRevision: number | undefined;
 		if (input.expectedRevision !== undefined) {
 			if (
@@ -207,10 +217,25 @@ export class TaskService {
 			}
 			expectedRevision = input.expectedRevision;
 		}
-		if (Object.keys(patch).length === 0) {
+		if (Object.keys(patch).length === 0 && trackingStopped === undefined) {
 			return this.view(current);
 		}
-		const updated = this.deps.store.update(current.id, patch, expectedRevision, this.clock());
+		let updated = current;
+		if (Object.keys(patch).length > 0) {
+			updated = this.deps.store.update(current.id, patch, expectedRevision, this.clock());
+		} else if (expectedRevision !== undefined && current.revision !== expectedRevision) {
+			fail(
+				"task_revision_conflict",
+				`task ${taskId} revision is ${current.revision}, expected ${expectedRevision}`,
+				409,
+			);
+		}
+		if (trackingStopped !== undefined && updated.prTracking) {
+			const next: PrTrackingState = { ...updated.prTracking };
+			if (trackingStopped) next.stoppedAt = this.clock();
+			else delete next.stoppedAt;
+			updated = this.deps.store.updateTracking(updated.id, next, this.clock()) ?? updated;
+		}
 		this.deps.changeBus?.publish(updated.threadId, ["tasks"]);
 		return this.view(updated);
 	}

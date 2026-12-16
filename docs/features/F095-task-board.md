@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定�
 
 # F095: Task 任务板 — thread-scoped 工作项（毛线球等价物）
 
-> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）；F095.8 已合入（PR #523 merge `298bc525c`，砚砚 approve @ exact HEAD `daffc8115`，CI 7/7）。** 本 feature 补齐
+> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）；F095.8 已合入（PR #523 merge `298bc525c`，砚砚 approve @ exact HEAD `daffc8115`，CI 7/7）；F095.9（任务体验小步）实现中。** 本 feature 补齐
 > `docs/features/F089/clowder-dev-sop-action-gap.md` P0 #1 缺口：SAT 没有
 > 跨轮/跨会话的「工作项」实体，只有 thread goal（单目标）、SOP stage bulletin
 > （告示牌）和 scheduled trigger（定时唤醒）。
@@ -263,3 +263,18 @@ interface TaskItem {
 完整证据：`docs/reports/2026-12-16-f095-global-tasks.md`。
 
 - Review & merge：砚砚 review **approve**（API 作用域/只读边界/跳转链路/Hub 页面逐项通过；1 个 P3 称 `limit` 无上限——复核服务层 `readLimit` 已封顶 `1..200`，`limit=201` 已有测试锁定返回 400，P3 不成立）；PR CI 7/7 全绿；PR #523 merged `298bc525c`（merge tree `2be4848e3` 与 reviewed exact HEAD `daffc8115` 一致）；runtime 已部署 `298bc525c`。
+
+## F095.9 follow-up（2026-12-16：任务体验小步）
+
+> operator 2026-12-16 点选「小步体验包」（定时触发 UI 闭环 + 停止跟踪 + `list_tasks` kind）。
+> 停止跟踪属 F096，见 `docs/features/F096-pr-ci-tracking.md`；本节记录任务板侧两项 + 工具 schema 修复。
+
+- **任务 ↔ 定时触发 UI 闭环**：
+  - 任务卡「定时触发 ×N」改为可点：1 个触发器 → 跳 `/scheduled?triggerId=<id>` 直接打开运行记录；多个 → 跳 `/scheduled?taskId=<taskId>` 按任务过滤；
+  - 任务卡新增「加定时提醒」→ 跳 `/scheduled?new=1&threadId=<id>&taskId=<id>`，ScheduleDialog 预选 thread 与任务；
+  - ScheduleDialog 新增「关联任务（可选）」下拉（读取同 thread 任务），创建时携带 `taskId`（沿用 F095 的 `message_wake.taskId` 校验）；
+  - Schedule 列表与运行记录显示关联任务标题（链接回 `/thread/:id?pane=tasks`）；`?taskId=` 过滤时有提示条与「显示全部」。
+- **`list_tasks` 工具 schema 补 `kind`**：`superagentteam_list_tasks` 的 `inputSchema` 增加可选 `kind: work | pr_tracking`（与 DP-F096-5 一致；service 早已支持 `input.kind`）。
+- **边界**：不改 F086 触发器引擎语义；不新增 A2A 工具；`taskId` 仍只允许同 thread 任务（服务端原有校验）。
+
+完整证据：`docs/reports/2026-12-16-f095-task-ux.md`。

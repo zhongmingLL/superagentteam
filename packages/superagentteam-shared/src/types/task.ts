@@ -27,6 +27,8 @@ export interface PrTrackingState {
 	lastCheckedAt: number;
 	lastError?: string;
 	fingerprint?: string;
+	/** F095.9: operator stopped polling for this PR; snapshot stays frozen until resumed. */
+	stoppedAt?: number;
 }
 
 export type TaskCreator =

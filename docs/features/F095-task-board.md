@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定�
 
 # F095: Task 任务板 — thread-scoped 工作项（毛线球等价物）
 
-> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）。** 本 feature 补齐
+> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7（任务板使用收口）续做中。** 本 feature 补齐
 > `docs/features/F089/clowder-dev-sop-action-gap.md` P0 #1 缺口：SAT 没有
 > 跨轮/跨会话的「工作项」实体，只有 thread goal（单目标）、SOP stage bulletin
 > （告示牌）和 scheduled trigger（定时唤醒）。
@@ -151,11 +151,15 @@ interface TaskItem {
 - [x] AC-8：operator 可从对话顶栏「任务」入口（显示未完成数）直达任务面板并手动创建任务；当前 thread 任务未加载时不显示误导数字。
 - [x] AC-9：turn context 在存在任务时注入有界任务快照（doing > blocked > todo > done；最多 8 open + 2 done；blocked 提醒），无任务时 skipped 且既有 prompt 字节不变；任务读取失败不阻塞本轮。
 - [x] AC-10：`feat-lifecycle` 立项/close 与 `receive-review` P1/P2 修复带上任务指引（软提示，不宣称硬保证）。
+- [x] AC-11：任务卡有 `sourceMessageId` 时显示「来源消息」并跳转到对应消息；operator 创建的无来源任务不显示该入口。
+- [x] AC-12：operator 可两步确认删除任务（`DELETE /api/threads/:id/tasks/:taskId`，CSRF + thread 归属）；删除后解除关联定时触发器的 `taskId`，触发器仍按原内容正常 fire。
+- [x] AC-13：T10 任务快照对 `doing` / `blocked` 且 ≥3 天未更新的任务增加 `⏳` 滞留提醒（todo / done 不提醒）。
+- [x] AC-14：新建任务表单可填 `relatedFeatureId`（F\\d+ 校验），非法值在客户端拒绝并提示。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
 - B: implemented — `packages/superagentteam-daemon/test/f095-task-board.test.ts`（task service + control bridge tools + F086 定时链接 + approval 物化 + loop guard）、`f095-task-api.test.ts`（operator API）、`f095-task-snapshot.test.ts`（F095.5 snapshot 格式/T10/assembler 接线与降级）；`f089-sop-runtime` / `f093-turn-context-pipeline` 回归。
-- U: implemented — `packages/superagentteam-web/test/tasks-pane.test.tsx` + `task-store.test.ts` + `thread-tasks-button.test.tsx`（F095.4 顶栏入口与计数）；Playwright `packages/superagentteam-web/e2e/tests/f095-task-panel.spec.ts`（顶栏入口 → 任务面板：列表 / 新建 / 改状态 / 改负责人 / 390 无横向溢出）。
+- U: implemented — `packages/superagentteam-web/test/tasks-pane.test.tsx` + `task-store.test.ts` + `thread-tasks-button.test.tsx`（F095.4 顶栏入口与计数；F095.7 来源跳转 / 删除确认 / Feature 输入）；Playwright `packages/superagentteam-web/e2e/tests/f095-task-panel.spec.ts`（顶栏入口 → 来源消息跳转 → 新建（含 Feature）/ 改状态 / 改负责人 / 删除确认 / 390 无横向溢出）。
 - P: n/a — Task 是内部协作元数据/工作项，不新增外部 provider 成功路径；如后续接入 PR tracking 另评。
 
 ## Dependencies / Risk
@@ -218,3 +222,21 @@ interface TaskItem {
 - web：`thread-tasks-button` + `tasks-pane` unit；Playwright `f095-task-panel`（改为从顶栏入口进入）。
 - `check:doc-index` / `check:sop-definitions` / `check:prompt-assets` / `tsc` / biome / `git diff --check`。
 - Review & merge：砚砚 review **approve，无 P2/P3**（T10 sanitize 七层防伪造、caps、排序确定性、无任务字节兼容、读取失败降级逐项核过）；PR CI 7/7 全绿；PR #515 merged `78d2bb5ca`（merge tree 与 reviewed exact HEAD `4cd2424d1` 一致：`b2960143`）。
+
+## F095.7 follow-up（2026-12-16：任务板使用收口）
+
+> operator 2026-12-16 定向：「F095 内小步」——不新开 Feature，继续在 F095 内补任务板日常使用摩擦。
+
+- **来源消息跳转**：任务卡在 `sourceMessageId` 存在时显示「来源消息」，点击导航到
+  `/thread/<id>?message=<sourceMessageId>`（复用 ThreadPage 既有 focus 逻辑滚动定位）；agent 通过工具创建的任务
+  已在 F095.1 记录 `ctx.triggerMessageId`，operator 手动创建的任务 `sourceMessageId=null` 不显示入口。
+- **删除任务**：新增 `DELETE /api/threads/:id/tasks/:taskId`（CSRF + thread 归属校验），返回
+  `{ deleted, taskId, detachedTriggerIds }`；UI 使用卡内两步确认（含关联触发器提醒）。
+  删除前通过 `schedulerStore.detachTaskId()` 解除 `message_wake.taskId` 关联——触发器保留并继续按原内容 fire
+  （避免 dangling taskId 导致 `scheduler_task_unavailable`）；不做隐式级联取消。
+- **滞留提醒**：T10 快照新增 `⏳ N task(s) without updates for ≥3d — review or update status:`（仅 `doing` /
+  `blocked`，按 `updatedAt` 计算），`todo` / `done` 不提醒；仍受 8 open + 2 done 与 sanitize 约束。
+- **新建表单 `relatedFeatureId`**：内联表单增加可选「关联 Feature」输入（客户端校验 `^F\\d+$`，非法给出中文错误，
+  不提交）；API 既有的 `F\\d+` 校验保持不变。
+
+完整证据：`docs/reports/2026-12-16-f095-task-polish.md`。

@@ -24,14 +24,17 @@ related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F090
 - **W5（F095.4）**：operator 顶栏任务入口（`ThreadTasksButton`，未完成数 + 直达 `tasks` surface），复用面板内联创建表单。
 - **W6（F095.5）**：`domains/tasks/snapshot.ts` + `T10` hook（order 750）；`createContextAssembler` 读取 taskStore 并注入有界快照；无任务 skipped、读取失败降级。
 - **W7（F095.6）**：`feat-lifecycle` / `receive-review` skill 增加任务引导（软提示，非强制门禁）。
+- **W8（F095.7）**：任务板使用收口——来源消息跳转、`DELETE` 删除（解绑关联定时触发器）、T10 ≥3d 滞留提醒、新建表单 `relatedFeatureId`。
 
 ## 3. Verification
 
 - `NODE_ENV=development npm test --workspace @superagentteam/daemon -- f095-task-board f095-task-api f018-db-migrations f047-schema-parity f018-r1c-review2 f037-fullstack-e2e f094-prompt-assets f086-scheduler f090-approval-service`
 - `NODE_ENV=development npm test --workspace @superagentteam/daemon -- f095-task-snapshot f093-turn-context-pipeline`
+- `NODE_ENV=development npm test --workspace @superagentteam/daemon -- f095-task-snapshot f095-task-board f095-task-api f093-turn-context-pipeline f086-scheduler f090-approval-service`
 - `NODE_ENV=development npm test --workspace @superagentteam/daemon`（全量）
 - `npm test --workspace @superagentteam/web`；`npm run e2e --workspace @superagentteam/web -- f095-task-panel`
 - `npm test --workspace @superagentteam/web -- thread-tasks-button tasks-pane`
+- `npm test --workspace @superagentteam/web -- tasks-pane task-store thread-tasks-button right-rail`
 - `npm run test:scripts`；`check:legacy-boundary` / `check:doc-index` / `check:sop-definitions` / `check:prompt-assets` / `tsc --noEmit` / `check:web` / `browser-smoke` / `git diff --check`
 
 ## 4. Rollback

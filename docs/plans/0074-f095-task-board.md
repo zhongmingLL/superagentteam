@@ -93,4 +93,4 @@ related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F090
 
 - **W11（任务领取/归属权限 + 系统 harness）**：归属/认领（未分配 status→doing 即认领、已分配仅 owner/operator、owner 可转派/释放、403 `task_not_owner`）；`TaskNudgeService`（doing≥24h / blocked≥72h 未更新 → `message_wake` owner；24h 冷却；2 次后升级主架构师或 operator；不改 status）；`completion` 记录 + 系统校验（operator / PR merged-closed / approved SOP gate）+ Hub 徽标；migration 022。
 - 验证：daemon `f095-task-harness` / `f095-task-board` / `f095-task-api` / `f096-pr-tracking` / `f018-db-migrations`；web `tasks-pane` / `tasks-page`；static gates。
-- Outcome（收口时补 PR/merge 记录）：见 `docs/reports/2026-12-17-f095-task-ownership-harness.md`。
+- Outcome：PR #531 merged `5ce567072`（reviewed exact HEAD `9e1992fcf`，砚砚 approve，CI 7/7；post-merge push CI `49866182181`；merge tree `486b4002a` 与 reviewed HEAD 一致）；runtime 已部署 `5ce567072`；证据见 `docs/reports/2026-12-17-f095-task-ownership-harness.md`。

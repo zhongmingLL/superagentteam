@@ -146,6 +146,18 @@ export class TaskService {
 		return this.view(updated);
 	}
 
+	delete(taskId: string, actor: TaskActor): { taskId: string; detachedTriggerIds: string[] } {
+		if (typeof taskId !== "string" || taskId.trim() === "") fail("invalid_input", "taskId is required");
+		const current = this.deps.store.get(taskId);
+		if (!current) fail("task_not_found", `task ${taskId} not found`, 404);
+		this.requireThread(current.threadId, actor.userId);
+		const detachedTriggerIds = this.deps.schedulerStore?.detachTaskId(current.id, this.clock()) ?? [];
+		const deleted = this.deps.store.delete(current.id);
+		if (!deleted) fail("task_not_found", `task ${taskId} not found`, 404);
+		this.deps.changeBus?.publish(current.threadId, ["tasks"]);
+		return { taskId: current.id, detachedTriggerIds };
+	}
+
 	list(threadId: string, query: ListTasksQuery, actor: TaskActor): TaskListResult {
 		this.requireThread(threadId, actor.userId);
 		const status = query.status === undefined || query.status === null ? undefined : readStatus(query.status);

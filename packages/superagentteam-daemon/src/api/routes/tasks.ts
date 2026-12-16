@@ -123,7 +123,7 @@ export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
 			}
 
 			const itemMatch = THREAD_TASK_PATH.exec(url.pathname);
-			if (itemMatch && request.method === "PATCH") {
+			if (itemMatch && (request.method === "PATCH" || request.method === "DELETE")) {
 				const threadId = decode(itemMatch[1]!);
 				const taskId = decode(itemMatch[2]!);
 				if (!threadId || !taskId) {
@@ -137,6 +137,15 @@ export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
 				const existing = runtime.taskStore.get(taskId);
 				if (!existing || existing.threadId !== threadId) {
 					sendError(response, 404, "task_not_found", `task ${taskId} not found`);
+					return true;
+				}
+				if (request.method === "DELETE") {
+					try {
+						const result = runtime.tasks.delete(taskId, { userId: context.session.userId });
+						sendJson(response, 200, { deleted: true, ...result });
+					} catch (error) {
+						failTask(response, error);
+					}
 					return true;
 				}
 				const body = await readObjectBody(request, response);

@@ -462,4 +462,42 @@ describe("F095 task ↔ scheduled trigger link", () => {
 		const trigger = world.runtime.schedulerStore.get(ref!);
 		expect(trigger?.payload).toMatchObject({ taskId: task.id, content: "回来看看这个任务" });
 	});
+
+	it("detaches linked triggers when its task is deleted so the trigger keeps firing", async () => {
+		const world = await makeWorld();
+		const task = world.runtime.tasks.create("t1", { title: "待删除任务" }, { userId: "u1" });
+		const created = createOperatorSchedule(
+			{
+				kind: "once",
+				fireAt: 60_000,
+				threadId: "t1",
+				targetAgentId: "a1",
+				content: "定时巡检",
+				idempotencyKey: "task-delete-1",
+				taskId: task.id,
+			},
+			"u1",
+			{
+				store: world.runtime.schedulerStore,
+				threads: world.runtime.threads,
+				registry: world.runtime.registry,
+				tasks: world.runtime.taskStore,
+			},
+			world.now(),
+		);
+		expect(created.trigger.payload).toMatchObject({ taskId: task.id });
+
+		const deleted = world.runtime.tasks.delete(task.id, { userId: "u1" });
+		expect(deleted).toEqual({ taskId: task.id, detachedTriggerIds: [created.trigger.triggerId] });
+		expect(world.runtime.taskStore.get(task.id)).toBeNull();
+		expect(world.runtime.schedulerStore.get(created.trigger.triggerId)?.payload).not.toHaveProperty("taskId");
+
+		world.setNow(60_000);
+		expect(await world.runtime.scheduler.tick(60_000)).toBe(1);
+		const runs = world.runtime.schedulerStore.listRuns({ triggerId: created.trigger.triggerId });
+		expect(runs).toHaveLength(1);
+		const message = world.runtime.messages.get(`msg:sched:${runs[0]!.runId}`);
+		expect(message?.content).toBe("定时巡检");
+		expect(message?.extra?.taskRef).toBeUndefined();
+	});
 });

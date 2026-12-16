@@ -275,7 +275,14 @@ export function RightRail({
 					/>
 				) : null}
 				{activeSurface === "tasks" ? (
-					<TasksPane threadId={threadId} agents={agents} agentLabel={agentLabel} />
+					<TasksPane
+						threadId={threadId}
+						agents={agents}
+						agentLabel={agentLabel}
+						onOpenSource={(messageId) =>
+							navigate(`/thread/${encodeURIComponent(threadId)}?message=${encodeURIComponent(messageId)}`)
+						}
+					/>
 				) : null}
 				{placeholder ? (
 					<section className="st-workspace-placeholder" aria-label={placeholder.title}>

@@ -15,6 +15,7 @@ const MAX_OPEN = 8;
 const MAX_DONE = 2;
 const MAX_TITLE = 80;
 const MAX_WHY = 120;
+const STALE_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 
 function truncate(value: string, max: number): string {
 	if (value.length <= max) return value;
@@ -78,6 +79,18 @@ export function formatTaskSnapshot(tasks: readonly TaskItem[], options: TaskSnap
 			`⚠️ ${counts.blocked} blocked task${counts.blocked === 1 ? "" : "s"} — resolve the blocker or update status:`,
 		);
 		for (const task of sorted.filter((item) => item.status === "blocked").slice(0, MAX_OPEN)) {
+			lines.push(`  → ${truncate(sanitize(task.title), MAX_TITLE)}`);
+		}
+		lines.push("");
+	}
+	const stale = sorted.filter(
+		(task) => (task.status === "doing" || task.status === "blocked") && now - task.updatedAt >= STALE_AFTER_MS,
+	);
+	if (stale.length > 0) {
+		lines.push(
+			`⏳ ${stale.length} task${stale.length === 1 ? "" : "s"} without updates for ≥3d — review or update status:`,
+		);
+		for (const task of stale.slice(0, MAX_OPEN)) {
 			lines.push(`  → ${truncate(sanitize(task.title), MAX_TITLE)}`);
 		}
 		lines.push("");

@@ -19,7 +19,7 @@ const TASK: TaskView = {
 	status: "todo",
 	ownerAgentId: "a1",
 	createdBy: { kind: "operator", userId: "u1" },
-	sourceMessageId: null,
+	sourceMessageId: "msg:source-1",
 	relatedFeatureId: "F095",
 	revision: 1,
 	createdAt: 1_000,
@@ -30,10 +30,12 @@ const TASK: TaskView = {
 describe("F095 TasksPane", () => {
 	let create: ReturnType<typeof vi.fn>;
 	let update: ReturnType<typeof vi.fn>;
+	let remove: ReturnType<typeof vi.fn>;
 
 	beforeEach(() => {
 		create = vi.fn(async () => TASK);
 		update = vi.fn(async () => TASK);
+		remove = vi.fn(async () => undefined);
 		useTasksStore.setState({
 			threadId: "t1",
 			tasks: [TASK],
@@ -42,6 +44,7 @@ describe("F095 TasksPane", () => {
 			error: undefined,
 			create: create as never,
 			update: update as never,
+			remove: remove as never,
 		});
 	});
 
@@ -80,5 +83,38 @@ describe("F095 TasksPane", () => {
 		render(<TasksPane threadId="t1" agents={agents} />);
 		expect(screen.getByText("还没有任务。可以新建，或让 agent 调用 superagentteam_create_task。")).toBeInTheDocument();
 		expect(screen.queryByText(/猫猫/u)).toBeNull();
+	});
+
+	it("opens the source message when present", () => {
+		const onOpenSource = vi.fn();
+		render(<TasksPane threadId="t1" agents={agents} onOpenSource={onOpenSource} />);
+		fireEvent.click(screen.getByRole("button", { name: "来源消息" }));
+		expect(onOpenSource).toHaveBeenCalledWith("msg:source-1");
+	});
+
+	it("deletes a task after inline confirmation", async () => {
+		render(<TasksPane threadId="t1" agents={agents} />);
+		fireEvent.click(screen.getByRole("button", { name: "删除任务 检查 CI" }));
+		expect(screen.getByRole("alertdialog", { name: "确认删除任务" })).toHaveTextContent(
+			"将解除 1 个定时触发器的关联",
+		);
+		fireEvent.click(screen.getByRole("button", { name: "确认删除" }));
+		await waitFor(() => expect(remove).toHaveBeenCalledWith("task:1"));
+	});
+
+	it("passes relatedFeatureId when creating and rejects invalid feature ids", async () => {
+		render(<TasksPane threadId="t1" agents={agents} />);
+		fireEvent.click(screen.getByRole("button", { name: "新建任务" }));
+		fireEvent.change(screen.getByLabelText("任务标题"), { target: { value: "带 Feature 的任务" } });
+		fireEvent.change(screen.getByLabelText("关联 Feature"), { target: { value: "bad" } });
+		fireEvent.click(screen.getByRole("button", { name: "创建" }));
+		expect(screen.getByRole("alert")).toHaveTextContent("关联 Feature 需形如 F095");
+		expect(create).not.toHaveBeenCalled();
+
+		fireEvent.change(screen.getByLabelText("关联 Feature"), { target: { value: "F095" } });
+		fireEvent.click(screen.getByRole("button", { name: "创建" }));
+		await waitFor(() =>
+			expect(create).toHaveBeenCalledWith({ title: "带 Feature 的任务", relatedFeatureId: "F095" }),
+		);
 	});
 });

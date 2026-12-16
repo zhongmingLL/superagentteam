@@ -176,11 +176,55 @@ describe("F095 task operator API", () => {
 		});
 		expect(wrongThread.status).toBe(404);
 
+		const wrongThreadDelete = await fetch(`${base}/api/threads/t2/tasks/${encodeURIComponent(task.id)}`, {
+			method: "DELETE",
+			headers: headers(auth),
+		});
+		expect(wrongThreadDelete.status).toBe(404);
+
 		const badOwner = await fetch(`${base}/api/threads/t1/tasks`, {
 			method: "POST",
 			headers: headers(auth),
 			body: JSON.stringify({ title: "bad owner", ownerAgentId: "ghost" }),
 		});
 		expect(badOwner.status).toBe(400);
+	});
+
+	it("deletes a task with CSRF and removes it from the list", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		const threadId = "thread:api-delete";
+		runtime.threads.create({ id: threadId, projectPath: projectDir, createdBy: auth.userId, now: Date.now() });
+
+		const created = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/tasks`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({ title: "待删除任务" }),
+		});
+		const { task } = (await created.json()) as { task: { id: string } };
+		const itemUrl = `${base}/api/threads/${encodeURIComponent(threadId)}/tasks/${encodeURIComponent(task.id)}`;
+
+		const noCsrf = await fetch(itemUrl, {
+			method: "DELETE",
+			headers: { cookie: auth.cookie, origin: HUB_ORIGIN },
+		});
+		expect(noCsrf.status).toBe(403);
+
+		const deleted = await fetch(itemUrl, { method: "DELETE", headers: headers(auth) });
+		expect(deleted.status).toBe(200);
+		await expect(deleted.json()).resolves.toMatchObject({
+			deleted: true,
+			taskId: task.id,
+			detachedTriggerIds: [],
+		});
+
+		const again = await fetch(itemUrl, { method: "DELETE", headers: headers(auth) });
+		expect(again.status).toBe(404);
+
+		const list = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/tasks`, {
+			headers: { cookie: auth.cookie },
+		});
+		await expect(list.json()).resolves.toMatchObject({ total: 0, tasks: [] });
 	});
 });

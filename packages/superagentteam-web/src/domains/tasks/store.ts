@@ -15,11 +15,12 @@ export interface TasksState {
 	refresh(): Promise<boolean>;
 	create(input: { title: string; why?: string; ownerAgentId?: string; relatedFeatureId?: string }): Promise<TaskView>;
 	update(taskId: string, patch: Omit<UpdateTaskRequest, "expectedRevision">): Promise<TaskView>;
+	remove(taskId: string): Promise<void>;
 	reset(): void;
 }
 
 export interface TasksStoreDeps {
-	api: Pick<TasksApi, "list" | "create" | "update">;
+	api: Pick<TasksApi, "list" | "create" | "update" | "remove">;
 }
 
 function messageOf(error: unknown, fallback: string): string {
@@ -81,6 +82,13 @@ export function createTasksStore(deps: TasksStoreDeps) {
 				const response = await deps.api.update(threadId, taskId, patch);
 				await fetchSnapshot(threadId);
 				return response.task;
+			},
+
+			async remove(taskId) {
+				const threadId = get().threadId;
+				if (!threadId) throw new Error("没有打开的对话");
+				await deps.api.remove(threadId, taskId);
+				await fetchSnapshot(threadId);
 			},
 
 			reset() {

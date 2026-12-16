@@ -22,7 +22,7 @@ interface MockTask {
 	}>;
 }
 
-test("F095 opens the thread task panel, lists tasks, creates one, and updates status", async ({ page }) => {
+test("F095 task panel: topbar entry, source jump, create, status/owner, delete", async ({ page }) => {
 	const now = Date.now();
 	let tasks: MockTask[] = [
 		{
@@ -55,7 +55,11 @@ test("F095 opens the thread task panel, lists tasks, creates one, and updates st
 				contentType: "application/json",
 				body: JSON.stringify({
 					threadId,
-					tasks: tasks.map((task) => ({ ...task, threadId })),
+					tasks: tasks.map((task) => ({
+						...task,
+						threadId,
+						...(task.id === "task:seed" ? { sourceMessageId: `msg:${threadId}:1` } : {}),
+					})),
 					total: tasks.length,
 				}),
 			});
@@ -66,6 +70,7 @@ test("F095 opens the thread task panel, lists tasks, creates one, and updates st
 				title: string;
 				why?: string;
 				ownerAgentId?: string;
+				relatedFeatureId?: string;
 			};
 			createCalls += 1;
 			const created: MockTask = {
@@ -77,7 +82,7 @@ test("F095 opens the thread task panel, lists tasks, creates one, and updates st
 				ownerAgentId: body.ownerAgentId ?? null,
 				createdBy: { kind: "operator", userId: "u1" },
 				sourceMessageId: null,
-				relatedFeatureId: null,
+				relatedFeatureId: body.relatedFeatureId ?? null,
 				revision: 1,
 				createdAt: Date.now(),
 				updatedAt: Date.now(),
@@ -94,6 +99,16 @@ test("F095 opens the thread task panel, lists tasks, creates one, and updates st
 		await route.fallback();
 	});
 	await page.route(/\/api\/threads\/[^/]+\/tasks\/[^/]+$/, async (route) => {
+		if (route.request().method() === "DELETE") {
+			const taskId = decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-1) ?? "");
+			tasks = tasks.filter((task) => task.id !== taskId);
+			await route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({ deleted: true, taskId, detachedTriggerIds: [] }),
+			});
+			return;
+		}
 		if (route.request().method() !== "PATCH") {
 			await route.fallback();
 			return;
@@ -116,6 +131,7 @@ test("F095 opens the thread task panel, lists tasks, creates one, and updates st
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/");
 	await page.getByRole("link", { name: /F095 Tasks E2E/ }).click();
+	await expect(page.getByText("填充消息 39")).toBeVisible();
 	const tasksEntry = page.getByTestId("tasks-topbar");
 	await expect(tasksEntry).toBeVisible();
 	await expect(tasksEntry).toHaveAttribute("aria-label", "任务，1 项未完成");
@@ -132,13 +148,18 @@ test("F095 opens the thread task panel, lists tasks, creates one, and updates st
 	await expect(seedItem).toContainText("定时触发 ×1");
 	await expect(seedItem).toContainText("F095");
 
+	await seedItem.getByRole("button", { name: "来源消息" }).click();
+	await expect(page.getByText("F095 来源消息")).toBeInViewport();
+
 	await pane.getByRole("button", { name: "新建任务" }).click();
 	await pane.getByLabel("任务标题").fill("验收 F095");
 	await pane.getByLabel("任务说明").fill("E2E 创建");
+	await pane.getByLabel("关联 Feature").fill("F095");
 	await pane.getByRole("button", { name: "创建" }).click();
 	await expect(pane.getByTestId("tasks-count")).toHaveText("2");
 	const newItem = pane.getByTestId("task-item-task:new-1");
 	await expect(newItem).toContainText("验收 F095");
+	await expect(newItem).toContainText("F095");
 
 	await seedItem.getByLabel("任务状态").selectOption("doing");
 	await expect.poll(() => patches.some((patch) => patch.status === "doing")).toBe(true);
@@ -146,6 +167,11 @@ test("F095 opens the thread task panel, lists tasks, creates one, and updates st
 
 	await seedItem.getByLabel("任务负责人").selectOption("");
 	await expect.poll(() => patches.some((patch) => patch.ownerAgentId === null)).toBe(true);
+
+	await newItem.getByRole("button", { name: "删除任务 验收 F095" }).click();
+	await pane.getByRole("button", { name: "确认删除" }).click();
+	await expect(pane.getByTestId("tasks-count")).toHaveText("1");
+	await expect(pane.getByTestId("task-item-task:new-1")).toHaveCount(0);
 
 	await page.setViewportSize({ width: 390, height: 844 });
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

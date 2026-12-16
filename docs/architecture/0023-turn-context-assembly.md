@@ -20,7 +20,7 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 - **行为不变优先。** 迁移期用 golden prompt 对比，要求现有 fixture 的 prompt 字节级一致；不借重构顺手改 prompt 顺序。
 - **F093.2 as-built（2026-12-15）：** `domains/turn-context/{types,hooks,pipeline}.ts` 已按 typed hook registry 落地；S1/S2 + T1–T10 + X1 全部有 trace；`f093-turn-context-pipeline` 与 `f018-r2-session-history` golden 守卫 byte-level 兼容。v1 不引入 YAML manifest/DSL，见 §3.2。
 - **F093.3 as-built（2026-12-15）：** T2 只渲染当前 thread roster（participants + acting agent + active binding lead/pins；`human:*` 与 detached binding 排除），并指向只读 `superagentteam_list_agents`（按 `sopDefinitionId` / `roleId` / `capabilityTier` 过滤，默认 20 / 上限 50）；每轮 prompt 不再注入全量 enabled agents。
-- **F095.5 as-built（2026-12-16）：** T10 在 turn prompt 注入当前 thread 的任务快照（doing > blocked > todo > done；最多 8 open + 2 done；blocked 提醒 + why；title/why 截断与 sanitize）；无任务时 skipped（`no_tasks`），既有无任务 prompt 字节不变。任务读取失败只记 `task_snapshot_unavailable` warning，不阻塞本轮。
+- **F095.5 as-built（2026-12-16）：** T10 在 turn prompt 注入当前 thread 的任务快照（doing > blocked > todo > done；最多 8 open + 2 done；blocked 提醒 + why；title/why 截断与 sanitize）；无任务时 skipped（`no_tasks`），既有无任务 prompt 字节不变。任务读取失败只记 `task_snapshot_unavailable` warning，不阻塞本轮。**F095.7：** 在 blocked 提醒之外增加 `⏳` ≥3 天未更新的 doing / blocked 滞留提醒（todo / done 不提醒）。
 
 ## 1. 当前真相（as-built，F093.3 后）
 
@@ -119,7 +119,7 @@ packages/superagentteam-daemon/src/domains/turn-context/
 | `T1` | turn | 500 | thread header / participants / self | true |
 | `T2` | turn | 600 | thread roster（participants + lead/pins；全量经 `superagentteam_list_agents`） | false |
 | `T3` | turn | 700 | thread goal | false |
-| `T10` | turn | 750 | current thread task snapshot（F095.5；无任务时 skipped `no_tasks`） | false |
+| `T10` | turn | 750 | current thread task snapshot（F095.5 / F095.7；blocked + ≥3d stale 提醒；无任务时 skipped `no_tasks`） | false |
 | `T8` | turn | 800 | thread history window | true |
 | `T9` | turn | 900 | prior serial responses | false |
 | `X1` | turn | 1000 | skill plan（side output，不渲染正文） | false |

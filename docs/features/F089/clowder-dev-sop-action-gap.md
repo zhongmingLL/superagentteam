@@ -89,7 +89,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 - [ ] **Memory 工具化**：把 `superagentteam memory`（F012）暴露为 A2A 工具（`search_evidence`/`recall` 等价物）并按 SOP stage 的 trigger recall 接入 turn context。
 - [ ] **Feature 索引 / 追踪链**：`feat_index` 等价物（按 F 号/关键词查 feature、plan、BACKLOG、状态），供 kickoff 关联检测与派活引用。
 - [ ] **Review 工具化**：review packet、verdict（exact HEAD + severity/stance）、review consumption 记录、receive-review 闭环与复审 continuity。
-- [x] **PR / CI 跟踪**：PR 状态模型（head/checks/mergeable/review/state）、变化唤醒（F096，system 消息 + `message_wake` 队列项）。
+- [x] **PR / CI 跟踪**：PR 状态模型（head/checks/mergeable/review/state）、变化唤醒（F096，system 消息 + `message_wake` 队列项；PR #521 merged `91470cdf2`）。
 
 ### P1 — 跑顺后再补
 
@@ -109,4 +109,4 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 - P0 第 1 项已实现并合入：`docs/features/F095-task-board.md` +
   `docs/architecture/decision-packets/2026-12-15-dp-f095-task-vs-schedule.md`（DP-F095 5=A；PR #513 merged `fe8cf5753`）。
-- 其余 P0 项待 operator 排期逐项立项（F096+）。
+- 其余 P0 项待 operator 排期逐项立项（F097+）。

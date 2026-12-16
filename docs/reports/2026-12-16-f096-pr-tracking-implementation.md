@@ -12,6 +12,7 @@ related_features: [superagentteam/F096, superagentteam/F095, superagentteam/F086
 
 > Worktree: `/home/ming/agent/codeteam-f095-task`, branch `feat/f096-pr-tracking`, base `a6faf7dce`.
 > Decisions: DP-F096 1=A..5=A（spec `docs/features/F096-pr-ci-tracking.md`）。
+> Merge: PR #521 merged `91470cdf2`（reviewed exact HEAD `d5af08d72`, 砚砚 approve, CI 7/7）。
 
 ## 1. 交付
 
@@ -27,3 +28,15 @@ related_features: [superagentteam/F096, superagentteam/F095, superagentteam/F086
 - web unit：61 files / 343 passed（含 PR 状态卡与「跟踪 PR」表单用例）。
 - Playwright：`f095-task-panel` + `f096-pr-tracking` 2 passed（PR 卡芯片/链接、跟踪 PR 表单 → 新卡、390 无溢出）。
 - 静态门禁：`check:doc-index`（106 / 96）、`check:sop-definitions`、`check:prompt-assets`、`check:legacy-boundary`、`check:daemon-layout`、`check:ts-imports`、`check:entry-graphs`、`tsc --noEmit`、web typecheck、changed-file biome、`git diff --check`。
+
+## 3. Review, merge & deployment
+
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `d5af08d72` —— **approve，无 P2/P3**。
+  - ① migration 021 / partial unique 去重 / tracking 更新不 bump revision / T10 只含 work；
+  - ② poller：首次观察静默、fingerprint（state/ciStatus/mergeable/reviewDecision/headSha）变化才写 system 消息 + `message_wake`（同事务）、无 owner 只更新任务、终态停止轮询、错误隔离与 `lastError` 去重广播、reentrancy 守卫 + 500 批次上限；
+  - ③ `parsePrReference` 锚定正则 + `execFileAsync` 调 `gh`（无 shell 插值）、`track_pr` / `POST {pr}` / `GET ?kind=` 契约与 L0 golden；
+  - ④ Hub PR 卡（链接 + 状态/CI/冲突/review 徽标 + 同步失败提示、390 无溢出）。
+- **PR CI**：7/7 success（`changes` / `verify` / `tests` / `supply-chain` / `mcp-conformance` / `e2e-browser` / `build-check-test`）。
+- **Merge**：PR #521 merged `91470cdf2`；merge tree `7af43b362` 与 reviewed HEAD `d5af08d72` tree 一致。
+- **post-merge push CI**：`49783669203`（`superagentteam-work` @ `91470cdf2`）。
+- **Runtime**：`superagentteam-runtime` 已更新到 `91470cdf2`（`build:offline` + production web rebuild 836.09 kB），重启后 `running` / health ready（bootSequence 243）/ `--check-write` ok / web 200；migration 021 已应用（`tasks.kind` / `subject_key` / `tracking_json` + `tasks_thread_subject` 唯一索引）；部署前备份 `f018.db.bak-f096-runtime-20261216T111614Z`（0600）。

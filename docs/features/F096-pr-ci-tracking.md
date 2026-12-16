@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-16：开工 PR/CI 跟踪并入 Task（F089 P0
 
 # F096: PR / CI 跟踪并入 Task
 
-> **Status: in-progress** — 把 PR 监控状态挂到 thread-scoped Task 上（`kind=pr_tracking`）：
+> **Status: implemented — PR #521 merged `91470cdf2`（reviewed exact HEAD `d5af08d72`，砚砚 approve，CI 7/7）；runtime 已部署 `91470cdf2`。** — 把 PR 监控状态挂到 thread-scoped Task 上（`kind=pr_tracking`）：
 > daemon 后台用 `gh pr view` 轮询 PR 状态，状态变化时唤醒负责人；Task 仍只做记录与展示，
 > 不取代 `hold_ball`（本轮短等待）或 F086（定时唤醒）。
 
@@ -82,3 +82,11 @@ source_decision: "operator 2026-12-16：开工 PR/CI 跟踪并入 Task（F089 P0
 - 唤醒噪音 → 只在 fingerprint 变化时唤醒；终态停止轮询。
 - prompt 污染 → T10 只渲染 `kind=work`。
 - 状态陈旧 → 任务卡显示 `lastCheckedAt` / `lastError`（后续可加），`updatedAt` 记录最近变化。
+
+## Review, merge & deployment（2026-12-16）
+
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `d5af08d72` —— **approve，无 P2/P3**：migration 021 / partial unique 去重 / tracking 不 bump revision / T10 只含 work、poller 首次静默与 fingerprint 变化唤醒（事务化）/ 终态停止 / 错误隔离、`execFileAsync` 调 `gh`（无 shell 插值）与工具/API 契约、Hub PR 卡与 390 逐项核过。
+- **PR CI**：7/7 success（`changes` / `verify` / `tests` / `supply-chain` / `mcp-conformance` / `e2e-browser` / `build-check-test`）。
+- **Merge**：PR #521 merged `91470cdf2`（merge tree `7af43b362` 与 reviewed HEAD `d5af08d72` tree 一致）。
+- **Runtime**：`superagentteam-runtime` 已更新到 `91470cdf2`（`build:offline` + production web rebuild），重启后 running / health ready（bootSequence 243）/ `--check-write` ok；migration 021 已应用；部署前备份 `f018.db.bak-f096-runtime-20261216T111614Z`。
+- **后续运维观察（不阻塞）**：永不终态的 `pr_tracking` 任务会持续 60s 轮询（有 500 批次上限保护）；后续可在任务卡补「停止跟踪」入口（detach 语义已有）。

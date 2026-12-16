@@ -108,3 +108,4 @@ source_decision: "operator 2026-12-16：开工 PR/CI 跟踪并入 Task（F089 P0
 - **唤醒**：新评论或与 fingerprint 同时变化时只发一条唤醒；消息列出最近 ≤5 条（`@author (review|comment): 单行摘要`），正文折叠换行/控制字符并截断 160 字符（防 prompt 注入），超过 5 条提示余量；`extra.prTracking` 带最新快照；`commentCount=0` 时 `lastComment` 不误导。
 - **Hub**：PR 卡显示「上次检查 X 前 / 等待首次检查」、「评论 ×N · @author: 摘要」；全局 `/tasks` 同步显示评论数与上次检查。
 - **边界**：不改 fingerprint 语义（评论不并入 fingerprint，避免重复唤醒）；不做 inline code review comments；不做 issue_tracking。
+- **Review & merge**：砚砚 approve，无 P2/P3（@ exact HEAD `517794d58`，CI 7/7；同秒 `(createdAt,id)` 游标、legacy-boundary 误伤处置、Hub 展示逐项核过）；PR #527 merged `edbbe17b6`（merge tree `cdadc902d` 与 reviewed HEAD 一致）；runtime 已部署 `edbbe17b6`。

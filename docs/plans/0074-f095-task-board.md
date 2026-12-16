@@ -63,3 +63,8 @@ related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F090
 - 验证：daemon `f095-global-tasks` + F095/F096 定向回归；web `tasks-page` / `global-tasks-store` / 全量；
   Playwright `f095-global-tasks`（含 390 溢出）；静态门禁。
 - Outcome（收口时补 PR/merge 记录）：见 `docs/reports/2026-12-16-f095-global-tasks.md`。
+
+## 9. F095.8 outcome（2026-12-16）
+
+- PR #523 merged `298bc525c`（reviewed exact HEAD `daffc8115`，砚砚 approve，CI 7/7；merge tree `2be4848e3` 与 reviewed HEAD 一致）。
+- 交付：`GET /api/global-tasks`（本人未删 thread 只读聚合 + filters + `threadTitle`）；`TasksPage` `/tasks`（状态/类型/负责人筛选 + 跳回 `/thread/:id?pane=tasks`）；NavRail「Tasks」启用；runtime 已部署 `298bc525c`。

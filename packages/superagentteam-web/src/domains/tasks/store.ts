@@ -13,7 +13,13 @@ export interface TasksState {
 	error?: string;
 	load(threadId: string): Promise<boolean>;
 	refresh(): Promise<boolean>;
-	create(input: { title: string; why?: string; ownerAgentId?: string; relatedFeatureId?: string }): Promise<TaskView>;
+	create(input: {
+		title?: string;
+		why?: string;
+		ownerAgentId?: string;
+		relatedFeatureId?: string;
+		pr?: string;
+	}): Promise<TaskView>;
 	update(taskId: string, patch: Omit<UpdateTaskRequest, "expectedRevision">): Promise<TaskView>;
 	remove(taskId: string): Promise<void>;
 	reset(): void;

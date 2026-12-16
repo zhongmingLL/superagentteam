@@ -26,6 +26,7 @@ import {
 import { ResponseRecoveryService, RouteResponseCommitter } from "../domains/invocation/settlement/index.ts";
 import { MentionService, MentionStore } from "../domains/mentions/index.ts";
 import { AgentReadStateStore, MessageStore } from "../domains/messages/store.ts";
+import { GhPrFetcher, type PrFetcher, PrTrackingService } from "../domains/pr-tracking/index.ts";
 import { QueueLedgerStore } from "../domains/queue/ledger/store.ts";
 import { QueueProcessor } from "../domains/queue/processor/index.ts";
 import { SteerRegistry } from "../domains/queue/steer/registry.ts";
@@ -75,6 +76,9 @@ export interface A2ARuntimeDeps {
 	telemetry?: RuntimeTelemetry;
 	/** F089.3: test seam for the daemon-owned SOP turn-plan resolver. */
 	sopTurnPlanner?: SopTurnPlanner;
+	/** F096: test seam for the PR/CI poller fetcher and interval. */
+	prFetcher?: PrFetcher;
+	prTrackingIntervalMs?: number;
 }
 
 export interface A2ARuntime {
@@ -119,6 +123,8 @@ export interface A2ARuntime {
 	/** F095: thread-scoped task board. */
 	taskStore: TaskStore;
 	tasks: TaskService;
+	/** F096: PR/CI tracking poller. */
+	prTracking: PrTrackingService;
 	holdStore: HoldStore;
 	holds: HoldService;
 	holdCommands: HoldCommandRunner | null;
@@ -153,6 +159,18 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		schedulerStore,
 		changeBus: deps.changeBus,
 		clock,
+	});
+	const prTracking = new PrTrackingService({
+		db,
+		tasks: taskStore,
+		threads,
+		messages,
+		queue,
+		registry: deps.registry,
+		fetcher: deps.prFetcher ?? new GhPrFetcher(),
+		changeBus: deps.changeBus,
+		clock,
+		...(deps.prTrackingIntervalMs !== undefined ? { intervalMs: deps.prTrackingIntervalMs } : {}),
 	});
 	const holdStore = new HoldStore(db);
 	const holds = new HoldService({
@@ -449,6 +467,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		scheduler,
 		taskStore,
 		tasks,
+		prTracking,
 		holdStore,
 		holds,
 		holdCommands,

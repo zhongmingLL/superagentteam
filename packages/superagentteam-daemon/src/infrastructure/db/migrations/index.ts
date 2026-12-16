@@ -18,6 +18,7 @@ import { approvalsMigration } from "./017-approvals.ts";
 import { approvalMaterializationMigration } from "./018-approval-materialization.ts";
 import { sopBindingMigration } from "./019-sop-binding.ts";
 import { taskBoardMigration } from "./020-tasks.ts";
+import { prTrackingMigration } from "./021-pr-tracking.ts";
 
 /**
  * F018 migration unit. 0005 §4.2 defines the v1 table set; migrations are
@@ -51,6 +52,7 @@ export const F018_MIGRATIONS: readonly ControlMigration[] = [
 	approvalMaterializationMigration,
 	sopBindingMigration,
 	taskBoardMigration,
+	prTrackingMigration,
 ];
 
 export function assertF018MigrationSet(migrations: readonly ControlMigration[]): void {

@@ -69,7 +69,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 | Feature 索引 / 追踪链 | 🟡 | `BACKLOG.md` / `docs/features/` + `check:doc-index`；无 `feat_index` 工具、无 ROADMAP 冷热层 |
 | Worktree / review 沙箱 | 🟡 | SOP 文档约定 + agent 自行 `git worktree`；无固化脚本/工具与隔离回执 |
 | Review 工具化 | 🟡 | reviewer/acceptor 角色 + role-target 派发 + `record_sop_gate`；无 review packet / verdict 工具、exact-HEAD 绑定、consumption 测量、receive-review 闭环 |
-| PR / CI 跟踪 | ❌ | 无运行时 PR/CI 状态模型或工具（靠 agent 终端 `gh`） |
+| PR / CI 跟踪 | ✅ | F096：`kind=pr_tracking` 任务 + daemon `gh pr view` 轮询（CI/冲突/review/state）+ fingerprint 变化唤醒 owner + Hub 状态卡（PR comments 逐条 cursor 留后续） |
 | 约定面预检（convention graph） | ❌ | F089 已决定推迟（`rg`/LSP + 显式 references） |
 | Entrusted work / custody | ➖ | SAT v1 明确无 custody（0005）；由 SOP role binding + gate 部分替代 |
 | 愿景守护 / feature close | 🟡 | SOP 有 acceptance/completion gate + acceptor；无独立愿景守护流程/工具，close 靠 operator |
@@ -89,7 +89,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 - [ ] **Memory 工具化**：把 `superagentteam memory`（F012）暴露为 A2A 工具（`search_evidence`/`recall` 等价物）并按 SOP stage 的 trigger recall 接入 turn context。
 - [ ] **Feature 索引 / 追踪链**：`feat_index` 等价物（按 F 号/关键词查 feature、plan、BACKLOG、状态），供 kickoff 关联检测与派活引用。
 - [ ] **Review 工具化**：review packet、verdict（exact HEAD + severity/stance）、review consumption 记录、receive-review 闭环与复审 continuity。
-- [ ] **PR / CI 跟踪**：PR 状态模型（head/checks/mergeable）、等待/完成后唤醒（可挂到 F086 或 hold_ball）。
+- [x] **PR / CI 跟踪**：PR 状态模型（head/checks/mergeable/review/state）、变化唤醒（F096，system 消息 + `message_wake` 队列项）。
 
 ### P1 — 跑顺后再补
 

@@ -11920,6 +11920,12 @@ svg {
 	text-align: center;
 }
 
+.st-tasks-actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
 .st-tasks-new {
 	border: 1px solid var(--st-hairline);
 	border-radius: var(--st-radius-md);
@@ -12140,4 +12146,55 @@ svg {
 .st-task-confirm button:disabled {
 	opacity: 0.5;
 	cursor: default;
+}
+
+.st-task-pr {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	font-size: 11px;
+}
+
+.st-task-pr-link {
+	color: var(--st-primary);
+	font-family: var(--st-font-mono);
+	text-decoration: none;
+}
+
+.st-task-pr-link:hover {
+	text-decoration: underline;
+}
+
+.st-pr-chip {
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--st-surface-3);
+	color: var(--st-muted);
+	font-size: 10px;
+}
+
+.st-pr-chip.is-success,
+.st-pr-chip.is-approved,
+.st-pr-chip.is-merged {
+	color: var(--st-success);
+}
+
+.st-pr-chip.is-failure,
+.st-pr-chip.is-changes_requested,
+.st-pr-chip.is-closed {
+	color: var(--st-danger);
+}
+
+.st-pr-chip.is-pending,
+.st-pr-chip.is-review_required {
+	color: var(--st-warning);
+}
+
+.st-pr-chip.is-open {
+	color: var(--st-primary);
+}
+
+.st-pr-error {
+	color: var(--st-danger);
 }

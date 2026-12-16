@@ -398,6 +398,7 @@ describe("F018 R3-b multi_mention create", () => {
 					"record_sop_gate",
 					"request_approval",
 					"thread_context",
+					"track_pr",
 					"update_task",
 					"update_workflow_stage",
 					"withdraw_approval",

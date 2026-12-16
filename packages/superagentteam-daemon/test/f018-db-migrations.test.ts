@@ -74,7 +74,7 @@ describe("F018 greenfield migration harness", () => {
 
 	it("applies pending migrations and is idempotent on re-run", () => {
 		const { db } = makeDb();
-		expect(db.migrateUp()).toBe(20);
+		expect(db.migrateUp()).toBe(21);
 		expect(db.migrateUp()).toBe(0);
 		expect(db.appliedVersions().map((row) => row.name)).toEqual([
 			"core",
@@ -97,6 +97,7 @@ describe("F018 greenfield migration harness", () => {
 			"approval-materialization",
 			"sop-binding",
 			"tasks",
+			"pr-tracking",
 		]);
 	});
 
@@ -124,6 +125,7 @@ describe("F018 greenfield migration harness", () => {
 			"approval-materialization",
 			"sop-binding",
 			"tasks",
+			"pr-tracking",
 		];
 		for (let length = names.length; length > 0; length -= 1) {
 			expect(db.appliedVersions().map((row) => row.name)).toEqual(names.slice(0, length));
@@ -142,7 +144,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).not.toContain("holds");
 		expect(tables).not.toContain("hold_events");
 		expect(tables).not.toContain("hold_commands");
-		expect(db.migrateUp()).toBe(20);
+		expect(db.migrateUp()).toBe(21);
 	});
 
 	it("adds SOP binding / trace JSON columns with object checks", () => {
@@ -198,6 +200,7 @@ describe("F018 greenfield migration harness", () => {
 		expect(tables).toContain("multi_mention_requests");
 		expect(tables).toContain("multi_mention_responses");
 		expect(tables).toContain("multi_mention_callbacks");
+		expect(db.migrateDown()).toBe(true); // pr-tracking
 		expect(db.migrateDown()).toBe(true); // tasks
 		expect(db.migrateDown()).toBe(true); // sop-binding
 		expect(db.migrateDown()).toBe(true); // approval-materialization

@@ -1,4 +1,9 @@
-import type { TaskStatus } from "@superagentteam/shared/types";
+import type {
+	PrCiStatus,
+	PrLifecycleState,
+	PrReviewDecision,
+	TaskStatus,
+} from "@superagentteam/shared/types";
 import { useEffect, useState } from "react";
 
 import type { AgentView } from "@/domains/agent/api";
@@ -16,6 +21,29 @@ export interface TasksPaneProps {
 function errorText(error: unknown, fallback: string): string {
 	return error instanceof Error ? error.message : fallback;
 }
+
+const PR_STATE_LABELS: Record<PrLifecycleState, string> = {
+	open: "开启中",
+	merged: "已合并",
+	closed: "已关闭",
+	unknown: "状态未知",
+};
+
+const PR_CI_LABELS: Record<PrCiStatus, string> = {
+	success: "CI 通过",
+	failure: "CI 失败",
+	pending: "CI 运行中",
+	none: "无 CI",
+	unknown: "CI 未知",
+};
+
+const PR_REVIEW_LABELS: Record<PrReviewDecision, string | null> = {
+	approved: "已批准",
+	changes_requested: "需修改",
+	review_required: "待 review",
+	none: null,
+	unknown: null,
+};
 
 export function TasksPane({ threadId, agents, agentLabel, onOpenSource }: TasksPaneProps) {
 	const tasks = useTasksStore((state) => state.tasks);
@@ -35,6 +63,12 @@ export function TasksPane({ threadId, agents, agentLabel, onOpenSource }: TasksP
 	const [busy, setBusy] = useState(false);
 	const [confirmingId, setConfirmingId] = useState<string | null>(null);
 	const [deletingId, setDeletingId] = useState<string | null>(null);
+	const [prFormOpen, setPrFormOpen] = useState(false);
+	const [prValue, setPrValue] = useState("");
+	const [prTitle, setPrTitle] = useState("");
+	const [prWhy, setPrWhy] = useState("");
+	const [prOwnerAgentId, setPrOwnerAgentId] = useState("");
+	const [prBusy, setPrBusy] = useState(false);
 	const [actionError, setActionError] = useState<string | undefined>();
 
 	useEffect(() => {
@@ -106,6 +140,30 @@ export function TasksPane({ threadId, agents, agentLabel, onOpenSource }: TasksP
 		}
 	};
 
+	const handleTrackPr = async (): Promise<void> => {
+		const trimmedPr = prValue.trim();
+		if (trimmedPr === "") return;
+		setPrBusy(true);
+		setActionError(undefined);
+		try {
+			await createTask({
+				pr: trimmedPr,
+				...(prTitle.trim() !== "" ? { title: prTitle.trim() } : {}),
+				...(prWhy.trim() !== "" ? { why: prWhy.trim() } : {}),
+				...(prOwnerAgentId !== "" ? { ownerAgentId: prOwnerAgentId } : {}),
+			});
+			setPrValue("");
+			setPrTitle("");
+			setPrWhy("");
+			setPrOwnerAgentId("");
+			setPrFormOpen(false);
+		} catch (error) {
+			setActionError(errorText(error, "跟踪 PR 失败"));
+		} finally {
+			setPrBusy(false);
+		}
+	};
+
 	const enabledAgents = agents.filter((agent) => agent.enabled);
 
 	return (
@@ -117,15 +175,79 @@ export function TasksPane({ threadId, agents, agentLabel, onOpenSource }: TasksP
 						{total}
 					</span>
 				</div>
-				<button
-					type="button"
-					className="st-tasks-new"
-					aria-expanded={formOpen}
-					onClick={() => setFormOpen((open) => !open)}
-				>
-					{formOpen ? "收起" : "新建任务"}
-				</button>
+				<div className="st-tasks-actions">
+					<button
+						type="button"
+						className="st-tasks-new"
+						aria-expanded={prFormOpen}
+						onClick={() => {
+							setPrFormOpen((open) => !open);
+							setFormOpen(false);
+						}}
+					>
+						{prFormOpen ? "收起" : "跟踪 PR"}
+					</button>
+					<button
+						type="button"
+						className="st-tasks-new"
+						aria-expanded={formOpen}
+						onClick={() => {
+							setFormOpen((open) => !open);
+							setPrFormOpen(false);
+						}}
+					>
+						{formOpen ? "收起" : "新建任务"}
+					</button>
+				</div>
 			</header>
+			{prFormOpen ? (
+				<form
+					className="st-tasks-form"
+					onSubmit={(event) => {
+						event.preventDefault();
+						void handleTrackPr();
+					}}
+				>
+					<input
+						aria-label="PR 链接或引用"
+						placeholder="PR 链接或 owner/repo#123"
+						value={prValue}
+						maxLength={300}
+						onChange={(event) => setPrValue(event.target.value)}
+					/>
+					<input
+						aria-label="PR 任务标题"
+						placeholder="标题（可选）"
+						value={prTitle}
+						maxLength={200}
+						onChange={(event) => setPrTitle(event.target.value)}
+					/>
+					<input
+						aria-label="PR 任务说明"
+						placeholder="说明（可选）"
+						value={prWhy}
+						maxLength={2_000}
+						onChange={(event) => setPrWhy(event.target.value)}
+					/>
+					<div className="st-tasks-form-row">
+						<select
+							aria-label="PR 跟踪负责人"
+							value={prOwnerAgentId}
+							onChange={(event) => setPrOwnerAgentId(event.target.value)}
+						>
+							<option value="">未分配</option>
+							{enabledAgents.map((agent) => (
+								<option key={agent.id} value={agent.id}>
+									{labelOf(agent.id)}
+								</option>
+							))}
+						</select>
+						<button type="submit" disabled={prBusy || prValue.trim() === ""}>
+							{prBusy ? "跟踪中…" : "开始跟踪"}
+						</button>
+					</div>
+				</form>
+			) : null}
 			{formOpen ? (
 				<form
 					className="st-tasks-form"
@@ -205,6 +327,37 @@ export function TasksPane({ threadId, agents, agentLabel, onOpenSource }: TasksP
 								<span className="st-task-feature">{task.relatedFeatureId}</span>
 							) : null}
 						</div>
+						{task.kind === "pr_tracking" && task.prTracking ? (
+							<div className="st-task-pr" data-testid={`task-pr-${task.id}`}>
+								<a
+									className="st-task-pr-link"
+									href={task.prTracking.url}
+									target="_blank"
+									rel="noreferrer"
+								>
+									{task.prTracking.repo}#{task.prTracking.number}
+								</a>
+								<span className={`st-pr-chip is-${task.prTracking.state}`}>
+									{PR_STATE_LABELS[task.prTracking.state]}
+								</span>
+								<span className={`st-pr-chip is-${task.prTracking.ciStatus}`}>
+									{PR_CI_LABELS[task.prTracking.ciStatus]}
+								</span>
+								{task.prTracking.mergeable === "conflicting" ? (
+									<span className="st-pr-chip is-failure">有冲突</span>
+								) : null}
+								{PR_REVIEW_LABELS[task.prTracking.reviewDecision] ? (
+									<span className={`st-pr-chip is-${task.prTracking.reviewDecision}`}>
+										{PR_REVIEW_LABELS[task.prTracking.reviewDecision]}
+									</span>
+								) : null}
+								{task.prTracking.lastError ? (
+									<span className="st-pr-error" title={task.prTracking.lastError}>
+										同步失败
+									</span>
+								) : null}
+							</div>
+						) : null}
 						{task.why ? <p className="st-task-why">{task.why}</p> : null}
 						<div className="st-task-meta">
 							<select

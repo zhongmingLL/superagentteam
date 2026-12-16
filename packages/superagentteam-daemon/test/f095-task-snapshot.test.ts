@@ -17,6 +17,7 @@ const NOW = 10_000_000;
 function task(overrides: Partial<TaskItem> & { id: string }): TaskItem {
 	return {
 		threadId: "thread:f095",
+		kind: "work",
 		title: "Task title",
 		why: "",
 		status: "todo",
@@ -24,6 +25,8 @@ function task(overrides: Partial<TaskItem> & { id: string }): TaskItem {
 		createdBy: { kind: "operator", userId: "u1" },
 		sourceMessageId: null,
 		relatedFeatureId: null,
+		subjectKey: null,
+		prTracking: null,
 		revision: 1,
 		createdAt: NOW - 60_000,
 		updatedAt: NOW - 60_000,
@@ -176,6 +179,31 @@ describe("F095.5 task snapshot formatting", () => {
 		expect(reminder).not.toContain("Fresh doing");
 		expect(reminder).not.toContain("Old todo");
 		expect(reminder).not.toContain("Old done");
+	});
+
+	it("excludes pr_tracking tasks from the agent task snapshot", () => {
+		const prTask = {
+			...task({ id: "task:pr", title: "PR #9", status: "doing" }),
+			kind: "pr_tracking" as const,
+			subjectKey: "pr:acme/app#9",
+			prTracking: {
+				provider: "github" as const,
+				repo: "acme/app",
+				number: 9,
+				url: "https://github.com/acme/app/pull/9",
+				state: "open" as const,
+				ciStatus: "pending" as const,
+				mergeable: "mergeable" as const,
+				reviewDecision: "none" as const,
+				lastCheckedAt: 1,
+			},
+		};
+		expect(formatTaskSnapshot([prTask], { now: NOW })).toBeNull();
+		const mixed = formatTaskSnapshot([prTask, task({ id: "task:work", title: "Work item", status: "todo" })], {
+			now: NOW,
+		})!;
+		expect(mixed).toContain("Work item");
+		expect(mixed).not.toContain("PR #9");
 	});
 });
 

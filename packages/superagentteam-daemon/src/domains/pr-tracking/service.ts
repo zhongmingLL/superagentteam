@@ -1,0 +1,178 @@
+import { randomUUID } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+
+import type { PrTrackingState, TaskItem } from "@superagentteam/shared/types";
+
+import { runInTransaction } from "../../infrastructure/db/database.ts";
+import type { ChangeBus } from "../../infrastructure/events/bus.ts";
+import type { AgentRegistry } from "../agents/registry.ts";
+import type { MessageStore } from "../messages/store.ts";
+import type { QueueLedgerStore } from "../queue/ledger/store.ts";
+import type { TaskStore } from "../tasks/store.ts";
+import type { ThreadStore } from "../threads/store.ts";
+import { computePrFingerprint, type PrFetcher } from "./github.ts";
+
+export const DEFAULT_PR_POLL_INTERVAL_MS = 60_000;
+
+export interface PrTrackingServiceDeps {
+	db: DatabaseSync;
+	tasks: TaskStore;
+	threads: ThreadStore;
+	messages: MessageStore;
+	queue: QueueLedgerStore;
+	registry: AgentRegistry;
+	fetcher: PrFetcher;
+	changeBus?: ChangeBus;
+	clock?: () => number;
+	intervalMs?: number;
+}
+
+function errorMessage(error: unknown): string {
+	return (error instanceof Error ? error.message : String(error)).slice(0, 500);
+}
+
+function formatUpdate(task: TaskItem, next: PrTrackingState): string {
+	return [
+		`[PR 跟踪] ${next.repo}#${next.number} 状态更新`,
+		`- state: ${next.state}`,
+		`- CI: ${next.ciStatus}`,
+		`- mergeable: ${next.mergeable}`,
+		`- review: ${next.reviewDecision}`,
+		`任务：${task.title}（${task.id}）`,
+	].join("\n");
+}
+
+/**
+ * F096: daemon-side PR/CI poller. It updates `kind=pr_tracking` task snapshots
+ * and wakes the task owner only when the observed fingerprint changes. Task
+ * status itself is never changed here (DP-F096-4).
+ */
+export class PrTrackingService {
+	private readonly deps: PrTrackingServiceDeps;
+	private readonly clock: () => number;
+	private readonly intervalMs: number;
+	private timer: ReturnType<typeof setInterval> | null = null;
+	private started = false;
+	private polling = false;
+
+	constructor(deps: PrTrackingServiceDeps) {
+		this.deps = deps;
+		this.clock = deps.clock ?? Date.now;
+		this.intervalMs = Math.max(deps.intervalMs ?? DEFAULT_PR_POLL_INTERVAL_MS, 1_000);
+	}
+
+	start(): void {
+		if (this.started) return;
+		this.started = true;
+		this.timer = setInterval(() => {
+			void this.pollOnce().catch(() => {});
+		}, this.intervalMs);
+		this.timer.unref?.();
+	}
+
+	stop(): void {
+		this.started = false;
+		if (this.timer) clearInterval(this.timer);
+		this.timer = null;
+	}
+
+	/** Poll every active (non-terminal) PR-tracking task once. */
+	async pollOnce(now = this.clock()): Promise<number> {
+		if (this.polling) return 0;
+		this.polling = true;
+		let changed = 0;
+		try {
+			for (const task of this.deps.tasks.listByKind("pr_tracking", 500)) {
+				const tracking = task.prTracking;
+				if (!tracking) continue;
+				if (tracking.state === "merged" || tracking.state === "closed") continue;
+				try {
+					const observed = await this.deps.fetcher.fetchPr(tracking.url);
+					const fingerprint = computePrFingerprint(observed);
+					const next: PrTrackingState = {
+						provider: "github",
+						repo: tracking.repo,
+						number: tracking.number,
+						url: tracking.url,
+						state: observed.state,
+						...(observed.title !== undefined ? { title: observed.title } : {}),
+						...(observed.headSha !== undefined ? { headSha: observed.headSha } : {}),
+						ciStatus: observed.ciStatus,
+						mergeable: observed.mergeable,
+						reviewDecision: observed.reviewDecision,
+						lastCheckedAt: now,
+						fingerprint,
+					};
+					const changedSinceLast = tracking.fingerprint !== undefined && tracking.fingerprint !== fingerprint;
+					if (!changedSinceLast) {
+						this.deps.tasks.updateTracking(task.id, next, now);
+						continue;
+					}
+					changed += 1;
+					const ownerAgentId = this.wakeTarget(task);
+					if (!ownerAgentId) {
+						this.deps.tasks.updateTracking(task.id, next, now);
+						this.deps.changeBus?.publish(task.threadId, ["tasks"]);
+						continue;
+					}
+					runInTransaction(this.deps.db, () => {
+						this.deps.tasks.updateTracking(task.id, next, now);
+						this.appendWake(task, ownerAgentId, next, now);
+					});
+					this.deps.changeBus?.publish(task.threadId, ["tasks", "messages", "queue"]);
+				} catch (error) {
+					const message = errorMessage(error);
+					this.deps.tasks.updateTracking(task.id, { ...tracking, lastCheckedAt: now, lastError: message }, now);
+					if (tracking.lastError !== message) this.deps.changeBus?.publish(task.threadId, ["tasks"]);
+				}
+			}
+			return changed;
+		} finally {
+			this.polling = false;
+		}
+	}
+
+	private wakeTarget(task: TaskItem): string | null {
+		if (!task.ownerAgentId) return null;
+		const agent = this.deps.registry.agents.get(task.ownerAgentId);
+		if (!agent || !agent.enabled) return null;
+		const thread = this.deps.threads.get(task.threadId);
+		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) return null;
+		return agent.id;
+	}
+
+	private appendWake(task: TaskItem, ownerAgentId: string, next: PrTrackingState, now: number): void {
+		const messageId = `msg:prtrack:${task.id}:${now}:${randomUUID().slice(0, 8)}`;
+		const content = formatUpdate(task, next);
+		this.deps.messages.append({
+			id: messageId,
+			threadId: task.threadId,
+			from: { kind: "system", service: "pr-tracking" },
+			content,
+			extra: { taskRef: { taskId: task.id }, prTracking: next },
+			now,
+		});
+		this.deps.queue.enqueue(
+			{
+				threadId: task.threadId,
+				sourceRecordId: messageId,
+				messageId,
+				attempt: 1,
+				owner: { kind: "system", service: "pr-tracking" },
+				kind: "message_wake",
+				from: { kind: "system", service: "pr-tracking" },
+				content,
+				targets: [{ kind: "agent", id: ownerAgentId }],
+				priority: "normal",
+				execution: {
+					a2aParentTurnExecutionId: null,
+					a2aTriggerMessageId: messageId,
+					a2aDepth: 0,
+					multiMentionRequestId: null,
+					multiMentionCallbackDepth: null,
+				},
+			},
+			now,
+		);
+	}
+}

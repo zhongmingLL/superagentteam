@@ -1,0 +1,84 @@
+---
+feature_ids: [superagentteam/F096]
+related_features: [superagentteam/F095, superagentteam/F086, superagentteam/F087, superagentteam/F089]
+topics: [task, pr-tracking, ci, github, wake, thread]
+doc_kind: spec
+status: implemented
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+created: 2026-12-16
+updated: 2026-12-16
+source_decision: "operator 2026-12-16：开工 PR/CI 跟踪并入 Task（F089 P0 #5）。"
+---
+
+# F096: PR / CI 跟踪并入 Task
+
+> **Status: in-progress** — 把 PR 监控状态挂到 thread-scoped Task 上（`kind=pr_tracking`）：
+> daemon 后台用 `gh pr view` 轮询 PR 状态，状态变化时唤醒负责人；Task 仍只做记录与展示，
+> 不取代 `hold_ball`（本轮短等待）或 F086（定时唤醒）。
+
+## Why
+
+- F089 开发 SOP 缺口 P0 #5：`merge gate` 目前全靠 agent/人肉 `gh`；没有运行时 PR/CI 状态模型。
+- F095 Task 板已经具备 thread-scoped 账本、UI、T10 快照与定时触发链接；PR 跟踪作为
+  `kind=pr_tracking` 的任务并入同一账本，operator 能在任务面板看到「CI / 冲突 / review」状态。
+- 与 `hold_ball` 的区别：`hold_ball` 是单轮有界自等待（≤1h、单槽、配额）；PR 跟踪是跨 session 的
+  持久状态 + 变化检测 + 唤醒，不靠猫一直挂着。
+
+## Decisions（DP-F096，全部推荐 A）
+
+| ID | 问题 | 决定 |
+|---|---|---|
+| DP-F096-1 | PR 跟踪放哪 | **A**：同一 `tasks` 表加 `kind='pr_tracking'` + `subject_key`（`pr:owner/repo#num`）+ `tracking_json`，不建第二张表 |
+| DP-F096-2 | PR 状态来源 | **A**：daemon 后台轮询 `gh pr view --json`（canonical gh CLI；不新增凭据存储；fetcher 可注入测试） |
+| DP-F096-3 | 何时唤醒 | **A**：仅当状态 fingerprint 变化（state / CI / mergeable / reviewDecision / headSha）才唤醒；首次观察静默；PR merged/closed 停止轮询；无 owner 只更新任务不唤醒；唤醒 = thread system 消息（含 `extra.taskRef` + `extra.prTracking`）+ 指向 owner 的 `message_wake` 队列项 |
+| DP-F096-4 | PR 终态与任务状态 | **A**：不自动改 task status（与 DP-F095-5 一致）；不自动删除 |
+| DP-F096-5 | 可见面 | **A**：TasksPane 显示全部任务（PR 卡带状态徽标/链接）；T10 快照仍只渲染 `kind=work`；`list_tasks` 支持可选 `kind` 过滤 |
+
+## What
+
+- **数据**：migration 021 给 `tasks` 增加 `kind`（`work|pr_tracking`）、`subject_key`、`tracking_json`；
+  `(thread_id, subject_key)` 唯一（同 thread 不重复跟踪同一 PR）。
+- **服务**：`TaskService.trackPr`（解析 `https://github.com/o/r/pull/N` 或 `o/r#N`，生成 subjectKey，幂等去重）；
+  `PrTrackingService.pollOnce(now)` 轮询活跃 PR 任务 → `gh pr view` → 归一并计算 fingerprint → 变化时更新并唤醒。
+- **工具/API**：A2A 工具 `superagentteam_track_pr`；`POST /api/threads/:id/tasks` 接受 `pr` 字段创建 PR 跟踪任务；
+  `GET /api/threads/:id/tasks?kind=pr_tracking` 过滤；既有 update/delete 语义不变。
+- **UI**：TasksPane 增加「跟踪 PR」入口（PR 链接或 `owner/repo#123`）；PR 任务卡显示 PR 状态（open/merged/closed）、
+  CI（success/failure/pending/none）、冲突、review 决策与「打开 PR」链接。
+- **唤醒**：归属 owner 且 enabled 时，变化写入 system 消息并 enqueue `message_wake`（owner 单目标）；
+  同 fingerprint 不重复唤醒；`gh` 失败只记录 `lastError`，不阻塞其他 PR。
+
+## Non-goals
+
+- 不做 GitHub App / webhook 网关（v1 轮询）；不写 PR（只读 `gh pr view`）；不自动 merge/approve。
+- 不改任务 ownership/权限模型；不自动建任务/改状态/删任务。
+- `issue_tracking` / PR comment 逐条 cursor 留后续（Clowder F202 范围的 SAT 版本按需再加）。
+
+## Acceptance Criteria
+
+- [x] AC-1：migration 021 + 类型/Store/Service 支持 `kind/subjectKey/prTracking`；同 thread 重复 track 同一 PR 幂等返回已存在任务。
+- [x] AC-2：`superagentteam_track_pr` 与 `POST /api/threads/:id/tasks {pr}` 可创建 PR 任务；非法 PR 引用返回 400。
+- [x] AC-3：poller 首次观察只记录状态不唤醒；fingerprint 变化（CI/冲突/review/state/head）触发 owner 唤醒（system 消息 + queue 项）；无变化不重复唤醒。
+- [x] AC-4：`gh` 失败记录 `lastError` 且继续轮询其他任务；PR merged/closed 后停止轮询；不自动改 task status。
+- [x] AC-5：TasksPane 显示 PR 状态徽标与链接、提供「跟踪 PR」表单；390 无横向溢出；T10 快照只含 work 任务。
+- [x] AC-6：既有 F095 行为不回归（create/update/delete/source jump/stale reminder/linked triggers）。
+
+## Implementation record（2026-12-16）
+
+- **数据**：migration 021 `pr-tracking`（`tasks.kind` / `subject_key` / `tracking_json` + `(thread_id, subject_key)` 唯一索引）；shared `TaskKind` / `PrTrackingState` / `MessageExtra.prTracking`。
+- **服务**：`domains/pr-tracking/`（`ref.ts` 解析 PR URL/短引用；`github.ts` `gh pr view --json` fetcher + CI/mergeable/review/state 归一 + fingerprint；`service.ts` `PrTrackingService.pollOnce` 首次静默、fingerprint 变化才唤醒、失败记录 `lastError`、终态停止）；daemon `start()/close()` 接线。
+- **工具/API**：`superagentteam_track_pr`（tool surface / credential allowlist / control dispatch / pi extension 自动注册；loop-guard 归类 substantive）；`POST /api/threads/:id/tasks {pr}` 与 `GET ?kind=`；L0 `a2a.md` 增工具指引（golden revision 更新）。
+- **Web**：`TasksPane` 增加「跟踪 PR」表单（PR 链接/引用、标题、说明、负责人）与 PR 任务卡状态徽标（state / CI / 冲突 / review / 同步失败）+ PR 链接；`CreateTaskRequest.pr`。
+- **验证**：`docs/reports/2026-12-16-f096-pr-tracking-implementation.md`。
+
+## AC-E2E
+
+- B: `packages/superagentteam-daemon/test/f096-pr-tracking.test.ts`（trackPr / poller / wake / error / terminal / API / tool）
+- U: `packages/superagentteam-web/test/tasks-pane.test.tsx` + `f095-task-panel.spec.ts`（或独立 f096 spec）
+- P: n/a — 只读 `gh pr view`，无外部写入；真实 GitHub 联调放隔离验收，不在单测中访问网络
+
+## Risk
+
+- `gh` 认证/网络不可用 → 记录 `lastError`，不崩溃、不唤醒；下一轮重试。
+- 唤醒噪音 → 只在 fingerprint 变化时唤醒；终态停止轮询。
+- prompt 污染 → T10 只渲染 `kind=work`。
+- 状态陈旧 → 任务卡显示 `lastCheckedAt` / `lastError`（后续可加），`updatedAt` 记录最近变化。

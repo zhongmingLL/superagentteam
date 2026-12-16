@@ -92,6 +92,7 @@ export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
 						const result = runtime.tasks.list(
 							threadId,
 							{
+								kind: url.searchParams.get("kind") ?? undefined,
 								status: url.searchParams.get("status") ?? undefined,
 								ownerAgentId: url.searchParams.get("ownerAgentId") ?? undefined,
 								limit,

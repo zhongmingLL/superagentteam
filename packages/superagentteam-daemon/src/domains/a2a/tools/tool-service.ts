@@ -54,6 +54,7 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"create_task",
 	"update_task",
 	"list_tasks",
+	"track_pr",
 	"update_workflow_stage",
 	"hold_ball",
 	"get_hold_status",
@@ -464,10 +465,14 @@ export class A2AToolService {
 		return this.requireTasks().update(taskId, input, this.taskActor(ctx));
 	}
 
+	trackPr(ctx: A2AToolContext, input: Record<string, unknown>): TaskView {
+		return this.requireTasks().create(ctx.threadId, { ...input, kind: "pr_tracking" }, this.taskActor(ctx));
+	}
+
 	listTasks(ctx: A2AToolContext, input: Record<string, unknown>): TaskListResult {
 		return this.requireTasks().list(
 			ctx.threadId,
-			{ status: input.status, ownerAgentId: input.ownerAgentId, limit: input.limit },
+			{ kind: input.kind, status: input.status, ownerAgentId: input.ownerAgentId, limit: input.limit },
 			this.taskActor(ctx),
 		);
 	}

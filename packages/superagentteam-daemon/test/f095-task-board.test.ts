@@ -195,7 +195,7 @@ describe("F095 task board service", () => {
 		const updated = world.runtime.tasks.update(
 			created.id,
 			{ status: "doing", ownerAgentId: null, expectedRevision: 1 },
-			{ userId: "u1", agentId: "a1" },
+			{ userId: "u1" },
 		);
 		expect(updated.status).toBe("doing");
 		expect(updated.ownerAgentId).toBeNull();
@@ -251,7 +251,7 @@ describe("F095 task board service", () => {
 		const messagesBefore = world.runtime.messages.getByThread("t1", 100).length;
 		const created = world.runtime.tasks.create(
 			"t1",
-			{ title: "纯跟踪", ownerAgentId: "a2" },
+			{ title: "纯跟踪", ownerAgentId: "a1" },
 			{ userId: "u1", agentId: "a1" },
 		);
 		world.runtime.tasks.update(created.id, { status: "doing" }, { userId: "u1", agentId: "a1" });
@@ -270,12 +270,12 @@ describe("F095 task A2A tools", () => {
 		const created = await call(world.socketPath, {
 			...base,
 			toolName: "superagentteam_create_task",
-			input: { title: "检查 CI", why: "PR 需要绿", ownerAgentId: "a2" },
+			input: { title: "检查 CI", why: "PR 需要绿" },
 			piExtToolCallId: "task-1",
 		});
 		expect(created.ok).toBe(true);
-		const task = created.result as { id: string; status: string; title: string; ownerAgentId: string };
-		expect(task).toMatchObject({ title: "检查 CI", status: "todo", ownerAgentId: "a2" });
+		const task = created.result as { id: string; status: string; title: string; ownerAgentId: string | null };
+		expect(task).toMatchObject({ title: "检查 CI", status: "todo", ownerAgentId: null });
 
 		const updated = await call(world.socketPath, {
 			...base,
@@ -284,7 +284,7 @@ describe("F095 task A2A tools", () => {
 			piExtToolCallId: "task-2",
 		});
 		expect(updated.ok).toBe(true);
-		expect((updated.result as { status: string }).status).toBe("doing");
+		expect(updated.result).toMatchObject({ status: "doing", ownerAgentId: "a1" });
 
 		const listed = await call(world.socketPath, {
 			...base,

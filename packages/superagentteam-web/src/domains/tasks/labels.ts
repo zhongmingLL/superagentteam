@@ -1,4 +1,4 @@
-import type { PrCiStatus, PrLifecycleState, PrReviewDecision } from "@superagentteam/shared/types";
+import type { PrCiStatus, PrLifecycleState, PrReviewDecision, TaskCompletion } from "@superagentteam/shared/types";
 
 export const PR_STATE_LABELS: Record<PrLifecycleState, string> = {
 	open: "开启中",
@@ -22,3 +22,19 @@ export const PR_REVIEW_LABELS: Record<PrReviewDecision, string | null> = {
 	none: null,
 	unknown: null,
 };
+
+/** F095.11: human-readable completion + system verification summary. */
+export function completionSummary(completion: TaskCompletion): {
+	verified: boolean;
+	label: string;
+	title: string;
+} {
+	const verified = completion.verification.status === "verified";
+	const who = completion.completedBy.kind === "agent" ? completion.completedBy.agentId : "operator";
+	const detail = completion.verification.detail ?? completion.verification.method;
+	return {
+		verified,
+		label: verified ? "✓ 系统确认" : "未验证（agent 自报）",
+		title: `${who} 标 done · ${detail}`,
+	};
+}

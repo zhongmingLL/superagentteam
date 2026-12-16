@@ -7,6 +7,7 @@ import { useGlobalTasksStore } from "@/domains/tasks/global-store";
 import { PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS } from "@/domains/tasks/labels";
 import { TASK_STATUSES, TASK_STATUS_LABELS } from "@/domains/tasks/store";
 import { formatRelative } from "@/lib/time";
+import { CompletionBadge } from "@/components/tasks/CompletionBadge";
 
 type StatusFilter = "open" | "all" | TaskStatus;
 type KindFilter = "all" | TaskKind;
@@ -140,6 +141,9 @@ export function TasksPage() {
 										<span className="st-task-feature">{task.relatedFeatureId}</span>
 									) : null}
 									{task.kind === "pr_tracking" ? <span className="st-task-kind">PR 跟踪</span> : null}
+									{task.status === "done" && task.completion ? (
+										<CompletionBadge taskId={task.id} completion={task.completion} />
+									) : null}
 								</div>
 								{task.kind === "pr_tracking" && task.prTracking ? (
 									<div className="st-task-pr">

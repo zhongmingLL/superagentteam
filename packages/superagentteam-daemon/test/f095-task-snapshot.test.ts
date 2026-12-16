@@ -27,6 +27,7 @@ function task(overrides: Partial<TaskItem> & { id: string }): TaskItem {
 		relatedFeatureId: null,
 		subjectKey: null,
 		prTracking: null,
+		completion: null,
 		revision: 1,
 		createdAt: NOW - 60_000,
 		updatedAt: NOW - 60_000,

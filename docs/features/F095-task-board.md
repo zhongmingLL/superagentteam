@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定�
 
 # F095: Task 任务板 — thread-scoped 工作项（毛线球等价物）
 
-> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）；F095.8 已合入（PR #523 merge `298bc525c`，砚砚 approve @ exact HEAD `daffc8115`，CI 7/7）；F095.9 已合入（PR #525 merge `bcd7c5981`，砚砚 approve @ exact HEAD `8969ea234`，CI 7/7）；F095.10 已合入（PR #529 merge `52385c992`，砚砚 approve @ exact HEAD `8770a4991`，CI 7/7）。** 本 feature 补齐
+> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）；F095.8 已合入（PR #523 merge `298bc525c`，砚砚 approve @ exact HEAD `daffc8115`，CI 7/7）；F095.9 已合入（PR #525 merge `bcd7c5981`，砚砚 approve @ exact HEAD `8969ea234`，CI 7/7）；F095.10 已合入（PR #529 merge `52385c992`，砚砚 approve @ exact HEAD `8770a4991`，CI 7/7）；F095.11（任务领取/归属权限 + 系统 harness）实现中。** 本 feature 补齐
 > `docs/features/F089/clowder-dev-sop-action-gap.md` P0 #1 缺口：SAT 没有
 > 跨轮/跨会话的「工作项」实体，只有 thread goal（单目标）、SOP stage bulletin
 > （告示牌）和 scheduled trigger（定时唤醒）。
@@ -303,3 +303,25 @@ interface TaskItem {
 完整证据：`docs/reports/2026-12-17-f095-task-polish.md`。
 
 - Review & merge：砚砚 review **approve，无 P2/P3**（编辑+CAS / 从消息建任务 / done 自动暂停 / 折叠与默认未完成逐项核过）；PR CI 7/7 全绿；PR #529 merged `52385c992`（merge tree `f597a323e` 与 reviewed exact HEAD `8770a4991` 一致）；post-merge push CI `49848250800` 7/7 绿；runtime 已部署 `52385c992`。
+
+## F095.11 follow-up（2026-12-16：任务领取 + 归属权限 + 系统 harness）
+
+> operator 2026-12-16：「任务的『领取 + 归属权限』可以做，同时系统要有 harness 进行辅助，更新状态还是交给 agent，系统主动催，不等自觉……agent 标 done 时记，系统需要校验」。
+
+- **领取 + 归属权限**：
+  - 未分配任务（`ownerAgentId=null`）：thread 内任何 agent 可编辑；agent 把 `status` 改为 `doing` 且未显式传 `ownerAgentId` 时自动认领（owner = 调用方）。
+  - 已分配任务：只有当前负责人或 operator 可更新（title / why / status / ownerAgentId / relatedFeatureId / trackingStopped）；其他 agent 返回 403 `task_not_owner`（提示当前负责人）。
+  - 负责人可显式转派 `ownerAgentId` 给另一 enabled agent，或 `null` 释放；operator 全权；删除仍仅 operator。
+  - A2A 工具按 `actor.agentId`（`callerAgentId`）判定；operator API 无 `agentId` 不受限；`expectedRevision` CAS 语义不变。
+- **系统 harness：长期未更新主动唤醒（`TaskNudgeService`）**：
+  - daemon 后台默认每 60s 扫一次；只扫 `kind=work`、`status ∈ {doing, blocked}` 且 `owner_agent_id IS NOT NULL` 的任务（`pr_tracking` 由 F096 poller 自己唤醒）。
+  - 默认阈值：`doing` ≥24h 未更新、`blocked` ≥72h；同任务冷却 24h（每 24h 最多一次）；最多 2 次 owner 催办。
+  - 催办：写一条 `[任务催办]` system 消息（`extra.taskNudge={kind:"owner",nudgeCount}`）+ `message_wake` 队列项给 owner；**不改 status / revision / updatedAt**（`last_nudge_at` / `nudge_count` 单独记账）。
+  - 升级：`nudgeCount >= 2` 后的下一次 stale 检查发一条 `[任务催办·升级]`；若 thread 有 active SOP binding 且主架构师 ≠ owner → `message_wake` 主架构师；否则 `mentionsUser: true`（operator 待办）。升级后不再重复，直到任务被更新（任何手工 update 重置催办计数）。
+- **完成记录 + 系统校验**：
+  - 非 done → done 转换时记录 `completion = { completedBy, completedAt, verification }`；`done → 非 done` 清空；`done → done` 保留。
+  - 校验：operator 标 done → `verified/operator_confirmed`；`pr_tracking` 任务看已观测 PR 状态（`merged` → `pr_merged` / `closed` → `pr_closed` / 否则 `unverified`）；`work` 任务看同 thread 且 `recordedAt >= task.createdAt` 的 approved 完成类 SOP gate（`quality_gate`/`review_gate`/`merge_gate`/`acceptance_gate`/`completion_gate`）→ `gate_approved`，否则 `unverified`。
+  - 不阻塞 done；Hub 任务卡与全局 `/tasks` 显示「✓ 系统确认」/「未验证（agent 自报）」（title 带「谁标 done · 证据」）。
+  - migration 022：`completion_json` / `last_nudge_at` / `nudge_count`；A2A 工具说明 + L0 `a2a.md` 任务指引同步（golden revision 更新）。
+
+完整证据：`docs/reports/2026-12-17-f095-task-ownership-harness.md`。

@@ -51,6 +51,26 @@ export type TaskCreator =
 	| { kind: "operator"; userId: string }
 	| { kind: "system"; service: string };
 
+/** F095.11: who moved the task to done (a task's own write is agent or operator). */
+export type TaskCompletionActor = { kind: "agent"; agentId: string } | { kind: "operator"; userId: string };
+
+/** F095.11: how the daemon verified a completion against system-observed evidence. */
+export type TaskCompletionMethod = "pr_merged" | "pr_closed" | "gate_approved" | "operator_confirmed" | "none";
+
+export interface TaskCompletionVerification {
+	status: "verified" | "unverified";
+	method: TaskCompletionMethod;
+	checkedAt: number;
+	detail?: string;
+}
+
+/** F095.11: recorded on the non-done → done transition. */
+export interface TaskCompletion {
+	completedBy: TaskCompletionActor;
+	completedAt: number;
+	verification: TaskCompletionVerification;
+}
+
 export interface TaskItem {
 	id: string;
 	threadId: string;
@@ -71,6 +91,8 @@ export interface TaskItem {
 	subjectKey: string | null;
 	/** F096: last observed PR/CI state for `kind=pr_tracking`. */
 	prTracking: PrTrackingState | null;
+	/** F095.11: completion record + system verification; null while not done. */
+	completion: TaskCompletion | null;
 	revision: number;
 	createdAt: number;
 	updatedAt: number;

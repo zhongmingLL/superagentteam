@@ -4,6 +4,7 @@ export type TaskErrorCode =
 	| "thread_access_denied"
 	| "task_not_found"
 	| "task_revision_conflict"
+	| "task_not_owner"
 	| "agent_not_found"
 	| "agent_disabled";
 

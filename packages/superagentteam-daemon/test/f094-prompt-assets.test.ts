@@ -73,7 +73,7 @@ const GOLDEN_L0_TEXT = [
 	"- Your ordinary final response is committed to this thread automatically. Use `superagentteam_post_message` only for a separate mid-turn update or to wake another agent.",
 	"- Use `superagentteam_thread_context` before replying when the current window is insufficient.",
 	"- Use `superagentteam_list_agents` to look up enabled agents outside the current thread roster (filter by `sopDefinitionId`, `roleId`, or `capabilityTier`); it returns ids, names, mentions, SOP, role, and tier only.",
-	"- Use `superagentteam_create_task` / `superagentteam_update_task` / `superagentteam_list_tasks` to track persistent thread work items (todo/doing/blocked/done). Tasks are tracking records only: they never wake agents or grant execution/permissions — use `superagentteam_post_message` to hand off work.",
+	"- Use `superagentteam_create_task` / `superagentteam_update_task` / `superagentteam_list_tasks` to track persistent thread work items (todo/doing/blocked/done). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing. Marking done records who/when and the daemon verifies observable evidence; tasks never bind execution — use `superagentteam_post_message` to hand off work.",
 	"- Use `superagentteam_track_pr` to track a GitHub PR's CI/conflict/review state; the daemon polls `gh pr view` read-only and wakes the owner when the observed state changes.",
 	"- Use `superagentteam_update_workflow_stage` at SOP stage transitions; the stage bulletin is information sharing, not flow control or custody.",
 	"- `hold_ball` is an exception for external conditions the harness cannot see. Waiting for the operator or another agent is not a hold: their next message already wakes you.",
@@ -118,7 +118,7 @@ describe("F094 unified prompt assets", () => {
 	it("keeps the F093 L0 golden text and revision byte-identical after templating", () => {
 		const result = buildSystemPrompt(fullAgent, { sop: sopContext, sopStageHint: "impl" });
 		expect(result.text).toBe(GOLDEN_L0_TEXT);
-		expect(result.revision).toBe("sha256-55f7decbd84556fef1e5290ec39dd5b9117977ce2239b820d6bb13903754c399");
+		expect(result.revision).toBe("sha256-db942947fec8aa28ed0bdd619ea1d2695f4b7f3d05c9db95c45d13a342daa258");
 		expect(result.sections.map((section) => section.id)).toEqual([
 			"identity",
 			"profile",

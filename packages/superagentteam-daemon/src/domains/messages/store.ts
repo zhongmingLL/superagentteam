@@ -6,6 +6,7 @@ import type {
 	MessageLifecycle,
 	QueueTarget,
 	RichBlock,
+	SopGateRecord,
 	StoredMessage,
 	StoredToolEvent,
 } from "@superagentteam/shared/types";
@@ -265,6 +266,25 @@ export class MessageStore {
 			)
 			.get(threadId, afterSeq) as { s: number | null } | undefined;
 		return row?.s ?? null;
+	}
+
+	/** F095.11: newest SOP gate records in a thread (stored on `messages.extra.sopGate`). */
+	listSopGates(threadId: string, limit = 100): Array<{ messageId: string; gate: SopGateRecord }> {
+		const bounded = Math.max(1, Math.min(limit, 500));
+		const rows = this.db
+			.prepare(
+				`SELECT * FROM messages
+				 WHERE thread_id = ? AND deleted_at IS NULL AND extra_json IS NOT NULL
+				   AND json_extract(extra_json, '$.sopGate') IS NOT NULL
+				 ORDER BY seq DESC LIMIT ?`,
+			)
+			.all(threadId, bounded) as unknown as MessageRow[];
+		const gates: Array<{ messageId: string; gate: SopGateRecord }> = [];
+		for (const row of rows) {
+			const extra = parseJson<{ sopGate?: SopGateRecord }>(row.extra_json);
+			if (extra?.sopGate) gates.push({ messageId: row.id, gate: extra.sopGate });
+		}
+		return gates;
 	}
 
 	softDelete(id: string, deletedBy: string, now: number): boolean {

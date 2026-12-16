@@ -20,6 +20,7 @@ function task(id: string, status: TaskView["status"]): TaskView {
 		relatedFeatureId: null,
 		subjectKey: null,
 		prTracking: null,
+		completion: null,
 		revision: 1,
 		createdAt: 1,
 		updatedAt: 1,

@@ -214,6 +214,8 @@ export interface StoredMessage {
 		scheduler?: { triggerId: string; runId: string; slotKey: string };
 		/** F095: scheduler wake linked to a thread task. */
 		taskRef?: { taskId: string };
+		/** F095.11: stale work-task nudge/escalation provenance. */
+		taskNudge?: { kind: "owner" | "escalation"; nudgeCount: number };
 		/** F096: PR/CI tracking change notice for a `kind=pr_tracking` task. */
 		prTracking?: PrTrackingState;
 		/** F087: hold timeline provenance. */

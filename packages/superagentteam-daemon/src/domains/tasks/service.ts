@@ -1,6 +1,9 @@
 import type {
 	GlobalTaskListResult,
 	PrTrackingState,
+	SopGateRecord,
+	TaskCompletion,
+	TaskCompletionActor,
 	TaskItem,
 	TaskKind,
 	TaskListResult,
@@ -25,6 +28,7 @@ const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 const TASK_STATUSES: readonly TaskStatus[] = ["todo", "doing", "blocked", "done"];
 const TASK_KINDS: readonly TaskKind[] = ["work", "pr_tracking"];
+const COMPLETION_GATES = new Set(["quality_gate", "review_gate", "merge_gate", "acceptance_gate", "completion_gate"]);
 
 export interface TaskServiceDeps {
 	store: TaskStore;
@@ -225,6 +229,27 @@ export class TaskService {
 			}
 			expectedRevision = input.expectedRevision;
 		}
+		// F095.11: ownership — an assigned task is only writable by its owner or the operator.
+		// An unassigned task stays open to the thread; an agent claim (status -> doing, no
+		// explicit owner field) assigns the caller as owner.
+		if (actor.agentId) {
+			if (current.ownerAgentId !== null && current.ownerAgentId !== actor.agentId) {
+				fail(
+					"task_not_owner",
+					`task ${taskId} is owned by ${current.ownerAgentId}; only the owner or operator can update it`,
+					403,
+				);
+			}
+			if (current.ownerAgentId === null && patch.status === "doing" && input.ownerAgentId === undefined) {
+				patch.ownerAgentId = actor.agentId;
+			}
+		}
+		const nextStatus = patch.status ?? current.status;
+		if (nextStatus === "done" && current.status !== "done") {
+			patch.completion = this.resolveCompletion(current, actor, now);
+		} else if (nextStatus !== "done" && current.status === "done") {
+			patch.completion = null;
+		}
 		if (Object.keys(patch).length === 0 && trackingStopped === undefined) {
 			return this.view(current);
 		}
@@ -353,6 +378,83 @@ export class TaskService {
 		if (!agent) fail("agent_not_found", `agent ${agentId} not found`, 400);
 		if (!agent.enabled) fail("agent_disabled", `agent ${agentId} is disabled`, 400);
 		return agentId;
+	}
+
+	/** F095.11: record who marked done + verify against daemon-observable evidence. */
+	private resolveCompletion(task: TaskItem, actor: TaskActor, now: number): TaskCompletion {
+		const completedBy: TaskCompletionActor = actor.agentId
+			? { kind: "agent", agentId: actor.agentId }
+			: { kind: "operator", userId: actor.userId };
+		if (!actor.agentId) {
+			return {
+				completedBy,
+				completedAt: now,
+				verification: { status: "verified", method: "operator_confirmed", checkedAt: now },
+			};
+		}
+		if (task.kind === "pr_tracking") {
+			const pr = task.prTracking;
+			const label = pr ? `${pr.repo}#${pr.number}` : "PR";
+			if (pr?.state === "merged") {
+				return {
+					completedBy,
+					completedAt: now,
+					verification: { status: "verified", method: "pr_merged", checkedAt: now, detail: `${label} merged` },
+				};
+			}
+			if (pr?.state === "closed") {
+				return {
+					completedBy,
+					completedAt: now,
+					verification: { status: "verified", method: "pr_closed", checkedAt: now, detail: `${label} closed` },
+				};
+			}
+			return {
+				completedBy,
+				completedAt: now,
+				verification: {
+					status: "unverified",
+					method: "none",
+					checkedAt: now,
+					detail: `${label} is still ${pr?.state ?? "unknown"}`,
+				},
+			};
+		}
+		const gate = this.latestApprovedCompletionGate(task);
+		if (gate) {
+			return {
+				completedBy,
+				completedAt: now,
+				verification: {
+					status: "verified",
+					method: "gate_approved",
+					checkedAt: now,
+					detail: `${gate.gateId} approved by ${gate.signerAgentId}`,
+				},
+			};
+		}
+		return {
+			completedBy,
+			completedAt: now,
+			verification: {
+				status: "unverified",
+				method: "none",
+				checkedAt: now,
+				detail: "no approved completion gate found in this thread",
+			},
+		};
+	}
+
+	private latestApprovedCompletionGate(task: TaskItem): SopGateRecord | null {
+		const messages = this.deps.messages;
+		if (!messages) return null;
+		for (const { gate } of messages.listSopGates(task.threadId, 100)) {
+			if (gate.decision !== "approved") continue;
+			if (!COMPLETION_GATES.has(gate.gateId)) continue;
+			if (gate.recordedAt < task.createdAt) continue;
+			return gate;
+		}
+		return null;
 	}
 
 	private view(task: TaskItem): TaskView {

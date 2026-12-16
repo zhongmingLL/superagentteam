@@ -7,6 +7,7 @@ import { MessageList } from "@/components/chat/MessageList";
 import type { RichBlockResponseInput } from "@/components/chat/RichBlocks";
 import { ExecutionRow } from "@/components/a2a/ExecutionRow";
 import { HoldCard } from "@/components/holds/HoldCard";
+import { CreateTaskFromMessageDialog } from "@/components/tasks/CreateTaskFromMessageDialog";
 import { RightRail } from "@/components/layout/RightRail";
 import { useA2AStore } from "@/domains/a2a/store";
 import { useAgentStore } from "@/domains/agent/store";
@@ -118,6 +119,7 @@ export function ThreadPage() {
 	const closeWorkspace = useWorkspaceStore((state) => state.close);
 	const openTrajectory = useWorkspaceStore((state) => state.openTrajectory);
 	const [actionError, setActionError] = useState<string | undefined>();
+	const [taskFromMessage, setTaskFromMessage] = useState<MessageView | null>(null);
 	const [cancelingHoldId, setCancelingHoldId] = useState<string | null>(null);
 
 	useEffect(() => {
@@ -239,6 +241,9 @@ export function ThreadPage() {
 		},
 		[deleteMessage],
 	);
+	const handleCreateTaskFromMessage = useCallback((message: MessageView) => {
+		setTaskFromMessage(message);
+	}, []);
 	const handleRichBlockRespond = useCallback(
 		async (messageId: string, blockId: string, input: RichBlockResponseInput) => {
 			await respondToRichBlock(messageId, blockId, input.selectedIds, input.customInput);
@@ -481,6 +486,7 @@ export function ThreadPage() {
 				onBranchMessage={deleted ? undefined : (message) => void handleBranchMessage(message)}
 				onDeleteMessage={deleted ? undefined : handleDeleteMessage}
 				onTrajectoryMessage={deleted ? undefined : handleTrajectoryMessage}
+				onCreateTask={deleted ? undefined : handleCreateTaskFromMessage}
 				holds={activeHolds}
 				cancelingHoldId={cancelingHoldId}
 				onCancelHold={deleted ? undefined : handleCancelHoldAction}
@@ -553,6 +559,14 @@ export function ThreadPage() {
 					agentLabel={agentLabel}
 					trajectoryApi={trajectoryApi}
 					onClose={closeWorkspace}
+				/>
+			) : null}
+			{taskFromMessage && threadId && taskFromMessage.threadId === threadId ? (
+				<CreateTaskFromMessageDialog
+					message={taskFromMessage}
+					agents={agents}
+					onClose={() => setTaskFromMessage(null)}
+					onCreated={() => useWorkspaceStore.getState().openFor(threadId, "tasks")}
 				/>
 			) : null}
 			</section>

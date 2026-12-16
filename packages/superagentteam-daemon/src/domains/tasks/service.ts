@@ -10,6 +10,7 @@ import type {
 
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
 import type { AgentRegistry } from "../agents/registry.ts";
+import type { MessageStore } from "../messages/store.ts";
 import { parsePrReference } from "../pr-tracking/ref.ts";
 import type { SchedulerStore } from "../scheduler/store.ts";
 import type { ThreadStore } from "../threads/store.ts";
@@ -29,6 +30,7 @@ export interface TaskServiceDeps {
 	store: TaskStore;
 	threads: ThreadStore;
 	registry: AgentRegistry;
+	messages?: MessageStore;
 	schedulerStore?: SchedulerStore;
 	changeBus?: ChangeBus;
 	clock?: () => number;
@@ -88,6 +90,11 @@ function readStatus(value: unknown): TaskStatus {
 	return value as TaskStatus;
 }
 
+function readGlobalStatus(value: unknown): TaskStatus | "open" {
+	if (value === "open") return "open";
+	return readStatus(value);
+}
+
 function readKind(value: unknown): TaskKind {
 	if (typeof value !== "string" || !(TASK_KINDS as readonly string[]).includes(value)) {
 		fail("invalid_input", "kind must be work or pr_tracking");
@@ -133,7 +140,7 @@ export class TaskService {
 			why,
 			ownerAgentId,
 			createdBy,
-			sourceMessageId: actor.agentId ? (actor.sourceMessageId ?? null) : null,
+			sourceMessageId: this.resolveSourceMessageId(threadId, input, actor),
 			relatedFeatureId,
 			now: this.clock(),
 		});
@@ -174,7 +181,7 @@ export class TaskService {
 			why,
 			ownerAgentId,
 			createdBy,
-			sourceMessageId: actor.agentId ? (actor.sourceMessageId ?? null) : null,
+			sourceMessageId: this.resolveSourceMessageId(threadId, input, actor),
 			relatedFeatureId,
 			subjectKey: parsed.subjectKey,
 			prTracking: initialTracking,
@@ -206,6 +213,7 @@ export class TaskService {
 			}
 			trackingStopped = input.trackingStopped;
 		}
+		const now = this.clock();
 		let expectedRevision: number | undefined;
 		if (input.expectedRevision !== undefined) {
 			if (
@@ -222,7 +230,7 @@ export class TaskService {
 		}
 		let updated = current;
 		if (Object.keys(patch).length > 0) {
-			updated = this.deps.store.update(current.id, patch, expectedRevision, this.clock());
+			updated = this.deps.store.update(current.id, patch, expectedRevision, now);
 		} else if (expectedRevision !== undefined && current.revision !== expectedRevision) {
 			fail(
 				"task_revision_conflict",
@@ -232,9 +240,16 @@ export class TaskService {
 		}
 		if (trackingStopped !== undefined && updated.prTracking) {
 			const next: PrTrackingState = { ...updated.prTracking };
-			if (trackingStopped) next.stoppedAt = this.clock();
+			if (trackingStopped) next.stoppedAt = now;
 			else delete next.stoppedAt;
-			updated = this.deps.store.updateTracking(updated.id, next, this.clock()) ?? updated;
+			updated = this.deps.store.updateTracking(updated.id, next, now) ?? updated;
+		}
+		if (patch.status === "done" && current.status !== "done" && this.deps.schedulerStore) {
+			for (const trigger of this.deps.schedulerStore.listByTaskId(updated.id)) {
+				if (trigger.status === "active") {
+					this.deps.schedulerStore.pauseTrigger(trigger.triggerId, now);
+				}
+			}
 		}
 		this.deps.changeBus?.publish(updated.threadId, ["tasks"]);
 		return this.view(updated);
@@ -274,7 +289,7 @@ export class TaskService {
 	/** F095.8: read-only cross-thread overview for the operator's live threads. */
 	listGlobal(query: ListGlobalTasksQuery, actor: TaskActor): GlobalTaskListResult {
 		const kind = query.kind === undefined || query.kind === null ? undefined : readKind(query.kind);
-		const status = query.status === undefined || query.status === null ? undefined : readStatus(query.status);
+		const status = query.status === undefined || query.status === null ? undefined : readGlobalStatus(query.status);
 		let ownerAgentId: string | undefined;
 		if (query.ownerAgentId !== undefined && query.ownerAgentId !== null) {
 			if (typeof query.ownerAgentId !== "string" || query.ownerAgentId.trim() === "") {
@@ -304,6 +319,24 @@ export class TaskService {
 		if (thread.createdBy !== userId) {
 			fail("thread_access_denied", `thread ${threadId} belongs to another user`, 403);
 		}
+	}
+
+	/** F095.10: operators may link a same-thread message as task source; agents use their trigger message. */
+	private resolveSourceMessageId(threadId: string, input: Record<string, unknown>, actor: TaskActor): string | null {
+		if (actor.agentId) return actor.sourceMessageId ?? null;
+		if (input.sourceMessageId === undefined || input.sourceMessageId === null) return null;
+		if (typeof input.sourceMessageId !== "string" || input.sourceMessageId.trim() === "") {
+			fail("invalid_input", "sourceMessageId must be a non-empty string");
+		}
+		const messageId = input.sourceMessageId.trim();
+		if (!this.deps.messages) {
+			fail("invalid_input", "sourceMessageId cannot be verified in this runtime");
+		}
+		const message = this.deps.messages.get(messageId);
+		if (!message || message.threadId !== threadId) {
+			fail("invalid_input", "sourceMessageId must reference a message in this thread");
+		}
+		return message.id;
 	}
 
 	private readOwner(value: unknown, options: { allowNull: boolean }): string | null | undefined {

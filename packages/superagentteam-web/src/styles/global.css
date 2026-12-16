@@ -12002,6 +12002,49 @@ svg {
 	font-size: 12px;
 }
 
+.st-tasks-notice {
+	margin: 0;
+	padding: 6px 8px;
+	border-radius: var(--st-radius-md);
+	background: var(--st-primary-soft);
+	color: var(--st-primary);
+	font-size: 12px;
+}
+
+.st-tasks-edit-form {
+	margin-top: 2px;
+}
+
+.st-tasks-edit-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.st-tasks-done {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.st-tasks-done-toggle {
+	align-self: flex-start;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-1);
+	color: var(--st-muted);
+	font: inherit;
+	font-size: 12px;
+	padding: 4px 10px;
+	cursor: pointer;
+}
+
+.st-tasks-done-toggle:hover {
+	background: var(--st-surface-2);
+	color: var(--st-ink);
+}
+
 .st-tasks-list {
 	list-style: none;
 	margin: 0;

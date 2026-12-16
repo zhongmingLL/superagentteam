@@ -103,6 +103,7 @@ export interface MessageListProps {
 	onBranchMessage?: (message: MessageView) => void;
 	onDeleteMessage?: (message: MessageView) => Promise<void>;
 	onTrajectoryMessage?: (message: MessageView) => void;
+	onCreateTask?: (message: MessageView) => void;
 	holds?: readonly HoldView[];
 	cancelingHoldId?: string | null;
 	onCancelHold?: (holdId: string) => void;
@@ -491,6 +492,7 @@ const MessageRow = memo(function MessageRow({
 	onBranchMessage,
 	onDeleteMessage,
 	onTrajectoryMessage,
+	onCreateTask,
 	onSelectMessage,
 	actionsEnabled = false,
 	holds,
@@ -520,6 +522,7 @@ const MessageRow = memo(function MessageRow({
 	onBranchMessage?: (message: MessageView) => void;
 	onDeleteMessage?: (message: MessageView) => Promise<void>;
 	onTrajectoryMessage?: (message: MessageView) => void;
+	onCreateTask?: (message: MessageView) => void;
 	onSelectMessage?: (message: MessageView) => void;
 	actionsEnabled?: boolean;
 	holds?: readonly HoldView[];
@@ -772,6 +775,7 @@ const MessageRow = memo(function MessageRow({
 					onDelete={onDeleteMessage}
 					onSelect={onSelectMessage}
 					onTrajectory={onTrajectoryMessage && canShowTrajectory(message) ? onTrajectoryMessage : undefined}
+					onCreateTask={onCreateTask}
 				/>
 			</span>
 		) : null;
@@ -957,6 +961,7 @@ export function MessageList({
 	onBranchMessage,
 	onDeleteMessage,
 	onTrajectoryMessage,
+	onCreateTask,
 	holds,
 	cancelingHoldId,
 	onCancelHold,
@@ -1104,8 +1109,14 @@ export function MessageList({
 		},
 		[selectionMode, toggleSelection],
 	);
-	const actionHandlers = useRef({ onReplyMessage, onBranchMessage, onDeleteMessage, onTrajectoryMessage });
-	actionHandlers.current = { onReplyMessage, onBranchMessage, onDeleteMessage, onTrajectoryMessage };
+	const actionHandlers = useRef({
+		onReplyMessage,
+		onBranchMessage,
+		onDeleteMessage,
+		onTrajectoryMessage,
+		onCreateTask,
+	});
+	actionHandlers.current = { onReplyMessage, onBranchMessage, onDeleteMessage, onTrajectoryMessage, onCreateTask };
 	const hoverReply = useCallback((message: MessageView): void => {
 		actionHandlers.current.onReplyMessage?.(message);
 	}, []);
@@ -1119,6 +1130,9 @@ export function MessageList({
 	}, []);
 	const hoverTrajectory = useCallback((message: MessageView): void => {
 		actionHandlers.current.onTrajectoryMessage?.(message);
+	}, []);
+	const hoverCreateTask = useCallback((message: MessageView): void => {
+		actionHandlers.current.onCreateTask?.(message);
 	}, []);
 	const actionsEnabled = Boolean(onReplyMessage && onBranchMessage && onDeleteMessage);
 	const enterSelection = useCallback((message: MessageView): void => {
@@ -1249,6 +1263,7 @@ export function MessageList({
 					onBranchMessage={hoverBranch}
 					onDeleteMessage={hoverDelete}
 					onTrajectoryMessage={onTrajectoryMessage ? hoverTrajectory : undefined}
+					onCreateTask={onCreateTask ? hoverCreateTask : undefined}
 					onSelectMessage={enterSelection}
 					actionsEnabled={actionsEnabled}
 					holds={holds}
@@ -1328,6 +1343,7 @@ export function MessageList({
 					? (message) => onTrajectoryMessage(message)
 					: undefined
 			}
+			onCreateTask={onCreateTask}
 		/>
 		<ForwardSelectionDialog
 			open={forwardOpen}

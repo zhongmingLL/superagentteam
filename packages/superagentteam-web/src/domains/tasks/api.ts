@@ -28,6 +28,8 @@ export interface CreateTaskRequest {
 	why?: string;
 	ownerAgentId?: string;
 	relatedFeatureId?: string;
+	/** F095.10: operator-created task linked to a same-thread message. */
+	sourceMessageId?: string;
 	/** F096: GitHub PR URL or `owner/repo#123` to create a pr_tracking task. */
 	pr?: string;
 }
@@ -49,7 +51,8 @@ export interface TasksApi {
 		query?: { status?: TaskStatus; ownerAgentId?: string; limit?: number },
 	): Promise<TaskListResponse>;
 	listGlobal(query?: {
-		status?: TaskStatus;
+		/** `open` groups todo/doing/blocked (excludes done). */
+		status?: TaskStatus | "open";
 		kind?: TaskKind;
 		ownerAgentId?: string;
 		limit?: number;

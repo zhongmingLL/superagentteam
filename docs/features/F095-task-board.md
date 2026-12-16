@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定�
 
 # F095: Task 任务板 — thread-scoped 工作项（毛线球等价物）
 
-> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）；F095.8 已合入（PR #523 merge `298bc525c`，砚砚 approve @ exact HEAD `daffc8115`，CI 7/7）；F095.9 已合入（PR #525 merge `bcd7c5981`，砚砚 approve @ exact HEAD `8969ea234`，CI 7/7）。** 本 feature 补齐
+> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）；F095.8 已合入（PR #523 merge `298bc525c`，砚砚 approve @ exact HEAD `daffc8115`，CI 7/7）；F095.9 已合入（PR #525 merge `bcd7c5981`，砚砚 approve @ exact HEAD `8969ea234`，CI 7/7）；F095.10（任务体验四件）实现中。** 本 feature 补齐
 > `docs/features/F089/clowder-dev-sop-action-gap.md` P0 #1 缺口：SAT 没有
 > 跨轮/跨会话的「工作项」实体，只有 thread goal（单目标）、SOP stage bulletin
 > （告示牌）和 scheduled trigger（定时唤醒）。
@@ -115,7 +115,7 @@ interface TaskItem {
 - `superagentteam_propose_schedule` 接受可选 `taskId`（沿用 F090 审批 → 物化 trigger 流程）。
 - trigger fire 时，handler 在注入消息后附带 task 上下文（如
   `Related task: task:<id> — <title> (status: doing)`），并在 `message.extra.taskRef` 留下 `{ taskId }`。
-- **默认不自动联动**：Task `done` 不自动取消/暂停 linked trigger（避免隐式状态机）；需要时由 agent/operator 单独 pause/remove trigger（v2 可加 `onTaskDone` 策略）。
+- **done 策略（F095.10 起）**：Task 转为 `done` 时自动 **暂停** active 的 linked trigger（不取消、不删除）；reopen 不自动恢复，需在 Schedule 手动恢复。无 linked trigger 时行为不变。
 - 反向链接：`list_tasks` 可返回 `linkedTriggers` 摘要（可选读投影）；Task 实体本身不存 trigger 列表（单一真相在 `scheduled_triggers`）。
 
 **为什么不合并：**
@@ -144,7 +144,7 @@ interface TaskItem {
 - [x] AC-1：Task 实体/tool/API 上线；`create/update/list` 支持 title/why/status/owner/relatedFeatureId，thread-scoped，revision CAS。
 - [x] AC-2：Task 创建/更新**不**创建 queue entry、不唤醒 agent、不授予任何权限或 execution 绑定（显式测试）。
 - [x] AC-3：ownerAgentId 校验（存在 + enabled）；空/disabled 拒绝；可 null 取消。
-- [x] AC-4：与 F086 的关系：`message_wake` 可选 `taskId` 同 thread 校验；fire 附 task 上下文 + `extra.taskRef`；Task done 不自动改 trigger。无 taskId 的 F086 行为完全不变。
+- [x] AC-4：与 F086 的关系：`message_wake` 可选 `taskId` 同 thread 校验；fire 附 task 上下文 + `extra.taskRef`；Task 转 done 自动暂停 active linked trigger（F095.10 起，不取消）；无 taskId 的 F086 行为完全不变。
 - [x] AC-5：Hub thread 任务面板 + operator API 可用（创建/改状态/改 owner/列表）。
 - [x] AC-6：A2A 工具 schema/allowlist/loop-guard/幂等测试与 F095 专测、全量回归通过。
 - [x] AC-7：文档同步（backlog、F095、F086 交叉引用、SOP 动作缺口清单）。
@@ -174,7 +174,7 @@ interface TaskItem {
 - 落地：
   - shared：`task.ts`（`TaskItem/TaskView/TaskListResult/LinkedTriggerSummary`）、`MessageWakePayload.taskId`、`SchedulerCreateProposal.taskId`、`message.extra.taskRef`。
   - daemon：migration 020 `tasks`；`domains/tasks/{store,service,errors}.ts`；A2A 工具 `create_task` / `update_task` / `list_tasks`（surface + allowlist + control dispatch + loop guard：`list_tasks` non-substantive）；`api/routes/tasks.ts` + `api/browser.ts`（`GET/POST /api/threads/:id/tasks`、`PATCH /api/threads/:id/tasks/:taskId`）；change topic `tasks`。
-  - schedule link（F095.3）：`message_wake.taskId`（同 thread 校验）→ fire 时消息附 `关联任务：…` + `extra.taskRef`；`list_tasks` 返回 `linkedTriggers` 投影；Task done 不自动改 trigger；`propose_schedule` / operator API 支持 taskId。
+  - schedule link（F095.3）：`message_wake.taskId`（同 thread 校验）→ fire 时消息附 `关联任务：…` + `extra.taskRef`；`list_tasks` 返回 `linkedTriggers` 投影；Task done 不自动改 trigger（F095.10 起改为自动暂停）；`propose_schedule` / operator API 支持 taskId。
   - web：`domains/tasks/{api,store}.ts`、`components/tasks/TasksPane.tsx`、RightRail `tasks` surface 接入（移除 placeholder）；ThreadPage 按 `tasks` topic 刷新。
   - guard：`scripts/check-legacy-boundary.mjs` 将 `tasks` 移出冻结表名（F095 thread-scoped 工作项，非 task-first；其它 legacy 表/工具禁令不变），并更新自测样例。
   - 文档：F095 spec/plan（`docs/plans/0074-f095-task-board.md`）、DP-F095 decided、F089 缺口表 P0 #1 勾选、0005 工具表、F086 互链、BACKLOG、docs/README。
@@ -229,7 +229,7 @@ interface TaskItem {
 
 - **来源消息跳转**：任务卡在 `sourceMessageId` 存在时显示「来源消息」，点击导航到
   `/thread/<id>?message=<sourceMessageId>`（复用 ThreadPage 既有 focus 逻辑滚动定位）；agent 通过工具创建的任务
-  已在 F095.1 记录 `ctx.triggerMessageId`，operator 手动创建的任务 `sourceMessageId=null` 不显示入口。
+  已在 F095.1 记录 `ctx.triggerMessageId`；F095.10 起 operator 可从消息建任务带 `sourceMessageId`（表单建的任务仍为 null，不显示入口）。
 - **删除任务**：新增 `DELETE /api/threads/:id/tasks/:taskId`（CSRF + thread 归属校验），返回
   `{ deleted, taskId, detachedTriggerIds }`；UI 使用卡内两步确认（含关联触发器提醒）。
   删除前通过 `schedulerStore.detachTaskId()` 解除 `message_wake.taskId` 关联——触发器保留并继续按原内容 fire
@@ -280,3 +280,24 @@ interface TaskItem {
 完整证据：`docs/reports/2026-12-16-f095-task-ux.md`。
 
 - Review & merge：砚砚 review **approve，无 P2/P3**（定时触发闭环 / 停止跟踪 / list_tasks kind / 兼容性逐项核过）；PR CI 7/7 全绿；PR #525 merged `bcd7c5981`（merge tree `5c590a86e` 与 reviewed exact HEAD `8969ea234` 一致）；runtime 已部署 `bcd7c5981`。
+
+## F095.10 follow-up（2026-12-16：任务体验四件）
+
+> operator 2026-12-16 点选「先把这四个一起做了」。
+
+- **任务卡编辑 + expectedRevision CAS**：
+  - Hub 任务卡新增「编辑」内联表单（标题 / 说明 / 关联 Feature；Feature 客户端 `^F\d+$` 校验）；
+  - 状态、负责人、跟踪开关、编辑保存全部携带 `expectedRevision`；`PATCH` 返回 409 `task_revision_conflict` 时提示「任务已被更新，已刷新，请重试」并刷新列表（不静默覆盖）。
+- **从消息一键建任务**：
+  - 消息 hover 工具栏与移动端操作表新增「建任务」→ 弹窗预填标题（消息首个非空行，≤200）与说明（正文，≤2000），可选 Feature/负责人；
+  - operator `POST /api/threads/:id/tasks` 接受 `sourceMessageId`（校验为同 thread 且未删除的消息；跨 thread/不存在/空白 → 400）；agent 仍使用触发消息 `ctx.triggerMessageId`；
+  - 创建成功后自动打开当前 thread 的 Workspace 任务面板；任务卡显示「来源消息」可跳回原话。
+- **done 自动暂停关联定时触发**：
+  - `TaskService.update` 在状态从非 done 转为 done 时，暂停该任务所有 `active` 的 linked trigger（`pauseTrigger`，不取消、不解绑）；reopen 不自动恢复；
+  - 任务卡标 done 后若有触发器被暂停，显示提示「任务已完成，已暂停关联的定时触发（N 个，可在 Schedule 恢复）」；`update_task` 工具说明同步。
+- **已完成折叠 + 全局默认未完成**：
+  - TasksPane：未完成任务正常列出；已完成默认折叠为「已完成 ×N」按钮，点击展开/收起；
+  - `GET /api/global-tasks?status=open`（todo/doing/blocked，排除 done）；TasksPage 状态 tab 为「未完成（默认）/ 全部 / 待办 / 进行中 / 阻塞 / 完成」；
+  - 未做真归档（无 `archivedAt` 字段/迁移）。
+
+完整证据：`docs/reports/2026-12-17-f095-task-polish.md`。

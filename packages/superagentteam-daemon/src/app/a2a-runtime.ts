@@ -156,6 +156,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		store: taskStore,
 		threads,
 		registry: deps.registry,
+		messages,
 		schedulerStore,
 		changeBus: deps.changeBus,
 		clock,

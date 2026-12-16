@@ -18,9 +18,10 @@ export interface TasksState {
 		why?: string;
 		ownerAgentId?: string;
 		relatedFeatureId?: string;
+		sourceMessageId?: string;
 		pr?: string;
 	}): Promise<TaskView>;
-	update(taskId: string, patch: Omit<UpdateTaskRequest, "expectedRevision">): Promise<TaskView>;
+	update(taskId: string, patch: UpdateTaskRequest): Promise<TaskView>;
 	remove(taskId: string): Promise<void>;
 	reset(): void;
 }

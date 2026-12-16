@@ -189,6 +189,19 @@ describe("F095.8 global tasks operator API", () => {
 		const limitedBody = (await limited.json()) as { total: number; tasks: unknown[] };
 		expect(limitedBody.total).toBe(3);
 		expect(limitedBody.tasks).toHaveLength(1);
+
+		const done = await fetch(`${base}/api/threads/t1/tasks/${encodeURIComponent(first.id)}`, {
+			method: "PATCH",
+			headers: headers(auth),
+			body: JSON.stringify({ status: "done" }),
+		});
+		expect(done.status).toBe(200);
+		const openOnly = await fetch(`${base}/api/global-tasks?status=open`, { headers: { cookie: auth.cookie } });
+		const openBody = (await openOnly.json()) as { total: number; tasks: Array<{ id: string }> };
+		expect(openBody.total).toBe(2);
+		expect(openBody.tasks.some((task) => task.id === first.id)).toBe(false);
+		const doneOnly = await fetch(`${base}/api/global-tasks?status=done`, { headers: { cookie: auth.cookie } });
+		await expect(doneOnly.json()).resolves.toMatchObject({ total: 1, tasks: [{ id: first.id }] });
 	});
 
 	it("validates global task filters and requires a session", async () => {

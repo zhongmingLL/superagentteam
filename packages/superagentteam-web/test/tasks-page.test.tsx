@@ -88,7 +88,7 @@ describe("F095.8 TasksPage", () => {
 		);
 
 		expect(screen.getByRole("heading", { name: "Tasks" })).toBeInTheDocument();
-		await waitFor(() => expect(load).toHaveBeenCalledWith({}));
+		await waitFor(() => expect(load).toHaveBeenCalledWith({ status: "open" }));
 		expect(screen.getByTestId("global-tasks-summary")).toHaveTextContent("共 2 项");
 		expect(screen.getByTestId("global-task-task:1")).toHaveTextContent("检查 CI");
 		expect(screen.getByTestId("global-task-task:1")).toHaveTextContent("Agent A1");
@@ -100,6 +100,9 @@ describe("F095.8 TasksPage", () => {
 
 		const threadLink = screen.getByRole("link", { name: "Thread One" });
 		expect(threadLink).toHaveAttribute("href", "/thread/t1?pane=tasks");
+
+		fireEvent.click(screen.getByRole("tab", { name: "全部" }));
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({}));
 
 		fireEvent.click(screen.getByRole("tab", { name: "阻塞" }));
 		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "blocked" }));
@@ -121,7 +124,7 @@ describe("F095.8 TasksPage", () => {
 				<TasksPage />
 			</MemoryRouter>,
 		);
-		expect(screen.getByText(/还没有任务/)).toBeInTheDocument();
+		expect(screen.getByText(/没有未完成任务/)).toBeInTheDocument();
 
 		fireEvent.click(screen.getByRole("tab", { name: "阻塞" }));
 		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "blocked" }));

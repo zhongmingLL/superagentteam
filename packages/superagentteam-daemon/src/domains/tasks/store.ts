@@ -62,7 +62,8 @@ export interface ListGlobalTaskRecordsFilter {
 	/** Only threads owned by this user and not soft-deleted are included. */
 	createdBy: string;
 	kind?: TaskKind;
-	status?: TaskStatus;
+	/** `open` groups todo/doing/blocked (excludes done). */
+	status?: TaskStatus | "open";
 	ownerAgentId?: string;
 	limit?: number;
 }
@@ -179,8 +180,12 @@ export class TaskStore {
 			params.push(filter.kind);
 		}
 		if (filter.status !== undefined) {
-			clauses.push("tasks.status = ?");
-			params.push(filter.status);
+			if (filter.status === "open") {
+				clauses.push("tasks.status != 'done'");
+			} else {
+				clauses.push("tasks.status = ?");
+				params.push(filter.status);
+			}
 		}
 		if (filter.ownerAgentId !== undefined) {
 			clauses.push("tasks.owner_agent_id = ?");

@@ -107,7 +107,7 @@ test("F095.8 global Tasks page: aggregate, filter, and jump back to the thread t
 		const owner = url.searchParams.get("ownerAgentId");
 		const tasks = allTasks.filter(
 			(task) =>
-				(!status || task.status === status) &&
+				(!status || (status === "open" ? task.status !== "done" : task.status === status)) &&
 				(!kind || task.kind === kind) &&
 				(!owner || task.ownerAgentId === owner),
 		);
@@ -134,6 +134,8 @@ test("F095.8 global Tasks page: aggregate, filter, and jump back to the thread t
 
 	await page.goto("/tasks");
 	await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
+	await expect.poll(() => lastQuery).toContain("status=open");
+	await expect(page.getByRole("tab", { name: "未完成" })).toHaveAttribute("aria-selected", "true");
 	await expect(page.getByTestId("global-tasks-summary")).toHaveText("共 2 项");
 	const blockedTask = page.getByTestId("global-task-task:global-1");
 	await expect(blockedTask).toContainText("检查 CI");

@@ -12,6 +12,7 @@ related_features: [superagentteam/F095, superagentteam/F096, superagentteam/F089
 
 > Worktree: `/home/ming/agent/codeteam-f095-global-tasks`, branch `feat/f095-global-tasks`, base `e6aaba88e`.
 > Direction: operator 2026-12-16「task 相关的还有好多没有完成，先 task」；按 DP-F095-2 v2 做只读全局汇总。
+> Merge: PR #523 merged `298bc525c`（reviewed exact HEAD `daffc8115`, 砚砚 approve, CI 7/7）。
 
 ## 1. 交付
 
@@ -37,3 +38,16 @@ related_features: [superagentteam/F095, superagentteam/F096, superagentteam/F089
 - Playwright：全量 64 passed（1.2m），含新增 `f095-global-tasks`（跨 thread 聚合 + 筛选 + 跳回 thread 任务面板 + 390 无溢出）。
 - scripts：101 passed；静态门禁：`check:doc-index`（106 / 96）、`check:sop-definitions`、`check:prompt-assets`、`check:legacy-boundary`、`check:daemon-layout`、`check:ts-imports`、`check:entry-graphs`、`check:browser-smoke`、root `tsc --noEmit`、`check:web`、changed-file biome、`git diff --check`。
 - **冲突修正**：初版把聚合 API 放在 `GET /api/tasks`，全量回归触发 F016c legacy shell 守护（`/api/tasks` 是 task-first 夹具的 disabled 占位端点，预期返回 `{ disabled: true, tasks: [] }`）。已改为独立路径 **`GET /api/global-tasks`**，legacy 契约与测试保持原样。
+
+## 3. Review, merge & deployment
+
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `daffc8115` —— **approve**。
+  - ① API 作用域/权限：`threads.created_by = ?` + `threads.deleted_at IS NULL` 前置，过滤参数化，独立路径不碰 legacy `/api/tasks`；
+  - ② 只读边界 + N+1：无写操作、无新 A2A 工具；`linkedTriggers` 逐 task 查询受 LIMIT 有界，可接受；
+  - ③ 跳转链路：`?pane=tasks` 打开任务面板后清理 query；
+  - ④ Hub 页面：筛选/空态/错误态/390（CI e2e 覆盖）。
+  - **P3 复核**：砚砚称 `limit` 无上限；实读 `TaskService.listGlobal` → `readLimit(query.limit)`（`MAX_LIMIT = 200`，越界抛 `invalid_input` 400），daemon 测试已断言 `limit=201` → 400，P3 不成立，无需改代码。
+- **PR CI**：7/7 success（`changes` / `verify` / `tests` / `supply-chain` / `mcp-conformance` / `e2e-browser` / `build-check-test`）。
+- **Merge**：PR #523 merged `298bc525c`；merge tree `2be4848e3` 与 reviewed HEAD `daffc8115` tree 一致。
+- **post-merge push CI**：`49793862166`（`superagentteam-work` @ `298bc525c`）。
+- **Runtime**：`superagentteam-runtime` 已更新到 `298bc525c`（`build:offline` + production web rebuild），重启后 running / health ready（bootSequence 245）/ `--check-write` ok / web 200；web 产物含 `/api/global-tasks`；无新增 migration，未动 runtime data。

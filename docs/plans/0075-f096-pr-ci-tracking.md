@@ -44,3 +44,4 @@ related_features: [superagentteam/F095, superagentteam/F086]
 
 - `PrTrackingState.stoppedAt`；`PATCH task { trackingStopped }`；poller 跳过 stopped 任务；Hub PR 卡「停止跟踪 / 恢复跟踪」+ 已停止跟踪 chip。
 - 验证：daemon `f096-pr-tracking`（stop/resume + poller skip）、`f095-task-api`（PATCH 校验）；web `tasks-pane` / `tasks-page`；e2e `f095-task-ux`。
+- Outcome：PR #525 merged `bcd7c5981`（reviewed exact HEAD `8969ea234`，砚砚 approve，CI 7/7）；runtime 已部署 `bcd7c5981`。

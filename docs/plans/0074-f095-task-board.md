@@ -77,3 +77,8 @@ related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F090
 - 验证：daemon `f095-task-api` + `f096-pr-tracking`（含 poller stop/resume 与 list_tasks kind）；web 单测；
   Playwright `f095-task-ux`（触发跳转 / 加提醒 / 停止恢复 / 390）；静态门禁。
 - Outcome（收口时补 PR/merge 记录）：见 `docs/reports/2026-12-16-f095-task-ux.md`。
+
+### F095.9 outcome（2026-12-16）
+
+- PR #525 merged `bcd7c5981`（reviewed exact HEAD `8969ea234`，砚砚 approve，CI 7/7；merge tree `5c590a86e` 与 reviewed HEAD 一致）；runtime 已部署 `bcd7c5981`。
+- 交付：定时触发 UI 闭环（任务卡 `定时触发 ×N` 跳转、`加定时提醒` 预选、Schedule 关联任务下拉与展示、`?triggerId`/`?taskId`/`?new=1`）+ `list_tasks` schema `kind`；同批含 F096 停止跟踪。

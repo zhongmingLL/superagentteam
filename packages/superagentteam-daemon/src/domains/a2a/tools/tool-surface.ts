@@ -199,7 +199,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_update_task",
 		description:
-			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId). Ownership: only the task's owner or the operator can update an assigned task; any agent may claim an unassigned task by setting status=doing (the caller becomes owner) or assign it explicitly. The owner may reassign ownerAgentId (null releases). Pass expectedRevision for compare-and-swap. Marking done records who/when and the daemon verifies observable evidence (PR merged/closed or an approved SOP gate) — the task card shows verified vs agent-declared. Marking done also pauses active linked scheduled triggers (resume them manually in Schedule; reopening does not auto-resume). Pure tracking: no execution binding.",
+			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId, wait). Ownership: only the task's owner or the operator can update an assigned task; any agent may claim an unassigned task by setting status=doing (the caller becomes owner) or assign it explicitly. The owner may reassign ownerAgentId (null releases). Pass expectedRevision for compare-and-swap. Optional wait sets a one-shot condition on a work task: {source:'github_pr', pr:'owner/repo#123', expect:'merged'|'closed'|'ci_success'|'review_approved'} or {source:'deployment_revision', revision:'<sha>'}, optionally expiresAt (epoch ms); the daemon polls and wakes the owner once when it is met or expires, never changing task status. Pass wait=null to cancel; marking done cancels an active wait. Marking done records who/when and the daemon verifies observable evidence (PR merged/closed or an approved SOP gate) — the task card shows verified vs agent-declared. Marking done also pauses active linked scheduled triggers (resume them manually in Schedule; reopening does not auto-resume). Pure tracking: no execution binding.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -211,6 +211,17 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				status: { type: "string", enum: ["todo", "doing", "blocked", "done"] },
 				ownerAgentId: { type: ["string", "null"], minLength: 1, maxLength: 200 },
 				relatedFeatureId: { type: ["string", "null"], minLength: 1, maxLength: 120, pattern: "^F\\d+$" },
+				wait: {
+					type: ["object", "null"],
+					additionalProperties: false,
+					properties: {
+						source: { type: "string", enum: ["github_pr", "deployment_revision"] },
+						pr: { type: "string", minLength: 1, maxLength: 300 },
+						expect: { type: "string", enum: ["merged", "closed", "ci_success", "review_approved"] },
+						revision: { type: "string", minLength: 4, maxLength: 64, pattern: "^[0-9a-fA-F]{4,64}$" },
+						expiresAt: { type: "integer", minimum: 1 },
+					},
+				},
 				expectedRevision: { type: "integer", minimum: 1 },
 			},
 		},
@@ -218,7 +229,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_list_tasks",
 		description:
-			"List tasks in the current thread (optional kind / status / ownerAgentId filters; limit default 50, max 200). Each task includes linkedTriggers (scheduled triggers linked via message_wake.taskId) and completion (recorded who/when + system verification when done).",
+			"List tasks in the current thread (optional kind / status / ownerAgentId filters; limit default 50, max 200). Each task includes linkedTriggers (scheduled triggers linked via message_wake.taskId), completion (recorded who/when + system verification when done), and wait (one-shot wait condition/status when set).",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,

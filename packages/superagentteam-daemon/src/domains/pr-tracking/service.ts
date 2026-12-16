@@ -10,7 +10,13 @@ import type { MessageStore } from "../messages/store.ts";
 import type { QueueLedgerStore } from "../queue/ledger/store.ts";
 import type { TaskStore } from "../tasks/store.ts";
 import type { ThreadStore } from "../threads/store.ts";
-import { computePrFingerprint, type PrFetcher, type PrObservedComment } from "./github.ts";
+import {
+	computePrFingerprint,
+	type PrFetchCache,
+	type PrFetcher,
+	type PrObservedComment,
+	type PrObservedState,
+} from "./github.ts";
 
 export const DEFAULT_PR_POLL_INTERVAL_MS = 60_000;
 const MAX_WAKE_COMMENTS = 5;
@@ -125,7 +131,7 @@ export class PrTrackingService {
 	}
 
 	/** Poll every active (non-terminal) PR-tracking task once. */
-	async pollOnce(now = this.clock()): Promise<number> {
+	async pollOnce(now = this.clock(), fetchCache?: PrFetchCache): Promise<number> {
 		if (this.polling) return 0;
 		this.polling = true;
 		let changed = 0;
@@ -136,7 +142,7 @@ export class PrTrackingService {
 				if (tracking.stoppedAt !== undefined) continue;
 				if (tracking.state === "merged" || tracking.state === "closed") continue;
 				try {
-					const observed = await this.deps.fetcher.fetchPr(tracking.url);
+					const observed = await this.fetchPr(tracking.url, fetchCache);
 					const fingerprint = computePrFingerprint(observed);
 					const firstObservation = tracking.fingerprint === undefined;
 					const observedComments = observed.comments;
@@ -222,6 +228,15 @@ export class PrTrackingService {
 		const thread = this.deps.threads.get(task.threadId);
 		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) return null;
 		return agent.id;
+	}
+
+	private fetchPr(url: string, cache?: PrFetchCache): Promise<PrObservedState> {
+		if (!cache) return this.deps.fetcher.fetchPr(url);
+		const hit = cache.get(url);
+		if (hit) return hit;
+		const pending = this.deps.fetcher.fetchPr(url);
+		cache.set(url, pending);
+		return pending;
 	}
 
 	private appendWake(

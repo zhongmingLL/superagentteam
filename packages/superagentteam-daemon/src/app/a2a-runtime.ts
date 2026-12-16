@@ -43,7 +43,15 @@ import {
 	type SopTurnPlanner,
 } from "../domains/sop-platform/sop-turn-plan.ts";
 import { ResponseDraftStore } from "../domains/streaming/store.ts";
-import { TaskNudgeService, TaskService, TaskStore } from "../domains/tasks/index.ts";
+import {
+	createRunningRevisionSource,
+	type DeploymentRevisionSource,
+	TaskNudgeService,
+	TaskService,
+	TaskStore,
+	TaskWaitService,
+	TaskWatcherService,
+} from "../domains/tasks/index.ts";
 import { ThreadStore } from "../domains/threads/store.ts";
 import { WorkerPool, type WorkerSpawnPort } from "../domains/workers/pool.ts";
 import { WorkerBindingStore, WorkerStore } from "../domains/workers/store.ts";
@@ -79,6 +87,11 @@ export interface A2ARuntimeDeps {
 	/** F096: test seam for the PR/CI poller fetcher and interval. */
 	prFetcher?: PrFetcher;
 	prTrackingIntervalMs?: number;
+	/** F095.12: test seam for task waits and the unified watcher loop. */
+	deploymentRevisionSource?: DeploymentRevisionSource;
+	taskWatchIntervalMs?: number;
+	/** F095.12: self revision used by the default deployment_revision wait source. */
+	runningRevision?: string;
 	/** F095.11: test seam for the task staleness nudger. */
 	taskNudgeIntervalMs?: number;
 	taskNudgeDoingStaleMs?: number;
@@ -131,6 +144,10 @@ export interface A2ARuntime {
 	tasks: TaskService;
 	/** F096: PR/CI tracking poller. */
 	prTracking: PrTrackingService;
+	/** F095.12: one-shot task-level waits. */
+	taskWait: TaskWaitService;
+	/** F095.12: unified watcher loop (PR tracking track + task wait await). */
+	taskWatcher: TaskWatcherService;
 	/** F095.11: stale work-task nudger (system harness). */
 	taskNudge: TaskNudgeService;
 	holdStore: HoldStore;
@@ -180,6 +197,29 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		changeBus: deps.changeBus,
 		clock,
 		...(deps.prTrackingIntervalMs !== undefined ? { intervalMs: deps.prTrackingIntervalMs } : {}),
+	});
+	const taskWait = new TaskWaitService({
+		db,
+		tasks: taskStore,
+		threads,
+		messages,
+		queue,
+		registry: deps.registry,
+		prFetcher: deps.prFetcher ?? new GhPrFetcher(),
+		deploymentSource:
+			deps.deploymentRevisionSource ?? createRunningRevisionSource(() => deps.runningRevision ?? null),
+		changeBus: deps.changeBus,
+		clock,
+	});
+	const taskWatcher = new TaskWatcherService({
+		prTracking,
+		taskWait,
+		clock,
+		...(deps.taskWatchIntervalMs !== undefined
+			? { intervalMs: deps.taskWatchIntervalMs }
+			: deps.prTrackingIntervalMs !== undefined
+				? { intervalMs: deps.prTrackingIntervalMs }
+				: {}),
 	});
 	const taskNudge = new TaskNudgeService({
 		store: taskStore,
@@ -491,6 +531,8 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		taskStore,
 		tasks,
 		prTracking,
+		taskWait,
+		taskWatcher,
 		taskNudge,
 		holdStore,
 		holds,

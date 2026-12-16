@@ -22,3 +22,18 @@ export {
 	TaskStore,
 	type UpdateTaskRecordPatch,
 } from "./store.ts";
+export {
+	createRunningRevisionSource,
+	DEFAULT_TASK_WAIT_INTERVAL_MS,
+	type DeploymentRevisionObservation,
+	type DeploymentRevisionSource,
+	revisionIncluded,
+	TaskWaitService,
+	type TaskWaitServiceDeps,
+} from "./wait.ts";
+export {
+	DEFAULT_TASK_WATCH_INTERVAL_MS,
+	type TaskWatcherDeps,
+	TaskWatcherService,
+	type TaskWatchSweepResult,
+} from "./watch.ts";

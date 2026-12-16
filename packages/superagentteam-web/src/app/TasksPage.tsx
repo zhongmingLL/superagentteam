@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 
 import { useAgentStore } from "@/domains/agent/store";
 import { useGlobalTasksStore } from "@/domains/tasks/global-store";
-import { PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS } from "@/domains/tasks/labels";
+import { PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS, waitSummary } from "@/domains/tasks/labels";
 import { TASK_STATUSES, TASK_STATUS_LABELS } from "@/domains/tasks/store";
 import { formatRelative } from "@/lib/time";
 import { CompletionBadge } from "@/components/tasks/CompletionBadge";
@@ -184,6 +184,18 @@ export function TasksPage() {
 												? `上次检查 ${formatRelative(task.prTracking.lastCheckedAt)}`
 												: "等待首次检查"}
 										</span>
+									</div>
+								) : null}
+								{task.wait ? (
+									<div className={`st-task-wait is-${task.wait.status}`} data-testid={`global-task-wait-${task.id}`}>
+										<span className="st-pr-chip is-wait" title={waitSummary(task.wait).title}>
+											{waitSummary(task.wait).label}
+										</span>
+										{task.wait.lastError ? (
+											<span className="st-pr-error" title={task.wait.lastError}>
+												同步失败
+											</span>
+										) : null}
 									</div>
 								) : null}
 								{task.why ? <p className="st-task-why">{task.why}</p> : null}

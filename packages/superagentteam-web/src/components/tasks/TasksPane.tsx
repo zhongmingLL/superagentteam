@@ -2,7 +2,7 @@ import type { TaskStatus, TaskView } from "@superagentteam/shared/types";
 import { useEffect, useState } from "react";
 
 import type { AgentView } from "@/domains/agent/api";
-import { PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS } from "@/domains/tasks/labels";
+import { PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS, waitSummary } from "@/domains/tasks/labels";
 import { TASK_STATUSES, TASK_STATUS_LABELS, useTasksStore } from "@/domains/tasks/store";
 import { ApiError } from "@/lib/api/client";
 import { formatRelative } from "@/lib/time";
@@ -139,6 +139,16 @@ export function TasksPane({
 			await updateTask(taskId, { ownerAgentId: next === "" ? null : next, expectedRevision });
 		} catch (error) {
 			await handleMutationError(error, "更新负责人失败");
+		}
+	};
+
+	const handleCancelWait = async (taskId: string, expectedRevision: number): Promise<void> => {
+		setActionError(undefined);
+		setStatusNotice(undefined);
+		try {
+			await updateTask(taskId, { wait: null, expectedRevision });
+		} catch (error) {
+			await handleMutationError(error, "取消等待失败");
 		}
 	};
 
@@ -316,6 +326,30 @@ export function TasksPane({
 						? ` · @${task.prTracking.lastComment.author}: ${commentPreview(task.prTracking.lastComment.body)}`
 						: ""}
 				</p>
+			) : null}
+			{task.wait ? (
+				<div className={`st-task-wait is-${task.wait.status}`} data-testid={`task-wait-${task.id}`}>
+					<span className="st-pr-chip is-wait" title={waitSummary(task.wait).title}>
+						{waitSummary(task.wait).label}
+					</span>
+					{task.wait.status === "active" && task.wait.lastCheckedAt ? (
+						<span className="st-pr-checked">上次检查 {formatRelative(task.wait.lastCheckedAt)}</span>
+					) : null}
+					{task.wait.lastError ? (
+						<span className="st-pr-error" title={task.wait.lastError}>
+							同步失败
+						</span>
+					) : null}
+					{task.wait.status === "active" ? (
+						<button
+							type="button"
+							className="st-task-pr-toggle"
+							onClick={() => void handleCancelWait(task.id, task.revision)}
+						>
+							取消等待
+						</button>
+					) : null}
+				</div>
 			) : null}
 			{task.why ? <p className="st-task-why">{task.why}</p> : null}
 			<div className="st-task-meta">

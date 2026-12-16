@@ -50,6 +50,8 @@ export interface A2ADaemonControlPlaneOptions {
 	readonly env?: Record<string, string | undefined>;
 	readonly clock?: () => number;
 	readonly processStartedAt?: number;
+	/** F095.12: running revision for deployment_revision task waits. */
+	readonly runningRevision?: string;
 	readonly onStreamEvent?: (event: AgentStreamEvent, threadId: string) => void;
 	readonly changeBus?: ChangeBus;
 	/** Local JSONL lifecycle log; omitted in tests that only assert stores. */
@@ -158,6 +160,7 @@ export class A2ADaemonControlPlane {
 				controlSocketPath: this.controlSocket,
 				clock: this.clock,
 				processStartedAt: options.processStartedAt ?? this.clock(),
+				...(options.runningRevision !== undefined ? { runningRevision: options.runningRevision } : {}),
 				promptTimeoutMs: options.promptTimeoutMs,
 				onStreamEvent: options.onStreamEvent,
 				onQueueAdmitted: () => {
@@ -194,7 +197,7 @@ export class A2ADaemonControlPlane {
 				this.recordLoopError(error);
 			}
 			this.runtime.scheduler.start();
-			this.runtime.prTracking.start();
+			this.runtime.taskWatcher.start();
 			this.runtime.taskNudge.start();
 			this.started = true;
 			this.sweepWorkerDirs();
@@ -266,7 +269,7 @@ export class A2ADaemonControlPlane {
 			// sweep records its own error; cleanup still proceeds.
 		}
 		this.runtime.scheduler.stop();
-		this.runtime.prTracking.stop();
+		this.runtime.taskWatcher.stop();
 		this.runtime.taskNudge.stop();
 		await this.runtime.pool.closeAll("daemon-shutdown").catch(() => {});
 		await this.runtime.control?.stop().catch(() => {});

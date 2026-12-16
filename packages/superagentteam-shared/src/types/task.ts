@@ -71,6 +71,42 @@ export interface TaskCompletion {
 	verification: TaskCompletionVerification;
 }
 
+/** F095.12: one-shot wait condition attached to a work task (wake owner when met). */
+export type TaskWaitSource = "github_pr" | "deployment_revision";
+export type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved";
+export type TaskWaitStatus = "active" | "satisfied" | "expired" | "cancelled";
+
+export interface TaskWaitCondition {
+	source: TaskWaitSource;
+	/** github_pr: canonical `owner/repo#123`. */
+	pr?: string;
+	/** github_pr expectation (default `merged`). */
+	expect?: TaskWaitExpectation;
+	/** deployment_revision: target commit revision (full or short sha). */
+	revision?: string;
+}
+
+export interface TaskWaitState {
+	condition: TaskWaitCondition;
+	status: TaskWaitStatus;
+	createdAt: number;
+	expiresAt?: number;
+	lastCheckedAt?: number;
+	lastError?: string;
+	satisfiedAt?: number;
+	cancelledAt?: number;
+	detail?: string;
+}
+
+/** F095.12: set/replace a wait condition via update_task. */
+export interface TaskWaitInput {
+	source: TaskWaitSource;
+	pr?: string;
+	expect?: TaskWaitExpectation;
+	revision?: string;
+	expiresAt?: number;
+}
+
 export interface TaskItem {
 	id: string;
 	threadId: string;
@@ -93,6 +129,8 @@ export interface TaskItem {
 	prTracking: PrTrackingState | null;
 	/** F095.11: completion record + system verification; null while not done. */
 	completion: TaskCompletion | null;
+	/** F095.12: one-shot wait condition (work tasks); null when none. */
+	wait: TaskWaitState | null;
 	revision: number;
 	createdAt: number;
 	updatedAt: number;

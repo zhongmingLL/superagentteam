@@ -12266,6 +12266,30 @@ button.st-task-triggers:hover {
 	color: var(--st-primary);
 }
 
+.st-pr-chip.is-wait {
+	color: var(--st-primary);
+}
+
+.st-task-wait {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	font-size: 11px;
+}
+
+.st-task-wait.is-satisfied .st-pr-chip.is-wait {
+	color: var(--st-success);
+}
+
+.st-task-wait.is-expired .st-pr-chip.is-wait {
+	color: var(--st-warning);
+}
+
+.st-task-wait.is-cancelled .st-pr-chip.is-wait {
+	color: var(--st-muted);
+}
+
 .st-pr-error {
 	color: var(--st-danger);
 }

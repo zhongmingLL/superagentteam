@@ -20,6 +20,7 @@ import { sopBindingMigration } from "./019-sop-binding.ts";
 import { taskBoardMigration } from "./020-tasks.ts";
 import { prTrackingMigration } from "./021-pr-tracking.ts";
 import { taskHarnessMigration } from "./022-task-harness.ts";
+import { taskWaitMigration } from "./023-task-wait.ts";
 
 /**
  * F018 migration unit. 0005 §4.2 defines the v1 table set; migrations are
@@ -55,6 +56,7 @@ export const F018_MIGRATIONS: readonly ControlMigration[] = [
 	taskBoardMigration,
 	prTrackingMigration,
 	taskHarnessMigration,
+	taskWaitMigration,
 ];
 
 export function assertF018MigrationSet(migrations: readonly ControlMigration[]): void {

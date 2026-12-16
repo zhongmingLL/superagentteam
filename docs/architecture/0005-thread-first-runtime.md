@@ -409,7 +409,8 @@ thread message / A2A tool
 | `superagentteam_list_agents` | 读 enabled agents 的最小花名册（可按 SOP / role / capabilityTier 过滤） | 无（过滤可选） | F093.3；只读、有界（默认 20 / 上限 50）、无 secret / account / model 细节 |
 | `superagentteam_create_task` | 创建 thread-scoped 工作项（任务） | `title` | F095；纯跟踪：不唤醒、不建 queue、不授权/绑执行；`ownerAgentId` 仅记录 |
 | `superagentteam_update_task` | 更新任务状态/标题/说明/负责人/F 引用 | `taskId` | F095；`status` 四态自由迁移；`expectedRevision` CAS；纯跟踪 |
-| `superagentteam_list_tasks` | 列出当前 thread 任务（可按 status/owner 过滤） | 无 | F095；只读、有界（limit 默认 50/上限 200）；含 `linkedTriggers` 投影 |
+| `superagentteam_list_tasks` | 列出当前 thread 任务（可按 kind/status/owner 过滤） | 无 | F095/F096；只读、有界（limit 默认 50/上限 200）；含 `linkedTriggers` 投影 |
+| `superagentteam_track_pr` | 把 GitHub PR 跟踪为 `kind=pr_tracking` 任务 | `pr`（URL 或 `owner/repo#123`） | F096；同 thread 幂等；daemon 用 `gh pr view` 只读轮询，状态变化唤醒 owner；不 merge / 不改 task status |
 
 约束：
 

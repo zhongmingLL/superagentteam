@@ -38,3 +38,10 @@ related_features: [superagentteam/F095, superagentteam/F093]
 - **PR CI**：`changes` / `verify` / `tests` / `supply-chain` / `mcp-conformance` / `e2e-browser` / `build-check-test` 7/7 success（run `49601337287`）。
 - **Merge**：PR #515 merged `78d2bb5ca`；merge tree `b2960143` 与 reviewed HEAD `4cd2424d1` tree 一致。
 - **Post-merge push CI**：`49601996382`（`superagentteam-work` @ `78d2bb5ca`）。
+
+## 4. Runtime deployment（2026-12-16）
+
+- **部署目标**：runtime `/home/ming/agent/superagentteam-runtime`（web `3005` / daemon `3014`，data `~/.superagentteam-runtime/data`，env `~/.config/superagentteam/runtime.env`）更新到 `superagentteam-work` @ `603e987ad`（含 F089.4–F095，100 commits；此前为 Dec 13 的 `main@3bf4116a7` 发布基线）。
+- **步骤**：`git checkout 603e987ad` → `NODE_ENV=development npm run build:offline` → `env -u NODE_ENV npm run build --workspace @superagentteam/web`（production bundle `831.68 kB`，避免 `NODE_ENV=development` 产出 1.2MB dev bundle）→ `runtime end` → 备份 `f018.db` → `runtime start --worktree ... --web-port 3005 --daemon-port 3014 --env-file ...`。
+- **验证**：`runtime status` = `running`（daemon/web pid alive + identity verified）；`--check-write` = `ok`（400 校验响应）；`/health` = `ready`、`runningRevision=603e987ad…`、`bootSequence=237`；web `3005` = 200、`/api/threads` = 200；DB migration 020 已应用（`tasks` 表 + 11 列）；Playwright 实机确认对话顶栏「任务」入口 → Workspace 任务面板「新建任务」/空态可见。
+- **数据备份**：`~/.superagentteam-runtime/data/f018.db.bak-f095-runtime-20261216T091436`（0600）。

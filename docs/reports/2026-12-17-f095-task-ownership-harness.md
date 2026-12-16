@@ -12,6 +12,7 @@ related_features: [superagentteam/F095, superagentteam/F093]
 
 > Worktree: `/home/ming/agent/codeteam-f095.11-task-ownership`, branch `feat/f095.11-task-ownership`, base `260f32b0d`.
 > Direction: operator 2026-12-16 —「任务的『领取 + 归属权限』可以做，同时系统要有 harness 进行辅助，更新状态还是交给 agent，系统主动催，不等自觉：后台定时扫 doing/blocked 长期没更新，唤醒 agent；agent 标 done 时记，系统需要校验」。
+> Merge: PR #531 merged `5ce567072`（reviewed exact HEAD `9e1992fcf`, 砚砚 approve, CI 7/7）。
 
 ## 1. 交付
 
@@ -37,3 +38,11 @@ related_features: [superagentteam/F095, superagentteam/F093]
 - daemon full：143 files passed / 4 skipped；913 tests passed / 5 skipped。
 - web unit：64 files / 364 passed（新增 TasksPane completion 徽标测试）。
 - 静态门禁：root `tsc --noEmit`、`check:web`、changed-file biome、`git diff --check`、`check:doc-index`。
+
+## 3. Review, merge & deployment
+
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `9e1992fcf` —— **approve，无 P2/P3**：ownership（仅 agent actor 受限、403 `task_not_owner`、auto-claim 三条件、转派/释放、CAS）、TaskNudgeService（阈值/冷却/升级/不改 status/revision/updatedAt/unassigned 跳过）、done 校验（`recordedAt >= createdAt`、COMPLETION_GATES 白名单、PR 实际状态、operator_confirmed、reopen 清空、不阻塞）、migration 022 + Hub 徽标 + L0 golden 逐项核过。
+- **PR CI**：7/7 success（`changes` / `verify` / `tests` / `supply-chain` / `mcp-conformance` / `e2e-browser` / `build-check-test`）。
+- **Merge**：PR #531 merged `5ce567072`；merge tree `486b4002a` 与 reviewed HEAD `9e1992fcf` tree 一致。
+- **post-merge push CI**：`49866182181`（`superagentteam-work` @ `5ce567072`）。
+- **Runtime**：`superagentteam-runtime` 已更新到 `5ce567072`（`build:offline` + production web rebuild 854.59 kB），重启后 running / health ready（bootSequence 253）/ `--check-write` ok / web 200 / `/api/threads` 200；migration 022 已应用（`completion_json` / `last_nudge_at` / `nudge_count`）；部署前备份 `f018.db.bak-f095.11-runtime-20261216T180039Z`（0600）。

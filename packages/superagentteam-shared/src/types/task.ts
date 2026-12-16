@@ -76,3 +76,13 @@ export interface TaskListResult {
 	tasks: TaskView[];
 	total: number;
 }
+
+/** F095.8: read-only cross-thread projection for the global Tasks page. */
+export interface GlobalTaskView extends TaskView {
+	threadTitle: string | null;
+}
+
+export interface GlobalTaskListResult {
+	tasks: GlobalTaskView[];
+	total: number;
+}

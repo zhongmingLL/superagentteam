@@ -1,4 +1,5 @@
 import type {
+	GlobalTaskListResult,
 	PrTrackingState,
 	TaskItem,
 	TaskKind,
@@ -46,6 +47,8 @@ export interface ListTasksQuery {
 	ownerAgentId?: unknown;
 	limit?: unknown;
 }
+
+export type ListGlobalTasksQuery = ListTasksQuery;
 
 function fail(code: ConstructorParameters<typeof TaskError>[0], message: string, status?: number): never {
 	throw new TaskError(code, message, status);
@@ -239,6 +242,31 @@ export class TaskService {
 		const result = this.deps.store.list({ threadId, kind, status, ownerAgentId, limit });
 		return {
 			tasks: result.tasks.map((task) => this.view(task)),
+			total: result.total,
+		};
+	}
+
+	/** F095.8: read-only cross-thread overview for the operator's live threads. */
+	listGlobal(query: ListGlobalTasksQuery, actor: TaskActor): GlobalTaskListResult {
+		const kind = query.kind === undefined || query.kind === null ? undefined : readKind(query.kind);
+		const status = query.status === undefined || query.status === null ? undefined : readStatus(query.status);
+		let ownerAgentId: string | undefined;
+		if (query.ownerAgentId !== undefined && query.ownerAgentId !== null) {
+			if (typeof query.ownerAgentId !== "string" || query.ownerAgentId.trim() === "") {
+				fail("invalid_input", "ownerAgentId must be a non-empty string");
+			}
+			ownerAgentId = query.ownerAgentId.trim();
+		}
+		const limit = readLimit(query.limit);
+		const result = this.deps.store.listGlobal({
+			createdBy: actor.userId,
+			kind,
+			status,
+			ownerAgentId,
+			limit,
+		});
+		return {
+			tasks: result.tasks.map(({ task, threadTitle }) => ({ ...this.view(task), threadTitle })),
 			total: result.total,
 		};
 	}

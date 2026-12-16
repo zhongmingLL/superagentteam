@@ -44,6 +44,7 @@ export function NavRail({ theme, onToggleTheme }: NavRailProps) {
 	const settingsActive = pathname.startsWith("/settings");
 	const threadsActive = pathname === "/" || pathname.startsWith("/thread/");
 	const scheduledActive = pathname.startsWith("/scheduled");
+	const tasksActive = pathname.startsWith("/tasks");
 	return (
 		<nav className="st-nav-rail" aria-label="主导航">
 			<Link className="st-nav-logo" to="/" aria-label="SuperAgentTeam 首页">
@@ -67,7 +68,14 @@ export function NavRail({ theme, onToggleTheme }: NavRailProps) {
 				<span className="st-nav-item-label">Schedule</span>
 			</Link>
 			<NeedsMeNavItem />
-			<RailButton icon="tasks" label="Tasks" disabled title="Tasks 页面尚未实现" />
+			<Link
+				className={`st-nav-item${tasksActive ? " is-active" : ""}`}
+				to="/tasks"
+				aria-current={tasksActive ? "page" : undefined}
+			>
+				<Icon name="tasks" size={18} />
+				<span className="st-nav-item-label">Tasks</span>
+			</Link>
 			<RailButton icon="memory" label="Memory" disabled title="Memory 页面尚未实现" />
 			<span className="st-nav-spacer" />
 			<RailButton

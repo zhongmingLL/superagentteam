@@ -43,8 +43,9 @@ export function AppShell() {
 	const activeThread = detail?.id === activeThreadId ? detail : threads.find((thread) => thread.id === activeThreadId);
 	const isSettings = location.pathname.startsWith("/settings");
 	const isScheduled = location.pathname.startsWith("/scheduled");
+	const isTasks = location.pathname.startsWith("/tasks");
 	const isNeedsMe = location.pathname.startsWith("/needs-me");
-	const isStandalone = isSettings || isScheduled || isNeedsMe;
+	const isStandalone = isSettings || isScheduled || isTasks || isNeedsMe;
 
 	usePolling(refresh, { intervalMs: 10_000 });
 	usePolling(refreshAgents, { intervalMs: 10_000 });

@@ -1,7 +1,7 @@
 import type { TaskView } from "@superagentteam/shared/types";
 import { describe, expect, it, vi } from "vitest";
 
-import type { TaskListResponse, TasksApi } from "@/domains/tasks/api";
+import { createTasksApi, type TaskListResponse, type TasksApi } from "@/domains/tasks/api";
 import { createTasksStore } from "@/domains/tasks/store";
 
 const TASK: TaskView = {
@@ -26,6 +26,7 @@ const TASK: TaskView = {
 function fakeApi(overrides: Partial<TasksApi> = {}): TasksApi {
 	return {
 		list: vi.fn(async (): Promise<TaskListResponse> => ({ threadId: "thread:1", tasks: [TASK], total: 1 })),
+		listGlobal: vi.fn(async () => ({ tasks: [], total: 0 })),
 		create: vi.fn(async () => ({ task: { ...TASK, id: "task:2", title: "新任务" } })),
 		update: vi.fn(async () => ({ task: { ...TASK, status: "doing" as const, revision: 2 } })),
 		remove: vi.fn(async () => ({ deleted: true, taskId: "task:1", detachedTriggerIds: [] })),
@@ -34,6 +35,13 @@ function fakeApi(overrides: Partial<TasksApi> = {}): TasksApi {
 }
 
 describe("F095 tasks store", () => {
+	it("builds the global tasks query against /api/global-tasks", async () => {
+		const get = vi.fn(async () => ({ tasks: [], total: 0 }));
+		const api = createTasksApi({ get, post: vi.fn(), request: vi.fn() } as never);
+		await api.listGlobal({ status: "blocked", kind: "work", ownerAgentId: "a1", limit: 100 });
+		expect(get).toHaveBeenCalledWith("/api/global-tasks?status=blocked&kind=work&ownerAgentId=a1&limit=100");
+	});
+
 	it("loads tasks and refreshes after create/update", async () => {
 		const api = fakeApi();
 		const store = createTasksStore({ api });

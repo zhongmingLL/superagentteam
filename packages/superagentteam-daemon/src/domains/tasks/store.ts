@@ -58,6 +58,25 @@ export interface ListTaskRecordsFilter {
 	limit?: number;
 }
 
+export interface ListGlobalTaskRecordsFilter {
+	/** Only threads owned by this user and not soft-deleted are included. */
+	createdBy: string;
+	kind?: TaskKind;
+	status?: TaskStatus;
+	ownerAgentId?: string;
+	limit?: number;
+}
+
+export interface GlobalTaskRecord {
+	task: TaskItem;
+	threadTitle: string | null;
+}
+
+export interface ListGlobalTaskRecordsResult {
+	tasks: GlobalTaskRecord[];
+	total: number;
+}
+
 function mapTask(row: TaskRow): TaskItem {
 	return {
 		id: row.task_id,
@@ -149,6 +168,42 @@ export class TaskStore {
 			.prepare("SELECT * FROM tasks WHERE thread_id = ? AND subject_key = ?")
 			.get(threadId, subjectKey) as TaskRow | undefined;
 		return row ? mapTask(row) : null;
+	}
+
+	/** F095.8: operator-wide read projection across the user's live threads. */
+	listGlobal(filter: ListGlobalTaskRecordsFilter): ListGlobalTaskRecordsResult {
+		const clauses = ["threads.created_by = ?", "threads.deleted_at IS NULL"];
+		const params: Array<string | number> = [filter.createdBy];
+		if (filter.kind !== undefined) {
+			clauses.push("tasks.kind = ?");
+			params.push(filter.kind);
+		}
+		if (filter.status !== undefined) {
+			clauses.push("tasks.status = ?");
+			params.push(filter.status);
+		}
+		if (filter.ownerAgentId !== undefined) {
+			clauses.push("tasks.owner_agent_id = ?");
+			params.push(filter.ownerAgentId);
+		}
+		const where = clauses.join(" AND ");
+		const totalRow = this.db
+			.prepare(`SELECT COUNT(*) AS count FROM tasks JOIN threads ON threads.id = tasks.thread_id WHERE ${where}`)
+			.get(...params) as { count: number };
+		const limit = filter.limit ?? 50;
+		const rows = this.db
+			.prepare(
+				`SELECT tasks.*, threads.title AS thread_title
+				 FROM tasks JOIN threads ON threads.id = tasks.thread_id
+				 WHERE ${where}
+				 ORDER BY tasks.updated_at DESC, tasks.task_id ASC
+				 LIMIT ?`,
+			)
+			.all(...params, limit) as unknown as Array<TaskRow & { thread_title: string | null }>;
+		return {
+			tasks: rows.map((row) => ({ task: mapTask(row), threadTitle: row.thread_title ?? null })),
+			total: totalRow.count,
+		};
 	}
 
 	listByKind(kind: TaskKind, limit = 200): TaskItem[] {

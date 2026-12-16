@@ -6,13 +6,13 @@ doc_kind: spec
 status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定时任务（F086），考虑 Task 与定时任务的关系。"
 ---
 
 # F095: Task 任务板 — thread-scoped 工作项（毛线球等价物）
 
-> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）。** 本 feature 补齐
+> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）；F095.8（全局任务总览）实现中。** 本 feature 补齐
 > `docs/features/F089/clowder-dev-sop-action-gap.md` P0 #1 缺口：SAT 没有
 > 跨轮/跨会话的「工作项」实体，只有 thread goal（单目标）、SOP stage bulletin
 > （告示牌）和 scheduled trigger（定时唤醒）。
@@ -43,10 +43,10 @@ source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定�
 
 ## Non-goals
 
-- 不做 `pr_tracking` / `issue_tracking` 等自动跟踪 Task（Clowder 的自动化 kind；后续按需另立）。
+- 不做 `issue_tracking` 等其它自动跟踪 kind（`pr_tracking` 见 F096）。
 - 不做 task 模板 / probe 自动解除 blocked（Clowder F233）/ dispatch gate（Clowder F193）。
 - 不做自动派活/唤醒（创建/更新 Task 不创建 queue entry；派活仍用 `post_message`）。
-- 不做全局任务看板（v1 thread-scoped；global 视图留 v2）。
+- 不做跨 thread 写操作（v1 thread-scoped；F095.8 只做全局只读汇总 + 跳回原对话）。
 - 不做 task-first 的 task-scope auth / task-bound worker / custody / execution ownership。
 - 不允许 cron 触发器按次生成 Task（v2 再评估）。
 
@@ -95,8 +95,8 @@ interface TaskItem {
 
 ### operator API + Hub
 
-- `GET /api/tasks?threadId=&status=&ownerAgentId=&limit=`、`POST /api/tasks`、`PATCH /api/tasks/:id`。
-- Hub：thread 右侧/侧栏「任务」面板（列表 + 状态 + owner + 新建/更新）；不新增独立全局页（v2）。
+- `GET /api/threads/:id/tasks?status=&ownerAgentId=&limit=`、`POST /api/threads/:id/tasks`、`PATCH /api/threads/:id/tasks/:taskId`。
+- Hub：thread 右侧/侧栏「任务」面板（列表 + 状态 + owner + 新建/更新）；全局只读总览见 F095.8（`/tasks`）。
 
 ## Task 与 F086 定时任务的关系（核心设计）
 
@@ -242,3 +242,22 @@ interface TaskItem {
 完整证据：`docs/reports/2026-12-16-f095-task-polish.md`。
 
 - Review & merge：砚砚 review **approve，无 P2/P3**（DELETE 语义与解链顺序、来源跳转、T10 滞留边界、relatedFeatureId 校验逐项核过）；PR CI 7/7 全绿；PR #519 merged `fcccdee6e`（merge tree 与 reviewed exact HEAD `6591a7059` 一致：`a6554640`）。
+
+## F095.8 follow-up（2026-12-16：全局任务总览）
+
+> operator 2026-12-16 定向：Task 相关还有未完成项，先把 task 收口。按 DP-F095-2 的 v2 说明
+> 做**跨 thread 只读汇总**，不在总览页做写操作（编辑仍回到原 thread 的任务面板）。
+
+- **Daemon API**：`GET /api/global-tasks`（operator session）——只聚合当前用户、未软删 thread 下的任务；
+  支持 `status` / `kind` / `ownerAgentId` / `limit`（1..200，默认 50）筛选，返回 `{ tasks, total }`，
+  每条 task 附 `threadTitle`；按 `updatedAt DESC, taskId ASC` 排序；非法参数 400，未登录 401。
+- **Shared/Store/Service**：`GlobalTaskView` / `GlobalTaskListResult`；`TaskStore.listGlobal`（SQL JOIN threads、
+  参数化过滤）；`TaskService.listGlobal`（复用 kind/status/owner/limit 校验 + `linkedTriggers` 投影）。
+- **Hub**：启用左侧 NavRail「Tasks」→ `/tasks`（standalone 页面）：
+  状态 tab（全部/待办/进行中/阻塞/完成）+ 类型筛选（工作项/PR 跟踪）+ 负责人筛选；
+  只读任务卡显示状态、标题、Feature pill、PR 状态徽标/链接、说明、来源对话标题、负责人、关联定时触发数、更新时间；
+  点击对话标题跳 `/thread/<id>?pane=tasks`，ThreadPage 自动打开该 thread 的 Workspace 任务面板并清理 query。
+  空态区分「还没有任务」/「没有符合筛选的任务」；支持刷新与 390 响应式布局。
+- **边界**：不新增/修改任务、不改变 thread-scoped 归属和权限；不新增 A2A 工具（agent 仍用 `list_tasks`）。
+
+完整证据：`docs/reports/2026-12-16-f095-global-tasks.md`。

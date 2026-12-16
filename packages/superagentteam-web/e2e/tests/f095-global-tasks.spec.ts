@@ -1,0 +1,167 @@
+import { expect, test } from "@playwright/test";
+
+interface MockGlobalTask {
+	id: string;
+	threadId: string;
+	threadTitle: string | null;
+	kind: "work" | "pr_tracking";
+	title: string;
+	why: string;
+	status: "todo" | "doing" | "blocked" | "done";
+	ownerAgentId: string | null;
+	createdBy: { kind: "operator"; userId: string };
+	sourceMessageId: string | null;
+	relatedFeatureId: string | null;
+	subjectKey: string | null;
+	prTracking: {
+		provider: "github";
+		repo: string;
+		number: number;
+		url: string;
+		state: "open";
+		ciStatus: "failure";
+		mergeable: "unknown";
+		reviewDecision: "changes_requested";
+		lastCheckedAt: number;
+	} | null;
+	revision: number;
+	createdAt: number;
+	updatedAt: number;
+	linkedTriggers: Array<{
+		triggerId: string;
+		kind: "once";
+		status: "active";
+		enabled: boolean;
+		nextFireAt: null;
+	}>;
+}
+
+test("F095.8 global Tasks page: aggregate, filter, and jump back to the thread task pane", async ({ page }) => {
+	const now = Date.now();
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/");
+	const threadOneLink = page.getByRole("link", { name: /F095 Tasks E2E/ }).first();
+	const threadTwoLink = page.getByRole("link", { name: /F052 Markdown E2E/ }).first();
+	await expect(threadOneLink).toBeVisible();
+	await expect(threadTwoLink).toBeVisible();
+	const threadOneId = decodeURIComponent((await threadOneLink.getAttribute("href"))!.split("/thread/")[1]!);
+	const threadTwoId = decodeURIComponent((await threadTwoLink.getAttribute("href"))!.split("/thread/")[1]!);
+
+	const allTasks: MockGlobalTask[] = [
+		{
+			id: "task:global-1",
+			threadId: threadOneId,
+			threadTitle: "F095 Tasks E2E",
+			kind: "work",
+			title: "检查 CI",
+			why: "等 PR 绿",
+			status: "blocked",
+			ownerAgentId: "a2a-agent-a",
+			createdBy: { kind: "operator", userId: "u1" },
+			sourceMessageId: null,
+			relatedFeatureId: "F095",
+			subjectKey: null,
+			prTracking: null,
+			revision: 1,
+			createdAt: now - 120_000,
+			updatedAt: now - 60_000,
+			linkedTriggers: [],
+		},
+		{
+			id: "task:global-pr",
+			threadId: threadTwoId,
+			threadTitle: "F052 Markdown E2E",
+			kind: "pr_tracking",
+			title: "acme/app#9",
+			why: "",
+			status: "todo",
+			ownerAgentId: null,
+			createdBy: { kind: "operator", userId: "u1" },
+			sourceMessageId: null,
+			relatedFeatureId: null,
+			subjectKey: "pr:acme/app#9",
+			prTracking: {
+				provider: "github",
+				repo: "acme/app",
+				number: 9,
+				url: "https://github.com/acme/app/pull/9",
+				state: "open",
+				ciStatus: "failure",
+				mergeable: "unknown",
+				reviewDecision: "changes_requested",
+				lastCheckedAt: now,
+			},
+			revision: 1,
+			createdAt: now - 60_000,
+			updatedAt: now - 30_000,
+			linkedTriggers: [{ triggerId: "sched:1", kind: "once", status: "active", enabled: true, nextFireAt: null }],
+		},
+	];
+
+	let lastQuery = "";
+	await page.route(/\/api\/global-tasks(\?.*)?$/, async (route) => {
+		const url = new URL(route.request().url());
+		lastQuery = url.search;
+		const status = url.searchParams.get("status");
+		const kind = url.searchParams.get("kind");
+		const owner = url.searchParams.get("ownerAgentId");
+		const tasks = allTasks.filter(
+			(task) =>
+				(!status || task.status === status) &&
+				(!kind || task.kind === kind) &&
+				(!owner || task.ownerAgentId === owner),
+		);
+		await route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({ tasks, total: tasks.length }),
+		});
+	});
+	await page.route(/\/api\/threads\/[^/]+\/tasks$/, async (route) => {
+		const request = route.request();
+		const threadId = decodeURIComponent(new URL(request.url()).pathname.split("/")[3] ?? "");
+		if (request.method() !== "GET") {
+			await route.fallback();
+			return;
+		}
+		const tasks = allTasks.filter((task) => task.threadId === threadId);
+		await route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({ threadId, tasks, total: tasks.length }),
+		});
+	});
+
+	await page.goto("/tasks");
+	await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
+	await expect(page.getByTestId("global-tasks-summary")).toHaveText("共 2 项");
+	const blockedTask = page.getByTestId("global-task-task:global-1");
+	await expect(blockedTask).toContainText("检查 CI");
+	await expect(blockedTask).toContainText("F095");
+	await expect(blockedTask).toContainText("A2A Agent A");
+	const prTask = page.getByTestId("global-task-task:global-pr");
+	await expect(prTask).toContainText("PR 跟踪");
+	await expect(prTask).toContainText("CI 失败");
+	await expect(prTask).toContainText("定时触发 ×1");
+
+	await page.getByRole("tab", { name: "阻塞" }).click();
+	await expect.poll(() => lastQuery).toContain("status=blocked");
+	await expect(page.getByTestId("global-tasks-summary")).toHaveText("共 1 项");
+	await expect(page.getByTestId("global-task-task:global-pr")).toHaveCount(0);
+
+	const jump = blockedTask.getByRole("link", { name: "F095 Tasks E2E" });
+	await expect(jump).toHaveAttribute("href", `/thread/${encodeURIComponent(threadOneId)}?pane=tasks`);
+	await page.getByRole("tab", { name: "全部" }).click();
+	await expect(blockedTask).toBeVisible();
+	await jump.click();
+	await expect(page.locator(".st-topbar-title")).toHaveText("F095 Tasks E2E");
+	await expect(page).not.toHaveURL(/pane=tasks/);
+	await expect(page.locator("section[aria-label='任务']")).toBeVisible();
+	await expect(page.locator("section[aria-label='任务']")).toContainText("检查 CI");
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/tasks");
+	await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
+	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+	expect(overflow).toBeLessThanOrEqual(1);
+});

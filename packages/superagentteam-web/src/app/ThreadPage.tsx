@@ -34,6 +34,7 @@ export function ThreadPage() {
 	const navigate = useNavigate();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const focusMessageId = searchParams.get("message");
+	const paneParam = searchParams.get("pane");
 	const detail = useThreadStore((state) => state.detail);
 	const threadList = useThreadStore((state) => state.threads);
 	const listThread = useThreadStore((state) => state.threads.find((item) => item.id === threadId));
@@ -146,6 +147,14 @@ export function ThreadPage() {
 		searchParams,
 		setSearchParams,
 	]);
+
+	useEffect(() => {
+		if (!threadId || paneParam !== "tasks") return;
+		useWorkspaceStore.getState().openFor(threadId, "tasks");
+		const next = new URLSearchParams(searchParams);
+		next.delete("pane");
+		setSearchParams(next, { replace: true });
+	}, [paneParam, searchParams, setSearchParams, threadId]);
 
 	useEffect(() => {
 		if (!threadId) return;

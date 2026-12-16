@@ -12101,6 +12101,22 @@ svg {
 	font-size: 11px;
 }
 
+.st-task-verified {
+	flex: none;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--st-surface-3);
+	font-size: 10px;
+}
+
+.st-task-verified.is-verified {
+	color: var(--st-success);
+}
+
+.st-task-verified.is-unverified {
+	color: var(--st-warning);
+}
+
 .st-task-why {
 	margin: 0;
 	color: var(--st-muted);

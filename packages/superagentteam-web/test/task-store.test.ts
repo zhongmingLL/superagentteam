@@ -17,6 +17,7 @@ const TASK: TaskView = {
 	relatedFeatureId: "F095",
 	subjectKey: null,
 	prTracking: null,
+	completion: null,
 	revision: 1,
 	createdAt: 1_000,
 	updatedAt: 1_000,

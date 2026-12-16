@@ -23,6 +23,7 @@ function task(overrides: Partial<GlobalTaskView> = {}): GlobalTaskView {
 		relatedFeatureId: "F095",
 		subjectKey: null,
 		prTracking: null,
+		completion: null,
 		revision: 1,
 		createdAt: 1_000,
 		updatedAt: Date.now() - 60_000,

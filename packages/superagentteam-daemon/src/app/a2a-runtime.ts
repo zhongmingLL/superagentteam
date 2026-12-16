@@ -43,7 +43,7 @@ import {
 	type SopTurnPlanner,
 } from "../domains/sop-platform/sop-turn-plan.ts";
 import { ResponseDraftStore } from "../domains/streaming/store.ts";
-import { TaskService, TaskStore } from "../domains/tasks/index.ts";
+import { TaskNudgeService, TaskService, TaskStore } from "../domains/tasks/index.ts";
 import { ThreadStore } from "../domains/threads/store.ts";
 import { WorkerPool, type WorkerSpawnPort } from "../domains/workers/pool.ts";
 import { WorkerBindingStore, WorkerStore } from "../domains/workers/store.ts";
@@ -79,6 +79,12 @@ export interface A2ARuntimeDeps {
 	/** F096: test seam for the PR/CI poller fetcher and interval. */
 	prFetcher?: PrFetcher;
 	prTrackingIntervalMs?: number;
+	/** F095.11: test seam for the task staleness nudger. */
+	taskNudgeIntervalMs?: number;
+	taskNudgeDoingStaleMs?: number;
+	taskNudgeBlockedStaleMs?: number;
+	taskNudgeCooldownMs?: number;
+	taskNudgeMaxOwnerNudges?: number;
 }
 
 export interface A2ARuntime {
@@ -125,6 +131,8 @@ export interface A2ARuntime {
 	tasks: TaskService;
 	/** F096: PR/CI tracking poller. */
 	prTracking: PrTrackingService;
+	/** F095.11: stale work-task nudger (system harness). */
+	taskNudge: TaskNudgeService;
 	holdStore: HoldStore;
 	holds: HoldService;
 	holdCommands: HoldCommandRunner | null;
@@ -172,6 +180,20 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		changeBus: deps.changeBus,
 		clock,
 		...(deps.prTrackingIntervalMs !== undefined ? { intervalMs: deps.prTrackingIntervalMs } : {}),
+	});
+	const taskNudge = new TaskNudgeService({
+		store: taskStore,
+		threads,
+		messages,
+		queue,
+		registry: deps.registry,
+		changeBus: deps.changeBus,
+		clock,
+		...(deps.taskNudgeIntervalMs !== undefined ? { intervalMs: deps.taskNudgeIntervalMs } : {}),
+		...(deps.taskNudgeDoingStaleMs !== undefined ? { doingStaleMs: deps.taskNudgeDoingStaleMs } : {}),
+		...(deps.taskNudgeBlockedStaleMs !== undefined ? { blockedStaleMs: deps.taskNudgeBlockedStaleMs } : {}),
+		...(deps.taskNudgeCooldownMs !== undefined ? { cooldownMs: deps.taskNudgeCooldownMs } : {}),
+		...(deps.taskNudgeMaxOwnerNudges !== undefined ? { maxOwnerNudges: deps.taskNudgeMaxOwnerNudges } : {}),
 	});
 	const holdStore = new HoldStore(db);
 	const holds = new HoldService({
@@ -469,6 +491,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		taskStore,
 		tasks,
 		prTracking,
+		taskNudge,
 		holdStore,
 		holds,
 		holdCommands,

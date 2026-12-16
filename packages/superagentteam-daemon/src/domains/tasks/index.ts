@@ -1,5 +1,15 @@
 export { TaskError, type TaskErrorCode } from "./errors.ts";
 export {
+	DEFAULT_BLOCKED_STALE_MS,
+	DEFAULT_DOING_STALE_MS,
+	DEFAULT_MAX_OWNER_NUDGES,
+	DEFAULT_NUDGE_COOLDOWN_MS,
+	DEFAULT_TASK_NUDGE_INTERVAL_MS,
+	TaskNudgeService,
+	type TaskNudgeServiceDeps,
+	type TaskNudgeSweepResult,
+} from "./nudge.ts";
+export {
 	type ListTasksQuery,
 	type TaskActor,
 	TaskService,

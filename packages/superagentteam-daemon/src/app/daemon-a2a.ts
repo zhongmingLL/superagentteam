@@ -195,6 +195,7 @@ export class A2ADaemonControlPlane {
 			}
 			this.runtime.scheduler.start();
 			this.runtime.prTracking.start();
+			this.runtime.taskNudge.start();
 			this.started = true;
 			this.sweepWorkerDirs();
 			this.drainTimer = setInterval(() => {
@@ -266,6 +267,7 @@ export class A2ADaemonControlPlane {
 		}
 		this.runtime.scheduler.stop();
 		this.runtime.prTracking.stop();
+		this.runtime.taskNudge.stop();
 		await this.runtime.pool.closeAll("daemon-shutdown").catch(() => {});
 		await this.runtime.control?.stop().catch(() => {});
 		if (this.ownsDatabase) {

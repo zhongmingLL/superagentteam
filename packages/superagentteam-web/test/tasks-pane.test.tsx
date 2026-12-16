@@ -25,6 +25,7 @@ const TASK: TaskView = {
 	relatedFeatureId: "F095",
 	subjectKey: null,
 	prTracking: null,
+	completion: null,
 	revision: 1,
 	createdAt: 1_000,
 	updatedAt: Date.now(),
@@ -311,5 +312,45 @@ describe("F095 TasksPane", () => {
 		await waitFor(() =>
 			expect(screen.getByRole("status")).toHaveTextContent("已暂停关联的定时触发（1 个"),
 		);
+	});
+
+	it("shows system-verified vs agent-declared completion badges", () => {
+		const verified: TaskView = {
+			...TASK,
+			id: "task:verified",
+			title: "已验证任务",
+			status: "done",
+			completion: {
+				completedBy: { kind: "agent", agentId: "a1" },
+				completedAt: 2_000,
+				verification: {
+					status: "verified",
+					method: "gate_approved",
+					checkedAt: 2_000,
+					detail: "review_gate approved by a2",
+				},
+			},
+		};
+		const unverified: TaskView = {
+			...TASK,
+			id: "task:unverified",
+			title: "未验证任务",
+			status: "done",
+			completion: {
+				completedBy: { kind: "agent", agentId: "a1" },
+				completedAt: 2_000,
+				verification: { status: "unverified", method: "none", checkedAt: 2_000 },
+			},
+		};
+		useTasksStore.setState({
+			threadId: "t1",
+			tasks: [verified, unverified],
+			total: 2,
+			status: "ready",
+		});
+		render(<TasksPane threadId="t1" agents={agents} />);
+		fireEvent.click(screen.getByRole("button", { name: /已完成 ×2/ }));
+		expect(screen.getByTestId("task-completion-task:verified")).toHaveTextContent("✓ 系统确认");
+		expect(screen.getByTestId("task-completion-task:unverified")).toHaveTextContent("未验证（agent 自报）");
 	});
 });

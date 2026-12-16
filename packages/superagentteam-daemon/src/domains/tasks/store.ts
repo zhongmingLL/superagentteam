@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import type { PrTrackingState, TaskCreator, TaskItem, TaskKind, TaskStatus } from "@superagentteam/shared/types";
+import type {
+	PrTrackingState,
+	TaskCompletion,
+	TaskCreator,
+	TaskItem,
+	TaskKind,
+	TaskStatus,
+} from "@superagentteam/shared/types";
 
 import { TaskError } from "./errors.ts";
 
@@ -21,6 +28,9 @@ interface TaskRow {
 	related_feature_id: string | null;
 	subject_key: string | null;
 	tracking_json: string | null;
+	completion_json: string | null;
+	last_nudge_at: number | null;
+	nudge_count: number;
 	revision: number;
 	created_at: number;
 	updated_at: number;
@@ -48,6 +58,7 @@ export interface UpdateTaskRecordPatch {
 	status?: TaskStatus;
 	ownerAgentId?: string | null;
 	relatedFeatureId?: string | null;
+	completion?: TaskCompletion | null;
 }
 
 export interface ListTaskRecordsFilter {
@@ -92,6 +103,7 @@ function mapTask(row: TaskRow): TaskItem {
 		relatedFeatureId: row.related_feature_id,
 		subjectKey: row.subject_key ?? null,
 		prTracking: row.tracking_json ? (JSON.parse(row.tracking_json) as PrTrackingState) : null,
+		completion: row.completion_json ? (JSON.parse(row.completion_json) as TaskCompletion) : null,
 		revision: row.revision,
 		createdAt: row.created_at,
 		updatedAt: row.updated_at,
@@ -227,6 +239,31 @@ export class TaskStore {
 		return result.changes > 0 ? this.get(taskId) : null;
 	}
 
+	/** F095.11: harness bookkeeping (nudge timestamps) without touching updated_at/revision. */
+	updateHarness(taskId: string, patch: { lastNudgeAt: number | null; nudgeCount: number }): TaskItem | null {
+		const result = this.db
+			.prepare("UPDATE tasks SET last_nudge_at = ?, nudge_count = ? WHERE task_id = ?")
+			.run(patch.lastNudgeAt, patch.nudgeCount, taskId);
+		return result.changes > 0 ? this.get(taskId) : null;
+	}
+
+	/** F095.11: work tasks that could be stale-nudged (owner present, open status). */
+	listNudgeCandidates(limit = 500): Array<{ task: TaskItem; lastNudgeAt: number | null; nudgeCount: number }> {
+		const bounded = Math.max(1, Math.min(limit, 500));
+		const rows = this.db
+			.prepare(
+				`SELECT * FROM tasks
+				 WHERE kind = 'work' AND status IN ('doing', 'blocked') AND owner_agent_id IS NOT NULL
+				 ORDER BY updated_at ASC, task_id ASC LIMIT ?`,
+			)
+			.all(bounded) as unknown as TaskRow[];
+		return rows.map((row) => ({
+			task: mapTask(row),
+			lastNudgeAt: row.last_nudge_at ?? null,
+			nudgeCount: row.nudge_count ?? 0,
+		}));
+	}
+
 	update(taskId: string, patch: UpdateTaskRecordPatch, expectedRevision: number | undefined, now: number): TaskItem {
 		const current = this.get(taskId);
 		if (!current) throw new TaskError("task_not_found", `task ${taskId} not found`, 404);
@@ -243,13 +280,24 @@ export class TaskStore {
 			status: patch.status ?? current.status,
 			ownerAgentId: patch.ownerAgentId !== undefined ? patch.ownerAgentId : current.ownerAgentId,
 			relatedFeatureId: patch.relatedFeatureId !== undefined ? patch.relatedFeatureId : current.relatedFeatureId,
+			completion: patch.completion !== undefined ? patch.completion : current.completion,
 		};
 		this.db
 			.prepare(
 				`UPDATE tasks SET title = ?, why = ?, status = ?, owner_agent_id = ?, related_feature_id = ?,
+					completion_json = ?, last_nudge_at = NULL, nudge_count = 0,
 					revision = revision + 1, updated_at = ? WHERE task_id = ?`,
 			)
-			.run(next.title, next.why, next.status, next.ownerAgentId, next.relatedFeatureId, now, taskId);
+			.run(
+				next.title,
+				next.why,
+				next.status,
+				next.ownerAgentId,
+				next.relatedFeatureId,
+				next.completion ? JSON.stringify(next.completion) : null,
+				now,
+				taskId,
+			);
 		return this.get(taskId)!;
 	}
 

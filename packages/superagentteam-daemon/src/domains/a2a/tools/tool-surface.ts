@@ -32,7 +32,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Your ordinary final answer is committed to this thread automatically. Do NOT call superagentteam_post_message just to publish your final answer; use it only for a separate mid-turn update or to wake another agent.",
 	"Use superagentteam_thread_context to read a bounded window before replying.",
 	"Use superagentteam_list_agents to find enabled agents outside the current thread roster by sopDefinitionId, roleId, or capabilityTier; it returns ids, names, mentions, SOP, role, and tier only (no credentials or model details).",
-	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done). Tasks are tracking records only: they never wake agents or grant execution/permissions — use superagentteam_post_message to hand off work.",
+	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing. Marking done records who/when and the daemon verifies observable evidence; tasks never bind execution — use superagentteam_post_message to hand off work.",
 	"Use superagentteam_track_pr to track a GitHub PR's CI/conflict/review state as a pr_tracking task. The daemon polls `gh pr view` read-only and wakes the owner when the observed state changes; it never performs a merge or changes task status.",
 	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody.",
 	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
@@ -183,7 +183,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_create_task",
 		description:
-			"Create a thread-scoped task (work item) to track persistent work across turns and sessions. Pure tracking: no wake, no queue entry, no execution, no permissions — use superagentteam_post_message to hand off work. Optional ownerAgentId records intent without waking. Returns the created task (id, status, owner, revision).",
+			"Create a thread-scoped task (work item) to track persistent work across turns and sessions. Pure tracking: no wake, no queue entry, no execution binding — use superagentteam_post_message to hand off work. Optional ownerAgentId assigns an owner; leave it empty to create an unassigned task that any agent can claim. Returns the created task (id, status, owner, revision).",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -199,7 +199,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_update_task",
 		description:
-			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId). Set ownerAgentId=null to unassign. Pass expectedRevision for compare-and-swap. Marking a task done pauses its active linked scheduled triggers (resume them manually in Schedule; reopening does not auto-resume). Pure tracking: no wake or execution side effects.",
+			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId). Ownership: only the task's owner or the operator can update an assigned task; any agent may claim an unassigned task by setting status=doing (the caller becomes owner) or assign it explicitly. The owner may reassign ownerAgentId (null releases). Pass expectedRevision for compare-and-swap. Marking done records who/when and the daemon verifies observable evidence (PR merged/closed or an approved SOP gate) — the task card shows verified vs agent-declared. Marking done also pauses active linked scheduled triggers (resume them manually in Schedule; reopening does not auto-resume). Pure tracking: no execution binding.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -218,7 +218,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_list_tasks",
 		description:
-			"List tasks in the current thread (optional kind / status / ownerAgentId filters; limit default 50, max 200). Each task includes linkedTriggers: scheduled triggers linked via message_wake.taskId (read-only projection).",
+			"List tasks in the current thread (optional kind / status / ownerAgentId filters; limit default 50, max 200). Each task includes linkedTriggers (scheduled triggers linked via message_wake.taskId) and completion (recorded who/when + system verification when done).",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,

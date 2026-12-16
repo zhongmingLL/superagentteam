@@ -6,6 +6,7 @@ import { PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS } from "@/domains/tasks
 import { TASK_STATUSES, TASK_STATUS_LABELS, useTasksStore } from "@/domains/tasks/store";
 import { ApiError } from "@/lib/api/client";
 import { formatRelative } from "@/lib/time";
+import { CompletionBadge } from "./CompletionBadge";
 
 export interface TasksPaneProps {
 	threadId: string;
@@ -255,6 +256,9 @@ export function TasksPane({
 				</select>
 				<span className="st-task-title">{task.title}</span>
 				{task.relatedFeatureId ? <span className="st-task-feature">{task.relatedFeatureId}</span> : null}
+				{task.status === "done" && task.completion ? (
+					<CompletionBadge taskId={task.id} completion={task.completion} />
+				) : null}
 			</div>
 			{task.kind === "pr_tracking" && task.prTracking ? (
 				<div className="st-task-pr" data-testid={`task-pr-${task.id}`}>

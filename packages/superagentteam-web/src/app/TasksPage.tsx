@@ -164,6 +164,9 @@ export function TasksPage() {
 												同步失败
 											</span>
 										) : null}
+										{task.prTracking.stoppedAt ? (
+											<span className="st-pr-chip is-stopped">已停止跟踪</span>
+										) : null}
 									</div>
 								) : null}
 								{task.why ? <p className="st-task-why">{task.why}</p> : null}

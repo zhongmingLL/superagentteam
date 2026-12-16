@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { type A2ARuntime, buildA2ARuntime } from "../src/app/a2a-runtime.ts";
 import { isSubstantiveTool } from "../src/domains/a2a/loop-guard.ts";
+import { describeA2AV1Tools } from "../src/domains/a2a/tools/tool-surface.ts";
 import { buildRegistry } from "../src/domains/agents/registry.ts";
 import {
 	deriveCiStatus,
@@ -384,6 +385,37 @@ describe("F096 PR-tracking poller", () => {
 		expect(world.runtime.taskStore.get(unowned.id)!.prTracking?.ciStatus).toBe("success");
 		expect(world.runtime.messages.getByThread("t1", 200)).toHaveLength(messagesBefore);
 	});
+
+	it("stops polling when trackingStopped is set and resumes when cleared", async () => {
+		let calls = 0;
+		const fetcher: PrFetcher = {
+			fetchPr: async () => {
+				calls += 1;
+				return observed({ ciStatus: "pending" });
+			},
+		};
+		const world = await makeWorld(fetcher);
+		const task = world.runtime.tasks.create(
+			"t1",
+			{ kind: "pr_tracking", pr: "acme/app#5", ownerAgentId: "a1" },
+			{ userId: "u1" },
+		);
+		world.setNow(10_000);
+		await world.runtime.prTracking.pollOnce(10_000);
+		expect(calls).toBe(1);
+
+		const stopped = world.runtime.tasks.update(task.id, { trackingStopped: true }, { userId: "u1" });
+		expect(stopped.prTracking?.stoppedAt).toBe(10_000);
+		expect(stopped.revision).toBe(task.revision);
+		expect(await world.runtime.prTracking.pollOnce(20_000)).toBe(0);
+		expect(calls).toBe(1);
+
+		world.setNow(30_000);
+		const resumed = world.runtime.tasks.update(task.id, { trackingStopped: false }, { userId: "u1" });
+		expect(resumed.prTracking?.stoppedAt).toBeUndefined();
+		await world.runtime.prTracking.pollOnce(30_000);
+		expect(calls).toBe(2);
+	});
 });
 
 describe("F096 track_pr A2A tool", () => {
@@ -406,5 +438,28 @@ describe("F096 track_pr A2A tool", () => {
 			sourceMessageId: "msg-trigger",
 		});
 		expect(isSubstantiveTool("superagentteam_track_pr")).toBe(true);
+	});
+
+	it("lists tasks filtered by kind and declares kind on the tool schema", async () => {
+		const world = await makeWorld({ fetchPr: async () => observed() });
+		const work = world.runtime.tasks.create("t1", { title: "普通任务" }, { userId: "u1" });
+		const pr = world.runtime.tasks.create("t1", { kind: "pr_tracking", pr: "acme/app#21" }, { userId: "u1" });
+		const result = await call(world.socketPath, {
+			type: "a2a_call",
+			workerId: "w1",
+			token: world.token,
+			toolName: "superagentteam_list_tasks",
+			input: { kind: "pr_tracking" },
+			piExtToolCallId: "list-kind-1",
+		});
+		expect(result.ok).toBe(true);
+		const listed = result.result as { tasks: Array<{ id: string; kind: string }>; total: number };
+		expect(listed.total).toBe(1);
+		expect(listed.tasks[0]).toMatchObject({ id: pr.id, kind: "pr_tracking" });
+		expect(listed.tasks.some((task) => task.id === work.id)).toBe(false);
+
+		const spec = describeA2AV1Tools().find((tool) => tool.name === "superagentteam_list_tasks")!;
+		const properties = (spec.inputSchema as { properties: Record<string, unknown> }).properties;
+		expect(properties.kind).toEqual({ type: "string", enum: ["work", "pr_tracking"] });
 	});
 });

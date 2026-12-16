@@ -85,6 +85,7 @@ export class PrTrackingService {
 			for (const task of this.deps.tasks.listByKind("pr_tracking", 500)) {
 				const tracking = task.prTracking;
 				if (!tracking) continue;
+				if (tracking.stoppedAt !== undefined) continue;
 				if (tracking.state === "merged" || tracking.state === "closed") continue;
 				try {
 					const observed = await this.deps.fetcher.fetchPr(tracking.url);

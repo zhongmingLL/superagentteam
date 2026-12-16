@@ -275,4 +275,56 @@ describe("F095 task operator API", () => {
 		});
 		await expect(workOnly.json()).resolves.toMatchObject({ total: 0, tasks: [] });
 	});
+
+	it("stops and resumes PR tracking through PATCH trackingStopped", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		const threadId = "thread:api-pr-stop";
+		runtime.threads.create({ id: threadId, projectPath: projectDir, createdBy: auth.userId, now: Date.now() });
+
+		const created = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/tasks`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({ pr: "acme/app#5" }),
+		});
+		const { task } = (await created.json()) as { task: { id: string; revision: number } };
+		const itemUrl = `${base}/api/threads/${encodeURIComponent(threadId)}/tasks/${encodeURIComponent(task.id)}`;
+
+		const stopped = await fetch(itemUrl, {
+			method: "PATCH",
+			headers: headers(auth),
+			body: JSON.stringify({ trackingStopped: true }),
+		});
+		expect(stopped.status).toBe(200);
+		const stoppedBody = (await stopped.json()) as {
+			task: { revision: number; prTracking: { stoppedAt?: number } };
+		};
+		expect(stoppedBody.task.prTracking.stoppedAt).toBeTypeOf("number");
+		expect(stoppedBody.task.revision).toBe(task.revision);
+
+		const resumed = await fetch(itemUrl, {
+			method: "PATCH",
+			headers: headers(auth),
+			body: JSON.stringify({ trackingStopped: false }),
+		});
+		const resumedBody = (await resumed.json()) as { task: { prTracking: { stoppedAt?: number } } };
+		expect(resumedBody.task.prTracking.stoppedAt).toBeUndefined();
+
+		const work = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/tasks`, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({ title: "普通任务" }),
+		});
+		const workTask = (await work.json()) as { task: { id: string } };
+		const invalid = await fetch(
+			`${base}/api/threads/${encodeURIComponent(threadId)}/tasks/${encodeURIComponent(workTask.task.id)}`,
+			{
+				method: "PATCH",
+				headers: headers(auth),
+				body: JSON.stringify({ trackingStopped: true }),
+			},
+		);
+		expect(invalid.status).toBe(400);
+	});
 });

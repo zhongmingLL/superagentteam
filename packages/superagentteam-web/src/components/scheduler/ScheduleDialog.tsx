@@ -1,8 +1,14 @@
-import type { CreateScheduledMessageWakeInput, ScheduledTriggerPreview } from "@superagentteam/shared/types";
+import type {
+	CreateScheduledMessageWakeInput,
+	ScheduledTriggerPreview,
+	TaskView,
+} from "@superagentteam/shared/types";
 import { useEffect, useMemo, useState } from "react";
 
 import type { AgentView } from "@/domains/agent/api";
 import { schedulerApi } from "@/domains/scheduler/api";
+import { tasksApi } from "@/domains/tasks/api";
+import { TASK_STATUS_LABELS } from "@/domains/tasks/store";
 import type { ThreadView } from "@/domains/thread/api";
 
 type ScheduleMode = "once" | "daily" | "weekly" | "custom";
@@ -12,6 +18,10 @@ export interface ScheduleDialogProps {
 	agents: AgentView[];
 	onClose: () => void;
 	onCreate: (input: CreateScheduledMessageWakeInput) => Promise<unknown>;
+	/** F095.9: preselect a thread (e.g. when opened from a task card). */
+	initialThreadId?: string;
+	/** F095.9: preselect a linked task in that thread. */
+	initialTaskId?: string;
 }
 
 const timezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -53,11 +63,25 @@ function scheduleLabel(mode: ScheduleMode, time: string, weekday: string): strin
 	return "一次";
 }
 
-export function ScheduleDialog({ threads, agents, onClose, onCreate }: ScheduleDialogProps) {
+export function ScheduleDialog({
+	threads,
+	agents,
+	onClose,
+	onCreate,
+	initialThreadId,
+	initialTaskId,
+}: ScheduleDialogProps) {
 	const enabledAgents = agents.filter((agent) => agent.enabled);
 	const visibleThreads = threads.filter((thread) => thread.deletedAt === null);
-	const [threadId, setThreadId] = useState(visibleThreads[0]?.id ?? "");
+	const [threadId, setThreadId] = useState(
+		visibleThreads.find((thread) => thread.id === initialThreadId)?.id ??
+			initialThreadId ??
+			visibleThreads[0]?.id ??
+			"",
+	);
 	const [agentId, setAgentId] = useState(enabledAgents[0]?.id ?? "");
+	const [taskId, setTaskId] = useState(initialTaskId ?? "");
+	const [threadTasks, setThreadTasks] = useState<TaskView[]>([]);
 	const [content, setContent] = useState("");
 	const [mode, setMode] = useState<ScheduleMode>("daily");
 	const [time, setTime] = useState("09:00");
@@ -81,6 +105,30 @@ export function ScheduleDialog({ threads, agents, onClose, onCreate }: ScheduleD
 		if (!expression) return null;
 		return { kind: "cron" as const, expression, timezone: customTimezone };
 	}, [mode, date, time, expression, customTimezone]);
+
+	useEffect(() => {
+		if (!threadId) {
+			setThreadTasks([]);
+			return;
+		}
+		let cancelled = false;
+		void tasksApi
+			.list(threadId)
+			.then((body) => {
+				if (cancelled) return;
+				setThreadTasks(body.tasks);
+				setTaskId((current) =>
+					current !== "" && !body.tasks.some((task) => task.id === current) ? "" : current,
+				);
+			})
+			.catch(() => {
+				if (cancelled) return;
+				setThreadTasks([]);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [threadId]);
 
 	useEffect(() => {
 		if (!previewInput) {
@@ -126,6 +174,7 @@ export function ScheduleDialog({ threads, agents, onClose, onCreate }: ScheduleD
 							targetAgentId: agentId,
 							content: content.trim(),
 							idempotencyKey,
+							...(taskId !== "" ? { taskId } : {}),
 						}
 					: {
 							kind: "cron",
@@ -135,6 +184,7 @@ export function ScheduleDialog({ threads, agents, onClose, onCreate }: ScheduleD
 							targetAgentId: agentId,
 							content: content.trim(),
 							idempotencyKey,
+							...(taskId !== "" ? { taskId } : {}),
 						};
 			await onCreate(input);
 			onClose();
@@ -162,7 +212,14 @@ export function ScheduleDialog({ threads, agents, onClose, onCreate }: ScheduleD
 					<div className="st-schedule-form-grid">
 						<label className="st-schedule-field">
 							<span>目标 thread</span>
-							<select value={threadId} onChange={(event) => setThreadId(event.target.value)}>
+							<select
+								aria-label="目标 thread"
+								value={threadId}
+								onChange={(event) => {
+									setThreadId(event.target.value);
+									setTaskId("");
+								}}
+							>
 								{visibleThreads.map((thread) => (
 									<option key={thread.id} value={thread.id}>
 										{thread.title ?? thread.id}
@@ -183,6 +240,22 @@ export function ScheduleDialog({ threads, agents, onClose, onCreate }: ScheduleD
 							<small>只列出当前 enabled 的 agent。</small>
 						</label>
 					</div>
+					<label className="st-schedule-field">
+						<span>关联任务（可选）</span>
+						<select
+							aria-label="关联任务"
+							value={taskId}
+							onChange={(event) => setTaskId(event.target.value)}
+						>
+							<option value="">不关联任务</option>
+							{threadTasks.map((task) => (
+								<option key={task.id} value={task.id}>
+									{task.title}（{TASK_STATUS_LABELS[task.status]}）
+								</option>
+							))}
+						</select>
+						<small>把这次定时唤醒挂到同一 thread 的任务上；触发消息会带上任务上下文。</small>
+					</label>
 					<label className="st-schedule-field">
 						<span>消息内容</span>
 						<textarea

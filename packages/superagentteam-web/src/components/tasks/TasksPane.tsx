@@ -12,13 +12,24 @@ export interface TasksPaneProps {
 	agentLabel?: (agentId: string) => string;
 	/** F095.7: jump to the task's source message in the current thread. */
 	onOpenSource?: (messageId: string) => void;
+	/** F095.9: open linked scheduled triggers (one → detail, several → task filter). */
+	onOpenLinkedTrigger?: (triggerIds: string[], taskId: string) => void;
+	/** F095.9: open Schedule with this task preselected. */
+	onAddReminder?: (taskId: string) => void;
 }
 
 function errorText(error: unknown, fallback: string): string {
 	return error instanceof Error ? error.message : fallback;
 }
 
-export function TasksPane({ threadId, agents, agentLabel, onOpenSource }: TasksPaneProps) {
+export function TasksPane({
+	threadId,
+	agents,
+	agentLabel,
+	onOpenSource,
+	onOpenLinkedTrigger,
+	onAddReminder,
+}: TasksPaneProps) {
 	const tasks = useTasksStore((state) => state.tasks);
 	const total = useTasksStore((state) => state.total);
 	const status = useTasksStore((state) => state.status);
@@ -134,6 +145,15 @@ export function TasksPane({ threadId, agents, agentLabel, onOpenSource }: TasksP
 			setActionError(errorText(error, "跟踪 PR 失败"));
 		} finally {
 			setPrBusy(false);
+		}
+	};
+
+	const handleToggleTracking = async (taskId: string, stopped: boolean): Promise<void> => {
+		setActionError(undefined);
+		try {
+			await updateTask(taskId, { trackingStopped: !stopped });
+		} catch (error) {
+			setActionError(errorText(error, "更新跟踪状态失败"));
 		}
 	};
 
@@ -329,6 +349,16 @@ export function TasksPane({ threadId, agents, agentLabel, onOpenSource }: TasksP
 										同步失败
 									</span>
 								) : null}
+								{task.prTracking.stoppedAt ? <span className="st-pr-chip is-stopped">已停止跟踪</span> : null}
+								<button
+									type="button"
+									className="st-task-pr-toggle"
+									onClick={() =>
+										void handleToggleTracking(task.id, task.prTracking?.stoppedAt !== undefined)
+									}
+								>
+									{task.prTracking.stoppedAt ? "恢复跟踪" : "停止跟踪"}
+								</button>
 							</div>
 						) : null}
 						{task.why ? <p className="st-task-why">{task.why}</p> : null}
@@ -358,8 +388,31 @@ export function TasksPane({ threadId, agents, agentLabel, onOpenSource }: TasksP
 									来源消息
 								</button>
 							) : null}
-							{task.linkedTriggers.length > 0 ? (
+							{task.linkedTriggers.length > 0 && onOpenLinkedTrigger ? (
+								<button
+									type="button"
+									className="st-task-triggers"
+									title={task.linkedTriggers.length === 1 ? "查看定时触发" : "查看该任务的定时触发"}
+									onClick={() =>
+										onOpenLinkedTrigger(
+											task.linkedTriggers.map((trigger) => trigger.triggerId),
+											task.id,
+										)
+									}
+								>
+									定时触发 ×{task.linkedTriggers.length}
+								</button>
+							) : task.linkedTriggers.length > 0 ? (
 								<span className="st-task-triggers">定时触发 ×{task.linkedTriggers.length}</span>
+							) : null}
+							{onAddReminder ? (
+								<button
+									type="button"
+									className="st-task-source"
+									onClick={() => onAddReminder(task.id)}
+								>
+									加定时提醒
+								</button>
 							) : null}
 							<span className="st-task-updated">{formatRelative(task.updatedAt)}</span>
 							<button

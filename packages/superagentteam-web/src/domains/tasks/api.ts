@@ -11,6 +11,12 @@ export interface TaskSnapshot {
 	task: TaskView;
 }
 
+export interface DeleteTaskResponse {
+	deleted: boolean;
+	taskId: string;
+	detachedTriggerIds: string[];
+}
+
 export interface CreateTaskRequest {
 	title: string;
 	why?: string;
@@ -34,6 +40,7 @@ export interface TasksApi {
 	): Promise<TaskListResponse>;
 	create(threadId: string, input: CreateTaskRequest): Promise<TaskSnapshot>;
 	update(threadId: string, taskId: string, input: UpdateTaskRequest): Promise<TaskSnapshot>;
+	remove(threadId: string, taskId: string): Promise<DeleteTaskResponse>;
 }
 
 export function createTasksApi(client: Pick<ApiClient, "get" | "post" | "request">): TasksApi {
@@ -53,6 +60,12 @@ export function createTasksApi(client: Pick<ApiClient, "get" | "post" | "request
 			return client.request<TaskSnapshot>(
 				`/api/threads/${encodeURIComponent(threadId)}/tasks/${encodeURIComponent(taskId)}`,
 				{ method: "PATCH", body: JSON.stringify(input) },
+			);
+		},
+		remove(threadId, taskId) {
+			return client.request<DeleteTaskResponse>(
+				`/api/threads/${encodeURIComponent(threadId)}/tasks/${encodeURIComponent(taskId)}`,
+				{ method: "DELETE" },
 			);
 		},
 	};

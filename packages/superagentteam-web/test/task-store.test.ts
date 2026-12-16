@@ -25,6 +25,7 @@ function fakeApi(overrides: Partial<TasksApi> = {}): TasksApi {
 		list: vi.fn(async (): Promise<TaskListResponse> => ({ threadId: "thread:1", tasks: [TASK], total: 1 })),
 		create: vi.fn(async () => ({ task: { ...TASK, id: "task:2", title: "新任务" } })),
 		update: vi.fn(async () => ({ task: { ...TASK, status: "doing" as const, revision: 2 } })),
+		remove: vi.fn(async () => ({ deleted: true, taskId: "task:1", detachedTriggerIds: [] })),
 		...overrides,
 	};
 }
@@ -46,6 +47,10 @@ describe("F095 tasks store", () => {
 		expect(updated.status).toBe("doing");
 		expect(api.update).toHaveBeenCalledWith("thread:1", "task:1", { status: "doing" });
 		expect(api.list).toHaveBeenCalledTimes(3);
+
+		await store.getState().remove("task:1");
+		expect(api.remove).toHaveBeenCalledWith("thread:1", "task:1");
+		expect(api.list).toHaveBeenCalledTimes(4);
 
 		store.getState().reset();
 		expect(store.getState()).toMatchObject({ threadId: null, tasks: [], total: 0, status: "idle" });

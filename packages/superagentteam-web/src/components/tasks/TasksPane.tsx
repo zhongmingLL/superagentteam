@@ -9,13 +9,15 @@ export interface TasksPaneProps {
 	threadId: string;
 	agents: AgentView[];
 	agentLabel?: (agentId: string) => string;
+	/** F095.7: jump to the task's source message in the current thread. */
+	onOpenSource?: (messageId: string) => void;
 }
 
 function errorText(error: unknown, fallback: string): string {
 	return error instanceof Error ? error.message : fallback;
 }
 
-export function TasksPane({ threadId, agents, agentLabel }: TasksPaneProps) {
+export function TasksPane({ threadId, agents, agentLabel, onOpenSource }: TasksPaneProps) {
 	const tasks = useTasksStore((state) => state.tasks);
 	const total = useTasksStore((state) => state.total);
 	const status = useTasksStore((state) => state.status);
@@ -23,12 +25,16 @@ export function TasksPane({ threadId, agents, agentLabel }: TasksPaneProps) {
 	const loadedThreadId = useTasksStore((state) => state.threadId);
 	const createTask = useTasksStore((state) => state.create);
 	const updateTask = useTasksStore((state) => state.update);
+	const removeTask = useTasksStore((state) => state.remove);
 
 	const [formOpen, setFormOpen] = useState(false);
 	const [title, setTitle] = useState("");
 	const [why, setWhy] = useState("");
+	const [featureId, setFeatureId] = useState("");
 	const [ownerAgentId, setOwnerAgentId] = useState("");
 	const [busy, setBusy] = useState(false);
+	const [confirmingId, setConfirmingId] = useState<string | null>(null);
+	const [deletingId, setDeletingId] = useState<string | null>(null);
 	const [actionError, setActionError] = useState<string | undefined>();
 
 	useEffect(() => {
@@ -43,16 +49,23 @@ export function TasksPane({ threadId, agents, agentLabel }: TasksPaneProps) {
 	const handleCreate = async (): Promise<void> => {
 		const trimmedTitle = title.trim();
 		if (trimmedTitle === "") return;
+		const trimmedFeature = featureId.trim();
+		if (trimmedFeature !== "" && !/^F\d+$/u.test(trimmedFeature)) {
+			setActionError("关联 Feature 需形如 F095");
+			return;
+		}
 		setBusy(true);
 		setActionError(undefined);
 		try {
 			await createTask({
 				title: trimmedTitle,
 				...(why.trim() !== "" ? { why: why.trim() } : {}),
+				...(trimmedFeature !== "" ? { relatedFeatureId: trimmedFeature } : {}),
 				...(ownerAgentId !== "" ? { ownerAgentId } : {}),
 			});
 			setTitle("");
 			setWhy("");
+			setFeatureId("");
 			setOwnerAgentId("");
 			setFormOpen(false);
 		} catch (error) {
@@ -77,6 +90,19 @@ export function TasksPane({ threadId, agents, agentLabel }: TasksPaneProps) {
 			await updateTask(taskId, { ownerAgentId: next === "" ? null : next });
 		} catch (error) {
 			setActionError(errorText(error, "更新负责人失败"));
+		}
+	};
+
+	const handleDelete = async (taskId: string): Promise<void> => {
+		setDeletingId(taskId);
+		setActionError(undefined);
+		try {
+			await removeTask(taskId);
+			setConfirmingId(null);
+		} catch (error) {
+			setActionError(errorText(error, "删除任务失败"));
+		} finally {
+			setDeletingId(null);
 		}
 	};
 
@@ -121,6 +147,13 @@ export function TasksPane({ threadId, agents, agentLabel }: TasksPaneProps) {
 						value={why}
 						maxLength={2_000}
 						onChange={(event) => setWhy(event.target.value)}
+					/>
+					<input
+						aria-label="关联 Feature"
+						placeholder="关联 Feature（可选，如 F095）"
+						value={featureId}
+						maxLength={20}
+						onChange={(event) => setFeatureId(event.target.value)}
 					/>
 					<div className="st-tasks-form-row">
 						<select aria-label="新任务负责人" value={ownerAgentId} onChange={(event) => setOwnerAgentId(event.target.value)}>
@@ -190,11 +223,53 @@ export function TasksPane({ threadId, agents, agentLabel }: TasksPaneProps) {
 									<option value={task.ownerAgentId}>{labelOf(task.ownerAgentId)}</option>
 								) : null}
 							</select>
+							{task.sourceMessageId && onOpenSource ? (
+								<button
+									type="button"
+									className="st-task-source"
+									onClick={() => onOpenSource(task.sourceMessageId!)}
+								>
+									来源消息
+								</button>
+							) : null}
 							{task.linkedTriggers.length > 0 ? (
 								<span className="st-task-triggers">定时触发 ×{task.linkedTriggers.length}</span>
 							) : null}
 							<span className="st-task-updated">{formatRelative(task.updatedAt)}</span>
+							<button
+								type="button"
+								className="st-task-delete"
+								aria-label={`删除任务 ${task.title}`}
+								onClick={() => setConfirmingId((current) => (current === task.id ? null : task.id))}
+							>
+								删除
+							</button>
 						</div>
+						{confirmingId === task.id ? (
+							<div className="st-task-confirm" role="alertdialog" aria-label="确认删除任务">
+								<span>
+									删除这个任务？
+									{task.linkedTriggers.length > 0
+										? ` 将解除 ${task.linkedTriggers.length} 个定时触发器的关联（触发器继续运行）。`
+										: ""}
+								</span>
+								<button
+									type="button"
+									onClick={() => setConfirmingId(null)}
+									disabled={deletingId === task.id}
+								>
+									取消
+								</button>
+								<button
+									type="button"
+									className="is-danger"
+									onClick={() => void handleDelete(task.id)}
+									disabled={deletingId === task.id}
+								>
+									{deletingId === task.id ? "删除中…" : "确认删除"}
+								</button>
+							</div>
+						) : null}
 					</li>
 				))}
 			</ul>

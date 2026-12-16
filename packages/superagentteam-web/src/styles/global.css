@@ -12078,3 +12078,66 @@ svg {
 .st-task-updated {
 	margin-left: auto;
 }
+
+.st-task-source,
+.st-task-delete {
+	border: none;
+	background: transparent;
+	padding: 0;
+	font: inherit;
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.st-task-source {
+	color: var(--st-primary);
+}
+
+.st-task-source:hover {
+	text-decoration: underline;
+}
+
+.st-task-delete {
+	color: var(--st-muted);
+}
+
+.st-task-delete:hover {
+	color: var(--st-danger);
+}
+
+.st-task-confirm {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding-top: 6px;
+	border-top: 1px solid var(--st-hairline);
+	color: var(--st-muted);
+	font-size: 11px;
+}
+
+.st-task-confirm > span {
+	flex: 1 1 100%;
+}
+
+.st-task-confirm button {
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-1);
+	color: var(--st-ink);
+	font: inherit;
+	font-size: 11px;
+	padding: 3px 8px;
+	cursor: pointer;
+}
+
+.st-task-confirm button.is-danger {
+	border-color: transparent;
+	background: var(--st-danger);
+	color: var(--st-canvas);
+}
+
+.st-task-confirm button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}

@@ -152,4 +152,8 @@ export class TaskStore {
 			.run(next.title, next.why, next.status, next.ownerAgentId, next.relatedFeatureId, now, taskId);
 		return this.get(taskId)!;
 	}
+
+	delete(taskId: string): boolean {
+		return this.db.prepare("DELETE FROM tasks WHERE task_id = ?").run(taskId).changes > 0;
+	}
 }

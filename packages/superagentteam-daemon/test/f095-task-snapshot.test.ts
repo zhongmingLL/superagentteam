@@ -155,6 +155,28 @@ describe("F095.5 task snapshot formatting", () => {
 		expect(snapshot).toContain("...");
 		expect(snapshot.split("\n").find((line) => line.includes("First line"))!.length).toBeLessThanOrEqual(140);
 	});
+
+	it("flags doing and blocked tasks without updates for 3+ days as stale", () => {
+		const DAY = 24 * 60 * 60 * 1000;
+		const snapshot = formatTaskSnapshot(
+			[
+				task({ id: "task:stale-doing", title: "Stale doing", status: "doing", updatedAt: NOW - 3 * DAY }),
+				task({ id: "task:stale-blocked", title: "Stale blocked", status: "blocked", updatedAt: NOW - 5 * DAY }),
+				task({ id: "task:fresh-doing", title: "Fresh doing", status: "doing", updatedAt: NOW - 3 * DAY + 1 }),
+				task({ id: "task:old-todo", title: "Old todo", status: "todo", updatedAt: NOW - 10 * DAY }),
+				task({ id: "task:old-done", title: "Old done", status: "done", updatedAt: NOW - 10 * DAY }),
+			],
+			{ now: NOW },
+		)!;
+
+		expect(snapshot).toContain("⏳ 2 tasks without updates for ≥3d — review or update status:");
+		const reminder = snapshot.slice(snapshot.indexOf("⏳"), snapshot.indexOf("▸"));
+		expect(reminder).toContain("→ Stale doing");
+		expect(reminder).toContain("→ Stale blocked");
+		expect(reminder).not.toContain("Fresh doing");
+		expect(reminder).not.toContain("Old todo");
+		expect(reminder).not.toContain("Old done");
+	});
 });
 
 describe("F095.5 turn-context T10 hook", () => {

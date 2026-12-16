@@ -251,6 +251,30 @@ export class SchedulerStore {
 		}));
 	}
 
+	/**
+	 * F095.7: detach one deleted task from linked message_wake triggers. Triggers
+	 * keep firing with their original content, without task context.
+	 */
+	detachTaskId(taskId: string, now: number): string[] {
+		const rows = this.db
+			.prepare(
+				`SELECT trigger_id, payload_json FROM scheduled_triggers
+				 WHERE json_extract(payload_json, '$.taskId') = ?`,
+			)
+			.all(taskId) as Array<{ trigger_id: string; payload_json: string }>;
+		const update = this.db.prepare(
+			"UPDATE scheduled_triggers SET payload_json = ?, updated_at = ? WHERE trigger_id = ?",
+		);
+		const detached: string[] = [];
+		for (const row of rows) {
+			const payload = JSON.parse(row.payload_json) as Record<string, unknown>;
+			delete payload.taskId;
+			update.run(JSON.stringify(payload), now, row.trigger_id);
+			detached.push(row.trigger_id);
+		}
+		return detached;
+	}
+
 	getRun(runId: string): ScheduledRun | null {
 		const row = this.db.prepare("SELECT * FROM scheduled_runs WHERE run_id = ?").get(runId) as RunRow | undefined;
 		return row ? mapRun(row) : null;

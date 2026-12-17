@@ -2,7 +2,14 @@ import type { TaskStatus, TaskView } from "@superagentteam/shared/types";
 import { useEffect, useState } from "react";
 
 import type { AgentView } from "@/domains/agent/api";
-import { PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS, waitSummary } from "@/domains/tasks/labels";
+import {
+	PR_CI_LABELS,
+	PR_REVIEW_LABELS,
+	PR_STATE_LABELS,
+	taskEventActorLabel,
+	taskEventSummary,
+	waitSummary,
+} from "@/domains/tasks/labels";
 import { TASK_STATUSES, TASK_STATUS_LABELS, useTasksStore } from "@/domains/tasks/store";
 import { ApiError } from "@/lib/api/client";
 import { formatRelative } from "@/lib/time";
@@ -38,12 +45,14 @@ export function TasksPane({
 	onAddReminder,
 }: TasksPaneProps) {
 	const tasks = useTasksStore((state) => state.tasks);
+	const events = useTasksStore((state) => state.events);
 	const total = useTasksStore((state) => state.total);
 	const status = useTasksStore((state) => state.status);
 	const loadError = useTasksStore((state) => state.error);
 	const loadedThreadId = useTasksStore((state) => state.threadId);
 	const createTask = useTasksStore((state) => state.create);
 	const updateTask = useTasksStore((state) => state.update);
+	const loadEvents = useTasksStore((state) => state.loadEvents);
 	const removeTask = useTasksStore((state) => state.remove);
 
 	const [formOpen, setFormOpen] = useState(false);
@@ -63,6 +72,9 @@ export function TasksPane({
 	const [actionError, setActionError] = useState<string | undefined>();
 	const [statusNotice, setStatusNotice] = useState<string | undefined>();
 	const [doneOpen, setDoneOpen] = useState(false);
+	const [archivedOpen, setArchivedOpen] = useState(false);
+	const [historyOpenIds, setHistoryOpenIds] = useState<string[]>([]);
+	const [loadingHistoryId, setLoadingHistoryId] = useState<string | null>(null);
 	const [editingId, setEditingId] = useState<string | null>(null);
 	const [editTitle, setEditTitle] = useState("");
 	const [editWhy, setEditWhy] = useState("");
@@ -202,6 +214,34 @@ export function TasksPane({
 		}
 	};
 
+	const handleArchive = async (taskId: string, expectedRevision: number, archived: boolean): Promise<void> => {
+		setActionError(undefined);
+		setStatusNotice(undefined);
+		try {
+			await updateTask(taskId, { archived, expectedRevision });
+		} catch (error) {
+			await handleMutationError(error, archived ? "归档任务失败" : "恢复归档失败");
+		}
+	};
+
+	const toggleHistory = async (taskId: string): Promise<void> => {
+		if (historyOpenIds.includes(taskId)) {
+			setHistoryOpenIds((ids) => ids.filter((id) => id !== taskId));
+			return;
+		}
+		setHistoryOpenIds((ids) => [...ids, taskId]);
+		if (events[taskId]) return;
+		setLoadingHistoryId(taskId);
+		setActionError(undefined);
+		try {
+			await loadEvents(taskId);
+		} catch (error) {
+			setActionError(errorText(error, "加载任务历史失败"));
+		} finally {
+			setLoadingHistoryId(null);
+		}
+	};
+
 	const startEdit = (task: TaskView): void => {
 		setEditingId(task.id);
 		setEditTitle(task.title);
@@ -244,8 +284,10 @@ export function TasksPane({
 	};
 
 	const enabledAgents = agents.filter((agent) => agent.enabled);
-	const openTasks = tasks.filter((task) => task.status !== "done");
-	const doneTasks = tasks.filter((task) => task.status === "done");
+	const activeTasks = tasks.filter((task) => task.archivedAt == null);
+	const openTasks = activeTasks.filter((task) => task.status !== "done");
+	const doneTasks = activeTasks.filter((task) => task.status === "done");
+	const archivedTasks = tasks.filter((task) => task.archivedAt != null);
 
 	const renderTask = (task: TaskView) => (
 		<li key={task.id} className={`st-task-item is-${task.status}`} data-testid={`task-item-${task.id}`}>
@@ -351,6 +393,31 @@ export function TasksPane({
 					) : null}
 				</div>
 			) : null}
+			<div className="st-task-history">
+				<button
+					type="button"
+					className="st-task-source"
+					aria-expanded={historyOpenIds.includes(task.id)}
+					onClick={() => void toggleHistory(task.id)}
+				>
+					{historyOpenIds.includes(task.id) ? "收起历史" : "历史"}
+				</button>
+				{historyOpenIds.includes(task.id) ? (
+					loadingHistoryId === task.id && !events[task.id] ? (
+						<span className="st-task-history-empty">加载中…</span>
+					) : (
+						<ol className="st-task-history-list" data-testid={`task-history-${task.id}`}>
+							{(events[task.id] ?? []).map((event) => (
+								<li key={event.id} data-testid={`task-event-${event.id}`}>
+									<span className="st-task-history-time">{formatRelative(event.at)}</span>
+									<span className="st-task-history-actor">{taskEventActorLabel(event, labelOf)}</span>
+									<span className="st-task-history-kind">{taskEventSummary(event)}</span>
+								</li>
+							))}
+						</ol>
+					)
+				) : null}
+			</div>
 			{task.why ? <p className="st-task-why">{task.why}</p> : null}
 			<div className="st-task-meta">
 				<select
@@ -403,6 +470,23 @@ export function TasksPane({
 				<button type="button" className="st-task-source" onClick={() => startEdit(task)}>
 					编辑
 				</button>
+				{task.archivedAt != null ? (
+					<button
+						type="button"
+						className="st-task-source"
+						onClick={() => void handleArchive(task.id, task.revision, false)}
+					>
+						恢复
+					</button>
+				) : task.status === "done" ? (
+					<button
+						type="button"
+						className="st-task-source"
+						onClick={() => void handleArchive(task.id, task.revision, true)}
+					>
+						归档
+					</button>
+				) : null}
 				<span className="st-task-updated">{formatRelative(task.updatedAt)}</span>
 				<button
 					type="button"
@@ -640,6 +724,19 @@ export function TasksPane({
 						{doneOpen ? "收起已完成" : "已完成"} ×{doneTasks.length}
 					</button>
 					{doneOpen ? <ul className="st-tasks-list">{doneTasks.map(renderTask)}</ul> : null}
+				</div>
+			) : null}
+			{archivedTasks.length > 0 ? (
+				<div className="st-tasks-done st-tasks-archived">
+					<button
+						type="button"
+						className="st-tasks-done-toggle"
+						aria-expanded={archivedOpen}
+						onClick={() => setArchivedOpen((open) => !open)}
+					>
+						{archivedOpen ? "收起已归档" : "已归档"} ×{archivedTasks.length}
+					</button>
+					{archivedOpen ? <ul className="st-tasks-list">{archivedTasks.map(renderTask)}</ul> : null}
 				</div>
 			) : null}
 		</section>

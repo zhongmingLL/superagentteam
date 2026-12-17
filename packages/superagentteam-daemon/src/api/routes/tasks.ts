@@ -8,6 +8,7 @@ import type { ApiRouteContext } from "./context.ts";
 
 const THREAD_TASKS_PATH = /^\/api\/threads\/([^/]+)\/tasks$/;
 const THREAD_TASK_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)$/;
+const THREAD_TASK_EVENTS_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)\/events$/;
 const GLOBAL_TASKS_PATH = "/api/global-tasks";
 
 export interface TaskRoutes {
@@ -88,6 +89,7 @@ export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
 							status: url.searchParams.get("status") ?? undefined,
 							ownerAgentId: url.searchParams.get("ownerAgentId") ?? undefined,
 							limit,
+							includeArchived: url.searchParams.get("includeArchived") ?? undefined,
 						},
 						{ userId: context.session.userId },
 					);
@@ -125,6 +127,7 @@ export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
 								status: url.searchParams.get("status") ?? undefined,
 								ownerAgentId: url.searchParams.get("ownerAgentId") ?? undefined,
 								limit,
+								includeArchived: url.searchParams.get("includeArchived") ?? undefined,
 							},
 							actor,
 						);
@@ -153,6 +156,37 @@ export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
 			}
 
 			const itemMatch = THREAD_TASK_PATH.exec(url.pathname);
+			const eventsMatch = THREAD_TASK_EVENTS_PATH.exec(url.pathname);
+			if (eventsMatch && request.method === "GET") {
+				const threadId = decode(eventsMatch[1]!);
+				const taskId = decode(eventsMatch[2]!);
+				if (!threadId || !taskId) {
+					sendError(response, 400, "invalid_input", "invalid thread or task id");
+					return true;
+				}
+				const existing = runtime.taskStore.get(taskId);
+				if (!existing || existing.threadId !== threadId) {
+					sendError(response, 404, "task_not_found", `task ${taskId} not found`);
+					return true;
+				}
+				const rawLimit = url.searchParams.get("limit");
+				let limit: number | undefined;
+				if (rawLimit !== null) {
+					const parsed = Number(rawLimit);
+					if (!Number.isInteger(parsed)) {
+						sendError(response, 400, "invalid_input", "limit must be an integer");
+						return true;
+					}
+					limit = parsed;
+				}
+				try {
+					const result = runtime.tasks.listEvents(taskId, { limit }, { userId: context.session.userId });
+					sendJson(response, 200, { taskId, ...result });
+				} catch (error) {
+					failTask(response, error);
+				}
+				return true;
+			}
 			if (itemMatch && (request.method === "PATCH" || request.method === "DELETE")) {
 				const threadId = decode(itemMatch[1]!);
 				const taskId = decode(itemMatch[2]!);

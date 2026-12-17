@@ -21,6 +21,7 @@ import { taskBoardMigration } from "./020-tasks.ts";
 import { prTrackingMigration } from "./021-pr-tracking.ts";
 import { taskHarnessMigration } from "./022-task-harness.ts";
 import { taskWaitMigration } from "./023-task-wait.ts";
+import { taskHistoryArchiveMigration } from "./024-task-history-archive.ts";
 
 /**
  * F018 migration unit. 0005 §4.2 defines the v1 table set; migrations are
@@ -57,6 +58,7 @@ export const F018_MIGRATIONS: readonly ControlMigration[] = [
 	prTrackingMigration,
 	taskHarnessMigration,
 	taskWaitMigration,
+	taskHistoryArchiveMigration,
 ];
 
 export function assertF018MigrationSet(migrations: readonly ControlMigration[]): void {

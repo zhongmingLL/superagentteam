@@ -375,4 +375,63 @@ describe("F095 task operator API", () => {
 			expect(rejected.status, String(sourceMessageId)).toBe(400);
 		}
 	});
+
+	it("archives done tasks and exposes the event history through the operator API", async () => {
+		const base = await start();
+		const auth = await login(base);
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		const threadId = "thread:api-history";
+		runtime.threads.create({ id: threadId, projectPath: projectDir, createdBy: auth.userId, now: Date.now() });
+		const basePath = `${base}/api/threads/${encodeURIComponent(threadId)}/tasks`;
+		const created = await fetch(basePath, {
+			method: "POST",
+			headers: headers(auth),
+			body: JSON.stringify({ title: "历史任务" }),
+		});
+		expect(created.status).toBe(201);
+		const taskId = ((await created.json()) as { task: { id: string } }).task.id;
+		const itemPath = `${basePath}/${encodeURIComponent(taskId)}`;
+
+		const earlyArchive = await fetch(itemPath, {
+			method: "PATCH",
+			headers: headers(auth),
+			body: JSON.stringify({ archived: true }),
+		});
+		expect(earlyArchive.status).toBe(400);
+
+		const done = await fetch(itemPath, {
+			method: "PATCH",
+			headers: headers(auth),
+			body: JSON.stringify({ status: "done" }),
+		});
+		expect(done.status).toBe(200);
+		const archived = await fetch(itemPath, {
+			method: "PATCH",
+			headers: headers(auth),
+			body: JSON.stringify({ archived: true }),
+		});
+		expect(archived.status).toBe(200);
+		expect(((await archived.json()) as { task: { archivedAt: number | null } }).task.archivedAt).toBeTypeOf("number");
+
+		const defaultList = await fetch(basePath, { headers: { cookie: auth.cookie } });
+		expect(((await defaultList.json()) as { tasks: unknown[] }).tasks).toHaveLength(0);
+		const allList = await fetch(`${basePath}?includeArchived=1`, { headers: { cookie: auth.cookie } });
+		expect(((await allList.json()) as { tasks: unknown[] }).tasks).toHaveLength(1);
+		const global = await fetch(`${base}/api/global-tasks?includeArchived=1`, {
+			headers: { cookie: auth.cookie },
+		});
+		const globalBody = (await global.json()) as { tasks: Array<{ id: string }> };
+		expect(globalBody.tasks.some((task) => task.id === taskId)).toBe(true);
+
+		const events = await fetch(`${itemPath}/events`, { headers: { cookie: auth.cookie } });
+		expect(events.status).toBe(200);
+		const eventsBody = (await events.json()) as {
+			taskId: string;
+			events: Array<{ kind: string }>;
+			total: number;
+		};
+		expect(eventsBody.taskId).toBe(taskId);
+		expect(eventsBody.events.map((event) => event.kind)).toEqual(["created", "completed", "archived"]);
+		expect(eventsBody.total).toBe(3);
+	});
 });

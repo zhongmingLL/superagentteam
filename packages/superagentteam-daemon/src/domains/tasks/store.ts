@@ -33,6 +33,7 @@ interface TaskRow {
 	last_nudge_at: number | null;
 	nudge_count: number;
 	wait_json: string | null;
+	archived_at: number | null;
 	revision: number;
 	created_at: number;
 	updated_at: number;
@@ -62,6 +63,7 @@ export interface UpdateTaskRecordPatch {
 	relatedFeatureId?: string | null;
 	completion?: TaskCompletion | null;
 	wait?: TaskWaitState | null;
+	archivedAt?: number | null;
 }
 
 export interface ListTaskRecordsFilter {
@@ -70,6 +72,7 @@ export interface ListTaskRecordsFilter {
 	status?: TaskStatus;
 	ownerAgentId?: string;
 	limit?: number;
+	includeArchived?: boolean;
 }
 
 export interface ListGlobalTaskRecordsFilter {
@@ -80,6 +83,7 @@ export interface ListGlobalTaskRecordsFilter {
 	status?: TaskStatus | "open";
 	ownerAgentId?: string;
 	limit?: number;
+	includeArchived?: boolean;
 }
 
 export interface GlobalTaskRecord {
@@ -108,6 +112,7 @@ function mapTask(row: TaskRow): TaskItem {
 		prTracking: row.tracking_json ? (JSON.parse(row.tracking_json) as PrTrackingState) : null,
 		completion: row.completion_json ? (JSON.parse(row.completion_json) as TaskCompletion) : null,
 		wait: row.wait_json ? (JSON.parse(row.wait_json) as TaskWaitState) : null,
+		archivedAt: row.archived_at ?? null,
 		revision: row.revision,
 		createdAt: row.created_at,
 		updatedAt: row.updated_at,
@@ -157,6 +162,9 @@ export class TaskStore {
 	list(filter: ListTaskRecordsFilter): { tasks: TaskItem[]; total: number } {
 		const clauses = ["thread_id = ?"];
 		const params: Array<string | number> = [filter.threadId];
+		if (!filter.includeArchived) {
+			clauses.push("archived_at IS NULL");
+		}
 		if (filter.kind !== undefined) {
 			clauses.push("kind = ?");
 			params.push(filter.kind);
@@ -191,6 +199,9 @@ export class TaskStore {
 	listGlobal(filter: ListGlobalTaskRecordsFilter): ListGlobalTaskRecordsResult {
 		const clauses = ["threads.created_by = ?", "threads.deleted_at IS NULL"];
 		const params: Array<string | number> = [filter.createdBy];
+		if (!filter.includeArchived) {
+			clauses.push("tasks.archived_at IS NULL");
+		}
 		if (filter.kind !== undefined) {
 			clauses.push("tasks.kind = ?");
 			params.push(filter.kind);
@@ -230,7 +241,9 @@ export class TaskStore {
 	listByKind(kind: TaskKind, limit = 200): TaskItem[] {
 		const bounded = Math.max(1, Math.min(limit, 500));
 		const rows = this.db
-			.prepare("SELECT * FROM tasks WHERE kind = ? ORDER BY updated_at DESC, task_id ASC LIMIT ?")
+			.prepare(
+				"SELECT * FROM tasks WHERE kind = ? AND archived_at IS NULL ORDER BY updated_at DESC, task_id ASC LIMIT ?",
+			)
 			.all(kind, bounded) as unknown as TaskRow[];
 		return rows.map(mapTask);
 	}
@@ -307,11 +320,12 @@ export class TaskStore {
 			relatedFeatureId: patch.relatedFeatureId !== undefined ? patch.relatedFeatureId : current.relatedFeatureId,
 			completion: patch.completion !== undefined ? patch.completion : current.completion,
 			wait: patch.wait !== undefined ? patch.wait : current.wait,
+			archivedAt: patch.archivedAt !== undefined ? patch.archivedAt : current.archivedAt,
 		};
 		this.db
 			.prepare(
 				`UPDATE tasks SET title = ?, why = ?, status = ?, owner_agent_id = ?, related_feature_id = ?,
-					completion_json = ?, wait_json = ?, last_nudge_at = NULL, nudge_count = 0,
+					completion_json = ?, wait_json = ?, archived_at = ?, last_nudge_at = NULL, nudge_count = 0,
 					revision = revision + 1, updated_at = ? WHERE task_id = ?`,
 			)
 			.run(
@@ -322,6 +336,7 @@ export class TaskStore {
 				next.relatedFeatureId,
 				next.completion ? JSON.stringify(next.completion) : null,
 				next.wait ? JSON.stringify(next.wait) : null,
+				next.archivedAt,
 				now,
 				taskId,
 			);
@@ -329,6 +344,7 @@ export class TaskStore {
 	}
 
 	delete(taskId: string): boolean {
+		this.db.prepare("DELETE FROM task_events WHERE task_id = ?").run(taskId);
 		return this.db.prepare("DELETE FROM tasks WHERE task_id = ?").run(taskId).changes > 0;
 	}
 }

@@ -46,7 +46,7 @@ test("F095 task panel: topbar entry, source jump, create, status/owner, delete",
 	const patches: Array<Record<string, unknown>> = [];
 	let createCalls = 0;
 
-	await page.route(/\/api\/threads\/[^/]+\/tasks$/, async (route) => {
+	await page.route(/\/api\/threads\/[^/]+\/tasks(?:\?.*)?$/, async (route) => {
 		const request = route.request();
 		const threadId = decodeURIComponent(new URL(request.url()).pathname.split("/")[3] ?? "");
 		if (request.method() === "GET") {

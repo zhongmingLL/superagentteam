@@ -25,6 +25,7 @@ function task(overrides: Partial<GlobalTaskView> = {}): GlobalTaskView {
 		prTracking: null,
 		completion: null,
 		wait: null,
+		archivedAt: null,
 		revision: 1,
 		createdAt: 1_000,
 		updatedAt: Date.now() - 60_000,
@@ -139,6 +140,20 @@ describe("F095.8 TasksPage", () => {
 			</MemoryRouter>,
 		);
 		expect(screen.getByRole("alert")).toHaveTextContent("daemon offline");
+	});
+
+	it("asks for archived tasks when 显示已归档 is checked", async () => {
+		const load = vi.fn(async () => true);
+		const archivedTask = task({ id: "task:arch", status: "done", archivedAt: 5_000 });
+		useGlobalTasksStore.setState({ tasks: [archivedTask], total: 1, status: "ready", load });
+		render(
+			<MemoryRouter>
+				<TasksPage />
+			</MemoryRouter>,
+		);
+		expect(screen.getByTestId("global-task-task:arch")).toHaveTextContent("已归档");
+		fireEvent.click(screen.getByLabelText("显示已归档"));
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "open", includeArchived: true }));
 	});
 
 	it("enables the Tasks entry in the navigation rail", () => {

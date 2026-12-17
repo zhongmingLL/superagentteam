@@ -46,6 +46,7 @@ import { ResponseDraftStore } from "../domains/streaming/store.ts";
 import {
 	createRunningRevisionSource,
 	type DeploymentRevisionSource,
+	TaskEventStore,
 	TaskNudgeService,
 	TaskService,
 	TaskStore,
@@ -141,6 +142,7 @@ export interface A2ARuntime {
 	scheduler: SchedulerService;
 	/** F095: thread-scoped task board. */
 	taskStore: TaskStore;
+	taskEvents: TaskEventStore;
 	tasks: TaskService;
 	/** F096: PR/CI tracking poller. */
 	prTracking: PrTrackingService;
@@ -177,12 +179,14 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 	const tracker = new InvocationTracker(clock);
 	const schedulerStore = new SchedulerStore(db);
 	const taskStore = new TaskStore(db);
+	const taskEvents = new TaskEventStore(db);
 	const tasks = new TaskService({
 		store: taskStore,
 		threads,
 		registry: deps.registry,
 		messages,
 		schedulerStore,
+		events: taskEvents,
 		changeBus: deps.changeBus,
 		clock,
 	});
@@ -205,6 +209,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		messages,
 		queue,
 		registry: deps.registry,
+		events: taskEvents,
 		prFetcher: deps.prFetcher ?? new GhPrFetcher(),
 		deploymentSource:
 			deps.deploymentRevisionSource ?? createRunningRevisionSource(() => deps.runningRevision ?? null),
@@ -227,6 +232,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		messages,
 		queue,
 		registry: deps.registry,
+		events: taskEvents,
 		changeBus: deps.changeBus,
 		clock,
 		...(deps.taskNudgeIntervalMs !== undefined ? { intervalMs: deps.taskNudgeIntervalMs } : {}),
@@ -529,6 +535,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		schedulerStore,
 		scheduler,
 		taskStore,
+		taskEvents,
 		tasks,
 		prTracking,
 		taskWait,

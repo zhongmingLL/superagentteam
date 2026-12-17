@@ -1,5 +1,10 @@
 export { TaskError, type TaskErrorCode } from "./errors.ts";
 export {
+	type AppendTaskEventInput,
+	MAX_EVENTS_PER_TASK,
+	TaskEventStore,
+} from "./events.ts";
+export {
 	DEFAULT_BLOCKED_STALE_MS,
 	DEFAULT_DOING_STALE_MS,
 	DEFAULT_MAX_OWNER_NUDGES,

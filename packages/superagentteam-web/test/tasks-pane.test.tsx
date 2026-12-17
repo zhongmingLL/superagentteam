@@ -27,6 +27,7 @@ const TASK: TaskView = {
 	prTracking: null,
 	completion: null,
 	wait: null,
+	archivedAt: null,
 	revision: 1,
 	createdAt: 1_000,
 	updatedAt: Date.now(),
@@ -374,6 +375,61 @@ describe("F095 TasksPane", () => {
 		fireEvent.click(screen.getByRole("button", { name: "取消等待" }));
 		await waitFor(() =>
 			expect(update).toHaveBeenCalledWith("task:wait", { wait: null, expectedRevision: 1 }),
+		);
+	});
+
+	it("shows task history events from the store", () => {
+		const done: TaskView = { ...TASK, id: "task:hist", title: "历史任务", status: "done" };
+		useTasksStore.setState({
+			threadId: "t1",
+			tasks: [done],
+			events: {
+				"task:hist": [
+					{
+						id: "ev:1",
+						taskId: "task:hist",
+						threadId: "t1",
+						at: Date.now() - 1_000,
+						actor: { kind: "agent", agentId: "a1" },
+						kind: "completed",
+						detail: { verification: "verified" },
+						revision: 2,
+					},
+				],
+			},
+			total: 1,
+			status: "ready",
+			loadEvents: vi.fn() as never,
+		});
+		render(<TasksPane threadId="t1" agents={agents} />);
+		fireEvent.click(screen.getByRole("button", { name: /已完成 ×1/ }));
+		fireEvent.click(screen.getByRole("button", { name: "历史" }));
+		expect(screen.getByTestId("task-history-task:hist")).toHaveTextContent("Agent A1");
+		expect(screen.getByTestId("task-history-task:hist")).toHaveTextContent("标 done（系统确认）");
+	});
+
+	it("archives a done task, lists archived tasks separately, and restores them", async () => {
+		const done: TaskView = { ...TASK, id: "task:donex", title: "已完成任务", status: "done" };
+		const archived: TaskView = {
+			...TASK,
+			id: "task:arch",
+			title: "已归档任务",
+			status: "done",
+			archivedAt: 9_000,
+		};
+		useTasksStore.setState({ threadId: "t1", tasks: [done, archived], total: 2, status: "ready" });
+		render(<TasksPane threadId="t1" agents={agents} />);
+		expect(screen.queryByTestId("task-item-task:arch")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: /已完成 ×1/ }));
+		fireEvent.click(screen.getByRole("button", { name: "归档" }));
+		await waitFor(() =>
+			expect(update).toHaveBeenCalledWith("task:donex", { archived: true, expectedRevision: 1 }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: /已归档 ×1/ }));
+		expect(screen.getByTestId("task-item-task:arch")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "恢复" }));
+		await waitFor(() =>
+			expect(update).toHaveBeenCalledWith("task:arch", { archived: false, expectedRevision: 1 }),
 		);
 	});
 });

@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定�
 
 # F095: Task 任务板 — thread-scoped 工作项（毛线球等价物）
 
-> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）；F095.8 已合入（PR #523 merge `298bc525c`，砚砚 approve @ exact HEAD `daffc8115`，CI 7/7）；F095.9 已合入（PR #525 merge `bcd7c5981`，砚砚 approve @ exact HEAD `8969ea234`，CI 7/7）；F095.10 已合入（PR #529 merge `52385c992`，砚砚 approve @ exact HEAD `8770a4991`，CI 7/7）；F095.11 已合入（PR #531 merge `5ce567072`，砚砚 approve @ exact HEAD `9e1992fcf`，CI 7/7）；F095.12 已合入（PR #533 merge `24dce369f`，砚砚 approve @ exact HEAD `b91bbd017`，CI 7/7）。** 本 feature 补齐
+> **Status: implemented — DP-F095 已拍板（5=A）；F095.1–F095.3 按推荐 A 落地；PR #513 已合入（merge `fe8cf5753`，砚砚 approve @ exact HEAD `043d66604`，CI 7/7）；F095.4–F095.6 已合入（PR #515 merge `78d2bb5ca`，砚砚 approve @ exact HEAD `4cd2424d1`，CI 7/7）；F095.7 已合入（PR #519 merge `fcccdee6e`，砚砚 approve @ exact HEAD `6591a7059`，CI 7/7）；F095.8 已合入（PR #523 merge `298bc525c`，砚砚 approve @ exact HEAD `daffc8115`，CI 7/7）；F095.9 已合入（PR #525 merge `bcd7c5981`，砚砚 approve @ exact HEAD `8969ea234`，CI 7/7）；F095.10 已合入（PR #529 merge `52385c992`，砚砚 approve @ exact HEAD `8770a4991`，CI 7/7）；F095.11 已合入（PR #531 merge `5ce567072`，砚砚 approve @ exact HEAD `9e1992fcf`，CI 7/7）；F095.12 已合入（PR #533 merge `24dce369f`，砚砚 approve @ exact HEAD `b91bbd017`，CI 7/7）；F095.13（任务历史/审计 + 归档/保留）实现中。** 本 feature 补齐
 > `docs/features/F089/clowder-dev-sop-action-gap.md` P0 #1 缺口：SAT 没有
 > 跨轮/跨会话的「工作项」实体，只有 thread goal（单目标）、SOP stage bulletin
 > （告示牌）和 scheduled trigger（定时唤醒）。
@@ -350,3 +350,22 @@ interface TaskItem {
 完整证据：`docs/reports/2026-12-17-f095-task-wait.md`。
 
 - Review & merge：砚砚 review **approve，无 P2/P3**（统一 watcher 单循环 + 共享抓取、wait 校验/归一、轮询语义、migration 023 + UI 逐项核过）；PR CI 7/7 全绿；PR #533 merged `24dce369f`（merge tree `eaeb436a7` 与 reviewed exact HEAD `b91bbd017` 一致）；post-merge push CI `49872561625`；runtime 已部署 `24dce369f`。
+
+## F095.13 follow-up（2026-12-17：任务历史/审计 + 归档/保留）
+
+> operator 2026-12-17：「一起」——任务历史/审计 + 归档/保留 一起做。
+
+- **任务历史 / 审计（`task_events`）**：
+  - 新表 `task_events`（migration 024）：`event_id` / `task_id` / `seq`（每任务单调，稳定排序）/ `thread_id` / `at` / `actor_kind + actor_id` / `kind` / `detail_json` / `revision`；`(task_id, seq)` 索引；FK `task_id` cascade、`thread_id` restrict；每任务最多 500 条（超出裁最旧）。
+  - 事件类型：`created` / `status_changed` / `edited`（fields）/ `claimed` / `reassigned` / `released` / `completed`（verification + method）/ `reopened` / `tracking_changed` / `wait_set` / `wait_cancelled`（manual / done）/ `wait_satisfied` / `wait_expired` / `nudged` / `escalated` / `archived` / `unarchived`。
+  - 写入点：`TaskService.create/update`、`TaskNudgeService`（nudged / escalated）、`TaskWaitService`（wait_satisfied / wait_expired）；actor 区分 agent / operator / system。
+  - 读取：`GET /api/threads/:id/tasks/:taskId/events?limit=`（1..500，默认 100，oldest→newest 有界窗口；operator session + thread 归属校验）。
+  - Hub：任务卡「历史」按钮 → 按需加载时间线（相对时间 · actor · 事件摘要）。
+  - 硬删除任务连带清除其事件（FK cascade + 显式 DELETE）。
+- **归档 / 保留**：
+  - `tasks.archived_at`（migration 024）；**仅 `done` 任务可归档**；operator-only（agent actor 传 `archived` → 400）；`PATCH /api/threads/:id/tasks/:taskId { archived: true|false }`（走既有 `expectedRevision` CAS）；reopen 自动解除归档。
+  - 列表：thread list / global list 默认排除已归档；`includeArchived=1` 显式包含；`listByKind`（PR 轮询）排除已归档。
+  - Hub：done 任务卡「归档」；「已归档 ×N」折叠区（展开 +「恢复」）；全局 `/tasks`「显示已归档」勾选 + 已归档 chip。
+  - 保留：**不自动 TTL 删**（TTL=0 铁律）；已归档任务保留直到 operator 显式 DELETE；`task_events` 每任务上限 500 条。
+
+完整证据：`docs/reports/2026-12-17-f095-task-history-archive.md`。

@@ -117,7 +117,7 @@ test("F095.8 global Tasks page: aggregate, filter, and jump back to the thread t
 			body: JSON.stringify({ tasks, total: tasks.length }),
 		});
 	});
-	await page.route(/\/api\/threads\/[^/]+\/tasks$/, async (route) => {
+	await page.route(/\/api\/threads\/[^/]+\/tasks(?:\?.*)?$/, async (route) => {
 		const request = route.request();
 		const threadId = decodeURIComponent(new URL(request.url()).pathname.split("/")[3] ?? "");
 		if (request.method() !== "GET") {

@@ -11,6 +11,7 @@ export interface GlobalTasksQuery {
 	status?: TaskStatus | "open";
 	kind?: TaskKind;
 	ownerAgentId?: string;
+	includeArchived?: boolean;
 }
 
 export interface GlobalTasksState {

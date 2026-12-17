@@ -4,6 +4,9 @@ import type {
 	SopGateRecord,
 	TaskCompletion,
 	TaskCompletionActor,
+	TaskEventActor,
+	TaskEventKind,
+	TaskEventListResult,
 	TaskItem,
 	TaskKind,
 	TaskListResult,
@@ -20,6 +23,7 @@ import { parsePrReference } from "../pr-tracking/ref.ts";
 import type { SchedulerStore } from "../scheduler/store.ts";
 import type { ThreadStore } from "../threads/store.ts";
 import { TaskError } from "./errors.ts";
+import type { TaskEventStore } from "./events.ts";
 import type { TaskStore, UpdateTaskRecordPatch } from "./store.ts";
 
 const MAX_TITLE = 200;
@@ -40,6 +44,7 @@ export interface TaskServiceDeps {
 	registry: AgentRegistry;
 	messages?: MessageStore;
 	schedulerStore?: SchedulerStore;
+	events?: TaskEventStore;
 	changeBus?: ChangeBus;
 	clock?: () => number;
 }
@@ -56,6 +61,7 @@ export interface ListTasksQuery {
 	status?: unknown;
 	ownerAgentId?: unknown;
 	limit?: unknown;
+	includeArchived?: unknown;
 }
 
 export type ListGlobalTasksQuery = ListTasksQuery;
@@ -116,6 +122,24 @@ function readLimit(value: unknown): number {
 		fail("invalid_input", `limit must be an integer in 1..${MAX_LIMIT}`);
 	}
 	return value;
+}
+
+function readIncludeArchived(value: unknown): boolean {
+	if (value === undefined || value === null || value === false || value === "0" || value === "false") return false;
+	if (value === true || value === "1" || value === "true") return true;
+	fail("invalid_input", "includeArchived must be a boolean");
+}
+
+function readEventLimit(value: unknown): number {
+	if (value === undefined || value === null) return 100;
+	if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 500) {
+		fail("invalid_input", "events limit must be an integer in 1..500");
+	}
+	return value;
+}
+
+function eventActor(actor: TaskActor): TaskEventActor {
+	return actor.agentId ? { kind: "agent", agentId: actor.agentId } : { kind: "operator", userId: actor.userId };
 }
 
 function readWaitExpectation(value: unknown): TaskWaitExpectation {
@@ -186,6 +210,7 @@ export class TaskService {
 		const createdBy = actor.agentId
 			? { kind: "agent" as const, agentId: actor.agentId }
 			: { kind: "operator" as const, userId: actor.userId };
+		const now = this.clock();
 		const task = this.deps.store.create({
 			threadId,
 			title,
@@ -194,8 +219,20 @@ export class TaskService {
 			createdBy,
 			sourceMessageId: this.resolveSourceMessageId(threadId, input, actor),
 			relatedFeatureId,
-			now: this.clock(),
+			now,
 		});
+		this.appendEvent(
+			task,
+			eventActor(actor),
+			"created",
+			{
+				title: task.title,
+				status: task.status,
+				ownerAgentId: task.ownerAgentId,
+				relatedFeatureId: task.relatedFeatureId,
+			},
+			now,
+		);
 		this.deps.changeBus?.publish(threadId, ["tasks"]);
 		return this.view(task);
 	}
@@ -226,6 +263,7 @@ export class TaskService {
 			reviewDecision: "unknown",
 			lastCheckedAt: 0,
 		};
+		const now = this.clock();
 		const task = this.deps.store.create({
 			threadId,
 			kind: "pr_tracking",
@@ -237,8 +275,21 @@ export class TaskService {
 			relatedFeatureId,
 			subjectKey: parsed.subjectKey,
 			prTracking: initialTracking,
-			now: this.clock(),
+			now,
 		});
+		this.appendEvent(
+			task,
+			eventActor(actor),
+			"created",
+			{
+				title: task.title,
+				status: task.status,
+				ownerAgentId: task.ownerAgentId,
+				relatedFeatureId: task.relatedFeatureId,
+				kind: task.kind,
+			},
+			now,
+		);
 		this.deps.changeBus?.publish(threadId, ["tasks"]);
 		return this.view(task);
 	}
@@ -281,6 +332,12 @@ export class TaskService {
 			if (current.kind !== "work") fail("invalid_input", "wait only applies to work tasks");
 			patch.wait = input.wait === null ? null : readWaitState(input.wait, now);
 		}
+		let archived: boolean | undefined;
+		if (input.archived !== undefined) {
+			if (typeof input.archived !== "boolean") fail("invalid_input", "archived must be a boolean");
+			if (actor.agentId) fail("invalid_input", "archived is operator-only");
+			archived = input.archived;
+		}
 		// F095.11: ownership — an assigned task is only writable by its owner or the operator.
 		// An unassigned task stays open to the thread; an agent claim (status -> doing, no
 		// explicit owner field) assigns the caller as owner.
@@ -309,6 +366,17 @@ export class TaskService {
 				patch.wait = { ...current.wait, status: "cancelled", cancelledAt: now };
 			}
 		}
+		if (archived === true && nextStatus !== "done") {
+			fail("invalid_input", "only done tasks can be archived");
+		}
+		if (archived === true && current.archivedAt === null) {
+			patch.archivedAt = now;
+		} else if (archived === false && current.archivedAt !== null) {
+			patch.archivedAt = null;
+		} else if (nextStatus !== "done" && patch.archivedAt === undefined && current.archivedAt !== null) {
+			// Reopening an archived task automatically returns it to the active board.
+			patch.archivedAt = null;
+		}
 		if (Object.keys(patch).length === 0 && trackingStopped === undefined) {
 			return this.view(current);
 		}
@@ -335,6 +403,7 @@ export class TaskService {
 				}
 			}
 		}
+		this.recordUpdateEvents(current, updated, actor, now, input);
 		this.deps.changeBus?.publish(updated.threadId, ["tasks"]);
 		return this.view(updated);
 	}
@@ -363,7 +432,8 @@ export class TaskService {
 			ownerAgentId = query.ownerAgentId.trim();
 		}
 		const limit = readLimit(query.limit);
-		const result = this.deps.store.list({ threadId, kind, status, ownerAgentId, limit });
+		const includeArchived = readIncludeArchived(query.includeArchived);
+		const result = this.deps.store.list({ threadId, kind, status, ownerAgentId, limit, includeArchived });
 		return {
 			tasks: result.tasks.map((task) => this.view(task)),
 			total: result.total,
@@ -382,16 +452,31 @@ export class TaskService {
 			ownerAgentId = query.ownerAgentId.trim();
 		}
 		const limit = readLimit(query.limit);
+		const includeArchived = readIncludeArchived(query.includeArchived);
 		const result = this.deps.store.listGlobal({
 			createdBy: actor.userId,
 			kind,
 			status,
 			ownerAgentId,
 			limit,
+			includeArchived,
 		});
 		return {
 			tasks: result.tasks.map(({ task, threadTitle }) => ({ ...this.view(task), threadTitle })),
 			total: result.total,
+		};
+	}
+
+	/** F095.13: chronological audit trail for one task (oldest → newest bounded window). */
+	listEvents(taskId: string, query: { limit?: unknown }, actor: TaskActor): TaskEventListResult {
+		if (typeof taskId !== "string" || taskId.trim() === "") fail("invalid_input", "taskId is required");
+		const task = this.deps.store.get(taskId);
+		if (!task) fail("task_not_found", `task ${taskId} not found`, 404);
+		this.requireThread(task.threadId, actor.userId);
+		const limit = readEventLimit(query.limit);
+		return {
+			events: this.deps.events?.list(taskId, limit) ?? [],
+			total: this.deps.events?.count(taskId) ?? 0,
 		};
 	}
 
@@ -437,6 +522,91 @@ export class TaskService {
 		if (!agent) fail("agent_not_found", `agent ${agentId} not found`, 400);
 		if (!agent.enabled) fail("agent_disabled", `agent ${agentId} is disabled`, 400);
 		return agentId;
+	}
+
+	private appendEvent(
+		task: TaskItem,
+		actor: TaskEventActor,
+		kind: TaskEventKind,
+		detail: Record<string, unknown> | null,
+		now: number,
+	): void {
+		this.deps.events?.append({
+			taskId: task.id,
+			threadId: task.threadId,
+			actor,
+			kind,
+			detail,
+			revision: task.revision,
+			now,
+		});
+	}
+
+	/** F095.13: derive append-only audit events from the before/after task state. */
+	private recordUpdateEvents(
+		current: TaskItem,
+		updated: TaskItem,
+		actor: TaskActor,
+		now: number,
+		input: Record<string, unknown>,
+	): void {
+		if (!this.deps.events) return;
+		const who = eventActor(actor);
+		const emit = (kind: TaskEventKind, detail: Record<string, unknown> | null = null): void =>
+			this.appendEvent(updated, who, kind, detail, now);
+
+		if (current.status !== updated.status) {
+			if (updated.status === "done") {
+				emit("completed", {
+					from: current.status,
+					to: "done",
+					verification: updated.completion?.verification.status ?? null,
+					method: updated.completion?.verification.method ?? null,
+				});
+			} else if (current.status === "done") {
+				emit("reopened", { from: "done", to: updated.status });
+			} else {
+				emit("status_changed", { from: current.status, to: updated.status });
+			}
+		}
+
+		if (current.ownerAgentId !== updated.ownerAgentId) {
+			if (updated.ownerAgentId === null) {
+				emit("released", { from: current.ownerAgentId });
+			} else if (current.ownerAgentId === null) {
+				const autoClaim =
+					actor.agentId === updated.ownerAgentId && input.ownerAgentId === undefined && updated.status === "doing";
+				if (autoClaim) emit("claimed", { to: updated.ownerAgentId });
+				else emit("reassigned", { from: null, to: updated.ownerAgentId });
+			} else {
+				emit("reassigned", { from: current.ownerAgentId, to: updated.ownerAgentId });
+			}
+		}
+
+		const edited: string[] = [];
+		if (current.title !== updated.title) edited.push("title");
+		if (current.why !== updated.why) edited.push("why");
+		if (current.relatedFeatureId !== updated.relatedFeatureId) edited.push("relatedFeatureId");
+		if (edited.length > 0) emit("edited", { fields: edited });
+
+		if ((current.prTracking?.stoppedAt !== undefined) !== (updated.prTracking?.stoppedAt !== undefined)) {
+			emit("tracking_changed", { stopped: updated.prTracking?.stoppedAt !== undefined });
+		}
+
+		const waitRequested = input.wait !== undefined && input.wait !== null;
+		if (waitRequested && updated.wait?.status === "active") {
+			emit("wait_set", {
+				condition: updated.wait.condition,
+				...(updated.wait.expiresAt !== undefined ? { expiresAt: updated.wait.expiresAt } : {}),
+			});
+		} else if (current.wait?.status === "active" && updated.wait?.status === "cancelled") {
+			emit("wait_cancelled", { reason: "done" });
+		} else if (current.wait !== null && updated.wait === null) {
+			emit("wait_cancelled", { reason: "manual" });
+		}
+
+		if (current.archivedAt === null && updated.archivedAt !== null) emit("archived");
+		if (current.archivedAt !== null && updated.archivedAt === null) emit("unarchived");
 	}
 
 	/** F095.11: record who marked done + verify against daemon-observable evidence. */

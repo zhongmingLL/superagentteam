@@ -1,5 +1,6 @@
 import type {
 	GlobalTaskListResult,
+	TaskEventListResult,
 	TaskKind,
 	TaskListResult,
 	TaskStatus,
@@ -12,6 +13,10 @@ import type { ApiClient } from "@/lib/api/client.ts";
 
 export interface TaskListResponse extends TaskListResult {
 	threadId: string;
+}
+
+export interface TaskEventListResponse extends TaskEventListResult {
+	taskId: string;
 }
 
 export interface TaskSnapshot {
@@ -46,12 +51,14 @@ export interface UpdateTaskRequest {
 	trackingStopped?: boolean;
 	/** F095.12: set/replace a wait condition, or null to cancel. */
 	wait?: TaskWaitInput | null;
+	/** F095.13: operator archive/restore for done tasks. */
+	archived?: boolean;
 }
 
 export interface TasksApi {
 	list(
 		threadId: string,
-		query?: { status?: TaskStatus; ownerAgentId?: string; limit?: number },
+		query?: { status?: TaskStatus; ownerAgentId?: string; limit?: number; includeArchived?: boolean },
 	): Promise<TaskListResponse>;
 	listGlobal(query?: {
 		/** `open` groups todo/doing/blocked (excludes done). */
@@ -59,7 +66,9 @@ export interface TasksApi {
 		kind?: TaskKind;
 		ownerAgentId?: string;
 		limit?: number;
+		includeArchived?: boolean;
 	}): Promise<GlobalTaskListResult>;
+	listEvents(threadId: string, taskId: string, query?: { limit?: number }): Promise<TaskEventListResponse>;
 	create(threadId: string, input: CreateTaskRequest): Promise<TaskSnapshot>;
 	update(threadId: string, taskId: string, input: UpdateTaskRequest): Promise<TaskSnapshot>;
 	remove(threadId: string, taskId: string): Promise<DeleteTaskResponse>;
@@ -72,6 +81,7 @@ export function createTasksApi(client: Pick<ApiClient, "get" | "post" | "request
 			if (query.status) params.set("status", query.status);
 			if (query.ownerAgentId) params.set("ownerAgentId", query.ownerAgentId);
 			if (query.limit !== undefined) params.set("limit", String(query.limit));
+			if (query.includeArchived) params.set("includeArchived", "1");
 			const suffix = params.size > 0 ? `?${params.toString()}` : "";
 			return client.get<TaskListResponse>(`/api/threads/${encodeURIComponent(threadId)}/tasks${suffix}`);
 		},
@@ -81,8 +91,17 @@ export function createTasksApi(client: Pick<ApiClient, "get" | "post" | "request
 			if (query.kind) params.set("kind", query.kind);
 			if (query.ownerAgentId) params.set("ownerAgentId", query.ownerAgentId);
 			if (query.limit !== undefined) params.set("limit", String(query.limit));
+			if (query.includeArchived) params.set("includeArchived", "1");
 			const suffix = params.size > 0 ? `?${params.toString()}` : "";
 			return client.get<GlobalTaskListResult>(`/api/global-tasks${suffix}`);
+		},
+		listEvents(threadId, taskId, query = {}) {
+			const params = new URLSearchParams();
+			if (query.limit !== undefined) params.set("limit", String(query.limit));
+			const suffix = params.size > 0 ? `?${params.toString()}` : "";
+			return client.get<TaskEventListResponse>(
+				`/api/threads/${encodeURIComponent(threadId)}/tasks/${encodeURIComponent(taskId)}/events${suffix}`,
+			);
 		},
 		create(threadId, input) {
 			return client.post<TaskSnapshot>(`/api/threads/${encodeURIComponent(threadId)}/tasks`, input);

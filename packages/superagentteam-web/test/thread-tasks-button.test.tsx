@@ -22,6 +22,7 @@ function task(id: string, status: TaskView["status"]): TaskView {
 		prTracking: null,
 		completion: null,
 		wait: null,
+		archivedAt: null,
 		revision: 1,
 		createdAt: 1,
 		updatedAt: 1,

@@ -7,6 +7,7 @@ import type { AgentRegistry } from "../agents/registry.ts";
 import type { MessageStore } from "../messages/store.ts";
 import type { QueueLedgerStore } from "../queue/ledger/store.ts";
 import type { ThreadStore } from "../threads/store.ts";
+import type { TaskEventStore } from "./events.ts";
 import type { TaskStore } from "./store.ts";
 
 // F095.11 task harness: daemon-owned stale-task nudging.
@@ -29,6 +30,7 @@ export interface TaskNudgeServiceDeps {
 	messages: MessageStore;
 	queue: QueueLedgerStore;
 	registry: AgentRegistry;
+	events?: TaskEventStore;
 	changeBus?: ChangeBus;
 	clock?: () => number;
 	intervalMs?: number;
@@ -121,6 +123,15 @@ export class TaskNudgeService {
 					if (!owner) continue;
 					this.appendOwnerNudge(task, owner.id, nudgeCount + 1, now);
 					this.deps.store.updateHarness(task.id, { lastNudgeAt: now, nudgeCount: nudgeCount + 1 });
+					this.deps.events?.append({
+						taskId: task.id,
+						threadId: task.threadId,
+						actor: { kind: "system", service: "task-nudge" },
+						kind: "nudged",
+						detail: { nudgeCount: nudgeCount + 1, ownerAgentId: owner.id },
+						revision: task.revision,
+						now,
+					});
 					this.deps.changeBus?.publish(task.threadId, ["tasks", "messages", "queue"]);
 					nudged += 1;
 					continue;
@@ -128,6 +139,15 @@ export class TaskNudgeService {
 
 				this.appendEscalation(task, thread, nudgeCount + 1, now);
 				this.deps.store.updateHarness(task.id, { lastNudgeAt: now, nudgeCount: nudgeCount + 1 });
+				this.deps.events?.append({
+					taskId: task.id,
+					threadId: task.threadId,
+					actor: { kind: "system", service: "task-nudge" },
+					kind: "escalated",
+					detail: { nudgeCount: nudgeCount + 1 },
+					revision: task.revision,
+					now,
+				});
 				this.deps.changeBus?.publish(task.threadId, ["tasks", "messages", "queue"]);
 				escalated += 1;
 			}

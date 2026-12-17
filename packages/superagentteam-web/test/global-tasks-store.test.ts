@@ -19,6 +19,7 @@ const TASK: GlobalTaskView = {
 	prTracking: null,
 	completion: null,
 	wait: null,
+	archivedAt: null,
 	revision: 1,
 	createdAt: 1_000,
 	updatedAt: 1_000,

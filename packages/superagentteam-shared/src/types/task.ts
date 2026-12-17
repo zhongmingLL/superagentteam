@@ -107,6 +107,47 @@ export interface TaskWaitInput {
 	expiresAt?: number;
 }
 
+/** F095.13: append-only task history / audit events. */
+export type TaskEventActor =
+	| { kind: "agent"; agentId: string }
+	| { kind: "operator"; userId: string }
+	| { kind: "system"; service: string };
+
+export type TaskEventKind =
+	| "created"
+	| "status_changed"
+	| "edited"
+	| "claimed"
+	| "reassigned"
+	| "released"
+	| "completed"
+	| "reopened"
+	| "tracking_changed"
+	| "wait_set"
+	| "wait_cancelled"
+	| "wait_satisfied"
+	| "wait_expired"
+	| "nudged"
+	| "escalated"
+	| "archived"
+	| "unarchived";
+
+export interface TaskEvent {
+	id: string;
+	taskId: string;
+	threadId: string;
+	at: number;
+	actor: TaskEventActor;
+	kind: TaskEventKind;
+	detail: Record<string, unknown> | null;
+	revision: number;
+}
+
+export interface TaskEventListResult {
+	events: TaskEvent[];
+	total: number;
+}
+
 export interface TaskItem {
 	id: string;
 	threadId: string;
@@ -131,6 +172,8 @@ export interface TaskItem {
 	completion: TaskCompletion | null;
 	/** F095.12: one-shot wait condition (work tasks); null when none. */
 	wait: TaskWaitState | null;
+	/** F095.13: set when an operator archives a done task; null = active. */
+	archivedAt: number | null;
 	revision: number;
 	createdAt: number;
 	updatedAt: number;

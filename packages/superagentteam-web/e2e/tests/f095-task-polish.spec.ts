@@ -77,7 +77,7 @@ test("F095.10 task polish: edit + CAS, done pause/collapse, create task from mes
 	const createdTasks: Array<Record<string, unknown>> = [];
 	let createCount = 0;
 
-	await page.route(/\/api\/threads\/[^/]+\/tasks$/, async (route) => {
+	await page.route(/\/api\/threads\/[^/]+\/tasks(?:\?.*)?$/, async (route) => {
 		const request = route.request();
 		const requestThreadId = decodeURIComponent(new URL(request.url()).pathname.split("/")[3] ?? "");
 		if (request.method() === "GET") {

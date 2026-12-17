@@ -100,3 +100,9 @@ related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F090
 - **W12（任务级等待 + 统一 task watcher）**：`TaskWatcherService` 单循环驱动 `track`（pr_tracking）+ `await`（work 任务 wait），共享 per-tick PR 抓取缓存；wait 条件 v1 `github_pr`（merged/closed/ci_success/review_approved）+ `deployment_revision`（runningRevision 相等/前缀）；`update_task wait` 设置/取消；满足/超时一次唤醒 owner（无 owner 只更新）；done/取消停；migration 023 `wait_json`；Hub 等待 chip + 取消等待。
 - 验证：daemon `f095-task-wait` / `f096-pr-tracking` / `f095-task-board` / `f018-db-migrations`；web `tasks-pane` / `tasks-page`；static gates。
 - Outcome：PR #533 merged `24dce369f`（reviewed exact HEAD `b91bbd017`，砚砚 approve，CI 7/7；post-merge push CI `49872561625`；merge tree `eaeb436a7` 与 reviewed HEAD 一致）；runtime 已部署 `24dce369f`；证据见 `docs/reports/2026-12-17-f095-task-wait.md`。
+
+## 14. F095.13 work unit（2026-12-17）
+
+- **W13（任务历史/审计 + 归档/保留）**：`task_events`（migration 024，seq 排序、17 类事件、actor、detail、500/任务上限）+ `TaskService`/`TaskNudgeService`/`TaskWaitService` 写入 + `GET .../events` + Hub 时间线；`tasks.archived_at`（仅 done、operator-only、CAS、reopen 自动解除）+ 列表默认排除 / includeArchived + `listByKind` 排除 + Hub 归档/已归档区/恢复 + TasksPage 显示已归档；不自动 TTL 删。
+- 验证：daemon `f095-task-history-archive` / `f095-task-api` / `f095-task-wait` / `f095-task-board` / `f018-db-migrations` / `f047-schema-parity`；web `tasks-pane` / `tasks-page` / `task-store`；Playwright 全量；静态门禁。
+- Outcome（收口时补 PR/merge 记录）：见 `docs/reports/2026-12-17-f095-task-history-archive.md`。

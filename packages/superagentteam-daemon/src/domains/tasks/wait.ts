@@ -11,6 +11,7 @@ import type { PrFetchCache, PrFetcher, PrObservedState } from "../pr-tracking/gi
 import { parsePrReference } from "../pr-tracking/ref.ts";
 import type { QueueLedgerStore } from "../queue/ledger/store.ts";
 import type { ThreadStore } from "../threads/store.ts";
+import type { TaskEventStore } from "./events.ts";
 import type { TaskStore } from "./store.ts";
 
 // F095.12 task-level wait: one-shot condition polling for work tasks.
@@ -37,6 +38,7 @@ export interface TaskWaitServiceDeps {
 	messages: MessageStore;
 	queue: QueueLedgerStore;
 	registry: AgentRegistry;
+	events?: TaskEventStore;
 	prFetcher: PrFetcher;
 	deploymentSource: DeploymentRevisionSource;
 	changeBus?: ChangeBus;
@@ -222,6 +224,7 @@ export class TaskWaitService {
 		const ownerAgentId = this.wakeTarget(task);
 		if (!ownerAgentId) {
 			this.deps.tasks.updateWait(task.id, next);
+			this.appendFinishEvent(task, wait, status, detail, now);
 			this.deps.changeBus?.publish(task.threadId, ["tasks"]);
 			return 1;
 		}
@@ -229,6 +232,7 @@ export class TaskWaitService {
 		const content = formatWaitMessage(task, wait.condition, status, detail);
 		runInTransaction(this.deps.db, () => {
 			this.deps.tasks.updateWait(task.id, next);
+			this.appendFinishEvent(task, wait, status, detail, now);
 			this.deps.messages.append({
 				id: messageId,
 				threadId: task.threadId,
@@ -262,5 +266,23 @@ export class TaskWaitService {
 		});
 		this.deps.changeBus?.publish(task.threadId, ["tasks", "messages", "queue"]);
 		return 1;
+	}
+
+	private appendFinishEvent(
+		task: TaskItem,
+		wait: TaskWaitState,
+		status: "satisfied" | "expired",
+		detail: string,
+		now: number,
+	): void {
+		this.deps.events?.append({
+			taskId: task.id,
+			threadId: task.threadId,
+			actor: { kind: "system", service: "task-wait" },
+			kind: status === "satisfied" ? "wait_satisfied" : "wait_expired",
+			detail: { source: wait.condition.source, detail },
+			revision: task.revision,
+			now,
+		});
 	}
 }

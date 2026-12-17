@@ -3,6 +3,7 @@ import type {
 	PrLifecycleState,
 	PrReviewDecision,
 	TaskCompletion,
+	TaskEvent,
 	TaskWaitCondition,
 	TaskWaitState,
 } from "@superagentteam/shared/types";
@@ -74,4 +75,53 @@ export function waitSummary(wait: TaskWaitState): { status: TaskWaitState["statu
 					: "已取消等待";
 	const title = [wait.detail, wait.lastError].filter(Boolean).join(" · ");
 	return { status: wait.status, label, title };
+}
+
+/** F095.13: one-line human summary of a task audit event. */
+export function taskEventSummary(event: TaskEvent): string {
+	const detail = event.detail ?? {};
+	switch (event.kind) {
+		case "created":
+			return "创建任务";
+		case "status_changed":
+			return `状态 ${String(detail.from ?? "?")} → ${String(detail.to ?? "?")}`;
+		case "edited":
+			return `编辑 ${Array.isArray(detail.fields) ? detail.fields.join(" / ") : "任务"}`;
+		case "claimed":
+			return "认领任务";
+		case "reassigned":
+			return `转派 ${String(detail.from ?? "无")} → ${String(detail.to ?? "无")}`;
+		case "released":
+			return "释放负责人";
+		case "completed":
+			return detail.verification === "verified" ? "标 done（系统确认）" : "标 done（未验证）";
+		case "reopened":
+			return `重新打开 → ${String(detail.to ?? "todo")}`;
+		case "tracking_changed":
+			return detail.stopped ? "停止跟踪 PR" : "恢复跟踪 PR";
+		case "wait_set":
+			return "设置等待";
+		case "wait_cancelled":
+			return "取消等待";
+		case "wait_satisfied":
+			return "等待满足";
+		case "wait_expired":
+			return "等待超时";
+		case "nudged":
+			return "系统催办";
+		case "escalated":
+			return "系统升级催办";
+		case "archived":
+			return "归档";
+		case "unarchived":
+			return "恢复归档";
+		default:
+			return event.kind;
+	}
+}
+
+export function taskEventActorLabel(event: TaskEvent, labelOf: (agentId: string) => string): string {
+	if (event.actor.kind === "agent") return labelOf(event.actor.agentId);
+	if (event.actor.kind === "operator") return "operator";
+	return event.actor.service;
 }

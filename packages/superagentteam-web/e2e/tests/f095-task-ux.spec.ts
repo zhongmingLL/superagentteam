@@ -132,7 +132,7 @@ test("F095.9 task UX: linked trigger jump, add reminder from task, stop tracking
 	const patches: Array<Record<string, unknown>> = [];
 	const createdTriggers: Array<Record<string, unknown>> = [];
 
-	await page.route(/\/api\/threads\/[^/]+\/tasks$/, async (route) => {
+	await page.route(/\/api\/threads\/[^/]+\/tasks(?:\?.*)?$/, async (route) => {
 		const request = route.request();
 		if (request.method() !== "GET") {
 			await route.fallback();

@@ -19,6 +19,7 @@ const TASK: TaskView = {
 	prTracking: null,
 	completion: null,
 	wait: null,
+	archivedAt: null,
 	revision: 1,
 	createdAt: 1_000,
 	updatedAt: 1_000,
@@ -29,6 +30,7 @@ function fakeApi(overrides: Partial<TasksApi> = {}): TasksApi {
 	return {
 		list: vi.fn(async (): Promise<TaskListResponse> => ({ threadId: "thread:1", tasks: [TASK], total: 1 })),
 		listGlobal: vi.fn(async () => ({ tasks: [], total: 0 })),
+		listEvents: vi.fn(async () => ({ taskId: "task:1", events: [], total: 0 })),
 		create: vi.fn(async () => ({ task: { ...TASK, id: "task:2", title: "新任务" } })),
 		update: vi.fn(async () => ({ task: { ...TASK, status: "doing" as const, revision: 2 } })),
 		remove: vi.fn(async () => ({ deleted: true, taskId: "task:1", detachedTriggerIds: [] })),

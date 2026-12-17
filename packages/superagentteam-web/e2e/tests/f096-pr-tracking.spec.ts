@@ -69,7 +69,7 @@ test("F096 tracks a PR from the task pane and renders CI/conflict/review chips",
 	];
 	const posts: Array<Record<string, unknown>> = [];
 
-	await page.route(/\/api\/threads\/[^/]+\/tasks$/, async (route) => {
+	await page.route(/\/api\/threads\/[^/]+\/tasks(?:\?.*)?$/, async (route) => {
 		const request = route.request();
 		const threadId = decodeURIComponent(new URL(request.url()).pathname.split("/")[3] ?? "");
 		if (request.method() === "GET") {

@@ -33,6 +33,7 @@ export function TasksPage() {
 	const [statusFilter, setStatusFilter] = useState<StatusFilter>("open");
 	const [kindFilter, setKindFilter] = useState<KindFilter>("all");
 	const [ownerFilter, setOwnerFilter] = useState<string>("all");
+	const [showArchived, setShowArchived] = useState(false);
 
 	useEffect(() => {
 		if (agentStatus === "idle") void loadAgents();
@@ -43,12 +44,13 @@ export function TasksPage() {
 			...(statusFilter !== "all" ? { status: statusFilter } : {}),
 			...(kindFilter !== "all" ? { kind: kindFilter } : {}),
 			...(ownerFilter !== "all" ? { ownerAgentId: ownerFilter } : {}),
+			...(showArchived ? { includeArchived: true } : {}),
 		});
-	}, [kindFilter, load, ownerFilter, statusFilter]);
+	}, [kindFilter, load, ownerFilter, showArchived, statusFilter]);
 
 	const labelOf = (agentId: string): string =>
 		agents.find((agent) => agent.id === agentId)?.displayName ?? agentId;
-	const hasFilters = statusFilter !== "open" || kindFilter !== "all" || ownerFilter !== "all";
+	const hasFilters = statusFilter !== "open" || kindFilter !== "all" || ownerFilter !== "all" || showArchived;
 
 	return (
 		<main className="st-tasks-page" data-testid="tasks-page">
@@ -103,6 +105,14 @@ export function TasksPage() {
 							</option>
 						))}
 					</select>
+					<label className="st-tasks-archived-toggle">
+						<input
+							type="checkbox"
+							checked={showArchived}
+							onChange={(event) => setShowArchived(event.target.checked)}
+						/>
+						显示已归档
+					</label>
 				</div>
 			</div>
 			{error ? (
@@ -141,6 +151,7 @@ export function TasksPage() {
 										<span className="st-task-feature">{task.relatedFeatureId}</span>
 									) : null}
 									{task.kind === "pr_tracking" ? <span className="st-task-kind">PR 跟踪</span> : null}
+									{task.archivedAt != null ? <span className="st-pr-chip is-stopped">已归档</span> : null}
 									{task.status === "done" && task.completion ? (
 										<CompletionBadge taskId={task.id} completion={task.completion} />
 									) : null}

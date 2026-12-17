@@ -12,6 +12,7 @@ related_features: [superagentteam/F095]
 
 > Worktree: `/home/ming/agent/codeteam-f095.13-task-history`, branch `feat/f095.13-task-history`, base `938855dd4`.
 > Direction: operator 2026-12-17 —「一起」：任务历史/审计 + 归档/保留 一起做。
+> Merge: PR #535 merged `b42da7e4a`（reviewed exact HEAD `b920507c0`, 砚砚 approve, CI 7/7）。
 
 ## 1. 交付
 
@@ -33,3 +34,11 @@ related_features: [superagentteam/F095]
 - web unit：64 files / 368 passed（TasksPane 历史 + 归档/恢复；TasksPage 显示已归档）。
 - Playwright 全量：66 passed。
 - 静态门禁：root `tsc --noEmit`、`check:web`、changed-file biome、`git diff --check`、`check:doc-index`、`check:prompt-assets`、`check:legacy-boundary`、`check:ts-imports`、`check:entry-graphs`、`check:sop-definitions`、`check:daemon-layout` 全绿。
+
+## 3. Review, merge & deployment
+
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `b920507c0` —— **approve，无 P2/P3**：`task_events`（migration 024 STRICT + 事件 CHECK + FK cascade/restrict + 双索引 + seq 单调 + 500/任务淘汰 + bounded list）、写入点（TaskService/TaskNudgeService/TaskWaitService）、归档语义（仅 done + operator-only + CAS + reopen 自动解除 + 列表/listByKind 过滤 + 硬删清事件）、events API、UI/E2E 逐项核过。
+- **PR CI**：7/7 success（`changes` / `verify` / `tests` / `supply-chain` / `mcp-conformance` / `e2e-browser` / `build-check-test`）。
+- **Merge**：PR #535 merged `b42da7e4a`；merge tree `c51d9740b` 与 reviewed HEAD `b920507c0` tree 一致。
+- **post-merge push CI**：`49984801335`（`superagentteam-work` @ `b42da7e4a`）。
+- **Runtime**：`superagentteam-runtime` 已更新到 `b42da7e4a`（`build:offline` + production web rebuild 860.14 kB），重启后 running / health ready（bootSequence 257）/ `--check-write` ok / web 200 / `/api/threads` 200；migration 024 已应用（`task_events` + `tasks.archived_at`）；部署前备份 `f018.db.bak-f095.13-runtime-20261217T053459Z`（0600）。

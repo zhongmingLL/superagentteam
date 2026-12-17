@@ -105,4 +105,4 @@ related_features: [superagentteam/F018, superagentteam/F086, superagentteam/F090
 
 - **W13（任务历史/审计 + 归档/保留）**：`task_events`（migration 024，seq 排序、17 类事件、actor、detail、500/任务上限）+ `TaskService`/`TaskNudgeService`/`TaskWaitService` 写入 + `GET .../events` + Hub 时间线；`tasks.archived_at`（仅 done、operator-only、CAS、reopen 自动解除）+ 列表默认排除 / includeArchived + `listByKind` 排除 + Hub 归档/已归档区/恢复 + TasksPage 显示已归档；不自动 TTL 删。
 - 验证：daemon `f095-task-history-archive` / `f095-task-api` / `f095-task-wait` / `f095-task-board` / `f018-db-migrations` / `f047-schema-parity`；web `tasks-pane` / `tasks-page` / `task-store`；Playwright 全量；静态门禁。
-- Outcome（收口时补 PR/merge 记录）：见 `docs/reports/2026-12-17-f095-task-history-archive.md`。
+- Outcome：PR #535 merged `b42da7e4a`（reviewed exact HEAD `b920507c0`，砚砚 approve，CI 7/7；post-merge push CI `49984801335`；merge tree `c51d9740b` 与 reviewed HEAD 一致）；runtime 已部署 `b42da7e4a`；证据见 `docs/reports/2026-12-17-f095-task-history-archive.md`。

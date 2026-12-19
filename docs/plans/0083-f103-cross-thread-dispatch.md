@@ -60,4 +60,4 @@ dispatchGate。**migration 027 `task-dispatch-gate`**（tasks 加 2 列 JSON + �
 ## 5. Outcome
 
 - 实现完成（W1–W5）；验证记录见 `docs/reports/2026-12-19-f103-cross-thread-dispatch.md`。
-- PR / merge / CI / runtime 部署记录：合入后 closeout 补。
+- PR #552 merged `4483a4bf9`（reviewed exact HEAD `94afdc2e4`，砚砚 approve 无 P1/P2；CI 7/7；merge tree `bfe7ad26f` 与 PR head tree 一致）；post-merge push CI `50494307906` success；runtime 已部署 `4483a4bf9`（bootSequence 271，migration 027 `task-dispatch-gate` applied，部署前备份 `f018.db.bak-f103-runtime-20261219T1341Z`）。

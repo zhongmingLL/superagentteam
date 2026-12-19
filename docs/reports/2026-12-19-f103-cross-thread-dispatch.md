@@ -12,7 +12,7 @@ related_features: [superagentteam/F103, superagentteam/F097, superagentteam/F102
 
 > Worktree: `/home/ming/agent/codeteam-f103-dispatch-gate`, branch `feat/f103-dispatch-gate`, base `730c577c3` (F102 closeout).
 > Direction: operator 2026-12-19「继续」— 按 `docs/plans/0076-taskitem-v2-sequence.md` 顺序做 F103（跨 thread 派活 + dispatchGate）。
-> PR / merge / runtime deployment 记录在合入后补（closeout）。
+> Merge: PR #552 merged `4483a4bf9`（reviewed exact HEAD `94afdc2e4`, 砚砚 approve 无 P1/P2, CI 7/7）。
 
 ## 1. 交付（W1–W5）
 
@@ -60,4 +60,8 @@ related_features: [superagentteam/F103, superagentteam/F097, superagentteam/F102
 
 ## 4. Review / merge
 
-- 待 review；merge / CI / runtime 记录合入后 closeout 补。
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `94afdc2e4` —— **放行（approve），无 P1/P2**：独立 SQL 在 026 真实链上叠加验证 migration 027（up 保真 + array/object CHECK + down fail-closed + 026 handoff kind 保留）、五层防伪造证据校验（跨 thread / thread 归属 / 消息未删 / cross-post 归属 / 作者+taskId 一致）、gate 计算、同事务 task-linked dispatch、幂等重放、update `dispatch_gate` 事件、工具面/UI/L0/golden；P3 非阻塞记录（F-ID 正则会误检 hex/token 片段、`createdBy === actor.userId` 多 user 跨 owner 限制、suggestedAction.featureId 只取排序首项）。
+- **PR CI**：run `50493283690` **7/7 success**（changes / verify / tests / supply-chain / mcp-conformance / e2e-browser / build-check-test）。首跑 `50492449008` 的 verify 因 PR body 缺 `E2E-B`/`E2E-U` 声明失败；补 PR body 证据行并 close→reopen 触发新 run（HEAD 未变）。
+- **Merge**：PR #552 merged `4483a4bf9`（2026-12-19T13:40:45Z）；merge tree `bfe7ad26f` 与 PR head tree 一致。
+- **post-merge push CI**：`50494307906` success（7/7）。
+- **Runtime**：`superagentteam-runtime` 已更新到 `4483a4bf9`（`build:offline`），重启后 running / health ready（bootSequence 271）/ `--check-write` ok / web 200 / `/api/threads` 200；migration 027 `task-dispatch-gate` applied（schema 27；tasks 加 `detected_feature_ids_json`/`dispatch_gate_json`，task_events 含 `dispatch_gate` kind；integrity_check ok，foreign_key_check 空）；部署前备份 `f018.db.bak-f103-runtime-20261219T1341Z`（0600，integrity_check ok，schema 26）。

@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-19「继续」— 按 docs/plans/0076-taskite
 
 # F103: 跨 thread 派活 + dispatchGate — `detectedFeatureIds` / `dispatchGate` / task-linked dispatch
 
-> **Status: implemented — F103 实现完成（PR 待开；review / merge 记录随后补）。** — 依赖 F097（TaskItem v2）、F102（执行绑定 + 交接）；
+> **Status: implemented — PR #552 merged `4483a4bf9`（reviewed exact HEAD `94afdc2e4`，砚砚 approve 无 P1/P2，CI 7/7）；runtime 已部署 `4483a4bf9`（bootSequence 271，migration 027 `task-dispatch-gate` applied）。** — 依赖 F097（TaskItem v2）、F102（执行绑定 + 交接）；
 > 系列拆分：`docs/plans/0076-taskitem-v2-sequence.md`；实施计划：`docs/plans/0083-f103-cross-thread-dispatch.md`。
 >
 > **Mandatory pre-read：** `docs/features/F097-taskitem-v2-model.md`、`docs/features/F102-execution-handoff.md`、

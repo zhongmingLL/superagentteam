@@ -69,6 +69,8 @@ export interface UpdateTaskRecordPatch {
 	completion?: TaskCompletion | null;
 	wait?: TaskAwaitState | null;
 	archivedAt?: number | null;
+	/** F098: contract state (entrustedWork). */
+	entrustedWork?: EntrustedWorkV1 | null;
 }
 
 export interface ListTaskRecordsFilter {
@@ -76,6 +78,8 @@ export interface ListTaskRecordsFilter {
 	kind?: TaskKind;
 	status?: TaskStatus;
 	ownerAgentId?: string;
+	/** F098: true = only contract tasks (entrustedWork present); false = only ordinary tasks. */
+	contract?: boolean;
 	limit?: number;
 	includeArchived?: boolean;
 }
@@ -87,6 +91,8 @@ export interface ListGlobalTaskRecordsFilter {
 	/** `open` groups todo/doing/blocked (excludes done). */
 	status?: TaskStatus | "open";
 	ownerAgentId?: string;
+	/** F098: true = only contract tasks (entrustedWork present); false = only ordinary tasks. */
+	contract?: boolean;
 	limit?: number;
 	includeArchived?: boolean;
 }
@@ -222,6 +228,9 @@ export class TaskStore {
 			clauses.push("owner_agent_id = ?");
 			params.push(filter.ownerAgentId);
 		}
+		if (filter.contract !== undefined) {
+			clauses.push(filter.contract ? "entrusted_work_json IS NOT NULL" : "entrusted_work_json IS NULL");
+		}
 		const where = clauses.join(" AND ");
 		const totalRow = this.db.prepare(`SELECT COUNT(*) AS count FROM tasks WHERE ${where}`).get(...params) as {
 			count: number;
@@ -262,6 +271,9 @@ export class TaskStore {
 		if (filter.ownerAgentId !== undefined) {
 			clauses.push("tasks.owner_agent_id = ?");
 			params.push(filter.ownerAgentId);
+		}
+		if (filter.contract !== undefined) {
+			clauses.push(filter.contract ? "tasks.entrusted_work_json IS NOT NULL" : "tasks.entrusted_work_json IS NULL");
 		}
 		const where = clauses.join(" AND ");
 		const totalRow = this.db
@@ -369,11 +381,18 @@ export class TaskStore {
 			completion: patch.completion !== undefined ? patch.completion : current.completion,
 			wait: patch.wait !== undefined ? patch.wait : current.wait,
 			archivedAt: patch.archivedAt !== undefined ? patch.archivedAt : current.archivedAt,
+			entrustedWork: patch.entrustedWork !== undefined ? patch.entrustedWork : (current.entrustedWork ?? null),
 		};
+		assertTaskInvariants({
+			kind: current.kind,
+			automationState: current.automationState ?? null,
+			entrustedWork: next.entrustedWork,
+		});
 		this.db
 			.prepare(
 				`UPDATE tasks SET title = ?, why = ?, status = ?, owner_agent_id = ?, related_feature_id = ?,
-					completion_json = ?, wait_json = ?, archived_at = ?, last_nudge_at = NULL, nudge_count = 0,
+					completion_json = ?, wait_json = ?, archived_at = ?, entrusted_work_json = ?,
+					last_nudge_at = NULL, nudge_count = 0,
 					revision = revision + 1, updated_at = ? WHERE task_id = ?`,
 			)
 			.run(
@@ -385,6 +404,7 @@ export class TaskStore {
 				next.completion ? JSON.stringify(next.completion) : null,
 				next.wait ? JSON.stringify(next.wait) : null,
 				next.archivedAt,
+				next.entrustedWork ? JSON.stringify(next.entrustedWork) : null,
 				now,
 				taskId,
 			);

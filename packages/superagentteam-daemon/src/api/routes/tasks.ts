@@ -9,6 +9,7 @@ import type { ApiRouteContext } from "./context.ts";
 const THREAD_TASKS_PATH = /^\/api\/threads\/([^/]+)\/tasks$/;
 const THREAD_TASK_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)$/;
 const THREAD_TASK_EVENTS_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)\/events$/;
+const THREAD_TASK_CLOSE_CONTRACT_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)\/close-contract$/;
 const GLOBAL_TASKS_PATH = "/api/global-tasks";
 
 export interface TaskRoutes {
@@ -88,6 +89,7 @@ export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
 							kind: url.searchParams.get("kind") ?? undefined,
 							status: url.searchParams.get("status") ?? undefined,
 							ownerAgentId: url.searchParams.get("ownerAgentId") ?? undefined,
+							contract: url.searchParams.get("contract") ?? undefined,
 							limit,
 							includeArchived: url.searchParams.get("includeArchived") ?? undefined,
 						},
@@ -126,6 +128,7 @@ export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
 								kind: url.searchParams.get("kind") ?? undefined,
 								status: url.searchParams.get("status") ?? undefined,
 								ownerAgentId: url.searchParams.get("ownerAgentId") ?? undefined,
+								contract: url.searchParams.get("contract") ?? undefined,
 								limit,
 								includeArchived: url.searchParams.get("includeArchived") ?? undefined,
 							},
@@ -155,6 +158,33 @@ export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
 				return false;
 			}
 
+			const closeContractMatch = THREAD_TASK_CLOSE_CONTRACT_PATH.exec(url.pathname);
+			if (closeContractMatch && request.method === "POST") {
+				const threadId = decode(closeContractMatch[1]!);
+				const taskId = decode(closeContractMatch[2]!);
+				if (!threadId || !taskId) {
+					sendError(response, 400, "invalid_input", "invalid thread or task id");
+					return true;
+				}
+				if (!requireCsrf(context.session, csrfOf(request))) {
+					sendError(response, 403, "csrf_failed", "invalid CSRF token");
+					return true;
+				}
+				const existing = runtime.taskStore.get(taskId);
+				if (!existing || existing.threadId !== threadId) {
+					sendError(response, 404, "task_not_found", `task ${taskId} not found`);
+					return true;
+				}
+				const body = await readObjectBody(request, response);
+				if (!body) return true;
+				try {
+					const task = runtime.tasks.closeContract(taskId, body, { userId: context.session.userId });
+					sendJson(response, 200, { task });
+				} catch (error) {
+					failTask(response, error);
+				}
+				return true;
+			}
 			const itemMatch = THREAD_TASK_PATH.exec(url.pathname);
 			const eventsMatch = THREAD_TASK_EVENTS_PATH.exec(url.pathname);
 			if (eventsMatch && request.method === "GET") {

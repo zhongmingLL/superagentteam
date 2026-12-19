@@ -166,4 +166,50 @@ describe("F095.8 TasksPage", () => {
 		expect(link).toHaveAttribute("href", "/tasks");
 		expect(link).not.toBeDisabled();
 	});
+
+	it("shows the contract badge/details and requests the contract filter", async () => {
+		const load = vi.fn(async () => true);
+		const contractTask = task({
+			id: "task:contract",
+			title: "实现 F098 契约任务",
+			relatedFeatureId: "F098",
+			subjectKey: "entrusted:abc",
+			entrustedWork: {
+				revision: 1,
+				admission: {
+					basis: "explicit_entrustment",
+					sourceRefs: ["message:msg:source-1"],
+					idempotencyKey: "k1",
+					receiptRef: "task:receipt:entrusted:abc:1",
+					admittedAt: 1_000,
+				},
+				intendedOutcome: "ship contract tasks",
+				time: {},
+				artifactRefs: [],
+				closure: {
+					condition: "all AC verified",
+					expectedSignal: "review_gate approved",
+					state: "satisfied",
+					evidenceRefs: ["gate:review_gate"],
+				},
+			},
+			status: "done",
+		});
+		useGlobalTasksStore.setState({ tasks: [contractTask], total: 1, status: "ready", load });
+		render(
+			<MemoryRouter>
+				<TasksPage />
+			</MemoryRouter>,
+		);
+		expect(screen.getByTestId("global-task-contract-badge-task:contract")).toHaveTextContent("契约任务");
+		const info = screen.getByTestId("task-contract-info-task:contract");
+		expect(info).toHaveTextContent("ship contract tasks");
+		expect(info).toHaveTextContent("gate:review_gate");
+		expect(info).toHaveTextContent("合同已满足");
+
+		fireEvent.change(screen.getByLabelText("契约任务筛选"), { target: { value: "contract" } });
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "open", contract: true }));
+		fireEvent.change(screen.getByLabelText("契约任务筛选"), { target: { value: "ordinary" } });
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "open", contract: false }));
+	});
 });

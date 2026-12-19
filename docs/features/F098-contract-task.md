@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F098]
 related_features: [superagentteam/F097, superagentteam/F095, superagentteam/F089]
 topics: [task, contract-task, entrusted-work, closure, evidence, acceptance]
 doc_kind: spec
-status: spec
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-19
 updated: 2026-12-19
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-19：SAT 直接采用 Clowder TaskItem；F098
 
 # F098: 契约任务 — entrustedWork 合同行为
 
-> **Status: spec（设计阶段，未实现）** — 依赖 F097（`TaskItem` v2 的 `entrustedWork` 字段与 migration 025）。
+> **Status: implemented — F098 实现完成（PR 待开；review / merge 记录随后补）。** — 依赖 F097（`TaskItem` v2 的 `entrustedWork` 字段与 migration 025）。
 > 系列拆分：`docs/plans/0076-taskitem-v2-sequence.md`。
 >
 > **Mandatory pre-read：** `docs/features/F097-taskitem-v2-model.md`、`docs/architecture/0005-thread-first-runtime.md`、
@@ -166,8 +166,18 @@ interface EntrustedWorkV1 {
 - 风险：关闭语义与 `status=done` 双重入口混乱 → 明确「契约任务只能 close 关闭」；`evidenceRefs` 可伪造 → 仅用于记录，
   系统校验仍按 operator/PR/SOP gate 判定；`developmentScope` 变更 → 明确不可变、需新任务。
 
-## Open Questions
+## Implementation decisions（Open Questions 已定）
 
-- 创建入口：扩展 `create_task`（推荐）还是新增 `create_contract_task`？
-- 关闭入口 REST 用 `POST .../close-contract` 还是专用 `PATCH`？
-- `basis` 何时启用 `accepted_offer` / `authorized_source`（v1 仅 `explicit_entrustment`）。
+- 创建入口：扩展 `superagentteam_create_task`（可选 `entrustedWork`）+ REST `POST /api/threads/:id/tasks`；
+  不新增 `create_contract_task`。
+- 关闭入口：A2A `superagentteam_close_contract_task` + REST `POST /api/threads/:id/tasks/:taskId/close-contract`。
+- `basis`：v1 只允许 `explicit_entrustment`；`accepted_offer` / `authorized_source` 类型保留、写入拒绝。
+- `subjectKey = entrusted:<sha256(idempotencyKey)>`；`receiptRef = task:receipt:entrusted:<sha256(idempotencyKey)>:1`。
+- `sourceMessageId` 取 `admission.sourceRefs[0]` 的 message id（REST 显式传则必须一致）；`sourceRefs` 每条都必须是
+  同 thread 的真实用户消息。
+- 关闭为终态：closed 契约任务不允许普通 `status` 改回（reopen 由新合同任务承担）；open 契约任务普通
+  `update_task { status: "done" }` → `409 contract_requires_close`。
+- `disposition`：`{ kind, actorKind: agent|operator|system, actorRef, authorityRef, dispositionRef, disposedAt, reason? }`
+  （`kind` 由服务端按 closure.state 写入；无 `taskExecution`）。
+- `progress.sourceRef` 可选（与本文行为规则一致；共享类型已放宽）。
+- 契约关闭时会取消 active wait 并暂停 active linked scheduled triggers（与 done 语义一致）。

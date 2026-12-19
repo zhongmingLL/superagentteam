@@ -12330,6 +12330,52 @@ button.st-task-triggers:hover {
 	color: var(--st-muted);
 }
 
+.st-task-contract {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	padding: 6px 8px;
+	border-radius: 8px;
+	background: var(--st-surface-3);
+	font-size: 11px;
+	color: var(--st-muted);
+}
+
+.st-task-contract-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.st-task-contract-rev {
+	font-family: var(--st-font-mono);
+	font-size: 10px;
+	color: var(--st-muted);
+}
+
+.st-task-contract-line {
+	margin: 0;
+	word-break: break-word;
+}
+
+.st-pr-chip.is-contract-open {
+	color: var(--st-primary);
+}
+
+.st-pr-chip.is-contract-satisfied {
+	color: var(--st-success);
+}
+
+.st-pr-chip.is-contract-cancelled,
+.st-pr-chip.is-contract-abandoned {
+	color: var(--st-muted);
+}
+
+.st-tasks-contract-filter {
+	max-width: 120px;
+}
+
 .st-pr-error {
 	color: var(--st-danger);
 }

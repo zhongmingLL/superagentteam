@@ -14,6 +14,7 @@ import { TASK_STATUSES, TASK_STATUS_LABELS, useTasksStore } from "@/domains/task
 import { ApiError } from "@/lib/api/client";
 import { formatRelative } from "@/lib/time";
 import { CompletionBadge } from "./CompletionBadge";
+import { ContractDetails } from "./ContractDetails";
 
 export interface TasksPaneProps {
 	threadId: string;
@@ -55,6 +56,7 @@ export function TasksPane({
 	const loadEvents = useTasksStore((state) => state.loadEvents);
 	const removeTask = useTasksStore((state) => state.remove);
 
+	const [contractFilter, setContractFilter] = useState<"all" | "contract" | "ordinary">("all");
 	const [formOpen, setFormOpen] = useState(false);
 	const [title, setTitle] = useState("");
 	const [why, setWhy] = useState("");
@@ -284,10 +286,16 @@ export function TasksPane({
 	};
 
 	const enabledAgents = agents.filter((agent) => agent.enabled);
-	const activeTasks = tasks.filter((task) => task.archivedAt == null);
+	const visibleTasks =
+		contractFilter === "all"
+			? tasks
+			: tasks.filter((task) =>
+					contractFilter === "contract" ? Boolean(task.entrustedWork) : !task.entrustedWork,
+				);
+	const activeTasks = visibleTasks.filter((task) => task.archivedAt == null);
 	const openTasks = activeTasks.filter((task) => task.status !== "done");
 	const doneTasks = activeTasks.filter((task) => task.status === "done");
-	const archivedTasks = tasks.filter((task) => task.archivedAt != null);
+	const archivedTasks = visibleTasks.filter((task) => task.archivedAt != null);
 
 	const renderTask = (task: TaskView) => {
 		const prState = task.automationState?.kind === "pr" ? task.automationState : null;
@@ -311,10 +319,16 @@ export function TasksPane({
 				</select>
 				<span className="st-task-title">{task.title}</span>
 				{task.relatedFeatureId ? <span className="st-task-feature">{task.relatedFeatureId}</span> : null}
+				{task.entrustedWork ? (
+					<span className="st-task-kind" data-testid={`task-contract-badge-${task.id}`}>
+						契约任务
+					</span>
+				) : null}
 				{task.status === "done" && task.completion ? (
 					<CompletionBadge taskId={task.id} completion={task.completion} />
 				) : null}
 			</div>
+			{task.entrustedWork ? <ContractDetails taskId={task.id} contract={task.entrustedWork} /> : null}
 			{task.kind === "pr_tracking" && prState ? (
 				<div className="st-task-pr" data-testid={`task-pr-${task.id}`}>
 					<a className="st-task-pr-link" href={prState.url} target="_blank" rel="noreferrer">
@@ -570,6 +584,18 @@ export function TasksPane({
 					</span>
 				</div>
 				<div className="st-tasks-actions">
+					<select
+						className="st-tasks-contract-filter"
+						aria-label="契约任务筛选"
+						value={contractFilter}
+						onChange={(event) =>
+							setContractFilter(event.target.value as "all" | "contract" | "ordinary")
+						}
+					>
+						<option value="all">全部任务</option>
+						<option value="contract">契约任务</option>
+						<option value="ordinary">普通任务</option>
+					</select>
 					<button
 						type="button"
 						className="st-tasks-new"
@@ -709,7 +735,10 @@ export function TasksPane({
 			{status === "ready" && tasks.length === 0 ? (
 				<p className="st-tasks-empty">还没有任务。可以新建，或让 agent 调用 superagentteam_create_task。</p>
 			) : null}
-			{status === "ready" && tasks.length > 0 && openTasks.length === 0 ? (
+			{status === "ready" && tasks.length > 0 && visibleTasks.length === 0 ? (
+				<p className="st-tasks-empty">没有符合筛选的任务。</p>
+			) : null}
+			{status === "ready" && visibleTasks.length > 0 && openTasks.length === 0 ? (
 				<p className="st-tasks-empty">没有未完成任务。</p>
 			) : null}
 			<ul className="st-tasks-list">{openTasks.map(renderTask)}</ul>

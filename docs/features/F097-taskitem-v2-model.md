@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-19：直接采用 Clowder TaskItem 数据结�
 
 # F097: TaskItem v2 — 采用 Clowder TaskItem 的统一任务模型
 
-> **Status: implemented — F097 实现完成（PR #540；review / merge 记录随后补）** — 实施计划：`docs/plans/0077-f097-taskitem-v2.md`；
+> **Status: implemented — PR #540 merged `f52474490`（reviewed exact HEAD `95db4dc8d`，砚砚 approve 无 P2/P3，CI 7/7；review 后仅 docs-only `5381d8e96`，merge tree `e29a1ab8`）；runtime 已部署 `f52474490`（bootSequence 259，migration 025 applied）。** — 实施计划：`docs/plans/0077-f097-taskitem-v2.md`；
 > 系列拆分与顺序：`docs/plans/0076-taskitem-v2-sequence.md`。
 >
 > **Mandatory pre-read：** `docs/architecture/0005-thread-first-runtime.md`、

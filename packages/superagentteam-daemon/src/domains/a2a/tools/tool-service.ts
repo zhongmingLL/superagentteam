@@ -469,6 +469,10 @@ export class A2AToolService {
 		return this.requireTasks().create(ctx.threadId, { ...input, kind: "pr_tracking" }, this.taskActor(ctx));
 	}
 
+	trackIssue(ctx: A2AToolContext, input: Record<string, unknown>): TaskView {
+		return this.requireTasks().create(ctx.threadId, { ...input, kind: "issue_tracking" }, this.taskActor(ctx));
+	}
+
 	listTasks(ctx: A2AToolContext, input: Record<string, unknown>): TaskListResult {
 		return this.requireTasks().list(
 			ctx.threadId,

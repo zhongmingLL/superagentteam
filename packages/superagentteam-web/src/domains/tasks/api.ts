@@ -38,6 +38,8 @@ export interface CreateTaskRequest {
 	sourceMessageId?: string;
 	/** F096: GitHub PR URL or `owner/repo#123` to create a pr_tracking task. */
 	pr?: string;
+	/** F099: GitHub issue URL or `owner/repo#123` to create an issue_tracking task. */
+	issue?: string;
 }
 
 export interface UpdateTaskRequest {

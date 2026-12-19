@@ -293,12 +293,12 @@ describe("F097 TaskItem v2 model (shared + store)", () => {
 		db.close();
 	});
 
-	it("accepts issue_tracking as a filter, rejects creation until F099, and exposes it on the A2A surface", () => {
+	it("accepts issue_tracking as a filter, requires issue input on creation, and exposes it on the A2A surface", () => {
 		const { db, tasks } = makeWorld();
 		expect(tasks.list("t1", { kind: "issue_tracking" }, { userId: "u1" })).toEqual({ tasks: [], total: 0 });
 		expect(tasks.listGlobal({ kind: "issue_tracking" }, { userId: "u1" })).toEqual({ tasks: [], total: 0 });
 		expect(() => tasks.create("t1", { title: "issue task", kind: "issue_tracking" }, { userId: "u1" })).toThrow(
-			/F099/,
+			/issue must be a GitHub issue URL/,
 		);
 
 		const listSpec = A2A_V1_TOOL_SPECS.find((spec) => spec.name === "superagentteam_list_tasks")!;

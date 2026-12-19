@@ -12330,6 +12330,34 @@ button.st-task-triggers:hover {
 	color: var(--st-muted);
 }
 
+.st-task-issue {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	font-size: 11px;
+}
+
+.st-task-issue-title {
+	color: var(--st-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	max-width: 320px;
+}
+
+.st-pr-chip.is-issue-open {
+	color: var(--st-primary);
+}
+
+.st-pr-chip.is-issue-closed {
+	color: var(--st-success);
+}
+
+.st-pr-chip.is-issue-unknown {
+	color: var(--st-muted);
+}
+
 .st-task-contract {
 	display: flex;
 	flex-direction: column;

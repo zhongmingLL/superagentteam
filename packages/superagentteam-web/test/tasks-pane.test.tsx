@@ -502,4 +502,47 @@ describe("F095 TasksPane", () => {
 		expect(screen.getByTestId("task-item-task:1")).toBeInTheDocument();
 		expect(screen.queryByTestId("task-item-task:contract")).not.toBeInTheDocument();
 	});
+
+	it("shows an issue tracking card, toggles tracking, and creates a tracked issue", async () => {
+		const issueTask: TaskView = {
+			...TASK,
+			id: "task:issue",
+			kind: "issue_tracking",
+			title: "acme/app#12",
+			relatedFeatureId: null,
+			subjectKey: "issue:acme/app#12",
+			automationState: {
+				kind: "issue",
+				provider: "github",
+				repo: "acme/app",
+				number: 12,
+				url: "https://github.com/acme/app/issues/12",
+				state: "open",
+				title: "Bug report",
+				commentCount: 2,
+				lastComment: { author: "alice", body: "看一下这个边界", createdAt: 1_000 },
+				lastCheckedAt: 1_000,
+			},
+			linkedTriggers: [],
+		};
+		useTasksStore.setState({ threadId: "t1", tasks: [issueTask], total: 1, status: "ready" });
+		render(<TasksPane threadId="t1" agents={agents} />);
+
+		expect(screen.getByTestId("task-issue-task:issue")).toHaveTextContent("acme/app#12");
+		expect(screen.getByTestId("task-issue-task:issue")).toHaveTextContent("开启中");
+		expect(screen.getByTestId("task-issue-task:issue")).toHaveTextContent("Bug report");
+		expect(screen.getByTestId("task-issue-checked-task:issue")).toHaveTextContent("上次检查");
+		expect(screen.getByTestId("task-issue-comments-task:issue")).toHaveTextContent("评论 ×2");
+		expect(screen.getByTestId("task-issue-comments-task:issue")).toHaveTextContent("@alice");
+
+		fireEvent.click(screen.getByRole("button", { name: "停止跟踪" }));
+		await waitFor(() =>
+			expect(update).toHaveBeenCalledWith("task:issue", { trackingStopped: true, expectedRevision: 1 }),
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "跟踪 Issue" }));
+		fireEvent.change(screen.getByLabelText("Issue 链接或引用"), { target: { value: "acme/app#13" } });
+		fireEvent.click(screen.getByRole("button", { name: "开始跟踪" }));
+		await waitFor(() => expect(create).toHaveBeenCalledWith({ issue: "acme/app#13" }));
+	});
 });

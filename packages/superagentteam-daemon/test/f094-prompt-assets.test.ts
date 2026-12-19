@@ -76,6 +76,7 @@ const GOLDEN_L0_TEXT = [
 	"- Use `superagentteam_create_task` / `superagentteam_update_task` / `superagentteam_list_tasks` to track persistent thread tasks (todo/doing/blocked/done; kinds `work` / `pr_tracking` / `issue_tracking`). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing. Set wait on a task (github_pr or deployment_revision) to be woken once when that condition is met; the daemon never changes status. Marking done records who/when and the daemon verifies observable evidence; tasks never bind execution — use `superagentteam_post_message` to hand off work.",
 	"- Contract tasks (`entrustedWork` on `kind=work`) record admission source, optional developmentScope, intendedOutcome and closure condition/expectedSignal. Update progress/time/artifactRefs with `expectedRevision` (developmentScope is immutable) and close only via `superagentteam_close_contract_task`: satisfied needs `evidenceRefs`, cancelled/abandoned need `disposition`; open contract tasks cannot be marked done via `superagentteam_update_task`.",
 	"- Use `superagentteam_track_pr` to track a GitHub PR's CI/conflict/review state; the daemon polls `gh pr view` read-only and wakes the owner when the observed state changes.",
+	"- Use `superagentteam_track_issue` to track a GitHub issue's state/comments; the daemon polls `gh issue view` read-only and wakes the owner when the issue closes or new comments appear.",
 	"- Use `superagentteam_update_workflow_stage` at SOP stage transitions; the stage bulletin is information sharing, not flow control or custody.",
 	"- `hold_ball` is an exception for external conditions the harness cannot see. Waiting for the operator or another agent is not a hold: their next message already wakes you.",
 	"- Use `superagentteam_request_approval` only for a concrete decision request; plain text asking for approval is not a durable request.",
@@ -119,7 +120,7 @@ describe("F094 unified prompt assets", () => {
 	it("keeps the F093 L0 golden text and revision byte-identical after templating", () => {
 		const result = buildSystemPrompt(fullAgent, { sop: sopContext, sopStageHint: "impl" });
 		expect(result.text).toBe(GOLDEN_L0_TEXT);
-		expect(result.revision).toBe("sha256-a1e79d114568ee0b397764a545074ba187934a06f55ab681516cfa66d7ff1fe8");
+		expect(result.revision).toBe("sha256-ed9677518efc12bdd0e6063d5644a762d1712f8e574c10e14661a5dc1bed5c18");
 		expect(result.sections.map((section) => section.id)).toEqual([
 			"identity",
 			"profile",

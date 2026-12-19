@@ -21,6 +21,7 @@ export interface TasksState {
 		relatedFeatureId?: string;
 		sourceMessageId?: string;
 		pr?: string;
+		issue?: string;
 	}): Promise<TaskView>;
 	update(taskId: string, patch: UpdateTaskRequest): Promise<TaskView>;
 	loadEvents(taskId: string): Promise<TaskEvent[]>;

@@ -17,6 +17,13 @@ export const CONTRACT_STATE_LABELS: Record<EntrustedWorkV1["closure"]["state"], 
 	abandoned: "合同已放弃",
 };
 
+/** F099: issue tracking state labels. */
+export const ISSUE_STATE_LABELS: Record<"open" | "closed" | "unknown", string> = {
+	open: "开启中",
+	closed: "已关闭",
+	unknown: "状态未知",
+};
+
 export const PR_STATE_LABELS: Record<PrLifecycleState, string> = {
 	open: "开启中",
 	merged: "已合并",

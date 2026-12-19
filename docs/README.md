@@ -157,7 +157,7 @@ updated: 2026-12-14
 | [`features/F096-pr-ci-tracking.md`](features/F096-pr-ci-tracking.md) | F096（implemented）：PR / CI 跟踪并入 Task — `kind=pr_tracking` + `gh` 轮询 + 变化唤醒（DP-F096 5=A） |
 | [`features/F097-taskitem-v2-model.md`](features/F097-taskitem-v2-model.md) | F097（implemented）：TaskItem v2 — 采用 Clowder TaskItem 的统一任务模型（普通任务/契约任务/PR 跟踪任务/Issue 跟踪任务）+ migration 025（拆分计划 `plans/0076`；实施计划 `plans/0077`；报告 `reports/2026-12-19-f097-taskitem-v2.md`） |
 | [`features/F098-contract-task.md`](features/F098-contract-task.md) | F098（implemented）：契约任务 — entrustedWork 合同行为（创建 / 进度 / 证据化关闭；实施计划 `plans/0078`；报告 `reports/2026-12-19-f098-contract-task.md`） |
-| [`features/F099-issue-tracking.md`](features/F099-issue-tracking.md) | F099（spec）：Issue 跟踪任务 — `kind=issue_tracking` + `gh issue view` 轮询 + 评论游标 + 唤醒 |
+| [`features/F099-issue-tracking.md`](features/F099-issue-tracking.md) | F099（implemented）：Issue 跟踪任务 — `kind=issue_tracking` + `gh issue view` 轮询 + 评论双游标 + 唤醒（实施计划 `plans/0079`；报告 `reports/2026-12-19-f099-issue-tracking.md`） |
 | [`features/F100-unified-await.md`](features/F100-unified-await.md) | F100（spec）：统一等待契约升级 — `TaskAwaitState`（多谓词 / baseline / 一次性 outcome） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
@@ -250,6 +250,7 @@ updated: 2026-12-14
 - [Clowder workspace survey — SAT 可落地项](reports/2026-11-28-clowder-workspace-survey.md)
 - [F097 TaskItem v2 implementation & verification](reports/2026-12-19-f097-taskitem-v2.md)
 - [F098 contract task implementation & verification](reports/2026-12-19-f098-contract-task.md)
+- [F099 issue tracking implementation & verification](reports/2026-12-19-f099-issue-tracking.md)
 
 ---
 

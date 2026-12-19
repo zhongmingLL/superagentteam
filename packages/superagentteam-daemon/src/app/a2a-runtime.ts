@@ -24,6 +24,7 @@ import {
 	TurnExecutionStartupReconciler,
 } from "../domains/invocation/recovery/index.ts";
 import { ResponseRecoveryService, RouteResponseCommitter } from "../domains/invocation/settlement/index.ts";
+import { GhIssueFetcher, type IssueFetcher, IssueTrackingService } from "../domains/issue-tracking/index.ts";
 import { MentionService, MentionStore } from "../domains/mentions/index.ts";
 import { AgentReadStateStore, MessageStore } from "../domains/messages/store.ts";
 import { GhPrFetcher, type PrFetcher, PrTrackingService } from "../domains/pr-tracking/index.ts";
@@ -88,6 +89,8 @@ export interface A2ARuntimeDeps {
 	/** F096: test seam for the PR/CI poller fetcher and interval. */
 	prFetcher?: PrFetcher;
 	prTrackingIntervalMs?: number;
+	/** F099: test seam for the GitHub issue poller fetcher. */
+	issueFetcher?: IssueFetcher;
 	/** F095.12: test seam for task waits and the unified watcher loop. */
 	deploymentRevisionSource?: DeploymentRevisionSource;
 	taskWatchIntervalMs?: number;
@@ -146,6 +149,8 @@ export interface A2ARuntime {
 	tasks: TaskService;
 	/** F096: PR/CI tracking poller. */
 	prTracking: PrTrackingService;
+	/** F099: GitHub issue tracking poller. */
+	issueTracking: IssueTrackingService;
 	/** F095.12: one-shot task-level waits. */
 	taskWait: TaskWaitService;
 	/** F095.12: unified watcher loop (PR tracking track + task wait await). */
@@ -202,6 +207,17 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		clock,
 		...(deps.prTrackingIntervalMs !== undefined ? { intervalMs: deps.prTrackingIntervalMs } : {}),
 	});
+	const issueTracking = new IssueTrackingService({
+		db,
+		tasks: taskStore,
+		threads,
+		messages,
+		queue,
+		registry: deps.registry,
+		fetcher: deps.issueFetcher ?? new GhIssueFetcher(),
+		changeBus: deps.changeBus,
+		clock,
+	});
 	const taskWait = new TaskWaitService({
 		db,
 		tasks: taskStore,
@@ -218,6 +234,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 	});
 	const taskWatcher = new TaskWatcherService({
 		prTracking,
+		issueTracking,
 		taskWait,
 		clock,
 		...(deps.taskWatchIntervalMs !== undefined
@@ -538,6 +555,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		taskEvents,
 		tasks,
 		prTracking,
+		issueTracking,
 		taskWait,
 		taskWatcher,
 		taskNudge,

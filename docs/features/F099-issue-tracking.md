@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F099]
 related_features: [superagentteam/F097, superagentteam/F096, superagentteam/F095, superagentteam/F089]
 topics: [task, issue-tracking, github, polling, wake, thread]
 doc_kind: spec
-status: spec
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-19
 updated: 2026-12-19
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-19：SAT 直接采用 Clowder TaskItem；先�
 
 # F099: Issue 跟踪任务 — GitHub Issue 跟踪
 
-> **Status: spec（设计阶段，未实现）** — 依赖 F097（`kind=issue_tracking` + `IssueAutomationState` 字段 + migration 025）。
+> **Status: implemented — F099 实现完成（PR 待开；review / merge 记录随后补）。** — 依赖 F097（`kind=issue_tracking` + `IssueAutomationState` 字段 + migration 025）。
 > 系列拆分：`docs/plans/0076-taskitem-v2-sequence.md`。
 >
 > **Mandatory pre-read：** `docs/features/F097-taskitem-v2-model.md`、`docs/features/F096-pr-ci-tracking.md`、
@@ -136,8 +136,15 @@ interface IssueAutomationState {
 - 风险：`gh issue view` 评论分页/字段缺失 → fetcher 容错 + 记录 `lastError`；评论游标重复/漏提醒 → 双游标测试；
   唤醒噪音 → 首次静默 + 游标 + owner 判定；issue 与 PR 共用 watcher 的隔离 → per-task 错误隔离测试。
 
-## Open Questions
+## Implementation decisions（Open Questions 已定）
 
-- `IssueAutomationState.lastCommentCursor` 用 comment id 还是 `(createdAt,id)` 元组（PR 用 `(at,id)`；实现前统一）。
-- issue closed 后是否保留一次性状态确认（还是完全停轮询）。
-- 是否在 F100 给 issue 增加等待谓词（`issue_comment_added` / `issue_author_commented`）。
+- **评论游标**：统一为 `(createdAt, id)` 元组（与 F096 PR 对齐）：`lastCommentCursor` (ms) + `lastCommentCursorId`、
+  `lastDeliveredCursor` + `lastDeliveredCursorId`；comments 排序 `createdAt` 升序、同毫秒按 `id` 升序。
+- **首次观察**：`lastCheckedAt === 0` 为首次；写快照并把两个游标 seed 到最新评论，不唤醒。
+- **双游标语义**：采集游标在观察到新评论时推进；投递游标只在唤醒消息 + queue 准入的同一事务成功后推进。
+  无 owner → 只推进采集游标、不发消息；`gh` 失败 → 只记 `lastError`，游标不变。
+- **closed 后**：记 `closedAt` + `state="closed"`，状态变化时唤醒一次；之后 poller 跳过（不再轮询/唤醒）。
+- **Issue 卡补充字段**：`IssueAutomationState` 增 `commentCount?` + `lastComment?`（`{author, body, createdAt}`），
+  支撑 Hub 卡片展示。
+- **issue wait 谓词**：不做（F100/后续）。
+- `trackingStopped` 扩展到 `issue_tracking`；`tracking_changed` 事件 detail 增加 `kind`。

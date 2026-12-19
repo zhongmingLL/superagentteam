@@ -11,6 +11,7 @@ import type { QueueLedgerStore } from "../queue/ledger/store.ts";
 import type { TaskStore } from "../tasks/store.ts";
 import type { ThreadStore } from "../threads/store.ts";
 import {
+	compareCommentIds,
 	computePrFingerprint,
 	type PrFetchCache,
 	type PrFetcher,
@@ -54,6 +55,14 @@ function sanitizeCommentBody(value: string, max: number): string {
 	return single.length > max ? `${single.slice(0, max - 3)}...` : single;
 }
 
+function sanitizePath(value: string): string {
+	const cleaned = value
+		.replace(/[\x00-\x1f]/g, "")
+		.replace(/\s+/g, " ")
+		.trim();
+	return cleaned.length > 200 ? `${cleaned.slice(0, 197)}...` : cleaned;
+}
+
 function commentIsNewer(
 	comment: PrObservedComment,
 	cursorAt: number | undefined,
@@ -61,7 +70,15 @@ function commentIsNewer(
 ): boolean {
 	if (cursorAt === undefined) return true;
 	if (comment.createdAt !== cursorAt) return comment.createdAt > cursorAt;
-	return comment.id > (cursorId ?? "");
+	return compareCommentIds(comment.id, cursorId ?? "") > 0;
+}
+
+/** F101: inline review comments carry `path:line` context in wake messages. */
+function commentKindLabel(comment: PrObservedComment): string {
+	if (comment.kind !== "review_comment") return comment.kind;
+	const path = comment.path ? sanitizePath(comment.path) : "";
+	if (path === "") return "review_comment";
+	return `review_comment ${path}${comment.line !== undefined ? `:${comment.line}` : ""}`;
 }
 
 function formatUpdate(
@@ -85,7 +102,7 @@ function formatUpdate(
 		lines.push(`- 新评论: ${newComments.length} 条`);
 		for (const comment of newComments.slice(-MAX_WAKE_COMMENTS)) {
 			lines.push(
-				`  - @${sanitizeAuthor(comment.author)} (${comment.kind}): ${sanitizeCommentBody(comment.body, MAX_COMMENT_BODY)}`,
+				`  - @${sanitizeAuthor(comment.author)} (${commentKindLabel(comment)}): ${sanitizeCommentBody(comment.body, MAX_COMMENT_BODY)}`,
 			);
 		}
 		if (newComments.length > MAX_WAKE_COMMENTS) {
@@ -142,7 +159,7 @@ export class PrTrackingService {
 				if (tracking.stoppedAt != null) continue;
 				if (tracking.state === "merged" || tracking.state === "closed") continue;
 				try {
-					const observed = await this.fetchPr(tracking.url, fetchCache);
+					const observed = await this.fetchPr(tracking.url, fetchCache, true);
 					const fingerprint = computePrFingerprint(observed);
 					const firstObservation = tracking.fingerprint === undefined;
 					const observedComments = observed.comments;
@@ -168,6 +185,12 @@ export class PrTrackingService {
 								body: sanitizeCommentBody(newestComment.body, MAX_STORED_COMMENT),
 								createdAt: newestComment.createdAt,
 								kind: newestComment.kind,
+								...(newestComment.kind === "review_comment" && newestComment.path
+									? { path: sanitizePath(newestComment.path) }
+									: {}),
+								...(newestComment.kind === "review_comment" && newestComment.line !== undefined
+									? { line: newestComment.line }
+									: {}),
 							}
 						: tracking.lastComment;
 					const next: PrAutomationState = {
@@ -231,11 +254,22 @@ export class PrTrackingService {
 		return agent.id;
 	}
 
-	private fetchPr(url: string, cache?: PrFetchCache): Promise<PrObservedState> {
-		if (!cache) return this.deps.fetcher.fetchPr(url);
+	private async fetchPr(
+		url: string,
+		cache: PrFetchCache | undefined,
+		wantComments: boolean,
+	): Promise<PrObservedState> {
+		if (!cache) return this.deps.fetcher.fetchPr(url, { comments: wantComments });
 		const hit = cache.get(url);
-		if (hit) return hit;
-		const pending = this.deps.fetcher.fetchPr(url);
+		if (hit) {
+			if (!wantComments) return hit;
+			const resolved = await hit;
+			if (resolved.comments !== undefined) return resolved;
+			const pendingWithComments = this.deps.fetcher.fetchPr(url, { comments: true });
+			cache.set(url, pendingWithComments);
+			return pendingWithComments;
+		}
+		const pending = this.deps.fetcher.fetchPr(url, { comments: wantComments });
 		cache.set(url, pending);
 		return pending;
 	}

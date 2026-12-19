@@ -208,7 +208,7 @@ describe("F095 TasksPane", () => {
 			status: "ready",
 		});
 		render(<TasksPane threadId="t1" agents={agents} />);
-		expect(screen.getByText("已停止跟踪")).toBeInTheDocument();
+		expect(screen.getByText(/已停止跟踪/)).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "恢复跟踪" }));
 		await waitFor(() =>
 			expect(update).toHaveBeenCalledWith("task:pr", { trackingStopped: false, expectedRevision: 1 }),
@@ -237,6 +237,65 @@ describe("F095 TasksPane", () => {
 		expect(screen.getByTestId("task-pr-comments-task:pr")).toHaveTextContent(
 			"评论 ×3 · @alice: 请修一下这个边界情况， 谢谢",
 		);
+	});
+
+	it("renders inline review comment locations, terminal PRs, and stopped-state details", () => {
+		const now = Date.now();
+		const base = prState(PR_TASK);
+		const inline: TaskView = {
+			...PR_TASK,
+			id: "task:pr-inline",
+			automationState: {
+				...base,
+				lastError: undefined,
+				lastCheckedAt: now - 10_000,
+				commentCount: 4,
+				lastComment: {
+					author: "grace",
+					body: "nit: rename this helper",
+					createdAt: now - 10_000,
+					kind: "review_comment",
+					path: "src/app.ts",
+					line: 42,
+				},
+			},
+		};
+		const terminal: TaskView = {
+			...PR_TASK,
+			id: "task:pr-terminal",
+			automationState: {
+				...base,
+				state: "merged",
+				ciStatus: "success",
+				mergeable: "mergeable",
+				reviewDecision: "approved",
+				lastError: undefined,
+				lastCheckedAt: now - 20_000,
+			},
+		};
+		const stopped: TaskView = {
+			...PR_TASK,
+			id: "task:pr-stopped",
+			automationState: {
+				...base,
+				stoppedAt: now - 60_000,
+				lastCheckedAt: 0,
+				lastError: "gh failed",
+			},
+		};
+		useTasksStore.setState({ threadId: "t1", tasks: [inline, terminal, stopped], total: 3, status: "ready" });
+		render(<TasksPane threadId="t1" agents={agents} />);
+		expect(screen.getByTestId("task-pr-comments-task:pr-inline")).toHaveTextContent(
+			"评论 ×4 · @grace (src/app.ts:42): nit: rename this helper",
+		);
+		expect(screen.getByTestId("task-pr-terminal-task:pr-terminal")).toHaveTextContent("已终态 · 停止轮询");
+		expect(screen.getByTestId("task-pr-task:pr-terminal").querySelector("button")).toBeNull();
+		expect(screen.getByTestId("task-pr-stopped-task:pr-stopped")).toHaveTextContent(
+			"已停止跟踪 · 停止于 1 分钟前",
+		);
+		expect(screen.getByTestId("task-pr-checked-task:pr-stopped")).toHaveTextContent("尚未检查");
+		expect(screen.getByTestId("task-pr-task:pr-stopped")).not.toHaveTextContent("同步失败");
+		expect(screen.getByTestId("task-pr-task:pr-stopped")).toHaveTextContent("恢复跟踪");
 	});
 
 	it("tracks a PR from the inline form", async () => {

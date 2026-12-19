@@ -7,6 +7,8 @@ import {
 	PR_CI_LABELS,
 	PR_REVIEW_LABELS,
 	PR_STATE_LABELS,
+	commentLocationLabel,
+	isTerminalPrState,
 	taskEventActorLabel,
 	taskEventSummary,
 	waitSummary,
@@ -334,6 +336,8 @@ export function TasksPane({
 		const issueState = task.automationState?.kind === "issue" ? task.automationState : null;
 		const lastCheckedAt = prState?.lastCheckedAt ?? 0;
 		const issueCheckedAt = issueState?.lastCheckedAt ?? 0;
+		const prTerminal = prState ? isTerminalPrState(prState.state) : false;
+		const prCommentLocation = prState?.lastComment ? commentLocationLabel(prState.lastComment) : null;
 		return (
 		<li key={task.id} className={`st-task-item is-${task.status}`} data-testid={`task-item-${task.id}`}>
 			<div className="st-task-main">
@@ -383,25 +387,38 @@ export function TasksPane({
 							{PR_REVIEW_LABELS[prState.reviewDecision]}
 						</span>
 					) : null}
-					{prState.lastError ? (
+					{!prState.stoppedAt && prState.lastError ? (
 						<span className="st-pr-error" title={prState.lastError}>
 							同步失败
 						</span>
 					) : null}
-					{prState.stoppedAt ? <span className="st-pr-chip is-stopped">已停止跟踪</span> : null}
-					<button
-						type="button"
-						className="st-task-pr-toggle"
-						onClick={() =>
-							void handleToggleTracking(task.id, prState.stoppedAt != null, task.revision)
-						}
-					>
-						{prState.stoppedAt ? "恢复跟踪" : "停止跟踪"}
-					</button>
+					{prState.stoppedAt ? (
+						<span className="st-pr-chip is-stopped" data-testid={`task-pr-stopped-${task.id}`}>
+							已停止跟踪
+							{prState.stoppedAt > 0 ? ` · 停止于 ${formatRelative(prState.stoppedAt)}` : ""}
+						</span>
+					) : prTerminal ? (
+						<span className="st-pr-chip is-stopped" data-testid={`task-pr-terminal-${task.id}`}>
+							已终态 · 停止轮询
+						</span>
+					) : null}
+					{!prTerminal ? (
+						<button
+							type="button"
+							className="st-task-pr-toggle"
+							onClick={() =>
+								void handleToggleTracking(task.id, prState.stoppedAt != null, task.revision)
+							}
+						>
+							{prState.stoppedAt ? "恢复跟踪" : "停止跟踪"}
+						</button>
+					) : null}
 					<span className="st-pr-checked" data-testid={`task-pr-checked-${task.id}`}>
 						{lastCheckedAt > 0
 							? `上次检查 ${formatRelative(lastCheckedAt)}`
-							: "等待首次检查"}
+							: prState.stoppedAt
+								? "尚未检查"
+								: "等待首次检查"}
 					</span>
 				</div>
 			) : null}
@@ -454,7 +471,7 @@ export function TasksPane({
 				>
 					评论 ×{prState.commentCount}
 					{prState.lastComment
-						? ` · @${prState.lastComment.author}: ${commentPreview(prState.lastComment.body)}`
+						? ` · @${prState.lastComment.author}${prCommentLocation ? ` (${prCommentLocation})` : ""}: ${commentPreview(prState.lastComment.body)}`
 						: ""}
 				</p>
 			) : null}

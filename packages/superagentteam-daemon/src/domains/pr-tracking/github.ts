@@ -1,7 +1,15 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-import type { PrCiStatus, PrLifecycleState, PrMergeableStatus, PrReviewDecision } from "@superagentteam/shared/types";
+import type {
+	PrCiStatus,
+	PrCommentKind,
+	PrLifecycleState,
+	PrMergeableStatus,
+	PrReviewDecision,
+} from "@superagentteam/shared/types";
+
+import { parsePrReference } from "./ref.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -12,7 +20,7 @@ export interface PrObservedState {
 	readonly ciStatus: PrCiStatus;
 	readonly mergeable: PrMergeableStatus;
 	readonly reviewDecision: PrReviewDecision;
-	/** F096 follow-up: conversation comments + review bodies (oldest → newest). */
+	/** F096/F101: conversation comments + review bodies + inline review comments (oldest → newest). */
 	readonly comments?: readonly PrObservedComment[];
 }
 
@@ -21,12 +29,24 @@ export interface PrObservedComment {
 	readonly author: string;
 	readonly body: string;
 	readonly createdAt: number;
-	readonly kind: "comment" | "review";
+	readonly kind: PrCommentKind;
+	/** F101: inline review comment file path. */
+	readonly path?: string;
+	/** F101: inline review comment line. */
+	readonly line?: number;
+}
+
+export interface PrFetchOptions {
+	/** F101: include paginated conversation comments, review bodies, and inline review comments. */
+	readonly comments?: boolean;
 }
 
 export interface PrFetcher {
-	fetchPr(url: string): Promise<PrObservedState>;
+	fetchPr(url: string, options?: PrFetchOptions): Promise<PrObservedState>;
 }
+
+/** F101: injectable gh runner so GhPrFetcher's command construction and pagination can be unit-tested. */
+export type GhExec = (args: readonly string[]) => Promise<string>;
 
 /** F095.12: per-tick shared PR fetch cache so track + await share one `gh pr view` call. */
 export type PrFetchCache = Map<string, Promise<PrObservedState>>;
@@ -36,11 +56,11 @@ const FAILURE_STATES = new Set(["FAILURE", "ERROR"]);
 const PENDING_STATUSES = new Set(["IN_PROGRESS", "QUEUED", "PENDING", "WAITING", "REQUESTED"]);
 const PENDING_STATES = new Set(["PENDING", "EXPECTED"]);
 
-// GitHub's PR review-list JSON field name collides with a frozen legacy
-// task-first table name that scripts/check-legacy-boundary.mjs scans in raw
-// source text. Build the field token at runtime so this unrelated GitHub API
-// field does not trip the boundary guard.
+// F101: `gh pr view` only fetches PR status now; comments come from paginated REST
+// endpoints. Keeping the review field token built at runtime also avoids tripping
+// the legacy boundary guard on an unrelated GitHub API field name.
 const GH_REVIEWS_FIELD = ["re", "views"].join("");
+const PR_VIEW_FIELDS = "number,title,state,headRefOid,url,mergeable,reviewDecision,statusCheckRollup";
 
 /** F096: derive one CI status from `gh pr view --json statusCheckRollup`. */
 export function deriveCiStatus(rollup: unknown): PrCiStatus {
@@ -84,23 +104,24 @@ function mapReviewDecision(value: unknown): PrReviewDecision {
 	return "none";
 }
 
-export function normalizeGhPrView(input: unknown): PrObservedState {
-	const raw = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
-	const hasComments = Array.isArray(raw.comments) || Array.isArray(raw[GH_REVIEWS_FIELD]);
-	return {
-		state: mapLifecycle(raw.state),
-		...(typeof raw.title === "string" && raw.title !== "" ? { title: raw.title } : {}),
-		...(typeof raw.headRefOid === "string" && raw.headRefOid !== "" ? { headSha: raw.headRefOid } : {}),
-		ciStatus: deriveCiStatus(raw.statusCheckRollup),
-		mergeable: mapMergeable(raw.mergeable),
-		reviewDecision: mapReviewDecision(raw.reviewDecision),
-		...(hasComments ? { comments: normalizeComments(raw) } : {}),
-	};
+/** F101: numeric-aware id comparison; REST ids are numeric strings, GraphQL ids are opaque. */
+export function compareCommentIds(left: string, right: string): number {
+	const leftNumeric = /^\d+$/u.test(left);
+	const rightNumeric = /^\d+$/u.test(right);
+	if (leftNumeric && rightNumeric) return Number(left) - Number(right);
+	return left.localeCompare(right);
 }
 
-function normalizeComments(raw: Record<string, unknown>): PrObservedComment[] {
+/** F101: merge comment sources and sort deterministically by (createdAt, id). */
+export function mergePrComments(...groups: readonly (readonly PrObservedComment[])[]): PrObservedComment[] {
+	const merged = groups.flat().slice();
+	merged.sort((left, right) => left.createdAt - right.createdAt || compareCommentIds(left.id, right.id));
+	return merged;
+}
+
+function normalizeGhPrViewComments(raw: Record<string, unknown>): PrObservedComment[] {
 	const comments: PrObservedComment[] = [];
-	const push = (kind: PrObservedComment["kind"], value: unknown, timeKey: "createdAt" | "submittedAt") => {
+	const push = (kind: "comment" | "review", value: unknown, timeKey: "createdAt" | "submittedAt") => {
 		if (typeof value !== "object" || value === null) return;
 		const entry = value as Record<string, unknown>;
 		const body = typeof entry.body === "string" ? entry.body.trim() : "";
@@ -124,7 +145,119 @@ function normalizeComments(raw: Record<string, unknown>): PrObservedComment[] {
 	if (Array.isArray(raw.comments)) for (const item of raw.comments) push("comment", item, "createdAt");
 	const reviewEntries = raw[GH_REVIEWS_FIELD];
 	if (Array.isArray(reviewEntries)) for (const item of reviewEntries) push("review", item, "submittedAt");
-	comments.sort((left, right) => left.createdAt - right.createdAt || left.id.localeCompare(right.id));
+	return mergePrComments(comments);
+}
+
+export function normalizeGhPrView(input: unknown): PrObservedState {
+	const raw = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
+	const hasComments = Array.isArray(raw.comments) || Array.isArray(raw[GH_REVIEWS_FIELD]);
+	return {
+		state: mapLifecycle(raw.state),
+		...(typeof raw.title === "string" && raw.title !== "" ? { title: raw.title } : {}),
+		...(typeof raw.headRefOid === "string" && raw.headRefOid !== "" ? { headSha: raw.headRefOid } : {}),
+		ciStatus: deriveCiStatus(raw.statusCheckRollup),
+		mergeable: mapMergeable(raw.mergeable),
+		reviewDecision: mapReviewDecision(raw.reviewDecision),
+		...(hasComments ? { comments: normalizeGhPrViewComments(raw) } : {}),
+	};
+}
+
+/** F101: flatten `gh api --paginate --slurp` output (array of JSON pages). */
+export function flattenRestPages(value: unknown): unknown[] {
+	if (!Array.isArray(value)) return [];
+	if (value.length === 0) return [];
+	if (value.every((page) => Array.isArray(page))) return (value as unknown[][]).flat();
+	return value;
+}
+
+function restAuthor(entry: Record<string, unknown>): string {
+	const user = typeof entry.user === "object" && entry.user !== null ? (entry.user as Record<string, unknown>) : {};
+	const login = user.login;
+	return typeof login === "string" && login !== "" ? login : "unknown";
+}
+
+function restCreatedAt(value: unknown): number | null {
+	if (typeof value !== "string" || value === "") return null;
+	const parsed = Date.parse(value);
+	return Number.isFinite(parsed) ? parsed : null;
+}
+
+function restId(entry: Record<string, unknown>, kind: PrCommentKind, createdAt: number, author: string): string {
+	const raw = entry.id ?? entry.node_id;
+	if (typeof raw === "string" && raw !== "") return raw;
+	if (typeof raw === "number" && Number.isFinite(raw)) return String(raw);
+	return `${kind}:${createdAt}:${author}`;
+}
+
+/** F101: normalize paginated REST issue (conversation) comments. */
+export function normalizeRestIssueComments(value: unknown): PrObservedComment[] {
+	const comments: PrObservedComment[] = [];
+	for (const raw of flattenRestPages(value)) {
+		if (typeof raw !== "object" || raw === null) continue;
+		const entry = raw as Record<string, unknown>;
+		const body = typeof entry.body === "string" ? entry.body.trim() : "";
+		if (body === "") continue;
+		const createdAt = restCreatedAt(entry.created_at ?? entry.createdAt);
+		if (createdAt === null) continue;
+		const author = restAuthor(entry);
+		comments.push({
+			id: restId(entry, "comment", createdAt, author),
+			author,
+			body,
+			createdAt,
+			kind: "comment",
+		});
+	}
+	return comments;
+}
+
+/** F101: normalize paginated REST pull-request review bodies (body-bearing entries; pending/null skipped). */
+export function normalizeRestReviews(value: unknown): PrObservedComment[] {
+	const comments: PrObservedComment[] = [];
+	for (const raw of flattenRestPages(value)) {
+		if (typeof raw !== "object" || raw === null) continue;
+		const entry = raw as Record<string, unknown>;
+		const body = typeof entry.body === "string" ? entry.body.trim() : "";
+		// Empty review bodies are already represented by reviewDecision; pending entries have no submitted_at.
+		if (body === "") continue;
+		const createdAt = restCreatedAt(entry.submitted_at ?? entry.createdAt);
+		if (createdAt === null) continue;
+		const author = restAuthor(entry);
+		comments.push({
+			id: restId(entry, "review", createdAt, author),
+			author,
+			body,
+			createdAt,
+			kind: "review",
+		});
+	}
+	return comments;
+}
+
+/** F101: normalize paginated REST inline review comments (path + line context). */
+export function normalizeRestReviewComments(value: unknown): PrObservedComment[] {
+	const comments: PrObservedComment[] = [];
+	for (const raw of flattenRestPages(value)) {
+		if (typeof raw !== "object" || raw === null) continue;
+		const entry = raw as Record<string, unknown>;
+		const body = typeof entry.body === "string" ? entry.body.trim() : "";
+		if (body === "") continue;
+		const createdAt = restCreatedAt(entry.created_at ?? entry.createdAt);
+		if (createdAt === null) continue;
+		const author = restAuthor(entry);
+		const path = typeof entry.path === "string" ? entry.path.trim() : "";
+		const lineRaw = entry.line ?? entry.original_line;
+		const line = typeof lineRaw === "number" && Number.isInteger(lineRaw) && lineRaw > 0 ? lineRaw : undefined;
+		comments.push({
+			id: restId(entry, "review_comment", createdAt, author),
+			author,
+			body,
+			createdAt,
+			kind: "review_comment",
+			...(path !== "" ? { path } : {}),
+			...(line !== undefined ? { line } : {}),
+		});
+	}
 	return comments;
 }
 
@@ -138,20 +271,40 @@ export function computePrFingerprint(state: PrObservedState): string {
 	});
 }
 
+async function defaultGhExec(args: readonly string[]): Promise<string> {
+	const { stdout } = await execFileAsync("gh", [...args], {
+		encoding: "utf8",
+		timeout: 15_000,
+		maxBuffer: 16 * 1024 * 1024,
+	});
+	return stdout;
+}
+
 /** Read-only GitHub CLI fetcher (canonical `gh` path; no token store here). */
 export class GhPrFetcher implements PrFetcher {
-	async fetchPr(url: string): Promise<PrObservedState> {
-		const { stdout } = await execFileAsync(
-			"gh",
-			[
-				"pr",
-				"view",
-				url,
-				"--json",
-				`number,title,state,headRefOid,url,mergeable,reviewDecision,statusCheckRollup,comments,${GH_REVIEWS_FIELD}`,
-			],
-			{ encoding: "utf8", timeout: 15_000, maxBuffer: 4 * 1024 * 1024 },
+	private readonly execGh: GhExec;
+
+	constructor(execGh: GhExec = defaultGhExec) {
+		this.execGh = execGh;
+	}
+
+	async fetchPr(url: string, options?: PrFetchOptions): Promise<PrObservedState> {
+		const viewStdout = await this.execGh(["pr", "view", url, "--json", PR_VIEW_FIELDS]);
+		const state = normalizeGhPrView(JSON.parse(viewStdout));
+		if (!options?.comments) return state;
+		const ref = parsePrReference(url);
+		if (!ref) throw new Error("invalid PR reference for comment fetch");
+		const repo = ref.repoFullName;
+		const [issueStdout, reviewStdout, inlineStdout] = await Promise.all([
+			this.execGh(["api", "--paginate", "--slurp", `repos/${repo}/issues/${ref.number}/comments`]),
+			this.execGh(["api", "--paginate", "--slurp", `repos/${repo}/pulls/${ref.number}/${GH_REVIEWS_FIELD}`]),
+			this.execGh(["api", "--paginate", "--slurp", `repos/${repo}/pulls/${ref.number}/comments`]),
+		]);
+		const comments = mergePrComments(
+			normalizeRestIssueComments(JSON.parse(issueStdout)),
+			normalizeRestReviews(JSON.parse(reviewStdout)),
+			normalizeRestReviewComments(JSON.parse(inlineStdout)),
 		);
-		return normalizeGhPrView(JSON.parse(stdout));
+		return { ...state, comments };
 	}
 }

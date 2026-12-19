@@ -36,9 +36,9 @@ export interface PrAutomationState {
 	lastNotifiedAt?: number;
 	/** F095.9: operator stopped polling for this PR; snapshot stays frozen until resumed. */
 	stoppedAt?: number | null;
-	/** F096 follow-up: total observed conversation comments + review bodies. */
+	/** F096/F101: total observed conversation comments + review bodies + inline review comments. */
 	commentCount?: number;
-	/** F096 follow-up: latest observed comment (shown on the PR task card). */
+	/** F096/F101: latest observed comment (shown on the PR task card). */
 	lastComment?: PrCommentSummary;
 	/** F096 follow-up: cursor tuple — newest processed comment (createdAt + id). */
 	commentCursorAt?: number;
@@ -46,12 +46,19 @@ export interface PrAutomationState {
 	closedAt?: number;
 }
 
-/** F096 follow-up: one observed PR conversation comment or review body. */
+/** F096/F101: observed PR comment kinds (conversation, review body, inline review comment). */
+export type PrCommentKind = "comment" | "review" | "review_comment";
+
+/** F096/F101: one observed PR conversation comment, review body, or inline review comment. */
 export interface PrCommentSummary {
 	author: string;
 	body: string;
 	createdAt: number;
-	kind: "comment" | "review";
+	kind: PrCommentKind;
+	/** F101: inline review comment file path (kind="review_comment"). */
+	path?: string;
+	/** F101: inline review comment line (1-based, when available). */
+	line?: number;
 }
 
 /** F099: latest observed issue comment summary (shown on the issue task card). */

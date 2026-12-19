@@ -1,6 +1,7 @@
 import type {
 	EntrustedWorkV1,
 	PrCiStatus,
+	PrCommentKind,
 	PrLifecycleState,
 	PrReviewDecision,
 	TaskAwaitPredicate,
@@ -46,6 +47,17 @@ export const PR_REVIEW_LABELS: Record<PrReviewDecision, string | null> = {
 	none: null,
 	unknown: null,
 };
+
+/** F101: terminal PR states stop polling automatically. */
+export function isTerminalPrState(state: PrLifecycleState): boolean {
+	return state === "merged" || state === "closed";
+}
+
+/** F101: `path:line` location for inline review comments; null for other comment kinds. */
+export function commentLocationLabel(comment: { kind: PrCommentKind; path?: string; line?: number }): string | null {
+	if (comment.kind !== "review_comment" || !comment.path) return null;
+	return comment.line !== undefined ? `${comment.path}:${comment.line}` : comment.path;
+}
 
 /** F095.11: human-readable completion + system verification summary. */
 export function completionSummary(completion: TaskCompletion): {

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
 import type {
+	DispatchGateState,
 	EntrustedWorkV1,
 	GlobalTaskListResult,
 	IssueAutomationState,
@@ -22,6 +23,7 @@ import type {
 	TaskView,
 	TurnExecutionStatus,
 } from "@superagentteam/shared/types";
+import { canonicalFeatureId, extractFeatureIds } from "@superagentteam/shared/types";
 
 import { runInTransaction } from "../../infrastructure/db/database.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
@@ -46,6 +48,7 @@ import { buildTaskAwaitState, cancelTaskAwaitState, parseTaskWaitInput, waitOutc
 const MAX_TITLE = 200;
 const MAX_WHY = 2_000;
 const MAX_FEATURE_ID = 120;
+const MAX_DISPATCH_REASON = 600;
 const FEATURE_ID_PATTERN = /^F\d+$/u;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
@@ -130,6 +133,51 @@ function readFeatureId(value: unknown): string | null {
 		fail("invalid_input", "relatedFeatureId must look like F123");
 	}
 	return trimmed;
+}
+
+function readCurrentFeatureId(value: unknown): string | null {
+	if (value === undefined || value === null) return null;
+	if (typeof value !== "string") fail("invalid_input", "currentFeatureId must be a string");
+	const trimmed = value.trim();
+	if (trimmed === "") return null;
+	if (trimmed.length > MAX_FEATURE_ID || !FEATURE_ID_PATTERN.test(trimmed)) {
+		fail("invalid_input", "currentFeatureId must look like F123");
+	}
+	return canonicalFeatureId(trimmed) ?? trimmed;
+}
+
+function readDispatchGateInput(value: unknown): {
+	status: "dispatched" | "not_dispatched";
+	dispatchedThreadId?: string;
+	dispatchedMessageId?: string;
+	reason?: string;
+} {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		fail("invalid_input", "dispatchGate must be an object");
+	}
+	const record = value as Record<string, unknown>;
+	const status = record.status;
+	if (status !== "dispatched" && status !== "not_dispatched") {
+		fail("invalid_input", 'dispatchGate.status must be "dispatched" or "not_dispatched"');
+	}
+	if (status === "dispatched") {
+		const dispatchedThreadId = typeof record.dispatchedThreadId === "string" ? record.dispatchedThreadId.trim() : "";
+		const dispatchedMessageId =
+			typeof record.dispatchedMessageId === "string" ? record.dispatchedMessageId.trim() : "";
+		if (dispatchedThreadId === "" || dispatchedMessageId === "") {
+			fail("invalid_input", "dispatchGate dispatched requires dispatchedThreadId and dispatchedMessageId");
+		}
+		if (dispatchedThreadId.length > 200 || dispatchedMessageId.length > 300) {
+			fail("invalid_input", "dispatchGate dispatched ids are too long");
+		}
+		return { status, dispatchedThreadId, dispatchedMessageId };
+	}
+	const reason = typeof record.reason === "string" ? record.reason.trim() : "";
+	if (reason === "") fail("invalid_input", "dispatchGate not_dispatched requires reason");
+	if (reason.length > MAX_DISPATCH_REASON) {
+		fail("invalid_input", `dispatchGate reason must be at most ${MAX_DISPATCH_REASON} characters`);
+	}
+	return { status, reason };
 }
 
 function readStatus(value: unknown): TaskStatus {
@@ -243,6 +291,7 @@ export class TaskService {
 			? { kind: "agent" as const, agentId: actor.agentId }
 			: { kind: "operator" as const, userId: actor.userId };
 		const now = this.clock();
+		const dispatch = this.resolveCreateDispatch({ threadId, title, why, relatedFeatureId }, input, actor, now);
 		const executionRef =
 			actor.execution && ownerAgentId !== null && ownerAgentId === actor.agentId ? actor.execution : null;
 		const task = this.deps.store.create({
@@ -254,6 +303,8 @@ export class TaskService {
 			userId: actor.userId,
 			sourceMessageId: this.resolveSourceMessageId(threadId, input, actor),
 			relatedFeatureId,
+			...(dispatch.detectedFeatureIds ? { detectedFeatureIds: dispatch.detectedFeatureIds } : {}),
+			...(dispatch.dispatchGate ? { dispatchGate: dispatch.dispatchGate } : {}),
 			...(executionRef ? { executionRef } : {}),
 			now,
 		});
@@ -266,6 +317,8 @@ export class TaskService {
 				status: task.status,
 				ownerAgentId: task.ownerAgentId,
 				relatedFeatureId: task.relatedFeatureId,
+				...(task.detectedFeatureIds ? { detectedFeatureIds: task.detectedFeatureIds } : {}),
+				...(task.dispatchGate ? { dispatchGate: task.dispatchGate.status } : {}),
 			},
 			now,
 		);
@@ -367,6 +420,7 @@ export class TaskService {
 		const createdBy = actor.agentId
 			? { kind: "agent" as const, agentId: actor.agentId }
 			: { kind: "operator" as const, userId: actor.userId };
+		const dispatch = this.resolveCreateDispatch({ threadId, title, why, relatedFeatureId }, input, actor, now);
 		const executionRef =
 			actor.execution && ownerAgentId !== null && ownerAgentId === actor.agentId ? actor.execution : null;
 		const task = this.deps.store.create({
@@ -379,6 +433,8 @@ export class TaskService {
 			userId: actor.userId,
 			sourceMessageId: parsed.firstSourceMessageId,
 			relatedFeatureId,
+			...(dispatch.detectedFeatureIds ? { detectedFeatureIds: dispatch.detectedFeatureIds } : {}),
+			...(dispatch.dispatchGate ? { dispatchGate: dispatch.dispatchGate } : {}),
 			subjectKey: parsed.subjectKey,
 			entrustedWork: parsed.entrustedWork,
 			...(executionRef ? { executionRef } : {}),
@@ -396,6 +452,8 @@ export class TaskService {
 				contract: true,
 				contractRevision: task.entrustedWork?.revision ?? 1,
 				closureState: task.entrustedWork?.closure.state ?? null,
+				...(task.detectedFeatureIds ? { detectedFeatureIds: task.detectedFeatureIds } : {}),
+				...(task.dispatchGate ? { dispatchGate: task.dispatchGate.status } : {}),
 			},
 			now,
 		);
@@ -570,6 +628,10 @@ export class TaskService {
 				patch.ownerAgentId = actor.agentId;
 			}
 		}
+		if (input.dispatchGate !== undefined) {
+			if (current.kind !== "work") fail("invalid_input", "dispatchGate only applies to work tasks");
+			patch.dispatchGate = this.verifyDispatchGate(current.threadId, input.dispatchGate, actor, now, current.id);
+		}
 		const hasMutation = Object.keys(patch).length > 0 || trackingStopped !== undefined;
 		// F102: execution binding — a task bound to a still-running turn is fenced to that execution.
 		const currentExecution = current.executionRef ?? null;
@@ -718,6 +780,178 @@ export class TaskService {
 		if (!this.deps.executionInfo) return true;
 		const info = this.deps.executionInfo(ref.turnExecutionId);
 		return info?.status === "running";
+	}
+
+	/**
+	 * F103: compute detectedFeatureIds + dispatchGate for a work-task create.
+	 * Agent-created tasks that reference F-IDs outside `currentFeatureId` get a persisted
+	 * `missing` gate unless they supply an explicit decision. Operator/REST creates keep
+	 * detectedFeatureIds informational and only store an explicit gate.
+	 */
+	private resolveCreateDispatch(
+		fields: { threadId: string; title: string; why: string; relatedFeatureId: string | null },
+		input: Record<string, unknown>,
+		actor: TaskActor,
+		now: number,
+	): { detectedFeatureIds?: string[]; dispatchGate?: DispatchGateState } {
+		const detectedFeatureIds = extractFeatureIds(`${fields.title} ${fields.why}`);
+		const explicitGate =
+			input.dispatchGate !== undefined
+				? this.verifyDispatchGate(fields.threadId, input.dispatchGate, actor, now)
+				: undefined;
+		const result: { detectedFeatureIds?: string[]; dispatchGate?: DispatchGateState } = {};
+		if (detectedFeatureIds.length > 0) result.detectedFeatureIds = detectedFeatureIds;
+		if (!actor.agentId) {
+			if (explicitGate) result.dispatchGate = explicitGate;
+			return result;
+		}
+		const currentFeatureId = readCurrentFeatureId(input.currentFeatureId);
+		const all = new Set<string>(detectedFeatureIds);
+		if (fields.relatedFeatureId) {
+			all.add(canonicalFeatureId(fields.relatedFeatureId) ?? fields.relatedFeatureId);
+		}
+		const external = [...all].filter((id) => id !== currentFeatureId).sort();
+		if (explicitGate) {
+			result.dispatchGate = explicitGate;
+		} else if (external.length > 0) {
+			result.dispatchGate = {
+				status: "missing",
+				suggestedAction: {
+					type: "cross_post",
+					featureId: external[0]!,
+					reason: `Task references ${external.join(", ")} outside the current feature scope — cross_post to the owning thread, then resolve dispatchGate.`,
+					source: "dispatch_gate",
+				},
+			};
+		}
+		return result;
+	}
+
+	/**
+	 * F103: validate + server-verify a dispatchGate decision. `dispatched` must cite a real
+	 * cross-thread message from `sourceThreadId` that the caller (or operator) actually sent;
+	 * a task-linked dispatch message must target the same task.
+	 */
+	private verifyDispatchGate(
+		sourceThreadId: string,
+		value: unknown,
+		actor: TaskActor,
+		now: number,
+		expectedTaskId?: string,
+	): DispatchGateState {
+		const parsed = readDispatchGateInput(value);
+		if (parsed.status === "not_dispatched") {
+			return { status: "not_dispatched", reason: parsed.reason, decidedAt: now };
+		}
+		const targetThreadId = parsed.dispatchedThreadId!;
+		const messageId = parsed.dispatchedMessageId!;
+		if (targetThreadId === sourceThreadId) {
+			fail("dispatch_evidence_invalid", "dispatchGate dispatched requires a cross-thread dispatchedThreadId", 400);
+		}
+		const thread = this.deps.threads.get(targetThreadId);
+		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) {
+			fail("dispatch_evidence_invalid", `dispatch target thread ${targetThreadId} not found`, 400);
+		}
+		if (thread.createdBy !== actor.userId) {
+			fail("dispatch_evidence_invalid", "dispatch target thread belongs to another user", 400);
+		}
+		const message = this.deps.messages?.get(messageId, { includeDeleted: true });
+		if (!message || message.deletedAt !== undefined) {
+			fail("dispatch_evidence_invalid", `dispatch message ${messageId} not found`, 400);
+		}
+		if (message.threadId !== targetThreadId) {
+			fail("dispatch_evidence_invalid", "dispatch message is not in dispatchedThreadId", 400);
+		}
+		const crossPost = message.extra?.crossPost;
+		if (!crossPost || crossPost.sourceThreadId !== sourceThreadId) {
+			fail("dispatch_evidence_invalid", "dispatch message is not a cross-post from this thread", 400);
+		}
+		if (actor.agentId && (message.from.kind !== "agent" || message.from.agentId !== actor.agentId)) {
+			fail("dispatch_evidence_invalid", "dispatch message was not authored by the calling agent", 400);
+		}
+		const taskDispatch = message.extra?.taskDispatch;
+		if (taskDispatch && (expectedTaskId === undefined || taskDispatch.taskId !== expectedTaskId)) {
+			fail("dispatch_evidence_invalid", "dispatch message references a different task", 400);
+		}
+		return {
+			status: "dispatched",
+			dispatchedThreadId: targetThreadId,
+			dispatchedMessageId: messageId,
+			decidedAt: now,
+		};
+	}
+
+	/**
+	 * F103: validate a work task before post_message / cross_post_message dispatch.
+	 * The task must live in the caller's thread, be non-done, be owned by the caller or
+	 * unassigned, and have no other active execution.
+	 */
+	validateTaskDispatch(taskId: string, threadId: string, actor: TaskActor): TaskItem {
+		if (typeof taskId !== "string" || taskId.trim() === "") {
+			fail("invalid_input", "dispatch.taskId is required");
+		}
+		const task = this.deps.store.get(taskId);
+		if (!task || task.threadId !== threadId) {
+			fail("task_not_found", `task ${taskId} not found in this thread`, 404);
+		}
+		if (task.kind !== "work") fail("invalid_input", "dispatch only applies to work tasks");
+		if (task.status === "done") {
+			fail("task_closed", `task ${taskId} is done and cannot be dispatched`, 409);
+		}
+		if (actor.agentId && task.ownerAgentId !== null && task.ownerAgentId !== actor.agentId) {
+			fail(
+				"task_not_owner",
+				`task ${taskId} is owned by ${task.ownerAgentId}; only the owner or operator can dispatch it`,
+				403,
+			);
+		}
+		const execution = task.executionRef ?? null;
+		if (this.executionActive(execution)) {
+			const sameTurn =
+				actor.execution !== undefined && execution?.turnExecutionId === actor.execution.turnExecutionId;
+			if (!sameTurn) {
+				fail(
+					"task_execution_active",
+					`task ${taskId} has an active execution; wait for it to end before dispatching`,
+					409,
+				);
+			}
+		}
+		return task;
+	}
+
+	/**
+	 * F103: called inside the caller's message admission transaction to mark a task as
+	 * dispatched by a cross-thread message. No nested transaction (caller owns BEGIN IMMEDIATE).
+	 */
+	recordCrossThreadDispatch(
+		task: TaskItem,
+		targetThreadId: string,
+		messageId: string,
+		actor: TaskActor,
+		now: number,
+	): TaskItem {
+		const nextGate: DispatchGateState = {
+			status: "dispatched",
+			dispatchedThreadId: targetThreadId,
+			dispatchedMessageId: messageId,
+			decidedAt: now,
+		};
+		const updated = this.deps.store.update(task.id, { dispatchGate: nextGate }, undefined, now);
+		this.appendEvent(
+			updated,
+			eventActor(actor),
+			"dispatch_gate",
+			{
+				from: task.dispatchGate?.status ?? null,
+				to: "dispatched",
+				dispatchedThreadId: targetThreadId,
+				dispatchedMessageId: messageId,
+				source: "cross_post",
+			},
+			now,
+		);
+		return updated;
 	}
 
 	/**
@@ -1223,6 +1457,19 @@ export class TaskService {
 
 		if (current.archivedAt === null && updated.archivedAt !== null) emit("archived");
 		if (current.archivedAt !== null && updated.archivedAt === null) emit("unarchived");
+		if (JSON.stringify(current.dispatchGate ?? null) !== JSON.stringify(updated.dispatchGate ?? null)) {
+			emit("dispatch_gate", {
+				from: current.dispatchGate?.status ?? null,
+				to: updated.dispatchGate?.status ?? null,
+				...(updated.dispatchGate?.dispatchedThreadId
+					? { dispatchedThreadId: updated.dispatchGate.dispatchedThreadId }
+					: {}),
+				...(updated.dispatchGate?.dispatchedMessageId
+					? { dispatchedMessageId: updated.dispatchGate.dispatchedMessageId }
+					: {}),
+				...(updated.dispatchGate?.reason ? { reason: updated.dispatchGate.reason } : {}),
+			});
+		}
 	}
 
 	/** F098: contract completion verification (operator / observed PR evidence / approved SOP gate). */

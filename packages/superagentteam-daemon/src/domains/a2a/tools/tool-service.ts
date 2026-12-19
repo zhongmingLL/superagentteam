@@ -4,12 +4,16 @@ import type { DatabaseSync } from "node:sqlite";
 import {
 	type AgentCapabilityTier,
 	type ApprovalRequestInput,
+	type DispatchGateState,
 	MAX_A2A_DEPTH,
 	type QueueTarget,
 	SOP_DEFINITIONS_BY_ID,
 	type SopGateRecord,
 	type SopSelectionRecord,
 	type StoredMessage,
+	type TaskDispatchAction,
+	type TaskDispatchRecord,
+	type TaskItem,
 	type TaskListResult,
 	type TaskView,
 	type ThreadSopBinding,
@@ -171,11 +175,18 @@ export interface PostMessageInput {
 	targets?: readonly A2ATarget[];
 	bodyMd: string;
 	replyTo?: string;
+	/** F103: task-linked dispatch (派活); requires exactly one agent target. */
+	dispatch?: TaskDispatchInput;
 }
 
 export interface CrossPostMessageInput extends PostMessageInput {
 	/** Target thread; must differ from the caller thread. */
 	threadId: string;
+}
+
+export interface TaskDispatchInput {
+	taskId: string;
+	action?: TaskDispatchAction;
 }
 
 export interface UpdateWorkflowStageInput {
@@ -212,6 +223,18 @@ export interface PostMessageResult {
 	warnPingPong?: boolean;
 	/** F092.2: provenance when a role target was resolved daemon-side. */
 	sopSelection?: SopSelectionRecord[];
+	/** F103: present when the message was a task-linked dispatch. */
+	taskDispatch?: TaskDispatchResult;
+}
+
+export interface TaskDispatchResult {
+	taskId: string;
+	action: TaskDispatchAction;
+	messageId: string;
+	queueEntryId: string | null;
+	sourceThreadId: string;
+	targetThreadId: string;
+	dispatchGate?: DispatchGateState;
 }
 
 export interface CrossPostMessageResult extends PostMessageResult {
@@ -275,12 +298,62 @@ interface AdmittedMessage {
 	sourceThreadId: string;
 	warnPingPong?: boolean;
 	sopSelection?: SopSelectionRecord[];
+	taskDispatch?: TaskDispatchResult;
 }
 
 class ReplayRace extends Error {}
 
 function fail(code: A2AToolErrorCode, message?: string): never {
 	throw new A2AToolError(code, message);
+}
+
+function readTaskDispatchInput(value: unknown): { taskId: string; action: TaskDispatchAction } | null {
+	if (value === undefined || value === null) return null;
+	if (typeof value !== "object" || Array.isArray(value)) fail("invalid_input", "dispatch must be an object");
+	const record = value as Record<string, unknown>;
+	const taskId = typeof record.taskId === "string" ? record.taskId.trim() : "";
+	if (taskId === "" || taskId.length > 200) fail("invalid_input", "dispatch.taskId is required (1-200 chars)");
+	const action = record.action;
+	if (action !== undefined && action !== "implement" && action !== "review" && action !== "investigate") {
+		fail("invalid_input", "dispatch.action must be implement, review, or investigate");
+	}
+	return { taskId, action: (action ?? "implement") as TaskDispatchAction };
+}
+
+function composeDispatchBody(
+	task: TaskItem,
+	dispatch: { taskId: string; action: TaskDispatchAction },
+	sourceThreadId: string,
+	callerAgentId: string,
+	callerBody: string,
+): string {
+	const why = task.why.replace(/\s+/g, " ").trim().slice(0, 240);
+	const lines = [
+		`[任务派发] ${task.title}`,
+		`- 任务：${task.id}（来源 thread：${sourceThreadId}）`,
+		`- 动作：${dispatch.action}`,
+		`- 发起：${callerAgentId}`,
+		...(why !== "" ? [`- 背景：${why}`] : []),
+	];
+	return `${lines.join("\n")}\n\n${callerBody}`;
+}
+
+function taskDispatchFromMessage(
+	message: StoredMessage,
+	queueEntryId: string | null,
+	sourceThreadId: string,
+	targetThreadId: string,
+): TaskDispatchResult | undefined {
+	const record = message.extra?.taskDispatch;
+	if (!record) return undefined;
+	return {
+		taskId: record.taskId,
+		action: record.action,
+		messageId: message.id,
+		queueEntryId,
+		sourceThreadId,
+		targetThreadId,
+	};
 }
 
 export function normalizeTargets(
@@ -365,6 +438,7 @@ export function computeA2AToolIntentHash(input: {
 	targets: readonly A2ATarget[];
 	bodyMd: string;
 	replyTo?: string;
+	dispatch?: { taskId: string; action: string };
 }): string {
 	const stable = {
 		tool: input.tool,
@@ -379,6 +453,7 @@ export function computeA2AToolIntentHash(input: {
 			.sort(),
 		body: input.bodyMd,
 		replyTo: input.replyTo ?? null,
+		dispatch: input.dispatch ? `${input.dispatch.taskId}:${input.dispatch.action}` : null,
 	};
 	return createHash("sha256").update(JSON.stringify(stable)).digest("hex");
 }
@@ -479,8 +554,19 @@ export class A2AToolService {
 		};
 	}
 
-	createTask(ctx: A2AToolContext, input: Record<string, unknown>): TaskView {
-		return this.requireTasks().create(ctx.threadId, input, this.taskActor(ctx));
+	createTask(ctx: A2AToolContext, input: Record<string, unknown>): TaskView & { dispatchGateWarning?: string } {
+		const task = this.requireTasks().create(ctx.threadId, input, this.taskActor(ctx));
+		if (task.dispatchGate?.status !== "missing") return task;
+		const refs = task.detectedFeatureIds?.length
+			? task.detectedFeatureIds.join(", ")
+			: (task.dispatchGate.suggestedAction?.featureId ?? "external features");
+		return {
+			...task,
+			dispatchGateWarning:
+				`DISPATCH GATE: This task references ${refs} outside the current feature scope but no dispatch decision was provided. ` +
+				`Cross-post to the owning thread with superagentteam_cross_post_message({ threadId, targets, bodyMd, dispatch: { taskId: "${task.id}" } }) to resolve the gate automatically, ` +
+				`or call superagentteam_update_task with dispatchGate { status: "not_dispatched", reason: "..." }; pass currentFeatureId on create if this is your current feature.`,
+		};
 	}
 
 	/** F102: same-thread ordinary handoff (reassign + handoff message + wake target). */
@@ -548,12 +634,14 @@ export class A2AToolService {
 			replayed: admitted.replayed,
 			...(admitted.warnPingPong ? { warnPingPong: true } : {}),
 			...(admitted.sopSelection ? { sopSelection: admitted.sopSelection } : {}),
+			...(admitted.taskDispatch ? { taskDispatch: admitted.taskDispatch } : {}),
 		};
 	}
 
 	crossPostMessage(ctx: A2AToolContext, input: CrossPostMessageInput): CrossPostMessageResult {
 		const admitted = this.admit(ctx, input, input.threadId, true);
 		this.deps.changeBus?.publish(admitted.targetThreadId, ["messages", "queue", "thread"]);
+		if (admitted.taskDispatch?.dispatchGate) this.deps.changeBus?.publish(ctx.threadId, ["tasks"]);
 		if (admitted.queueEntryId) this.deps.onQueueAdmitted?.(admitted.targetThreadId);
 		return {
 			message: admitted.message,
@@ -563,6 +651,7 @@ export class A2AToolService {
 			targetThreadId: admitted.targetThreadId,
 			...(admitted.warnPingPong ? { warnPingPong: true } : {}),
 			...(admitted.sopSelection ? { sopSelection: admitted.sopSelection } : {}),
+			...(admitted.taskDispatch ? { taskDispatch: admitted.taskDispatch } : {}),
 		};
 	}
 
@@ -1002,6 +1091,7 @@ export class A2AToolService {
 			ctx.callerTurnExecutionId,
 			crossPost ? "cross_post_message" : "post_message",
 		);
+		const dispatchInput = readTaskDispatchInput(input.dispatch);
 		const requestedTargets = normalizeTargets(input.targets, { allowRole: !crossPost });
 		if (requestedTargets.length > 1) {
 			if (!crossPost) fail("use_multi_mention", "same-thread messages with multiple targets must use multi_mention");
@@ -1059,6 +1149,7 @@ export class A2AToolService {
 			targets: requestedTargets,
 			bodyMd: input.bodyMd,
 			replyTo: input.replyTo,
+			dispatch: dispatchInput ?? undefined,
 		});
 		const existingClaim = this.deps.credentials.getToolCallClaim(ctx.callerTurnExecutionId, ctx.piExtToolCallId);
 		if (existingClaim) {
@@ -1072,6 +1163,15 @@ export class A2AToolService {
 				sourceThreadId: ctx.threadId,
 				targetThreadId,
 				...(message.extra?.sopSelection ? { sopSelection: message.extra.sopSelection } : {}),
+				...(() => {
+					const taskDispatch = taskDispatchFromMessage(
+						message,
+						existingClaim.queueEntryId ?? null,
+						ctx.threadId,
+						targetThreadId,
+					);
+					return taskDispatch ? { taskDispatch } : {};
+				})(),
 			};
 		}
 
@@ -1094,6 +1194,16 @@ export class A2AToolService {
 			if (!this.deps.registry.accounts.get(agent.accountRef)) {
 				fail("account_not_found", `account ${agent.accountRef} not found`);
 			}
+		}
+
+		let dispatchTask: TaskItem | null = null;
+		if (dispatchInput) {
+			if (targets.length !== 1) fail("invalid_input", "dispatch requires exactly one target agent");
+			dispatchTask = this.requireTasks().validateTaskDispatch(
+				dispatchInput.taskId,
+				ctx.threadId,
+				this.taskActor(ctx),
+			);
 		}
 
 		if (input.replyTo) {
@@ -1123,17 +1233,35 @@ export class A2AToolService {
 		}
 
 		const messageId = `msg:${targetThreadId}:${now}:${randomUUID().slice(0, 8)}`;
+		const content =
+			dispatchTask && dispatchInput
+				? composeDispatchBody(dispatchTask, dispatchInput, ctx.threadId, ctx.callerAgentId, input.bodyMd)
+				: input.bodyMd;
+		if (Buffer.byteLength(content, "utf8") > MAX_BODY_BYTES) fail("body_too_large");
+		const taskDispatchRecord: TaskDispatchRecord | undefined =
+			dispatchTask && dispatchInput
+				? {
+						v: 1,
+						taskId: dispatchTask.id,
+						action: dispatchInput.action,
+						sourceThreadId: ctx.threadId,
+						requestedByAgentId: ctx.callerAgentId,
+						messageRef: `message:${messageId}`,
+						at: now,
+					}
+				: undefined;
 		let message: StoredMessage | null = null;
 		let queueEntryId: string | null = null;
+		let dispatchGate: DispatchGateState | undefined;
 		try {
 			runInTransaction(this.deps.db, () => {
 				message = this.deps.messages.append({
 					id: messageId,
 					threadId: targetThreadId,
 					from: { kind: "agent", agentId: ctx.callerAgentId },
-					content: input.bodyMd,
+					content,
 					lifecycle: { kind: "input", dispatchRefs: [] },
-					mentionsUser: hasLineStartOperatorMention(input.bodyMd),
+					mentionsUser: hasLineStartOperatorMention(content),
 					replyTo: input.replyTo,
 					extra: crossPost
 						? {
@@ -1142,12 +1270,18 @@ export class A2AToolService {
 									...(ctx.triggerMessageId ? { sourceTriggerMessageId: ctx.triggerMessageId } : {}),
 								},
 								producerTurnExecutionId: ctx.callerTurnExecutionId,
+								...(taskDispatchRecord
+									? { taskRef: { taskId: taskDispatchRecord.taskId }, taskDispatch: taskDispatchRecord }
+									: {}),
 							}
 						: targets.length > 0
 							? {
 									targetAgentIds: targets.map((target) => target.id),
 									producerTurnExecutionId: ctx.callerTurnExecutionId,
 									...(sopSelection ? { sopSelection } : {}),
+									...(taskDispatchRecord
+										? { taskRef: { taskId: taskDispatchRecord.taskId }, taskDispatch: taskDispatchRecord }
+										: {}),
 								}
 							: undefined,
 					now,
@@ -1171,7 +1305,7 @@ export class A2AToolService {
 								owner: { kind: "system", service: crossPost ? "cross_post" : "a2a" },
 								kind: "message_wake",
 								from: { kind: "agent", agentId: ctx.callerAgentId },
-								content: input.bodyMd,
+								content,
 								targets: queueTargets,
 								priority: "normal",
 								execution: {
@@ -1191,6 +1325,16 @@ export class A2AToolService {
 					}
 					if (enqueued.outcome !== "enqueued") fail("queue_admission_conflict");
 					queueEntryId = enqueued.entry!.queueEntryId;
+				}
+				if (crossPost && dispatchTask && taskDispatchRecord) {
+					const updated = this.requireTasks().recordCrossThreadDispatch(
+						dispatchTask,
+						targetThreadId,
+						messageId,
+						this.taskActor(ctx),
+						now,
+					);
+					dispatchGate = updated.dispatchGate;
 				}
 				const reserved = this.deps.credentials.reserveToolCallClaim(
 					ctx.callerTurnExecutionId,
@@ -1219,12 +1363,33 @@ export class A2AToolService {
 					targetThreadId,
 					...(warnPingPong ? { warnPingPong } : {}),
 					...(existing.extra?.sopSelection ? { sopSelection: existing.extra.sopSelection } : {}),
+					...(() => {
+						const taskDispatch = taskDispatchFromMessage(
+							existing,
+							claim.queueEntryId ?? null,
+							ctx.threadId,
+							targetThreadId,
+						);
+						return taskDispatch ? { taskDispatch } : {};
+					})(),
 				};
 			}
 			if (error instanceof Error && error.message === "credential_not_found") fail("credential_not_found");
 			throw error;
 		}
 		if (!message) fail("invalid_input", "message was not created");
+		const taskDispatch: TaskDispatchResult | undefined =
+			dispatchTask && dispatchInput
+				? {
+						taskId: dispatchTask.id,
+						action: dispatchInput.action,
+						messageId,
+						queueEntryId,
+						sourceThreadId: ctx.threadId,
+						targetThreadId,
+						...(dispatchGate ? { dispatchGate } : {}),
+					}
+				: undefined;
 		return {
 			message,
 			queueEntryId,
@@ -1233,6 +1398,7 @@ export class A2AToolService {
 			targetThreadId,
 			...(warnPingPong ? { warnPingPong } : {}),
 			...(sopSelection ? { sopSelection } : {}),
+			...(taskDispatch ? { taskDispatch } : {}),
 		};
 	}
 }

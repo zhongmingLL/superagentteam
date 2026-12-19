@@ -12101,6 +12101,23 @@ svg {
 	font-size: 11px;
 }
 
+.st-task-dispatch {
+	flex: none;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--st-surface-3);
+	color: var(--st-muted);
+	font-size: 10px;
+}
+
+.st-task-dispatch.is-missing {
+	color: var(--st-warning);
+}
+
+.st-task-dispatch.is-dispatched {
+	color: var(--st-success);
+}
+
 .st-task-verified {
 	flex: none;
 	padding: 1px 6px;

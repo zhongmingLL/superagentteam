@@ -11,6 +11,7 @@ import type {
 	IssueAutomationState,
 	PrAutomationState,
 	TaskAwaitPredicate,
+	TaskDispatchRecord,
 	TaskHandoffRecord,
 	TaskWaitSource,
 } from "./task.ts";
@@ -222,6 +223,8 @@ export interface StoredMessage {
 		taskRef?: { taskId: string };
 		/** F102: task handoff record carried on the handoff message. */
 		taskHandoff?: TaskHandoffRecord;
+		/** F103: task-linked cross-thread/same-thread dispatch record carried on the dispatch message. */
+		taskDispatch?: TaskDispatchRecord;
 		/** F095.11: stale work-task nudge/escalation provenance. */
 		taskNudge?: { kind: "owner" | "escalation"; nudgeCount: number };
 		/** F095.12/F100: task wait condition satisfied/expired notice. */

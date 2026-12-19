@@ -1,4 +1,5 @@
 import type {
+	DispatchGateState,
 	EntrustedWorkV1,
 	PrCiStatus,
 	PrCommentKind,
@@ -171,6 +172,10 @@ export function taskEventSummary(event: TaskEvent): string {
 			return "等待超时";
 		case "handoff":
 			return `交接 → ${String(detail.to ?? "?")}`;
+		case "dispatch_gate":
+			if (detail.to === "dispatched") return "派发门禁 → 已派发";
+			if (detail.to === "not_dispatched") return "派发门禁 → 未派发";
+			return "派发门禁";
 		case "nudged":
 			return "系统催办";
 		case "escalated":
@@ -182,6 +187,35 @@ export function taskEventSummary(event: TaskEvent): string {
 		default:
 			return event.kind;
 	}
+}
+
+/** F103: one-line dispatch gate chip copy for task cards. */
+export function dispatchGateSummary(gate: DispatchGateState): {
+	status: DispatchGateState["status"];
+	label: string;
+	title: string;
+} {
+	if (gate.status === "missing") {
+		return {
+			status: "missing",
+			label: "待派发",
+			title: gate.suggestedAction?.reason ?? "引用了当前范围外的 feature，尚未决定是否派发",
+		};
+	}
+	if (gate.status === "dispatched") {
+		const thread = gate.dispatchedThreadId ?? "";
+		const shortThread = thread.length > 28 ? `${thread.slice(0, 25)}…` : thread;
+		return {
+			status: "dispatched",
+			label: shortThread ? `已派发 → ${shortThread}` : "已派发",
+			title: [gate.dispatchedThreadId, gate.dispatchedMessageId].filter(Boolean).join(" · "),
+		};
+	}
+	return {
+		status: "not_dispatched",
+		label: "未派发",
+		title: gate.reason ?? "",
+	};
 }
 
 export function taskEventActorLabel(event: TaskEvent, labelOf: (agentId: string) => string): string {

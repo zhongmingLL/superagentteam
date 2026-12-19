@@ -282,6 +282,7 @@ export type TaskEventKind =
 	| "nudged"
 	| "escalated"
 	| "handoff"
+	| "dispatch_gate"
 	| "archived"
 	| "unarchived";
 
@@ -322,6 +323,45 @@ export interface TaskHandoffRecord {
 	note?: string;
 }
 
+// ── F103: cross-thread dispatch gate (Clowder F193-E1 adapted) ──
+
+export type DispatchGateStatus = "missing" | "dispatched" | "not_dispatched";
+
+export interface SuggestedCrossPostAction {
+	type: "cross_post";
+	featureId?: string;
+	reason?: string;
+	source: "dispatch_gate";
+}
+
+/** F103: Clowder-style gate decision for a task that references external features. */
+export interface DispatchGateState {
+	status: DispatchGateStatus;
+	/** Target thread of the verified cross-thread dispatch (status="dispatched"). */
+	dispatchedThreadId?: string;
+	/** Verified cross-post message id (status="dispatched"). */
+	dispatchedMessageId?: string;
+	/** Required when status="not_dispatched". */
+	reason?: string;
+	/** Hint persisted for status="missing". */
+	suggestedAction?: SuggestedCrossPostAction;
+	decidedAt?: number;
+}
+
+/** F103: Clowder actionFamily subset adapted for SAT dispatch messages. */
+export type TaskDispatchAction = "implement" | "review" | "investigate";
+
+/** F103: immutable record carried on a task-linked dispatch message (`MessageExtra.taskDispatch`). */
+export interface TaskDispatchRecord {
+	v: 1;
+	taskId: string;
+	action: TaskDispatchAction;
+	sourceThreadId: string;
+	requestedByAgentId: string;
+	messageRef: string;
+	at: number;
+}
+
 export interface TaskItem {
 	id: string;
 	threadId: string;
@@ -348,6 +388,10 @@ export interface TaskItem {
 	sourceMessageId: string | null;
 	/** Optional plain F-number reference (v1 does not enforce a dispatch gate). */
 	relatedFeatureId: string | null;
+	/** F103: all F-IDs auto-extracted from title + why (informational; gate trigger logic). */
+	detectedFeatureIds?: string[];
+	/** F103: dispatch gate state; present when the task references features outside current scope. */
+	dispatchGate?: DispatchGateState;
 	/** F096: dedup key for tracked PRs/issues, e.g. `pr:owner/repo#123`. */
 	subjectKey: string | null;
 	/** F097: contract shape for contract tasks (`kind=work` + entrustedWork); behavior lands in F098. */
@@ -396,6 +440,31 @@ export interface TaskListResult {
 /** F095.8: read-only cross-thread projection for the global Tasks page. */
 export interface GlobalTaskView extends TaskView {
 	threadTitle: string | null;
+}
+
+// ── F103: feature ID extraction (canonical SAT form: F001..F999 / F1000+) ──
+
+const FEATURE_ID_EXTRACT_PATTERN = /\b[Ff](\d{2,4})\b/g;
+
+function formatFeatureNumber(raw: string): string {
+	const numeric = Number.parseInt(raw, 10);
+	return `F${numeric >= 1000 ? String(numeric) : String(numeric).padStart(3, "0")}`;
+}
+
+/** F103: canonicalize an F-number to SAT's zero-padded form (`F97` → `F097`, `F103` → `F103`). */
+export function canonicalFeatureId(raw: string): string | null {
+	const match = /^[Ff](\d+)$/u.exec(raw.trim());
+	if (!match) return null;
+	return formatFeatureNumber(match[1]!);
+}
+
+/** F103: extract deduplicated, sorted feature IDs from free text (case-insensitive). */
+export function extractFeatureIds(text: string): string[] {
+	const ids = new Set<string>();
+	for (const match of text.matchAll(FEATURE_ID_EXTRACT_PATTERN)) {
+		ids.add(formatFeatureNumber(match[1]!));
+	}
+	return [...ids].sort();
 }
 
 export interface GlobalTaskListResult {

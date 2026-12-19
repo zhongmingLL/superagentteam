@@ -27,14 +27,16 @@ related_features: [superagentteam/F089, superagentteam/F095, superagentteam/F096
   `completion?`、`archivedAt?`、`revision`；`ownerAgentId` / `TaskCreator` 适配）；
   嵌套类型 `EntrustedWorkV1`、`TaskAutomationState`（`PrAutomationState` / `IssueAutomationState`）、
   `TaskAwaitState`、`TaskCompletion`（method 加 `issue_closed`）；helper
-  `isOrdinaryTask` / `isContractTask`（`kind==="work"` + `entrustedWork` 有无）。
+  `isOrdinaryTask` / `isContractTask`（`kind==="work"` + `entrustedWork` 有无），并在 store/service 校验四类不变量
+  （`entrustedWork ⇒ kind="work"`；`automationState ⇒ kind ∈ {pr_tracking, issue_tracking}` 且 `automationState.kind` 与 `kind` 匹配）。
   **不包含** deferred 字段（`executionRef` / `dispatchGate` / `ownerRevision` 等）。
 - **W2（migration 025 + runner）**：
   - `F018Database` / `ControlMigration` 支持 `foreignKeysOff?: boolean`：事务外 `PRAGMA foreign_keys=OFF`，
     事务内重建 + `PRAGMA foreign_key_check` 为空检查，提交后恢复 `PRAGMA foreign_keys=ON`（up/down 同）。
   - `025-taskitem-v2.ts`：重建 `tasks`（kind CHECK 加 `issue_tracking`；新增 `user_id` /
     `entrusted_work_json`；`tracking_json → automation_state_json` + `kind:"pr"`；
-    `wait_json` 旧 `TaskWaitState` → `TaskAwaitState`；`user_id` 回填自 `threads.created_by`）；
+    `wait_json` 旧 `TaskWaitState` → `TaskAwaitState`（`subjectRef` 直接取 `task_id`，它已经是 `task:<uuid>`，不要再加 `task:` 前缀）；
+    `user_id` 回填自 `threads.created_by`）；
     重建 4 个索引；`task_events` 保持不动；down（新数据存在时 fail-closed）。
   - 测试：`f018-db-migrations`（版本/up/down）、新增 `f097-taskitem-v2`（seed v024 → 迁移 → 断言
     PR 任务 / wait 任务 / task_events / user_id / FK check / 级联删除仍生效）。

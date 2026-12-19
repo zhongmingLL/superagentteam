@@ -59,12 +59,14 @@ source_decision: "operator 2026-12-19：直接采用 Clowder TaskItem 数据结�
 
 ## 四类任务
 
-| 中文名 | kind | 判定 | 说明 |
+| 中文名 | 顶层 `kind` | 判定 | 说明 |
 |---|---|---|---|
-| 普通任务 | `work` | 无 `entrustedWork` | 日常事项（修 bug、追文档、跟进等） |
-| 契约任务 | `work` | 有 `entrustedWork` | 需求/Feature 开发、内容修改、插件托付等；带合同 |
-| PR 跟踪任务 | `pr_tracking` | `automationState.kind="pr"` | 盯 PR |
-| Issue 跟踪任务 | `issue_tracking` | `automationState.kind="issue"` | 盯 Issue |
+| 普通任务 | `work` | `entrustedWork == null` | 日常事项（修 bug、追文档、跟进等） |
+| 契约任务 | `work` | `entrustedWork != null` | 需求/Feature 开发、内容修改、插件托付等；带合同 |
+| PR 跟踪任务 | `pr_tracking` | `automationState.kind === "pr"`（派生一致） | 盯 PR |
+| Issue 跟踪任务 | `issue_tracking` | `automationState.kind === "issue"`（派生一致） | 盯 Issue |
+
+> 判定只看顶层 `kind`（+ `entrustedWork` 有无）；`automationState.kind` 是派生一致字段，不是第二真相源。
 
 ## 数据模型（TaskItem v2）
 
@@ -103,7 +105,7 @@ export interface TaskItem {
 
   entrustedWork?: EntrustedWorkV1;      // 直接复用 Clowder（有它 = 契约任务）
   automationState?: TaskAutomationState; // PR/Issue 跟踪（外层沿用 Clowder 名；内部 SAT 适配）
-  wait?: TaskAwaitState | null;          // SAT 保留：统一等待（F280 形状，去 ownerFence/lease）
+  wait?: TaskAwaitState | null;          // 适配：统一等待（F280 形状，SAT 单槽，去 ownerFence/lease）
 
   completion?: TaskCompletion | null;    // SAT 保留：谁标 done + 系统校验
   archivedAt?: number | null;            // SAT 保留：done-only 归档
@@ -292,7 +294,7 @@ export interface TaskCompletion {
 | `ownerCatId` | `ownerAgentId` | SAT 叫 agent，不叫 cat |
 | `createdBy: CatId \| 'user' \| 'system'` | `TaskCreator` | SAT 结构化三态（agent / operator / system） |
 | `automationState`（Clowder：`ci`/`conflict`/`review` 三块采集器） | `TaskAutomationState`（SAT：`kind:"pr"` 平铺快照 + `kind:"issue"` 评论游标） | 外层名沿用；内部按 SAT 现有 F096 跟踪能力收平 |
-| `wait` 机制 | `wait: TaskAwaitState`（F280 形状，单槽） | Clowder 按域分槽（`automationState.await` / `deploymentWait` / `pluginWait`）；SAT v1 只有一个 `wait` |
+| `wait` 机制 | `wait: TaskAwaitState`（F280 形状，单槽） | Clowder **有** F280 统一等待契约，只是 TaskItem 按域分槽（`automationState.await` / `deploymentWait` / `pluginWait`）；SAT v1 收敛为一个 `wait` |
 
 ### SAT 保留（Clowder 没有）
 
@@ -301,7 +303,6 @@ export interface TaskCompletion {
 | `revision` | 全局 CAS 乐观锁 |
 | `completion` | 标 done 时记录谁/何时 + 系统校验（operator / PR / SOP gate / issue closed） |
 | `archivedAt` | done-only 归档（operator） |
-| `wait` | work 任务的统一等待（Clowder work 只有 `deploymentWait`） |
 
 ### 暂不纳入 v1（后续 F102/F103 或未排期）
 
@@ -313,12 +314,18 @@ export interface TaskCompletion {
 ## 语义规则
 
 - **普通任务 vs 契约任务**：`kind==="work"`；`entrustedWork == null` → 普通任务；`entrustedWork != null` → 契约任务。
+- **四类不变量（单一真相源）**：`entrustedWork != null ⇒ kind === "work"`；
+  `automationState != null ⇒ kind ∈ {"pr_tracking", "issue_tracking"}`，且
+  `automationState.kind === "pr" ⇔ kind === "pr_tracking"`、`automationState.kind === "issue" ⇔ kind === "issue_tracking"`。
+  （W1 helper + store 校验兜住；`automationState.kind` 只是派生一致字段。）
 - **状态与合同**（F098 落地）：`status` 是粗粒度进度；`entrustedWork.closure.state` 是合同状态；
   `satisfied` → `status=done` + `completion` 记录（需证据）；`cancelled`/`abandoned` → 合同终止
   （`status=done`，`closure.state` 标明非完成，`completion.verification.method="none"`）。
-- **等待**：`wait: TaskAwaitState`（所有任务通用；`subjectRef` = `task:<taskId>`；F100 升级行为）。
+- **等待**：`wait: TaskAwaitState`（字段可空；F100 v1 仅 `kind="work"` 可设置；`subjectRef` = 任务 id 本身，即 `task:<uuid>`）。
   旧 `TaskWaitState` 在 migration 025 中迁成新形状。
 - **跟踪**：`automationState`（`kind:"pr"` / `kind:"issue"`）；F097 迁移 PR 旧数据；Issue 行为在 F099。
+- **合同回执**：`entrustedWork.admission.receiptRef` 在 SAT 无 custody 对应物；F098 必须定义 SAT 语义
+  （建议 `task:receipt:entrusted:<sha256(idempotencyKey)>:1`，本地回执标识），作为 F098 立项前置条件。
 - **userId**：migration 025 从 `threads.created_by` 回填；新任务来自认证/thread 归属。
 - **revision**：沿用 SAT 全局 CAS（每次更新 +1）；不改用 Clowder 的 `ownerRevision`。
 
@@ -382,7 +389,7 @@ SELECT
   CASE WHEN t.wait_json IS NULL THEN NULL ELSE json_object(
     'v', 1,
     'generation', 1,
-    'subjectRef', 'task:' || t.task_id,
+    'subjectRef', t.task_id,                  -- SAT task_id 本身已是 "task:<uuid>"，不要再加前缀
     'baseline', json_object('capturedAt', json_extract(t.wait_json, '$.createdAt')),
     'continuation', json_object(
       'when', json_array(
@@ -436,6 +443,7 @@ CREATE INDEX tasks_kind ON tasks(kind, updated_at DESC);
 实现注意：
 
 - `json_object` 对可选键会写入 `null`（如 `lastCheckedAt`/`expiresAt`/`detail`/`outcome`）；实现时用 `json_remove` 去掉值为 null 的可选键，或在读取归一化时容忍 `null`（测试要覆盖）。
+- `subjectRef` 直接取 `t.task_id`（SAT `task_id` 已经是 `task:<uuid>` 形状，`'task:' || task_id` 会变成 `task:task:…`）。
 - 旧 `wait_json` 的 `condition.expect` 缺省值 → `merged`；`condition.source` 非法时该行迁移应 fail-closed（不要静默生成空 `when`）。
 - `tracking_json` 仅对 `kind='pr_tracking'` 迁移为 `automation_state_json`；work 任务若有残留 `tracking_json` 丢弃（记录到迁移测试断言）。
 - `task_events` 表不改；迁移后 `PRAGMA foreign_key_check` 为空，且删除任务仍触发 `task_events` 级联。
@@ -448,7 +456,7 @@ CREATE INDEX tasks_kind ON tasks(kind, updated_at DESC);
 ## Acceptance Criteria
 
 - [ ] AC-1：`TaskKind` = `work | pr_tracking | issue_tracking`；DB `kind` CHECK 支持三者；既有任务 kind 不变。
-- [ ] AC-2：shared `TaskItem` v2 落地（`entrustedWork?`、`automationState?`、`wait?`、`userId?`、`completion?`、`archivedAt?`、`revision`；`ownerAgentId` / `TaskCreator` 适配；**不包含** `executionRef` / `dispatchGate` / `ownerRevision` 等 deferred 字段）。
+- [ ] AC-2：shared `TaskItem` v2 落地（`entrustedWork?`、`automationState?`、`wait?`、`userId?`、`completion?`、`archivedAt?`、`revision`；`ownerAgentId` / `TaskCreator` 适配；**不包含** `executionRef` / `dispatchGate` / `ownerRevision` 等 deferred 字段）；强制四类不变量（`entrustedWork ⇒ work`；`automationState ⇒ tracking` 且 `automationState.kind` 与 `kind` 匹配）。
 - [ ] AC-3：migration 025 无损迁移：work/pr_tracking 行保留 id/thread/status/owner/revision/completion/archivedAt；`tracking_json` → `automation_state_json`（加 `kind:"pr"`）；旧 `wait_json` → `TaskAwaitState`；`user_id` 回填；`task_events` 不丢失；`PRAGMA foreign_key_check` 为空。
 - [ ] AC-4：现有 F095/F096 行为不回归（daemon targeted/full；web；e2e）：PR 跟踪、wait、completion、nudge、task_events、archive、T10、global tasks。
 - [ ] AC-5：新任务写入 `userId`；旧任务回填为 `threads.created_by`。
@@ -473,3 +481,4 @@ CREATE INDEX tasks_kind ON tasks(kind, updated_at DESC);
 - `tracking_json` 是否保留旧列名不重命名（草案推荐重建时改名 `automation_state_json`，语义与 `TaskItem.automationState` 对齐）。
 - `userId` 类型取 `string` 还是 `string | undefined`（草案取可选以对齐 Clowder；DB 回填后实际必填）。
 - PR `automationState` 内部是否保留 SAT 平铺字段（草案：保留，UI/poller 迁移成本最低）。
+- `entrustedWork.admission.receiptRef` 的 SAT 语义（F098 落地前必须定；建议 `task:receipt:entrusted:<sha256(idempotencyKey)>:1`）。

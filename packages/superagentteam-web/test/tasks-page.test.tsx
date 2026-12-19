@@ -218,6 +218,58 @@ describe("F095.8 TasksPage", () => {
 		);
 	});
 
+	it("renders inline PR comment locations, terminal PRs, and stopped time on the global page", async () => {
+		const now = Date.now();
+		const base = PR_TASK.automationState?.kind === "pr" ? PR_TASK.automationState : null;
+		if (!base) throw new Error("expected pr automation state");
+		const inline = {
+			...PR_TASK,
+			id: "task:pr-inline",
+			automationState: {
+				...base,
+				commentCount: 3,
+				lastComment: {
+					author: "grace",
+					body: "nit",
+					createdAt: now,
+					kind: "review_comment" as const,
+					path: "src/x.ts",
+					line: 7,
+				},
+			},
+		};
+		const terminal = {
+			...PR_TASK,
+			id: "task:pr-terminal",
+			automationState: { ...base, state: "merged" as const },
+		};
+		const stopped = {
+			...PR_TASK,
+			id: "task:pr-stopped",
+			automationState: { ...base, stoppedAt: now - 120_000, lastError: "gh failed" },
+		};
+		const load = vi.fn(async () => true);
+		useGlobalTasksStore.setState({
+			tasks: [inline, terminal, stopped],
+			total: 3,
+			status: "ready",
+			load,
+		});
+		render(
+			<MemoryRouter>
+				<TasksPage />
+			</MemoryRouter>,
+		);
+		expect(screen.getByTestId("global-task-task:pr-inline")).toHaveTextContent("评论 ×3 · src/x.ts:7");
+		expect(screen.getByTestId("global-task-pr-terminal-task:pr-terminal")).toHaveTextContent(
+			"已终态 · 停止轮询",
+		);
+		expect(screen.getByTestId("global-task-pr-stopped-task:pr-stopped")).toHaveTextContent(
+			"已停止跟踪 · 停止于 2 分钟前",
+		);
+		expect(screen.getByTestId("global-task-task:pr-stopped")).not.toHaveTextContent("同步失败");
+	});
+
 	it("enables the Tasks entry in the navigation rail", () => {
 		render(
 			<MemoryRouter initialEntries={["/"]}>

@@ -9,6 +9,8 @@ import {
 	PR_CI_LABELS,
 	PR_REVIEW_LABELS,
 	PR_STATE_LABELS,
+	commentLocationLabel,
+	isTerminalPrState,
 	waitOutcomeSummary,
 	waitSummary,
 } from "@/domains/tasks/labels";
@@ -170,6 +172,10 @@ export function TasksPage() {
 							const issueState = task.automationState?.kind === "issue" ? task.automationState : null;
 							const lastCheckedAt = prState?.lastCheckedAt ?? 0;
 							const issueCheckedAt = issueState?.lastCheckedAt ?? 0;
+							const prTerminal = prState ? isTerminalPrState(prState.state) : false;
+							const prCommentLocation = prState?.lastComment
+								? commentLocationLabel(prState.lastComment)
+								: null;
 							const contract = task.entrustedWork ?? null;
 							return (
 							<li
@@ -218,23 +224,36 @@ export function TasksPage() {
 												{PR_REVIEW_LABELS[prState.reviewDecision]}
 											</span>
 										) : null}
-										{prState.lastError ? (
+										{!prState.stoppedAt && prState.lastError ? (
 											<span className="st-pr-error" title={prState.lastError}>
 												同步失败
 											</span>
 										) : null}
 										{prState.stoppedAt ? (
-											<span className="st-pr-chip is-stopped">已停止跟踪</span>
+											<span className="st-pr-chip is-stopped" data-testid={`global-task-pr-stopped-${task.id}`}>
+												已停止跟踪
+												{prState.stoppedAt > 0 ? ` · 停止于 ${formatRelative(prState.stoppedAt)}` : ""}
+											</span>
+										) : prTerminal ? (
+											<span className="st-pr-chip is-stopped" data-testid={`global-task-pr-terminal-${task.id}`}>
+												已终态 · 停止轮询
+											</span>
 										) : null}
 										{(prState.commentCount ?? 0) > 0 ? (
-											<span className="st-pr-chip" title={prState.lastComment?.body}>
+											<span
+												className="st-pr-chip"
+												title={[prCommentLocation, prState.lastComment?.body].filter(Boolean).join(" · ")}
+											>
 												评论 ×{prState.commentCount}
+												{prCommentLocation ? ` · ${prCommentLocation}` : ""}
 											</span>
 										) : null}
 										<span className="st-pr-checked">
 											{lastCheckedAt > 0
 												? `上次检查 ${formatRelative(lastCheckedAt)}`
-												: "等待首次检查"}
+												: prState.stoppedAt
+													? "尚未检查"
+													: "等待首次检查"}
 										</span>
 									</div>
 								) : null}

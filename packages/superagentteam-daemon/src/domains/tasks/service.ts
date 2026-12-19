@@ -1,6 +1,7 @@
 import type {
 	EntrustedWorkV1,
 	GlobalTaskListResult,
+	IssueAutomationState,
 	PrAutomationState,
 	SopGateRecord,
 	TaskAwaitOutcome,
@@ -21,6 +22,7 @@ import type {
 
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
 import type { AgentRegistry } from "../agents/registry.ts";
+import { parseIssueReference } from "../issue-tracking/ref.ts";
 import type { MessageStore } from "../messages/store.ts";
 import { parsePrReference } from "../pr-tracking/ref.ts";
 import type { SchedulerStore } from "../scheduler/store.ts";
@@ -244,11 +246,11 @@ export class TaskService {
 		if (input.entrustedWork !== undefined) {
 			return this.createContract(threadId, input, actor);
 		}
+		if (input.issue !== undefined || input.kind === "issue_tracking") {
+			return this.createIssueTracking(threadId, input, actor);
+		}
 		if (input.kind !== undefined || input.pr !== undefined) {
 			const kind = input.kind === undefined ? "work" : readKind(input.kind);
-			if (kind === "issue_tracking") {
-				fail("invalid_input", "issue_tracking tasks require F099 (track_issue); not creatable in v1");
-			}
 			if (kind === "pr_tracking" || input.pr !== undefined) {
 				return this.createPrTracking(threadId, input, actor);
 			}
@@ -281,6 +283,69 @@ export class TaskService {
 				status: task.status,
 				ownerAgentId: task.ownerAgentId,
 				relatedFeatureId: task.relatedFeatureId,
+			},
+			now,
+		);
+		this.deps.changeBus?.publish(threadId, ["tasks"]);
+		return this.view(task);
+	}
+
+	/** F099: create an issue tracking task (kind=issue_tracking + IssueAutomationState); idempotent per issue. */
+	private createIssueTracking(threadId: string, input: Record<string, unknown>, actor: TaskActor): TaskView {
+		if (input.kind !== undefined && readKind(input.kind) !== "issue_tracking") {
+			fail("invalid_input", "issue tracking tasks require kind=issue_tracking");
+		}
+		if (input.pr !== undefined) {
+			fail("invalid_input", "issue tracking tasks cannot track a PR");
+		}
+		const parsed = parseIssueReference(input.issue);
+		if (!parsed) fail("invalid_input", "issue must be a GitHub issue URL or owner/repo#N");
+		const existing = this.deps.store.getBySubject(threadId, parsed.subjectKey);
+		if (existing) {
+			this.deps.changeBus?.publish(threadId, ["tasks"]);
+			return this.view(existing);
+		}
+		const title = input.title === undefined ? `${parsed.repoFullName}#${parsed.number}` : readTitle(input.title);
+		const why = readWhy(input.why);
+		const ownerAgentId = this.readOwner(input.ownerAgentId, { allowNull: true }) ?? null;
+		const relatedFeatureId = readFeatureId(input.relatedFeatureId);
+		const createdBy = actor.agentId
+			? { kind: "agent" as const, agentId: actor.agentId }
+			: { kind: "operator" as const, userId: actor.userId };
+		const initialAutomation: IssueAutomationState = {
+			kind: "issue",
+			provider: "github",
+			repo: parsed.repoFullName,
+			number: parsed.number,
+			url: parsed.url,
+			state: "unknown",
+			lastCheckedAt: 0,
+		};
+		const now = this.clock();
+		const task = this.deps.store.create({
+			threadId,
+			kind: "issue_tracking",
+			title,
+			why,
+			ownerAgentId,
+			createdBy,
+			userId: actor.userId,
+			sourceMessageId: this.resolveSourceMessageId(threadId, input, actor),
+			relatedFeatureId,
+			subjectKey: parsed.subjectKey,
+			automationState: initialAutomation,
+			now,
+		});
+		this.appendEvent(
+			task,
+			eventActor(actor),
+			"created",
+			{
+				title: task.title,
+				status: task.status,
+				ownerAgentId: task.ownerAgentId,
+				relatedFeatureId: task.relatedFeatureId,
+				kind: task.kind,
 			},
 			now,
 		);
@@ -428,8 +493,10 @@ export class TaskService {
 			if (typeof input.trackingStopped !== "boolean") {
 				fail("invalid_input", "trackingStopped must be a boolean");
 			}
-			if (current.kind !== "pr_tracking" || current.automationState?.kind !== "pr") {
-				fail("invalid_input", "trackingStopped only applies to pr_tracking tasks");
+			const isPrTracking = current.kind === "pr_tracking" && current.automationState?.kind === "pr";
+			const isIssueTracking = current.kind === "issue_tracking" && current.automationState?.kind === "issue";
+			if (!isPrTracking && !isIssueTracking) {
+				fail("invalid_input", "trackingStopped only applies to pr_tracking or issue_tracking tasks");
 			}
 			trackingStopped = input.trackingStopped;
 		}
@@ -535,10 +602,20 @@ export class TaskService {
 				409,
 			);
 		}
-		if (trackingStopped !== undefined && updated.automationState?.kind === "pr") {
-			const next: PrAutomationState = { ...updated.automationState };
-			if (trackingStopped) next.stoppedAt = now;
-			else delete next.stoppedAt;
+		if (trackingStopped !== undefined && updated.automationState) {
+			const currentAutomation = updated.automationState;
+			let next: PrAutomationState | IssueAutomationState;
+			if (currentAutomation.kind === "pr") {
+				const pr: PrAutomationState = { ...currentAutomation };
+				if (trackingStopped) pr.stoppedAt = now;
+				else delete pr.stoppedAt;
+				next = pr;
+			} else {
+				const issue: IssueAutomationState = { ...currentAutomation };
+				if (trackingStopped) issue.stoppedAt = now;
+				else delete issue.stoppedAt;
+				next = issue;
+			}
 			updated = this.deps.store.updateTracking(updated.id, next, now) ?? updated;
 		}
 		if (patch.status === "done" && current.status !== "done" && this.deps.schedulerStore) {
@@ -866,10 +943,11 @@ export class TaskService {
 		}
 		if (edited.length > 0) emit("edited", { fields: edited });
 
-		const currentPr = current.automationState?.kind === "pr" ? current.automationState : undefined;
-		const updatedPr = updated.automationState?.kind === "pr" ? updated.automationState : undefined;
-		if ((currentPr?.stoppedAt != null) !== (updatedPr?.stoppedAt != null)) {
-			emit("tracking_changed", { stopped: updatedPr?.stoppedAt != null });
+		if ((current.automationState?.stoppedAt != null) !== (updated.automationState?.stoppedAt != null)) {
+			emit("tracking_changed", {
+				stopped: updated.automationState?.stoppedAt != null,
+				kind: updated.automationState?.kind ?? null,
+			});
 		}
 
 		const waitRequested = input.wait !== undefined && input.wait !== null;
@@ -966,6 +1044,32 @@ export class TaskService {
 				completedBy,
 				completedAt: now,
 				verification: { status: "verified", method: "operator_confirmed", checkedAt: now },
+			};
+		}
+		if (task.kind === "issue_tracking") {
+			const issue = task.automationState?.kind === "issue" ? task.automationState : undefined;
+			const label = issue ? `${issue.repo}#${issue.number}` : "Issue";
+			if (issue?.state === "closed") {
+				return {
+					completedBy,
+					completedAt: now,
+					verification: {
+						status: "verified",
+						method: "issue_closed",
+						checkedAt: now,
+						detail: `${label} closed`,
+					},
+				};
+			}
+			return {
+				completedBy,
+				completedAt: now,
+				verification: {
+					status: "unverified",
+					method: "none",
+					checkedAt: now,
+					detail: `${label} is still ${issue?.state ?? "unknown"}`,
+				},
 			};
 		}
 		if (task.kind === "pr_tracking") {

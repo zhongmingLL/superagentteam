@@ -1,3 +1,5 @@
+import type { IssueFetchCache } from "../issue-tracking/github.ts";
+import type { IssueTrackingService } from "../issue-tracking/service.ts";
 import type { PrFetchCache } from "../pr-tracking/github.ts";
 import type { PrTrackingService } from "../pr-tracking/service.ts";
 import type { TaskWaitService } from "./wait.ts";
@@ -6,6 +8,7 @@ export const DEFAULT_TASK_WATCH_INTERVAL_MS = 60_000;
 
 export interface TaskWatcherDeps {
 	prTracking: PrTrackingService;
+	issueTracking: IssueTrackingService;
 	taskWait: TaskWaitService;
 	clock?: () => number;
 	intervalMs?: number;
@@ -13,13 +16,15 @@ export interface TaskWatcherDeps {
 
 export interface TaskWatchSweepResult {
 	prTracking: number;
+	issueTracking: number;
 	taskWait: number;
 }
 
 /**
- * F095.12: one daemon loop for both task watch modes — `track` (continuous
- * pr_tracking) and `await` (one-shot work-task waits). They share a per-tick
- * PR fetch cache so the same PR is fetched once per tick.
+ * F095.12/F099: one daemon loop for all task watch modes — `track` (continuous
+ * pr_tracking + issue_tracking) and `await` (one-shot work-task waits). PR track
+ * and await share a per-tick PR fetch cache; issue tracking keeps its own cache
+ * (issue URLs never share PR keys).
  */
 export class TaskWatcherService {
 	private readonly deps: TaskWatcherDeps;
@@ -51,18 +56,24 @@ export class TaskWatcherService {
 	}
 
 	async pollOnce(now = this.clock()): Promise<TaskWatchSweepResult> {
-		if (this.polling) return { prTracking: 0, taskWait: 0 };
+		if (this.polling) return { prTracking: 0, issueTracking: 0, taskWait: 0 };
 		this.polling = true;
-		const cache: PrFetchCache = new Map();
+		const prCache: PrFetchCache = new Map();
+		const issueCache: IssueFetchCache = new Map();
 		let prTracking = 0;
+		let issueTracking = 0;
 		let taskWait = 0;
 		try {
 			try {
-				prTracking = await this.deps.prTracking.pollOnce(now, cache);
+				prTracking = await this.deps.prTracking.pollOnce(now, prCache);
 			} finally {
-				taskWait = await this.deps.taskWait.pollOnce(now, cache);
+				try {
+					issueTracking = await this.deps.issueTracking.pollOnce(now, issueCache);
+				} finally {
+					taskWait = await this.deps.taskWait.pollOnce(now, prCache);
+				}
 			}
-			return { prTracking, taskWait };
+			return { prTracking, issueTracking, taskWait };
 		} finally {
 			this.polling = false;
 		}

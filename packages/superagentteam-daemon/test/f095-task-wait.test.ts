@@ -425,14 +425,14 @@ describe("F095.12 unified task watcher", () => {
 		});
 
 		const first = await world.runtime.taskWatcher.pollOnce(10_000);
-		expect(first).toEqual({ prTracking: 0, taskWait: 0 });
+		expect(first).toEqual({ prTracking: 0, issueTracking: 0, taskWait: 0 });
 		expect(world.fetchCalls()).toBe(1);
 		expect(prAutomation(world.runtime.taskStore.get(prTask.id)!).state).toBe("open");
 		expect(world.runtime.taskStore.get(waitTask.id)!.wait?.status).toBe("active");
 
 		world.setPr(observed({ state: "merged", ciStatus: "success" }));
 		const second = await world.runtime.taskWatcher.pollOnce(20_000);
-		expect(second).toEqual({ prTracking: 1, taskWait: 1 });
+		expect(second).toEqual({ prTracking: 1, issueTracking: 0, taskWait: 1 });
 		expect(world.fetchCalls()).toBe(2);
 		expect(prAutomation(world.runtime.taskStore.get(prTask.id)!).state).toBe("merged");
 		expect(world.runtime.taskStore.get(waitTask.id)!.wait?.status).toBe("satisfied");

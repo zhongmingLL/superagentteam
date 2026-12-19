@@ -13,6 +13,7 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_update_task",
 	"superagentteam_list_tasks",
 	"superagentteam_track_pr",
+	"superagentteam_track_issue",
 	"superagentteam_close_contract_task",
 	"superagentteam_update_workflow_stage",
 	"superagentteam_hold_ball",
@@ -35,6 +36,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Use superagentteam_list_agents to find enabled agents outside the current thread roster by sopDefinitionId, roleId, or capabilityTier; it returns ids, names, mentions, SOP, role, and tier only (no credentials or model details).",
 	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done; kinds work/pr_tracking/issue_tracking). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing. Set wait on a task (github_pr or deployment_revision) to be woken once when that condition is met; the daemon never changes status. Marking done records who/when and the daemon verifies observable evidence; tasks never bind execution — use superagentteam_post_message to hand off work.",
 	"Use superagentteam_track_pr to track a GitHub PR's CI/conflict/review state as a pr_tracking task. The daemon polls `gh pr view` read-only and wakes the owner when the observed state changes; it never performs a merge or changes task status.",
+	"Use superagentteam_track_issue to track a GitHub issue's state/comments as an issue_tracking task. The daemon polls `gh issue view` read-only and wakes the owner when the issue state changes or new comments appear; it never writes to GitHub and never changes task status.",
 	"Use superagentteam_create_task with entrustedWork for a contract task (admission sourceRefs must cite same-thread user messages; developmentScope pins feature/phase/revision; intendedOutcome + closure.condition/expectedSignal). Update progress/time/artifactRefs via superagentteam_update_task (expectedRevision required; developmentScope is immutable). Close a contract task with superagentteam_close_contract_task: state=satisfied needs evidenceRefs; cancelled/abandoned need disposition. Open contract tasks cannot be marked done via update_task.",
 	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody.",
 	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
@@ -382,6 +384,23 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 			required: ["pr"],
 			properties: {
 				pr: { type: "string", minLength: 1, maxLength: 300 },
+				title: { type: "string", minLength: 1, maxLength: 200 },
+				why: { type: "string", maxLength: 2_000 },
+				ownerAgentId: { type: "string", minLength: 1, maxLength: 200 },
+				relatedFeatureId: { type: "string", minLength: 1, maxLength: 120, pattern: "^F\\d+$" },
+			},
+		},
+	},
+	{
+		name: "superagentteam_track_issue",
+		description:
+			"Track a GitHub issue (URL or owner/repo#123) as an issue_tracking task in the current thread. Idempotent per issue in this thread. The daemon polls `gh issue view` read-only (state, title, author, comments) and wakes the owner when the issue state changes or new comments appear; it never writes to GitHub and never changes task status. Optional ownerAgentId records intent; without an owner, changes only update the task snapshot.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["issue"],
+			properties: {
+				issue: { type: "string", minLength: 1, maxLength: 300 },
 				title: { type: "string", minLength: 1, maxLength: 200 },
 				why: { type: "string", maxLength: 2_000 },
 				ownerAgentId: { type: "string", minLength: 1, maxLength: 200 },

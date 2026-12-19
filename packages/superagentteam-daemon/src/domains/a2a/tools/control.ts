@@ -373,6 +373,9 @@ export class A2AControlServer {
 				case "superagentteam_track_pr":
 					result = this.deps.a2aTools.trackPr(ctx, input);
 					break;
+				case "superagentteam_track_issue":
+					result = this.deps.a2aTools.trackIssue(ctx, input);
+					break;
 				case "superagentteam_close_contract_task":
 					result = this.deps.a2aTools.closeContractTask(ctx, input);
 					break;

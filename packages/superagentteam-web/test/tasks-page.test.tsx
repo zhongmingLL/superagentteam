@@ -212,4 +212,42 @@ describe("F095.8 TasksPage", () => {
 		fireEvent.change(screen.getByLabelText("契约任务筛选"), { target: { value: "ordinary" } });
 		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "open", contract: false }));
 	});
+
+	it("renders issue tracking chips and filters by issue_tracking kind", async () => {
+		const load = vi.fn(async () => true);
+		const issueTask = task({
+			id: "task:issue",
+			title: "acme/app#12",
+			kind: "issue_tracking",
+			relatedFeatureId: null,
+			subjectKey: "issue:acme/app#12",
+			automationState: {
+				kind: "issue",
+				provider: "github",
+				repo: "acme/app",
+				number: 12,
+				url: "https://github.com/acme/app/issues/12",
+				state: "closed",
+				title: "Bug report",
+				commentCount: 3,
+				lastComment: { author: "bob", body: "fixed", createdAt: 2_000 },
+				lastCheckedAt: 2_000,
+			},
+		});
+		useGlobalTasksStore.setState({ tasks: [issueTask], total: 1, status: "ready", load });
+		render(
+			<MemoryRouter>
+				<TasksPage />
+			</MemoryRouter>,
+		);
+		expect(screen.getByTestId("global-task-task:issue")).toHaveTextContent("Issue 跟踪");
+		expect(screen.getByTestId("global-task-issue-task:issue")).toHaveTextContent("acme/app#12");
+		expect(screen.getByTestId("global-task-issue-task:issue")).toHaveTextContent("已关闭");
+		expect(screen.getByTestId("global-task-issue-task:issue")).toHaveTextContent("Bug report");
+		expect(screen.getByTestId("global-task-issue-task:issue")).toHaveTextContent("评论 ×3");
+		expect(screen.getByTestId("global-task-issue-task:issue")).toHaveTextContent("上次检查");
+
+		fireEvent.change(screen.getByLabelText("任务类型筛选"), { target: { value: "issue_tracking" } });
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "open", kind: "issue_tracking" }));
+	});
 });

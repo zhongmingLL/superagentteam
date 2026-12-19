@@ -54,7 +54,14 @@ export interface PrCommentSummary {
 	kind: "comment" | "review";
 }
 
-/** F097/F099: GitHub issue tracking snapshot (polling behavior lands in F099). */
+/** F099: latest observed issue comment summary (shown on the issue task card). */
+export interface IssueCommentSummary {
+	author: string;
+	body: string;
+	createdAt: number;
+}
+
+/** F097/F099: GitHub issue tracking snapshot (polled by the daemon; read-only). */
 export interface IssueAutomationState {
 	kind: "issue";
 	provider: "github";
@@ -64,8 +71,14 @@ export interface IssueAutomationState {
 	state: "open" | "closed" | "unknown";
 	title?: string;
 	authorLogin?: string;
+	/** F099: collection cursor — newest collected comment (createdAt ms + id tie-break). */
 	lastCommentCursor?: number;
+	lastCommentCursorId?: string;
+	/** F099: delivery cursor — newest comment delivered to the owner; advances only after wake admission. */
 	lastDeliveredCursor?: number;
+	lastDeliveredCursorId?: string;
+	commentCount?: number;
+	lastComment?: IssueCommentSummary;
 	lastCheckedAt?: number;
 	lastError?: string;
 	lastNotifiedAt?: number;

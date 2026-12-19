@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import type { AgentView } from "@/domains/agent/api";
 import {
+	ISSUE_STATE_LABELS,
 	PR_CI_LABELS,
 	PR_REVIEW_LABELS,
 	PR_STATE_LABELS,
@@ -71,6 +72,12 @@ export function TasksPane({
 	const [prWhy, setPrWhy] = useState("");
 	const [prOwnerAgentId, setPrOwnerAgentId] = useState("");
 	const [prBusy, setPrBusy] = useState(false);
+	const [issueFormOpen, setIssueFormOpen] = useState(false);
+	const [issueValue, setIssueValue] = useState("");
+	const [issueTitle, setIssueTitle] = useState("");
+	const [issueWhy, setIssueWhy] = useState("");
+	const [issueOwnerAgentId, setIssueOwnerAgentId] = useState("");
+	const [issueBusy, setIssueBusy] = useState(false);
 	const [actionError, setActionError] = useState<string | undefined>();
 	const [statusNotice, setStatusNotice] = useState<string | undefined>();
 	const [doneOpen, setDoneOpen] = useState(false);
@@ -203,6 +210,30 @@ export function TasksPane({
 		}
 	};
 
+	const handleTrackIssue = async (): Promise<void> => {
+		const trimmedIssue = issueValue.trim();
+		if (trimmedIssue === "") return;
+		setIssueBusy(true);
+		setActionError(undefined);
+		try {
+			await createTask({
+				issue: trimmedIssue,
+				...(issueTitle.trim() !== "" ? { title: issueTitle.trim() } : {}),
+				...(issueWhy.trim() !== "" ? { why: issueWhy.trim() } : {}),
+				...(issueOwnerAgentId !== "" ? { ownerAgentId: issueOwnerAgentId } : {}),
+			});
+			setIssueValue("");
+			setIssueTitle("");
+			setIssueWhy("");
+			setIssueOwnerAgentId("");
+			setIssueFormOpen(false);
+		} catch (error) {
+			setActionError(errorText(error, "跟踪 Issue 失败"));
+		} finally {
+			setIssueBusy(false);
+		}
+	};
+
 	const handleToggleTracking = async (
 		taskId: string,
 		stopped: boolean,
@@ -299,7 +330,9 @@ export function TasksPane({
 
 	const renderTask = (task: TaskView) => {
 		const prState = task.automationState?.kind === "pr" ? task.automationState : null;
+		const issueState = task.automationState?.kind === "issue" ? task.automationState : null;
 		const lastCheckedAt = prState?.lastCheckedAt ?? 0;
+		const issueCheckedAt = issueState?.lastCheckedAt ?? 0;
 		return (
 		<li key={task.id} className={`st-task-item is-${task.status}`} data-testid={`task-item-${task.id}`}>
 			<div className="st-task-main">
@@ -319,6 +352,7 @@ export function TasksPane({
 				</select>
 				<span className="st-task-title">{task.title}</span>
 				{task.relatedFeatureId ? <span className="st-task-feature">{task.relatedFeatureId}</span> : null}
+				{task.kind === "issue_tracking" ? <span className="st-task-kind">Issue 跟踪</span> : null}
 				{task.entrustedWork ? (
 					<span className="st-task-kind" data-testid={`task-contract-badge-${task.id}`}>
 						契约任务
@@ -369,6 +403,47 @@ export function TasksPane({
 							: "等待首次检查"}
 					</span>
 				</div>
+			) : null}
+			{task.kind === "issue_tracking" && issueState ? (
+				<div className="st-task-issue" data-testid={`task-issue-${task.id}`}>
+					<a className="st-task-pr-link" href={issueState.url} target="_blank" rel="noreferrer">
+						{issueState.repo}#{issueState.number}
+					</a>
+					<span className={`st-pr-chip is-issue-${issueState.state}`}>
+						{ISSUE_STATE_LABELS[issueState.state]}
+					</span>
+					{issueState.title ? <span className="st-task-issue-title">{issueState.title}</span> : null}
+					{issueState.lastError ? (
+						<span className="st-pr-error" title={issueState.lastError}>
+							同步失败
+						</span>
+					) : null}
+					{issueState.stoppedAt ? <span className="st-pr-chip is-stopped">已停止跟踪</span> : null}
+					<button
+						type="button"
+						className="st-task-pr-toggle"
+						onClick={() =>
+							void handleToggleTracking(task.id, issueState.stoppedAt != null, task.revision)
+						}
+					>
+						{issueState.stoppedAt ? "恢复跟踪" : "停止跟踪"}
+					</button>
+					<span className="st-pr-checked" data-testid={`task-issue-checked-${task.id}`}>
+						{issueCheckedAt > 0 ? `上次检查 ${formatRelative(issueCheckedAt)}` : "等待首次检查"}
+					</span>
+				</div>
+			) : null}
+			{task.kind === "issue_tracking" && issueState && (issueState.commentCount ?? 0) > 0 ? (
+				<p
+					className="st-pr-comments"
+					title={issueState.lastComment?.body}
+					data-testid={`task-issue-comments-${task.id}`}
+				>
+					评论 ×{issueState.commentCount}
+					{issueState.lastComment
+						? ` · @${issueState.lastComment.author}: ${commentPreview(issueState.lastComment.body)}`
+						: ""}
+				</p>
 			) : null}
 			{task.kind === "pr_tracking" && prState && (prState.commentCount ?? 0) > 0 ? (
 				<p
@@ -603,9 +678,22 @@ export function TasksPane({
 						onClick={() => {
 							setPrFormOpen((open) => !open);
 							setFormOpen(false);
+							setIssueFormOpen(false);
 						}}
 					>
 						{prFormOpen ? "收起" : "跟踪 PR"}
+					</button>
+					<button
+						type="button"
+						className="st-tasks-new"
+						aria-expanded={issueFormOpen}
+						onClick={() => {
+							setIssueFormOpen((open) => !open);
+							setFormOpen(false);
+							setPrFormOpen(false);
+						}}
+					>
+						{issueFormOpen ? "收起" : "跟踪 Issue"}
 					</button>
 					<button
 						type="button"
@@ -614,6 +702,7 @@ export function TasksPane({
 						onClick={() => {
 							setFormOpen((open) => !open);
 							setPrFormOpen(false);
+							setIssueFormOpen(false);
 						}}
 					>
 						{formOpen ? "收起" : "新建任务"}
@@ -664,6 +753,54 @@ export function TasksPane({
 						</select>
 						<button type="submit" disabled={prBusy || prValue.trim() === ""}>
 							{prBusy ? "跟踪中…" : "开始跟踪"}
+						</button>
+					</div>
+				</form>
+			) : null}
+			{issueFormOpen ? (
+				<form
+					className="st-tasks-form"
+					onSubmit={(event) => {
+						event.preventDefault();
+						void handleTrackIssue();
+					}}
+				>
+					<input
+						aria-label="Issue 链接或引用"
+						placeholder="Issue 链接或 owner/repo#123"
+						value={issueValue}
+						maxLength={300}
+						onChange={(event) => setIssueValue(event.target.value)}
+					/>
+					<input
+						aria-label="Issue 任务标题"
+						placeholder="标题（可选）"
+						value={issueTitle}
+						maxLength={200}
+						onChange={(event) => setIssueTitle(event.target.value)}
+					/>
+					<input
+						aria-label="Issue 任务说明"
+						placeholder="说明（可选）"
+						value={issueWhy}
+						maxLength={2_000}
+						onChange={(event) => setIssueWhy(event.target.value)}
+					/>
+					<div className="st-tasks-form-row">
+						<select
+							aria-label="Issue 跟踪负责人"
+							value={issueOwnerAgentId}
+							onChange={(event) => setIssueOwnerAgentId(event.target.value)}
+						>
+							<option value="">未分配</option>
+							{enabledAgents.map((agent) => (
+								<option key={agent.id} value={agent.id}>
+									{labelOf(agent.id)}
+								</option>
+							))}
+						</select>
+						<button type="submit" disabled={issueBusy || issueValue.trim() === ""}>
+							{issueBusy ? "跟踪中…" : "开始跟踪"}
 						</button>
 					</div>
 				</form>

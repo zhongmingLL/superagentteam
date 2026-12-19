@@ -7,7 +7,7 @@ import type { HoldMessageExtra } from "./hold.ts";
 import type { ProviderFailureDiagnostics } from "./provider-diagnostics.ts";
 import type { SopDiscussionRecord, SopGateRecord } from "./sop-gate.ts";
 import type { SopSelectionRecord } from "./sop-selection.ts";
-import type { PrAutomationState, TaskWaitSource } from "./task.ts";
+import type { IssueAutomationState, PrAutomationState, TaskWaitSource } from "./task.ts";
 
 // ---------------------------------------------------------------- 0007 §3.1
 
@@ -220,6 +220,8 @@ export interface StoredMessage {
 		taskWait?: { status: "satisfied" | "expired"; source: TaskWaitSource; detail?: string };
 		/** F096/F097: PR/CI tracking change notice for a `kind=pr_tracking` task. Kept as a PR-specific wire key; payload is PrAutomationState (`kind:"pr"`). */
 		prTracking?: PrAutomationState;
+		/** F099: Issue tracking change notice for a `kind=issue_tracking` task. */
+		issueTracking?: IssueAutomationState;
 		/** F087: hold timeline provenance. */
 		hold?: HoldMessageExtra;
 		/** F090: explicit operator-approval request card. */

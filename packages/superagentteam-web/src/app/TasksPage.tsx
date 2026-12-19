@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 
 import { useAgentStore } from "@/domains/agent/store";
 import { useGlobalTasksStore } from "@/domains/tasks/global-store";
-import { PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS, waitSummary } from "@/domains/tasks/labels";
+import { ISSUE_STATE_LABELS, PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS, waitSummary } from "@/domains/tasks/labels";
 import { TASK_STATUSES, TASK_STATUS_LABELS } from "@/domains/tasks/store";
 import { formatRelative } from "@/lib/time";
 import { CompletionBadge } from "@/components/tasks/CompletionBadge";
@@ -160,7 +160,9 @@ export function TasksPage() {
 					<ul className="st-global-task-list">
 						{tasks.map((task) => {
 							const prState = task.automationState?.kind === "pr" ? task.automationState : null;
+							const issueState = task.automationState?.kind === "issue" ? task.automationState : null;
 							const lastCheckedAt = prState?.lastCheckedAt ?? 0;
+							const issueCheckedAt = issueState?.lastCheckedAt ?? 0;
 							const contract = task.entrustedWork ?? null;
 							return (
 							<li
@@ -177,6 +179,7 @@ export function TasksPage() {
 										<span className="st-task-feature">{task.relatedFeatureId}</span>
 									) : null}
 									{task.kind === "pr_tracking" ? <span className="st-task-kind">PR 跟踪</span> : null}
+									{task.kind === "issue_tracking" ? <span className="st-task-kind">Issue 跟踪</span> : null}
 									{contract ? (
 										<span className="st-task-kind" data-testid={`global-task-contract-badge-${task.id}`}>
 											契约任务
@@ -238,6 +241,35 @@ export function TasksPage() {
 												同步失败
 											</span>
 										) : null}
+									</div>
+								) : null}
+								{task.kind === "issue_tracking" && issueState ? (
+									<div className="st-task-issue" data-testid={`global-task-issue-${task.id}`}>
+										<a className="st-task-pr-link" href={issueState.url} target="_blank" rel="noreferrer">
+											{issueState.repo}#{issueState.number}
+										</a>
+										<span className={`st-pr-chip is-issue-${issueState.state}`}>
+											{ISSUE_STATE_LABELS[issueState.state]}
+										</span>
+										{issueState.title ? <span className="st-task-issue-title">{issueState.title}</span> : null}
+										{issueState.lastError ? (
+											<span className="st-pr-error" title={issueState.lastError}>
+												同步失败
+											</span>
+										) : null}
+										{issueState.stoppedAt ? (
+											<span className="st-pr-chip is-stopped">已停止跟踪</span>
+										) : null}
+										{(issueState.commentCount ?? 0) > 0 ? (
+											<span className="st-pr-chip" title={issueState.lastComment?.body}>
+												评论 ×{issueState.commentCount}
+											</span>
+										) : null}
+										<span className="st-pr-checked">
+											{issueCheckedAt > 0
+												? `上次检查 ${formatRelative(issueCheckedAt)}`
+												: "等待首次检查"}
+										</span>
 									</div>
 								) : null}
 								{contract ? <ContractDetails taskId={task.id} contract={contract} /> : null}

@@ -155,6 +155,7 @@ updated: 2026-12-14
 | [`features/F094-prompt-assets.md`](features/F094-prompt-assets.md) | F094（implemented）：Prompt 资产统一 — L0 全模板化 + `assets/l0` + `assets/sop-assets` + 资产总表 `0024` |
 | [`features/F095-task-board.md`](features/F095-task-board.md) | F095（implemented）：Task 任务板 — thread-scoped 工作项 + A2A 工具/API/Hub 面板 + 与 F086 定时任务的可选链接（DP-F095 5=A） |
 | [`features/F096-pr-ci-tracking.md`](features/F096-pr-ci-tracking.md) | F096（implemented）：PR / CI 跟踪并入 Task — `kind=pr_tracking` + `gh` 轮询 + 变化唤醒（DP-F096 5=A） |
+| [`features/F097-taskitem-v2-model.md`](features/F097-taskitem-v2-model.md) | F097（spec）：TaskItem v2 — 采用 Clowder TaskItem 的统一任务模型（普通任务/契约任务/PR 跟踪任务/Issue 跟踪任务）+ migration 025 草案（拆分计划 `plans/0076`） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

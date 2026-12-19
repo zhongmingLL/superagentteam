@@ -12,7 +12,7 @@ related_features: [superagentteam/F102, superagentteam/F097, superagentteam/F098
 
 > Worktree: `/home/ming/agent/codeteam-f102-task-handoff`, branch `feat/f102-task-handoff`, base `1564a8b85` (F101 closeout).
 > Direction: operator 2026-12-19「继续」— 按 `docs/plans/0076-taskitem-v2-sequence.md` 顺序做 F102（执行绑定 + 任务交接）。
-> PR / merge / runtime deployment 记录在合入后补（closeout）。
+> Merge: PR #550 merged `9627aea45`（reviewed exact HEAD `9118ff07f`, 砚砚 approve 无 P1/P2, CI 7/7）。
 
 ## 1. 交付（W1–W6）
 
@@ -54,6 +54,10 @@ related_features: [superagentteam/F102, superagentteam/F097, superagentteam/F098
 
 - migration 026 down：删除 tasks 4 列并重建 `task_events` 旧 CHECK（存在 `handoff` 事件时 fail-closed）；回滚 = revert F102 commit。
 
-## 4. Review / merge
+## 4. Review, merge & deployment
 
-- 待 review；merge / CI / runtime 记录合入后 closeout 补。
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `9118ff07f` —— **放行（approve），无 P1/P2**：独立 SQL 验证 migration 026 up/down（FK check 空、行无损、handoff 可插、bogus kind 拒、down with handoff fail-closed）、防伪造面（execution 坐标全 server-derived）、围栏逻辑（active execution、ownerChangedAt stale fence、handoff turn 豁免、stale ref 清理）、释放链（三个 terminal 调用点同事务 onTerminal）、handoff 单事务、边界与文案兼容（零 legacy 触碰、L0 golden/guideline/tool-surface 同步）；P3 非阻塞记录（store.update 读-合并-写无 SQL revision 条件、done/close_contract & stale 清理缺显式断言、executionInfo dep 缺失时 conservative active）。
+- **PR CI**：7/7 success（run `50485811792`：changes / verify / tests / supply-chain / mcp-conformance / e2e-browser / build-check-test）。
+- **Merge**：PR #550 merged `9627aea45`（2026-12-19T12:22:37Z）；merge tree `b2c5cee4c` 与 PR head tree 一致。
+- **post-merge push CI**：`50486845748` success（7/7）。
+- **Runtime**：`superagentteam-runtime` 已更新到 `9627aea45`（`build:offline`），重启后 running / health ready（bootSequence 269）/ `--check-write` ok / web 200 / `/api/threads` 200；migration 026 `task-execution-handoff` applied（schema 26；tasks 4 列 + task_events `handoff` kind；integrity_check ok，foreign_key_check 空）；部署前备份 `f018.db.bak-f102-runtime-20261219T1223Z`（0600，integrity_check ok，schema 25）。

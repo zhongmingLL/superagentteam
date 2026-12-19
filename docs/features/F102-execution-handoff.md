@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-19「继续」— 按 docs/plans/0076-taskite
 
 # F102: 执行绑定 + 任务交接 — TaskExecutionRef / ownerRevision / ordinary handoff
 
-> **Status: implemented — F102 实现完成（PR 待开；review / merge 记录随后补）。** — 依赖 F097（TaskItem v2 基础模型）、F098（契约任务）、F100（统一等待）；
+> **Status: implemented — PR #550 merged `9627aea45`（reviewed exact HEAD `9118ff07f`，砚砚 approve 无 P1/P2，CI 7/7）；runtime 已部署 `9627aea45`（bootSequence 269，migration 026 `task-execution-handoff` applied）。** — 依赖 F097（TaskItem v2 基础模型）、F098（契约任务）、F100（统一等待）；
 > 系列拆分：`docs/plans/0076-taskitem-v2-sequence.md`。
 >
 > **Mandatory pre-read：** `docs/features/F097-taskitem-v2-model.md`、`docs/features/F098-contract-task.md`、

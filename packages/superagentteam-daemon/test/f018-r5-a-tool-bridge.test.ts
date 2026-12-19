@@ -357,6 +357,7 @@ describe("F018 R5-a A2A control bridge", () => {
 			"superagentteam_cross_post_message",
 			"superagentteam_get_approval",
 			"superagentteam_get_hold_status",
+			"superagentteam_handoff_task",
 			"superagentteam_hold_ball",
 			"superagentteam_list_agents",
 			"superagentteam_list_tasks",

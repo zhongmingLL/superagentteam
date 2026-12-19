@@ -317,6 +317,7 @@ export class A2AControlServer {
 			userId: credential.userId,
 			callerAgentId: credential.agentId,
 			callerTurnExecutionId: credential.turnExecutionId,
+			callerParentInvocationId: turn.parentInvocationId,
 			piExtToolCallId,
 			triggerMessageId: turn.causal.triggerMessageId,
 			a2aDepth: turn.causal.a2aDepth ?? 0,
@@ -369,6 +370,9 @@ export class A2AControlServer {
 					break;
 				case "superagentteam_list_tasks":
 					result = this.deps.a2aTools.listTasks(ctx, input);
+					break;
+				case "superagentteam_handoff_task":
+					result = this.deps.a2aTools.handoffTask(ctx, input);
 					break;
 				case "superagentteam_track_pr":
 					result = this.deps.a2aTools.trackPr(ctx, input);

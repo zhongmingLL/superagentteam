@@ -57,6 +57,7 @@ export function TasksPane({
 	const loadedThreadId = useTasksStore((state) => state.threadId);
 	const createTask = useTasksStore((state) => state.create);
 	const updateTask = useTasksStore((state) => state.update);
+	const handoffTask = useTasksStore((state) => state.handoff);
 	const loadEvents = useTasksStore((state) => state.loadEvents);
 	const removeTask = useTasksStore((state) => state.remove);
 
@@ -92,6 +93,10 @@ export function TasksPane({
 	const [editWhy, setEditWhy] = useState("");
 	const [editFeatureId, setEditFeatureId] = useState("");
 	const [editBusy, setEditBusy] = useState(false);
+	const [offeringHandoffId, setOfferingHandoffId] = useState<string | null>(null);
+	const [handoffTarget, setHandoffTarget] = useState("");
+	const [handoffNote, setHandoffNote] = useState("");
+	const [handoffBusy, setHandoffBusy] = useState(false);
 
 	useEffect(() => {
 		if (loadedThreadId !== threadId) void useTasksStore.getState().load(threadId);
@@ -173,6 +178,35 @@ export function TasksPane({
 			await updateTask(taskId, { wait: null, expectedRevision });
 		} catch (error) {
 			await handleMutationError(error, "取消等待失败");
+		}
+	};
+
+	const startHandoff = (task: TaskView): void => {
+		setActionError(undefined);
+		setStatusNotice(undefined);
+		setOfferingHandoffId(task.id);
+		setHandoffTarget(enabledAgents.find((agent) => agent.id !== task.ownerAgentId)?.id ?? "");
+		setHandoffNote("");
+	};
+
+	const handleHandoff = async (task: TaskView): Promise<void> => {
+		if (handoffTarget === "") return;
+		setHandoffBusy(true);
+		setActionError(undefined);
+		setStatusNotice(undefined);
+		try {
+			await handoffTask(task.id, {
+				toAgentId: handoffTarget,
+				expectedOwnerRevision: task.ownerRevision ?? 0,
+				...(handoffNote.trim() !== "" ? { note: handoffNote.trim() } : {}),
+			});
+			setOfferingHandoffId(null);
+			setHandoffTarget("");
+			setHandoffNote("");
+		} catch (error) {
+			await handleMutationError(error, "任务交接失败");
+		} finally {
+			setHandoffBusy(false);
 		}
 	};
 
@@ -358,6 +392,15 @@ export function TasksPane({
 				<span className="st-task-title">{task.title}</span>
 				{task.relatedFeatureId ? <span className="st-task-feature">{task.relatedFeatureId}</span> : null}
 				{task.kind === "issue_tracking" ? <span className="st-task-kind">Issue 跟踪</span> : null}
+				{task.executionRef ? (
+					<span
+						className="st-task-kind"
+						data-testid={`task-execution-${task.id}`}
+						title={`turn ${task.executionRef.turnExecutionId} · ${task.executionRef.agentId}`}
+					>
+						执行中
+					</span>
+				) : null}
 				{task.entrustedWork ? (
 					<span className="st-task-kind" data-testid={`task-contract-badge-${task.id}`}>
 						契约任务
@@ -578,6 +621,15 @@ export function TasksPane({
 						加定时提醒
 					</button>
 				) : null}
+				{task.kind === "work" && task.status !== "done" ? (
+					<button
+						type="button"
+						className="st-task-source"
+						onClick={() => (offeringHandoffId === task.id ? setOfferingHandoffId(null) : startHandoff(task))}
+					>
+						交接
+					</button>
+				) : null}
 				<button type="button" className="st-task-source" onClick={() => startEdit(task)}>
 					编辑
 				</button>
@@ -608,6 +660,52 @@ export function TasksPane({
 					删除
 				</button>
 			</div>
+			{offeringHandoffId === task.id ? (
+				<form
+					className="st-tasks-form st-tasks-edit-form"
+					data-testid={`task-handoff-form-${task.id}`}
+					onSubmit={(event) => {
+						event.preventDefault();
+						void handleHandoff(task);
+					}}
+				>
+					<select
+						aria-label="交接目标"
+						value={handoffTarget}
+						onChange={(event) => setHandoffTarget(event.target.value)}
+					>
+						<option value="">选择接手 agent</option>
+						{enabledAgents
+							.filter((agent) => agent.id !== task.ownerAgentId)
+							.map((agent) => (
+								<option key={agent.id} value={agent.id}>
+									{labelOf(agent.id)}
+								</option>
+							))}
+					</select>
+					<input
+						aria-label="交接备注"
+						placeholder="交接备注（可选）"
+						value={handoffNote}
+						maxLength={2_000}
+						onChange={(event) => setHandoffNote(event.target.value)}
+					/>
+					<div className="st-tasks-edit-actions">
+						<span className="st-pr-checked">负责人版本 r{task.ownerRevision ?? 0}</span>
+						<button
+							type="button"
+							className="st-task-source"
+							onClick={() => setOfferingHandoffId(null)}
+							disabled={handoffBusy}
+						>
+							取消
+						</button>
+						<button type="submit" className="st-tasks-new" disabled={handoffBusy || handoffTarget === ""}>
+							{handoffBusy ? "交接中…" : "确认交接"}
+						</button>
+					</div>
+				</form>
+			) : null}
 			{editingId === task.id ? (
 				<form
 					className="st-tasks-form st-tasks-edit-form"

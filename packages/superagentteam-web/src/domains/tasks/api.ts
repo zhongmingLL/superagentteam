@@ -29,6 +29,18 @@ export interface DeleteTaskResponse {
 	detachedTriggerIds: string[];
 }
 
+export interface HandoffTaskRequest {
+	toAgentId: string;
+	expectedOwnerRevision: number;
+	note?: string;
+}
+
+export interface HandoffTaskResponse {
+	task: TaskView;
+	messageId: string;
+	queueEntryId: string | null;
+}
+
 export interface CreateTaskRequest {
 	title?: string;
 	why?: string;
@@ -80,6 +92,7 @@ export interface TasksApi {
 	listEvents(threadId: string, taskId: string, query?: { limit?: number }): Promise<TaskEventListResponse>;
 	create(threadId: string, input: CreateTaskRequest): Promise<TaskSnapshot>;
 	update(threadId: string, taskId: string, input: UpdateTaskRequest): Promise<TaskSnapshot>;
+	handoff(threadId: string, taskId: string, input: HandoffTaskRequest): Promise<HandoffTaskResponse>;
 	remove(threadId: string, taskId: string): Promise<DeleteTaskResponse>;
 }
 
@@ -121,6 +134,12 @@ export function createTasksApi(client: Pick<ApiClient, "get" | "post" | "request
 			return client.request<TaskSnapshot>(
 				`/api/threads/${encodeURIComponent(threadId)}/tasks/${encodeURIComponent(taskId)}`,
 				{ method: "PATCH", body: JSON.stringify(input) },
+			);
+		},
+		handoff(threadId, taskId, input) {
+			return client.post<HandoffTaskResponse>(
+				`/api/threads/${encodeURIComponent(threadId)}/tasks/${encodeURIComponent(taskId)}/handoff`,
+				input,
 			);
 		},
 		remove(threadId, taskId) {

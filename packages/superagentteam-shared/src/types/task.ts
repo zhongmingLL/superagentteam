@@ -281,6 +281,7 @@ export type TaskEventKind =
 	| "wait_expired"
 	| "nudged"
 	| "escalated"
+	| "handoff"
 	| "archived"
 	| "unarchived";
 
@@ -300,6 +301,27 @@ export interface TaskEventListResult {
 	total: number;
 }
 
+/** F102: exact reference to the SAT child execution (TurnExecution); no mirrored runtime state. */
+export interface TaskExecutionRef {
+	turnExecutionId: string;
+	parentInvocationId: string;
+	agentId: string;
+	threadId: string;
+	sourceMessageId: string | null;
+}
+
+/** F102: immutable handoff record carried on the handoff message (`MessageExtra.taskHandoff`). */
+export interface TaskHandoffRecord {
+	v: 1;
+	taskId: string;
+	fromAgentId: string | null;
+	toAgentId: string;
+	ownerRevision: number;
+	messageRef: string;
+	at: number;
+	note?: string;
+}
+
 export interface TaskItem {
 	id: string;
 	threadId: string;
@@ -311,6 +333,14 @@ export interface TaskItem {
 	status: TaskStatus;
 	/** Optional single assignee; records intent only (no implicit wake). */
 	ownerAgentId: string | null;
+	/** F102: assignment revision; increments only when ownerAgentId changes (0 for legacy rows). */
+	ownerRevision?: number;
+	/** F102: timestamp of the last owner change (fences turns started before the assignment). */
+	ownerChangedAt?: number;
+	/** F102: `message:<id>` of the last applied handoff request. */
+	lastAppliedHandoffMessageRef?: string;
+	/** F102: execution bound to this task while a turn is running; cleared when the turn ends. */
+	executionRef?: TaskExecutionRef | null;
 	createdBy: TaskCreator;
 	/** F097: user who owns the task (from auth / thread owner; backfilled by migration 025). */
 	userId?: string;

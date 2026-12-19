@@ -10,6 +10,7 @@ const THREAD_TASKS_PATH = /^\/api\/threads\/([^/]+)\/tasks$/;
 const THREAD_TASK_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)$/;
 const THREAD_TASK_EVENTS_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)\/events$/;
 const THREAD_TASK_CLOSE_CONTRACT_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)\/close-contract$/;
+const THREAD_TASK_HANDOFF_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)\/handoff$/;
 const GLOBAL_TASKS_PATH = "/api/global-tasks";
 
 export interface TaskRoutes {
@@ -180,6 +181,37 @@ export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
 				try {
 					const task = runtime.tasks.closeContract(taskId, body, { userId: context.session.userId });
 					sendJson(response, 200, { task });
+				} catch (error) {
+					failTask(response, error);
+				}
+				return true;
+			}
+			const handoffMatch = THREAD_TASK_HANDOFF_PATH.exec(url.pathname);
+			if (handoffMatch && request.method === "POST") {
+				const threadId = decode(handoffMatch[1]!);
+				const taskId = decode(handoffMatch[2]!);
+				if (!threadId || !taskId) {
+					sendError(response, 400, "invalid_input", "invalid thread or task id");
+					return true;
+				}
+				if (!requireCsrf(context.session, csrfOf(request))) {
+					sendError(response, 403, "csrf_failed", "invalid CSRF token");
+					return true;
+				}
+				const existing = runtime.taskStore.get(taskId);
+				if (!existing || existing.threadId !== threadId) {
+					sendError(response, 404, "task_not_found", `task ${taskId} not found`);
+					return true;
+				}
+				const body = await readObjectBody(request, response);
+				if (!body) return true;
+				try {
+					const result = runtime.tasks.handoff(taskId, body, { userId: context.session.userId });
+					sendJson(response, 200, {
+						task: result.task,
+						messageId: result.messageId,
+						queueEntryId: result.queueEntryId,
+					});
 				} catch (error) {
 					failTask(response, error);
 				}

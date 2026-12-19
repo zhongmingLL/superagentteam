@@ -7,7 +7,13 @@ import type { HoldMessageExtra } from "./hold.ts";
 import type { ProviderFailureDiagnostics } from "./provider-diagnostics.ts";
 import type { SopDiscussionRecord, SopGateRecord } from "./sop-gate.ts";
 import type { SopSelectionRecord } from "./sop-selection.ts";
-import type { IssueAutomationState, PrAutomationState, TaskAwaitPredicate, TaskWaitSource } from "./task.ts";
+import type {
+	IssueAutomationState,
+	PrAutomationState,
+	TaskAwaitPredicate,
+	TaskHandoffRecord,
+	TaskWaitSource,
+} from "./task.ts";
 
 // ---------------------------------------------------------------- 0007 §3.1
 
@@ -214,6 +220,8 @@ export interface StoredMessage {
 		scheduler?: { triggerId: string; runId: string; slotKey: string };
 		/** F095: scheduler wake linked to a thread task. */
 		taskRef?: { taskId: string };
+		/** F102: task handoff record carried on the handoff message. */
+		taskHandoff?: TaskHandoffRecord;
 		/** F095.11: stale work-task nudge/escalation provenance. */
 		taskNudge?: { kind: "owner" | "escalation"; nudgeCount: number };
 		/** F095.12/F100: task wait condition satisfied/expired notice. */

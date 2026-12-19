@@ -32,6 +32,11 @@ function fakeApi(overrides: Partial<TasksApi> = {}): TasksApi {
 		listEvents: vi.fn(async () => ({ taskId: "task:1", events: [], total: 0 })),
 		create: vi.fn(async () => ({ task: { ...TASK, id: "task:2", title: "新任务" } })),
 		update: vi.fn(async () => ({ task: { ...TASK, status: "doing" as const, revision: 2 } })),
+		handoff: vi.fn(async () => ({
+			task: { ...TASK, ownerAgentId: "a2", ownerRevision: 1 },
+			messageId: "msg:taskhandoff:1",
+			queueEntryId: "queue:1",
+		})),
 		remove: vi.fn(async () => ({ deleted: true, taskId: "task:1", detachedTriggerIds: [] })),
 		...overrides,
 	};

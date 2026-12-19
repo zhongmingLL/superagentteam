@@ -178,18 +178,28 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 	const drafts = new ResponseDraftStore(db);
 	const multiMention = new MultiMentionStore(db);
 	const records = new InvocationRecordStore(db);
-	const turns = new TurnExecutionStore(db);
+	const taskStore = new TaskStore(db);
+	const turns = new TurnExecutionStore(db, {
+		onTerminal: (turnExecutionId) => {
+			taskStore.releaseExecutionByTurn(turnExecutionId);
+		},
+	});
 	const attempts = new InvocationAttemptStore(db);
 	const queue = new QueueLedgerStore(db);
 	const tracker = new InvocationTracker(clock);
 	const schedulerStore = new SchedulerStore(db);
-	const taskStore = new TaskStore(db);
 	const taskEvents = new TaskEventStore(db);
 	const tasks = new TaskService({
 		store: taskStore,
 		threads,
 		registry: deps.registry,
 		messages,
+		queue,
+		db,
+		executionInfo: (turnExecutionId) => {
+			const turn = turns.get(turnExecutionId);
+			return turn ? { status: turn.status, startedAt: turn.startedAt } : null;
+		},
 		schedulerStore,
 		events: taskEvents,
 		changeBus: deps.changeBus,

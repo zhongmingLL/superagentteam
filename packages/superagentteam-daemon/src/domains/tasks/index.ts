@@ -28,6 +28,7 @@ export {
 export {
 	type ListTasksQuery,
 	type TaskActor,
+	type TaskHandoffResult,
 	TaskService,
 	type TaskServiceDeps,
 	type TaskUpdateOptions,

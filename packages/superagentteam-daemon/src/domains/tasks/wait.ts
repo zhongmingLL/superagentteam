@@ -1,7 +1,15 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import type { TaskAwaitOutcome, TaskAwaitPredicate, TaskAwaitState, TaskItem } from "@superagentteam/shared/types";
+import type {
+	TaskAwaitBaseline,
+	TaskAwaitOutcome,
+	TaskAwaitPrBaseline,
+	TaskAwaitPredicate,
+	TaskAwaitState,
+	TaskItem,
+	TaskWaitSource,
+} from "@superagentteam/shared/types";
 
 import { runInTransaction } from "../../infrastructure/db/database.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
@@ -11,12 +19,14 @@ import type { PrFetchCache, PrFetcher, PrObservedState } from "../pr-tracking/gi
 import { parsePrReference } from "../pr-tracking/ref.ts";
 import type { QueueLedgerStore } from "../queue/ledger/store.ts";
 import type { ThreadStore } from "../threads/store.ts";
+import { TaskError } from "./errors.ts";
 import type { TaskEventStore } from "./events.ts";
 import type { TaskStore } from "./store.ts";
+import { parseTaskWaitInput, waitOutcomeId } from "./wait-input.ts";
 
-// F095.12 task-level wait: one-shot condition polling for work tasks.
-// The daemon observes PR/deployment facts and wakes the owner once when the
-// condition is met (or when it expires). Task status is never changed here.
+// F095.12/F100 task-level await: one-shot condition polling for work tasks.
+// The daemon observes PR/deployment facts and wakes the owner once when any
+// predicate matches (or when the wait expires). Task status is never changed.
 
 export const DEFAULT_TASK_WAIT_INTERVAL_MS = 60_000;
 const MAX_WAIT_CANDIDATES = 500;
@@ -29,6 +39,11 @@ export interface DeploymentRevisionObservation {
 
 export interface DeploymentRevisionSource {
 	observe(): Promise<DeploymentRevisionObservation>;
+}
+
+/** F100: runtime boundary that freezes the registration baseline before the sync update write. */
+export interface TaskWaitBaselineProvider {
+	captureBaseline(waitInput: unknown, now: number): Promise<TaskAwaitBaseline>;
 }
 
 export interface TaskWaitServiceDeps {
@@ -74,15 +89,21 @@ function describeCondition(condition: TaskAwaitPredicate): string {
 	return `deployment runningRevision includes ${condition.revision}`;
 }
 
+function describeWaitConditions(predicates: readonly TaskAwaitPredicate[]): string {
+	return predicates.length > 0 ? predicates.map(describeCondition).join(" 或 ") : "等待条件";
+}
+
 function formatWaitMessage(
 	task: TaskItem,
-	condition: TaskAwaitPredicate,
+	wait: TaskAwaitState,
+	matched: TaskAwaitPredicate | null,
 	status: "satisfied" | "expired",
 	detail: string,
 ): string {
 	const header = status === "satisfied" ? "[任务等待] 等待条件已满足" : "[任务等待·超时] 等待超时";
+	const condition = matched ? describeCondition(matched) : describeWaitConditions(wait.continuation.when);
 	const lines = [
-		`${header}：${describeCondition(condition)}`,
+		`${header}：${condition}`,
 		`- 证据：${detail}`,
 		`- 任务：${task.id} ${task.title.slice(0, MAX_TITLE)}`,
 		status === "satisfied"
@@ -92,7 +113,18 @@ function formatWaitMessage(
 	return lines.join("\n");
 }
 
-export class TaskWaitService {
+function prBaselineOf(baseline: TaskAwaitBaseline, pr: string): TaskAwaitPrBaseline {
+	const perPr = baseline.prs?.[pr];
+	if (perPr) return perPr;
+	return {
+		...(baseline.prHeadSha !== undefined ? { headSha: baseline.prHeadSha } : {}),
+		...(baseline.ciStatus !== undefined ? { ciStatus: baseline.ciStatus } : {}),
+		...(baseline.mergeable !== undefined ? { mergeable: baseline.mergeable } : {}),
+		...(baseline.reviewDecision !== undefined ? { reviewDecision: baseline.reviewDecision } : {}),
+	};
+}
+
+export class TaskWaitService implements TaskWaitBaselineProvider {
 	private readonly deps: TaskWaitServiceDeps;
 	private readonly clock: () => number;
 	private readonly intervalMs: number;
@@ -121,6 +153,61 @@ export class TaskWaitService {
 		this.timer = null;
 	}
 
+	/**
+	 * F100: freeze the observation baseline at wait registration. PR predicates
+	 * fetch once per distinct PR; deployment predicates read the current running
+	 * revision. Any observation failure fails registration closed.
+	 */
+	async captureBaseline(waitInput: unknown, now: number): Promise<TaskAwaitBaseline> {
+		const parsed = parseTaskWaitInput(waitInput, now);
+		const baseline: TaskAwaitBaseline = { capturedAt: now };
+		const prs: Record<string, TaskAwaitPrBaseline> = {};
+		for (const predicate of parsed.predicates) {
+			if (predicate.kind !== "github_pr") continue;
+			if (prs[predicate.pr]) continue;
+			const ref = parsePrReference(predicate.pr);
+			if (!ref) throw new TaskError("invalid_input", "wait.pr must be a GitHub PR URL or owner/repo#123", 400);
+			let observed: PrObservedState;
+			try {
+				observed = await this.deps.prFetcher.fetchPr(ref.url);
+			} catch (error) {
+				throw new TaskError(
+					"wait_baseline_failed",
+					`cannot capture wait baseline for ${predicate.pr}: ${errorMessage(error)}`,
+					502,
+				);
+			}
+			prs[predicate.pr] = {
+				...(observed.headSha !== undefined ? { headSha: observed.headSha } : {}),
+				ciStatus: observed.ciStatus,
+				mergeable: observed.mergeable,
+				reviewDecision: observed.reviewDecision,
+			};
+		}
+		const prBaselines = Object.entries(prs);
+		if (prBaselines.length > 0) {
+			baseline.prs = prs;
+			const first = prBaselines[0]![1];
+			if (first.headSha !== undefined) baseline.prHeadSha = first.headSha;
+			if (first.ciStatus !== undefined) baseline.ciStatus = first.ciStatus;
+			if (first.mergeable !== undefined) baseline.mergeable = first.mergeable;
+			if (first.reviewDecision !== undefined) baseline.reviewDecision = first.reviewDecision;
+		}
+		if (parsed.predicates.some((predicate) => predicate.kind === "deployment_revision")) {
+			try {
+				const observation = await this.deps.deploymentSource.observe();
+				if (observation.runningRevision) baseline.deploymentRevision = observation.runningRevision;
+			} catch (error) {
+				throw new TaskError(
+					"wait_baseline_failed",
+					`cannot capture deployment baseline: ${errorMessage(error)}`,
+					502,
+				);
+			}
+		}
+		return baseline;
+	}
+
 	/** Poll every active wait once; returns how many waits became satisfied/expired. */
 	async pollOnce(now = this.clock(), fetchCache?: PrFetchCache): Promise<number> {
 		if (this.polling) return 0;
@@ -132,21 +219,34 @@ export class TaskWaitService {
 				if (!wait || wait.status !== "active") continue;
 				if (task.status === "done") continue;
 				try {
-					const predicate = wait.continuation.when[0];
-					if (!predicate) throw new Error("wait state has no predicate");
+					const predicates = wait.continuation.when;
+					if (!predicates || predicates.length === 0) throw new Error("wait state has no predicate");
 					if (wait.expiresAt !== undefined && now >= wait.expiresAt) {
-						changed += this.finish(task, wait, predicate, "expired", now, "wait timed out");
+						changed += this.finish(task, wait, null, "expired", now, "wait timed out");
 						continue;
 					}
-					const evaluation = await this.evaluate(predicate, fetchCache);
-					if (!evaluation.matched) {
-						const next: TaskAwaitState = { ...wait, lastCheckedAt: now };
-						delete next.lastError;
-						this.deps.tasks.updateWait(task.id, next);
-						if (wait.lastError !== undefined) this.deps.changeBus?.publish(task.threadId, ["tasks"]);
+					let matched: { predicate: TaskAwaitPredicate; detail: string } | null = null;
+					let firstError: string | undefined;
+					for (const predicate of predicates) {
+						try {
+							const evaluation = await this.evaluate(predicate, wait.baseline, fetchCache);
+							if (evaluation.matched) {
+								matched = { predicate, detail: evaluation.detail };
+								break;
+							}
+						} catch (error) {
+							firstError ??= errorMessage(error);
+						}
+					}
+					if (matched) {
+						changed += this.finish(task, wait, matched.predicate, "satisfied", now, matched.detail);
 						continue;
 					}
-					changed += this.finish(task, wait, predicate, "satisfied", now, evaluation.detail);
+					const next: TaskAwaitState = { ...wait, lastCheckedAt: now };
+					if (firstError) next.lastError = firstError;
+					else delete next.lastError;
+					this.deps.tasks.updateWait(task.id, next);
+					if (wait.lastError !== next.lastError) this.deps.changeBus?.publish(task.threadId, ["tasks"]);
 				} catch (error) {
 					const message = errorMessage(error);
 					this.deps.tasks.updateWait(task.id, { ...wait, lastCheckedAt: now, lastError: message });
@@ -161,6 +261,7 @@ export class TaskWaitService {
 
 	private async evaluate(
 		condition: TaskAwaitPredicate,
+		baseline: TaskAwaitBaseline,
 		fetchCache?: PrFetchCache,
 	): Promise<{ matched: boolean; detail: string }> {
 		if (condition.kind === "github_pr") {
@@ -176,16 +277,33 @@ export class TaskWaitService {
 						: expect === "ci_success"
 							? observed.ciStatus === "success"
 							: observed.reviewDecision === "approved";
+			const prior = prBaselineOf(baseline, condition.pr);
+			const priorParts = [
+				prior.headSha ? `head=${prior.headSha.slice(0, 8)}` : undefined,
+				prior.ciStatus ? `ci=${prior.ciStatus}` : undefined,
+				prior.reviewDecision ? `review=${prior.reviewDecision}` : undefined,
+			].filter((part): part is string => part !== undefined);
+			const currentParts = [
+				`state=${observed.state}`,
+				`ci=${observed.ciStatus}`,
+				`review=${observed.reviewDecision}`,
+				observed.headSha ? `head=${observed.headSha.slice(0, 8)}` : undefined,
+			].filter((part): part is string => part !== undefined);
 			return {
 				matched,
-				detail: `${parsed.repoFullName}#${parsed.number} state=${observed.state} ci=${observed.ciStatus} review=${observed.reviewDecision}`,
+				detail: `${parsed.repoFullName}#${parsed.number} ${currentParts.join(" ")}${
+					priorParts.length > 0 ? ` (baseline ${priorParts.join(" ")})` : ""
+				}`,
 			};
 		}
 		const observation = await this.deps.deploymentSource.observe();
 		const target = condition.revision;
+		const baselineRevision = baseline.deploymentRevision;
 		return {
 			matched: revisionIncluded(observation.runningRevision, target),
-			detail: `runningRevision=${observation.runningRevision ?? "unknown"} target=${target}`,
+			detail: `runningRevision=${observation.runningRevision ?? "unknown"} target=${target}${
+				baselineRevision ? ` (baseline ${baselineRevision.slice(0, 8)})` : ""
+			}`,
 		};
 	}
 
@@ -210,7 +328,7 @@ export class TaskWaitService {
 	private finish(
 		task: TaskItem,
 		wait: TaskAwaitState,
-		predicate: TaskAwaitPredicate,
+		predicate: TaskAwaitPredicate | null,
 		status: "satisfied" | "expired",
 		now: number,
 		detail: string,
@@ -219,10 +337,10 @@ export class TaskWaitService {
 		const reason: TaskAwaitOutcome["reason"] = status === "satisfied" ? "matched" : "expired";
 		const outcome: TaskAwaitOutcome = {
 			v: 1,
-			outcomeId: `wait:${wait.subjectRef}:g${wait.generation}:${reason}`,
+			outcomeId: waitOutcomeId(wait.subjectRef, wait.generation, reason),
 			generation: wait.generation,
 			reason,
-			...(status === "satisfied" ? { matched: predicate } : {}),
+			...(status === "satisfied" && predicate ? { matched: predicate } : {}),
 			at: now,
 			delivery: ownerAgentId ? "delivered" : "not_needed",
 			detail,
@@ -234,6 +352,7 @@ export class TaskWaitService {
 			outcome,
 		};
 		delete next.lastError;
+		const source: TaskWaitSource = predicate?.kind ?? wait.continuation.when[0]?.kind ?? "github_pr";
 		if (!ownerAgentId) {
 			this.deps.tasks.updateWait(task.id, next);
 			this.appendFinishEvent(task, wait, predicate, outcome, status, detail, now);
@@ -241,7 +360,7 @@ export class TaskWaitService {
 			return 1;
 		}
 		const messageId = `msg:taskwait:${task.id}:${now}:${randomUUID().slice(0, 8)}`;
-		const content = formatWaitMessage(task, predicate, status, detail);
+		const content = formatWaitMessage(task, wait, predicate, status, detail);
 		runInTransaction(this.deps.db, () => {
 			this.deps.tasks.updateWait(task.id, next);
 			this.appendFinishEvent(task, wait, predicate, outcome, status, detail, now);
@@ -250,7 +369,17 @@ export class TaskWaitService {
 				threadId: task.threadId,
 				from: { kind: "system", service: "task-wait" },
 				content,
-				extra: { taskRef: { taskId: task.id }, taskWait: { status, source: predicate.kind, detail } },
+				extra: {
+					taskRef: { taskId: task.id },
+					taskWait: {
+						status,
+						source,
+						...(predicate ? { matched: predicate } : {}),
+						generation: wait.generation,
+						outcomeId: outcome.outcomeId,
+						detail,
+					},
+				},
 				now,
 			});
 			this.deps.queue.enqueue(
@@ -283,7 +412,7 @@ export class TaskWaitService {
 	private appendFinishEvent(
 		task: TaskItem,
 		wait: TaskAwaitState,
-		predicate: TaskAwaitPredicate,
+		predicate: TaskAwaitPredicate | null,
 		outcome: TaskAwaitOutcome,
 		status: "satisfied" | "expired",
 		detail: string,
@@ -295,7 +424,9 @@ export class TaskWaitService {
 			actor: { kind: "system", service: "task-wait" },
 			kind: status === "satisfied" ? "wait_satisfied" : "wait_expired",
 			detail: {
-				source: predicate.kind,
+				source: predicate?.kind ?? wait.continuation.when[0]?.kind ?? null,
+				predicates: wait.continuation.when,
+				...(predicate ? { matched: predicate } : {}),
 				detail,
 				generation: wait.generation,
 				outcomeId: outcome.outcomeId,

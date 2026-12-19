@@ -392,6 +392,101 @@ describe("F095 TasksPane", () => {
 		);
 	});
 
+	it("renders multi-predicate waits and terminal outcome summaries", () => {
+		const multi: TaskView = {
+			...TASK,
+			id: "task:wait-multi",
+			title: "多谓词等待",
+			status: "blocked",
+			wait: {
+				v: 1,
+				generation: 2,
+				subjectRef: "task:wait-multi",
+				baseline: { capturedAt: 1_000 },
+				continuation: {
+					when: [
+						{ kind: "github_pr", pr: "acme/app#9", expect: "merged" },
+						{ kind: "deployment_revision", revision: "abcdef123456" },
+					],
+					then: "wake_owner",
+				},
+				autoRenew: false,
+				createdAt: 1_000,
+				status: "active",
+				lastCheckedAt: 2_000,
+			},
+		};
+		const satisfied: TaskView = {
+			...TASK,
+			id: "task:wait-satisfied",
+			title: "已满足等待",
+			status: "blocked",
+			wait: {
+				v: 1,
+				generation: 1,
+				subjectRef: "task:wait-satisfied",
+				baseline: { capturedAt: 1_000 },
+				continuation: {
+					when: [
+						{ kind: "github_pr", pr: "acme/app#9", expect: "merged" },
+						{ kind: "deployment_revision", revision: "abcdef123456" },
+					],
+					then: "wake_owner",
+				},
+				autoRenew: false,
+				createdAt: 1_000,
+				status: "satisfied",
+				lastCheckedAt: 2_000,
+				outcome: {
+					v: 1,
+					outcomeId: "wait:task:wait-satisfied:g1:matched",
+					generation: 1,
+					reason: "matched",
+					matched: { kind: "deployment_revision", revision: "abcdef123456" },
+					at: 2_000,
+					delivery: "delivered",
+					detail: "runningRevision=abcdef123456 target=abcdef123456",
+				},
+			},
+		};
+		const cancelled: TaskView = {
+			...TASK,
+			id: "task:wait-cancelled",
+			title: "已取消等待",
+			status: "doing",
+			wait: {
+				...satisfied.wait!,
+				subjectRef: "task:wait-cancelled",
+				status: "cancelled",
+				outcome: {
+					v: 1,
+					outcomeId: "wait:task:wait-cancelled:g1:cancelled",
+					generation: 1,
+					reason: "cancelled",
+					at: 3_000,
+					delivery: "not_needed",
+					detail: "manual",
+				},
+			},
+		};
+		useTasksStore.setState({
+			threadId: "t1",
+			tasks: [multi, satisfied, cancelled],
+			total: 3,
+			status: "ready",
+		});
+		render(<TasksPane threadId="t1" agents={agents} />);
+		expect(screen.getByTestId("task-wait-task:wait-multi")).toHaveTextContent(
+			"等待中：PR acme/app#9 合并 或 部署 abcdef12 上线",
+		);
+		expect(screen.getByTestId("task-wait-task:wait-satisfied")).toHaveTextContent("已满足：部署 abcdef12 上线");
+		expect(screen.getByTestId("task-wait-outcome-task:wait-satisfied")).toHaveTextContent(
+			"满足条件：部署 abcdef12 上线",
+		);
+		expect(screen.getByTestId("task-wait-outcome-task:wait-cancelled")).toHaveTextContent("取消原因：手动取消");
+		expect(screen.getAllByRole("button", { name: "取消等待" })).toHaveLength(1);
+	});
+
 	it("shows task history events from the store", () => {
 		const done: TaskView = { ...TASK, id: "task:hist", title: "历史任务", status: "done" };
 		useTasksStore.setState({

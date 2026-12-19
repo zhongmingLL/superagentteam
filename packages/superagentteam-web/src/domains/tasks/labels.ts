@@ -84,16 +84,18 @@ export function waitSummary(wait: TaskAwaitState): {
 	label: string;
 	title: string;
 } {
-	const condition = wait.continuation.when[0];
-	const summary = condition ? waitConditionLabel(condition) : "";
+	const conditions = wait.continuation.when;
+	const summary = conditions.map(waitConditionLabel).join(" 或 ");
+	const matched = wait.outcome?.matched;
+	const matchedSummary = matched ? waitConditionLabel(matched) : summary;
 	const label =
 		wait.status === "active"
 			? summary
 				? `等待中：${summary}`
 				: "等待中"
 			: wait.status === "satisfied"
-				? summary
-					? `已满足：${summary}`
+				? matchedSummary
+					? `已满足：${matchedSummary}`
 					: "已满足"
 				: wait.status === "expired"
 					? summary
@@ -102,6 +104,27 @@ export function waitSummary(wait: TaskAwaitState): {
 					: "已取消等待";
 	const title = [wait.outcome?.detail, wait.lastError].filter(Boolean).join(" · ");
 	return { status: wait.status, label, title };
+}
+
+/** F100: one-line terminal outcome summary shown under the wait chip. */
+export function waitOutcomeSummary(wait: TaskAwaitState): string | null {
+	if (wait.status === "active") return null;
+	const detail = wait.outcome?.detail;
+	if (wait.status === "satisfied") {
+		const matched = wait.outcome?.matched;
+		if (matched) return `满足条件：${waitConditionLabel(matched)}${detail ? ` · ${detail}` : ""}`;
+		return detail ?? "等待条件已满足";
+	}
+	if (wait.status === "expired") return `等待超时${detail ? ` · ${detail}` : ""}`;
+	const reason =
+		detail === "task_done"
+			? "任务完成自动取消"
+			: detail === "replaced"
+				? "被新等待替换"
+				: detail === "manual"
+					? "手动取消"
+					: (detail ?? "已取消");
+	return `取消原因：${reason}`;
 }
 
 /** F095.13: one-line human summary of a task audit event. */

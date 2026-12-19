@@ -156,6 +156,68 @@ describe("F095.8 TasksPage", () => {
 		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "open", includeArchived: true }));
 	});
 
+	it("renders multi-predicate wait chips and outcome summaries on the global page", async () => {
+		const load = vi.fn(async () => true);
+		const waiting = task({
+			id: "task:global-wait",
+			status: "blocked",
+			wait: {
+				v: 1,
+				generation: 1,
+				subjectRef: "task:global-wait",
+				baseline: { capturedAt: 1_000 },
+				continuation: {
+					when: [
+						{ kind: "github_pr", pr: "acme/app#9", expect: "merged" },
+						{ kind: "deployment_revision", revision: "abcdef123456" },
+					],
+					then: "wake_owner",
+				},
+				autoRenew: false,
+				createdAt: 1_000,
+				status: "active",
+			},
+		});
+		const expired = task({
+			id: "task:global-expired",
+			status: "blocked",
+			wait: {
+				v: 1,
+				generation: 1,
+				subjectRef: "task:global-expired",
+				baseline: { capturedAt: 1_000 },
+				continuation: {
+					when: [{ kind: "github_pr", pr: "acme/app#9", expect: "merged" }],
+					then: "wake_owner",
+				},
+				autoRenew: false,
+				createdAt: 1_000,
+				status: "expired",
+				outcome: {
+					v: 1,
+					outcomeId: "wait:task:global-expired:g1:expired",
+					generation: 1,
+					reason: "expired",
+					at: 5_000,
+					delivery: "delivered",
+					detail: "wait timed out",
+				},
+			},
+		});
+		useGlobalTasksStore.setState({ tasks: [waiting, expired], total: 2, status: "ready", load });
+		render(
+			<MemoryRouter>
+				<TasksPage />
+			</MemoryRouter>,
+		);
+		expect(screen.getByTestId("global-task-wait-task:global-wait")).toHaveTextContent(
+			"等待中：PR acme/app#9 合并 或 部署 abcdef12 上线",
+		);
+		expect(screen.getByTestId("global-task-wait-outcome-task:global-expired")).toHaveTextContent(
+			"等待超时 · wait timed out",
+		);
+	});
+
 	it("enables the Tasks entry in the navigation rail", () => {
 		render(
 			<MemoryRouter initialEntries={["/"]}>

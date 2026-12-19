@@ -8,7 +8,8 @@ export type TaskErrorCode =
 	| "agent_not_found"
 	| "agent_disabled"
 	| "contract_requires_close"
-	| "contract_already_closed";
+	| "contract_already_closed"
+	| "wait_baseline_failed";
 
 export class TaskError extends Error {
 	readonly code: TaskErrorCode;

@@ -188,7 +188,7 @@ describe("F095.13 task history / audit", () => {
 			taskId: task.id,
 			ownerAgentId: "a2",
 		});
-		world.runtime.a2aTools.updateTask(ctx("a2"), {
+		await world.runtime.a2aTools.updateTask(ctx("a2"), {
 			taskId: task.id,
 			status: "blocked",
 			wait: { source: "github_pr", pr: "acme/app#1" },
@@ -200,6 +200,10 @@ describe("F095.13 task history / audit", () => {
 			reviewDecision: "approved",
 		});
 		await world.runtime.taskWait.pollOnce(10_000);
+		await world.runtime.a2aTools.updateTask(ctx("a2"), {
+			taskId: task.id,
+			wait: { source: "deployment_revision", revision: "abcdef" },
+		});
 		world.runtime.a2aTools.updateTask(ctx("a2"), {
 			taskId: task.id,
 			status: "doing",

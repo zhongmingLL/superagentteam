@@ -195,9 +195,26 @@ export interface TaskWaitInput {
 	expiresAt?: number;
 }
 
+/** F100: multi-predicate any-of wait input (preferred over the legacy single-condition form). */
+export interface TaskWaitWhenInput {
+	when: TaskAwaitPredicate[];
+	expiresAt?: number;
+}
+
+/** F100: accepted wait input on update_task — new `when[]` shape or deprecated legacy single condition. */
+export type TaskWaitSetInput = TaskWaitInput | TaskWaitWhenInput;
+
 export type TaskAwaitPredicate =
 	| { kind: "github_pr"; pr: string; expect: TaskWaitExpectation }
 	| { kind: "deployment_revision"; revision: string };
+
+/** F100: per-PR observation captured when a wait is registered. */
+export interface TaskAwaitPrBaseline {
+	headSha?: string;
+	ciStatus?: PrCiStatus;
+	mergeable?: PrMergeableStatus;
+	reviewDecision?: PrReviewDecision;
+}
 
 export interface TaskAwaitBaseline {
 	capturedAt: number;
@@ -205,6 +222,8 @@ export interface TaskAwaitBaseline {
 	ciStatus?: PrCiStatus;
 	mergeable?: PrMergeableStatus;
 	reviewDecision?: PrReviewDecision;
+	/** F100: per-PR baselines keyed by canonical `owner/repo#N` (multi-predicate waits). */
+	prs?: Record<string, TaskAwaitPrBaseline>;
 	deploymentRevision?: string;
 }
 

@@ -81,4 +81,4 @@ related_features: [superagentteam/F097, superagentteam/F095, superagentteam/F089
   - daemon targeted 16 files / 128 tests 全绿；daemon full 147 files（949 passed / 5 skipped）；
   - web unit 64 files / 370 passed；Playwright 全量 67 passed（含 `f098-contract-task.spec.ts`）；
   - 静态门禁全绿（root tsc / doc-index / prompt-assets / legacy-boundary / ts-imports / entry-graphs / sop-definitions / daemon-layout / biome / diff-check）。
-- PR / merge / CI / runtime 部署记录：合入后 closeout 补。
+- PR #542 merged `d251731e0`（reviewed exact HEAD `90746d2a2`，砚砚 approve 无 P2/P3；CI 7/7；merge tree `87360360e` 与 PR head tree 一致）；post-merge push CI `50464109747` success；runtime 已部署 `d251731e0`（bootSequence 261，无新 migration，部署前备份 `f018.db.bak-f098-runtime-20261219T0815Z`）。

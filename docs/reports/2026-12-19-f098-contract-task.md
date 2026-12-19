@@ -12,7 +12,7 @@ related_features: [superagentteam/F098, superagentteam/F097, superagentteam/F095
 
 > Worktree: `/home/ming/agent/codeteam-f098-contract-task`, branch `feat/f098-contract-task`, base `ef7f8e6c5` (F097 closeout).
 > Direction: operator 2026-12-19「继续下一个feature」— 按 `docs/plans/0076-taskitem-v2-sequence.md` 顺序做 F098（契约任务）。
-> PR / merge / runtime deployment 记录在合入后补（closeout）。
+> Merge: PR #542 merged `d251731e0`（reviewed exact HEAD `90746d2a2`, 砚砚 approve 无 P2/P3, CI 7/7）。
 
 ## 1. 交付（W1–W6）
 
@@ -70,6 +70,10 @@ related_features: [superagentteam/F098, superagentteam/F097, superagentteam/F095
 - 无 migration（复用 F097 `tasks.entrusted_work_json` 列）；回滚 = revert F098 commit。
 - 回滚后已写入的 `entrusted_work_json` 行按普通 `work` 任务读取，旧逻辑不受影响。
 
-## 4. Review / merge
+## 4. Review, merge & deployment
 
-- 待 review；merge / CI / runtime 记录合入后 closeout 补。
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `90746d2a2` —— **approve，无 P2/P3**：sourceRefs 三层防伪造（格式 + 同 thread 真实用户消息 + receiptRef 语义）、双 409 反绕过（`contract_requires_close` / closed 不可 reopen）、closeContract 证据链（satisfied/evidence/verification + cancelled·abandoned disposition + method none + CAS + wait/trigger 收尾 + `closureState` 事件）、developmentScope immutable + 双 revision 计数、`contract` 过滤、A2A surface、UI、L0 golden；f098 12/12 本地复现。观察（不阻塞）：`basis` v1 仅 `explicit_entrustment`，另两个枚举保留未启用。
+- **PR CI**：7/7 success（run `50463042227`：changes / verify / tests / supply-chain / mcp-conformance / e2e-browser / build-check-test）。
+- **Merge**：PR #542 merged `d251731e0`（2026-12-19T08:14:47Z）；merge tree `87360360e` 与 PR head tree 一致。
+- **post-merge push CI**：`50464109747` success（7/7）。
+- **Runtime**：`superagentteam-runtime` 已更新到 `d251731e0`（`build:offline`），重启后 running / health ready（bootSequence 261）/ `--check-write` ok / web 200 / `/api/threads` 200；无新 migration（schema 保持 25 `taskitem-v2`）；部署前备份 `f018.db.bak-f098-runtime-20261219T0815Z`（0600，integrity_check ok）。

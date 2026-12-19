@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-19：SAT 直接采用 Clowder TaskItem；F098
 
 # F098: 契约任务 — entrustedWork 合同行为
 
-> **Status: implemented — F098 实现完成（PR 待开；review / merge 记录随后补）。** — 依赖 F097（`TaskItem` v2 的 `entrustedWork` 字段与 migration 025）。
+> **Status: implemented — PR #542 merged `d251731e0`（reviewed exact HEAD `90746d2a2`，砚砚 approve 无 P2/P3，CI 7/7；merge tree `87360360e` 与 PR head tree 一致）；runtime 已部署 `d251731e0`（bootSequence 261，无新 migration）。** — 依赖 F097（`TaskItem` v2 的 `entrustedWork` 字段与 migration 025）。
 > 系列拆分：`docs/plans/0076-taskitem-v2-sequence.md`。
 >
 > **Mandatory pre-read：** `docs/features/F097-taskitem-v2-model.md`、`docs/architecture/0005-thread-first-runtime.md`、
@@ -145,19 +145,19 @@ interface EntrustedWorkV1 {
 
 ## Acceptance Criteria
 
-- [ ] AC-1：可通过 A2A + REST 创建契约任务（`kind="work"` + `entrustedWork`，`subjectKey=entrusted:<hash>`）；同 idempotencyKey 幂等。
-- [ ] AC-2：创建校验覆盖：仅 work、`explicit_entrustment`、同 thread 用户消息 sourceRef、必填字段、`developmentScope`/`relatedFeatureId` 一致性。
-- [ ] AC-3：可更新 `progress/time/artifactRefs`（CAS + 合同 revision）；`developmentScope` 不可变。
-- [ ] AC-4：`close_contract_task`：`satisfied` 需 `evidenceRefs` → `status=done` + `completion`（含校验）；`cancelled/abandoned` 需 disposition；重复关闭 fail-closed。
-- [ ] AC-5：契约任务普通 `update_task status=done` 被拒绝（typed error）。
-- [ ] AC-6：任务卡/全局页显示契约信息与筛选；普通任务行为不变。
-- [ ] AC-7：`task_events` 记录 created/edited/completed（含 closureState）；T10 正常显示契约任务。
-- [ ] AC-8：daemon/web 测试与 e2e 通过；文档与 BACKLOG 同步。
+- [x] AC-1：可通过 A2A + REST 创建契约任务（`kind="work"` + `entrustedWork`，`subjectKey=entrusted:<hash>`）；同 idempotencyKey 幂等。
+- [x] AC-2：创建校验覆盖：仅 work、`explicit_entrustment`、同 thread 用户消息 sourceRef、必填字段、`developmentScope`/`relatedFeatureId` 一致性。
+- [x] AC-3：可更新 `progress/time/artifactRefs`（CAS + 合同 revision）；`developmentScope` 不可变。
+- [x] AC-4：`close_contract_task`：`satisfied` 需 `evidenceRefs` → `status=done` + `completion`（含校验）；`cancelled/abandoned` 需 disposition；重复关闭 fail-closed。
+- [x] AC-5：契约任务普通 `update_task status=done` 被拒绝（typed error）。
+- [x] AC-6：任务卡/全局页显示契约信息与筛选；普通任务行为不变。
+- [x] AC-7：`task_events` 记录 created/edited/completed（含 closureState）；T10 正常显示契约任务。
+- [x] AC-8：daemon/web 测试与 e2e 通过；文档与 BACKLOG 同步。
 
 ## AC-E2E
 
-- B: planned — `packages/superagentteam-daemon/test/f098-contract-task.test.ts`（创建/校验/更新/关闭/拒绝普通 done/幂等/校验方法）。
-- U: planned — `packages/superagentteam-web/test/tasks-pane.test.tsx` / `tasks-page.test.tsx` + e2e（契约标识、关闭展示、筛选）。
+- B: delivered — `packages/superagentteam-daemon/test/f098-contract-task.test.ts`（12 用例：创建/校验/更新/关闭/拒绝普通 done/幂等/校验方法/过滤/A2A surface/REST API）。
+- U: delivered — `packages/superagentteam-web/test/tasks-pane.test.tsx` / `tasks-page.test.tsx` + `e2e/tests/f098-contract-task.spec.ts`（契约标识、详情展示、契约/普通筛选）。
 - P: n/a — 不新增外部 provider 写入。
 
 ## Dependencies / Risk

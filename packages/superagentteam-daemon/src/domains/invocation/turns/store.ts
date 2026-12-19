@@ -60,11 +60,18 @@ export interface TurnTerminalInput {
 	terminalReason?: string | null;
 }
 
+/** F102: hook invoked in the same transaction after a turn reaches a terminal status. */
+export interface TurnExecutionStoreOptions {
+	onTerminal?: (turnExecutionId: string) => void;
+}
+
 export class TurnExecutionStore {
 	private readonly db: DatabaseSync;
+	private readonly onTerminal?: (turnExecutionId: string) => void;
 
-	constructor(db: DatabaseSync) {
+	constructor(db: DatabaseSync, options?: TurnExecutionStoreOptions) {
 		this.db = db;
+		this.onTerminal = options?.onTerminal;
 	}
 
 	/**
@@ -168,6 +175,7 @@ export class TurnExecutionStore {
 				input.endedAt,
 				turnExecutionId,
 			).changes;
+		if (changes > 0) this.onTerminal?.(turnExecutionId);
 		return changes > 0 ? { outcome: "transitioned" } : { outcome: "conflict" };
 	}
 
@@ -188,7 +196,10 @@ export class TurnExecutionStore {
 					"UPDATE turn_executions SET status = 'interrupted', terminal_reason = ?, ended_at = ? WHERE turn_execution_id = ? AND status = 'running'",
 				)
 				.run(input.terminalReason, input.endedAt, row.turn_execution_id).changes;
-			if (row.status === "running") converged.push(this.get(row.turn_execution_id)!);
+			if (row.status === "running") {
+				this.onTerminal?.(row.turn_execution_id);
+				converged.push(this.get(row.turn_execution_id)!);
+			}
 		}
 		return converged;
 	}

@@ -193,6 +193,15 @@ export function TasksPage() {
 									) : null}
 									{task.kind === "pr_tracking" ? <span className="st-task-kind">PR 跟踪</span> : null}
 									{task.kind === "issue_tracking" ? <span className="st-task-kind">Issue 跟踪</span> : null}
+									{task.executionRef ? (
+										<span
+											className="st-task-kind"
+											data-testid={`global-task-execution-${task.id}`}
+											title={`turn ${task.executionRef.turnExecutionId} · ${task.executionRef.agentId}`}
+										>
+											执行中
+										</span>
+									) : null}
 									{contract ? (
 										<span className="st-task-kind" data-testid={`global-task-contract-badge-${task.id}`}>
 											契约任务

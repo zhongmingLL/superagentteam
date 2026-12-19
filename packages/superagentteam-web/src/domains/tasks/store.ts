@@ -1,7 +1,7 @@
 import type { TaskEvent, TaskStatus, TaskView } from "@superagentteam/shared/types";
 import { create } from "zustand";
 
-import { type TasksApi, tasksApi, type UpdateTaskRequest } from "./api.ts";
+import { type HandoffTaskRequest, type TasksApi, tasksApi, type UpdateTaskRequest } from "./api.ts";
 
 export type TasksStatus = "idle" | "loading" | "ready" | "error";
 
@@ -24,13 +24,14 @@ export interface TasksState {
 		issue?: string;
 	}): Promise<TaskView>;
 	update(taskId: string, patch: UpdateTaskRequest): Promise<TaskView>;
+	handoff(taskId: string, input: HandoffTaskRequest): Promise<TaskView>;
 	loadEvents(taskId: string): Promise<TaskEvent[]>;
 	remove(taskId: string): Promise<void>;
 	reset(): void;
 }
 
 export interface TasksStoreDeps {
-	api: Pick<TasksApi, "list" | "listEvents" | "create" | "update" | "remove">;
+	api: Pick<TasksApi, "list" | "listEvents" | "create" | "update" | "handoff" | "remove">;
 }
 
 function messageOf(error: unknown, fallback: string): string {
@@ -101,6 +102,14 @@ export function createTasksStore(deps: TasksStoreDeps) {
 				const response = await deps.api.listEvents(threadId, taskId);
 				set((state) => ({ events: { ...state.events, [taskId]: response.events } }));
 				return response.events;
+			},
+
+			async handoff(taskId, input) {
+				const threadId = get().threadId;
+				if (!threadId) throw new Error("没有打开的对话");
+				const response = await deps.api.handoff(threadId, taskId, input);
+				await fetchSnapshot(threadId);
+				return response.task;
 			},
 
 			async remove(taskId) {

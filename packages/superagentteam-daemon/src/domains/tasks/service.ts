@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+
 import type {
 	EntrustedWorkV1,
 	GlobalTaskListResult,
@@ -10,18 +13,23 @@ import type {
 	TaskEventActor,
 	TaskEventKind,
 	TaskEventListResult,
+	TaskExecutionRef,
+	TaskHandoffRecord,
 	TaskItem,
 	TaskKind,
 	TaskListResult,
 	TaskStatus,
 	TaskView,
+	TurnExecutionStatus,
 } from "@superagentteam/shared/types";
 
+import { runInTransaction } from "../../infrastructure/db/database.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
 import type { AgentRegistry } from "../agents/registry.ts";
 import { parseIssueReference } from "../issue-tracking/ref.ts";
 import type { MessageStore } from "../messages/store.ts";
 import { parsePrReference } from "../pr-tracking/ref.ts";
+import type { QueueLedgerStore } from "../queue/ledger/store.ts";
 import type { SchedulerStore } from "../scheduler/store.ts";
 import type { ThreadStore } from "../threads/store.ts";
 import {
@@ -50,6 +58,11 @@ export interface TaskServiceDeps {
 	threads: ThreadStore;
 	registry: AgentRegistry;
 	messages?: MessageStore;
+	queue?: QueueLedgerStore;
+	/** F102: transaction boundary for handoff (task + message + wake). */
+	db?: DatabaseSync;
+	/** F102: resolves a TurnExecution's status/start time for execution binding fences. */
+	executionInfo?: (turnExecutionId: string) => { status: TurnExecutionStatus; startedAt: number } | null;
 	schedulerStore?: SchedulerStore;
 	events?: TaskEventStore;
 	changeBus?: ChangeBus;
@@ -61,11 +74,20 @@ export interface TaskActor {
 	/** Present for A2A agent calls; absent for operator API calls. */
 	agentId?: string;
 	sourceMessageId?: string | null;
+	/** F102: server-authenticated execution coordinates of the calling agent turn. */
+	execution?: TaskExecutionRef;
 }
 
 /** F100: options passed by the A2A/REST boundary after capturing the wait baseline. */
 export interface TaskUpdateOptions {
 	waitBaseline?: TaskAwaitBaseline;
+}
+
+/** F102: same-thread task handoff result. */
+export interface TaskHandoffResult {
+	task: TaskView;
+	messageId: string;
+	queueEntryId: string | null;
 }
 
 export interface ListTasksQuery {
@@ -162,6 +184,34 @@ function eventActor(actor: TaskActor): TaskEventActor {
 	return actor.agentId ? { kind: "agent", agentId: actor.agentId } : { kind: "operator", userId: actor.userId };
 }
 
+function readAgentTarget(value: unknown): string {
+	if (typeof value !== "string" || value.trim() === "") fail("invalid_input", "toAgentId is required");
+	const trimmed = value.trim();
+	if (trimmed.length > 200) fail("invalid_input", "toAgentId must be at most 200 characters");
+	return trimmed;
+}
+
+function readHandoffNote(value: unknown): string | undefined {
+	if (value === undefined || value === null) return undefined;
+	if (typeof value !== "string") fail("invalid_input", "note must be a string");
+	const trimmed = value.trim();
+	if (trimmed.length > 2_000) fail("invalid_input", "note must be at most 2000 characters");
+	return trimmed === "" ? undefined : trimmed;
+}
+
+function readOwnerRevision(value: unknown, required: true): number;
+function readOwnerRevision(value: unknown, required: false): number | undefined;
+function readOwnerRevision(value: unknown, required: boolean): number | undefined {
+	if (value === undefined) {
+		if (required) fail("invalid_input", "expectedOwnerRevision is required");
+		return undefined;
+	}
+	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+		fail("invalid_input", "expectedOwnerRevision must be a non-negative integer");
+	}
+	return value;
+}
+
 export class TaskService {
 	private readonly deps: TaskServiceDeps;
 	private readonly clock: () => number;
@@ -193,6 +243,8 @@ export class TaskService {
 			? { kind: "agent" as const, agentId: actor.agentId }
 			: { kind: "operator" as const, userId: actor.userId };
 		const now = this.clock();
+		const executionRef =
+			actor.execution && ownerAgentId !== null && ownerAgentId === actor.agentId ? actor.execution : null;
 		const task = this.deps.store.create({
 			threadId,
 			title,
@@ -202,6 +254,7 @@ export class TaskService {
 			userId: actor.userId,
 			sourceMessageId: this.resolveSourceMessageId(threadId, input, actor),
 			relatedFeatureId,
+			...(executionRef ? { executionRef } : {}),
 			now,
 		});
 		this.appendEvent(
@@ -314,6 +367,8 @@ export class TaskService {
 		const createdBy = actor.agentId
 			? { kind: "agent" as const, agentId: actor.agentId }
 			: { kind: "operator" as const, userId: actor.userId };
+		const executionRef =
+			actor.execution && ownerAgentId !== null && ownerAgentId === actor.agentId ? actor.execution : null;
 		const task = this.deps.store.create({
 			threadId,
 			kind: "work",
@@ -326,6 +381,7 @@ export class TaskService {
 			relatedFeatureId,
 			subjectKey: parsed.subjectKey,
 			entrustedWork: parsed.entrustedWork,
+			...(executionRef ? { executionRef } : {}),
 			now,
 		});
 		this.appendEvent(
@@ -514,7 +570,73 @@ export class TaskService {
 				patch.ownerAgentId = actor.agentId;
 			}
 		}
+		const hasMutation = Object.keys(patch).length > 0 || trackingStopped !== undefined;
+		// F102: execution binding — a task bound to a still-running turn is fenced to that execution.
+		const currentExecution = current.executionRef ?? null;
+		const currentExecutionActive = this.executionActive(currentExecution);
+		const actorExecution = actor.execution;
+		if (currentExecutionActive) {
+			const sameExecution =
+				actor.agentId !== undefined &&
+				actorExecution !== undefined &&
+				actorExecution.turnExecutionId === currentExecution!.turnExecutionId;
+			if (actor.agentId && !sameExecution) {
+				fail(
+					"task_execution_active",
+					`task ${taskId} is executing in turn ${currentExecution!.turnExecutionId}; wait for it to end`,
+					409,
+				);
+			}
+			if (patch.ownerAgentId !== undefined && patch.ownerAgentId !== current.ownerAgentId) {
+				fail(
+					"task_execution_active",
+					`task ${taskId} has an active execution; wait for it to end before changing owner`,
+					409,
+				);
+			}
+		}
+		if (patch.ownerAgentId !== undefined && patch.ownerAgentId !== current.ownerAgentId) {
+			patch.ownerRevision = (current.ownerRevision ?? 0) + 1;
+			patch.ownerChangedAt = now;
+			patch.executionRef = null;
+		}
 		const nextStatus = patch.status ?? current.status;
+		const nextOwner = patch.ownerAgentId !== undefined ? patch.ownerAgentId : current.ownerAgentId;
+		if (
+			hasMutation &&
+			actor.agentId &&
+			actorExecution &&
+			nextOwner === actor.agentId &&
+			current.kind === "work" &&
+			nextStatus !== "done"
+		) {
+			// F102: a turn started before the last owner change cannot bind unless it is the handoff turn.
+			if (
+				!currentExecutionActive &&
+				current.ownerAgentId === nextOwner &&
+				patch.ownerChangedAt === undefined &&
+				current.ownerChangedAt !== undefined
+			) {
+				const startedAt = this.deps.executionInfo?.(actorExecution.turnExecutionId)?.startedAt;
+				const handoffMessageId = current.lastAppliedHandoffMessageRef?.slice("message:".length);
+				const isHandoffTurn =
+					actorExecution.sourceMessageId !== null && actorExecution.sourceMessageId === handoffMessageId;
+				if (startedAt !== undefined && startedAt <= current.ownerChangedAt && !isHandoffTurn) {
+					fail(
+						"task_assignment_changed",
+						`task ${taskId} owner changed at ${current.ownerChangedAt}; this turn started before the assignment`,
+						409,
+					);
+				}
+			}
+			if (!currentExecutionActive) patch.executionRef = actorExecution;
+		}
+		if (hasMutation && nextStatus === "done" && current.executionRef) {
+			patch.executionRef = null;
+		}
+		if (hasMutation && currentExecution && !currentExecutionActive && patch.executionRef === undefined) {
+			patch.executionRef = null;
+		}
 		if (nextStatus === "done" && current.status !== "done" && current.entrustedWork?.closure.state === "open") {
 			fail("contract_requires_close", "open contract tasks must be closed via close_contract_task", 409);
 		}
@@ -590,6 +712,150 @@ export class TaskService {
 		return this.view(updated);
 	}
 
+	/** F102: true while the referenced turn is still running (no executionInfo dep ⇒ conservative active). */
+	private executionActive(ref: TaskExecutionRef | null): boolean {
+		if (!ref) return false;
+		if (!this.deps.executionInfo) return true;
+		const info = this.deps.executionInfo(ref.turnExecutionId);
+		return info?.status === "running";
+	}
+
+	/**
+	 * F102: same-thread ordinary task handoff. One transaction reassigns the owner (advancing
+	 * ownerRevision + ownerChangedAt, recording lastAppliedHandoffMessageRef), appends the
+	 * immutable handoff message (`extra.taskHandoff`), and queues a message_wake for the target.
+	 */
+	handoff(taskId: string, input: Record<string, unknown>, actor: TaskActor): TaskHandoffResult {
+		if (typeof taskId !== "string" || taskId.trim() === "") fail("invalid_input", "taskId is required");
+		const current = this.deps.store.get(taskId);
+		if (!current) fail("task_not_found", `task ${taskId} not found`, 404);
+		this.requireThread(current.threadId, actor.userId);
+		if (current.kind !== "work") fail("invalid_input", "handoff only applies to work tasks");
+		if (current.status === "done") fail("task_closed", `task ${taskId} is done and cannot be handed off`, 409);
+		const toAgentId = readAgentTarget(input.toAgentId);
+		if (toAgentId === current.ownerAgentId) {
+			fail("invalid_input", `task ${taskId} is already owned by ${toAgentId}`);
+		}
+		const expectedOwnerRevision = readOwnerRevision(input.expectedOwnerRevision, true);
+		const note = readHandoffNote(input.note);
+		if (actor.agentId && actor.agentId !== current.ownerAgentId) {
+			fail(
+				"task_not_owner",
+				`task ${taskId} is owned by ${current.ownerAgentId ?? "nobody"}; only the owner or operator can hand it off`,
+				403,
+			);
+		}
+		const target = this.deps.registry.agents.get(toAgentId);
+		if (!target) fail("invalid_input", `agent ${toAgentId} not found`);
+		if (!target.enabled) fail("invalid_input", `agent ${toAgentId} is disabled`);
+		const currentRevision = current.ownerRevision ?? 0;
+		if (expectedOwnerRevision !== currentRevision) {
+			fail(
+				"task_assignment_changed",
+				`task ${taskId} ownerRevision is ${currentRevision}, expected ${expectedOwnerRevision}`,
+				409,
+			);
+		}
+		if (this.executionActive(current.executionRef ?? null)) {
+			fail(
+				"task_execution_active",
+				`task ${taskId} has an active execution; wait for it to end before handing off`,
+				409,
+			);
+		}
+		const now = this.clock();
+		const nextOwnerRevision = currentRevision + 1;
+		const messageId = `msg:taskhandoff:${taskId}:${now}:${randomUUID().slice(0, 8)}`;
+		const messageRef = `message:${messageId}`;
+		const handoff: TaskHandoffRecord = {
+			v: 1,
+			taskId,
+			fromAgentId: current.ownerAgentId,
+			toAgentId,
+			ownerRevision: nextOwnerRevision,
+			messageRef,
+			at: now,
+			...(note !== undefined ? { note } : {}),
+		};
+		const why = current.why.replace(/\s+/g, " ").trim().slice(0, 200);
+		const content = [
+			`[任务交接] ${current.title}`,
+			`- 从：${current.ownerAgentId ?? "未分配"} → 到：${toAgentId}`,
+			`- 任务：${taskId}`,
+			`- ownerRevision：${nextOwnerRevision}`,
+			...(why !== "" ? [`- 背景：${why}`] : []),
+			...(note !== undefined ? [`- 备注：${note}`] : []),
+		].join("\n");
+		const messageFrom = actor.agentId
+			? ({ kind: "agent", agentId: actor.agentId } as const)
+			: ({ kind: "user", userId: actor.userId } as const);
+		const run = () => {
+			const updated = this.deps.store.update(
+				taskId,
+				{
+					ownerAgentId: toAgentId,
+					ownerRevision: nextOwnerRevision,
+					ownerChangedAt: now,
+					lastAppliedHandoffMessageRef: messageRef,
+					executionRef: null,
+				},
+				undefined,
+				now,
+			);
+			this.appendEvent(
+				updated,
+				eventActor(actor),
+				"handoff",
+				{
+					from: current.ownerAgentId,
+					to: toAgentId,
+					ownerRevision: nextOwnerRevision,
+					messageRef,
+					...(note !== undefined ? { note } : {}),
+				},
+				now,
+			);
+			this.deps.messages?.append({
+				id: messageId,
+				threadId: current.threadId,
+				from: messageFrom,
+				content,
+				extra: { taskRef: { taskId }, taskHandoff: handoff },
+				now,
+			});
+			let queueEntryId: string | null = null;
+			if (this.deps.queue) {
+				const queued = this.deps.queue.enqueue(
+					{
+						threadId: current.threadId,
+						sourceRecordId: messageId,
+						messageId,
+						attempt: 1,
+						owner: { kind: "system", service: "task-handoff" },
+						kind: "message_wake",
+						from: { kind: "system", service: "task-handoff" },
+						content,
+						targets: [{ kind: "agent", id: toAgentId }],
+						priority: "normal",
+						execution: {
+							a2aParentTurnExecutionId: null,
+							a2aTriggerMessageId: messageId,
+							a2aDepth: 0,
+							multiMentionRequestId: null,
+							multiMentionCallbackDepth: null,
+						},
+					},
+					now,
+				);
+				queueEntryId = queued.entry?.queueEntryId ?? null;
+			}
+			return { updated, queueEntryId };
+		};
+		const result = this.deps.db ? runInTransaction(this.deps.db, run) : run();
+		this.deps.changeBus?.publish(current.threadId, ["tasks", "messages", "queue"]);
+		return { task: this.view(result.updated), messageId, queueEntryId: result.queueEntryId };
+	}
+
 	delete(taskId: string, actor: TaskActor): { taskId: string; detachedTriggerIds: string[] } {
 		if (typeof taskId !== "string" || taskId.trim() === "") fail("invalid_input", "taskId is required");
 		const current = this.deps.store.get(taskId);
@@ -620,6 +886,17 @@ export class TaskService {
 				"task_not_owner",
 				`task ${taskId} is owned by ${current.ownerAgentId}; only the owner or operator can close it`,
 				403,
+			);
+		}
+		if (
+			actor.agentId &&
+			this.executionActive(current.executionRef ?? null) &&
+			actor.execution?.turnExecutionId !== current.executionRef?.turnExecutionId
+		) {
+			fail(
+				"task_execution_active",
+				`task ${taskId} is executing in turn ${current.executionRef!.turnExecutionId}; wait for it to end`,
+				409,
 			);
 		}
 		if (current.entrustedWork.closure.state !== "open") {
@@ -676,6 +953,7 @@ export class TaskService {
 			status: "done",
 			completion,
 			entrustedWork: nextContract,
+			...(current.executionRef ? { executionRef: null } : {}),
 		};
 		if (current.wait?.status === "active") {
 			patch.wait = cancelTaskAwaitState(current.wait, now, "task_done");
@@ -869,15 +1147,16 @@ export class TaskService {
 		}
 
 		if (current.ownerAgentId !== updated.ownerAgentId) {
+			const ownerRevision = updated.ownerRevision ?? 0;
 			if (updated.ownerAgentId === null) {
-				emit("released", { from: current.ownerAgentId });
+				emit("released", { from: current.ownerAgentId, ownerRevision });
 			} else if (current.ownerAgentId === null) {
 				const autoClaim =
 					actor.agentId === updated.ownerAgentId && input.ownerAgentId === undefined && updated.status === "doing";
-				if (autoClaim) emit("claimed", { to: updated.ownerAgentId });
-				else emit("reassigned", { from: null, to: updated.ownerAgentId });
+				if (autoClaim) emit("claimed", { to: updated.ownerAgentId, ownerRevision });
+				else emit("reassigned", { from: null, to: updated.ownerAgentId, ownerRevision });
 			} else {
-				emit("reassigned", { from: current.ownerAgentId, to: updated.ownerAgentId });
+				emit("reassigned", { from: current.ownerAgentId, to: updated.ownerAgentId, ownerRevision });
 			}
 		}
 

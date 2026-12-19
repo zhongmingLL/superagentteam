@@ -65,11 +65,13 @@ function prState(task: TaskView) {
 describe("F095 TasksPane", () => {
 	let create: ReturnType<typeof vi.fn>;
 	let update: ReturnType<typeof vi.fn>;
+	let handoff: ReturnType<typeof vi.fn>;
 	let remove: ReturnType<typeof vi.fn>;
 
 	beforeEach(() => {
 		create = vi.fn(async () => TASK);
 		update = vi.fn(async () => TASK);
+		handoff = vi.fn(async () => TASK);
 		remove = vi.fn(async () => undefined);
 		useTasksStore.setState({
 			threadId: "t1",
@@ -79,8 +81,71 @@ describe("F095 TasksPane", () => {
 			error: undefined,
 			create: create as never,
 			update: update as never,
+			handoff: handoff as never,
 			remove: remove as never,
 		});
+	});
+
+	it("shows the execution binding chip and hands off a work task to another agent", async () => {
+		const bound: TaskView = {
+			...TASK,
+			ownerRevision: 2,
+			executionRef: {
+				turnExecutionId: "te-1",
+				parentInvocationId: "inv-1",
+				agentId: "a1",
+				threadId: "t1",
+				sourceMessageId: "msg:1",
+			},
+		};
+		useTasksStore.setState({ threadId: "t1", tasks: [bound], total: 1, status: "ready" });
+		render(<TasksPane threadId="t1" agents={agents} />);
+		expect(screen.getByTestId("task-execution-task:1")).toHaveTextContent("执行中");
+		fireEvent.click(screen.getByRole("button", { name: "交接" }));
+		const form = screen.getByTestId("task-handoff-form-task:1");
+		expect(form).toHaveTextContent("负责人版本 r2");
+		const select = screen.getByLabelText("交接目标");
+		expect(select).not.toHaveTextContent("Agent A1");
+		expect(select).toHaveTextContent("Agent A2");
+		fireEvent.change(select, { target: { value: "a2" } });
+		fireEvent.change(screen.getByLabelText("交接备注"), { target: { value: "接手验收" } });
+		fireEvent.click(screen.getByRole("button", { name: "确认交接" }));
+		await waitFor(() =>
+			expect(handoff).toHaveBeenCalledWith("task:1", {
+				toAgentId: "a2",
+				expectedOwnerRevision: 2,
+				note: "接手验收",
+			}),
+		);
+	});
+
+	it("hides handoff for done tasks and summarizes handoff history", async () => {
+		const done: TaskView = { ...TASK, status: "done" };
+		useTasksStore.setState({
+			threadId: "t1",
+			tasks: [done],
+			events: {
+				"task:1": [
+					{
+						id: "ev:handoff",
+						taskId: "task:1",
+						threadId: "t1",
+						at: 2_000,
+						actor: { kind: "agent" as const, agentId: "a1" },
+						kind: "handoff" as const,
+						detail: { from: "a1", to: "a2", ownerRevision: 1 },
+						revision: 2,
+					},
+				],
+			},
+			total: 1,
+			status: "ready",
+		});
+		render(<TasksPane threadId="t1" agents={agents} />);
+		fireEvent.click(screen.getByRole("button", { name: /已完成 ×1/ }));
+		expect(screen.queryByRole("button", { name: "交接" })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "历史" }));
+		await waitFor(() => expect(screen.getByTestId("task-event-ev:handoff")).toHaveTextContent("交接 → a2"));
 	});
 
 	it("renders tasks with owner, feature and linked-trigger info, and switches status/owner", async () => {

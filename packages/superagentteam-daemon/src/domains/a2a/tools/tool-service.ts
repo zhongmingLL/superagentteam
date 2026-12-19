@@ -37,6 +37,7 @@ import {
 import {
 	parseTaskWaitInput,
 	type TaskActor,
+	type TaskHandoffResult,
 	type TaskService,
 	type TaskUpdateOptions,
 	type TaskWaitBaselineProvider,
@@ -60,6 +61,7 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"create_task",
 	"update_task",
 	"list_tasks",
+	"handoff_task",
 	"track_pr",
 	"update_workflow_stage",
 	"hold_ball",
@@ -142,6 +144,8 @@ export interface A2AToolContext {
 	userId: string;
 	callerAgentId: string;
 	callerTurnExecutionId: string;
+	/** F102: the parent invocation of this turn (server-derived; execution binding). */
+	callerParentInvocationId?: string;
 	/** Injected by the pi extension from toolCallId + toolName. */
 	piExtToolCallId: string;
 	/** Caller turn's causal trigger; used for crossPost.sourceTriggerMessageId. */
@@ -461,11 +465,28 @@ export class A2AToolService {
 			userId: ctx.userId,
 			agentId: ctx.callerAgentId,
 			sourceMessageId: ctx.triggerMessageId ?? null,
+			...(ctx.callerParentInvocationId
+				? {
+						execution: {
+							turnExecutionId: ctx.callerTurnExecutionId,
+							parentInvocationId: ctx.callerParentInvocationId,
+							agentId: ctx.callerAgentId,
+							threadId: ctx.threadId,
+							sourceMessageId: ctx.triggerMessageId ?? null,
+						},
+					}
+				: {}),
 		};
 	}
 
 	createTask(ctx: A2AToolContext, input: Record<string, unknown>): TaskView {
 		return this.requireTasks().create(ctx.threadId, input, this.taskActor(ctx));
+	}
+
+	/** F102: same-thread ordinary handoff (reassign + handoff message + wake target). */
+	handoffTask(ctx: A2AToolContext, input: Record<string, unknown>): TaskHandoffResult {
+		const taskId = typeof input.taskId === "string" ? input.taskId : "";
+		return this.requireTasks().handoff(taskId, input, this.taskActor(ctx));
 	}
 
 	updateTask(ctx: A2AToolContext, input: Record<string, unknown> & { wait?: null | undefined }): TaskView;

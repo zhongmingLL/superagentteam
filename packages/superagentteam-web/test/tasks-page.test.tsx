@@ -270,6 +270,27 @@ describe("F095.8 TasksPage", () => {
 		expect(screen.getByTestId("global-task-task:pr-stopped")).not.toHaveTextContent("同步失败");
 	});
 
+	it("renders the execution binding chip on the global page", async () => {
+		const busy = task({
+			id: "task:busy",
+			executionRef: {
+				turnExecutionId: "te-9",
+				parentInvocationId: "inv-9",
+				agentId: "a1",
+				threadId: "t1",
+				sourceMessageId: "msg:9",
+			},
+		});
+		const load = vi.fn(async () => true);
+		useGlobalTasksStore.setState({ tasks: [busy], total: 1, status: "ready", load });
+		render(
+			<MemoryRouter>
+				<TasksPage />
+			</MemoryRouter>,
+		);
+		expect(screen.getByTestId("global-task-execution-task:busy")).toHaveTextContent("执行中");
+	});
+
 	it("enables the Tasks entry in the navigation rail", () => {
 		render(
 			<MemoryRouter initialEntries={["/"]}>

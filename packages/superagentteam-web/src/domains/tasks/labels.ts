@@ -169,6 +169,8 @@ export function taskEventSummary(event: TaskEvent): string {
 			return "等待满足";
 		case "wait_expired":
 			return "等待超时";
+		case "handoff":
+			return `交接 → ${String(detail.to ?? "?")}`;
 		case "nudged":
 			return "系统催办";
 		case "escalated":

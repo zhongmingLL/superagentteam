@@ -7,6 +7,7 @@ import type {
 	TaskAwaitState,
 	TaskCompletion,
 	TaskCreator,
+	TaskExecutionRef,
 	TaskItem,
 	TaskKind,
 	TaskStatus,
@@ -36,6 +37,10 @@ interface TaskRow {
 	nudge_count: number;
 	wait_json: string | null;
 	entrusted_work_json: string | null;
+	execution_ref_json: string | null;
+	owner_revision: number;
+	owner_changed_at: number | null;
+	last_applied_handoff_message_ref: string | null;
 	archived_at: number | null;
 	revision: number;
 	created_at: number;
@@ -57,6 +62,8 @@ export interface CreateTaskRecordInput {
 	subjectKey?: string | null;
 	automationState?: TaskAutomationState | null;
 	entrustedWork?: EntrustedWorkV1 | null;
+	/** F102: initial execution binding (host/server-authenticated only). */
+	executionRef?: TaskExecutionRef | null;
 	now: number;
 }
 
@@ -71,6 +78,11 @@ export interface UpdateTaskRecordPatch {
 	archivedAt?: number | null;
 	/** F098: contract state (entrustedWork). */
 	entrustedWork?: EntrustedWorkV1 | null;
+	/** F102: execution binding / assignment fence. */
+	executionRef?: TaskExecutionRef | null;
+	ownerRevision?: number;
+	ownerChangedAt?: number | null;
+	lastAppliedHandoffMessageRef?: string | null;
 }
 
 export interface ListTaskRecordsFilter {
@@ -116,6 +128,7 @@ function assertTaskInvariants(input: {
 	kind: TaskKind;
 	automationState?: TaskAutomationState | null;
 	entrustedWork?: EntrustedWorkV1 | null;
+	executionRef?: TaskExecutionRef | null;
 }): void {
 	const { kind, automationState, entrustedWork } = input;
 	if (entrustedWork != null && kind !== "work") {
@@ -131,6 +144,9 @@ function assertTaskInvariants(input: {
 		if (automationState.kind === "issue" && kind !== "issue_tracking") {
 			throw new TaskError("invalid_input", "automationState.kind=issue requires kind=issue_tracking");
 		}
+	}
+	if (input.executionRef != null && kind !== "work") {
+		throw new TaskError("invalid_input", "executionRef is only valid for kind=work tasks");
 	}
 }
 
@@ -155,6 +171,14 @@ function mapTask(row: TaskRow): TaskItem {
 		completion: row.completion_json ? (JSON.parse(row.completion_json) as TaskCompletion) : null,
 		wait: row.wait_json ? (JSON.parse(row.wait_json) as TaskAwaitState) : null,
 		archivedAt: row.archived_at ?? null,
+		...(row.owner_revision !== undefined ? { ownerRevision: row.owner_revision } : { ownerRevision: 0 }),
+		...(row.owner_changed_at !== null && row.owner_changed_at !== undefined
+			? { ownerChangedAt: row.owner_changed_at }
+			: {}),
+		...(row.last_applied_handoff_message_ref
+			? { lastAppliedHandoffMessageRef: row.last_applied_handoff_message_ref }
+			: {}),
+		...(row.execution_ref_json ? { executionRef: JSON.parse(row.execution_ref_json) as TaskExecutionRef } : {}),
 		revision: row.revision,
 		createdAt: row.created_at,
 		updatedAt: row.updated_at,
@@ -181,8 +205,8 @@ export class TaskStore {
 				`INSERT INTO tasks (
 					task_id, thread_id, kind, title, why, status, owner_agent_id, created_by_json, user_id,
 					source_message_id, related_feature_id, subject_key, automation_state_json,
-					entrusted_work_json, revision, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+					entrusted_work_json, execution_ref_json, owner_revision, revision, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)`,
 			)
 			.run(
 				taskId,
@@ -199,6 +223,7 @@ export class TaskStore {
 				input.subjectKey ?? null,
 				input.automationState ? JSON.stringify(input.automationState) : null,
 				input.entrustedWork ? JSON.stringify(input.entrustedWork) : null,
+				input.executionRef ? JSON.stringify(input.executionRef) : null,
 				input.now,
 				input.now,
 			);
@@ -332,6 +357,19 @@ export class TaskStore {
 		return result.changes > 0 ? this.get(taskId) : null;
 	}
 
+	/** F102: a terminal TurnExecution releases any task execution binding that referenced it. */
+	releaseExecutionByTurn(turnExecutionId: string): number {
+		if (!turnExecutionId) return 0;
+		const result = this.db
+			.prepare(
+				`UPDATE tasks SET execution_ref_json = NULL
+				 WHERE execution_ref_json IS NOT NULL
+				 AND json_extract(execution_ref_json, '$.turnExecutionId') = ?`,
+			)
+			.run(turnExecutionId);
+		return Number(result.changes);
+	}
+
 	/** F095.12: work tasks with an active wait (satisfied/expired/cancelled rows are never re-polled). */
 	listWaitCandidates(limit = 500): TaskItem[] {
 		const bounded = Math.max(1, Math.min(limit, 500));
@@ -382,16 +420,25 @@ export class TaskStore {
 			wait: patch.wait !== undefined ? patch.wait : current.wait,
 			archivedAt: patch.archivedAt !== undefined ? patch.archivedAt : current.archivedAt,
 			entrustedWork: patch.entrustedWork !== undefined ? patch.entrustedWork : (current.entrustedWork ?? null),
+			executionRef: patch.executionRef !== undefined ? patch.executionRef : (current.executionRef ?? null),
+			ownerRevision: patch.ownerRevision !== undefined ? patch.ownerRevision : (current.ownerRevision ?? 0),
+			ownerChangedAt: patch.ownerChangedAt !== undefined ? patch.ownerChangedAt : (current.ownerChangedAt ?? null),
+			lastAppliedHandoffMessageRef:
+				patch.lastAppliedHandoffMessageRef !== undefined
+					? patch.lastAppliedHandoffMessageRef
+					: (current.lastAppliedHandoffMessageRef ?? null),
 		};
 		assertTaskInvariants({
 			kind: current.kind,
 			automationState: current.automationState ?? null,
 			entrustedWork: next.entrustedWork,
+			executionRef: next.executionRef,
 		});
 		this.db
 			.prepare(
 				`UPDATE tasks SET title = ?, why = ?, status = ?, owner_agent_id = ?, related_feature_id = ?,
 					completion_json = ?, wait_json = ?, archived_at = ?, entrusted_work_json = ?,
+					execution_ref_json = ?, owner_revision = ?, owner_changed_at = ?, last_applied_handoff_message_ref = ?,
 					last_nudge_at = NULL, nudge_count = 0,
 					revision = revision + 1, updated_at = ? WHERE task_id = ?`,
 			)
@@ -405,6 +452,10 @@ export class TaskStore {
 				next.wait ? JSON.stringify(next.wait) : null,
 				next.archivedAt,
 				next.entrustedWork ? JSON.stringify(next.entrustedWork) : null,
+				next.executionRef ? JSON.stringify(next.executionRef) : null,
+				next.ownerRevision,
+				next.ownerChangedAt,
+				next.lastAppliedHandoffMessageRef,
 				now,
 				taskId,
 			);

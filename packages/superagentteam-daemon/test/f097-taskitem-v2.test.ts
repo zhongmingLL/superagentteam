@@ -411,7 +411,7 @@ describe("F097 migration 025 (TaskItem v2)", () => {
 			)
 			.run();
 
-		expect(db.migrateUp()).toBe(1);
+		expect(db.migrateUp()).toBe(2);
 		expect(db.appliedVersions().map((row) => row.version)).toContain(25);
 		expect(db.db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
 		expect(db.db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
@@ -569,8 +569,9 @@ describe("F097 migration 025 (TaskItem v2)", () => {
 				"INSERT INTO task_events (event_id, task_id, seq, thread_id, at, actor_kind, actor_id, kind, revision) VALUES ('e1', 'task:pr', 1, 't1', 120, 'system', 'x', 'created', 1)",
 			)
 			.run();
-		expect(db.migrateUp()).toBe(1);
-		expect(db.migrateDown()).toBe(true);
+		expect(db.migrateUp()).toBe(2);
+		expect(db.migrateDown()).toBe(true); // task-execution-handoff
+		expect(db.migrateDown()).toBe(true); // taskitem-v2
 		expect(db.db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
 		expect(db.db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
 		expect(db.appliedVersions().some((row) => row.version === 25)).toBe(false);
@@ -666,8 +667,9 @@ describe("F097 migration 025 (TaskItem v2)", () => {
 					"INSERT INTO threads (id, project_path, created_by, last_active_at, created_at, updated_at) VALUES ('t1', '/p', 'u1', 1, 1, 1)",
 				)
 				.run();
-			expect(failDb.migrateUp()).toBe(1);
+			expect(failDb.migrateUp()).toBe(2);
 			testCase.mutate(failDb);
+			expect(failDb.migrateDown()).toBe(true); // task-execution-handoff
 			expect(() => failDb.migrateDown(), testCase.name).toThrow();
 			expect(
 				failDb.appliedVersions().some((row) => row.version === 25),
@@ -685,7 +687,7 @@ describe("F097 migration 025 (TaskItem v2)", () => {
 		expect(flagged).toEqual([25]);
 
 		const db = makeDb();
-		expect(db.migrateUp()).toBe(25);
+		expect(db.migrateUp()).toBe(26);
 		expect(db.db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
 		expect(db.migrateUp()).toBe(0);
 		expect(db.db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });

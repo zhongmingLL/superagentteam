@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-19：SAT 直接采用 Clowder TaskItem；先�
 
 # F099: Issue 跟踪任务 — GitHub Issue 跟踪
 
-> **Status: implemented — F099 实现完成（PR 待开；review / merge 记录随后补）。** — 依赖 F097（`kind=issue_tracking` + `IssueAutomationState` 字段 + migration 025）。
+> **Status: implemented — PR #544 merged `266620db0`（reviewed exact HEAD `d98150d97`，砚砚 approve 无 P2/P3，CI 7/7；merge tree `b99683d3` 与 PR head tree 一致）；runtime 已部署 `266620db0`（bootSequence 263，无新 migration）。** — 依赖 F097（`kind=issue_tracking` + `IssueAutomationState` 字段 + migration 025）。
 > 系列拆分：`docs/plans/0076-taskitem-v2-sequence.md`。
 >
 > **Mandatory pre-read：** `docs/features/F097-taskitem-v2-model.md`、`docs/features/F096-pr-ci-tracking.md`、
@@ -116,18 +116,18 @@ interface IssueAutomationState {
 
 ## Acceptance Criteria
 
-- [ ] AC-1：`superagentteam_track_issue` 与 `POST /tasks { issue }` 可创建 issue_tracking 任务；同 thread 同 issue 幂等；非法输入 400。
-- [ ] AC-2：poller 首次观察静默、写快照；后续 issue 状态变化或新评论触发 owner 唤醒（system 消息 + queue）；无变化不重复唤醒。
-- [ ] AC-3：评论游标/投递双游标正确：重试不重复唤醒；无 owner 只更新游标；`gh` 失败只记 `lastError` 不阻塞。
-- [ ] AC-4：`trackingStopped` 停止/恢复生效；issue closed 记 `closedAt`/`state=closed`；不自动改 task status。
-- [ ] AC-5：完成校验：issue closed → `issue_closed` verified；否则 unverified。
-- [ ] AC-6：Hub Issue 卡 + 全局 `/tasks` issue_tracking 过滤/chip；T10 不渲染 tracking 任务。
-- [ ] AC-7：daemon/web 测试 + e2e 覆盖；文档与 BACKLOG 同步。
+- [x] AC-1：`superagentteam_track_issue` 与 `POST /tasks { issue }` 可创建 issue_tracking 任务；同 thread 同 issue 幂等；非法输入 400。
+- [x] AC-2：poller 首次观察静默、写快照；后续 issue 状态变化或新评论触发 owner 唤醒（system 消息 + queue）；无变化不重复唤醒。
+- [x] AC-3：评论游标/投递双游标正确：重试不重复唤醒；无 owner 只更新游标；`gh` 失败只记 `lastError` 不阻塞。
+- [x] AC-4：`trackingStopped` 停止/恢复生效；issue closed 记 `closedAt`/`state=closed`；不自动改 task status。
+- [x] AC-5：完成校验：issue closed → `issue_closed` verified；否则 unverified。
+- [x] AC-6：Hub Issue 卡 + 全局 `/tasks` issue_tracking 过滤/chip；T10 不渲染 tracking 任务。
+- [x] AC-7：daemon/web 测试 + e2e 覆盖；文档与 BACKLOG 同步。
 
 ## AC-E2E
 
-- B: planned — `packages/superagentteam-daemon/test/f099-issue-tracking.test.ts`（parse/track/dedupe/poll/wake/cursor/stop/closed/error/API/tool）+ 既有 `f096-pr-tracking` / `f095-task-*` 回归。
-- U: planned — `packages/superagentteam-web/test/tasks-pane.test.tsx` / `tasks-page.test.tsx` + e2e（issue 卡、停止/恢复、筛选）。
+- B: delivered — `packages/superagentteam-daemon/test/f099-issue-tracking.test.ts`（11 用例：parse/track/dedupe/poll/wake/cursor/stop/closed/error/API/tool）+ 既有 `f096-pr-tracking` / `f095-task-*` 回归。
+- U: delivered — `packages/superagentteam-web/test/tasks-pane.test.tsx` / `tasks-page.test.tsx` + `e2e/tests/f099-issue-tracking.spec.ts`（issue 卡、停止/恢复、筛选）。
 - P: n/a — 只读 `gh issue view`；无外部写入；真实 GitHub 联调放隔离验收。
 
 ## Dependencies / Risk

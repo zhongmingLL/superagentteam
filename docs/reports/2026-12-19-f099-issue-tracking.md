@@ -12,7 +12,7 @@ related_features: [superagentteam/F099, superagentteam/F097, superagentteam/F096
 
 > Worktree: `/home/ming/agent/codeteam-f099-issue-tracking`, branch `feat/f099-issue-tracking`, base `91358735c` (F098 closeout).
 > Direction: operator 2026-12-19「继续」— 按 `docs/plans/0076-taskitem-v2-sequence.md` 顺序做 F099（Issue 跟踪任务）。
-> PR / merge / runtime deployment 记录在合入后补（closeout）。
+> Merge: PR #544 merged `266620db0`（reviewed exact HEAD `d98150d97`, 砚砚 approve 无 P2/P3, CI 7/7）。
 
 ## 1. 交付（W1–W6）
 
@@ -60,6 +60,10 @@ related_features: [superagentteam/F099, superagentteam/F097, superagentteam/F096
 - 无 migration（复用 F097 `automation_state_json`）；回滚 = revert F099 commit。
 - 回滚后已写入的 `issue_tracking` 行仍作为账本行存在，旧逻辑忽略其 automationState；不影响 PR/普通/契约任务。
 
-## 4. Review / merge
+## 4. Review, merge & deployment
 
-- 待 review；merge / CI / runtime 记录合入后 closeout 补。
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `d98150d97` —— **approve，无 P2/P3**：双游标语义（采集游标观察即推进 / 投递游标仅在 `runInTransaction` 唤醒事务内推进 / 首观静默 seed 双游标 / fetch 失败游标不动 / 无 owner 只推采集）、解析（`/issues/N` 与 `owner/repo#N` 锚定，`/pull/N` 天然不匹配）、poller（`stoppedAt`/`closed` 跳过、错误隔离、closed 唤醒一次后停）、completion（`issue_closed` verified）、watcher 三 poll 集成（Issue 独立 cache）、工具面与 UI 全部核过；f099 11 用例 + 触及 47/47 + skills 16/16 + web 372 本地复现。
+- **PR CI**：7/7 success（run `50466365133`：changes / verify / tests / supply-chain / mcp-conformance / e2e-browser / build-check-test）。
+- **Merge**：PR #544 merged `266620db0`（2026-12-19T08:48:01Z）；merge tree `b99683d3` 与 PR head tree 一致。
+- **post-merge push CI**：`50467147177` success（7/7）。
+- **Runtime**：`superagentteam-runtime` 已更新到 `266620db0`（`build:offline`），重启后 running / health ready（bootSequence 263）/ `--check-write` ok / web 200 / `/api/threads` 200；无新 migration（schema 保持 25 `taskitem-v2`）；部署前备份 `f018.db.bak-f099-runtime-20261219T0848Z`（0600，integrity_check ok）。

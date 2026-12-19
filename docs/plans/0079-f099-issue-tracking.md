@@ -73,4 +73,4 @@ GitHub Issue 跟踪行为。**无新 migration**（`automation_state_json` 已�
   - daemon targeted 18 files / 145 tests 全绿；daemon full 148 files（960 passed / 5 skipped）；
   - web unit 64 files / 372 passed；Playwright 全量 67 passed + 1 无关 flake（复跑通过）；
   - 静态门禁全绿（root tsc / doc-index / prompt-assets / legacy-boundary / ts-imports / entry-graphs / sop-definitions / daemon-layout / biome / diff-check）。
-- PR / merge / CI / runtime 部署记录：合入后 closeout 补。
+- PR #544 merged `266620db0`（reviewed exact HEAD `d98150d97`，砚砚 approve 无 P2/P3；CI 7/7；merge tree `b99683d3` 与 PR head tree 一致）；post-merge push CI `50467147177` success；runtime 已部署 `266620db0`（bootSequence 263，无新 migration，部署前备份 `f018.db.bak-f099-runtime-20261219T0848Z`）。

@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F100]
 related_features: [superagentteam/F097, superagentteam/F095, superagentteam/F096, superagentteam/F089]
 topics: [task, wait, await, unified-wait, watcher, predicate]
 doc_kind: spec
-status: spec
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-19
 updated: 2026-12-19
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-19：SAT 复用统一等待契约（F280 形�
 
 # F100: 统一等待契约升级 — TaskAwaitState 行为
 
-> **Status: spec（设计阶段，未实现）** — 依赖 F097（`TaskAwaitState` 形状 + migration 025）；
+> **Status: implemented — F100 实现完成（PR 待开；review / merge 记录随后补）。** — 依赖 F097（`TaskAwaitState` 形状 + migration 025）；
 > 若加 issue 等待谓词则依赖 F099。系列拆分：`docs/plans/0076-taskitem-v2-sequence.md`。
 >
 > **Mandatory pre-read：** `docs/features/F097-taskitem-v2-model.md`、`docs/features/F095-task-board.md`、
@@ -146,19 +146,19 @@ interface TaskAwaitOutcome {
 
 ## Acceptance Criteria
 
-- [ ] AC-1：`update_task wait` 接受 `{ when: [...], expiresAt? }`；空 when/非法谓词/过期时间/非 work 任务/多 active → 400/409；旧单条件入参兼容归一。
-- [ ] AC-2：注册时冻结 baseline（PR 快照/一次 fetch；deployment 当前 runningRevision）；fetch 失败注册 fail-closed。
-- [ ] AC-3：任意谓词命中 → `satisfied` + 一次性 `outcome`；`expiresAt` → `expired`；`wait:null`/done → `cancelled`；generation 递增、旧 wait 被替换为取消。
-- [ ] AC-4：命中/超时唤醒 owner 一次（system 消息 + queue）；无 owner 只更新；不改 task status/revision/updatedAt；错误隔离。
-- [ ] AC-5：`TaskWatcherService` 单循环 + 共享 PR 缓存 + 多谓词 any-of；无重复 fetch 回归。
-- [ ] AC-6：UI 等待 chip 支持多谓词/outcome/取消；任务卡/全局页显示一致。
-- [ ] AC-7：事件记录完整（wait_set/cancelled/satisfied/expired 带 generation/matched）；旧 F095.12 测试迁移并全绿。
-- [ ] AC-8：daemon/web 测试 + e2e；文档与 BACKLOG 同步。
+- [x] AC-1：`update_task wait` 接受 `{ when: [...], expiresAt? }`；空 when/非法谓词/过期时间/非 work 任务/多 active → 400/409；旧单条件入参兼容归一。
+- [x] AC-2：注册时冻结 baseline（PR 快照/一次 fetch；deployment 当前 runningRevision）；fetch 失败注册 fail-closed。
+- [x] AC-3：任意谓词命中 → `satisfied` + 一次性 `outcome`；`expiresAt` → `expired`；`wait:null`/done → `cancelled`；generation 递增、旧 wait 被替换为取消。
+- [x] AC-4：命中/超时唤醒 owner 一次（system 消息 + queue）；无 owner 只更新；不改 task status/revision/updatedAt；错误隔离。
+- [x] AC-5：`TaskWatcherService` 单循环 + 共享 PR 缓存 + 多谓词 any-of；无重复 fetch 回归。
+- [x] AC-6：UI 等待 chip 支持多谓词/outcome/取消；任务卡/全局页显示一致。
+- [x] AC-7：事件记录完整（wait_set/cancelled/satisfied/expired 带 generation/matched）；旧 F095.12 测试迁移并全绿。
+- [x] AC-8：daemon/web 测试 + e2e；文档与 BACKLOG 同步。
 
 ## AC-E2E
 
-- B: planned — `packages/superagentteam-daemon/test/f100-unified-await.test.ts`（when/baseline/outcome/generation/replace/cancel/expiry/watcher/错误隔离）+ 既有 `f095-task-wait` / `f095-task-board` / `f096-pr-tracking` 回归。
-- U: planned — `packages/superagentteam-web/test/tasks-pane.test.tsx` / `tasks-page.test.tsx` + e2e（多谓词 chip、outcome、取消）。
+- B: delivered — `packages/superagentteam-daemon/test/f100-unified-await.test.ts`（11 用例：when/baseline/outcome/generation/replace/cancel/expiry/watcher/错误隔离/REST baseline）+ 既有 `f095-task-wait` / `f095-task-board` / `f096-pr-tracking` 回归。
+- U: delivered — `packages/superagentteam-web/test/tasks-pane.test.tsx` / `tasks-page.test.tsx` + `e2e/tests/f100-unified-await.spec.ts`（多谓词 chip、outcome、取消）。
 - P: n/a — 不新增外部 provider 写入。
 
 ## Dependencies / Risk
@@ -168,8 +168,33 @@ interface TaskAwaitOutcome {
   共享 cache + 去重；替换等待的并发写 → CAS + generation；唤醒重复 → outcome/delivery 幂等。
 - 兼容：旧 `wait_json` 已由 migration 025 迁成 `TaskAwaitState`；F100 按新形状读写；旧输入归一保留一个版本。
 
-## Open Questions
+## Implementation decisions（Open Questions 已定）
 
-- `delivery` 是否需要更细的回执状态（SAT v1 简化为 pending/delivered/not_needed/suppressed）。
-- 是否允许 tracking 任务也挂 `wait`（v1 否，保留扩展）。
-- `expiresAt` 到期的唤醒是否保留（沿用 F095.12：超时唤醒 owner）。
+- **输入形态**：首选 `{ when: TaskAwaitPredicate[], expiresAt? }`（1..8 条，规范化后去重；同 PR 不同 `expect` 不去重）；
+  `when` 与旧 `source` 字段混用 → 400。旧单条件 `{ source, pr?, expect?, revision? }` 兼容归一为 `when:[...]`（deprecated）。
+- **baseline 冻结时机**：在运行时边界（A2A `updateTask` 带 wait 时 + REST `PATCH .../tasks/:id`）调用
+  `TaskWaitService.captureBaseline`，先把 baseline 算好再进入同步 `TaskService.update`；观测失败注册 fail-closed
+  （`wait_baseline_failed` 502，wait 不落库）。PR 谓词按去重后的不同 PR 各 fetch 一次；deployment 谓词读当前
+  `runningRevision`。`TaskAwaitBaseline` 增 `prs`（按 `owner/repo#N` 的每 PR 快照），顶层字段保留首个 PR（向后兼容）。
+  纯内部直接调用 `TaskService.update(..., { wait })`（无边界 baseline）回退 `{capturedAt}`，仅供测试/内部路径。
+- **wait:null 语义**：active → `cancelled` + 一次性 outcome（`reason:"cancelled"`, `detail:"manual"`, `delivery:"not_needed"`）；
+  已终态不变（幂等）；没有任何 wait → no-op。任务 done → `cancelled`（`detail:"task_done"`）。
+- **换代**：再次设置 wait → `generation = previous.generation + 1`（无论 previous 终态），新 active wait 原子覆盖；
+  旧 active wait 以 `wait_cancelled` 事件记录（`reason:"replaced"`，带旧 generation/outcomeId）。
+- **any-of 求值**：每 tick 逐条求值，任意命中即 `satisfied`（`outcome.matched` 记录命中谓词）；同一任务内单条谓词求值失败
+  不阻止其他谓词命中；全部未命中且有失败 → 记 `lastError`；成功后清空 `lastError`。`expiresAt` 先于谓词判定：
+  到期未观测到命中 → `expired`（不再求值）。
+- **delivery**：owner 存在且 enabled / thread 未删 → `updateWait` + system 消息 + `message_wake` 在同一事务内提交，
+  成功落 `delivery:"delivered"`；事务失败整笔回滚（wait 保持 active），下一 tick 重试，不落 `pending` 中间态。
+  无 owner / owner 禁用 / thread 删除 → 仅更新 wait（`delivery:"not_needed"`），不写消息/queue。
+- **不改任务状态**：等待满足/过期/取消均不修改 task `status` / `revision` / `updatedAt`（沿用 F095.12 不变量）。
+- **事件 detail**：`wait_set` 带 `predicates` + `condition`（兼容）+ `generation`（+ `expiresAt`）；
+  `wait_cancelled` 带 `reason`（`replaced`/`done`/`manual`）+ `generation` + `outcomeId`；
+  `wait_satisfied` 带 `matched` + `predicates` + `generation` + `outcomeId`；
+  `wait_expired` 带 `predicates` + `generation` + `outcomeId`。
+- **UI**：多谓词用「或」连接；`satisfied` 优先展示 `outcome.matched`；终态在等待 chip 下方展示 outcome 摘要
+  （满足条件 / 等待超时 / 取消原因），任务卡与全局页一致；取消按钮仅 active 显示。
+- **Open Questions 取舍**：`delivery` 类型保留 `pending/suppressed`，v1 只写 `delivered`/`not_needed`（原子事务，无需重试态）；
+  tracking 任务仍不可挂 wait（v1 单槽 work only）；`expiresAt` 超时保留 owner 唤醒（沿用 F095.12）。
+- **watcher**：沿用 F095.12/F099 单循环（PR track + Issue track + wait）；PR track 与 wait 共享 per-tick `PrFetchCache`，
+  多谓词/多任务同 PR 每 tick 只 fetch 一次。

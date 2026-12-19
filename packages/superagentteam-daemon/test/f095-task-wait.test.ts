@@ -167,14 +167,14 @@ function expectCode(fn: () => unknown, code: string): void {
 }
 
 describe("F095.12 task wait setup and validation", () => {
-	it("sets, normalizes, and cancels a wait on a work task", () => {
+	it("sets, normalizes, and cancels a wait on a work task", async () => {
 		const world = makeWorld();
 		const task = world.runtime.tasks.create(
 			"t1",
 			{ title: "等 PR 合并", ownerAgentId: "a1" },
 			{ userId: "u1", agentId: "a1" },
 		);
-		const waiting = world.runtime.a2aTools.updateTask(ctx("a1"), {
+		const waiting = await world.runtime.a2aTools.updateTask(ctx("a1"), {
 			taskId: task.id,
 			status: "blocked",
 			wait: { source: "github_pr", pr: "https://github.com/acme/app/pull/9" },
@@ -195,7 +195,8 @@ describe("F095.12 task wait setup and validation", () => {
 		expect(waiting.status).toBe("blocked");
 
 		const cancelled = world.runtime.a2aTools.updateTask(ctx("a1"), { taskId: task.id, wait: null });
-		expect(cancelled.wait).toBeNull();
+		expect(cancelled.wait?.status).toBe("cancelled");
+		expect(cancelled.wait?.outcome).toMatchObject({ reason: "cancelled", detail: "manual" });
 	});
 
 	it("rejects invalid wait inputs and waits on non-work tasks", () => {
@@ -250,7 +251,7 @@ describe("F095.12 task wait polling", () => {
 			{ title: "等 PR 合并", ownerAgentId: "a1" },
 			{ userId: "u1", agentId: "a1" },
 		);
-		world.runtime.a2aTools.updateTask(ctx("a1"), {
+		await world.runtime.a2aTools.updateTask(ctx("a1"), {
 			taskId: task.id,
 			status: "blocked",
 			wait: { source: "github_pr", pr: "acme/app#9", expect: "merged" },
@@ -284,7 +285,7 @@ describe("F095.12 task wait polling", () => {
 			{ title: "等 CI", ownerAgentId: "a1" },
 			{ userId: "u1", agentId: "a1" },
 		);
-		world.runtime.a2aTools.updateTask(ctx("a1"), {
+		await world.runtime.a2aTools.updateTask(ctx("a1"), {
 			taskId: ciTask.id,
 			wait: { source: "github_pr", pr: "acme/app#1", expect: "ci_success" },
 		});
@@ -298,7 +299,7 @@ describe("F095.12 task wait polling", () => {
 			{ title: "等 review", ownerAgentId: "a1" },
 			{ userId: "u1", agentId: "a1" },
 		);
-		world.runtime.a2aTools.updateTask(ctx("a1"), {
+		await world.runtime.a2aTools.updateTask(ctx("a1"), {
 			taskId: reviewTask.id,
 			wait: { source: "github_pr", pr: "acme/app#2", expect: "review_approved" },
 		});
@@ -315,7 +316,7 @@ describe("F095.12 task wait polling", () => {
 			{ title: "等部署", ownerAgentId: "a1" },
 			{ userId: "u1", agentId: "a1" },
 		);
-		world.runtime.a2aTools.updateTask(ctx("a1"), {
+		await world.runtime.a2aTools.updateTask(ctx("a1"), {
 			taskId: task.id,
 			wait: { source: "deployment_revision", revision: "5ce56707231bdd0529e935aff37003765cea711b" },
 		});
@@ -334,7 +335,7 @@ describe("F095.12 task wait polling", () => {
 			{ title: "会超时", ownerAgentId: "a1" },
 			{ userId: "u1", agentId: "a1" },
 		);
-		world.runtime.a2aTools.updateTask(ctx("a1"), {
+		await world.runtime.a2aTools.updateTask(ctx("a1"), {
 			taskId: task.id,
 			wait: { source: "github_pr", pr: "acme/app#3", expiresAt: 5_000 },
 		});
@@ -365,7 +366,7 @@ describe("F095.12 task wait polling", () => {
 			{ title: "会完成", ownerAgentId: "a1" },
 			{ userId: "u1", agentId: "a1" },
 		);
-		world.runtime.a2aTools.updateTask(ctx("a1"), {
+		await world.runtime.a2aTools.updateTask(ctx("a1"), {
 			taskId: doomed.id,
 			wait: { source: "github_pr", pr: "acme/app#5" },
 		});
@@ -382,7 +383,7 @@ describe("F095.12 task wait polling", () => {
 			{ title: "会失败", ownerAgentId: "a1" },
 			{ userId: "u1", agentId: "a1" },
 		);
-		world.runtime.a2aTools.updateTask(ctx("a1"), {
+		await world.runtime.a2aTools.updateTask(ctx("a1"), {
 			taskId: failing.id,
 			wait: { source: "github_pr", pr: "acme/app#6" },
 		});
@@ -393,7 +394,7 @@ describe("F095.12 task wait polling", () => {
 			{ title: "部署等待", ownerAgentId: "a1" },
 			{ userId: "u1", agentId: "a1" },
 		);
-		world.runtime.a2aTools.updateTask(ctx("a1"), {
+		await world.runtime.a2aTools.updateTask(ctx("a1"), {
 			taskId: deployTask.id,
 			wait: { source: "deployment_revision", revision: "abcdef" },
 		});
@@ -419,21 +420,23 @@ describe("F095.12 unified task watcher", () => {
 			{ title: "等 PR 合并", ownerAgentId: "a1" },
 			{ userId: "u1", agentId: "a1" },
 		);
-		world.runtime.a2aTools.updateTask(ctx("a1"), {
+		await world.runtime.a2aTools.updateTask(ctx("a1"), {
 			taskId: waitTask.id,
 			wait: { source: "github_pr", pr: "acme/app#9", expect: "merged" },
 		});
 
+		const beforeFirstTick = world.fetchCalls();
 		const first = await world.runtime.taskWatcher.pollOnce(10_000);
 		expect(first).toEqual({ prTracking: 0, issueTracking: 0, taskWait: 0 });
-		expect(world.fetchCalls()).toBe(1);
+		expect(world.fetchCalls() - beforeFirstTick).toBe(1);
 		expect(prAutomation(world.runtime.taskStore.get(prTask.id)!).state).toBe("open");
 		expect(world.runtime.taskStore.get(waitTask.id)!.wait?.status).toBe("active");
 
 		world.setPr(observed({ state: "merged", ciStatus: "success" }));
+		const beforeSecondTick = world.fetchCalls();
 		const second = await world.runtime.taskWatcher.pollOnce(20_000);
 		expect(second).toEqual({ prTracking: 1, issueTracking: 0, taskWait: 1 });
-		expect(world.fetchCalls()).toBe(2);
+		expect(world.fetchCalls() - beforeSecondTick).toBe(1);
 		expect(prAutomation(world.runtime.taskStore.get(prTask.id)!).state).toBe("merged");
 		expect(world.runtime.taskStore.get(waitTask.id)!.wait?.status).toBe("satisfied");
 	});

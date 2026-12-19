@@ -30,6 +30,7 @@ export {
 	type TaskActor,
 	TaskService,
 	type TaskServiceDeps,
+	type TaskUpdateOptions,
 } from "./service.ts";
 export { formatTaskSnapshot, type TaskSnapshotOptions } from "./snapshot.ts";
 export {
@@ -44,9 +45,11 @@ export {
 	type DeploymentRevisionObservation,
 	type DeploymentRevisionSource,
 	revisionIncluded,
+	type TaskWaitBaselineProvider,
 	TaskWaitService,
 	type TaskWaitServiceDeps,
 } from "./wait.ts";
+export { buildTaskAwaitState, MAX_WAIT_PREDICATES, parseTaskWaitInput } from "./wait-input.ts";
 export {
 	DEFAULT_TASK_WATCH_INTERVAL_MS,
 	type TaskWatcherDeps,

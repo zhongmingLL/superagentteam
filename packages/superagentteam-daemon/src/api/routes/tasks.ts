@@ -245,7 +245,13 @@ export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
 				const body = await readObjectBody(request, response);
 				if (!body) return true;
 				try {
-					const task = runtime.tasks.update(taskId, body, { userId: context.session.userId });
+					const actor = { userId: context.session.userId };
+					let waitBaseline: Awaited<ReturnType<typeof runtime.taskWait.captureBaseline>> | undefined;
+					if (body.wait !== undefined && body.wait !== null) {
+						runtime.tasks.validateWaitTarget(taskId, actor);
+						waitBaseline = await runtime.taskWait.captureBaseline(body.wait, Date.now());
+					}
+					const task = runtime.tasks.update(taskId, body, actor, waitBaseline ? { waitBaseline } : undefined);
 					sendJson(response, 200, { task });
 				} catch (error) {
 					failTask(response, error);

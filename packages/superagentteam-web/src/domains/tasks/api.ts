@@ -5,7 +5,7 @@ import type {
 	TaskListResult,
 	TaskStatus,
 	TaskView,
-	TaskWaitInput,
+	TaskWaitSetInput,
 } from "@superagentteam/shared/types";
 
 import { api } from "@/lib/api";
@@ -51,8 +51,8 @@ export interface UpdateTaskRequest {
 	expectedRevision?: number;
 	/** F095.9: stop/resume the PR poller for a pr_tracking task. */
 	trackingStopped?: boolean;
-	/** F095.12: set/replace a wait condition, or null to cancel. */
-	wait?: TaskWaitInput | null;
+	/** F095.12/F100: set/replace an any-of wait, or null to cancel an active wait. */
+	wait?: TaskWaitSetInput | null;
 	/** F095.13: operator archive/restore for done tasks. */
 	archived?: boolean;
 }

@@ -353,6 +353,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		approvals,
 		schedulerStore,
 		tasks,
+		waitBaseline: taskWait,
 		changeBus: deps.changeBus,
 		onQueueAdmitted: deps.onQueueAdmitted,
 		clock,

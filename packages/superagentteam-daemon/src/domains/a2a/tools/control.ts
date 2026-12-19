@@ -300,7 +300,7 @@ export class A2AControlServer {
 		}
 	}
 
-	private handleA2ACall(request: ControlRequest): unknown {
+	private async handleA2ACall(request: ControlRequest): Promise<unknown> {
 		const toolName = requiredString(request.toolName, "toolName") as A2A_V1ToolName;
 		if (!(A2A_V1_TOOL_NAMES as readonly string[]).includes(toolName)) {
 			throw new A2AControlError("unknown_tool", `unknown A2A tool ${toolName}`);
@@ -365,7 +365,7 @@ export class A2AControlServer {
 					result = this.deps.a2aTools.createTask(ctx, input);
 					break;
 				case "superagentteam_update_task":
-					result = this.deps.a2aTools.updateTask(ctx, input);
+					result = await this.deps.a2aTools.updateTask(ctx, input);
 					break;
 				case "superagentteam_list_tasks":
 					result = this.deps.a2aTools.listTasks(ctx, input);

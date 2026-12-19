@@ -34,7 +34,13 @@ import {
 	selectLeadArchitect,
 	selectReviewerCandidate,
 } from "../../sop-platform/sop-role-selection.ts";
-import type { TaskActor, TaskService } from "../../tasks/index.ts";
+import {
+	parseTaskWaitInput,
+	type TaskActor,
+	type TaskService,
+	type TaskUpdateOptions,
+	type TaskWaitBaselineProvider,
+} from "../../tasks/index.ts";
 import type { ThreadStore, UpdateSopStageBulletinInput } from "../../threads/store.ts";
 import type { LoopGuardService } from "../loop-guard.ts";
 
@@ -249,6 +255,8 @@ export interface A2AToolServiceDeps {
 	schedulerStore?: SchedulerStore;
 	/** F095: thread-scoped task board. */
 	tasks?: TaskService;
+	/** F100: captures the wait baseline (PR/deployment observation) at registration. */
+	waitBaseline?: TaskWaitBaselineProvider;
 	changeBus?: ChangeBus;
 	/** F075: kick the daemon drain immediately after a targeted tool admission. */
 	onQueueAdmitted?: (threadId: string) => void;
@@ -460,9 +468,26 @@ export class A2AToolService {
 		return this.requireTasks().create(ctx.threadId, input, this.taskActor(ctx));
 	}
 
-	updateTask(ctx: A2AToolContext, input: Record<string, unknown>): TaskView {
+	updateTask(ctx: A2AToolContext, input: Record<string, unknown> & { wait?: null | undefined }): TaskView;
+	updateTask(ctx: A2AToolContext, input: Record<string, unknown>): TaskView | Promise<TaskView>;
+	updateTask(
+		ctx: A2AToolContext,
+		input: Record<string, unknown>,
+		options?: TaskUpdateOptions,
+	): TaskView | Promise<TaskView> {
 		const taskId = typeof input.taskId === "string" ? input.taskId : "";
-		return this.requireTasks().update(taskId, input, this.taskActor(ctx));
+		const actor = this.taskActor(ctx);
+		const wait = input.wait;
+		if (wait === undefined || wait === null || options?.waitBaseline || !this.deps.waitBaseline) {
+			return this.requireTasks().update(taskId, input, actor, options);
+		}
+		const now = ctx.now ?? this.clock();
+		parseTaskWaitInput(wait, now);
+		this.requireTasks().validateWaitTarget(taskId, actor);
+		const provider = this.deps.waitBaseline;
+		return provider
+			.captureBaseline(wait, now)
+			.then((waitBaseline) => this.requireTasks().update(taskId, input, actor, { ...options, waitBaseline }));
 	}
 
 	trackPr(ctx: A2AToolContext, input: Record<string, unknown>): TaskView {

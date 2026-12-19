@@ -4,9 +4,7 @@ import type {
 	IssueAutomationState,
 	PrAutomationState,
 	SopGateRecord,
-	TaskAwaitOutcome,
-	TaskAwaitPredicate,
-	TaskAwaitState,
+	TaskAwaitBaseline,
 	TaskCompletion,
 	TaskCompletionActor,
 	TaskEventActor,
@@ -17,7 +15,6 @@ import type {
 	TaskListResult,
 	TaskStatus,
 	TaskView,
-	TaskWaitExpectation,
 } from "@superagentteam/shared/types";
 
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
@@ -36,6 +33,7 @@ import {
 import { TaskError } from "./errors.ts";
 import type { TaskEventStore } from "./events.ts";
 import type { TaskStore, UpdateTaskRecordPatch } from "./store.ts";
+import { buildTaskAwaitState, cancelTaskAwaitState, parseTaskWaitInput, waitOutcomeId } from "./wait-input.ts";
 
 const MAX_TITLE = 200;
 const MAX_WHY = 2_000;
@@ -46,8 +44,6 @@ const MAX_LIMIT = 200;
 const TASK_STATUSES: readonly TaskStatus[] = ["todo", "doing", "blocked", "done"];
 const TASK_KINDS: readonly TaskKind[] = ["work", "pr_tracking", "issue_tracking"];
 const COMPLETION_GATES = new Set(["quality_gate", "review_gate", "merge_gate", "acceptance_gate", "completion_gate"]);
-const WAIT_EXPECTATIONS: readonly TaskWaitExpectation[] = ["merged", "closed", "ci_success", "review_approved"];
-const REVISION_PATTERN = /^[0-9a-f]{4,64}$/iu;
 
 export interface TaskServiceDeps {
 	store: TaskStore;
@@ -65,6 +61,11 @@ export interface TaskActor {
 	/** Present for A2A agent calls; absent for operator API calls. */
 	agentId?: string;
 	sourceMessageId?: string | null;
+}
+
+/** F100: options passed by the A2A/REST boundary after capturing the wait baseline. */
+export interface TaskUpdateOptions {
+	waitBaseline?: TaskAwaitBaseline;
 }
 
 export interface ListTasksQuery {
@@ -159,77 +160,6 @@ function readEventLimit(value: unknown): number {
 
 function eventActor(actor: TaskActor): TaskEventActor {
 	return actor.agentId ? { kind: "agent", agentId: actor.agentId } : { kind: "operator", userId: actor.userId };
-}
-
-function readWaitExpectation(value: unknown): TaskWaitExpectation {
-	if (typeof value !== "string" || !(WAIT_EXPECTATIONS as readonly string[]).includes(value)) {
-		fail("invalid_input", "wait.expect must be merged, closed, ci_success, or review_approved");
-	}
-	return value as TaskWaitExpectation;
-}
-
-function waitOutcomeId(subjectRef: string, generation: number, reason: TaskAwaitOutcome["reason"]): string {
-	return `wait:${subjectRef}:g${generation}:${reason}`;
-}
-
-function readWaitState(value: unknown, now: number, subjectRef: string): TaskAwaitState {
-	if (typeof value !== "object" || value === null || Array.isArray(value)) {
-		fail("invalid_input", "wait must be an object or null");
-	}
-	const input = value as Record<string, unknown>;
-	let expiresAt: number | undefined;
-	if (input.expiresAt !== undefined) {
-		if (typeof input.expiresAt !== "number" || !Number.isInteger(input.expiresAt) || input.expiresAt <= now) {
-			fail("invalid_input", "wait.expiresAt must be an integer epoch ms in the future");
-		}
-		expiresAt = input.expiresAt;
-	}
-	let predicate: TaskAwaitPredicate;
-	if (input.source === "github_pr") {
-		const parsed = parsePrReference(input.pr);
-		if (!parsed) fail("invalid_input", "wait.pr must be a GitHub PR URL or owner/repo#123");
-		const expect = input.expect === undefined ? "merged" : readWaitExpectation(input.expect);
-		predicate = { kind: "github_pr", pr: `${parsed.repoFullName}#${parsed.number}`, expect };
-	} else if (input.source === "deployment_revision") {
-		if (typeof input.revision !== "string" || !REVISION_PATTERN.test(input.revision.trim())) {
-			fail("invalid_input", "wait.revision must be a 4-64 char hex revision");
-		}
-		predicate = { kind: "deployment_revision", revision: input.revision.trim().toLowerCase() };
-	} else {
-		fail("invalid_input", "wait.source must be github_pr or deployment_revision");
-	}
-	return {
-		v: 1,
-		generation: 1,
-		subjectRef,
-		baseline: { capturedAt: now },
-		continuation: {
-			when: [predicate],
-			// biome-ignore lint/suspicious/noThenProperty: F280 unified await continuation uses the literal `then` field.
-			then: "wake_owner",
-		},
-		...(expiresAt !== undefined ? { expiresAt } : {}),
-		autoRenew: false,
-		createdAt: now,
-		status: "active",
-	};
-}
-
-/** F097: canceling an active wait keeps the one-shot outcome contract. */
-function cancelActiveWait(wait: TaskAwaitState, now: number, detail: string): TaskAwaitState {
-	return {
-		...wait,
-		status: "cancelled",
-		outcome: {
-			v: 1,
-			outcomeId: waitOutcomeId(wait.subjectRef, wait.generation, "cancelled"),
-			generation: wait.generation,
-			reason: "cancelled",
-			at: now,
-			delivery: "not_needed",
-			detail,
-		},
-	};
 }
 
 export class TaskService {
@@ -476,7 +406,23 @@ export class TaskService {
 		return this.view(task);
 	}
 
-	update(taskId: string, input: Record<string, unknown>, actor: TaskActor): TaskView {
+	/** F100: sync target check so callers can fail closed before the baseline fetch. */
+	validateWaitTarget(taskId: string, actor: TaskActor): void {
+		if (typeof taskId !== "string" || taskId.trim() === "") fail("invalid_input", "taskId is required");
+		const current = this.deps.store.get(taskId);
+		if (!current) fail("task_not_found", `task ${taskId} not found`, 404);
+		this.requireThread(current.threadId, actor.userId);
+		if (current.kind !== "work") fail("invalid_input", "wait only applies to work tasks");
+		if (actor.agentId && current.ownerAgentId !== null && current.ownerAgentId !== actor.agentId) {
+			fail(
+				"task_not_owner",
+				`task ${taskId} is owned by ${current.ownerAgentId}; only the owner or operator can update it`,
+				403,
+			);
+		}
+	}
+
+	update(taskId: string, input: Record<string, unknown>, actor: TaskActor, options?: TaskUpdateOptions): TaskView {
 		if (typeof taskId !== "string" || taskId.trim() === "") fail("invalid_input", "taskId is required");
 		const current = this.deps.store.get(taskId);
 		if (!current) fail("task_not_found", `task ${taskId} not found`, 404);
@@ -514,7 +460,21 @@ export class TaskService {
 		}
 		if (input.wait !== undefined) {
 			if (current.kind !== "work") fail("invalid_input", "wait only applies to work tasks");
-			patch.wait = input.wait === null ? null : readWaitState(input.wait, now, current.id);
+			if (input.wait === null) {
+				if (current.wait?.status === "active") {
+					patch.wait = cancelTaskAwaitState(current.wait, now, "manual");
+				}
+			} else {
+				const parsed = parseTaskWaitInput(input.wait, now);
+				patch.wait = buildTaskAwaitState({
+					subjectRef: current.id,
+					previous: current.wait ?? null,
+					predicates: parsed.predicates,
+					...(parsed.expiresAt !== undefined ? { expiresAt: parsed.expiresAt } : {}),
+					now,
+					baseline: options?.waitBaseline ?? { capturedAt: now },
+				});
+			}
 		}
 		if (input.entrustedWork !== undefined) {
 			if (current.kind !== "work" || !current.entrustedWork) {
@@ -573,9 +533,9 @@ export class TaskService {
 		}
 		if (nextStatus === "done") {
 			if (patch.wait?.status === "active") {
-				patch.wait = cancelActiveWait(patch.wait, now, "task_done");
+				patch.wait = cancelTaskAwaitState(patch.wait, now, "task_done");
 			} else if (patch.wait === undefined && current.wait?.status === "active") {
-				patch.wait = cancelActiveWait(current.wait, now, "task_done");
+				patch.wait = cancelTaskAwaitState(current.wait, now, "task_done");
 			}
 		}
 		if (archived === true && nextStatus !== "done") {
@@ -718,7 +678,7 @@ export class TaskService {
 			entrustedWork: nextContract,
 		};
 		if (current.wait?.status === "active") {
-			patch.wait = cancelActiveWait(current.wait, now, "task_done");
+			patch.wait = cancelTaskAwaitState(current.wait, now, "task_done");
 		}
 		const updated = this.deps.store.update(current.id, patch, expectedRevision, now);
 		if (this.deps.schedulerStore) {
@@ -951,19 +911,35 @@ export class TaskService {
 		}
 
 		const waitRequested = input.wait !== undefined && input.wait !== null;
-		if (waitRequested && updated.wait?.status === "active") {
+		const previousWait = current.wait ?? null;
+		const nextWait = updated.wait ?? null;
+		if (waitRequested && nextWait) {
+			if (previousWait?.status === "active" && previousWait.generation !== nextWait.generation) {
+				emit("wait_cancelled", {
+					reason: "replaced",
+					generation: previousWait.generation,
+					outcomeId: waitOutcomeId(previousWait.subjectRef, previousWait.generation, "cancelled"),
+				});
+			}
 			emit("wait_set", {
-				condition: updated.wait.continuation.when[0] ?? null,
-				generation: updated.wait.generation,
-				...(updated.wait.expiresAt !== undefined ? { expiresAt: updated.wait.expiresAt } : {}),
+				condition: nextWait.continuation.when[0] ?? null,
+				predicates: nextWait.continuation.when,
+				generation: nextWait.generation,
+				...(nextWait.expiresAt !== undefined ? { expiresAt: nextWait.expiresAt } : {}),
 			});
-		} else if (current.wait?.status === "active" && updated.wait?.status === "cancelled") {
+			if (nextWait.status === "cancelled") {
+				emit("wait_cancelled", {
+					reason: nextWait.outcome?.detail === "task_done" ? "done" : "manual",
+					generation: nextWait.generation,
+					outcomeId: nextWait.outcome?.outcomeId ?? null,
+				});
+			}
+		} else if (previousWait?.status === "active" && nextWait?.status === "cancelled") {
 			emit("wait_cancelled", {
-				reason: "done",
-				outcomeId: updated.wait.outcome?.outcomeId ?? null,
+				reason: nextWait.outcome?.detail === "task_done" ? "done" : "manual",
+				generation: previousWait.generation,
+				outcomeId: nextWait.outcome?.outcomeId ?? null,
 			});
-		} else if (current.wait !== null && updated.wait === null) {
-			emit("wait_cancelled", { reason: "manual" });
 		}
 
 		if (current.archivedAt === null && updated.archivedAt !== null) emit("archived");

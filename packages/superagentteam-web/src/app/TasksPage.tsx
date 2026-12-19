@@ -4,7 +4,14 @@ import { Link } from "react-router-dom";
 
 import { useAgentStore } from "@/domains/agent/store";
 import { useGlobalTasksStore } from "@/domains/tasks/global-store";
-import { ISSUE_STATE_LABELS, PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS, waitSummary } from "@/domains/tasks/labels";
+import {
+	ISSUE_STATE_LABELS,
+	PR_CI_LABELS,
+	PR_REVIEW_LABELS,
+	PR_STATE_LABELS,
+	waitOutcomeSummary,
+	waitSummary,
+} from "@/domains/tasks/labels";
 import { TASK_STATUSES, TASK_STATUS_LABELS } from "@/domains/tasks/store";
 import { formatRelative } from "@/lib/time";
 import { CompletionBadge } from "@/components/tasks/CompletionBadge";
@@ -239,6 +246,11 @@ export function TasksPage() {
 										{task.wait.lastError ? (
 											<span className="st-pr-error" title={task.wait.lastError}>
 												同步失败
+											</span>
+										) : null}
+										{waitOutcomeSummary(task.wait) ? (
+											<span className="st-pr-checked" data-testid={`global-task-wait-outcome-${task.id}`}>
+												{waitOutcomeSummary(task.wait)}
 											</span>
 										) : null}
 									</div>

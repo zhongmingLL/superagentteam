@@ -10,6 +10,7 @@ import {
 	taskEventActorLabel,
 	taskEventSummary,
 	waitSummary,
+	waitOutcomeSummary,
 } from "@/domains/tasks/labels";
 import { TASK_STATUSES, TASK_STATUS_LABELS, useTasksStore } from "@/domains/tasks/store";
 import { ApiError } from "@/lib/api/client";
@@ -478,6 +479,11 @@ export function TasksPane({
 						>
 							取消等待
 						</button>
+					) : null}
+					{waitOutcomeSummary(task.wait) ? (
+						<span className="st-pr-checked" data-testid={`task-wait-outcome-${task.id}`}>
+							{waitOutcomeSummary(task.wait)}
+						</span>
 					) : null}
 				</div>
 			) : null}

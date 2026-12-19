@@ -34,7 +34,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Your ordinary final answer is committed to this thread automatically. Do NOT call superagentteam_post_message just to publish your final answer; use it only for a separate mid-turn update or to wake another agent.",
 	"Use superagentteam_thread_context to read a bounded window before replying.",
 	"Use superagentteam_list_agents to find enabled agents outside the current thread roster by sopDefinitionId, roleId, or capabilityTier; it returns ids, names, mentions, SOP, role, and tier only (no credentials or model details).",
-	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done; kinds work/pr_tracking/issue_tracking). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing. Set wait on a task (github_pr or deployment_revision) to be woken once when that condition is met; the daemon never changes status. Marking done records who/when and the daemon verifies observable evidence; tasks never bind execution — use superagentteam_post_message to hand off work.",
+	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done; kinds work/pr_tracking/issue_tracking). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing. Set wait on a work task with {when:[...]} (any-of github_pr merged/closed/ci_success/review_approved or deployment_revision), optionally expiresAt; the daemon freezes the baseline at registration, replaces prior waits with a new generation, and wakes the owner once without changing status. Marking done records who/when and the daemon verifies observable evidence; tasks never bind execution — use superagentteam_post_message to hand off work.",
 	"Use superagentteam_track_pr to track a GitHub PR's CI/conflict/review state as a pr_tracking task. The daemon polls `gh pr view` read-only and wakes the owner when the observed state changes; it never performs a merge or changes task status.",
 	"Use superagentteam_track_issue to track a GitHub issue's state/comments as an issue_tracking task. The daemon polls `gh issue view` read-only and wakes the owner when the issue state changes or new comments appear; it never writes to GitHub and never changes task status.",
 	"Use superagentteam_create_task with entrustedWork for a contract task (admission sourceRefs must cite same-thread user messages; developmentScope pins feature/phase/revision; intendedOutcome + closure.condition/expectedSignal). Update progress/time/artifactRefs via superagentteam_update_task (expectedRevision required; developmentScope is immutable). Close a contract task with superagentteam_close_contract_task: state=satisfied needs evidenceRefs; cancelled/abandoned need disposition. Open contract tasks cannot be marked done via update_task.",
@@ -330,7 +330,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_update_task",
 		description:
-			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId, wait, or contract progress/time/artifactRefs via entrustedWork). Contract tasks (entrustedWork present) cannot be marked done here — close them via superagentteam_close_contract_task; developmentScope is immutable; contract updates require expectedRevision. Ownership: only the task's owner or the operator can update an assigned task; any agent may claim an unassigned task by setting status=doing (the caller becomes owner) or assign it explicitly. The owner may reassign ownerAgentId (null releases). Pass expectedRevision for compare-and-swap. Optional wait sets a one-shot condition on a work task: {source:'github_pr', pr:'owner/repo#123', expect:'merged'|'closed'|'ci_success'|'review_approved'} or {source:'deployment_revision', revision:'<sha>'}, optionally expiresAt (epoch ms); the daemon polls and wakes the owner once when it is met or expires, never changing task status. Pass wait=null to cancel; marking done cancels an active wait. Marking done records who/when and the daemon verifies observable evidence (PR merged/closed or an approved SOP gate) — the task card shows verified vs agent-declared. Marking done also pauses active linked scheduled triggers (resume them manually in Schedule; reopening does not auto-resume). Pure tracking: no execution binding.",
+			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId, wait, or contract progress/time/artifactRefs via entrustedWork). Contract tasks (entrustedWork present) cannot be marked done here — close them via superagentteam_close_contract_task; developmentScope is immutable; contract updates require expectedRevision. Ownership: only the task's owner or the operator can update an assigned task; any agent may claim an unassigned task by setting status=doing (the caller becomes owner) or assign it explicitly. The owner may reassign ownerAgentId (null releases). Pass expectedRevision for compare-and-swap. Optional wait sets/replaces a one-shot any-of await on a work task: {when:[{kind:'github_pr', pr:'owner/repo#123', expect:'merged'|'closed'|'ci_success'|'review_approved'} or {kind:'deployment_revision', revision:'<sha>'}, ...], expiresAt?}. Registration freezes the PR/deployment baseline (fails closed if the observation fails) and increments generation, replacing any active wait; the daemon wakes the owner once when any predicate matches or when it expires, never changing task status. The legacy single condition {source:'github_pr', pr, expect} or {source:'deployment_revision', revision} is still accepted but deprecated. Pass wait=null to cancel an active wait; marking done also cancels it. Marking done records who/when and the daemon verifies observable evidence (PR merged/closed or an approved SOP gate) — the task card shows verified vs agent-declared. Marking done also pauses active linked scheduled triggers (resume them manually in Schedule; reopening does not auto-resume). Pure tracking: no execution binding.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -346,6 +346,22 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 					type: ["object", "null"],
 					additionalProperties: false,
 					properties: {
+						when: {
+							type: "array",
+							minItems: 1,
+							maxItems: 8,
+							items: {
+								type: "object",
+								additionalProperties: false,
+								required: ["kind"],
+								properties: {
+									kind: { type: "string", enum: ["github_pr", "deployment_revision"] },
+									pr: { type: "string", minLength: 1, maxLength: 300 },
+									expect: { type: "string", enum: ["merged", "closed", "ci_success", "review_approved"] },
+									revision: { type: "string", minLength: 4, maxLength: 64, pattern: "^[0-9a-fA-F]{4,64}$" },
+								},
+							},
+						},
 						source: { type: "string", enum: ["github_pr", "deployment_revision"] },
 						pr: { type: "string", minLength: 1, maxLength: 300 },
 						expect: { type: "string", enum: ["merged", "closed", "ci_success", "review_approved"] },

@@ -13,6 +13,7 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_update_task",
 	"superagentteam_list_tasks",
 	"superagentteam_track_pr",
+	"superagentteam_close_contract_task",
 	"superagentteam_update_workflow_stage",
 	"superagentteam_hold_ball",
 	"superagentteam_get_hold_status",
@@ -34,6 +35,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Use superagentteam_list_agents to find enabled agents outside the current thread roster by sopDefinitionId, roleId, or capabilityTier; it returns ids, names, mentions, SOP, role, and tier only (no credentials or model details).",
 	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done; kinds work/pr_tracking/issue_tracking). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing. Set wait on a task (github_pr or deployment_revision) to be woken once when that condition is met; the daemon never changes status. Marking done records who/when and the daemon verifies observable evidence; tasks never bind execution — use superagentteam_post_message to hand off work.",
 	"Use superagentteam_track_pr to track a GitHub PR's CI/conflict/review state as a pr_tracking task. The daemon polls `gh pr view` read-only and wakes the owner when the observed state changes; it never performs a merge or changes task status.",
+	"Use superagentteam_create_task with entrustedWork for a contract task (admission sourceRefs must cite same-thread user messages; developmentScope pins feature/phase/revision; intendedOutcome + closure.condition/expectedSignal). Update progress/time/artifactRefs via superagentteam_update_task (expectedRevision required; developmentScope is immutable). Close a contract task with superagentteam_close_contract_task: state=satisfied needs evidenceRefs; cancelled/abandoned need disposition. Open contract tasks cannot be marked done via update_task.",
 	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody.",
 	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
 	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
@@ -79,6 +81,132 @@ const MULTI_TARGET_SCHEMA = {
 	properties: {
 		kind: { type: "string", enum: ["agent", "role"] },
 		id: { type: "string", minLength: 1 },
+	},
+} as const;
+
+const CONTRACT_TIME_FACT_SCHEMA = {
+	type: "object",
+	additionalProperties: false,
+	required: ["value", "sourceRef"],
+	properties: {
+		value: { type: "integer", minimum: 0 },
+		sourceRef: { type: "string", minLength: 1, maxLength: 500 },
+	},
+} as const;
+
+const CONTRACT_TIME_SCHEMA = {
+	type: "object",
+	additionalProperties: false,
+	properties: {
+		businessDeadline: CONTRACT_TIME_FACT_SCHEMA,
+		reviewBy: CONTRACT_TIME_FACT_SCHEMA,
+		plannedStart: CONTRACT_TIME_FACT_SCHEMA,
+		actualStart: CONTRACT_TIME_FACT_SCHEMA,
+		estimatedCompletion: CONTRACT_TIME_FACT_SCHEMA,
+	},
+} as const;
+
+const ENTRUSTED_WORK_CREATE_SCHEMA = {
+	type: "object",
+	additionalProperties: false,
+	required: ["admission", "intendedOutcome", "closure"],
+	properties: {
+		admission: {
+			type: "object",
+			additionalProperties: false,
+			required: ["sourceRefs", "idempotencyKey"],
+			properties: {
+				basis: { type: "string", enum: ["explicit_entrustment"] },
+				sourceRefs: {
+					type: "array",
+					minItems: 1,
+					maxItems: 32,
+					items: { type: "string", minLength: 1, maxLength: 500 },
+				},
+				idempotencyKey: { type: "string", minLength: 1, maxLength: 200 },
+				authorityRef: { type: "string", minLength: 1, maxLength: 500 },
+			},
+		},
+		developmentScope: {
+			type: "object",
+			additionalProperties: false,
+			required: ["featureRef", "phaseKey", "workUnitRef", "acceptedSourceRef", "acceptedRevision"],
+			properties: {
+				featureRef: { type: "string", minLength: 1, maxLength: 120, pattern: "^feature:F\\d+$" },
+				phaseKey: { type: "string", minLength: 1, maxLength: 100 },
+				workUnitRef: { type: "string", minLength: 1, maxLength: 200 },
+				acceptedSourceRef: { type: "string", minLength: 1, maxLength: 500 },
+				acceptedRevision: { type: "string", minLength: 40, maxLength: 40, pattern: "^[0-9a-fA-F]{40}$" },
+			},
+		},
+		intendedOutcome: { type: "string", minLength: 1, maxLength: 4_000 },
+		time: CONTRACT_TIME_SCHEMA,
+		artifactRefs: {
+			type: "array",
+			maxItems: 64,
+			items: { type: "string", minLength: 1, maxLength: 500 },
+		},
+		closure: {
+			type: "object",
+			additionalProperties: false,
+			required: ["condition", "expectedSignal"],
+			properties: {
+				condition: { type: "string", minLength: 1, maxLength: 4_000 },
+				expectedSignal: { type: "string", minLength: 1, maxLength: 500 },
+			},
+		},
+	},
+} as const;
+
+const ENTRUSTED_WORK_UPDATE_SCHEMA = {
+	type: "object",
+	additionalProperties: false,
+	properties: {
+		progress: {
+			type: "object",
+			additionalProperties: false,
+			required: ["summary"],
+			properties: {
+				summary: { type: "string", minLength: 1, maxLength: 600 },
+				nextStep: { type: "string", minLength: 1, maxLength: 600 },
+				blockerReason: { type: "string", minLength: 1, maxLength: 600 },
+				sourceRef: { type: "string", minLength: 1, maxLength: 500 },
+			},
+		},
+		time: CONTRACT_TIME_SCHEMA,
+		artifactRefs: {
+			type: "array",
+			maxItems: 64,
+			items: { type: "string", minLength: 1, maxLength: 500 },
+		},
+	},
+} as const;
+
+const CONTRACT_CLOSURE_SCHEMA = {
+	type: "object",
+	additionalProperties: false,
+	required: ["state"],
+	properties: {
+		state: { type: "string", enum: ["satisfied", "cancelled", "abandoned"] },
+		evidenceRefs: {
+			type: "array",
+			maxItems: 64,
+			items: { type: "string", minLength: 1, maxLength: 500 },
+		},
+		disposition: {
+			type: "object",
+			additionalProperties: false,
+			required: ["actorKind", "actorRef", "authorityRef", "dispositionRef", "disposedAt"],
+			properties: {
+				kind: { type: "string", enum: ["cancelled", "abandoned"] },
+				actorKind: { type: "string", enum: ["agent", "operator", "system"] },
+				actorRef: { type: "string", minLength: 1, maxLength: 500 },
+				authorityRef: { type: "string", minLength: 1, maxLength: 500 },
+				dispositionRef: { type: "string", minLength: 1, maxLength: 500 },
+				disposedAt: { type: "integer", minimum: 0 },
+				reason: { type: "string", minLength: 1, maxLength: 600 },
+			},
+		},
 	},
 } as const;
 
@@ -183,7 +311,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_create_task",
 		description:
-			"Create a thread-scoped task (work item) to track persistent work across turns and sessions. Pure tracking: no wake, no queue entry, no execution binding — use superagentteam_post_message to hand off work. Optional ownerAgentId assigns an owner; leave it empty to create an unassigned task that any agent can claim. Returns the created task (id, status, owner, revision).",
+			"Create a thread-scoped task (work item) to track persistent work across turns and sessions. Pure tracking: no wake, no queue entry, no execution binding — use superagentteam_post_message to hand off work. Optional ownerAgentId assigns an owner; leave it empty to create an unassigned task that any agent can claim. Pass entrustedWork to create a contract task (kind=work): admission.sourceRefs must cite same-thread user messages (message:<id>), admission.idempotencyKey deduplicates retries (subjectKey=entrusted:<sha256>), developmentScope requires relatedFeatureId matching featureRef, and closure.condition/expectedSignal define acceptance. Contract tasks close only via superagentteam_close_contract_task. Returns the created task (id, status, owner, revision).",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -193,13 +321,14 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				why: { type: "string", maxLength: 2_000 },
 				ownerAgentId: { type: "string", minLength: 1, maxLength: 200 },
 				relatedFeatureId: { type: "string", minLength: 1, maxLength: 120, pattern: "^F\\d+$" },
+				entrustedWork: ENTRUSTED_WORK_CREATE_SCHEMA,
 			},
 		},
 	},
 	{
 		name: "superagentteam_update_task",
 		description:
-			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId, wait). Ownership: only the task's owner or the operator can update an assigned task; any agent may claim an unassigned task by setting status=doing (the caller becomes owner) or assign it explicitly. The owner may reassign ownerAgentId (null releases). Pass expectedRevision for compare-and-swap. Optional wait sets a one-shot condition on a work task: {source:'github_pr', pr:'owner/repo#123', expect:'merged'|'closed'|'ci_success'|'review_approved'} or {source:'deployment_revision', revision:'<sha>'}, optionally expiresAt (epoch ms); the daemon polls and wakes the owner once when it is met or expires, never changing task status. Pass wait=null to cancel; marking done cancels an active wait. Marking done records who/when and the daemon verifies observable evidence (PR merged/closed or an approved SOP gate) — the task card shows verified vs agent-declared. Marking done also pauses active linked scheduled triggers (resume them manually in Schedule; reopening does not auto-resume). Pure tracking: no execution binding.",
+			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId, wait, or contract progress/time/artifactRefs via entrustedWork). Contract tasks (entrustedWork present) cannot be marked done here — close them via superagentteam_close_contract_task; developmentScope is immutable; contract updates require expectedRevision. Ownership: only the task's owner or the operator can update an assigned task; any agent may claim an unassigned task by setting status=doing (the caller becomes owner) or assign it explicitly. The owner may reassign ownerAgentId (null releases). Pass expectedRevision for compare-and-swap. Optional wait sets a one-shot condition on a work task: {source:'github_pr', pr:'owner/repo#123', expect:'merged'|'closed'|'ci_success'|'review_approved'} or {source:'deployment_revision', revision:'<sha>'}, optionally expiresAt (epoch ms); the daemon polls and wakes the owner once when it is met or expires, never changing task status. Pass wait=null to cancel; marking done cancels an active wait. Marking done records who/when and the daemon verifies observable evidence (PR merged/closed or an approved SOP gate) — the task card shows verified vs agent-declared. Marking done also pauses active linked scheduled triggers (resume them manually in Schedule; reopening does not auto-resume). Pure tracking: no execution binding.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -222,6 +351,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 						expiresAt: { type: "integer", minimum: 1 },
 					},
 				},
+				entrustedWork: ENTRUSTED_WORK_UPDATE_SCHEMA,
 				expectedRevision: { type: "integer", minimum: 1 },
 			},
 		},
@@ -229,7 +359,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_list_tasks",
 		description:
-			"List tasks in the current thread (optional kind: work/pr_tracking/issue_tracking, status, ownerAgentId filters; limit default 50, max 200). Each task includes linkedTriggers (scheduled triggers linked via message_wake.taskId), completion (recorded who/when + system verification when done), and wait (one-shot await state when set).",
+			"List tasks in the current thread (optional kind: work/pr_tracking/issue_tracking, status, ownerAgentId, contract filters; limit default 50, max 200). Each task includes linkedTriggers (scheduled triggers linked via message_wake.taskId), completion (recorded who/when + system verification when done), wait (one-shot await state when set), and entrustedWork for contract tasks.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -237,6 +367,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				kind: { type: "string", enum: ["work", "pr_tracking", "issue_tracking"] },
 				status: { type: "string", enum: ["todo", "doing", "blocked", "done"] },
 				ownerAgentId: { type: "string", minLength: 1, maxLength: 200 },
+				contract: { type: "boolean" },
 				limit: { type: "integer", minimum: 1, maximum: 200 },
 			},
 		},
@@ -255,6 +386,21 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				why: { type: "string", maxLength: 2_000 },
 				ownerAgentId: { type: "string", minLength: 1, maxLength: 200 },
 				relatedFeatureId: { type: "string", minLength: 1, maxLength: 120, pattern: "^F\\d+$" },
+			},
+		},
+	},
+	{
+		name: "superagentteam_close_contract_task",
+		description:
+			"Close a contract task (kind=work with entrustedWork) with evidence; terminal (repeat close returns contract_already_closed). state=satisfied requires at least one evidenceRefs entry (e.g. gate:<id>, pr:owner/repo#123, commit:<sha>, file:<path>, message:<id>) and records status=done + completion verification (operator_confirmed / gate_approved / observed pr_merged|pr_closed / unverified). state=cancelled or abandoned requires disposition {actorKind, actorRef, authorityRef, dispositionRef, disposedAt, reason?} and records status=done with completion method=none. Pass expectedRevision for compare-and-swap; only the owner or operator can close an assigned contract task.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["taskId", "expectedRevision", "closure"],
+			properties: {
+				taskId: { type: "string", minLength: 1, maxLength: 200 },
+				expectedRevision: { type: "integer", minimum: 1 },
+				closure: CONTRACT_CLOSURE_SCHEMA,
 			},
 		},
 	},

@@ -58,12 +58,19 @@ export interface UpdateTaskRequest {
 export interface TasksApi {
 	list(
 		threadId: string,
-		query?: { status?: TaskStatus; ownerAgentId?: string; limit?: number; includeArchived?: boolean },
+		query?: {
+			status?: TaskStatus;
+			ownerAgentId?: string;
+			contract?: boolean;
+			limit?: number;
+			includeArchived?: boolean;
+		},
 	): Promise<TaskListResponse>;
 	listGlobal(query?: {
 		/** `open` groups todo/doing/blocked (excludes done). */
 		status?: TaskStatus | "open";
 		kind?: TaskKind;
+		contract?: boolean;
 		ownerAgentId?: string;
 		limit?: number;
 		includeArchived?: boolean;
@@ -80,6 +87,7 @@ export function createTasksApi(client: Pick<ApiClient, "get" | "post" | "request
 			const params = new URLSearchParams();
 			if (query.status) params.set("status", query.status);
 			if (query.ownerAgentId) params.set("ownerAgentId", query.ownerAgentId);
+			if (query.contract !== undefined) params.set("contract", String(query.contract));
 			if (query.limit !== undefined) params.set("limit", String(query.limit));
 			if (query.includeArchived) params.set("includeArchived", "1");
 			const suffix = params.size > 0 ? `?${params.toString()}` : "";
@@ -89,6 +97,7 @@ export function createTasksApi(client: Pick<ApiClient, "get" | "post" | "request
 			const params = new URLSearchParams();
 			if (query.status) params.set("status", query.status);
 			if (query.kind) params.set("kind", query.kind);
+			if (query.contract !== undefined) params.set("contract", String(query.contract));
 			if (query.ownerAgentId) params.set("ownerAgentId", query.ownerAgentId);
 			if (query.limit !== undefined) params.set("limit", String(query.limit));
 			if (query.includeArchived) params.set("includeArchived", "1");

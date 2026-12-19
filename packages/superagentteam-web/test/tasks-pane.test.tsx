@@ -446,4 +446,60 @@ describe("F095 TasksPane", () => {
 			expect(update).toHaveBeenCalledWith("task:arch", { archived: false, expectedRevision: 1 }),
 		);
 	});
+
+	it("shows contract badge/details and filters ordinary vs contract tasks", () => {
+		const contractTask: TaskView = {
+			...TASK,
+			id: "task:contract",
+			title: "实现 F098 契约任务",
+			relatedFeatureId: "F098",
+			subjectKey: "entrusted:abc",
+			entrustedWork: {
+				revision: 2,
+				admission: {
+					basis: "explicit_entrustment",
+					sourceRefs: ["message:msg:source-1"],
+					idempotencyKey: "k1",
+					receiptRef: "task:receipt:entrusted:abc:1",
+					admittedAt: 1_000,
+				},
+				developmentScope: {
+					featureRef: "feature:F098",
+					phaseKey: "1",
+					workUnitRef: "feature-phase:F098:1",
+					acceptedSourceRef: "docs/features/F098-contract-task.md",
+					acceptedRevision: "a".repeat(40),
+				},
+				intendedOutcome: "ship contract tasks",
+				time: {},
+				progress: { summary: "50% done", nextStep: "wire UI" },
+				artifactRefs: ["docs/a.md"],
+				closure: {
+					condition: "all AC verified",
+					expectedSignal: "review_gate approved",
+					state: "open",
+					evidenceRefs: [],
+				},
+			},
+			linkedTriggers: [],
+		};
+		useTasksStore.setState({ threadId: "t1", tasks: [TASK, contractTask], total: 2, status: "ready" });
+		render(<TasksPane threadId="t1" agents={agents} />);
+
+		expect(screen.getByTestId("task-contract-badge-task:contract")).toHaveTextContent("契约任务");
+		const info = screen.getByTestId("task-contract-info-task:contract");
+		expect(info).toHaveTextContent("ship contract tasks");
+		expect(info).toHaveTextContent("all AC verified");
+		expect(info).toHaveTextContent("review_gate approved");
+		expect(info).toHaveTextContent("50% done");
+		expect(info).toHaveTextContent("docs/a.md");
+		expect(info).toHaveTextContent("合同进行中");
+
+		fireEvent.change(screen.getByLabelText("契约任务筛选"), { target: { value: "contract" } });
+		expect(screen.getByTestId("task-item-task:contract")).toBeInTheDocument();
+		expect(screen.queryByTestId("task-item-task:1")).not.toBeInTheDocument();
+		fireEvent.change(screen.getByLabelText("契约任务筛选"), { target: { value: "ordinary" } });
+		expect(screen.getByTestId("task-item-task:1")).toBeInTheDocument();
+		expect(screen.queryByTestId("task-item-task:contract")).not.toBeInTheDocument();
+	});
 });

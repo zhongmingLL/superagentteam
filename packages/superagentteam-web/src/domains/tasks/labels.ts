@@ -1,4 +1,5 @@
 import type {
+	EntrustedWorkV1,
 	PrCiStatus,
 	PrLifecycleState,
 	PrReviewDecision,
@@ -7,6 +8,14 @@ import type {
 	TaskCompletion,
 	TaskEvent,
 } from "@superagentteam/shared/types";
+
+/** F098: contract closure state labels. */
+export const CONTRACT_STATE_LABELS: Record<EntrustedWorkV1["closure"]["state"], string> = {
+	open: "合同进行中",
+	satisfied: "合同已满足",
+	cancelled: "合同已取消",
+	abandoned: "合同已放弃",
+};
 
 export const PR_STATE_LABELS: Record<PrLifecycleState, string> = {
 	open: "开启中",

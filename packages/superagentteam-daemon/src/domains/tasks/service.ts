@@ -1,4 +1,5 @@
 import type {
+	EntrustedWorkV1,
 	GlobalTaskListResult,
 	PrAutomationState,
 	SopGateRecord,
@@ -24,6 +25,12 @@ import type { MessageStore } from "../messages/store.ts";
 import { parsePrReference } from "../pr-tracking/ref.ts";
 import type { SchedulerStore } from "../scheduler/store.ts";
 import type { ThreadStore } from "../threads/store.ts";
+import {
+	featureIdOfScope,
+	parseContractClosureInput,
+	parseEntrustedWorkCreate,
+	parseEntrustedWorkPatch,
+} from "./contract.ts";
 import { TaskError } from "./errors.ts";
 import type { TaskEventStore } from "./events.ts";
 import type { TaskStore, UpdateTaskRecordPatch } from "./store.ts";
@@ -62,6 +69,7 @@ export interface ListTasksQuery {
 	kind?: unknown;
 	status?: unknown;
 	ownerAgentId?: unknown;
+	contract?: unknown;
 	limit?: unknown;
 	includeArchived?: unknown;
 }
@@ -130,6 +138,13 @@ function readIncludeArchived(value: unknown): boolean {
 	if (value === undefined || value === null || value === false || value === "0" || value === "false") return false;
 	if (value === true || value === "1" || value === "true") return true;
 	fail("invalid_input", "includeArchived must be a boolean");
+}
+
+function readContractFilter(value: unknown): boolean | undefined {
+	if (value === undefined || value === null || value === "") return undefined;
+	if (value === true || value === "1" || value === "true") return true;
+	if (value === false || value === "0" || value === "false") return false;
+	fail("invalid_input", "contract must be a boolean");
 }
 
 function readEventLimit(value: unknown): number {
@@ -226,6 +241,9 @@ export class TaskService {
 
 	create(threadId: string, input: Record<string, unknown>, actor: TaskActor): TaskView {
 		this.requireThread(threadId, actor.userId);
+		if (input.entrustedWork !== undefined) {
+			return this.createContract(threadId, input, actor);
+		}
 		if (input.kind !== undefined || input.pr !== undefined) {
 			const kind = input.kind === undefined ? "work" : readKind(input.kind);
 			if (kind === "issue_tracking") {
@@ -263,6 +281,70 @@ export class TaskService {
 				status: task.status,
 				ownerAgentId: task.ownerAgentId,
 				relatedFeatureId: task.relatedFeatureId,
+			},
+			now,
+		);
+		this.deps.changeBus?.publish(threadId, ["tasks"]);
+		return this.view(task);
+	}
+
+	/** F098: create a contract task (kind=work + entrustedWork); idempotent per admission.idempotencyKey. */
+	private createContract(threadId: string, input: Record<string, unknown>, actor: TaskActor): TaskView {
+		if (input.kind !== undefined && readKind(input.kind) !== "work") {
+			fail("invalid_input", "entrustedWork is only valid for work tasks");
+		}
+		if (input.pr !== undefined) {
+			fail("invalid_input", "contract tasks cannot track a PR; create a pr_tracking task instead");
+		}
+		const title = readTitle(input.title);
+		const why = readWhy(input.why);
+		const ownerAgentId = this.readOwner(input.ownerAgentId, { allowNull: true }) ?? null;
+		const relatedFeatureId = readFeatureId(input.relatedFeatureId);
+		const now = this.clock();
+		const parsed = parseEntrustedWorkCreate(input.entrustedWork, {
+			now,
+			threadId,
+			messages: this.deps.messages,
+			sourceMessageId: input.sourceMessageId,
+		});
+		const scope = parsed.entrustedWork.developmentScope;
+		if (scope && relatedFeatureId !== featureIdOfScope(scope)) {
+			fail("invalid_input", "relatedFeatureId must equal the feature in developmentScope.featureRef");
+		}
+		const existing = this.deps.store.getBySubject(threadId, parsed.subjectKey);
+		if (existing) {
+			this.deps.changeBus?.publish(threadId, ["tasks"]);
+			return this.view(existing);
+		}
+		const createdBy = actor.agentId
+			? { kind: "agent" as const, agentId: actor.agentId }
+			: { kind: "operator" as const, userId: actor.userId };
+		const task = this.deps.store.create({
+			threadId,
+			kind: "work",
+			title,
+			why,
+			ownerAgentId,
+			createdBy,
+			userId: actor.userId,
+			sourceMessageId: parsed.firstSourceMessageId,
+			relatedFeatureId,
+			subjectKey: parsed.subjectKey,
+			entrustedWork: parsed.entrustedWork,
+			now,
+		});
+		this.appendEvent(
+			task,
+			eventActor(actor),
+			"created",
+			{
+				title: task.title,
+				status: task.status,
+				ownerAgentId: task.ownerAgentId,
+				relatedFeatureId: task.relatedFeatureId,
+				contract: true,
+				contractRevision: task.entrustedWork?.revision ?? 1,
+				closureState: task.entrustedWork?.closure.state ?? null,
 			},
 			now,
 		);
@@ -367,6 +449,23 @@ export class TaskService {
 			if (current.kind !== "work") fail("invalid_input", "wait only applies to work tasks");
 			patch.wait = input.wait === null ? null : readWaitState(input.wait, now, current.id);
 		}
+		if (input.entrustedWork !== undefined) {
+			if (current.kind !== "work" || !current.entrustedWork) {
+				fail("invalid_input", "entrustedWork updates require a contract task");
+			}
+			if (expectedRevision === undefined) {
+				fail("invalid_input", "expectedRevision is required for contract updates");
+			}
+			const parts = parseEntrustedWorkPatch(input.entrustedWork);
+			const contract = current.entrustedWork;
+			patch.entrustedWork = {
+				...contract,
+				revision: contract.revision + 1,
+				...(parts.progress !== undefined ? { progress: parts.progress } : {}),
+				...(parts.time !== undefined ? { time: { ...contract.time, ...parts.time } } : {}),
+				...(parts.artifactRefs !== undefined ? { artifactRefs: parts.artifactRefs } : {}),
+			};
+		}
 		let archived: boolean | undefined;
 		if (input.archived !== undefined) {
 			if (typeof input.archived !== "boolean") fail("invalid_input", "archived must be a boolean");
@@ -389,6 +488,17 @@ export class TaskService {
 			}
 		}
 		const nextStatus = patch.status ?? current.status;
+		if (nextStatus === "done" && current.status !== "done" && current.entrustedWork?.closure.state === "open") {
+			fail("contract_requires_close", "open contract tasks must be closed via close_contract_task", 409);
+		}
+		if (
+			current.entrustedWork &&
+			current.entrustedWork.closure.state !== "open" &&
+			current.status === "done" &&
+			nextStatus !== "done"
+		) {
+			fail("invalid_input", "closed contract tasks cannot be reopened; create a new contract task instead");
+		}
 		if (nextStatus === "done" && current.status !== "done") {
 			patch.completion = this.resolveCompletion(current, actor, now);
 		} else if (nextStatus !== "done" && current.status === "done") {
@@ -455,6 +565,111 @@ export class TaskService {
 		return { taskId: current.id, detachedTriggerIds };
 	}
 
+	/**
+	 * F098: evidence-backed contract closure.
+	 * - satisfied: evidenceRefs >= 1; status=done + completion verification.
+	 * - cancelled / abandoned: disposition required; status=done + method=none.
+	 */
+	closeContract(taskId: string, input: Record<string, unknown>, actor: TaskActor): TaskView {
+		if (typeof taskId !== "string" || taskId.trim() === "") fail("invalid_input", "taskId is required");
+		const current = this.deps.store.get(taskId);
+		if (!current) fail("task_not_found", `task ${taskId} not found`, 404);
+		this.requireThread(current.threadId, actor.userId);
+		if (current.kind !== "work" || !current.entrustedWork) {
+			fail("invalid_input", "close_contract only applies to contract tasks");
+		}
+		if (actor.agentId && current.ownerAgentId !== null && current.ownerAgentId !== actor.agentId) {
+			fail(
+				"task_not_owner",
+				`task ${taskId} is owned by ${current.ownerAgentId}; only the owner or operator can close it`,
+				403,
+			);
+		}
+		if (current.entrustedWork.closure.state !== "open") {
+			fail("contract_already_closed", `contract ${taskId} is already ${current.entrustedWork.closure.state}`, 409);
+		}
+		if (input.expectedRevision === undefined) {
+			fail("invalid_input", "expectedRevision is required to close a contract");
+		}
+		if (
+			typeof input.expectedRevision !== "number" ||
+			!Number.isInteger(input.expectedRevision) ||
+			input.expectedRevision < 1
+		) {
+			fail("invalid_input", "expectedRevision must be a positive integer");
+		}
+		const expectedRevision = input.expectedRevision;
+		if (current.revision !== expectedRevision) {
+			fail(
+				"task_revision_conflict",
+				`task ${taskId} revision is ${current.revision}, expected ${expectedRevision}`,
+				409,
+			);
+		}
+		const closure = parseContractClosureInput(input.closure);
+		const now = this.clock();
+		const nextContract: EntrustedWorkV1 = {
+			...current.entrustedWork,
+			revision: current.entrustedWork.revision + 1,
+			closure: {
+				...current.entrustedWork.closure,
+				state: closure.state,
+				evidenceRefs: closure.evidenceRefs,
+				...(closure.disposition !== undefined ? { disposition: closure.disposition } : {}),
+			},
+			...(closure.state === "satisfied" ? { completion: { recordedAt: now } } : {}),
+		};
+		const completedBy: TaskCompletionActor = actor.agentId
+			? { kind: "agent", agentId: actor.agentId }
+			: { kind: "operator", userId: actor.userId };
+		const completion: TaskCompletion =
+			closure.state === "satisfied"
+				? this.resolveContractCompletion(current, actor, closure.evidenceRefs, now)
+				: {
+						completedBy,
+						completedAt: now,
+						verification: {
+							status: "unverified",
+							method: "none",
+							checkedAt: now,
+							detail: `contract ${closure.state}${closure.disposition?.reason ? `: ${closure.disposition.reason}` : ""}`,
+						},
+					};
+		const patch: UpdateTaskRecordPatch = {
+			status: "done",
+			completion,
+			entrustedWork: nextContract,
+		};
+		if (current.wait?.status === "active") {
+			patch.wait = cancelActiveWait(current.wait, now, "task_done");
+		}
+		const updated = this.deps.store.update(current.id, patch, expectedRevision, now);
+		if (this.deps.schedulerStore) {
+			for (const trigger of this.deps.schedulerStore.listByTaskId(updated.id)) {
+				if (trigger.status === "active") {
+					this.deps.schedulerStore.pauseTrigger(trigger.triggerId, now);
+				}
+			}
+		}
+		this.appendEvent(
+			updated,
+			eventActor(actor),
+			"completed",
+			{
+				from: current.status,
+				to: "done",
+				closureState: closure.state,
+				evidenceRefs: closure.evidenceRefs,
+				verification: completion.verification.status,
+				method: completion.verification.method,
+				contractRevision: nextContract.revision,
+			},
+			now,
+		);
+		this.deps.changeBus?.publish(updated.threadId, ["tasks"]);
+		return this.view(updated);
+	}
+
 	list(threadId: string, query: ListTasksQuery, actor: TaskActor): TaskListResult {
 		this.requireThread(threadId, actor.userId);
 		const kind = query.kind === undefined || query.kind === null ? undefined : readKind(query.kind);
@@ -466,9 +681,18 @@ export class TaskService {
 			}
 			ownerAgentId = query.ownerAgentId.trim();
 		}
+		const contract = readContractFilter(query.contract);
 		const limit = readLimit(query.limit);
 		const includeArchived = readIncludeArchived(query.includeArchived);
-		const result = this.deps.store.list({ threadId, kind, status, ownerAgentId, limit, includeArchived });
+		const result = this.deps.store.list({
+			threadId,
+			kind,
+			status,
+			ownerAgentId,
+			contract,
+			limit,
+			includeArchived,
+		});
 		return {
 			tasks: result.tasks.map((task) => this.view(task)),
 			total: result.total,
@@ -486,6 +710,7 @@ export class TaskService {
 			}
 			ownerAgentId = query.ownerAgentId.trim();
 		}
+		const contract = readContractFilter(query.contract);
 		const limit = readLimit(query.limit);
 		const includeArchived = readIncludeArchived(query.includeArchived);
 		const result = this.deps.store.listGlobal({
@@ -493,6 +718,7 @@ export class TaskService {
 			kind,
 			status,
 			ownerAgentId,
+			contract,
 			limit,
 			includeArchived,
 		});
@@ -622,6 +848,22 @@ export class TaskService {
 		if (current.title !== updated.title) edited.push("title");
 		if (current.why !== updated.why) edited.push("why");
 		if (current.relatedFeatureId !== updated.relatedFeatureId) edited.push("relatedFeatureId");
+		if (current.entrustedWork && updated.entrustedWork) {
+			if (
+				JSON.stringify(current.entrustedWork.progress ?? null) !==
+				JSON.stringify(updated.entrustedWork.progress ?? null)
+			) {
+				edited.push("entrustedWork.progress");
+			}
+			if (JSON.stringify(current.entrustedWork.time) !== JSON.stringify(updated.entrustedWork.time)) {
+				edited.push("entrustedWork.time");
+			}
+			if (
+				JSON.stringify(current.entrustedWork.artifactRefs) !== JSON.stringify(updated.entrustedWork.artifactRefs)
+			) {
+				edited.push("entrustedWork.artifactRefs");
+			}
+		}
 		if (edited.length > 0) emit("edited", { fields: edited });
 
 		const currentPr = current.automationState?.kind === "pr" ? current.automationState : undefined;
@@ -648,6 +890,70 @@ export class TaskService {
 
 		if (current.archivedAt === null && updated.archivedAt !== null) emit("archived");
 		if (current.archivedAt !== null && updated.archivedAt === null) emit("unarchived");
+	}
+
+	/** F098: contract completion verification (operator / observed PR evidence / approved SOP gate). */
+	private resolveContractCompletion(
+		task: TaskItem,
+		actor: TaskActor,
+		evidenceRefs: readonly string[],
+		now: number,
+	): TaskCompletion {
+		const completedBy: TaskCompletionActor = actor.agentId
+			? { kind: "agent", agentId: actor.agentId }
+			: { kind: "operator", userId: actor.userId };
+		if (!actor.agentId) {
+			return {
+				completedBy,
+				completedAt: now,
+				verification: { status: "verified", method: "operator_confirmed", checkedAt: now },
+			};
+		}
+		for (const ref of evidenceRefs) {
+			const prRef = ref.startsWith("pr:") ? ref.slice(3) : null;
+			if (!prRef) continue;
+			const prTask = this.deps.store.getBySubject(task.threadId, `pr:${prRef}`);
+			const pr = prTask?.automationState?.kind === "pr" ? prTask.automationState : undefined;
+			if (!pr) continue;
+			const label = `${pr.repo}#${pr.number}`;
+			if (pr.state === "merged") {
+				return {
+					completedBy,
+					completedAt: now,
+					verification: { status: "verified", method: "pr_merged", checkedAt: now, detail: `${label} merged` },
+				};
+			}
+			if (pr.state === "closed") {
+				return {
+					completedBy,
+					completedAt: now,
+					verification: { status: "verified", method: "pr_closed", checkedAt: now, detail: `${label} closed` },
+				};
+			}
+		}
+		const gate = this.latestApprovedCompletionGate(task);
+		if (gate) {
+			return {
+				completedBy,
+				completedAt: now,
+				verification: {
+					status: "verified",
+					method: "gate_approved",
+					checkedAt: now,
+					detail: `${gate.gateId} approved by ${gate.signerAgentId}`,
+				},
+			};
+		}
+		return {
+			completedBy,
+			completedAt: now,
+			verification: {
+				status: "unverified",
+				method: "none",
+				checkedAt: now,
+				detail: "no operator confirmation, observed PR evidence, or approved SOP gate found",
+			},
+		};
 	}
 
 	/** F095.11: record who marked done + verify against daemon-observable evidence. */

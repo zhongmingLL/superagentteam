@@ -6,7 +6,9 @@ export type TaskErrorCode =
 	| "task_revision_conflict"
 	| "task_not_owner"
 	| "agent_not_found"
-	| "agent_disabled";
+	| "agent_disabled"
+	| "contract_requires_close"
+	| "contract_already_closed";
 
 export class TaskError extends Error {
 	readonly code: TaskErrorCode;

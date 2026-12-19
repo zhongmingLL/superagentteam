@@ -1,3 +1,14 @@
+export {
+	contractReceiptRef,
+	contractSubjectKey,
+	featureIdOfScope,
+	type ParsedContractClosure,
+	type ParsedEntrustedWorkCreate,
+	type ParsedEntrustedWorkPatch,
+	parseContractClosureInput,
+	parseEntrustedWorkCreate,
+	parseEntrustedWorkPatch,
+} from "./contract.ts";
 export { TaskError, type TaskErrorCode } from "./errors.ts";
 export {
 	type AppendTaskEventInput,

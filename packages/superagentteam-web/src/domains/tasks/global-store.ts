@@ -10,6 +10,7 @@ export type GlobalTasksStatus = "idle" | "loading" | "ready" | "error";
 export interface GlobalTasksQuery {
 	status?: TaskStatus | "open";
 	kind?: TaskKind;
+	contract?: boolean;
 	ownerAgentId?: string;
 	includeArchived?: boolean;
 }

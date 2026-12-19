@@ -119,6 +119,16 @@ export interface TaskTimeFact {
 	sourceRef: string;
 }
 
+export interface EntrustedWorkDispositionV1 {
+	kind: "cancelled" | "abandoned";
+	actorKind: "agent" | "operator" | "system";
+	actorRef: string;
+	authorityRef: string;
+	dispositionRef: string;
+	disposedAt: number;
+	reason?: string;
+}
+
 export interface EntrustedWorkV1 {
 	revision: number;
 	admission: {
@@ -144,7 +154,7 @@ export interface EntrustedWorkV1 {
 		actualStart?: TaskTimeFact;
 		estimatedCompletion?: TaskTimeFact;
 	};
-	progress?: { summary: string; nextStep?: string; blockerReason?: string; sourceRef: string };
+	progress?: { summary: string; nextStep?: string; blockerReason?: string; sourceRef?: string };
 	artifactRefs: string[];
 	completion?: { recordedAt: number; artifactSnapshot?: unknown };
 	closure: {
@@ -153,7 +163,7 @@ export interface EntrustedWorkV1 {
 		state: "open" | "satisfied" | "cancelled" | "abandoned";
 		evidenceRefs: string[];
 		confirmation?: unknown;
-		disposition?: unknown;
+		disposition?: EntrustedWorkDispositionV1;
 	};
 }
 

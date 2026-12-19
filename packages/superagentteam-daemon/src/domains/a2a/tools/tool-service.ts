@@ -472,9 +472,20 @@ export class A2AToolService {
 	listTasks(ctx: A2AToolContext, input: Record<string, unknown>): TaskListResult {
 		return this.requireTasks().list(
 			ctx.threadId,
-			{ kind: input.kind, status: input.status, ownerAgentId: input.ownerAgentId, limit: input.limit },
+			{
+				kind: input.kind,
+				status: input.status,
+				ownerAgentId: input.ownerAgentId,
+				contract: input.contract,
+				limit: input.limit,
+			},
 			this.taskActor(ctx),
 		);
+	}
+
+	closeContractTask(ctx: A2AToolContext, input: Record<string, unknown>): TaskView {
+		const taskId = typeof input.taskId === "string" ? input.taskId : "";
+		return this.requireTasks().closeContract(taskId, input, this.taskActor(ctx));
 	}
 
 	postMessage(ctx: A2AToolContext, input: PostMessageInput): PostMessageResult {

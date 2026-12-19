@@ -8,9 +8,11 @@ import { PR_CI_LABELS, PR_REVIEW_LABELS, PR_STATE_LABELS, waitSummary } from "@/
 import { TASK_STATUSES, TASK_STATUS_LABELS } from "@/domains/tasks/store";
 import { formatRelative } from "@/lib/time";
 import { CompletionBadge } from "@/components/tasks/CompletionBadge";
+import { ContractDetails } from "@/components/tasks/ContractDetails";
 
 type StatusFilter = "open" | "all" | TaskStatus;
 type KindFilter = "all" | TaskKind;
+type ContractFilter = "all" | "contract" | "ordinary";
 
 const STATUS_FILTERS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
 	{ value: "open", label: "未完成" },
@@ -32,6 +34,7 @@ export function TasksPage() {
 
 	const [statusFilter, setStatusFilter] = useState<StatusFilter>("open");
 	const [kindFilter, setKindFilter] = useState<KindFilter>("all");
+	const [contractFilter, setContractFilter] = useState<ContractFilter>("all");
 	const [ownerFilter, setOwnerFilter] = useState<string>("all");
 	const [showArchived, setShowArchived] = useState(false);
 
@@ -43,14 +46,20 @@ export function TasksPage() {
 		void load({
 			...(statusFilter !== "all" ? { status: statusFilter } : {}),
 			...(kindFilter !== "all" ? { kind: kindFilter } : {}),
+			...(contractFilter !== "all" ? { contract: contractFilter === "contract" } : {}),
 			...(ownerFilter !== "all" ? { ownerAgentId: ownerFilter } : {}),
 			...(showArchived ? { includeArchived: true } : {}),
 		});
-	}, [kindFilter, load, ownerFilter, showArchived, statusFilter]);
+	}, [contractFilter, kindFilter, load, ownerFilter, showArchived, statusFilter]);
 
 	const labelOf = (agentId: string): string =>
 		agents.find((agent) => agent.id === agentId)?.displayName ?? agentId;
-	const hasFilters = statusFilter !== "open" || kindFilter !== "all" || ownerFilter !== "all" || showArchived;
+	const hasFilters =
+		statusFilter !== "open" ||
+		kindFilter !== "all" ||
+		contractFilter !== "all" ||
+		ownerFilter !== "all" ||
+		showArchived;
 
 	return (
 		<main className="st-tasks-page" data-testid="tasks-page">
@@ -95,6 +104,15 @@ export function TasksPage() {
 						<option value="issue_tracking">Issue 跟踪</option>
 					</select>
 					<select
+						aria-label="契约任务筛选"
+						value={contractFilter}
+						onChange={(event) => setContractFilter(event.target.value as ContractFilter)}
+					>
+						<option value="all">全部任务类型</option>
+						<option value="contract">契约任务</option>
+						<option value="ordinary">普通任务</option>
+					</select>
+					<select
 						aria-label="负责人筛选"
 						value={ownerFilter}
 						onChange={(event) => setOwnerFilter(event.target.value)}
@@ -124,7 +142,10 @@ export function TasksPage() {
 			{status === "loading" ? <p className="st-tasks-page-empty">加载中…</p> : null}
 			{status === "ready" && tasks.length === 0 ? (
 				<p className="st-tasks-page-empty">
-					{statusFilter === "open" && kindFilter === "all" && ownerFilter === "all"
+					{statusFilter === "open" &&
+					kindFilter === "all" &&
+					contractFilter === "all" &&
+					ownerFilter === "all"
 						? "没有未完成任务。切到「全部」可查看已完成任务。"
 						: hasFilters
 						? "没有符合筛选的任务。"
@@ -140,6 +161,7 @@ export function TasksPage() {
 						{tasks.map((task) => {
 							const prState = task.automationState?.kind === "pr" ? task.automationState : null;
 							const lastCheckedAt = prState?.lastCheckedAt ?? 0;
+							const contract = task.entrustedWork ?? null;
 							return (
 							<li
 								key={task.id}
@@ -155,6 +177,11 @@ export function TasksPage() {
 										<span className="st-task-feature">{task.relatedFeatureId}</span>
 									) : null}
 									{task.kind === "pr_tracking" ? <span className="st-task-kind">PR 跟踪</span> : null}
+									{contract ? (
+										<span className="st-task-kind" data-testid={`global-task-contract-badge-${task.id}`}>
+											契约任务
+										</span>
+									) : null}
 									{task.archivedAt != null ? <span className="st-pr-chip is-stopped">已归档</span> : null}
 									{task.status === "done" && task.completion ? (
 										<CompletionBadge taskId={task.id} completion={task.completion} />
@@ -213,6 +240,7 @@ export function TasksPage() {
 										) : null}
 									</div>
 								) : null}
+								{contract ? <ContractDetails taskId={task.id} contract={contract} /> : null}
 								{task.why ? <p className="st-task-why">{task.why}</p> : null}
 								<div className="st-task-meta">
 									<Link

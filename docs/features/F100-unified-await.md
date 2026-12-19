@@ -117,7 +117,7 @@ interface TaskAwaitOutcome {
 ### 终态与唤醒
 
 - 命中 → `status="satisfied"`；`outcome = {v:1, outcomeId, generation, reason:"matched", matched, at, delivery:"pending", detail}`；
-  - owner 存在且 enabled → 写 `[任务等待] 等待条件已满足` system 消息（带 `extra.taskRef` + `extra.taskWait` + 证据）+ 
+  - owner 存在且 enabled → 写 `[任务等待] 等待条件已满足` system 消息（带 `extra.taskRef` + `extra.taskWait` + 证据）+
     `message_wake` 队列项 → 投递接受后 `delivery="delivered"`（失败保持 pending/记录错误，下一 tick 重试或等待下轮）；
   - 无 owner / owner 禁用 / thread 删除 → 只更新 wait 状态与 outcome（`delivery="not_needed"`）。
 - 过期 → `status="expired"`；`outcome.reason="expired"`；唤醒 owner（`[任务等待·超时]`，沿用现有行为）。

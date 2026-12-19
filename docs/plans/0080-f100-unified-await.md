@@ -74,4 +74,4 @@ related_features: [superagentteam/F097, superagentteam/F095, superagentteam/F096
 ## 5. Outcome
 
 - 实现完成（W1–W6）；验证记录见 `docs/reports/2026-12-19-f100-unified-await.md`。
-- PR / merge / CI / runtime 部署记录：合入后 closeout 补。
+- PR #546 merged `bc5746b57`（reviewed exact HEAD `514408b68`，砚砚 approve 无 P2/P3；CI 7/7；merge tree `02c44dbc` 与 PR head tree 一致）；post-merge push CI `50471411580` success；runtime 已部署 `bc5746b57`（bootSequence 265，无新 migration，部署前备份 `f018.db.bak-f100-runtime-20261219T0934Z`）。

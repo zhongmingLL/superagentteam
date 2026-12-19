@@ -12,7 +12,7 @@ related_features: [superagentteam/F100, superagentteam/F097, superagentteam/F095
 
 > Worktree: `/home/ming/agent/codeteam-f100-unified-await`, branch `feat/f100-unified-await`, base `33e20016e` (F099 closeout).
 > Direction: operator 2026-12-19「继续」— 按 `docs/plans/0076-taskitem-v2-sequence.md` 顺序做 F100（统一等待契约升级）。
-> PR / merge / runtime deployment 记录在合入后补（closeout）。
+> Merge: PR #546 merged `bc5746b57`（reviewed exact HEAD `514408b68`, 砚砚 approve 无 P2/P3, CI 7/7）。
 
 ## 1. 交付（W1–W6）
 
@@ -68,6 +68,10 @@ related_features: [superagentteam/F100, superagentteam/F097, superagentteam/F095
 - 回滚后：既有 `active` wait 行仍可被旧单谓词逻辑读取（`when[0]`）；新写 `baseline.prs` / `outcome.matched` /
   `extra.taskWait.matched` 被旧逻辑忽略，不破坏既有数据。
 
-## 4. Review / merge
+## 4. Review, merge & deployment
 
-- 待 review；merge / CI / runtime 记录合入后 closeout 补。
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `514408b68` —— **approve，无 P2/P3**：`wait-input.ts` 单一定义点（1..8 去重、混用拒绝、legacy 兼容）、baseline 在 wait 注册时冻结（非首次轮询懒采集；观测失败 `wait_baseline_failed` 502 不落库）、多谓词 any-of（首中即 satisfied、expiresAt 先判、单谓词失败不阻断其他谓词、成功清 `lastError`）、一次性 outcome + 单次 owner 唤醒（同事务）、无 owner 只更新、不改 status/revision/updatedAt、watcher 共享 per-tick cache；f100 11/11 本地复现。
+- **PR CI**：7/7 success（run `50470431876`：changes / verify / tests / supply-chain / mcp-conformance / e2e-browser / build-check-test）。
+- **Merge**：PR #546 merged `bc5746b57`（2026-12-19T09:34:36Z）；merge tree `02c44dbc` 与 PR head tree 一致。
+- **post-merge push CI**：`50471411580` success（7/7）。
+- **Runtime**：`superagentteam-runtime` 已更新到 `bc5746b57`（`build:offline`），重启后 running / health ready（bootSequence 265）/ `--check-write` ok / web 200 / `/api/threads` 200；无新 migration（schema 保持 25 `taskitem-v2`）；部署前备份 `f018.db.bak-f100-runtime-20261219T0934Z`（0600，integrity_check ok）。

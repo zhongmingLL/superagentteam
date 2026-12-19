@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-19：SAT 复用统一等待契约（F280 形�
 
 # F100: 统一等待契约升级 — TaskAwaitState 行为
 
-> **Status: implemented — F100 实现完成（PR 待开；review / merge 记录随后补）。** — 依赖 F097（`TaskAwaitState` 形状 + migration 025）；
+> **Status: implemented — PR #546 merged `bc5746b57`（reviewed exact HEAD `514408b68`，砚砚 approve 无 P2/P3，CI 7/7；merge tree `02c44dbc` 与 PR head tree 一致）；runtime 已部署 `bc5746b57`（bootSequence 265，无新 migration）。** — 依赖 F097（`TaskAwaitState` 形状 + migration 025）；
 > 若加 issue 等待谓词则依赖 F099。系列拆分：`docs/plans/0076-taskitem-v2-sequence.md`。
 >
 > **Mandatory pre-read：** `docs/features/F097-taskitem-v2-model.md`、`docs/features/F095-task-board.md`、

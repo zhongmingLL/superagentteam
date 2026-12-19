@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 interface MockTask {
 	id: string;
 	threadId: string;
-	kind: "work" | "pr_tracking";
+	kind: "work" | "pr_tracking" | "issue_tracking";
 	title: string;
 	why: string;
 	status: "todo" | "doing" | "blocked" | "done";
@@ -12,7 +12,8 @@ interface MockTask {
 	sourceMessageId: string | null;
 	relatedFeatureId: string | null;
 	subjectKey: string | null;
-	prTracking: {
+	automationState?: {
+		kind: "pr";
 		provider: "github";
 		repo: string;
 		number: number;
@@ -74,7 +75,6 @@ test("F095.9 task UX: linked trigger jump, add reminder from task, stop tracking
 			sourceMessageId: null,
 			relatedFeatureId: "F095",
 			subjectKey: null,
-			prTracking: null,
 			revision: 1,
 			createdAt: now - 60_000,
 			updatedAt: now - 60_000,
@@ -94,7 +94,8 @@ test("F095.9 task UX: linked trigger jump, add reminder from task, stop tracking
 			sourceMessageId: null,
 			relatedFeatureId: null,
 			subjectKey: "pr:acme/app#9",
-			prTracking: {
+			automationState: {
+				kind: "pr",
 				provider: "github",
 				repo: "acme/app",
 				number: 9,
@@ -157,11 +158,11 @@ test("F095.9 task UX: linked trigger jump, add reminder from task, stop tracking
 		const taskId = decodeURIComponent(new URL(request.url()).pathname.split("/").at(-1) ?? "");
 		const current = tasks.find((task) => task.id === taskId)!;
 		let updated = current;
-		if (typeof body.trackingStopped === "boolean" && current.prTracking) {
-			const { stoppedAt: _stoppedAt, ...rest } = current.prTracking;
+		if (typeof body.trackingStopped === "boolean" && current.automationState) {
+			const { stoppedAt: _stoppedAt, ...rest } = current.automationState;
 			updated = {
 				...current,
-				prTracking: body.trackingStopped ? { ...rest, stoppedAt: Date.now() } : rest,
+				automationState: body.trackingStopped ? { ...rest, stoppedAt: Date.now() } : rest,
 				updatedAt: Date.now(),
 			};
 		}

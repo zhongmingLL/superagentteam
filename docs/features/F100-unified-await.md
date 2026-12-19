@@ -28,6 +28,13 @@ source_decision: "operator 2026-12-19：SAT 复用统一等待契约（F280 形�
   （去掉 ownerFence/lease）。
 - F100 把 **行为** 落下来：多谓词 any-of、baseline、一次命中/过期/取消的 outcome 与投递状态、换代/替换。
 
+## F097/F100 边界
+
+- **F097（已实现）**：`TaskAwaitState` 形状 + migration 025 + **形状迁移的单谓词消费适配**（`store` / `service` / `wait.ts` /
+  web `labels.ts` 的 `when[0]` 读取与展示，行为等价、不回归）。
+- **F100（本 spec）**：多谓词 any-of、注册时 baseline 冻结、generation 换代/替换、outcome-delivery 完整语义、
+  等待 chip 增强。F100 不重做 F097 已完成的字段形状与基础消费适配。
+
 ## Goals
 
 1. `update_task` 的 `wait` 入参升级：`{ when: TaskAwaitPredicate[], expiresAt?: number }`（any-of），`wait: null` 取消；

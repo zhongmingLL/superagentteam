@@ -32,7 +32,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Your ordinary final answer is committed to this thread automatically. Do NOT call superagentteam_post_message just to publish your final answer; use it only for a separate mid-turn update or to wake another agent.",
 	"Use superagentteam_thread_context to read a bounded window before replying.",
 	"Use superagentteam_list_agents to find enabled agents outside the current thread roster by sopDefinitionId, roleId, or capabilityTier; it returns ids, names, mentions, SOP, role, and tier only (no credentials or model details).",
-	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing. Marking done records who/when and the daemon verifies observable evidence; tasks never bind execution — use superagentteam_post_message to hand off work.",
+	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done; kinds work/pr_tracking/issue_tracking). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing. Set wait on a task (github_pr or deployment_revision) to be woken once when that condition is met; the daemon never changes status. Marking done records who/when and the daemon verifies observable evidence; tasks never bind execution — use superagentteam_post_message to hand off work.",
 	"Use superagentteam_track_pr to track a GitHub PR's CI/conflict/review state as a pr_tracking task. The daemon polls `gh pr view` read-only and wakes the owner when the observed state changes; it never performs a merge or changes task status.",
 	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody.",
 	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
@@ -229,12 +229,12 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_list_tasks",
 		description:
-			"List tasks in the current thread (optional kind / status / ownerAgentId filters; limit default 50, max 200). Each task includes linkedTriggers (scheduled triggers linked via message_wake.taskId), completion (recorded who/when + system verification when done), and wait (one-shot wait condition/status when set).",
+			"List tasks in the current thread (optional kind: work/pr_tracking/issue_tracking, status, ownerAgentId filters; limit default 50, max 200). Each task includes linkedTriggers (scheduled triggers linked via message_wake.taskId), completion (recorded who/when + system verification when done), and wait (one-shot await state when set).",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
 			properties: {
-				kind: { type: "string", enum: ["work", "pr_tracking"] },
+				kind: { type: "string", enum: ["work", "pr_tracking", "issue_tracking"] },
 				status: { type: "string", enum: ["todo", "doing", "blocked", "done"] },
 				ownerAgentId: { type: "string", minLength: 1, maxLength: 200 },
 				limit: { type: "integer", minimum: 1, maximum: 200 },

@@ -220,7 +220,7 @@ describe("F095.11 task ownership & claim", () => {
 			taskId: created.id,
 			trackingStopped: true,
 		});
-		expect(stopped.prTracking?.stoppedAt).toBe(world.now());
+		expect(stopped.automationState).toMatchObject({ kind: "pr", stoppedAt: world.now() });
 	});
 });
 
@@ -244,9 +244,11 @@ describe("F095.11 completion record & verification", () => {
 			{ title: "PR merged", ownerAgentId: "a1", kind: "pr_tracking", pr: "acme/app#9" },
 			{ userId: "u1", agentId: "a1" },
 		);
+		const mergedState = merged.automationState;
+		if (mergedState?.kind !== "pr") throw new Error("expected pr automation state");
 		world.runtime.taskStore.updateTracking(
 			merged.id,
-			{ ...merged.prTracking!, state: "merged", ciStatus: "success" },
+			{ ...mergedState, state: "merged", ciStatus: "success" },
 			world.now(),
 		);
 		const done = world.runtime.a2aTools.updateTask(ctx("a1"), { taskId: merged.id, status: "done" });

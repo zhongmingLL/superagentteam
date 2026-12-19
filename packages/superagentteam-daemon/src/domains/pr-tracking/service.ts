@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import type { PrTrackingState, TaskItem } from "@superagentteam/shared/types";
+import type { PrAutomationState, TaskItem } from "@superagentteam/shared/types";
 
 import { runInTransaction } from "../../infrastructure/db/database.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
@@ -66,7 +66,7 @@ function commentIsNewer(
 
 function formatUpdate(
 	task: TaskItem,
-	next: PrTrackingState,
+	next: PrAutomationState,
 	statusChanged: boolean,
 	newComments: readonly PrObservedComment[],
 ): string {
@@ -137,9 +137,9 @@ export class PrTrackingService {
 		let changed = 0;
 		try {
 			for (const task of this.deps.tasks.listByKind("pr_tracking", 500)) {
-				const tracking = task.prTracking;
+				const tracking = task.automationState?.kind === "pr" ? task.automationState : undefined;
 				if (!tracking) continue;
-				if (tracking.stoppedAt !== undefined) continue;
+				if (tracking.stoppedAt != null) continue;
 				if (tracking.state === "merged" || tracking.state === "closed") continue;
 				try {
 					const observed = await this.fetchPr(tracking.url, fetchCache);
@@ -170,7 +170,8 @@ export class PrTrackingService {
 								kind: newestComment.kind,
 							}
 						: tracking.lastComment;
-					const next: PrTrackingState = {
+					const next: PrAutomationState = {
+						kind: "pr",
 						provider: "github",
 						repo: tracking.repo,
 						number: tracking.number,
@@ -242,7 +243,7 @@ export class PrTrackingService {
 	private appendWake(
 		task: TaskItem,
 		ownerAgentId: string,
-		next: PrTrackingState,
+		next: PrAutomationState,
 		now: number,
 		statusChanged: boolean,
 		newComments: readonly PrObservedComment[],

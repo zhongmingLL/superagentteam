@@ -26,7 +26,6 @@ function task(overrides: Partial<TaskItem> & { id: string }): TaskItem {
 		sourceMessageId: null,
 		relatedFeatureId: null,
 		subjectKey: null,
-		prTracking: null,
 		completion: null,
 		wait: null,
 		archivedAt: null,
@@ -189,7 +188,8 @@ describe("F095.5 task snapshot formatting", () => {
 			...task({ id: "task:pr", title: "PR #9", status: "doing" }),
 			kind: "pr_tracking" as const,
 			subjectKey: "pr:acme/app#9",
-			prTracking: {
+			automationState: {
+				kind: "pr" as const,
 				provider: "github" as const,
 				repo: "acme/app",
 				number: 9,

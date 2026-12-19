@@ -22,6 +22,7 @@ import { prTrackingMigration } from "./021-pr-tracking.ts";
 import { taskHarnessMigration } from "./022-task-harness.ts";
 import { taskWaitMigration } from "./023-task-wait.ts";
 import { taskHistoryArchiveMigration } from "./024-task-history-archive.ts";
+import { taskItemV2Migration } from "./025-taskitem-v2.ts";
 
 /**
  * F018 migration unit. 0005 §4.2 defines the v1 table set; migrations are
@@ -32,6 +33,12 @@ export interface ControlMigration {
 	name: string;
 	up: readonly string[];
 	down: readonly string[];
+	/**
+	 * F097: run the transaction with `PRAGMA foreign_keys=OFF` (outside the transaction),
+	 * verify `PRAGMA foreign_key_check` is empty before COMMIT, and always restore ON.
+	 * Used by table rebuilds that must not cascade-delete referencing rows (migration 025).
+	 */
+	foreignKeysOff?: boolean;
 }
 
 export const F018_MIGRATIONS: readonly ControlMigration[] = [
@@ -59,6 +66,7 @@ export const F018_MIGRATIONS: readonly ControlMigration[] = [
 	taskHarnessMigration,
 	taskWaitMigration,
 	taskHistoryArchiveMigration,
+	taskItemV2Migration,
 ];
 
 export function assertF018MigrationSet(migrations: readonly ControlMigration[]): void {

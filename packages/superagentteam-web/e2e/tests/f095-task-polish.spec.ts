@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 interface MockTask {
 	id: string;
 	threadId: string;
-	kind: "work" | "pr_tracking";
+	kind: "work" | "pr_tracking" | "issue_tracking";
 	title: string;
 	why: string;
 	status: "todo" | "doing" | "blocked" | "done";
@@ -12,7 +12,6 @@ interface MockTask {
 	sourceMessageId: string | null;
 	relatedFeatureId: string | null;
 	subjectKey: string | null;
-	prTracking: null;
 	revision: number;
 	createdAt: number;
 	updatedAt: number;
@@ -46,7 +45,6 @@ test("F095.10 task polish: edit + CAS, done pause/collapse, create task from mes
 			sourceMessageId: null,
 			relatedFeatureId: "F095",
 			subjectKey: null,
-			prTracking: null,
 			revision: 1,
 			createdAt: now - 60_000,
 			updatedAt: now - 60_000,
@@ -66,7 +64,6 @@ test("F095.10 task polish: edit + CAS, done pause/collapse, create task from mes
 			sourceMessageId: null,
 			relatedFeatureId: null,
 			subjectKey: null,
-			prTracking: null,
 			revision: 1,
 			createdAt: now - 120_000,
 			updatedAt: now - 120_000,
@@ -105,7 +102,6 @@ test("F095.10 task polish: edit + CAS, done pause/collapse, create task from mes
 				sourceMessageId: typeof body.sourceMessageId === "string" ? body.sourceMessageId : null,
 				relatedFeatureId: typeof body.relatedFeatureId === "string" ? body.relatedFeatureId : null,
 				subjectKey: null,
-				prTracking: null,
 				revision: 1,
 				createdAt: Date.now(),
 				updatedAt: Date.now(),

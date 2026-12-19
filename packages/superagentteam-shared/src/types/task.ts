@@ -4,31 +4,38 @@
 
 export type TaskStatus = "todo" | "doing" | "blocked" | "done";
 
-/** F096: work items vs GitHub PR/CI tracking tasks share the `tasks` ledger. */
-export type TaskKind = "work" | "pr_tracking";
+/**
+ * F097: Clowder-aligned task kinds.
+ * - work: ordinary / contract tasks (`entrustedWork` distinguishes them)
+ * - pr_tracking: automated PR/CI tracking (F096)
+ * - issue_tracking: automated GitHub issue tracking (schema in F097; behavior in F099)
+ */
+export type TaskKind = "work" | "pr_tracking" | "issue_tracking";
 
 export type PrCiStatus = "success" | "failure" | "pending" | "none" | "unknown";
 export type PrMergeableStatus = "mergeable" | "conflicting" | "unknown";
 export type PrReviewDecision = "approved" | "changes_requested" | "review_required" | "none" | "unknown";
 export type PrLifecycleState = "open" | "merged" | "closed" | "unknown";
 
-/** F096: last observed GitHub PR snapshot (polled by the daemon; read-only). */
-export interface PrTrackingState {
+/** F096/F097: last observed GitHub PR snapshot (polled by the daemon; read-only). */
+export interface PrAutomationState {
+	kind: "pr";
 	provider: "github";
 	repo: string;
 	number: number;
 	url: string;
 	state: PrLifecycleState;
 	title?: string;
+	headSha?: string;
 	ciStatus: PrCiStatus;
 	mergeable: PrMergeableStatus;
 	reviewDecision: PrReviewDecision;
-	headSha?: string;
-	lastCheckedAt: number;
-	lastError?: string;
 	fingerprint?: string;
+	lastCheckedAt?: number;
+	lastError?: string;
+	lastNotifiedAt?: number;
 	/** F095.9: operator stopped polling for this PR; snapshot stays frozen until resumed. */
-	stoppedAt?: number;
+	stoppedAt?: number | null;
 	/** F096 follow-up: total observed conversation comments + review bodies. */
 	commentCount?: number;
 	/** F096 follow-up: latest observed comment (shown on the PR task card). */
@@ -36,6 +43,7 @@ export interface PrTrackingState {
 	/** F096 follow-up: cursor tuple — newest processed comment (createdAt + id). */
 	commentCursorAt?: number;
 	commentCursorId?: string;
+	closedAt?: number;
 }
 
 /** F096 follow-up: one observed PR conversation comment or review body. */
@@ -46,16 +54,49 @@ export interface PrCommentSummary {
 	kind: "comment" | "review";
 }
 
+/** F097/F099: GitHub issue tracking snapshot (polling behavior lands in F099). */
+export interface IssueAutomationState {
+	kind: "issue";
+	provider: "github";
+	repo: string;
+	number: number;
+	url: string;
+	state: "open" | "closed" | "unknown";
+	title?: string;
+	authorLogin?: string;
+	lastCommentCursor?: number;
+	lastDeliveredCursor?: number;
+	lastCheckedAt?: number;
+	lastError?: string;
+	lastNotifiedAt?: number;
+	stoppedAt?: number | null;
+	closedAt?: number;
+}
+
+export type TaskAutomationState = PrAutomationState | IssueAutomationState;
+
 export type TaskCreator =
 	| { kind: "agent"; agentId: string }
 	| { kind: "operator"; userId: string }
 	| { kind: "system"; service: string };
 
+/** F097: task actor shape shared by completion and audit events. */
+export type TaskActor =
+	| { kind: "agent"; agentId: string }
+	| { kind: "operator"; userId: string }
+	| { kind: "system"; service: string };
+
 /** F095.11: who moved the task to done (a task's own write is agent or operator). */
-export type TaskCompletionActor = { kind: "agent"; agentId: string } | { kind: "operator"; userId: string };
+export type TaskCompletionActor = TaskActor;
 
 /** F095.11: how the daemon verified a completion against system-observed evidence. */
-export type TaskCompletionMethod = "pr_merged" | "pr_closed" | "gate_approved" | "operator_confirmed" | "none";
+export type TaskCompletionMethod =
+	| "pr_merged"
+	| "pr_closed"
+	| "issue_closed"
+	| "gate_approved"
+	| "operator_confirmed"
+	| "none";
 
 export interface TaskCompletionVerification {
 	status: "verified" | "unverified";
@@ -71,32 +112,56 @@ export interface TaskCompletion {
 	verification: TaskCompletionVerification;
 }
 
-/** F095.12: one-shot wait condition attached to a work task (wake owner when met). */
+// ── F097: entrusted work contract shape (Clowder EntrustedWorkV1; behavior in F098) ──
+
+export interface TaskTimeFact {
+	value: number;
+	sourceRef: string;
+}
+
+export interface EntrustedWorkV1 {
+	revision: number;
+	admission: {
+		basis: "explicit_entrustment" | "accepted_offer" | "authorized_source";
+		sourceRefs: string[];
+		idempotencyKey: string;
+		receiptRef: string;
+		admittedAt: number;
+		authorityRef?: string;
+	};
+	developmentScope?: {
+		featureRef: string;
+		phaseKey: string;
+		workUnitRef: string;
+		acceptedSourceRef: string;
+		acceptedRevision: string;
+	};
+	intendedOutcome: string;
+	time: {
+		businessDeadline?: TaskTimeFact;
+		reviewBy?: TaskTimeFact;
+		plannedStart?: TaskTimeFact;
+		actualStart?: TaskTimeFact;
+		estimatedCompletion?: TaskTimeFact;
+	};
+	progress?: { summary: string; nextStep?: string; blockerReason?: string; sourceRef: string };
+	artifactRefs: string[];
+	completion?: { recordedAt: number; artifactSnapshot?: unknown };
+	closure: {
+		condition: string;
+		expectedSignal: string;
+		state: "open" | "satisfied" | "cancelled" | "abandoned";
+		evidenceRefs: string[];
+		confirmation?: unknown;
+		disposition?: unknown;
+	};
+}
+
+// ── F097: unified await contract (F280 shape; SAT single slot, no ownerFence/lease) ──
+
+/** F095.12: one-shot wait input (set/replace via update_task). */
 export type TaskWaitSource = "github_pr" | "deployment_revision";
 export type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved";
-export type TaskWaitStatus = "active" | "satisfied" | "expired" | "cancelled";
-
-export interface TaskWaitCondition {
-	source: TaskWaitSource;
-	/** github_pr: canonical `owner/repo#123`. */
-	pr?: string;
-	/** github_pr expectation (default `merged`). */
-	expect?: TaskWaitExpectation;
-	/** deployment_revision: target commit revision (full or short sha). */
-	revision?: string;
-}
-
-export interface TaskWaitState {
-	condition: TaskWaitCondition;
-	status: TaskWaitStatus;
-	createdAt: number;
-	expiresAt?: number;
-	lastCheckedAt?: number;
-	lastError?: string;
-	satisfiedAt?: number;
-	cancelledAt?: number;
-	detail?: string;
-}
 
 /** F095.12: set/replace a wait condition via update_task. */
 export interface TaskWaitInput {
@@ -107,11 +172,49 @@ export interface TaskWaitInput {
 	expiresAt?: number;
 }
 
+export type TaskAwaitPredicate =
+	| { kind: "github_pr"; pr: string; expect: TaskWaitExpectation }
+	| { kind: "deployment_revision"; revision: string };
+
+export interface TaskAwaitBaseline {
+	capturedAt: number;
+	prHeadSha?: string;
+	ciStatus?: PrCiStatus;
+	mergeable?: PrMergeableStatus;
+	reviewDecision?: PrReviewDecision;
+	deploymentRevision?: string;
+}
+
+export interface TaskAwaitOutcome {
+	v: 1;
+	outcomeId: string;
+	generation: number;
+	reason: "matched" | "expired" | "cancelled";
+	matched?: TaskAwaitPredicate;
+	at: number;
+	delivery: "pending" | "delivered" | "suppressed" | "not_needed";
+	detail?: string;
+}
+
+export interface TaskAwaitState {
+	v: 1;
+	generation: number;
+	subjectRef: string;
+	baseline: TaskAwaitBaseline;
+	continuation: { when: TaskAwaitPredicate[]; then: "wake_owner" };
+	expiresAt?: number;
+	autoRenew: false;
+	createdAt: number;
+	status: "active" | "satisfied" | "expired" | "cancelled";
+	lastCheckedAt?: number;
+	lastError?: string;
+	outcome?: TaskAwaitOutcome;
+}
+
+export type TaskWaitStatus = TaskAwaitState["status"];
+
 /** F095.13: append-only task history / audit events. */
-export type TaskEventActor =
-	| { kind: "agent"; agentId: string }
-	| { kind: "operator"; userId: string }
-	| { kind: "system"; service: string };
+export type TaskEventActor = TaskActor;
 
 export type TaskEventKind =
 	| "created"
@@ -151,7 +254,7 @@ export interface TaskEventListResult {
 export interface TaskItem {
 	id: string;
 	threadId: string;
-	/** F096: `work` (default) or `pr_tracking`. */
+	/** F097: `work` (ordinary/contract), `pr_tracking`, or `issue_tracking`. */
 	kind: TaskKind;
 	title: string;
 	/** Context / acceptance hint for whoever picks the task up. */
@@ -160,23 +263,37 @@ export interface TaskItem {
 	/** Optional single assignee; records intent only (no implicit wake). */
 	ownerAgentId: string | null;
 	createdBy: TaskCreator;
+	/** F097: user who owns the task (from auth / thread owner; backfilled by migration 025). */
+	userId?: string;
 	/** Message that triggered creation (traceability), when known. */
 	sourceMessageId: string | null;
 	/** Optional plain F-number reference (v1 does not enforce a dispatch gate). */
 	relatedFeatureId: string | null;
-	/** F096: dedup key for tracked PRs, e.g. `pr:owner/repo#123`. */
+	/** F096: dedup key for tracked PRs/issues, e.g. `pr:owner/repo#123`. */
 	subjectKey: string | null;
-	/** F096: last observed PR/CI state for `kind=pr_tracking`. */
-	prTracking: PrTrackingState | null;
+	/** F097: contract shape for contract tasks (`kind=work` + entrustedWork); behavior lands in F098. */
+	entrustedWork?: EntrustedWorkV1;
+	/** F097: PR/Issue tracking snapshot; present only for tracking kinds. */
+	automationState?: TaskAutomationState;
 	/** F095.11: completion record + system verification; null while not done. */
 	completion: TaskCompletion | null;
-	/** F095.12: one-shot wait condition (work tasks); null when none. */
-	wait: TaskWaitState | null;
+	/** F097: unified await state (work tasks); null when none. */
+	wait: TaskAwaitState | null;
 	/** F095.13: set when an operator archives a done task; null = active. */
 	archivedAt: number | null;
 	revision: number;
 	createdAt: number;
 	updatedAt: number;
+}
+
+/** F097: ordinary task = kind work without entrustedWork. */
+export function isOrdinaryTask(task: Pick<TaskItem, "kind" | "entrustedWork">): boolean {
+	return task.kind === "work" && task.entrustedWork == null;
+}
+
+/** F097: contract task = kind work with entrustedWork. */
+export function isContractTask(task: Pick<TaskItem, "kind" | "entrustedWork">): boolean {
+	return task.kind === "work" && task.entrustedWork != null;
 }
 
 /** F095: read-only projection of scheduled triggers linked to a task (`message_wake.taskId`). */

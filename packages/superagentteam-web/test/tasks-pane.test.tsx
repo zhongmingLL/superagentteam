@@ -24,7 +24,6 @@ const TASK: TaskView = {
 	sourceMessageId: "msg:source-1",
 	relatedFeatureId: "F095",
 	subjectKey: null,
-	prTracking: null,
 	completion: null,
 	wait: null,
 	archivedAt: null,
@@ -41,7 +40,8 @@ const PR_TASK: TaskView = {
 	title: "acme/app#9",
 	relatedFeatureId: null,
 	subjectKey: "pr:acme/app#9",
-	prTracking: {
+	automationState: {
+		kind: "pr",
 		provider: "github",
 		repo: "acme/app",
 		number: 9,
@@ -55,6 +55,12 @@ const PR_TASK: TaskView = {
 	},
 	linkedTriggers: [],
 };
+
+function prState(task: TaskView) {
+	const state = task.automationState;
+	if (!state || state.kind !== "pr") throw new Error("expected pr automation state");
+	return state;
+}
 
 describe("F095 TasksPane", () => {
 	let create: ReturnType<typeof vi.fn>;
@@ -197,7 +203,7 @@ describe("F095 TasksPane", () => {
 
 		useTasksStore.setState({
 			threadId: "t1",
-			tasks: [{ ...PR_TASK, prTracking: { ...PR_TASK.prTracking!, stoppedAt: 123 } }],
+			tasks: [{ ...PR_TASK, automationState: { ...prState(PR_TASK), stoppedAt: 123 } }],
 			total: 1,
 			status: "ready",
 		});
@@ -213,8 +219,8 @@ describe("F095 TasksPane", () => {
 		const checkedAt = Date.now() - 30_000;
 		const withComments: TaskView = {
 			...PR_TASK,
-			prTracking: {
-				...PR_TASK.prTracking!,
+			automationState: {
+				...prState(PR_TASK),
 				lastCheckedAt: checkedAt,
 				commentCount: 3,
 				lastComment: {
@@ -363,9 +369,17 @@ describe("F095 TasksPane", () => {
 			title: "等 PR 合并",
 			status: "blocked",
 			wait: {
-				condition: { source: "github_pr", pr: "acme/app#9", expect: "merged" },
-				status: "active",
+				v: 1,
+				generation: 1,
+				subjectRef: "task:wait",
+				baseline: { capturedAt: 1_000 },
+				continuation: {
+					when: [{ kind: "github_pr", pr: "acme/app#9", expect: "merged" }],
+					then: "wake_owner",
+				},
+				autoRenew: false,
 				createdAt: 1_000,
+				status: "active",
 				lastCheckedAt: 2_000,
 			},
 		};

@@ -39,7 +39,6 @@ const TASK: TaskView = {
 	sourceMessageId: null,
 	relatedFeatureId: "F095",
 	subjectKey: null,
-	prTracking: null,
 	completion: null,
 	wait: null,
 	archivedAt: null,

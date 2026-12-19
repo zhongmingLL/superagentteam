@@ -22,7 +22,6 @@ function task(overrides: Partial<GlobalTaskView> = {}): GlobalTaskView {
 		sourceMessageId: null,
 		relatedFeatureId: "F095",
 		subjectKey: null,
-		prTracking: null,
 		completion: null,
 		wait: null,
 		archivedAt: null,
@@ -45,7 +44,8 @@ const PR_TASK = task({
 	relatedFeatureId: null,
 	subjectKey: "pr:acme/app#9",
 	linkedTriggers: [{ triggerId: "sched:1", kind: "once", status: "active", enabled: true, nextFireAt: null }],
-	prTracking: {
+	automationState: {
+		kind: "pr",
 		provider: "github",
 		repo: "acme/app",
 		number: 9,

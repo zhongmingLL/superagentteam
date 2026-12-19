@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { resolveDataDir } from "../../shared/env.ts";
-import { assertF018MigrationSet, F018_MIGRATIONS } from "./migrations/index.ts";
+import { assertF018MigrationSet, type ControlMigration, F018_MIGRATIONS } from "./migrations/index.ts";
 
 /**
  * F018 greenfield database harness.
@@ -71,6 +71,43 @@ export class F018Database {
 		return rows.map((row) => ({ version: row.version, name: row.name, applied_at: row.applied_at }));
 	}
 
+	/**
+	 * Runs one migration in a single transaction.
+	 * F097: when `foreignKeysOff` is set, the pragma is toggled OUTSIDE the transaction
+	 * (it is a no-op inside), `PRAGMA foreign_key_check` must be empty before COMMIT, and
+	 * the pragma is always restored to ON afterwards.
+	 */
+	private runMigration(migration: ControlMigration, apply: () => void): void {
+		if (migration.foreignKeysOff) {
+			this.db.exec("PRAGMA foreign_keys = OFF");
+			try {
+				this.db.exec("BEGIN IMMEDIATE");
+				try {
+					apply();
+					const violations = this.db.prepare("PRAGMA foreign_key_check").all();
+					if (violations.length > 0) {
+						throw new Error(`f018_foreign_key_check_failed: ${migration.name} (${violations.length} row(s))`);
+					}
+					this.db.exec("COMMIT");
+				} catch (error) {
+					this.db.exec("ROLLBACK");
+					throw error;
+				}
+			} finally {
+				this.db.exec("PRAGMA foreign_keys = ON");
+			}
+			return;
+		}
+		this.db.exec("BEGIN IMMEDIATE");
+		try {
+			apply();
+			this.db.exec("COMMIT");
+		} catch (error) {
+			this.db.exec("ROLLBACK");
+			throw error;
+		}
+	}
+
 	/** Applies all pending migrations in order; each migration is one transaction. */
 	migrateUp(): number {
 		assertF018MigrationSet(F018_MIGRATIONS);
@@ -78,18 +115,13 @@ export class F018Database {
 		let count = 0;
 		for (const migration of F018_MIGRATIONS) {
 			if (applied.has(migration.version)) continue;
-			this.db.exec("BEGIN IMMEDIATE");
-			try {
+			this.runMigration(migration, () => {
 				for (const statement of migration.up) this.db.exec(statement);
 				this.db
 					.prepare("INSERT INTO f018_schema_migrations (version, name, applied_at) VALUES (?, ?, ?)")
 					.run(migration.version, migration.name, Date.now());
-				this.db.exec("COMMIT");
-				count += 1;
-			} catch (error) {
-				this.db.exec("ROLLBACK");
-				throw error;
-			}
+			});
+			count += 1;
 		}
 		return count;
 	}
@@ -102,15 +134,10 @@ export class F018Database {
 		const migration = F018_MIGRATIONS.find((m) => m.version === latest.version);
 		if (!migration) throw new Error(`f018_migration_unknown_version: ${latest.version}`);
 		if (migration.down.length === 0) throw new Error(`f018_migration_no_down: ${migration.name}`);
-		this.db.exec("BEGIN IMMEDIATE");
-		try {
+		this.runMigration(migration, () => {
 			for (const statement of migration.down) this.db.exec(statement);
 			this.db.prepare("DELETE FROM f018_schema_migrations WHERE version = ?").run(migration.version);
-			this.db.exec("COMMIT");
-		} catch (error) {
-			this.db.exec("ROLLBACK");
-			throw error;
-		}
+		});
 		return true;
 	}
 

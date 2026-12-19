@@ -101,6 +101,7 @@ interface EntrustedWorkV1 {
     `acceptedSourceRef`、`acceptedRevision`（40-hex）校验；`relatedFeatureId` 必填且等于 `featureRef` 的 `F` 号；
   - `time` 各事实必须带 `sourceRef`；未知时间留空（不猜）。
 - 幂等：同一 `admission.idempotencyKey` 重试 → 返回同一任务（`subjectKey = entrusted:<sha256(idempotencyKey)>`），不重复建。
+  - `receiptRef`：SAT 无 custody 回执；按 `task:receipt:entrusted:<sha256(idempotencyKey)>:1` 生成（本地合同回执标识）。
 - 事件：`created`（detail 含 `contract: true`）。
 
 ### 2. 更新

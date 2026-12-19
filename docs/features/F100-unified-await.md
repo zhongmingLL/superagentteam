@@ -62,7 +62,7 @@ type TaskAwaitPredicate =
 interface TaskAwaitState {
   v: 1;
   generation: number;
-  subjectRef: string;                 // "task:<taskId>"
+  subjectRef: string;                 // 任务 id 本身（"task:<uuid>"）
   baseline: TaskAwaitBaseline;        // 注册时冻结的观测快照
   continuation: { when: TaskAwaitPredicate[]; then: "wake_owner" };
   expiresAt?: number;

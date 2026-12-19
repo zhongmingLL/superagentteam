@@ -63,4 +63,4 @@ inline review comments、评论分页与停止/恢复体验。**无新 migration
 ## 5. Outcome
 
 - 实现完成（W1–W5）；验证记录见 `docs/reports/2026-12-19-f101-pr-tracking.md`。
-- PR / merge / CI / runtime 部署记录：合入后 closeout 补。
+- PR #548 merged `d0f9609e`（reviewed exact HEAD `ffbcb6a02`，砚砚 approve 无 P1/P2；CI 7/7；merge tree `b2036b47` 与 PR head tree 一致）；post-merge push CI `50479375451` success；runtime 已部署 `d0f9609e`（bootSequence 267，无新 migration，部署前备份 `f018.db.bak-f101-runtime-20261219T1102Z`）。

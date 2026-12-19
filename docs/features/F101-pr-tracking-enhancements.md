@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-19「继续」— 按 docs/plans/0076-taskite
 
 # F101: PR 跟踪增强 — inline review comments、评论分页、停止/恢复体验
 
-> **Status: implemented — F101 实现完成（PR 待开；review / merge 记录随后补）。** — 依赖 F096（PR 跟踪基础）与 F097（TaskItem v2 模型）；
+> **Status: implemented — PR #548 merged `d0f9609e`（reviewed exact HEAD `ffbcb6a02`，砚砚 approve 无 P1/P2，CI 7/7；merge tree `b2036b47` 与 PR head tree 一致）；runtime 已部署 `d0f9609e`（bootSequence 267，无新 migration）。** — 依赖 F096（PR 跟踪基础）与 F097（TaskItem v2 模型）；
 > 系列拆分：`docs/plans/0076-taskitem-v2-sequence.md`。
 >
 > **Mandatory pre-read：** `docs/features/F096-pr-ci-tracking.md`、`docs/features/F097-taskitem-v2-model.md`、

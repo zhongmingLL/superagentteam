@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
 import type {
+	DispatchGateState,
 	EntrustedWorkV1,
 	TaskAutomationState,
 	TaskAwaitState,
@@ -30,6 +31,8 @@ interface TaskRow {
 	user_id: string | null;
 	source_message_id: string | null;
 	related_feature_id: string | null;
+	detected_feature_ids_json: string | null;
+	dispatch_gate_json: string | null;
 	subject_key: string | null;
 	automation_state_json: string | null;
 	completion_json: string | null;
@@ -59,6 +62,10 @@ export interface CreateTaskRecordInput {
 	userId?: string | null;
 	sourceMessageId: string | null;
 	relatedFeatureId: string | null;
+	/** F103: auto-extracted feature IDs (JSON array, informational). */
+	detectedFeatureIds?: string[] | null;
+	/** F103: dispatch gate state (server-verified for dispatched). */
+	dispatchGate?: DispatchGateState | null;
 	subjectKey?: string | null;
 	automationState?: TaskAutomationState | null;
 	entrustedWork?: EntrustedWorkV1 | null;
@@ -73,6 +80,8 @@ export interface UpdateTaskRecordPatch {
 	status?: TaskStatus;
 	ownerAgentId?: string | null;
 	relatedFeatureId?: string | null;
+	/** F103: dispatch gate patch (create/update). */
+	dispatchGate?: DispatchGateState | null;
 	completion?: TaskCompletion | null;
 	wait?: TaskAwaitState | null;
 	archivedAt?: number | null;
@@ -163,6 +172,10 @@ function mapTask(row: TaskRow): TaskItem {
 		...(row.user_id !== null && row.user_id !== undefined ? { userId: row.user_id } : {}),
 		sourceMessageId: row.source_message_id,
 		relatedFeatureId: row.related_feature_id,
+		...(row.detected_feature_ids_json
+			? { detectedFeatureIds: JSON.parse(row.detected_feature_ids_json) as string[] }
+			: {}),
+		...(row.dispatch_gate_json ? { dispatchGate: JSON.parse(row.dispatch_gate_json) as DispatchGateState } : {}),
 		subjectKey: row.subject_key ?? null,
 		...(row.entrusted_work_json ? { entrustedWork: JSON.parse(row.entrusted_work_json) as EntrustedWorkV1 } : {}),
 		...(row.automation_state_json
@@ -204,9 +217,10 @@ export class TaskStore {
 			.prepare(
 				`INSERT INTO tasks (
 					task_id, thread_id, kind, title, why, status, owner_agent_id, created_by_json, user_id,
-					source_message_id, related_feature_id, subject_key, automation_state_json,
+					source_message_id, related_feature_id, detected_feature_ids_json, dispatch_gate_json,
+					subject_key, automation_state_json,
 					entrusted_work_json, execution_ref_json, owner_revision, revision, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)`,
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)`,
 			)
 			.run(
 				taskId,
@@ -220,6 +234,8 @@ export class TaskStore {
 				input.userId ?? null,
 				input.sourceMessageId,
 				input.relatedFeatureId,
+				input.detectedFeatureIds?.length ? JSON.stringify(input.detectedFeatureIds) : null,
+				input.dispatchGate ? JSON.stringify(input.dispatchGate) : null,
 				input.subjectKey ?? null,
 				input.automationState ? JSON.stringify(input.automationState) : null,
 				input.entrustedWork ? JSON.stringify(input.entrustedWork) : null,
@@ -416,6 +432,8 @@ export class TaskStore {
 			status: patch.status ?? current.status,
 			ownerAgentId: patch.ownerAgentId !== undefined ? patch.ownerAgentId : current.ownerAgentId,
 			relatedFeatureId: patch.relatedFeatureId !== undefined ? patch.relatedFeatureId : current.relatedFeatureId,
+			detectedFeatureIds: current.detectedFeatureIds ?? null,
+			dispatchGate: patch.dispatchGate !== undefined ? patch.dispatchGate : (current.dispatchGate ?? null),
 			completion: patch.completion !== undefined ? patch.completion : current.completion,
 			wait: patch.wait !== undefined ? patch.wait : current.wait,
 			archivedAt: patch.archivedAt !== undefined ? patch.archivedAt : current.archivedAt,
@@ -437,6 +455,7 @@ export class TaskStore {
 		this.db
 			.prepare(
 				`UPDATE tasks SET title = ?, why = ?, status = ?, owner_agent_id = ?, related_feature_id = ?,
+					detected_feature_ids_json = ?, dispatch_gate_json = ?,
 					completion_json = ?, wait_json = ?, archived_at = ?, entrusted_work_json = ?,
 					execution_ref_json = ?, owner_revision = ?, owner_changed_at = ?, last_applied_handoff_message_ref = ?,
 					last_nudge_at = NULL, nudge_count = 0,
@@ -448,6 +467,10 @@ export class TaskStore {
 				next.status,
 				next.ownerAgentId,
 				next.relatedFeatureId,
+				next.detectedFeatureIds && next.detectedFeatureIds.length > 0
+					? JSON.stringify(next.detectedFeatureIds)
+					: null,
+				next.dispatchGate ? JSON.stringify(next.dispatchGate) : null,
 				next.completion ? JSON.stringify(next.completion) : null,
 				next.wait ? JSON.stringify(next.wait) : null,
 				next.archivedAt,

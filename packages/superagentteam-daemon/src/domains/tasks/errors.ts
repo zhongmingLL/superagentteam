@@ -12,7 +12,8 @@ export type TaskErrorCode =
 	| "wait_baseline_failed"
 	| "task_execution_active"
 	| "task_assignment_changed"
-	| "task_closed";
+	| "task_closed"
+	| "dispatch_evidence_invalid";
 
 export class TaskError extends Error {
 	readonly code: TaskErrorCode;

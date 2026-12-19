@@ -1,5 +1,5 @@
 import type { TaskView } from "@superagentteam/shared/types";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TasksPane } from "@/components/tasks/TasksPane";
@@ -763,5 +763,74 @@ describe("F095 TasksPane", () => {
 		fireEvent.change(screen.getByLabelText("Issue 链接或引用"), { target: { value: "acme/app#13" } });
 		fireEvent.click(screen.getByRole("button", { name: "开始跟踪" }));
 		await waitFor(() => expect(create).toHaveBeenCalledWith({ issue: "acme/app#13" }));
+	});
+
+	it("shows F103 dispatch gate chips and summarizes dispatch_gate history", async () => {
+		const gated: TaskView = {
+			...TASK,
+			id: "task:gated",
+			title: "修 F073",
+			detectedFeatureIds: ["F073"],
+			dispatchGate: {
+				status: "missing",
+				suggestedAction: {
+					type: "cross_post",
+					featureId: "F073",
+					reason: "Task references F073 outside the current feature scope",
+					source: "dispatch_gate",
+				},
+			},
+		};
+		const dispatched: TaskView = {
+			...TASK,
+			id: "task:dispatched",
+			title: "已投递归口",
+			dispatchGate: {
+				status: "dispatched",
+				dispatchedThreadId: "thread:owner-f073",
+				dispatchedMessageId: "msg:dispatch-1",
+			},
+		};
+		const notDispatched: TaskView = {
+			...TASK,
+			id: "task:not-dispatched",
+			title: "仅依赖引用",
+			dispatchGate: { status: "not_dispatched", reason: "仅依赖引用，无需派发" },
+		};
+		useTasksStore.setState({
+			threadId: "t1",
+			tasks: [gated, dispatched, notDispatched],
+			events: {
+				"task:gated": [
+					{
+						id: "ev:dispatch",
+						taskId: "task:gated",
+						threadId: "t1",
+						at: 2_000,
+						actor: { kind: "agent" as const, agentId: "a1" },
+						kind: "dispatch_gate" as const,
+						detail: { from: "missing", to: "dispatched", dispatchedThreadId: "thread:owner-f073" },
+						revision: 2,
+					},
+				],
+			},
+			total: 3,
+			status: "ready",
+		});
+		render(<TasksPane threadId="t1" agents={agents} />);
+		expect(screen.getByTestId("task-dispatch-task:gated")).toHaveTextContent("待派发");
+		expect(screen.getByTestId("task-dispatch-task:gated")).toHaveAttribute(
+			"title",
+			expect.stringContaining("F073"),
+		);
+		expect(screen.getByTestId("task-dispatch-task:dispatched")).toHaveTextContent(
+			"已派发 → thread:owner-f073",
+		);
+		expect(screen.getByTestId("task-dispatch-task:not-dispatched")).toHaveTextContent("未派发");
+		const gatedCard = screen.getByTestId("task-item-task:gated");
+		fireEvent.click(within(gatedCard).getByRole("button", { name: "历史" }));
+		await waitFor(() =>
+			expect(screen.getByTestId("task-history-task:gated")).toHaveTextContent("派发门禁 → 已派发"),
+		);
 	});
 });

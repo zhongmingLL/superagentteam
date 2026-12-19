@@ -8,6 +8,7 @@ import {
 	PR_REVIEW_LABELS,
 	PR_STATE_LABELS,
 	commentLocationLabel,
+	dispatchGateSummary,
 	isTerminalPrState,
 	taskEventActorLabel,
 	taskEventSummary,
@@ -368,6 +369,7 @@ export function TasksPane({
 	const renderTask = (task: TaskView) => {
 		const prState = task.automationState?.kind === "pr" ? task.automationState : null;
 		const issueState = task.automationState?.kind === "issue" ? task.automationState : null;
+		const dispatch = task.dispatchGate ? dispatchGateSummary(task.dispatchGate) : null;
 		const lastCheckedAt = prState?.lastCheckedAt ?? 0;
 		const issueCheckedAt = issueState?.lastCheckedAt ?? 0;
 		const prTerminal = prState ? isTerminalPrState(prState.state) : false;
@@ -391,6 +393,17 @@ export function TasksPane({
 				</select>
 				<span className="st-task-title">{task.title}</span>
 				{task.relatedFeatureId ? <span className="st-task-feature">{task.relatedFeatureId}</span> : null}
+				{dispatch ? (
+					<span
+						className={`st-task-dispatch is-${dispatch.status}`}
+						data-testid={`task-dispatch-${task.id}`}
+						title={[dispatch.title, task.detectedFeatureIds?.length ? `检测到 ${task.detectedFeatureIds.join(", ")}` : ""]
+							.filter(Boolean)
+							.join(" · ")}
+					>
+						{dispatch.label}
+					</span>
+				) : null}
 				{task.kind === "issue_tracking" ? <span className="st-task-kind">Issue 跟踪</span> : null}
 				{task.executionRef ? (
 					<span

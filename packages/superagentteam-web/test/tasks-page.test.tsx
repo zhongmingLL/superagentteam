@@ -291,6 +291,41 @@ describe("F095.8 TasksPage", () => {
 		expect(screen.getByTestId("global-task-execution-task:busy")).toHaveTextContent("执行中");
 	});
 
+	it("renders F103 dispatch gate chips on the global page", async () => {
+		const gated = task({
+			id: "task:gated",
+			detectedFeatureIds: ["F073"],
+			dispatchGate: {
+				status: "missing",
+				suggestedAction: {
+					type: "cross_post",
+					featureId: "F073",
+					reason: "Task references F073 outside the current feature scope",
+					source: "dispatch_gate",
+				},
+			},
+		});
+		const dispatched = task({
+			id: "task:dispatched",
+			dispatchGate: {
+				status: "dispatched",
+				dispatchedThreadId: "thread:owner-f073",
+				dispatchedMessageId: "msg:1",
+			},
+		});
+		const load = vi.fn(async () => true);
+		useGlobalTasksStore.setState({ tasks: [gated, dispatched], total: 2, status: "ready", load });
+		render(
+			<MemoryRouter>
+				<TasksPage />
+			</MemoryRouter>,
+		);
+		expect(screen.getByTestId("global-task-dispatch-task:gated")).toHaveTextContent("待派发");
+		expect(screen.getByTestId("global-task-dispatch-task:dispatched")).toHaveTextContent(
+			"已派发 → thread:owner-f073",
+		);
+	});
+
 	it("enables the Tasks entry in the navigation rail", () => {
 		render(
 			<MemoryRouter initialEntries={["/"]}>

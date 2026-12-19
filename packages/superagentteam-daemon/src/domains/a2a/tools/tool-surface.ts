@@ -39,6 +39,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Use superagentteam_track_pr to track a GitHub PR's CI/conflict/review state as a pr_tracking task. The daemon polls `gh pr view` read-only and wakes the owner when the observed state changes; it never performs a merge or changes task status.",
 	"Use superagentteam_track_issue to track a GitHub issue's state/comments as an issue_tracking task. The daemon polls `gh issue view` read-only and wakes the owner when the issue state changes or new comments appear; it never writes to GitHub and never changes task status.",
 	"Use superagentteam_create_task with entrustedWork for a contract task (admission sourceRefs must cite same-thread user messages; developmentScope pins feature/phase/revision; intendedOutcome + closure.condition/expectedSignal). Update progress/time/artifactRefs via superagentteam_update_task (expectedRevision required; developmentScope is immutable). Close a contract task with superagentteam_close_contract_task: state=satisfied needs evidenceRefs; cancelled/abandoned need disposition. Open contract tasks cannot be marked done via update_task.",
+	"F103 dispatch gate: work tasks auto-detect F-IDs from title + why. Pass currentFeatureId to exclude your current feature; if external F-IDs remain and dispatchGate is omitted, the task persists dispatchGate.status='missing' with a dispatchGateWarning. Resolve it by cross-posting with superagentteam_cross_post_message + dispatch:{taskId} (resolves the gate in the same transaction), or call superagentteam_update_task with dispatchGate {status:'dispatched', dispatchedThreadId, dispatchedMessageId} (server-verified against a real cross-post from this thread) or {status:'not_dispatched', reason}.",
 	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody.",
 	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
 	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
@@ -62,6 +63,28 @@ const AGENT_TARGET_SCHEMA = {
 	properties: {
 		kind: { type: "string", const: "agent" },
 		id: { type: "string", minLength: 1 },
+	},
+} as const;
+
+const DISPATCH_GATE_SCHEMA = {
+	type: "object",
+	additionalProperties: false,
+	required: ["status"],
+	properties: {
+		status: { type: "string", enum: ["dispatched", "not_dispatched"] },
+		dispatchedThreadId: { type: "string", minLength: 1, maxLength: 200 },
+		dispatchedMessageId: { type: "string", minLength: 1, maxLength: 300 },
+		reason: { type: "string", minLength: 1, maxLength: 600 },
+	},
+} as const;
+
+const TASK_DISPATCH_SCHEMA = {
+	type: "object",
+	additionalProperties: false,
+	required: ["taskId"],
+	properties: {
+		taskId: { type: "string", minLength: 1, maxLength: 200 },
+		action: { type: "string", enum: ["implement", "review", "investigate"] },
 	},
 } as const;
 
@@ -217,7 +240,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_post_message",
 		description:
-			"Write a separate durable message to the current thread or wake one agent. Your ordinary final response is already committed as the thread reply — do NOT call this just to publish your final answer. Use for a proactive mid-turn update or to wake one agent; empty targets are message-only. On SOP-bound threads a role target ({kind:'role', id:'architect'|'coder'|'reviewer'|'acceptor', requiredCapability?:'light'|'standard'|'strong', excludeAgentIds?:string[]}) is resolved daemon-side: lead architect, coder by task difficulty, reviewer/acceptor by model diversity; excludeAgentIds skips agents (e.g. a hard-failed coder when handing off again). Text @ does not route.",
+			"Write a separate durable message to the current thread or wake one agent. Your ordinary final response is already committed as the thread reply — do NOT call this just to publish your final answer. Use for a proactive mid-turn update or to wake one agent; empty targets are message-only. On SOP-bound threads a role target ({kind:'role', id:'architect'|'coder'|'reviewer'|'acceptor', requiredCapability?:'light'|'standard'|'strong', excludeAgentIds?:string[]}) is resolved daemon-side: lead architect, coder by task difficulty, reviewer/acceptor by model diversity; excludeAgentIds skips agents (e.g. a hard-failed coder when handing off again). Text @ does not route. Optional dispatch:{taskId, action?:'implement'|'review'|'investigate'} turns the message into a task-linked dispatch: requires exactly one agent target and a non-done work task in this thread owned by the caller or unassigned; prepends [任务派发], carries extra.taskRef/extra.taskDispatch, and wakes the target (same-thread dispatch does not change owner — use handoff_task for that).",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -226,13 +249,14 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				targets: { type: "array", items: POST_TARGET_SCHEMA },
 				bodyMd: { type: "string", minLength: 1, maxLength: 32 * 1024 },
 				replyTo: { type: "string", minLength: 1 },
+				dispatch: TASK_DISPATCH_SCHEMA,
 			},
 		},
 	},
 	{
 		name: "superagentteam_cross_post_message",
 		description:
-			"Write a separate durable message to another thread and optionally wake one agent there (agent targets only). Use for cross-thread notifications, not to publish your final reply in the current thread. Text @ does not route.",
+			"Write a separate durable message to another thread and optionally wake one agent there (agent targets only). Use for cross-thread notifications, not to publish your final reply in the current thread. Text @ does not route. Optional dispatch:{taskId, action?:'implement'|'review'|'investigate'} marks a task-linked cross-thread dispatch: requires exactly one agent target and a non-done work task in the caller's thread (owned by caller or unassigned); prepends [任务派发], carries extra.taskRef/extra.taskDispatch, wakes the target, and resolves the source task's dispatchGate to dispatched in the same transaction.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -242,6 +266,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				targets: { type: "array", items: AGENT_TARGET_SCHEMA },
 				bodyMd: { type: "string", minLength: 1, maxLength: 32 * 1024 },
 				replyTo: { type: "string", minLength: 1 },
+				dispatch: TASK_DISPATCH_SCHEMA,
 			},
 		},
 	},
@@ -314,7 +339,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_create_task",
 		description:
-			"Create a thread-scoped task (work item) to track persistent work across turns and sessions. Pure tracking: no wake, no queue entry, no execution binding — use superagentteam_post_message to hand off work. Optional ownerAgentId assigns an owner; leave it empty to create an unassigned task that any agent can claim. Pass entrustedWork to create a contract task (kind=work): admission.sourceRefs must cite same-thread user messages (message:<id>), admission.idempotencyKey deduplicates retries (subjectKey=entrusted:<sha256>), developmentScope requires relatedFeatureId matching featureRef, and closure.condition/expectedSignal define acceptance. Contract tasks close only via superagentteam_close_contract_task. Returns the created task (id, status, owner, revision).",
+			"Create a thread-scoped task (work item) to track persistent work across turns and sessions. Pure tracking: no wake, no queue entry, no execution binding — use superagentteam_post_message to hand off work. Optional ownerAgentId assigns an owner; leave it empty to create an unassigned task that any agent can claim. Pass entrustedWork to create a contract task (kind=work): admission.sourceRefs must cite same-thread user messages (message:<id>), admission.idempotencyKey deduplicates retries (subjectKey=entrusted:<sha256>), developmentScope requires relatedFeatureId matching featureRef, and closure.condition/expectedSignal define acceptance. Contract tasks close only via superagentteam_close_contract_task. F103 dispatch gate: F-IDs in title+why are auto-detected into detectedFeatureIds; pass currentFeatureId for your current scope. If external F-IDs remain and dispatchGate is omitted, the task is created with dispatchGate.status='missing' + a dispatchGateWarning. Provide dispatchGate {status:'dispatched', dispatchedThreadId, dispatchedMessageId} (server-verified against a real cross-post from this thread) or {status:'not_dispatched', reason}. Returns the created task (id, status, owner, revision, detectedFeatureIds, dispatchGate).",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -324,6 +349,8 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				why: { type: "string", maxLength: 2_000 },
 				ownerAgentId: { type: "string", minLength: 1, maxLength: 200 },
 				relatedFeatureId: { type: "string", minLength: 1, maxLength: 120, pattern: "^F\\d+$" },
+				currentFeatureId: { type: "string", minLength: 1, maxLength: 120, pattern: "^F\\d+$" },
+				dispatchGate: DISPATCH_GATE_SCHEMA,
 				entrustedWork: ENTRUSTED_WORK_CREATE_SCHEMA,
 			},
 		},
@@ -331,7 +358,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_update_task",
 		description:
-			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId, wait, or contract progress/time/artifactRefs via entrustedWork). Contract tasks (entrustedWork present) cannot be marked done here — close them via superagentteam_close_contract_task; developmentScope is immutable; contract updates require expectedRevision. Ownership: only the task's owner or the operator can update an assigned task; any agent may claim an unassigned task by setting status=doing (the caller becomes owner) or assign it explicitly. The owner may reassign ownerAgentId (null releases). Pass expectedRevision for compare-and-swap. Optional wait sets/replaces a one-shot any-of await on a work task: {when:[{kind:'github_pr', pr:'owner/repo#123', expect:'merged'|'closed'|'ci_success'|'review_approved'} or {kind:'deployment_revision', revision:'<sha>'}, ...], expiresAt?}. Registration freezes the PR/deployment baseline (fails closed if the observation fails) and increments generation, replacing any active wait; the daemon wakes the owner once when any predicate matches or when it expires, never changing task status. The legacy single condition {source:'github_pr', pr, expect} or {source:'deployment_revision', revision} is still accepted but deprecated. Pass wait=null to cancel an active wait; marking done also cancels it. Marking done records who/when and the daemon verifies observable evidence (PR merged/closed or an approved SOP gate) — the task card shows verified vs agent-declared. Marking done also pauses active linked scheduled triggers (resume them manually in Schedule; reopening does not auto-resume). Pure tracking: no execution binding.",
+			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId, wait, dispatchGate, or contract progress/time/artifactRefs via entrustedWork). Contract tasks (entrustedWork present) cannot be marked done here — close them via superagentteam_close_contract_task; developmentScope is immutable; contract updates require expectedRevision. Ownership: only the task's owner or the operator can update an assigned task; any agent may claim an unassigned task by setting status=doing (the caller becomes owner) or assign it explicitly. The owner may reassign ownerAgentId (null releases). Pass expectedRevision for compare-and-swap. Optional wait sets/replaces a one-shot any-of await on a work task: {when:[{kind:'github_pr', pr:'owner/repo#123', expect:'merged'|'closed'|'ci_success'|'review_approved'} or {kind:'deployment_revision', revision:'<sha>'}, ...], expiresAt?}. Registration freezes the PR/deployment baseline (fails closed if the observation fails) and increments generation, replacing any active wait; the daemon wakes the owner once when any predicate matches or when it expires, never changing task status. The legacy single condition {source:'github_pr', pr, expect} or {source:'deployment_revision', revision} is still accepted but deprecated. Pass wait=null to cancel an active wait; marking done also cancels it. Marking done records who/when and the daemon verifies observable evidence (PR merged/closed or an approved SOP gate) — the task card shows verified vs agent-declared. Marking done also pauses active linked scheduled triggers (resume them manually in Schedule; reopening does not auto-resume). F103: pass dispatchGate to resolve a missing gate — {status:'dispatched', dispatchedThreadId, dispatchedMessageId} is server-verified against a real cross-post from this thread; {status:'not_dispatched', reason} records an explicit opt-out. Pure tracking for execution.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -343,6 +370,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				status: { type: "string", enum: ["todo", "doing", "blocked", "done"] },
 				ownerAgentId: { type: ["string", "null"], minLength: 1, maxLength: 200 },
 				relatedFeatureId: { type: ["string", "null"], minLength: 1, maxLength: 120, pattern: "^F\\d+$" },
+				dispatchGate: DISPATCH_GATE_SCHEMA,
 				wait: {
 					type: ["object", "null"],
 					additionalProperties: false,

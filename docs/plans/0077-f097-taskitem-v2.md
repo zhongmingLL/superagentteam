@@ -119,4 +119,4 @@ related_features: [superagentteam/F089, superagentteam/F095, superagentteam/F096
   - daemon targeted 13 files / 109 tests 全绿；daemon full 146 files（937 passed / 5 skipped）；
   - web unit 64 files / 368 passed；Playwright task specs 4/4（全量 65 + 1 已复跑通过的 f080 flake）；
   - 静态门禁全绿（tsc / doc-index / prompt-assets / legacy-boundary / ts-imports / entry-graphs / sop-definitions / daemon-layout / biome / diff-check）。
-- PR / merge / CI / runtime 部署记录：合入后 closeout 补。
+- PR #540（review 中）；merge / CI / runtime 部署记录：合入后 closeout 补。

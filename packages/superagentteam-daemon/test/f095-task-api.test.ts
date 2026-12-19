@@ -242,12 +242,17 @@ describe("F095 task operator API", () => {
 		});
 		expect(created.status).toBe(201);
 		const body = (await created.json()) as {
-			task: { id: string; kind: string; subjectKey: string; prTracking: { repo: string; number: number } };
+			task: {
+				id: string;
+				kind: string;
+				subjectKey: string;
+				automationState: { kind: string; repo: string; number: number };
+			};
 		};
 		expect(body.task).toMatchObject({
 			kind: "pr_tracking",
 			subjectKey: "pr:acme/app#3",
-			prTracking: { repo: "acme/app", number: 3 },
+			automationState: { kind: "pr", repo: "acme/app", number: 3 },
 		});
 
 		const duplicate = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/tasks`, {
@@ -274,6 +279,11 @@ describe("F095 task operator API", () => {
 			headers: { cookie: auth.cookie },
 		});
 		await expect(workOnly.json()).resolves.toMatchObject({ total: 0, tasks: [] });
+		const issueOnly = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/tasks?kind=issue_tracking`, {
+			headers: { cookie: auth.cookie },
+		});
+		expect(issueOnly.status).toBe(200);
+		await expect(issueOnly.json()).resolves.toMatchObject({ total: 0, tasks: [] });
 	});
 
 	it("stops and resumes PR tracking through PATCH trackingStopped", async () => {
@@ -298,9 +308,9 @@ describe("F095 task operator API", () => {
 		});
 		expect(stopped.status).toBe(200);
 		const stoppedBody = (await stopped.json()) as {
-			task: { revision: number; prTracking: { stoppedAt?: number } };
+			task: { revision: number; automationState: { kind: string; stoppedAt?: number } };
 		};
-		expect(stoppedBody.task.prTracking.stoppedAt).toBeTypeOf("number");
+		expect(stoppedBody.task.automationState.stoppedAt).toBeTypeOf("number");
 		expect(stoppedBody.task.revision).toBe(task.revision);
 
 		const resumed = await fetch(itemUrl, {
@@ -308,8 +318,8 @@ describe("F095 task operator API", () => {
 			headers: headers(auth),
 			body: JSON.stringify({ trackingStopped: false }),
 		});
-		const resumedBody = (await resumed.json()) as { task: { prTracking: { stoppedAt?: number } } };
-		expect(resumedBody.task.prTracking.stoppedAt).toBeUndefined();
+		const resumedBody = (await resumed.json()) as { task: { automationState: { kind: string; stoppedAt?: number } } };
+		expect(resumedBody.task.automationState.stoppedAt).toBeUndefined();
 
 		const work = await fetch(`${base}/api/threads/${encodeURIComponent(threadId)}/tasks`, {
 			method: "POST",

@@ -16,7 +16,6 @@ const TASK: GlobalTaskView = {
 	sourceMessageId: null,
 	relatedFeatureId: "F095",
 	subjectKey: null,
-	prTracking: null,
 	completion: null,
 	wait: null,
 	archivedAt: null,

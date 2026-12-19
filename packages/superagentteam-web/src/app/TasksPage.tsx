@@ -92,6 +92,7 @@ export function TasksPage() {
 						<option value="all">全部类型</option>
 						<option value="work">工作项</option>
 						<option value="pr_tracking">PR 跟踪</option>
+						<option value="issue_tracking">Issue 跟踪</option>
 					</select>
 					<select
 						aria-label="负责人筛选"
@@ -136,7 +137,10 @@ export function TasksPage() {
 						共 {total} 项{tasks.length < total ? `，显示前 ${tasks.length} 项` : ""}
 					</p>
 					<ul className="st-global-task-list">
-						{tasks.map((task) => (
+						{tasks.map((task) => {
+							const prState = task.automationState?.kind === "pr" ? task.automationState : null;
+							const lastCheckedAt = prState?.lastCheckedAt ?? 0;
+							return (
 							<li
 								key={task.id}
 								className={`st-global-task is-${task.status}`}
@@ -156,43 +160,43 @@ export function TasksPage() {
 										<CompletionBadge taskId={task.id} completion={task.completion} />
 									) : null}
 								</div>
-								{task.kind === "pr_tracking" && task.prTracking ? (
+								{task.kind === "pr_tracking" && prState ? (
 									<div className="st-task-pr">
 										<a
 											className="st-task-pr-link"
-											href={task.prTracking.url}
+											href={prState.url}
 											target="_blank"
 											rel="noreferrer"
 										>
-											{task.prTracking.repo}#{task.prTracking.number}
+											{prState.repo}#{prState.number}
 										</a>
-										<span className={`st-pr-chip is-${task.prTracking.state}`}>
-											{PR_STATE_LABELS[task.prTracking.state]}
+										<span className={`st-pr-chip is-${prState.state}`}>
+											{PR_STATE_LABELS[prState.state]}
 										</span>
-										<span className={`st-pr-chip is-${task.prTracking.ciStatus}`}>
-											{PR_CI_LABELS[task.prTracking.ciStatus]}
+										<span className={`st-pr-chip is-${prState.ciStatus}`}>
+											{PR_CI_LABELS[prState.ciStatus]}
 										</span>
-										{PR_REVIEW_LABELS[task.prTracking.reviewDecision] ? (
-											<span className={`st-pr-chip is-${task.prTracking.reviewDecision}`}>
-												{PR_REVIEW_LABELS[task.prTracking.reviewDecision]}
+										{PR_REVIEW_LABELS[prState.reviewDecision] ? (
+											<span className={`st-pr-chip is-${prState.reviewDecision}`}>
+												{PR_REVIEW_LABELS[prState.reviewDecision]}
 											</span>
 										) : null}
-										{task.prTracking.lastError ? (
-											<span className="st-pr-error" title={task.prTracking.lastError}>
+										{prState.lastError ? (
+											<span className="st-pr-error" title={prState.lastError}>
 												同步失败
 											</span>
 										) : null}
-										{task.prTracking.stoppedAt ? (
+										{prState.stoppedAt ? (
 											<span className="st-pr-chip is-stopped">已停止跟踪</span>
 										) : null}
-										{(task.prTracking.commentCount ?? 0) > 0 ? (
-											<span className="st-pr-chip" title={task.prTracking.lastComment?.body}>
-												评论 ×{task.prTracking.commentCount}
+										{(prState.commentCount ?? 0) > 0 ? (
+											<span className="st-pr-chip" title={prState.lastComment?.body}>
+												评论 ×{prState.commentCount}
 											</span>
 										) : null}
 										<span className="st-pr-checked">
-											{task.prTracking.lastCheckedAt > 0
-												? `上次检查 ${formatRelative(task.prTracking.lastCheckedAt)}`
+											{lastCheckedAt > 0
+												? `上次检查 ${formatRelative(lastCheckedAt)}`
 												: "等待首次检查"}
 										</span>
 									</div>
@@ -226,7 +230,8 @@ export function TasksPage() {
 									<span className="st-task-updated">{formatRelative(task.updatedAt)}</span>
 								</div>
 							</li>
-						))}
+							);
+						})}
 					</ul>
 				</>
 			) : null}

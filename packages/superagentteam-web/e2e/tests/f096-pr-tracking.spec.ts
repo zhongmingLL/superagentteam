@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 interface MockTask {
 	id: string;
 	threadId: string;
-	kind: "work" | "pr_tracking";
+	kind: "work" | "pr_tracking" | "issue_tracking";
 	title: string;
 	why: string;
 	status: "todo" | "doing" | "blocked" | "done";
@@ -12,7 +12,8 @@ interface MockTask {
 	sourceMessageId: string | null;
 	relatedFeatureId: string | null;
 	subjectKey: string | null;
-	prTracking: {
+	automationState?: {
+		kind: "pr";
 		provider: "github";
 		repo: string;
 		number: number;
@@ -34,7 +35,8 @@ interface MockTask {
 
 test("F096 tracks a PR from the task pane and renders CI/conflict/review chips", async ({ page }) => {
 	const now = Date.now();
-	const prTracking = {
+	const automationState = {
+		kind: "pr" as const,
 		provider: "github" as const,
 		repo: "acme/app",
 		number: 9,
@@ -60,7 +62,7 @@ test("F096 tracks a PR from the task pane and renders CI/conflict/review chips",
 			sourceMessageId: null,
 			relatedFeatureId: null,
 			subjectKey: "pr:acme/app#9",
-			prTracking,
+			automationState,
 			revision: 1,
 			createdAt: now,
 			updatedAt: now,
@@ -99,7 +101,8 @@ test("F096 tracks a PR from the task pane and renders CI/conflict/review chips",
 				sourceMessageId: null,
 				relatedFeatureId: null,
 				subjectKey: "pr:acme/app#12",
-				prTracking: {
+				automationState: {
+					kind: "pr",
 					provider: "github",
 					repo: "acme/app",
 					number: 12,

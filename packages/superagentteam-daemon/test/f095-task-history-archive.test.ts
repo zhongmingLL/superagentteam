@@ -214,7 +214,10 @@ describe("F095.13 task history / audit", () => {
 		expect(kinds).toContain("wait_cancelled");
 		const waitSet = events.find((event) => event.kind === "wait_set")!;
 		expect(waitSet.actor).toEqual({ kind: "agent", agentId: "a2" });
-		expect(waitSet.detail).toMatchObject({ condition: { source: "github_pr", pr: "acme/app#1", expect: "merged" } });
+		expect(waitSet.detail).toMatchObject({
+			condition: { kind: "github_pr", pr: "acme/app#1", expect: "merged" },
+			generation: 1,
+		});
 		const satisfied = events.find((event) => event.kind === "wait_satisfied")!;
 		expect(satisfied.actor).toEqual({ kind: "system", service: "task-wait" });
 	});

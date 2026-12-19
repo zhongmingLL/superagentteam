@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F097]
 related_features: [superagentteam/F089, superagentteam/F095, superagentteam/F096]
 topics: [task, taskitem, schema, migration, clowder-parity]
 doc_kind: spec
-status: spec
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-19
 updated: 2026-12-19
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-19：直接采用 Clowder TaskItem 数据结�
 
 # F097: TaskItem v2 — 采用 Clowder TaskItem 的统一任务模型
 
-> **Status: spec（设计阶段，未实现）** — 实施计划：`docs/plans/0077-f097-taskitem-v2.md`；
+> **Status: implemented — F097 实现完成（PR 待开；review / merge 记录随后补）** — 实施计划：`docs/plans/0077-f097-taskitem-v2.md`；
 > 系列拆分与顺序：`docs/plans/0076-taskitem-v2-sequence.md`。
 >
 > **Mandatory pre-read：** `docs/architecture/0005-thread-first-runtime.md`、
@@ -323,11 +323,20 @@ export interface TaskCompletion {
   （`status=done`，`closure.state` 标明非完成，`completion.verification.method="none"`）。
 - **等待**：`wait: TaskAwaitState`（字段可空；F100 v1 仅 `kind="work"` 可设置；`subjectRef` = 任务 id 本身，即 `task:<uuid>`）。
   旧 `TaskWaitState` 在 migration 025 中迁成新形状。
+  **F097/F100 边界**：F097 负责形状迁移的消费适配（`store` / `service` / `wait.ts` / web `labels.ts` 单谓词读取与展示，
+  行为等价、AC-4 不回归）；F100 负责多谓词 any-of / baseline 冻结 / generation 换代 / outcome-delivery 完整语义 / 等待 chip 增强。
 - **跟踪**：`automationState`（`kind:"pr"` / `kind:"issue"`）；F097 迁移 PR 旧数据；Issue 行为在 F099。
 - **合同回执**：`entrustedWork.admission.receiptRef` 在 SAT 无 custody 对应物；F098 必须定义 SAT 语义
   （建议 `task:receipt:entrusted:<sha256(idempotencyKey)>:1`，本地回执标识），作为 F098 立项前置条件。
+- **通知 wire 载荷（`shared/types/message.ts extra.*`）**：`extra.prTracking` 是 PR 跟踪通知的专用键，**保持旧键名**
+  （已持久化的消息可继续读取），载荷类型更新为 `PrAutomationState`（含 `kind:"pr"`）；`extra.taskWait` 保持
+  `{status, source, detail}`，`source` 取当前谓词 `kind`（`github_pr` / `deployment_revision`）。
+  二者是消息通知载荷，不是 `TaskItem` 字段的第二真相源。
 - **userId**：migration 025 从 `threads.created_by` 回填；新任务来自认证/thread 归属。
 - **revision**：沿用 SAT 全局 CAS（每次更新 +1）；不改用 Clowder 的 `ownerRevision`。
+- **字段可选性（实现记录）**：新增 Clowder 字段（`userId?` / `entrustedWork?` / `automationState?`）缺失时省略；
+  既有 SAT 字段（`sourceMessageId` / `relatedFeatureId` / `completion` / `archivedAt` / `wait`）沿用 `T | null`
+  语义以保持 API JSON 与现有消费方兼容（等价覆盖设计稿的 `?` 语义）。
 
 ## Migration 025 草案
 
@@ -440,9 +449,12 @@ CREATE INDEX tasks_kind ON tasks(kind, updated_at DESC);
 -- COMMIT 前：PRAGMA foreign_key_check 必须为空
 ```
 
-实现注意：
+实现注意（实现记录随 F097 落地）：
 
-- `json_object` 对可选键会写入 `null`（如 `lastCheckedAt`/`expiresAt`/`detail`/`outcome`）；实现时用 `json_remove` 去掉值为 null 的可选键，或在读取归一化时容忍 `null`（测试要覆盖）。
+- `json_object` 对可选键会写入 `null`（如 `lastCheckedAt`/`expiresAt`/`detail`/`outcome`）；实现用条件 `json_remove`
+  （按「值为 null 才传真实路径，否则传不存在的 `$.__keep`」）精确去掉 null 可选键，测试逐字段断言无残留 null。
+- 非法旧 wait（source 非法 / 缺 pr 或 revision / expect 非法）用临时 `CHECK (bad = 0)` guard 表 fail-closed，
+  失败时整个 025 事务回滚、`PRAGMA foreign_keys` 恢复 ON。
 - `subjectRef` 直接取 `t.task_id`（SAT `task_id` 已经是 `task:<uuid>` 形状，`'task:' || task_id` 会变成 `task:task:…`）。
 - 旧 `wait_json` 的 `condition.expect` 缺省值 → `merged`；`condition.source` 非法时该行迁移应 fail-closed（不要静默生成空 `when`）。
 - `tracking_json` 仅对 `kind='pr_tracking'` 迁移为 `automation_state_json`；work 任务若有残留 `tracking_json` 丢弃（记录到迁移测试断言）。

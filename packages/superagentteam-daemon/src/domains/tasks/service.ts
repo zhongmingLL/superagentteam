@@ -1,7 +1,10 @@
 import type {
 	GlobalTaskListResult,
-	PrTrackingState,
+	PrAutomationState,
 	SopGateRecord,
+	TaskAwaitOutcome,
+	TaskAwaitPredicate,
+	TaskAwaitState,
 	TaskCompletion,
 	TaskCompletionActor,
 	TaskEventActor,
@@ -13,7 +16,6 @@ import type {
 	TaskStatus,
 	TaskView,
 	TaskWaitExpectation,
-	TaskWaitState,
 } from "@superagentteam/shared/types";
 
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
@@ -33,7 +35,7 @@ const FEATURE_ID_PATTERN = /^F\d+$/u;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 const TASK_STATUSES: readonly TaskStatus[] = ["todo", "doing", "blocked", "done"];
-const TASK_KINDS: readonly TaskKind[] = ["work", "pr_tracking"];
+const TASK_KINDS: readonly TaskKind[] = ["work", "pr_tracking", "issue_tracking"];
 const COMPLETION_GATES = new Set(["quality_gate", "review_gate", "merge_gate", "acceptance_gate", "completion_gate"]);
 const WAIT_EXPECTATIONS: readonly TaskWaitExpectation[] = ["merged", "closed", "ci_success", "review_approved"];
 const REVISION_PATTERN = /^[0-9a-f]{4,64}$/iu;
@@ -111,7 +113,7 @@ function readGlobalStatus(value: unknown): TaskStatus | "open" {
 
 function readKind(value: unknown): TaskKind {
 	if (typeof value !== "string" || !(TASK_KINDS as readonly string[]).includes(value)) {
-		fail("invalid_input", "kind must be work or pr_tracking");
+		fail("invalid_input", "kind must be work, pr_tracking, or issue_tracking");
 	}
 	return value as TaskKind;
 }
@@ -149,7 +151,11 @@ function readWaitExpectation(value: unknown): TaskWaitExpectation {
 	return value as TaskWaitExpectation;
 }
 
-function readWaitState(value: unknown, now: number): TaskWaitState {
+function waitOutcomeId(subjectRef: string, generation: number, reason: TaskAwaitOutcome["reason"]): string {
+	return `wait:${subjectRef}:g${generation}:${reason}`;
+}
+
+function readWaitState(value: unknown, now: number, subjectRef: string): TaskAwaitState {
 	if (typeof value !== "object" || value === null || Array.isArray(value)) {
 		fail("invalid_input", "wait must be an object or null");
 	}
@@ -161,29 +167,52 @@ function readWaitState(value: unknown, now: number): TaskWaitState {
 		}
 		expiresAt = input.expiresAt;
 	}
+	let predicate: TaskAwaitPredicate;
 	if (input.source === "github_pr") {
 		const parsed = parsePrReference(input.pr);
 		if (!parsed) fail("invalid_input", "wait.pr must be a GitHub PR URL or owner/repo#123");
 		const expect = input.expect === undefined ? "merged" : readWaitExpectation(input.expect);
-		return {
-			condition: { source: "github_pr", pr: `${parsed.repoFullName}#${parsed.number}`, expect },
-			status: "active",
-			createdAt: now,
-			...(expiresAt !== undefined ? { expiresAt } : {}),
-		};
-	}
-	if (input.source === "deployment_revision") {
+		predicate = { kind: "github_pr", pr: `${parsed.repoFullName}#${parsed.number}`, expect };
+	} else if (input.source === "deployment_revision") {
 		if (typeof input.revision !== "string" || !REVISION_PATTERN.test(input.revision.trim())) {
 			fail("invalid_input", "wait.revision must be a 4-64 char hex revision");
 		}
-		return {
-			condition: { source: "deployment_revision", revision: input.revision.trim().toLowerCase() },
-			status: "active",
-			createdAt: now,
-			...(expiresAt !== undefined ? { expiresAt } : {}),
-		};
+		predicate = { kind: "deployment_revision", revision: input.revision.trim().toLowerCase() };
+	} else {
+		fail("invalid_input", "wait.source must be github_pr or deployment_revision");
 	}
-	fail("invalid_input", "wait.source must be github_pr or deployment_revision");
+	return {
+		v: 1,
+		generation: 1,
+		subjectRef,
+		baseline: { capturedAt: now },
+		continuation: {
+			when: [predicate],
+			// biome-ignore lint/suspicious/noThenProperty: F280 unified await continuation uses the literal `then` field.
+			then: "wake_owner",
+		},
+		...(expiresAt !== undefined ? { expiresAt } : {}),
+		autoRenew: false,
+		createdAt: now,
+		status: "active",
+	};
+}
+
+/** F097: canceling an active wait keeps the one-shot outcome contract. */
+function cancelActiveWait(wait: TaskAwaitState, now: number, detail: string): TaskAwaitState {
+	return {
+		...wait,
+		status: "cancelled",
+		outcome: {
+			v: 1,
+			outcomeId: waitOutcomeId(wait.subjectRef, wait.generation, "cancelled"),
+			generation: wait.generation,
+			reason: "cancelled",
+			at: now,
+			delivery: "not_needed",
+			detail,
+		},
+	};
 }
 
 export class TaskService {
@@ -199,6 +228,9 @@ export class TaskService {
 		this.requireThread(threadId, actor.userId);
 		if (input.kind !== undefined || input.pr !== undefined) {
 			const kind = input.kind === undefined ? "work" : readKind(input.kind);
+			if (kind === "issue_tracking") {
+				fail("invalid_input", "issue_tracking tasks require F099 (track_issue); not creatable in v1");
+			}
 			if (kind === "pr_tracking" || input.pr !== undefined) {
 				return this.createPrTracking(threadId, input, actor);
 			}
@@ -217,6 +249,7 @@ export class TaskService {
 			why,
 			ownerAgentId,
 			createdBy,
+			userId: actor.userId,
 			sourceMessageId: this.resolveSourceMessageId(threadId, input, actor),
 			relatedFeatureId,
 			now,
@@ -252,7 +285,8 @@ export class TaskService {
 		const createdBy = actor.agentId
 			? { kind: "agent" as const, agentId: actor.agentId }
 			: { kind: "operator" as const, userId: actor.userId };
-		const initialTracking: PrTrackingState = {
+		const initialAutomation: PrAutomationState = {
+			kind: "pr",
 			provider: "github",
 			repo: parsed.repoFullName,
 			number: parsed.number,
@@ -271,10 +305,11 @@ export class TaskService {
 			why,
 			ownerAgentId,
 			createdBy,
+			userId: actor.userId,
 			sourceMessageId: this.resolveSourceMessageId(threadId, input, actor),
 			relatedFeatureId,
 			subjectKey: parsed.subjectKey,
-			prTracking: initialTracking,
+			automationState: initialAutomation,
 			now,
 		});
 		this.appendEvent(
@@ -311,7 +346,7 @@ export class TaskService {
 			if (typeof input.trackingStopped !== "boolean") {
 				fail("invalid_input", "trackingStopped must be a boolean");
 			}
-			if (current.kind !== "pr_tracking" || !current.prTracking) {
+			if (current.kind !== "pr_tracking" || current.automationState?.kind !== "pr") {
 				fail("invalid_input", "trackingStopped only applies to pr_tracking tasks");
 			}
 			trackingStopped = input.trackingStopped;
@@ -330,7 +365,7 @@ export class TaskService {
 		}
 		if (input.wait !== undefined) {
 			if (current.kind !== "work") fail("invalid_input", "wait only applies to work tasks");
-			patch.wait = input.wait === null ? null : readWaitState(input.wait, now);
+			patch.wait = input.wait === null ? null : readWaitState(input.wait, now, current.id);
 		}
 		let archived: boolean | undefined;
 		if (input.archived !== undefined) {
@@ -361,9 +396,9 @@ export class TaskService {
 		}
 		if (nextStatus === "done") {
 			if (patch.wait?.status === "active") {
-				patch.wait = { ...patch.wait, status: "cancelled", cancelledAt: now };
+				patch.wait = cancelActiveWait(patch.wait, now, "task_done");
 			} else if (patch.wait === undefined && current.wait?.status === "active") {
-				patch.wait = { ...current.wait, status: "cancelled", cancelledAt: now };
+				patch.wait = cancelActiveWait(current.wait, now, "task_done");
 			}
 		}
 		if (archived === true && nextStatus !== "done") {
@@ -390,8 +425,8 @@ export class TaskService {
 				409,
 			);
 		}
-		if (trackingStopped !== undefined && updated.prTracking) {
-			const next: PrTrackingState = { ...updated.prTracking };
+		if (trackingStopped !== undefined && updated.automationState?.kind === "pr") {
+			const next: PrAutomationState = { ...updated.automationState };
 			if (trackingStopped) next.stoppedAt = now;
 			else delete next.stoppedAt;
 			updated = this.deps.store.updateTracking(updated.id, next, now) ?? updated;
@@ -589,18 +624,24 @@ export class TaskService {
 		if (current.relatedFeatureId !== updated.relatedFeatureId) edited.push("relatedFeatureId");
 		if (edited.length > 0) emit("edited", { fields: edited });
 
-		if ((current.prTracking?.stoppedAt !== undefined) !== (updated.prTracking?.stoppedAt !== undefined)) {
-			emit("tracking_changed", { stopped: updated.prTracking?.stoppedAt !== undefined });
+		const currentPr = current.automationState?.kind === "pr" ? current.automationState : undefined;
+		const updatedPr = updated.automationState?.kind === "pr" ? updated.automationState : undefined;
+		if ((currentPr?.stoppedAt != null) !== (updatedPr?.stoppedAt != null)) {
+			emit("tracking_changed", { stopped: updatedPr?.stoppedAt != null });
 		}
 
 		const waitRequested = input.wait !== undefined && input.wait !== null;
 		if (waitRequested && updated.wait?.status === "active") {
 			emit("wait_set", {
-				condition: updated.wait.condition,
+				condition: updated.wait.continuation.when[0] ?? null,
+				generation: updated.wait.generation,
 				...(updated.wait.expiresAt !== undefined ? { expiresAt: updated.wait.expiresAt } : {}),
 			});
 		} else if (current.wait?.status === "active" && updated.wait?.status === "cancelled") {
-			emit("wait_cancelled", { reason: "done" });
+			emit("wait_cancelled", {
+				reason: "done",
+				outcomeId: updated.wait.outcome?.outcomeId ?? null,
+			});
 		} else if (current.wait !== null && updated.wait === null) {
 			emit("wait_cancelled", { reason: "manual" });
 		}
@@ -622,7 +663,7 @@ export class TaskService {
 			};
 		}
 		if (task.kind === "pr_tracking") {
-			const pr = task.prTracking;
+			const pr = task.automationState?.kind === "pr" ? task.automationState : undefined;
 			const label = pr ? `${pr.repo}#${pr.number}` : "PR";
 			if (pr?.state === "merged") {
 				return {

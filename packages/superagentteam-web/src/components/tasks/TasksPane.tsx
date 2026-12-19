@@ -289,7 +289,10 @@ export function TasksPane({
 	const doneTasks = activeTasks.filter((task) => task.status === "done");
 	const archivedTasks = tasks.filter((task) => task.archivedAt != null);
 
-	const renderTask = (task: TaskView) => (
+	const renderTask = (task: TaskView) => {
+		const prState = task.automationState?.kind === "pr" ? task.automationState : null;
+		const lastCheckedAt = prState?.lastCheckedAt ?? 0;
+		return (
 		<li key={task.id} className={`st-task-item is-${task.status}`} data-testid={`task-item-${task.id}`}>
 			<div className="st-task-main">
 				<select
@@ -312,60 +315,56 @@ export function TasksPane({
 					<CompletionBadge taskId={task.id} completion={task.completion} />
 				) : null}
 			</div>
-			{task.kind === "pr_tracking" && task.prTracking ? (
+			{task.kind === "pr_tracking" && prState ? (
 				<div className="st-task-pr" data-testid={`task-pr-${task.id}`}>
-					<a className="st-task-pr-link" href={task.prTracking.url} target="_blank" rel="noreferrer">
-						{task.prTracking.repo}#{task.prTracking.number}
+					<a className="st-task-pr-link" href={prState.url} target="_blank" rel="noreferrer">
+						{prState.repo}#{prState.number}
 					</a>
-					<span className={`st-pr-chip is-${task.prTracking.state}`}>
-						{PR_STATE_LABELS[task.prTracking.state]}
+					<span className={`st-pr-chip is-${prState.state}`}>
+						{PR_STATE_LABELS[prState.state]}
 					</span>
-					<span className={`st-pr-chip is-${task.prTracking.ciStatus}`}>
-						{PR_CI_LABELS[task.prTracking.ciStatus]}
+					<span className={`st-pr-chip is-${prState.ciStatus}`}>
+						{PR_CI_LABELS[prState.ciStatus]}
 					</span>
-					{task.prTracking.mergeable === "conflicting" ? (
+					{prState.mergeable === "conflicting" ? (
 						<span className="st-pr-chip is-failure">有冲突</span>
 					) : null}
-					{PR_REVIEW_LABELS[task.prTracking.reviewDecision] ? (
-						<span className={`st-pr-chip is-${task.prTracking.reviewDecision}`}>
-							{PR_REVIEW_LABELS[task.prTracking.reviewDecision]}
+					{PR_REVIEW_LABELS[prState.reviewDecision] ? (
+						<span className={`st-pr-chip is-${prState.reviewDecision}`}>
+							{PR_REVIEW_LABELS[prState.reviewDecision]}
 						</span>
 					) : null}
-					{task.prTracking.lastError ? (
-						<span className="st-pr-error" title={task.prTracking.lastError}>
+					{prState.lastError ? (
+						<span className="st-pr-error" title={prState.lastError}>
 							同步失败
 						</span>
 					) : null}
-					{task.prTracking.stoppedAt ? <span className="st-pr-chip is-stopped">已停止跟踪</span> : null}
+					{prState.stoppedAt ? <span className="st-pr-chip is-stopped">已停止跟踪</span> : null}
 					<button
 						type="button"
 						className="st-task-pr-toggle"
 						onClick={() =>
-							void handleToggleTracking(
-								task.id,
-								task.prTracking?.stoppedAt !== undefined,
-								task.revision,
-							)
+							void handleToggleTracking(task.id, prState.stoppedAt != null, task.revision)
 						}
 					>
-						{task.prTracking.stoppedAt ? "恢复跟踪" : "停止跟踪"}
+						{prState.stoppedAt ? "恢复跟踪" : "停止跟踪"}
 					</button>
 					<span className="st-pr-checked" data-testid={`task-pr-checked-${task.id}`}>
-						{task.prTracking.lastCheckedAt > 0
-							? `上次检查 ${formatRelative(task.prTracking.lastCheckedAt)}`
+						{lastCheckedAt > 0
+							? `上次检查 ${formatRelative(lastCheckedAt)}`
 							: "等待首次检查"}
 					</span>
 				</div>
 			) : null}
-			{task.kind === "pr_tracking" && task.prTracking && (task.prTracking.commentCount ?? 0) > 0 ? (
+			{task.kind === "pr_tracking" && prState && (prState.commentCount ?? 0) > 0 ? (
 				<p
 					className="st-pr-comments"
-					title={task.prTracking.lastComment?.body}
+					title={prState.lastComment?.body}
 					data-testid={`task-pr-comments-${task.id}`}
 				>
-					评论 ×{task.prTracking.commentCount}
-					{task.prTracking.lastComment
-						? ` · @${task.prTracking.lastComment.author}: ${commentPreview(task.prTracking.lastComment.body)}`
+					评论 ×{prState.commentCount}
+					{prState.lastComment
+						? ` · @${prState.lastComment.author}: ${commentPreview(prState.lastComment.body)}`
 						: ""}
 				</p>
 			) : null}
@@ -558,7 +557,8 @@ export function TasksPane({
 				</div>
 			) : null}
 		</li>
-	);
+		);
+	};
 
 	return (
 		<section className="st-tasks-pane" aria-label="任务">

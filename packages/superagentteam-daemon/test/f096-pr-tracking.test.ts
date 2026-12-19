@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AccountConfig, AgentConfig } from "@superagentteam/shared/types";
+import type { AccountConfig, AgentConfig, PrAutomationState, TaskItem } from "@superagentteam/shared/types";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type A2ARuntime, buildA2ARuntime } from "../src/app/a2a-runtime.ts";
@@ -42,6 +42,12 @@ function agentConfig(id: string, overrides: Partial<AgentConfig> = {}): AgentCon
 }
 
 const dirs: string[] = [];
+
+function prAutomation(task: TaskItem): PrAutomationState {
+	const state = task.automationState;
+	if (!state || state.kind !== "pr") throw new Error("expected pr automation state");
+	return state;
+}
 const runtimes: A2ARuntime[] = [];
 
 class NeverSpawnPort implements WorkerSpawnPort {
@@ -284,7 +290,14 @@ describe("F096 PR-tracking tasks (service)", () => {
 			ownerAgentId: "a1",
 			sourceMessageId: "msg-trigger",
 			relatedFeatureId: "F096",
-			prTracking: { repo: "acme/app", number: 7, state: "unknown", ciStatus: "unknown", lastCheckedAt: 0 },
+			automationState: {
+				kind: "pr",
+				repo: "acme/app",
+				number: 7,
+				state: "unknown",
+				ciStatus: "unknown",
+				lastCheckedAt: 0,
+			},
 		});
 
 		const duplicate = world.runtime.tasks.create(
@@ -309,11 +322,11 @@ describe("F096 PR-tracking tasks (service)", () => {
 
 		world.runtime.taskStore.updateTracking(
 			created.id,
-			{ ...created.prTracking!, state: "open", ciStatus: "success", lastCheckedAt: 50, fingerprint: "fp" },
+			{ ...prAutomation(created), state: "open", ciStatus: "success", lastCheckedAt: 50, fingerprint: "fp" },
 			50,
 		);
 		const after = world.runtime.taskStore.get(created.id)!;
-		expect(after.prTracking).toMatchObject({ state: "open", ciStatus: "success", fingerprint: "fp" });
+		expect(after.automationState).toMatchObject({ state: "open", ciStatus: "success", fingerprint: "fp" });
 		expect(after.revision).toBe(created.revision);
 	});
 });
@@ -345,7 +358,7 @@ describe("F096 PR-tracking poller", () => {
 
 		world.setNow(10_000);
 		expect(await world.runtime.prTracking.pollOnce(10_000)).toBe(0);
-		expect(world.runtime.taskStore.get(task.id)!.prTracking).toMatchObject({
+		expect(prAutomation(world.runtime.taskStore.get(task.id)!)).toMatchObject({
 			state: "open",
 			ciStatus: "pending",
 			lastCheckedAt: 10_000,
@@ -361,7 +374,7 @@ describe("F096 PR-tracking poller", () => {
 		world.setNow(30_000);
 		expect(await world.runtime.prTracking.pollOnce(30_000)).toBe(1);
 		const updated = world.runtime.taskStore.get(task.id)!;
-		expect(updated.prTracking).toMatchObject({
+		expect(updated.automationState).toMatchObject({
 			ciStatus: "failure",
 			reviewDecision: "changes_requested",
 			lastCheckedAt: 30_000,
@@ -380,7 +393,7 @@ describe("F096 PR-tracking poller", () => {
 
 		world.setNow(40_000);
 		expect(await world.runtime.prTracking.pollOnce(40_000)).toBe(1);
-		expect(world.runtime.taskStore.get(task.id)!.prTracking?.state).toBe("merged");
+		expect(prAutomation(world.runtime.taskStore.get(task.id)!)?.state).toBe("merged");
 		expect(world.runtime.messages.getByThread("t1", 200)).toHaveLength(messagesBefore + 2);
 
 		const callsAtTerminal = calls;
@@ -407,14 +420,14 @@ describe("F096 PR-tracking poller", () => {
 
 		expect(await world.runtime.prTracking.pollOnce(10_000)).toBe(0);
 		const brokenAfter = world.runtime.taskStore.get(broken.id)!;
-		expect(brokenAfter.prTracking?.lastError).toBe("gh auth failed");
-		expect(brokenAfter.prTracking?.lastCheckedAt).toBe(10_000);
+		expect(prAutomation(brokenAfter).lastError).toBe("gh auth failed");
+		expect(prAutomation(brokenAfter).lastCheckedAt).toBe(10_000);
 		expect(world.runtime.messages.getByThread("t1", 200)).toHaveLength(messagesBefore);
 
 		// Unowned task: initial observation silent, then a change updates the snapshot without a wake.
 		world.setNow(20_000);
 		expect(await world.runtime.prTracking.pollOnce(20_000)).toBe(0);
-		expect(world.runtime.taskStore.get(unowned.id)!.prTracking?.ciStatus).toBe("success");
+		expect(prAutomation(world.runtime.taskStore.get(unowned.id)!).ciStatus).toBe("success");
 		expect(world.runtime.messages.getByThread("t1", 200)).toHaveLength(messagesBefore);
 	});
 
@@ -437,14 +450,14 @@ describe("F096 PR-tracking poller", () => {
 		expect(calls).toBe(1);
 
 		const stopped = world.runtime.tasks.update(task.id, { trackingStopped: true }, { userId: "u1" });
-		expect(stopped.prTracking?.stoppedAt).toBe(10_000);
+		expect(prAutomation(stopped).stoppedAt).toBe(10_000);
 		expect(stopped.revision).toBe(task.revision);
 		expect(await world.runtime.prTracking.pollOnce(20_000)).toBe(0);
 		expect(calls).toBe(1);
 
 		world.setNow(30_000);
 		const resumed = world.runtime.tasks.update(task.id, { trackingStopped: false }, { userId: "u1" });
-		expect(resumed.prTracking?.stoppedAt).toBeUndefined();
+		expect(prAutomation(resumed).stoppedAt).toBeUndefined();
 		await world.runtime.prTracking.pollOnce(30_000);
 		expect(calls).toBe(2);
 	});
@@ -472,7 +485,7 @@ describe("F096 PR-tracking poller", () => {
 
 		// First observation: silent; cursor + count + latest comment recorded.
 		expect(await world.runtime.prTracking.pollOnce(10_000)).toBe(0);
-		expect(world.runtime.taskStore.get(task.id)!.prTracking).toMatchObject({
+		expect(prAutomation(world.runtime.taskStore.get(task.id)!)).toMatchObject({
 			commentCount: 1,
 			commentCursorAt: 1_000,
 			commentCursorId: "c1",
@@ -482,7 +495,7 @@ describe("F096 PR-tracking poller", () => {
 
 		// New comment with unchanged PR fingerprint → one wake, body collapsed to a single line.
 		expect(await world.runtime.prTracking.pollOnce(20_000)).toBe(1);
-		expect(world.runtime.taskStore.get(task.id)!.prTracking).toMatchObject({
+		expect(prAutomation(world.runtime.taskStore.get(task.id)!)).toMatchObject({
 			commentCount: 2,
 			commentCursorAt: 2_000,
 			commentCursorId: "c2",
@@ -521,7 +534,7 @@ describe("F096 PR-tracking poller", () => {
 		const messagesBefore = world.runtime.messages.getByThread("t1", 200).length;
 		await world.runtime.prTracking.pollOnce(10_000);
 		await world.runtime.prTracking.pollOnce(20_000);
-		expect(world.runtime.taskStore.get(task.id)!.prTracking).toMatchObject({
+		expect(prAutomation(world.runtime.taskStore.get(task.id)!)).toMatchObject({
 			commentCount: 2,
 			commentCursorId: "c2",
 		});
@@ -572,6 +585,6 @@ describe("F096 track_pr A2A tool", () => {
 
 		const spec = describeA2AV1Tools().find((tool) => tool.name === "superagentteam_list_tasks")!;
 		const properties = (spec.inputSchema as { properties: Record<string, unknown> }).properties;
-		expect(properties.kind).toEqual({ type: "string", enum: ["work", "pr_tracking"] });
+		expect(properties.kind).toEqual({ type: "string", enum: ["work", "pr_tracking", "issue_tracking"] });
 	});
 });

@@ -4,7 +4,7 @@ interface MockGlobalTask {
 	id: string;
 	threadId: string;
 	threadTitle: string | null;
-	kind: "work" | "pr_tracking";
+	kind: "work" | "pr_tracking" | "issue_tracking";
 	title: string;
 	why: string;
 	status: "todo" | "doing" | "blocked" | "done";
@@ -13,7 +13,8 @@ interface MockGlobalTask {
 	sourceMessageId: string | null;
 	relatedFeatureId: string | null;
 	subjectKey: string | null;
-	prTracking: {
+	automationState?: {
+		kind: "pr";
 		provider: "github";
 		repo: string;
 		number: number;
@@ -61,7 +62,6 @@ test("F095.8 global Tasks page: aggregate, filter, and jump back to the thread t
 			sourceMessageId: null,
 			relatedFeatureId: "F095",
 			subjectKey: null,
-			prTracking: null,
 			revision: 1,
 			createdAt: now - 120_000,
 			updatedAt: now - 60_000,
@@ -80,7 +80,8 @@ test("F095.8 global Tasks page: aggregate, filter, and jump back to the thread t
 			sourceMessageId: null,
 			relatedFeatureId: null,
 			subjectKey: "pr:acme/app#9",
-			prTracking: {
+			automationState: {
+				kind: "pr",
 				provider: "github",
 				repo: "acme/app",
 				number: 9,

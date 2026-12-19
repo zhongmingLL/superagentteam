@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
 import type {
-	PrTrackingState,
+	EntrustedWorkV1,
+	TaskAutomationState,
+	TaskAwaitState,
 	TaskCompletion,
 	TaskCreator,
 	TaskItem,
 	TaskKind,
 	TaskStatus,
-	TaskWaitState,
 } from "@superagentteam/shared/types";
 
 import { TaskError } from "./errors.ts";
@@ -25,14 +26,16 @@ interface TaskRow {
 	status: TaskStatus;
 	owner_agent_id: string | null;
 	created_by_json: string;
+	user_id: string | null;
 	source_message_id: string | null;
 	related_feature_id: string | null;
 	subject_key: string | null;
-	tracking_json: string | null;
+	automation_state_json: string | null;
 	completion_json: string | null;
 	last_nudge_at: number | null;
 	nudge_count: number;
 	wait_json: string | null;
+	entrusted_work_json: string | null;
 	archived_at: number | null;
 	revision: number;
 	created_at: number;
@@ -48,10 +51,12 @@ export interface CreateTaskRecordInput {
 	status?: TaskStatus;
 	ownerAgentId: string | null;
 	createdBy: TaskCreator;
+	userId?: string | null;
 	sourceMessageId: string | null;
 	relatedFeatureId: string | null;
 	subjectKey?: string | null;
-	prTracking?: PrTrackingState | null;
+	automationState?: TaskAutomationState | null;
+	entrustedWork?: EntrustedWorkV1 | null;
 	now: number;
 }
 
@@ -62,7 +67,7 @@ export interface UpdateTaskRecordPatch {
 	ownerAgentId?: string | null;
 	relatedFeatureId?: string | null;
 	completion?: TaskCompletion | null;
-	wait?: TaskWaitState | null;
+	wait?: TaskAwaitState | null;
 	archivedAt?: number | null;
 }
 
@@ -96,6 +101,33 @@ export interface ListGlobalTaskRecordsResult {
 	total: number;
 }
 
+/**
+ * F097 four-category invariants (single source of truth):
+ * - entrustedWork != null ⇒ kind === "work"
+ * - automationState != null ⇒ kind ∈ {pr_tracking, issue_tracking} and its kind matches
+ */
+function assertTaskInvariants(input: {
+	kind: TaskKind;
+	automationState?: TaskAutomationState | null;
+	entrustedWork?: EntrustedWorkV1 | null;
+}): void {
+	const { kind, automationState, entrustedWork } = input;
+	if (entrustedWork != null && kind !== "work") {
+		throw new TaskError("invalid_input", "entrustedWork is only valid for kind=work tasks");
+	}
+	if (automationState != null) {
+		if (kind === "work") {
+			throw new TaskError("invalid_input", "automationState is only valid for tracking tasks");
+		}
+		if (automationState.kind === "pr" && kind !== "pr_tracking") {
+			throw new TaskError("invalid_input", "automationState.kind=pr requires kind=pr_tracking");
+		}
+		if (automationState.kind === "issue" && kind !== "issue_tracking") {
+			throw new TaskError("invalid_input", "automationState.kind=issue requires kind=issue_tracking");
+		}
+	}
+}
+
 function mapTask(row: TaskRow): TaskItem {
 	return {
 		id: row.task_id,
@@ -106,12 +138,16 @@ function mapTask(row: TaskRow): TaskItem {
 		status: row.status,
 		ownerAgentId: row.owner_agent_id,
 		createdBy: JSON.parse(row.created_by_json) as TaskCreator,
+		...(row.user_id !== null && row.user_id !== undefined ? { userId: row.user_id } : {}),
 		sourceMessageId: row.source_message_id,
 		relatedFeatureId: row.related_feature_id,
 		subjectKey: row.subject_key ?? null,
-		prTracking: row.tracking_json ? (JSON.parse(row.tracking_json) as PrTrackingState) : null,
+		...(row.entrusted_work_json ? { entrustedWork: JSON.parse(row.entrusted_work_json) as EntrustedWorkV1 } : {}),
+		...(row.automation_state_json
+			? { automationState: JSON.parse(row.automation_state_json) as TaskAutomationState }
+			: {}),
 		completion: row.completion_json ? (JSON.parse(row.completion_json) as TaskCompletion) : null,
-		wait: row.wait_json ? (JSON.parse(row.wait_json) as TaskWaitState) : null,
+		wait: row.wait_json ? (JSON.parse(row.wait_json) as TaskAwaitState) : null,
 		archivedAt: row.archived_at ?? null,
 		revision: row.revision,
 		createdAt: row.created_at,
@@ -128,26 +164,35 @@ export class TaskStore {
 
 	create(input: CreateTaskRecordInput): TaskItem {
 		const taskId = input.taskId ?? `task:${randomUUID()}`;
+		const kind = input.kind ?? "work";
+		assertTaskInvariants({
+			kind,
+			automationState: input.automationState ?? null,
+			entrustedWork: input.entrustedWork ?? null,
+		});
 		this.db
 			.prepare(
 				`INSERT INTO tasks (
-					task_id, thread_id, kind, title, why, status, owner_agent_id, created_by_json,
-					source_message_id, related_feature_id, subject_key, tracking_json, revision, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+					task_id, thread_id, kind, title, why, status, owner_agent_id, created_by_json, user_id,
+					source_message_id, related_feature_id, subject_key, automation_state_json,
+					entrusted_work_json, revision, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
 			)
 			.run(
 				taskId,
 				input.threadId,
-				input.kind ?? "work",
+				kind,
 				input.title,
 				input.why,
 				input.status ?? "todo",
 				input.ownerAgentId,
 				JSON.stringify(input.createdBy),
+				input.userId ?? null,
 				input.sourceMessageId,
 				input.relatedFeatureId,
 				input.subjectKey ?? null,
-				input.prTracking ? JSON.stringify(input.prTracking) : null,
+				input.automationState ? JSON.stringify(input.automationState) : null,
+				input.entrustedWork ? JSON.stringify(input.entrustedWork) : null,
 				input.now,
 				input.now,
 			);
@@ -248,11 +293,14 @@ export class TaskStore {
 		return rows.map(mapTask);
 	}
 
-	/** F096: poller updates the PR snapshot without bumping the user-edit revision. */
-	updateTracking(taskId: string, prTracking: PrTrackingState | null, now: number): TaskItem | null {
+	/** F096: poller updates the PR/Issue snapshot without bumping the user-edit revision. */
+	updateTracking(taskId: string, automationState: TaskAutomationState | null, now: number): TaskItem | null {
+		const current = this.get(taskId);
+		if (!current) return null;
+		assertTaskInvariants({ kind: current.kind, automationState });
 		const result = this.db
-			.prepare("UPDATE tasks SET tracking_json = ?, updated_at = ? WHERE task_id = ?")
-			.run(prTracking ? JSON.stringify(prTracking) : null, now, taskId);
+			.prepare("UPDATE tasks SET automation_state_json = ?, updated_at = ? WHERE task_id = ?")
+			.run(automationState ? JSON.stringify(automationState) : null, now, taskId);
 		return result.changes > 0 ? this.get(taskId) : null;
 	}
 
@@ -265,7 +313,7 @@ export class TaskStore {
 	}
 
 	/** F095.12: watcher updates wait state without bumping the manual-edit revision or updated_at. */
-	updateWait(taskId: string, wait: TaskWaitState | null): TaskItem | null {
+	updateWait(taskId: string, wait: TaskAwaitState | null): TaskItem | null {
 		const result = this.db
 			.prepare("UPDATE tasks SET wait_json = ? WHERE task_id = ?")
 			.run(wait ? JSON.stringify(wait) : null, taskId);

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AccountConfig, AgentConfig } from "@superagentteam/shared/types";
+import type { AccountConfig, AgentConfig, PrAutomationState, TaskItem } from "@superagentteam/shared/types";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type A2ARuntime, buildA2ARuntime } from "../src/app/a2a-runtime.ts";
@@ -15,6 +15,12 @@ import { F018Database } from "../src/infrastructure/db/database.ts";
 
 const ACCOUNT: AccountConfig = { ref: "main", provider: "pi", apiKeyRef: "KEY", models: ["m1"] };
 const dirs: string[] = [];
+
+function prAutomation(task: TaskItem): PrAutomationState {
+	const state = task.automationState;
+	if (!state || state.kind !== "pr") throw new Error("expected pr automation state");
+	return state;
+}
 const runtimes: A2ARuntime[] = [];
 
 afterEach(() => {
@@ -174,7 +180,15 @@ describe("F095.12 task wait setup and validation", () => {
 			wait: { source: "github_pr", pr: "https://github.com/acme/app/pull/9" },
 		});
 		expect(waiting.wait).toMatchObject({
-			condition: { source: "github_pr", pr: "acme/app#9", expect: "merged" },
+			v: 1,
+			generation: 1,
+			subjectRef: task.id,
+			continuation: {
+				when: [{ kind: "github_pr", pr: "acme/app#9", expect: "merged" }],
+				// biome-ignore lint/suspicious/noThenProperty: F280 unified await continuation uses the literal `then` field.
+				then: "wake_owner",
+			},
+			autoRenew: false,
 			status: "active",
 			createdAt: world.now(),
 		});
@@ -252,8 +266,8 @@ describe("F095.12 task wait polling", () => {
 		expect(done.status).toBe("blocked");
 		expect(done.revision).toBe(beforePoll.revision);
 		expect(done.wait?.status).toBe("satisfied");
-		expect(done.wait?.satisfiedAt).toBe(20_000);
-		expect(done.wait?.detail).toContain("state=merged");
+		expect(done.wait?.outcome?.at).toBe(20_000);
+		expect(done.wait?.outcome?.detail).toContain("state=merged");
 		const messages = world.runtime.messages.getByThread("t1", 50);
 		expect(messages.at(-1)?.content).toContain("[任务等待]");
 		expect(messages.at(-1)?.extra?.taskWait).toMatchObject({ status: "satisfied", source: "github_pr" });
@@ -310,7 +324,7 @@ describe("F095.12 task wait polling", () => {
 		expect(await world.runtime.taskWait.pollOnce(20_000)).toBe(1);
 		const done = world.runtime.taskStore.get(task.id)!;
 		expect(done.wait?.status).toBe("satisfied");
-		expect(done.wait?.detail).toContain("target=5ce56707231bdd0529e935aff37003765cea711b");
+		expect(done.wait?.outcome?.detail).toContain("target=5ce56707231bdd0529e935aff37003765cea711b");
 	});
 
 	it("expires a wait and wakes the owner when its deadline passes", async () => {
@@ -413,14 +427,14 @@ describe("F095.12 unified task watcher", () => {
 		const first = await world.runtime.taskWatcher.pollOnce(10_000);
 		expect(first).toEqual({ prTracking: 0, taskWait: 0 });
 		expect(world.fetchCalls()).toBe(1);
-		expect(world.runtime.taskStore.get(prTask.id)!.prTracking?.state).toBe("open");
+		expect(prAutomation(world.runtime.taskStore.get(prTask.id)!).state).toBe("open");
 		expect(world.runtime.taskStore.get(waitTask.id)!.wait?.status).toBe("active");
 
 		world.setPr(observed({ state: "merged", ciStatus: "success" }));
 		const second = await world.runtime.taskWatcher.pollOnce(20_000);
 		expect(second).toEqual({ prTracking: 1, taskWait: 1 });
 		expect(world.fetchCalls()).toBe(2);
-		expect(world.runtime.taskStore.get(prTask.id)!.prTracking?.state).toBe("merged");
+		expect(prAutomation(world.runtime.taskStore.get(prTask.id)!).state).toBe("merged");
 		expect(world.runtime.taskStore.get(waitTask.id)!.wait?.status).toBe("satisfied");
 	});
 });

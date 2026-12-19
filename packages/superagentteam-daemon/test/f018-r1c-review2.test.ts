@@ -352,6 +352,7 @@ describe("004 down rebuilds attempts without session/worker FKs", () => {
 		dirs.push(dir);
 		const db = new F018Database({ path: join(dir, "f018.db"), noMigrate: true });
 		db.migrateUp();
+		db.migrateDown(); // drops 025 (taskitem v2)
 		db.migrateDown(); // drops 024 (task history archive)
 		db.migrateDown(); // drops 023 (task wait)
 		db.migrateDown(); // drops 022 (task harness)

@@ -18,6 +18,7 @@ export * from "./invocation.ts";
 export * from "./message.ts";
 export * from "./multi-mention.ts";
 export * from "./provider-diagnostics.ts";
+export * from "./review.ts";
 export * from "./schedule.ts";
 export * from "./session.ts";
 export * from "./sop-definition.generated.ts";

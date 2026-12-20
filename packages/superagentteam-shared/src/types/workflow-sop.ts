@@ -1,6 +1,7 @@
 // F107: read-only workflow board view over the thread SOP binding + stage bulletin.
 
 import type { FeatureIndexEntry } from "./feature-index.ts";
+import type { WorkflowReviewView } from "./review.ts";
 import type { SopGateDecision } from "./sop-gate.ts";
 import type { SopWorkflowChecks, ThreadSopStageBulletin } from "./thread.ts";
 
@@ -30,6 +31,8 @@ export interface WorkflowSopView {
 	checks: SopWorkflowChecks;
 	feature: FeatureIndexEntry | null;
 	latestGates: WorkflowGateDecisionView[];
+	/** F108: latest review request (with status) and verdict from recent thread messages. */
+	review: WorkflowReviewView;
 }
 
 export interface ThreadContextWorkflow {

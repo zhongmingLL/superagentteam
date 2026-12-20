@@ -404,6 +404,15 @@ export class A2AControlServer {
 				case "superagentteam_record_sop_gate":
 					result = this.deps.a2aTools.recordSopGate(ctx, input as unknown as RecordSopGateInput);
 					break;
+				case "superagentteam_request_review":
+					result = this.deps.a2aTools.requestReview(ctx, input);
+					break;
+				case "superagentteam_ack_review_request":
+					result = this.deps.a2aTools.ackReviewRequest(ctx, input);
+					break;
+				case "superagentteam_record_review_verdict":
+					result = this.deps.a2aTools.recordReviewVerdict(ctx, input);
+					break;
 				case "superagentteam_hold_ball":
 					result = this.handleHoldBall(credential, turn, input, piExtToolCallId);
 					break;

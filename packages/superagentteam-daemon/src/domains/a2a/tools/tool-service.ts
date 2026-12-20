@@ -10,6 +10,11 @@ import {
 	type FeatureIndexResult,
 	MAX_A2A_DEPTH,
 	type QueueTarget,
+	type ReviewAckRecord,
+	type ReviewFinding,
+	type ReviewRequestRecord,
+	type ReviewVerdict,
+	type ReviewVerdictRecord,
 	SOP_DEFINITIONS_BY_ID,
 	type SopGateRecord,
 	type SopSelectionRecord,
@@ -22,6 +27,8 @@ import {
 	type TaskView,
 	type ThreadSopBinding,
 	type WorkflowGateDecisionView,
+	type WorkflowReviewRequestView,
+	type WorkflowReviewView,
 	type WorkflowSopView,
 } from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
@@ -96,6 +103,9 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"withdraw_approval",
 	"propose_schedule",
 	"record_sop_gate",
+	"request_review",
+	"ack_review_request",
+	"record_review_verdict",
 ] as const;
 
 export type A2ACredentialTool = (typeof A2A_CREDENTIAL_TOOL_NAMES)[number];
@@ -152,7 +162,11 @@ export type A2AToolErrorCode =
 	| "sop_discussion_unavailable"
 	| "sop_gate_unknown"
 	| "sop_gate_not_authorized"
-	| "feature_index_unavailable";
+	| "feature_index_unavailable"
+	| "review_request_not_found"
+	| "review_not_reviewer"
+	| "review_head_mismatch"
+	| "review_already_verdict";
 
 export class A2AToolError extends Error {
 	readonly code: A2AToolErrorCode;
@@ -534,6 +548,94 @@ export function computeA2AToolIntentHash(input: {
 		dispatch: input.dispatch ? `${input.dispatch.taskId}:${input.dispatch.action}` : null,
 	};
 	return createHash("sha256").update(JSON.stringify(stable)).digest("hex");
+}
+
+const REVIEW_HEAD_SHA_PATTERN = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const REVIEW_SUBJECT_REF_PATTERN = /^[a-z][a-z0-9_-]*:[^\s]{1,220}$/;
+const REVIEW_FEATURE_SOURCE_PATTERN = /^docs\/features\/F\d{3,}[-A-Za-z0-9._/]*\.md$/;
+const REVIEW_MESSAGE_SOURCE_PATTERN = /^(thread_[A-Za-z0-9_-]+)#([A-Za-z0-9_-]+)$/;
+
+function validateReviewAcceptedSource(sourceRef: string, revision: string): void {
+	if (sourceRef.length === 0 || sourceRef.length > 300) {
+		fail("invalid_input", "acceptedSourceRef must be 1-300 chars");
+	}
+	if (revision.length === 0 || revision.length > 200) {
+		fail("invalid_input", "acceptedRevision must be 1-200 chars");
+	}
+	if (REVIEW_FEATURE_SOURCE_PATTERN.test(sourceRef)) {
+		if (!REVIEW_HEAD_SHA_PATTERN.test(revision)) {
+			fail("invalid_input", "feature acceptedSourceRef requires a full 40/64-char hex acceptedRevision");
+		}
+		return;
+	}
+	const messageMatch = REVIEW_MESSAGE_SOURCE_PATTERN.exec(sourceRef);
+	if (messageMatch) {
+		if (messageMatch[2] !== revision) {
+			fail("invalid_input", "message acceptedSourceRef requires acceptedRevision to equal the message id");
+		}
+		return;
+	}
+	fail("invalid_input", "acceptedSourceRef must be a docs/features/Fxxx*.md path or thread_<id>#<messageId>");
+}
+
+function readReviewFindings(value: unknown): ReviewFinding[] {
+	if (value === undefined) return [];
+	if (!Array.isArray(value)) fail("invalid_input", "findings must be an array");
+	if (value.length > 50) fail("invalid_input", "findings supports at most 50 entries");
+	const findings: ReviewFinding[] = [];
+	for (const [index, raw] of value.entries()) {
+		if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+			fail("invalid_input", `findings[${index}] must be an object`);
+		}
+		const item = raw as Record<string, unknown>;
+		const severity = item.severity;
+		if (severity !== "P1" && severity !== "P2" && severity !== "P3") {
+			fail("invalid_input", `findings[${index}].severity must be P1/P2/P3`);
+		}
+		const stance = item.stance;
+		if (stance !== "fix" && stance !== "accept") {
+			fail("invalid_input", `findings[${index}].stance must be fix or accept`);
+		}
+		const summary = typeof item.summary === "string" ? item.summary.trim() : "";
+		if (summary === "" || summary.length > 1000) {
+			fail("invalid_input", `findings[${index}].summary must be 1-1000 chars`);
+		}
+		let file: string | undefined;
+		if (item.file !== undefined) {
+			if (typeof item.file !== "string" || item.file.trim() === "" || item.file.length > 300) {
+				fail("invalid_input", `findings[${index}].file must be 1-300 chars`);
+			}
+			file = item.file.trim();
+		}
+		let line: number | undefined;
+		if (item.line !== undefined) {
+			if (typeof item.line !== "number" || !Number.isSafeInteger(item.line) || item.line < 1) {
+				fail("invalid_input", `findings[${index}].line must be a positive integer`);
+			}
+			line = item.line;
+		}
+		findings.push({
+			severity,
+			stance,
+			summary,
+			...(file !== undefined ? { file } : {}),
+			...(line !== undefined ? { line } : {}),
+		});
+	}
+	return findings;
+}
+
+function validateReviewFindingRules(verdict: ReviewVerdict, findings: readonly ReviewFinding[]): void {
+	const blocking = findings.filter((finding) => finding.severity !== "P3" && finding.stance === "fix");
+	if (verdict === "changes_requested") {
+		if (blocking.length === 0) {
+			fail("invalid_input", "changes_requested requires at least one P1/P2 finding with stance=fix");
+		}
+		return;
+	}
+	if (blocking.length > 0) {
+		fail("invalid_input", `${verdict} cannot include P1/P2 findings with stance=fix`);
+	}
 }
 
 function readRosterFilter(value: unknown, field: string): string | undefined {
@@ -961,24 +1063,458 @@ export class A2AToolService {
 				feature = null;
 			}
 		}
+		const recentMessages = this.deps.messages.getByThread(thread.id, 200);
 		const gateByGateId = new Map<string, WorkflowGateDecisionView>();
-		for (const message of this.deps.messages.getByThread(thread.id, 200)) {
+		const reviewRequests = new Map<string, ReviewRequestRecord & { messageId: string }>();
+		const reviewAcks = new Set<string>();
+		const reviewVerdicts = new Map<string, ReviewVerdictRecord & { messageId: string }>();
+		let latestVerdict: (ReviewVerdictRecord & { messageId: string }) | null = null;
+		for (const message of recentMessages) {
 			const gate = message.extra?.sopGate;
-			if (!gate || typeof gate.gateId !== "string") continue;
-			gateByGateId.set(gate.gateId, {
-				gateId: gate.gateId,
-				decision: gate.decision,
-				signerAgentId: gate.signerAgentId,
-				signerRole: gate.signerRole,
-				exactRevision: gate.exactRevision,
-				recordedAt: gate.recordedAt,
-				messageId: message.id,
-			});
+			if (gate && typeof gate.gateId === "string") {
+				gateByGateId.set(gate.gateId, {
+					gateId: gate.gateId,
+					decision: gate.decision,
+					signerAgentId: gate.signerAgentId,
+					signerRole: gate.signerRole,
+					exactRevision: gate.exactRevision,
+					recordedAt: gate.recordedAt,
+					messageId: message.id,
+				});
+			}
+			const request = message.extra?.reviewRequest;
+			if (request) reviewRequests.set(request.requestId, { ...request, messageId: message.id });
+			const ack = message.extra?.reviewAck;
+			if (ack) reviewAcks.add(ack.requestId);
+			const verdict = message.extra?.reviewVerdict;
+			if (verdict) {
+				const view = { ...verdict, messageId: message.id };
+				reviewVerdicts.set(verdict.requestId, view);
+				latestVerdict = view;
+			}
 		}
 		const latestGates = [...gateByGateId.values()]
 			.sort((left, right) => right.recordedAt - left.recordedAt || left.gateId.localeCompare(right.gateId))
 			.slice(0, 20);
-		return { threadId: thread.id, sop, bulletin, checks, feature, latestGates };
+		let latestRequest: WorkflowReviewRequestView | null = null;
+		for (const request of reviewRequests.values()) {
+			const status = reviewVerdicts.has(request.requestId)
+				? "verdicted"
+				: reviewAcks.has(request.requestId)
+					? "acknowledged"
+					: "pending";
+			latestRequest = { ...request, status };
+		}
+		const review: WorkflowReviewView = { latestRequest, latestVerdict };
+		return { threadId: thread.id, sop, bulletin, checks, feature, latestGates, review };
+	}
+
+	/** F108: create a review packet + wake the reviewer. */
+	requestReview(
+		ctx: A2AToolContext,
+		input: Record<string, unknown>,
+	): {
+		request: ReviewRequestRecord & { status: "pending" };
+		message: StoredMessage;
+		queueEntryId: string | null;
+		replayed: boolean;
+	} {
+		const now = ctx.now ?? this.clock();
+		if (typeof ctx.piExtToolCallId !== "string" || !ctx.piExtToolCallId.trim()) {
+			fail("invalid_input", "piExtToolCallId is required");
+		}
+		assertCredentialAllowsTool(this.deps.credentials, ctx.callerTurnExecutionId, "request_review");
+		const reviewerAgentId = typeof input.reviewerAgentId === "string" ? input.reviewerAgentId.trim() : "";
+		if (reviewerAgentId === "") fail("invalid_input", "reviewerAgentId is required");
+		if (reviewerAgentId === ctx.callerAgentId) fail("invalid_input", "cannot request review from yourself");
+		const subjectRef = typeof input.subjectRef === "string" ? input.subjectRef.trim() : "";
+		if (!REVIEW_SUBJECT_REF_PATTERN.test(subjectRef)) {
+			fail("invalid_input", "subjectRef must look like pr:owner/repo#123");
+		}
+		const reviewedHeadSha = typeof input.reviewedHeadSha === "string" ? input.reviewedHeadSha.trim() : "";
+		if (!REVIEW_HEAD_SHA_PATTERN.test(reviewedHeadSha)) {
+			fail("invalid_input", "reviewedHeadSha must be a full 40/64-char lowercase hex SHA");
+		}
+		const summary = typeof input.summary === "string" ? input.summary.trim() : "";
+		if (summary === "" || summary.length > 4000) fail("invalid_input", "summary must be 1-4000 chars");
+		let acceptedSourceRef: string | null = null;
+		let acceptedRevision: string | null = null;
+		if (input.acceptedSourceRef !== undefined || input.acceptedRevision !== undefined) {
+			if (typeof input.acceptedSourceRef !== "string" || typeof input.acceptedRevision !== "string") {
+				fail("invalid_input", "acceptedSourceRef and acceptedRevision must be provided together as strings");
+			}
+			const source = input.acceptedSourceRef.trim();
+			const revision = input.acceptedRevision.trim();
+			validateReviewAcceptedSource(source, revision);
+			acceptedSourceRef = source;
+			acceptedRevision = revision;
+		}
+		let evidenceRefs: string[] = [];
+		if (input.evidenceRefs !== undefined) {
+			if (
+				!Array.isArray(input.evidenceRefs) ||
+				input.evidenceRefs.some((ref) => typeof ref !== "string" || ref.trim() === "")
+			) {
+				fail("invalid_input", "evidenceRefs must be a string array");
+			}
+			evidenceRefs = [...new Set(input.evidenceRefs.map((ref) => ref.trim()))].slice(0, 20);
+		}
+		const thread = this.deps.threads.get(ctx.threadId);
+		if (!thread) fail("thread_not_found");
+		if (thread.deletedAt !== null && thread.deletedAt !== undefined) fail("thread_deleted");
+		if (thread.createdBy !== ctx.userId) fail("thread_access_denied");
+		if (!thread.projectPath.trim()) fail("thread_project_path_required");
+		const reviewer = this.deps.registry.agents.get(reviewerAgentId);
+		if (!reviewer) fail("agent_not_found", `agent ${reviewerAgentId} not found`);
+		if (!reviewer.enabled) fail("agent_disabled", `agent ${reviewerAgentId} is disabled`);
+		if (!this.deps.registry.accounts.get(reviewer.accountRef)) {
+			fail("account_not_found", `account ${reviewer.accountRef} not found`);
+		}
+		const depth = Math.max(0, ctx.a2aDepth ?? 0) + 1;
+		if (depth > MAX_A2A_DEPTH) fail("a2a_depth_exceeded");
+		const loopVerdict = this.deps.loopGuard.checkPush({
+			callerTurnExecutionId: ctx.callerTurnExecutionId,
+			callerAgentId: ctx.callerAgentId,
+			targetAgentId: reviewerAgentId,
+		});
+		if (loopVerdict?.block) fail("loop_guard");
+
+		const intentHash = createHash("sha256")
+			.update(
+				JSON.stringify({
+					tool: "request_review",
+					threadId: ctx.threadId,
+					reviewerAgentId,
+					subjectRef,
+					reviewedHeadSha,
+					acceptedSourceRef,
+					acceptedRevision,
+					summary,
+					evidenceRefs,
+				}),
+			)
+			.digest("hex");
+		const existingClaim = this.deps.credentials.getToolCallClaim(ctx.callerTurnExecutionId, ctx.piExtToolCallId);
+		if (existingClaim) {
+			if (existingClaim.intentHash !== intentHash) fail("pi_ext_tool_call_conflict");
+			const existing = this.deps.messages.get(existingClaim.messageId, { includeDeleted: true });
+			const existingRequest = existing?.extra?.reviewRequest;
+			if (!existing || !existingRequest) fail("pi_ext_tool_call_replay_missing");
+			return {
+				request: { ...existingRequest, status: "pending" },
+				message: existing,
+				queueEntryId: existingClaim.queueEntryId ?? null,
+				replayed: true,
+			};
+		}
+
+		const binding = thread.sopBinding;
+		if (
+			binding &&
+			binding.status === "active" &&
+			binding.bulletin?.checks !== undefined &&
+			binding.bulletin.checks.reviewApproved !== "unknown"
+		) {
+			this.deps.threads.updateSopBulletin(
+				ctx.threadId,
+				{
+					stage: binding.bulletin.stage,
+					expectedVersion: binding.bulletin.version,
+					checks: { reviewApproved: "unknown" },
+				},
+				ctx.callerAgentId,
+				now,
+			);
+		}
+
+		const messageId = `msg:${ctx.threadId}:${now}:${randomUUID().slice(0, 8)}`;
+		const record: ReviewRequestRecord = {
+			requestId: messageId,
+			subjectRef,
+			reviewedHeadSha,
+			reviewerAgentId,
+			requesterAgentId: ctx.callerAgentId,
+			acceptedSourceRef,
+			acceptedRevision,
+			summary,
+			evidenceRefs,
+			requestedAt: now,
+		};
+		const content = `[review_request] ${subjectRef} @ ${reviewedHeadSha.slice(0, 12)}\nReviewer: ${reviewerAgentId}\n\n${summary}`;
+		let message: StoredMessage | null = null;
+		let queueEntryId: string | null = null;
+		class ReviewRequestReplayRace extends Error {}
+		try {
+			runInTransaction(this.deps.db, () => {
+				message = this.deps.messages.append({
+					id: messageId,
+					threadId: ctx.threadId,
+					from: { kind: "agent", agentId: ctx.callerAgentId },
+					content,
+					lifecycle: { kind: "input", dispatchRefs: [] },
+					extra: {
+						targetAgentIds: [reviewerAgentId],
+						producerTurnExecutionId: ctx.callerTurnExecutionId,
+						reviewRequest: record,
+					},
+					now,
+				});
+				let enqueued: ReturnType<QueueLedgerStore["enqueue"]>;
+				try {
+					enqueued = this.deps.queue.enqueue(
+						{
+							threadId: ctx.threadId,
+							sourceRecordId: messageId,
+							messageId,
+							attempt: 1,
+							owner: { kind: "system", service: "review_request" },
+							kind: "message_wake",
+							from: { kind: "agent", agentId: ctx.callerAgentId },
+							content,
+							targets: [{ kind: "agent", id: reviewerAgentId }],
+							priority: "normal",
+							execution: {
+								a2aParentTurnExecutionId: ctx.callerTurnExecutionId,
+								a2aTriggerMessageId: messageId,
+								a2aDepth: depth,
+								multiMentionRequestId: null,
+								multiMentionCallbackDepth: ctx.multiMentionCallbackDepth ?? null,
+							},
+							piExtToolCallId: ctx.piExtToolCallId,
+						},
+						now,
+					);
+				} catch (error) {
+					if (error instanceof Error && error.message === "queue_full") fail("queue_full");
+					throw error;
+				}
+				if (enqueued.outcome !== "enqueued") fail("queue_admission_conflict");
+				queueEntryId = enqueued.entry!.queueEntryId;
+				const reserved = this.deps.credentials.reserveToolCallClaim(
+					ctx.callerTurnExecutionId,
+					{ piExtToolCallId: ctx.piExtToolCallId, intentHash, messageId, queueEntryId },
+					now,
+				);
+				if (reserved.outcome === "conflict") fail("pi_ext_tool_call_conflict");
+				if (reserved.outcome === "replayed") throw new ReviewRequestReplayRace();
+			});
+		} catch (error) {
+			if (error instanceof ReviewRequestReplayRace) {
+				const claim = this.deps.credentials.getToolCallClaim(ctx.callerTurnExecutionId, ctx.piExtToolCallId);
+				const existing = claim ? this.deps.messages.get(claim.messageId, { includeDeleted: true }) : null;
+				const existingRequest = existing?.extra?.reviewRequest;
+				if (!existing || !existingRequest) fail("pi_ext_tool_call_replay_missing");
+				return {
+					request: { ...existingRequest, status: "pending" },
+					message: existing,
+					queueEntryId: claim?.queueEntryId ?? null,
+					replayed: true,
+				};
+			}
+			throw error;
+		}
+		if (!message) fail("invalid_input", "review request message was not created");
+		this.deps.changeBus?.publish(ctx.threadId, ["messages", "queue", "thread"]);
+		this.deps.onQueueAdmitted?.(ctx.threadId);
+		return { request: { ...record, status: "pending" }, message, queueEntryId, replayed: false };
+	}
+
+	/** F108: reviewer consumption receipt for a review request. */
+	ackReviewRequest(
+		ctx: A2AToolContext,
+		input: Record<string, unknown>,
+	): { ack: ReviewAckRecord; message: StoredMessage; replayed: boolean } {
+		const now = ctx.now ?? this.clock();
+		assertCredentialAllowsTool(this.deps.credentials, ctx.callerTurnExecutionId, "ack_review_request");
+		const requestId = typeof input.requestId === "string" ? input.requestId.trim() : "";
+		if (requestId === "") fail("invalid_input", "requestId is required");
+		const requestMessage = this.deps.messages.get(requestId, { includeDeleted: true });
+		const request = requestMessage?.extra?.reviewRequest;
+		if (!requestMessage || !request || requestMessage.threadId !== ctx.threadId) fail("review_request_not_found");
+		if (ctx.callerAgentId !== request.reviewerAgentId) {
+			fail("review_not_reviewer", `only reviewer ${request.reviewerAgentId} can acknowledge this review request`);
+		}
+		const recent = this.deps.messages.getByThread(ctx.threadId, 200);
+		for (let index = recent.length - 1; index >= 0; index -= 1) {
+			const existing = recent[index]?.extra?.reviewAck;
+			if (existing && existing.requestId === requestId && existing.reviewerAgentId === ctx.callerAgentId) {
+				return { ack: existing, message: recent[index]!, replayed: true };
+			}
+		}
+		const messageId = `msg:${ctx.threadId}:${now}:${randomUUID().slice(0, 8)}`;
+		const ack: ReviewAckRecord = { requestId, reviewerAgentId: ctx.callerAgentId, acknowledgedAt: now };
+		const message = this.deps.messages.append({
+			id: messageId,
+			threadId: ctx.threadId,
+			from: { kind: "agent", agentId: ctx.callerAgentId },
+			content: `[review_ack] ${request.subjectRef} @ ${request.reviewedHeadSha.slice(0, 12)}`,
+			lifecycle: { kind: "input", dispatchRefs: [] },
+			extra: { reviewAck: ack, producerTurnExecutionId: ctx.callerTurnExecutionId },
+			now,
+		});
+		this.deps.changeBus?.publish(ctx.threadId, ["messages", "thread"]);
+		return { ack, message, replayed: false };
+	}
+
+	/** F108: reviewer records an exact-HEAD verdict with severity+stance findings; approved updates checks. */
+	recordReviewVerdict(
+		ctx: A2AToolContext,
+		input: Record<string, unknown>,
+	): { verdict: ReviewVerdictRecord; message: StoredMessage; checkUpdated: boolean } {
+		const now = ctx.now ?? this.clock();
+		if (typeof ctx.piExtToolCallId !== "string" || !ctx.piExtToolCallId.trim()) {
+			fail("invalid_input", "piExtToolCallId is required");
+		}
+		assertCredentialAllowsTool(this.deps.credentials, ctx.callerTurnExecutionId, "record_review_verdict");
+		const requestId = typeof input.requestId === "string" ? input.requestId.trim() : "";
+		if (requestId === "") fail("invalid_input", "requestId is required");
+		const reviewedHeadSha = typeof input.reviewedHeadSha === "string" ? input.reviewedHeadSha.trim() : "";
+		if (!REVIEW_HEAD_SHA_PATTERN.test(reviewedHeadSha)) {
+			fail("invalid_input", "reviewedHeadSha must be a full 40/64-char lowercase hex SHA");
+		}
+		const verdict = input.verdict;
+		if (verdict !== "approved" && verdict !== "changes_requested" && verdict !== "commented") {
+			fail("invalid_input", "verdict must be approved/changes_requested/commented");
+		}
+		const findings = readReviewFindings(input.findings);
+		validateReviewFindingRules(verdict, findings);
+		let summary: string | null = null;
+		if (input.summary !== undefined) {
+			if (typeof input.summary !== "string" || input.summary.trim() === "" || input.summary.length > 4000) {
+				fail("invalid_input", "summary must be 1-4000 chars");
+			}
+			summary = input.summary.trim();
+		}
+		const thread = this.deps.threads.get(ctx.threadId);
+		if (!thread) fail("thread_not_found");
+		if (thread.deletedAt !== null && thread.deletedAt !== undefined) fail("thread_deleted");
+		if (thread.createdBy !== ctx.userId) fail("thread_access_denied");
+		const requestMessage = this.deps.messages.get(requestId, { includeDeleted: true });
+		const request = requestMessage?.extra?.reviewRequest;
+		if (!requestMessage || !request || requestMessage.threadId !== ctx.threadId) fail("review_request_not_found");
+		if (ctx.callerAgentId !== request.reviewerAgentId) {
+			fail("review_not_reviewer", `only reviewer ${request.reviewerAgentId} can record this verdict`);
+		}
+		if (ctx.callerAgentId === request.requesterAgentId) {
+			fail("review_not_reviewer", "the requester cannot review their own request");
+		}
+		if (reviewedHeadSha !== request.reviewedHeadSha) {
+			fail("review_head_mismatch", `reviewedHeadSha must equal the requested head ${request.reviewedHeadSha}`);
+		}
+		const intentHash = createHash("sha256")
+			.update(
+				JSON.stringify({
+					tool: "record_review_verdict",
+					threadId: ctx.threadId,
+					requestId,
+					reviewedHeadSha,
+					verdict,
+					findings,
+					summary,
+				}),
+			)
+			.digest("hex");
+		const existingClaim = this.deps.credentials.getToolCallClaim(ctx.callerTurnExecutionId, ctx.piExtToolCallId);
+		if (existingClaim) {
+			if (existingClaim.intentHash !== intentHash) fail("pi_ext_tool_call_conflict");
+			const existing = this.deps.messages.get(existingClaim.messageId, { includeDeleted: true });
+			const recorded = existing?.extra?.reviewVerdict;
+			if (!existing || !recorded) fail("pi_ext_tool_call_replay_missing");
+			return { verdict: recorded, message: existing, checkUpdated: false };
+		}
+		const recent = this.deps.messages.getByThread(ctx.threadId, 200);
+		for (const message of recent) {
+			if (message.extra?.reviewVerdict?.requestId === requestId) {
+				fail(
+					"review_already_verdict",
+					"this review request already has a verdict; request a new review for a new head",
+				);
+			}
+		}
+		const record: ReviewVerdictRecord = {
+			requestId,
+			subjectRef: request.subjectRef,
+			reviewedHeadSha,
+			verdict,
+			findings,
+			summary,
+			reviewerAgentId: request.reviewerAgentId,
+			requesterAgentId: request.requesterAgentId,
+			recordedAt: now,
+		};
+		const messageId = `msg:${ctx.threadId}:${now}:${randomUUID().slice(0, 8)}`;
+		const content =
+			summary ?? `[review_verdict] ${verdict} (${request.subjectRef} @ ${reviewedHeadSha.slice(0, 12)})`;
+		let message: StoredMessage | null = null;
+		class ReviewVerdictReplayRace extends Error {}
+		try {
+			runInTransaction(this.deps.db, () => {
+				message = this.deps.messages.append({
+					id: messageId,
+					threadId: ctx.threadId,
+					from: { kind: "agent", agentId: ctx.callerAgentId },
+					content,
+					lifecycle: { kind: "input", dispatchRefs: [] },
+					extra: { reviewVerdict: record, producerTurnExecutionId: ctx.callerTurnExecutionId },
+					now,
+				});
+				const reserved = this.deps.credentials.reserveToolCallClaim(
+					ctx.callerTurnExecutionId,
+					{ piExtToolCallId: ctx.piExtToolCallId, intentHash, messageId, queueEntryId: null },
+					now,
+				);
+				if (reserved.outcome === "conflict") fail("pi_ext_tool_call_conflict");
+				if (reserved.outcome === "replayed") throw new ReviewVerdictReplayRace();
+			});
+		} catch (error) {
+			if (error instanceof ReviewVerdictReplayRace) {
+				const claim = this.deps.credentials.getToolCallClaim(ctx.callerTurnExecutionId, ctx.piExtToolCallId);
+				const existing = claim ? this.deps.messages.get(claim.messageId, { includeDeleted: true }) : null;
+				const recorded = existing?.extra?.reviewVerdict;
+				if (!existing || !recorded) fail("pi_ext_tool_call_replay_missing");
+				return { verdict: recorded, message: existing, checkUpdated: false };
+			}
+			throw error;
+		}
+		if (!message) fail("invalid_input", "review verdict message was not created");
+
+		let checkUpdated = false;
+		const binding = thread.sopBinding;
+		if (binding && binding.status === "active" && binding.bulletin) {
+			const nextCheck = verdict === "approved" ? "verified" : verdict === "changes_requested" ? "unknown" : null;
+			if (nextCheck !== null) {
+				const updated = this.deps.threads.updateSopBulletin(
+					ctx.threadId,
+					{
+						stage: binding.bulletin.stage,
+						expectedVersion: binding.bulletin.version,
+						checks: { reviewApproved: nextCheck },
+					},
+					ctx.callerAgentId,
+					now,
+				);
+				if (updated.outcome === "version_conflict") {
+					const fresh = this.deps.threads.get(ctx.threadId)?.sopBinding;
+					if (fresh?.bulletin) {
+						const retry = this.deps.threads.updateSopBulletin(
+							ctx.threadId,
+							{
+								stage: fresh.bulletin.stage,
+								expectedVersion: fresh.bulletin.version,
+								checks: { reviewApproved: nextCheck },
+							},
+							ctx.callerAgentId,
+							now,
+						);
+						checkUpdated = retry.outcome === "updated";
+					}
+				} else {
+					checkUpdated = updated.outcome === "updated";
+				}
+			}
+		}
+		this.deps.changeBus?.publish(ctx.threadId, ["messages", "thread"]);
+		return { verdict: record, message, checkUpdated };
 	}
 
 	recordSopGate(ctx: A2AToolContext, input: RecordSopGateInput): RecordSopGateResult {

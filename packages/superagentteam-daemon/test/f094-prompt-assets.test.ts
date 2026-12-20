@@ -83,6 +83,8 @@ const GOLDEN_L0_TEXT = [
 	"- Use `superagentteam_track_issue` to track a GitHub issue's state/comments; the daemon polls `gh issue view` read-only and wakes the owner when the issue closes or new comments appear.",
 	"- Use `superagentteam_update_workflow_stage` at SOP stage transitions; the stage bulletin is information sharing, not flow control or custody. Optional `checks` (`qualityGatePassed` / `reviewApproved` / `visionGuardDone` / `branchSynced`) accept only `attested` or `unknown` from agents (`verified` is daemon-evidence only); optional `featureId` links an existing F-number from the project's BACKLOG/docs (`null` clears).",
 	"- Use `superagentteam_get_workflow_sop` to read the thread's workflow board (read-only): SOP binding, stages/gates, stage bulletin, four checks, linked feature/BACKLOG status, and the latest gate decision per gate.",
+	"- Use `superagentteam_request_review` to open a typed review packet (non-author `reviewerAgentId`, `subjectRef`, exact full `reviewedHeadSha`, `summary`; optional `acceptedSourceRef`/`acceptedRevision` + `evidenceRefs`); it wakes the reviewer and resets `checks.reviewApproved` to `unknown`.",
+	"- The reviewer may `superagentteam_ack_review_request` (consumption) and records one immutable `superagentteam_record_review_verdict` per request (`verdict` + severity/stance `findings`, exact head); `approved` writes `checks.reviewApproved=verified`, `changes_requested` writes `unknown`.",
 	"- `hold_ball` is an exception for external conditions the harness cannot see. Waiting for the operator or another agent is not a hold: their next message already wakes you.",
 	"- Use `superagentteam_request_approval` only for a concrete decision request; plain text asking for approval is not a durable request.",
 	"",
@@ -125,7 +127,7 @@ describe("F094 unified prompt assets", () => {
 	it("keeps the F093 L0 golden text and revision byte-identical after templating", () => {
 		const result = buildSystemPrompt(fullAgent, { sop: sopContext, sopStageHint: "impl" });
 		expect(result.text).toBe(GOLDEN_L0_TEXT);
-		expect(result.revision).toBe("sha256-e3ca7884f54eec19cbef7122518618058f78d92e1824d4d8a0a5f359b02eb5af");
+		expect(result.revision).toBe("sha256-dbb8a26453aa389ff41e61d7ebd6c7be4e6fdeac7746e5711db4eb831fa698a5");
 		expect(result.sections.map((section) => section.id)).toEqual([
 			"identity",
 			"profile",

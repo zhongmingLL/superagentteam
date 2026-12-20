@@ -52,4 +52,4 @@ related_features: [superagentteam/F089, superagentteam/F095, superagentteam/F097
   `f089-sop-runtime` 1 passed、`check:sop-definitions` / `check:doc-index` /
   `check:prompt-assets` / `git diff --check` 全绿；证据见
   `docs/reports/2026-12-20-f105-task-base-skill.md`。
-- PR / merge 记录：合入后 closeout 补。
+- PR #556 merged `897ea89c4`（reviewed exact HEAD `1b414d0bc`，砚砚 approve 无 P1/P2；CI 7/7；merge tree `c31f8882e` 与 PR head tree 一致）；post-merge push CI `50640678399` success；runtime 已部署 `897ea89c4`（bootSequence 275，无新 migration；catalog 32 skills / base 含 `superagentteam-task`，diagnostics 0）。

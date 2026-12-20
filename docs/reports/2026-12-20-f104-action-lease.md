@@ -12,7 +12,7 @@ related_features: [superagentteam/F104, superagentteam/F103, superagentteam/F102
 
 > Worktree: `/home/ming/agent/codeteam-f104-action-lease`, branch `feat/f104-action-lease`, base `fac7b4fea` (F103 closeout).
 > Direction: operator 2026-12-20「按照你的建议调整实施」— F104 任务执行租约（Alowder ActionSuccessorLease 语义 SAT 适配）。
-> PR / merge / runtime deployment 记录在合入后补（closeout）。
+> Merge: PR #554 merged `4134a882f`（reviewed exact HEAD `724a70264`, 砚砚 approve 无 P1/P2, CI 7/7）。
 
 ## 1. 交付（W1–W5）
 
@@ -57,4 +57,8 @@ related_features: [superagentteam/F104, superagentteam/F103, superagentteam/F102
 
 ## 4. Review / merge
 
-- 待 review；merge / CI / runtime 记录合入后 closeout 补。
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `724a70264` —— **放行（approve），无 P1/P2**：独立 SQL 在 26→27→28 真实链上叠加验证 migration 028（部分唯一索引实测防双 active、CHECK 白名单拒 review family、down fail-closed）、消息事务内 acquire/ROLLBACK 无半状态、replace 路径、holder 写权三层错误码渐进与 executionRef 绑定围栏、done/closeContract/handoff/delete 联动、review/investigate 无 lease；P3 非阻塞记录（`actorIsLeaseHolder` 在 execution 缺省时的 defense-in-depth 放宽、completed lease 的 subject_ref 无 FK 悬挂无害、`dispatch_thread_id` 依赖同 thread 派发不变式）。
+- **PR CI**：run `50637231646` **7/7 success**（changes / verify / tests / supply-chain / mcp-conformance / e2e-browser / build-check-test）。
+- **Merge**：PR #554 merged `4134a882f`（2026-12-20T14:34:21Z）；merge tree `6bd14256` 与 PR head tree 一致。
+- **post-merge push CI**：`50638141112` success。
+- **Runtime**：`superagentteam-runtime` 已更新到 `4134a882f`（`build:offline` + production web build），重启后 running / health ready（bootSequence 273）/ `--check-write` ok / web 200 / `/api/threads` 200；migration 028 `task-action-lease` applied（schema 28；`action_leases` 表存在（STRICT + CHECK + 唯一 active 索引）、`task_events` 含 `lease_acquired`/`lease_replaced`/`lease_completed` kind；integrity_check ok，foreign_key_check 空）；部署前备份 `f018.db.bak-f104-runtime-20261220T1434Z`（0600，integrity_check ok，schema 27）。

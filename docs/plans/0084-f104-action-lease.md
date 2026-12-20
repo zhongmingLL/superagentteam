@@ -56,4 +56,4 @@ related_features: [superagentteam/F103, superagentteam/F102, superagentteam/F097
 ## 5. Outcome
 
 - 实现完成（W1–W5）；验证记录见 `docs/reports/2026-12-20-f104-action-lease.md`。
-- PR / merge / CI / runtime 部署记录：合入后 closeout 补。
+- PR #554 merged `4134a882f`（reviewed exact HEAD `724a70264`，砚砚 approve 无 P1/P2；CI 7/7；merge tree `6bd14256` 与 PR head tree 一致）；post-merge push CI `50638141112` success；runtime 已部署 `4134a882f`（bootSequence 273，migration 028 `task-action-lease` applied，部署前备份 `f018.db.bak-f104-runtime-20261220T1434Z`）。

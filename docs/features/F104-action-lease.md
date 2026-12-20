@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-20「按照你的建议调整实施」— F10
 
 # F104: 任务执行租约 — Action Lease（safe_wait / generation / replace / holder 执行绑定）
 
-> **Status: implemented — F104 实现完成（PR 待开；review / merge 记录随后补）。** — 依赖 F097（TaskItem v2）、F102（executionRef / ownerRevision / handoff）、
+> **Status: implemented — PR #554 merged `4134a882f`（reviewed exact HEAD `724a70264`，砚砚 approve 无 P1/P2，CI 7/7）；runtime 已部署 `4134a882f`（bootSequence 273，migration 028 `task-action-lease` applied）。** — 依赖 F097（TaskItem v2）、F102（executionRef / ownerRevision / handoff）、
 > F103（dispatch / dispatchGate）；实施计划：`docs/plans/0084-f104-action-lease.md`。
 >
 > **参考**：Clowder `ActionSuccessorLease`（`domains/ball-custody/action-successor-*`）——只复用契约语义与核心字段形状，

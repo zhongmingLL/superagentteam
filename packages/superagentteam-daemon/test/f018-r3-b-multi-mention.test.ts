@@ -384,6 +384,7 @@ describe("F018 R3-b multi_mention create", () => {
 			expect(child.causal.multiMentionCallbackDepth).toBeUndefined();
 			expect(w.runtime.credentials.getByTurn(child.turnExecutionId)?.allowedTools.sort()).toEqual(
 				[
+					"close_contract_task",
 					"cross_post_message",
 					"create_rich_block",
 					"create_task",
@@ -392,13 +393,17 @@ describe("F018 R3-b multi_mention create", () => {
 					"handoff_task",
 					"hold_ball",
 					"list_agents",
+					"list_custody",
 					"list_tasks",
 					"multi_mention",
 					"post_message",
 					"propose_schedule",
 					"record_sop_gate",
+					"release_task",
 					"request_approval",
+					"return_task",
 					"thread_context",
+					"track_issue",
 					"track_pr",
 					"update_task",
 					"update_workflow_stage",

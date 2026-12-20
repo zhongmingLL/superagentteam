@@ -398,6 +398,9 @@ export class A2AControlServer {
 				case "superagentteam_update_workflow_stage":
 					result = this.deps.a2aTools.updateWorkflowStage(ctx, input as unknown as UpdateWorkflowStageInput);
 					break;
+				case "superagentteam_get_workflow_sop":
+					result = this.deps.a2aTools.getWorkflowSop(ctx, input);
+					break;
 				case "superagentteam_record_sop_gate":
 					result = this.deps.a2aTools.recordSopGate(ctx, input as unknown as RecordSopGateInput);
 					break;

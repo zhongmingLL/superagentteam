@@ -205,7 +205,12 @@ stage 是告示牌，不是必须串行的状态机。`required` 表示“必须
 `fresh_context` 是可选 skill / lane（`superagentteam-fresh-context-review`），不是
 stage，也不是 approval authority。运行时把当前 stage 记录在 thread 的 stage 告示牌
 （`sop_binding_json.bulletin`），用 `superagentteam_update_workflow_stage` 更新；
-它只是给下一棒看的告示牌，不改变球权、gate 或 SOP 绑定 revision。
+它只是给下一棒看的告示牌，不改变球权、gate 或 SOP 绑定 revision。告示牌可带四项
+checks（`qualityGatePassed` / `reviewApproved` / `visionGuardDone` / `branchSynced`；
+agent 只能写 `attested` / `unknown`，`verified` 保留给 daemon 机器证据）与
+`featureId`（关联 F 号，校验 BACKLOG / feature 文档）；用
+`superagentteam_get_workflow_sop` 读取完整 workflow board（含最近 gate 决策），
+`thread_context` 也会附带 active SOP 的 stage/checks 摘要。
 
 ## 7. 开发流程
 

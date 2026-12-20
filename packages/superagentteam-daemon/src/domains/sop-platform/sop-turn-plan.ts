@@ -337,6 +337,13 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 				if (bulletin.resumeCapsule?.currentFocus) {
 					lines.push(`current focus: ${bulletin.resumeCapsule.currentFocus}`);
 				}
+				if (bulletin.featureId) lines.push(`feature: ${bulletin.featureId}`);
+				if (bulletin.checks) {
+					const checks = bulletin.checks;
+					lines.push(
+						`checks: quality=${checks.qualityGatePassed} review=${checks.reviewApproved} vision=${checks.visionGuardDone} branch=${checks.branchSynced}`,
+					);
+				}
 				turnSections.push({
 					kind: "sop-bulletin",
 					content: `### SOP stage bulletin\n${lines.join("\n")}`,

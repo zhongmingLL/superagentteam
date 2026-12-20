@@ -48,6 +48,17 @@ export interface ThreadGoal {
 /** F089.3: roleId -> agent id, or "human:operator" for a human-only authority. */
 export type SopRoleAssignments = Record<string, string>;
 
+/** F107: check state on the workflow stage bulletin. `verified` is daemon-evidence only. */
+export type SopCheckStatus = "unknown" | "attested" | "verified";
+
+/** F107: four signboard checks adapted from Clowder WorkflowSop.checks to SAT gates. */
+export interface SopWorkflowChecks {
+	qualityGatePassed: SopCheckStatus;
+	reviewApproved: SopCheckStatus;
+	visionGuardDone: SopCheckStatus;
+	branchSynced: SopCheckStatus;
+}
+
 /** F089.4: lightweight thread-level SOP stage bulletin; a signboard, not a controller. */
 export interface ThreadSopStageBulletin {
 	stage: string;
@@ -61,6 +72,10 @@ export interface ThreadSopStageBulletin {
 		done?: string[];
 		currentFocus?: string;
 	};
+	/** F107: four workflow checks; absent on pre-F107 bulletins (read as unknown). */
+	checks?: SopWorkflowChecks;
+	/** F107: linked project feature id (e.g. F107) for feature/BACKLOG status join. */
+	featureId?: string | null;
 }
 
 /** F089.3: explicit thread SOP binding pinned to the compiled definition revision. */

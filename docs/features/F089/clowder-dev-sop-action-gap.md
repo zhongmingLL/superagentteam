@@ -3,7 +3,7 @@ title: "Clowder 开发 SOP 动作清单 → SAT 现状与待办"
 doc_kind: note
 status: active
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-21
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related_features: [superagentteam/F089, superagentteam/F095]
 topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
@@ -12,16 +12,21 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 # Clowder 开发 SOP 动作清单 → SAT 现状与待办
 
 > 用途：operator 2026-12-15 要求「调研 Clowder 整个开发 SOP 会做什么事情（例如创建任务），
-> 当前 SAT 还缺哪些动作」。本文把 Clowder 开发 SOP 的动作面逐项列出、对照 SAT 现状，
-> 并把缺口整理成待办清单。
+> 当前 SAT 还缺哪些动作」；2026-12-21 基于已落地项（F089–F105，含 F104.2）重新复核。
+> 本文把 Clowder 开发 SOP 的动作面逐项列出、对照 SAT 现状，并把缺口整理成待办清单。
+>
+> **2026-12-21 复核基准：** `superagentteam-work` @ `1f03075aa`（F104.2 closeout）；
+> 对照 `docs/architecture/0022-sop-platform.md`、`docs/features/F089/clowder-sop-isolation-mapping.md`
+> 与当前代码。§1 保留 Clowder 动作参考；§2–§5 为本次复核更新。
 >
 > **调研口径：**
 > - Clowder：`docs/SOP.md`（553 行，7 stage + 风险路由 + Co-Creation Docs/Artifact-only/Hotfix/Full Sync 车道）、
 >   `sop-definitions/development.yaml`（kickoff / impl / quality_gate / fresh_context / review / merge / completion）、
 >   `cat-cafe-skills/{feat-lifecycle,worktree,tdd,quality-gate,request-review,receive-review,merge-gate,fresh-context-review}`、
 >   `packages/mcp-server` 工具面（179 工具，开发 SOP 相关 ~40）、`packages/shared/src/types/task.ts`。
-> - SAT：`docs/sop/develop-sop.md`、`sop-definitions/develop-sop.yaml`（4 roles / 6 stages / 6 gates / 50 rules）、
->   A2A 工具面（14 工具：13 A2A + rich block）、`packages/superagentteam-daemon/src/domains/`、`BACKLOG.md`。
+> - SAT：`docs/sop/develop-sop.md`、`sop-definitions/develop-sop.yaml`（v0.9.0：4 roles / 6 stages / 6 gates / 50 rules）、
+>   `packages/superagentteam-skills`（32 skills：8 base + 24 dev SOP）、A2A 工具面（23 A2A + rich block = 24 worker tools）、
+>   `packages/superagentteam-daemon/src/domains/`、`BACKLOG.md`。
 >
 > **图例：** ✅ SAT 已有等价能力；🟡 部分/仅文档约定/仅 CLI；❌ SAT 缺该动作；➖ 有意不采用（设计差异）。
 
@@ -53,60 +58,97 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 | PR / CI | CI/CD tracking（F133）、PR tracking（`register_pr_tracking` 文档/技能侧）、`gh` 流程 |
 | 摩擦 / 评测 | `capture_paw_feel`、`publish_verdict`、`record_eval_lifecycle`、`code-as-harness` / `self-evolution` |
 
-## 2. SAT 现状对照（缺口表）
+## 2. SAT 现状对照（2026-12-21）
+
+> 基准：`superagentteam-work` @ `1f03075aa`（F104.2 closeout）。
+> F095–F105（含 F104.2）已合入；下表按当前代码与文档复核，不沿用旧状态。
+
+### 2.1 Clowder 动作面 → SAT 现状
 
 | 动作 | SAT 现状 | 说明 |
 |---|---|---|
 | A2A 消息 / 唤醒 / 多猫 | ✅ | `post_message` / `cross_post_message` / `multi_mention` + 回执 F088 |
 | Thread 上下文 / 花名册 | ✅ | `thread_context` + `list_agents`（F093.3）+ 精简 T2 roster |
-| SOP 定义 / 角色 / 选人 | ✅ | `develop-sop.yaml`（4 roles / 6 stages / 6 gates / 50 rules）+ F089 + F092 动态选人 + 多架构师讨论 |
+| SOP 定义 / 角色 / 选人 | ✅ | `develop-sop.yaml` v0.9.0（4 roles / 6 stages / 6 gates / 50 rules）+ F089 + F092 动态选人 + 多架构师讨论 |
 | SOP 阶段告示牌 | 🟡 | `update_workflow_stage`（stage / baton / resumeCapsule）；无 `get_workflow_sop` 等价物、无 4 项 checks、无 feature/backlog 关联 |
 | Gate 记录 | 🟡 | `record_sop_gate`（单点签 + evidenceRefs + exactRevision）；无 evidence manifest / HEAD 校验工具 |
 | 审批 / Needs Me | ✅ | F090 `request/get/withdraw_approval` + Needs Me |
 | 等待 / 定时唤醒 | ✅ | F087 `hold_ball`（wakeWhen/wakeAfterMs）+ F086 `scheduled_triggers` + `propose_schedule` |
-| 任务板（毛线球） | ✅ | F095：`tasks`（thread-scoped）+ A2A `create_task/update_task/list_tasks` + Hub 任务面板 + 与 F086 单向链接（PR #513 merged `fe8cf5753`） |
+| 任务板（毛线球） | ✅ | F095–F105：`TaskItem` 四类任务（F097）、契约任务（F098）、PR/Issue 跟踪（F096/F099/F101）、统一等待（F100）、执行绑定/交接（F102）、`dispatchGate`（F103）、Action Lease + return/release + 全局 Custody 页（F104/F104.2）、`superagentteam-task` base skill（F105） |
 | 记忆检索（agent-facing） | 🟡 | `superagentteam memory index/status/recall/read/trigger` CLI + SOP triggers 已有（F012），但未暴露为 A2A 工具、未进 turn context |
 | Feature 索引 / 追踪链 | 🟡 | `BACKLOG.md` / `docs/features/` + `check:doc-index`；无 `feat_index` 工具、无 ROADMAP 冷热层 |
 | Worktree / review 沙箱 | 🟡 | SOP 文档约定 + agent 自行 `git worktree`；无固化脚本/工具与隔离回执 |
 | Review 工具化 | 🟡 | reviewer/acceptor 角色 + role-target 派发 + `record_sop_gate`；无 review packet / verdict 工具、exact-HEAD 绑定、consumption 测量、receive-review 闭环 |
-| PR / CI 跟踪 | ✅ | F096：`kind=pr_tracking` 任务 + daemon `gh pr view` 轮询（CI/冲突/review/state）+ fingerprint 变化唤醒 owner + Hub 状态卡 + PR 评论游标（新评论游标唤醒、上次检查时间/评论数展示；inline review comments 留后续） |
+| PR / CI 跟踪 | ✅ | F096 + F101：`kind=pr_tracking` + daemon `gh pr view` 轮询 + 变化唤醒 owner + Hub 状态卡 + PR 评论游标（含 inline review comments / 评论分页 / 停止恢复） |
 | 约定面预检（convention graph） | ❌ | F089 已决定推迟（`rg`/LSP + 显式 references） |
-| Entrusted work / custody | ➖ | SAT v1 明确无 custody（0005）；由 SOP role binding + gate 部分替代 |
+| Entrusted work / custody | ➖ | SAT v1 明确无 custody（0005）；task-first custody 冻结，动作执行权由 F104 Action Lease 承接（不是 Clowder custody 迁移） |
 | 愿景守护 / feature close | 🟡 | SOP 有 acceptance/completion gate + acceptor；无独立愿景守护流程/工具，close 靠 operator |
-| Eval / verdict / friction | ❌ | 无运行时 `publish_verdict` / `record_eval_lifecycle` / `capture_paw_feel` 闭环 |
+| Eval / verdict / friction | ❌ | 无运行时 `publish_verdict` / `record_eval_lifecycle` / `capture_paw_feel` 闭环；F014 eval 属 task-first 旧 runtime，已随 F032 退役 |
 | 文档导出 / 图片发布 | ❌ | 有 rich block / artifacts / workspace 文件；无文档导出 / 图片发布工具 |
 | 预览 / 工作区打开 | 🟡 | Hub 有 Workspace / 预览（F057/F065/F070/F071）；agent 无主动打开/预览工具 |
 | Session handoff | 🟡 | 系统自动 seal + continuation capsule；无 agent 主动 `propose_session_handoff` |
 | Thread 提议 / 投票 | ❌ | agent 不能 `propose_thread`；无 `start_vote` |
 | 摩擦上报 | ❌ | 无 `capture_paw_feel` 等价物 |
 
-## 3. 待办清单
+### 2.2 022 原缺口清单（G1–G8）复核
 
-### P0 — 开发 SOP 真跑起来缺的运行时动作
+| 022 缺口 | 2026-12-21 状态 | 证据 |
+|---|---|---|
+| G1 机器可读 SOP 定义 | ✅ 已补 | `sop-definitions/develop-sop.yaml`（v0.9.0：4 role / 6 stage / 6 gate / 50 rule）+ `check:sop-definitions` + `gen:sop-definitions` + `sop-definition.generated.ts` |
+| G2 base vs SOP 分层 | ✅ 已补 | `packages/superagentteam-skills` 32 skills（8 base + 24 dev SOP；`layer/sops/load`）；F105 补了 `superagentteam-task` |
+| G3 thread 级 SOP 绑定 | ✅ 已补 | `ThreadSopBinding`（`POST /api/threads` + 重绑/版本 pin + session seal）；`NewThreadDialog` 主架构师下拉（F089.3/F092.4） |
+| G4 skill plan 解析 + worker 注入 | ✅ 已补 | `sop-turn-plan.ts` → 显式 `--skill` 路径 + `SopTurnTrace`（planHash / skillContentHashes / degraded） |
+| G5 隔离矩阵 | ✅ 主体已落；部分 v2 | session seal/rebind、role binding、artifacts、schedule 已落；memory 命名空间与 `tool_policy.deny` 仍是 v2 |
+| G6 SOP 观测与评测 | 🟡 只做了一半 | 每轮 trace 落库 `turn_executions.sop_trace_json`；但 API/Web 未暴露、`sop.*` 事件未发射、无 predicate evaluator、compliance eval 是一次性文档 |
+| G7 role 定义 / role prompt 运行点 | ✅ 已补 | `develop-sop.yaml` roles + `workflow-triggers.yaml` + F091 prompt builder + F092 动态选人 |
+| G8 SOP assets 加载 | ✅ 已补 | `assets/sop-assets/develop-sop/` + F094 `check:prompt-assets` |
 
-- [x] **F095 Task（任务 / 工作项）**：`create_task` / `list_tasks` / `update_task` + thread 任务面板；与 F086 定时任务分离 + 可选链接（见 `docs/features/F095-task-board.md`；PR #513 merged `fe8cf5753`）；2026-12-16 F095.4–.6（顶栏 operator 入口 / 每轮任务快照 T10 / skill 引导）PR #515 merged `78d2bb5ca`；F095.7（来源跳转 / 删除 / 滞留提醒 / relatedFeatureId）PR #519 merged `fcccdee6e`。
-- [ ] **Workflow board 补全**：`get_workflow_sop` 等价物（thread 级读取）+ checks（quality/review/vision/sync）+ feature/BACKLOG 关联；现有 `update_workflow_stage` 只覆盖 stage/baton/resumeCapsule。
-- [ ] **Memory 工具化**：把 `superagentteam memory`（F012）暴露为 A2A 工具（`search_evidence`/`recall` 等价物）并按 SOP stage 的 trigger recall 接入 turn context。
-- [ ] **Feature 索引 / 追踪链**：`feat_index` 等价物（按 F 号/关键词查 feature、plan、BACKLOG、状态），供 kickoff 关联检测与派活引用。
-- [ ] **Review 工具化**：review packet、verdict（exact HEAD + severity/stance）、review consumption 记录、receive-review 闭环与复审 continuity。
-- [x] **PR / CI 跟踪**：PR 状态模型（head/checks/mergeable/review/state）、变化唤醒（F096，system 消息 + `message_wake` 队列项；PR #521 merged `91470cdf2`）。
+### 2.3 022 口径与代码的 drift
 
-### P1 — 跑顺后再补
+以下三项在 022 里写为已实现 / 已定义，但当前代码没有对应实现；先记录为口径漂移，避免把设计意图当成运行事实：
 
-- [ ] **Worktree / sandbox 工具化**：`worktree:new/finish/trim` 等价物，端口/数据隔离与释放回执。
-- [ ] **约定面预检（convention graph 或轻量闭包）**：至少 SAT 版 `rg`/LSP 影响面清单 + 证据格式。
-- [ ] **愿景守护 / feature close 工具化**：独立守护 verdict 记录 + operator 硬门 receipt。
-- [ ] **Eval / verdict / friction 闭环**：verdict 发布、eval 生命周期、friction 上报（`capture_paw_feel` 等价物）。
-- [ ] **Agent 主动能力**：`propose_thread`、`start_vote`、`workspace_navigate` / `preview_open`、`generate_document` / `publish_image`、`propose_session_handoff`。
+1. **predicate 运行期求值器缺失。** 022 §2.3 把 `command_pattern` / `changed_files_require_command` / `git_state_predicate` / `path_exists` 标为「实现」；实际只有 `scripts/sop-definitions-lib.mjs` 的编译期 schema 校验，`packages/` 无运行期求值。`develop-sop.yaml` 50 条规则为 43 `manual_only` / 3 `command_pattern` / 3 `changed_files_require_command` / 1 `git_state_predicate` / 0 `path_exists` —— 规则合规目前靠人工 / reviewer，没有机器 check。
+2. **SOP 观测读模型 / 事件缺失。** 022 §5.5 要求 trajectory / invocation detail 显示「SOP + skills + hash」并发射 `sop.binding_resolved` / `sop.plan_resolved` / `sop.plan_invalid` / `sop.drift_detected` / `sop.rebound`；当前 `SopTurnTrace` 只写 `turn_executions.sop_trace_json`，`packages/superagentteam-daemon/src/api` 与 `packages/superagentteam-web` 无引用，`sop.*` 事件无发射点。
+3. **`check:sop-doc-sync` 未实现。** 022 §2.4 标「未来」；YAML ↔ `docs/sop/develop-sop.md` 的漂移目前靠人工核对。
 
-### ➖ 不采用（设计差异，不是缺口）
+## 3. 仍缺的缺口（按优先级）
 
-- **Entrusted work / custody（F167）**：SAT v1 thread-first 无球权/custody 模型（0005）；不复活 task-first。
-- **Full Sync Gate / Release Provenance / 社区 issue triage / Co-Creation Docs Lane / Artifact-only PR lane**：Clowder 双仓/开源特有（F089 隔离映射已记录）。
-- **Pack / 世界上下文 / Bootcamp / 个人记忆与品味 / 语音模式**：Clowder 产品面。
+### 3.1 动作面
 
-## 4. 后续
+| 级别 | 缺口 | 当前状态 |
+|---|---|---|
+| P0 | **Workflow board 读取 / checks** | 只有 `update_workflow_stage`；无 `get_workflow_sop` 等价物；`thread_context` 不返回 bulletin（stage 只在 system prompt）；无 4 项 checks、无 feature/BACKLOG 关联 |
+| P0 | **Memory A2A 工具化** | 有 `cli/memory.ts`（F012 检索）与 SOP 触发，但 A2A 工具面无 search/recall/read，也未进 turn context |
+| P0 | **Feature 索引** | 无 `feat_index` 等价工具（按 F 号/关键词查 feature/plan/BACKLOG/状态）；只有 `check:doc-index` 静态校验 + `relatedFeatureId` |
+| P0 | **Review 工具化** | 有 role-target 选人 + `record_sop_gate`（单签 + gateAuthorities）；无 review packet / verdict（exact HEAD + severity/stance）/ consumption / receive-review 运行时记录，仍靠 skill 文本 + 聊天 |
+| P1 | Worktree / sandbox 工具化 | 无 `worktree` 创建/释放工具与回执 |
+| P1 | 约定面预检 | F089 已决定后置，未做 |
+| P1 | 愿景守护 / feature close 工具化 | 目前靠 F090 approval + 人工；无独立 verdict 记录 + operator 硬门 receipt |
+| P1 | Eval / verdict / friction 闭环 | 无 `publish_verdict` / `record_eval_lifecycle` / `capture_paw_feel` 等价 |
+| P1 | Agent 主动能力 | 无 `propose_thread` / `start_vote` / `workspace_navigate` / `preview_open` / `generate_document` / `publish_image` / `propose_session_handoff` |
+| P1 | Cloud context-blind review（DP-SOP-3） | 未接 GitHub Actions 自建；目前只有本地独立 reviewer / 外部扫描 fallback |
 
-- P0 第 1 项已实现并合入：`docs/features/F095-task-board.md` +
-  `docs/architecture/decision-packets/2026-12-15-dp-f095-task-vs-schedule.md`（DP-F095 5=A；PR #513 merged `fe8cf5753`）。
-- 其余 P0 项待 operator 排期逐项立项（F097+）。
+### 3.2 收口与验证
+
+- **F089 close 双门未过**（独立愿景守护需非作者非 reviewer + operator 硬门）；**F093 close 同样 pending**。
+- **Dogfood / compliance eval 过期**：只覆盖 v0.1.0 一个 docs-only thread；之后 v0.2.0–v0.9.0 的 50 条规则、24 个 SOP skill、F092 动态选人、F100–F104.2 task 能力都没进过评测。
+- **平台只验证了 1 个 SOP**（`development`）；第二份 SOP 未实测。
+
+### 3.3 明确 v2 / 设计差异（不是缺口）
+
+- **022 v2 预留**：`load: stage`（stage-scoped skill plan）、task skills、`sop.import`（同 thread 多 SOP）、`tool_policy.deny`、strict content pin、`stages/` hint assets、多 role/agent、predicate 其余词汇（`command_sequence` / `env_check` / `handle_check` / `sha_dedup` / `design_gate_evidence`）。
+- **明确不采用**：Clowder Full Sync / Release Provenance / 社区 issue triage / Artifact-only PR / Co-Creation classifier / 产品快车道跳 review（DP-SOP-1）/ task-first custody（SAT 改用 Action Lease）。
+
+## 4. 建议优先级
+
+1. **把 022 的口径对齐代码**（小）：要么补 predicate evaluator 子集（`command_pattern` / `changed_files_require_command` / `git_state_predicate` / `path_exists`）+ compliance 检查脚本，要么把 §2.3 改成「仅校验 schema、运行期 unsupported」；否则文档会持续误导。
+2. **SOP 可观测补齐**（中）：`SopTurnTrace` 暴露到 invocation/trajectory API 与 Hub + 发射 `sop.*` 事件；这直接对应 G6。
+3. **F089 close 前需要 operator 拍板范围**：P0 四项（workflow board、memory 工具、feature index、review 工具化）是继续留在 F089 close 前补齐，还是拆成后续 feature、让 F089 以「平台 + 开发 SOP + dogfood」先 close？现在两者混在一起，F089 会无限期 open。
+4. **补一次覆盖当前 v0.9.0 的 dogfood / compliance eval**，再走 F089（及 F093）的愿景守护 + operator 硬门。
+5. v2 项按需立项（stage-scoped / task skills / `sop.import` / `tool_policy.deny`）。
+
+## 5. 后续
+
+- 2026-12-15 首次调研：F095 PR #513 合入，P0 #1 任务板补齐。
+- 2026-12-20 F095–F105（含 F104.2）收口：任务全家桶、Action Lease、全局 Custody 页、`superagentteam-task` base skill 已合入 `superagentteam-work` @ `1f03075aa`。
+- 待 operator 拍板 §4 #3（F089 close 范围）后，按优先级推进 §4 #1/#2/#4，并把结果回写本文件与 `0022`。

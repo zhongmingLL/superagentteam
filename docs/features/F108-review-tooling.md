@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-21：建三个任务 1）Feature index 2）Wo
 
 # F108: Review 工具化 — review packet / exact-HEAD verdict / consumption / receive-review
 
-> **Status: spec** — 依赖 F089（SOP / gates / `record_sop_gate`）与 F107（checks / workflow board）。
+> **Status: implemented — PR #565 merged `0d178b02b`（reviewed exact HEAD `e5a9f172f`，砚砚 approve 无 P1/P2，CI 7/7）；runtime 已部署 `0d178b02b`（bootSequence 282，无新 migration）。** — 依赖 F089（SOP / gates / `record_sop_gate`）与 F107（checks / workflow board）。
 > 实施计划：`docs/plans/0089-f108-review-tooling.md`。
 
 ## Why

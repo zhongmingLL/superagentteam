@@ -213,7 +213,8 @@ stage，也不是 approval authority。运行时把当前 stage 记录在 thread
 
 1. 回读原始诉求、已有设计与约束。
 2. 写清约定的可验证结果、AC、需求 checklist、不在范围内的内容。
-3. 分配下一个 `Fxxx`，创建 `docs/features/Fxxx-*.md`，加 `BACKLOG.md` 行。
+3. 分配下一个 `Fxxx`，创建 `docs/features/Fxxx-*.md`，加 `BACKLOG.md` 行；关联检测可用
+   `superagentteam_feat_index` 按 F 号 / 关键词查已有 feature、plan 与 BACKLOG。
 4. 涉及行为 / 前端 / API / 集成面的 feature，architect 必须同时产出测试设计：
    测试层级（unit / integration / E2E）、真实入口、前后端 E2E 覆盖、数据与环境、
    失败判据、AC 覆盖映射；不能只写架构。

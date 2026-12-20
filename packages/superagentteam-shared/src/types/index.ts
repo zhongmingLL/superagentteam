@@ -12,6 +12,7 @@ export type SuperAgentTeamSharedVersion = "v1-r1-0";
 export * from "./approval.ts";
 export * from "./artifact.ts";
 export * from "./attachment.ts";
+export * from "./feature-index.ts";
 export * from "./hold.ts";
 export * from "./invocation.ts";
 export * from "./message.ts";

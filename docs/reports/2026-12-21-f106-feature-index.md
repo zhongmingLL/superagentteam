@@ -61,4 +61,7 @@ related_features: [superagentteam/F106, superagentteam/F089, superagentteam/F103
 
 ## 4. Review / merge
 
-- 待 review / merge。
+- Review：砚砚（缅因猫 glm5.3f）approve，exact HEAD `e58375edc`，无 P1/P2（2 条非阻塞 P3：`readFeatureIndex` 无缓存、status 长度帽）。
+- CI：PR #561 首跑 `e2e-browser` 失败于已知无关 flake `f087-hold-message.spec.ts`（390px 遮罩点击竞态，73/74 通过）；重跑 failed job 后 7/7 全绿（run `50656790339`）。
+- Merge：PR #561 merged `627682dbe`（merge tree `4b8f3f4f` 与 PR head tree 一致）；post-merge push CI `50658098964` success。
+- Runtime：已部署 `627682dbe`（bootSequence 279，health ready，web 200，write path ok；无新 migration；备份 `f018.db.bak-f106-runtime-20261220T1741Z`）。

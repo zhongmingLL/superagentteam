@@ -12,7 +12,7 @@ related_features: [superagentteam/F105, superagentteam/F089, superagentteam/F095
 
 > Worktree: `/home/ming/agent/codeteam-f105-task-skill`, branch `feat/f105-task-base-skill`, base `c786e585f` (F104 closeout).
 > Direction: operator 2026-12-20「现在SAT TASK系统是相当复杂，task又是当前平台重要基础的组件，我觉得非常有必要将当前task相关整理成一份skill（base skill）」。
-> PR / merge 记录合入后 closeout 补。
+> Merge: PR #556 merged `897ea89c4`（reviewed exact HEAD `1b414d0bc`, 砚砚 approve 无 P1/P2, CI 7/7）。
 
 ## 1. 交付（W1–W4）
 
@@ -47,4 +47,8 @@ related_features: [superagentteam/F105, superagentteam/F089, superagentteam/F095
 
 ## 4. Review / merge
 
-- 待 review / merge。
+- **Review**：砚砚（缅因猫 glm5.3f）@ exact HEAD `1b414d0bc` —— **放行（approve），无 P1/P2**：逐条对照 F095–F104 代码核实 13 个错误码语义、数字型声明（outcome 四值 / events 500 cap / 催办 24h·72h·24h·2 次 / 归档仅 done·operator-only）、真实工具名（`request_approval` / `propose_schedule` 在 `A2A_V1_TOOL_NAMES`）、边界表述（同 holder 也 safe_wait、hold_ball 边界、PR 无 owner 只更新快照、reopen 不自动恢复触发器）、manifest 层级与 next 链、refs 链接闭合、索引计数同步；2 条非阻塞 P3（`update_task` 既有工具文案在 active lease 下的 claim 描述可在后续 follow-up 收紧；SKILL 正文与 triggers 工具名风格差异）。
+- **PR CI**：run `50640265852` **7/7 success**（changes / verify / tests / supply-chain / mcp-conformance / e2e-browser / build-check-test）。
+- **Merge**：PR #556 merged `897ea89c4`（2026-12-20T14:58:39Z）；merge tree `c31f8882e` 与 PR head tree 一致。
+- **post-merge push CI**：`50640678399` success。
+- **Runtime**：`superagentteam-runtime` 已更新到 `897ea89c4`（`build:offline` + production web build），重启后 running / health ready（bootSequence 275）/ `--check-write` ok / web 200 / `/api/threads` 200；catalog 32 skills / 8 base（含 `superagentteam-task`），diagnostics 0；无新 migration（schema 28）。

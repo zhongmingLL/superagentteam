@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-20「现在SAT TASK系统是相当复杂，ta
 
 # F105: Task base skill — SAT 任务系统基础 skill
 
-> **Status: spec** — 依赖 F089（skill catalog / base layer）与 F095–F104（task 系统）。
+> **Status: implemented — PR #556 merged `897ea89c4`（reviewed exact HEAD `1b414d0bc`，砚砚 approve 无 P1/P2，CI 7/7）；runtime 已部署 `897ea89c4`（bootSequence 275，catalog 32 skills / base 含 `superagentteam-task`）。** — 依赖 F089（skill catalog / base layer）与 F095–F104（task 系统）。
 > 实施计划：`docs/plans/0085-f105-task-base-skill.md`。
 
 ## Why

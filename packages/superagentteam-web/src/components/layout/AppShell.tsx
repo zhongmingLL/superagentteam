@@ -44,8 +44,9 @@ export function AppShell() {
 	const isSettings = location.pathname.startsWith("/settings");
 	const isScheduled = location.pathname.startsWith("/scheduled");
 	const isTasks = location.pathname.startsWith("/tasks");
+	const isCustody = location.pathname.startsWith("/custody");
 	const isNeedsMe = location.pathname.startsWith("/needs-me");
-	const isStandalone = isSettings || isScheduled || isTasks || isNeedsMe;
+	const isStandalone = isSettings || isScheduled || isTasks || isCustody || isNeedsMe;
 
 	usePolling(refresh, { intervalMs: 10_000 });
 	usePolling(refreshAgents, { intervalMs: 10_000 });

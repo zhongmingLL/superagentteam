@@ -374,6 +374,15 @@ export class A2AControlServer {
 				case "superagentteam_handoff_task":
 					result = this.deps.a2aTools.handoffTask(ctx, input);
 					break;
+				case "superagentteam_return_task":
+					result = this.deps.a2aTools.returnTask(ctx, input);
+					break;
+				case "superagentteam_release_task":
+					result = this.deps.a2aTools.releaseTask(ctx, input);
+					break;
+				case "superagentteam_list_custody":
+					result = this.deps.a2aTools.listCustody(ctx, input);
+					break;
 				case "superagentteam_track_pr":
 					result = this.deps.a2aTools.trackPr(ctx, input);
 					break;

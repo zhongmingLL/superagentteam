@@ -14,6 +14,7 @@ source_decision: "operator 2026-12-20「按照你的建议调整实施」— F10
 
 > **Status: implemented — PR #554 merged `4134a882f`（reviewed exact HEAD `724a70264`，砚砚 approve 无 P1/P2，CI 7/7）；runtime 已部署 `4134a882f`（bootSequence 273，migration 028 `task-action-lease` applied）。** — 依赖 F097（TaskItem v2）、F102（executionRef / ownerRevision / handoff）、
 > F103（dispatch / dispatchGate）；实施计划：`docs/plans/0084-f104-action-lease.md`。
+> **F104.2（2026-12-20，operator「F104.2」）：见文末 §F104.2 —— holder return/release + 全局 Custody 页 + `list_custody`。**
 >
 > **参考**：Clowder `ActionSuccessorLease`（`domains/ball-custody/action-successor-*`）——只复用契约语义与核心字段形状，
 > 不搬 Redis/Lua 存储、standing/freshness/approval/recovery 子系统与 Ball Custody 8 态投影状态机。
@@ -170,3 +171,87 @@ Migration 028：
 - **重复/重派**：Clowder 语义——同 dispatchId replay（tool-call 路径），不同 dispatchId（含同 holder）→ `safe_wait`；改派走 `dispatch.replace`。
 - **事件载体**：`task_events` 新 kind（复用历史时间线/API）+ `action_leases` 当前/历史行；不建第二套事件表；全局 Custody 页留 F104.2。
 - **replace 权限**：owner/operator（Clowder 的 issuer/standing/delegate 规则在 SAT 无对应体系，简化并在 spec 记录）。
+
+---
+
+## F104.2: holder return/release + 全局 Custody 页 + `list_custody`
+
+> **Status: implemented（本地验证完成；review / merge 待）— 2026-12-20，operator「F104.2」** — F104 的第二个增量；实施计划
+> `docs/plans/0086-f104.2-lease-return-custody.md`。
+
+### Why
+
+F104 只给了 owner/operator 的 `replace` 改派闭环：holder 接不动或不应由自己继续时
+不能把球退回，也不能显式放手；operator / 超级前台也只能逐个 thread 看
+`TaskView.custody`，没有「所有 open 球」的全局台面回答三问：
+**谁持球 / 在等什么 / 下一步归谁**。
+
+### What
+
+1. **migration 029 `task-action-lease-return`**：
+   - `action_leases` 加 `predecessor_agent_id` / `predecessor_thread_id`：dispatch /
+     replace 记录派活者（caller），handoff 记录上一棒 owner；旧行从 dispatch 消息回填。
+   - 索引 `action_leases_status_updated(status, updated_at)` 服务全局 custody 列表。
+   - 重建 `task_events` 加 `lease_returned` / `lease_released`；down 有这两类事件时 fail-closed。
+2. **return / release**（`TaskService.returnLease` / `releaseLease`）：
+   - 权限：当前 active holder（thread 校验）或 operator；`expectedGeneration` CAS；
+     他人 active execution 时 `task_execution_active`（本人 turn 允许）。
+   - return 目标解析：`predecessor`（≠ 当前 holder、存在且 enabled）→ `task.ownerAgentId`
+     → 上一代 holder → 无目标（unassigned）。
+   - 有目标：旧 lease `completed(returned, returnedTo*)` + 新 lease `generation+1` active
+     （holder=目标、predecessor=退回者）+ `[任务退回]` 消息 + wake 目标 + `lease_returned`。
+   - 无目标：旧 lease `completed(returned)`、无新 lease（任务回到未持球）。
+   - release：active lease → `cancelled` + outcome `cancelled` + `lease_released`；
+     不建消息、不唤醒。
+   - 两者都清除 `task.executionRef`（同事务）。
+3. **A2A 工具**：`superagentteam_return_task`、`superagentteam_release_task`、
+   `superagentteam_list_custody`（跨 thread、用户范围、默认 active；entry = `{ lease, task }`）。
+4. **REST**：`GET /api/global-custody?status=active|closed|all&holderAgentId=&limit=`。
+5. **Hub 全局 Custody 页** `/custody`：按「主体 / 持球 / 等待 / gen / 最近变化 / 下一步」列，
+   active / closed / all + holder 筛选；点击跳回原 thread 任务面板；只读。
+6. **P3 顺带修**：`update_task` tool description / guideline 限定 active lease 下的
+   claim（仅 holder / owner）；同步 L0 `assets/l0/a2a.md` + f094 golden；同步 F105
+   `superagentteam-task` skill/refs。
+
+### Non-goals
+
+- 不在 Hub 做 return/release/replace 操作按钮（操作归 agent 工具；operator 表单后续）。
+- 不做 coordination / approval / parallel / 超时自动回收（nudge 已有）。
+- 不改变 F104 的 dispatch safe_wait / replace / handoff / task_done 语义。
+
+### Acceptance Criteria
+
+- [x] AC-1：migration 029 建 predecessor 两列 + custody 索引 + `lease_returned` /
+  `lease_released` 事件；up/down 可回滚（有对应事件时 down fail-closed）；旧 lease 回填不破坏。
+- [x] AC-2：holder/operator `return` 按 predecessor → owner → 上一代 holder → unassigned
+  解析目标；有目标生成 gen+1 active lease + `[任务退回]` 消息 + wake + `lease_returned`；
+  无目标仅 completed(returned)；`expectedGeneration` 不符 → `lease_stale`；非 holder →
+  `lease_holder_mismatch`；他人 active execution → `task_execution_active`。
+- [x] AC-3：holder/operator `release` → lease `cancelled` + outcome `cancelled` +
+  `lease_released`；无消息/唤醒；下一次 dispatch 正常取 gen+1。
+- [x] AC-4：`superagentteam_list_custody` 与 `GET /api/global-custody` 支持
+  active/closed/all + holderAgentId + limit；用户域（同 global-tasks）；返回 `{ entries, total }`。
+- [x] AC-5：Hub `/custody` 页 + NavRail 入口：主体 / 持球 / 等待 / gen / 最近变化 / 下一步 +
+  筛选 + 跳回 thread 任务面板 + 空状态；web unit + Playwright。
+- [x] AC-6：`update_task` description/guideline/L0 golden 更新；F105 task skill/refs 同步
+  return/release/list_custody；F104 回归（safe_wait/replace/handoff/done）绿。
+
+### AC-E2E
+
+- B: planned — `packages/superagentteam-daemon/test/f104.2-lease-return-custody.test.ts` +
+  `f104-action-lease.test.ts` / `f018-db-migrations.test.ts` / `f018-r5-a-tool-bridge.test.ts` /
+  `f094-prompt-assets.test.ts` 更新。
+- U: planned — `packages/superagentteam-web/test/custody-page.test.tsx` +
+  `packages/superagentteam-web/e2e/tests/f104.2-custody-page.spec.ts`。
+- P: n/a — 不新增外部 provider 调用。
+
+### Design decisions
+
+1. **predecessor = 派活者**：dispatch / replace 的 caller；handoff 的上一棒 owner（actor）。
+   return 默认退回派活者（超级前台可收回球）；持久化在 lease 上，不依赖消息仍存在。
+2. **return 有目标 → 新 lease gen+1**：保持「同 task 同时只有 1 active」，新 holder 立刻有写权；
+   无目标 → completed(returned) 无 active（unassigned）。
+3. **release → status=`cancelled`**：明确「没有收口，只是放手」；与 completed 区分。
+4. **`list_custody` 用户域**：同 `/api/global-tasks`（`threads.created_by = user`、未删除）；
+   默认只返回 active。
+5. **全局页只读**：操作走 agent 工具；operator 表单按钮留后续。

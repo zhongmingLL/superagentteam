@@ -3,6 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 
 import type {
 	ActionLease,
+	CustodyListResult,
 	DispatchGateState,
 	EntrustedWorkV1,
 	GlobalTaskListResult,
@@ -20,6 +21,7 @@ import type {
 	TaskItem,
 	TaskKind,
 	TaskListResult,
+	TaskReturnRecord,
 	TaskStatus,
 	TaskView,
 	TurnExecutionStatus,
@@ -95,6 +97,26 @@ export interface TaskHandoffResult {
 	task: TaskView;
 	messageId: string;
 	queueEntryId: string | null;
+}
+
+/** F104.2: holder return result (lease=null when returned to unassigned). */
+export interface TaskLeaseReturnResult {
+	task: TaskView;
+	lease: ActionLease | null;
+	messageId: string | null;
+	queueEntryId: string | null;
+}
+
+/** F104.2: holder release result. */
+export interface TaskLeaseReleaseResult {
+	task: TaskView;
+	lease: ActionLease;
+}
+
+export interface ListCustodyQuery {
+	status?: unknown;
+	holderAgentId?: unknown;
+	limit?: unknown;
 }
 
 export interface ListTasksQuery {
@@ -260,6 +282,23 @@ function readOwnerRevision(value: unknown, required: boolean): number | undefine
 	}
 	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
 		fail("invalid_input", "expectedOwnerRevision must be a non-negative integer");
+	}
+	return value;
+}
+
+function readLeaseNote(value: unknown): string | undefined {
+	if (value === undefined || value === null) return undefined;
+	if (typeof value !== "string") fail("invalid_input", "note must be a string");
+	const trimmed = value.trim();
+	if (trimmed.length > MAX_DISPATCH_REASON) {
+		fail("invalid_input", `note must be at most ${MAX_DISPATCH_REASON} characters`);
+	}
+	return trimmed === "" ? undefined : trimmed;
+}
+
+function readExpectedLeaseGeneration(value: unknown): number {
+	if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+		fail("invalid_input", "expectedGeneration must be a positive integer");
 	}
 	return value;
 }
@@ -1018,6 +1057,9 @@ export class TaskService {
 		holderAgentId: string;
 		holderThreadId: string;
 		dispatchMessageId: string;
+		/** F104.2: dispatcher (return target). */
+		predecessorAgentId?: string | null;
+		predecessorThreadId?: string | null;
 		replace?: { expectedGeneration: number };
 		actor: TaskActor;
 		now: number;
@@ -1059,6 +1101,8 @@ export class TaskService {
 				holderThreadId: input.holderThreadId,
 				dispatchMessageId: input.dispatchMessageId,
 				dispatchThreadId: input.holderThreadId,
+				predecessorAgentId: input.predecessorAgentId ?? null,
+				predecessorThreadId: input.predecessorThreadId ?? null,
 				now: input.now,
 			});
 			const eventTask = this.clearTaskExecution(input.task, input.now);
@@ -1090,6 +1134,8 @@ export class TaskService {
 			holderThreadId: input.holderThreadId,
 			dispatchMessageId: input.dispatchMessageId,
 			dispatchThreadId: input.holderThreadId,
+			predecessorAgentId: input.predecessorAgentId ?? null,
+			predecessorThreadId: input.predecessorThreadId ?? null,
 			now: input.now,
 		});
 		const eventTask = this.clearTaskExecution(input.task, input.now);
@@ -1185,6 +1231,8 @@ export class TaskService {
 			holderThreadId: task.threadId,
 			dispatchMessageId: messageId,
 			dispatchThreadId: task.threadId,
+			predecessorAgentId: actor.agentId ?? task.ownerAgentId ?? null,
+			predecessorThreadId: actor.execution?.threadId ?? task.threadId,
 			now,
 		});
 		this.appendEvent(
@@ -1364,6 +1412,307 @@ export class TaskService {
 		if (!deleted) fail("task_not_found", `task ${taskId} not found`, 404);
 		this.deps.changeBus?.publish(current.threadId, ["tasks"]);
 		return { taskId: current.id, detachedTriggerIds };
+	}
+
+	/** F104.2: shared validation for holder-initiated lease actions (return / release). */
+	private activeLeaseForAction(
+		taskId: string,
+		input: Record<string, unknown>,
+		actor: TaskActor,
+	): { task: TaskItem; active: ActionLease; expectedGeneration: number; note?: string } {
+		if (typeof taskId !== "string" || taskId.trim() === "") fail("invalid_input", "taskId is required");
+		const current = this.deps.store.get(taskId);
+		if (!current) fail("task_not_found", `task ${taskId} not found`, 404);
+		this.requireThread(current.threadId, actor.userId);
+		const leases = this.requireLeases();
+		const subjectRef = taskLeaseSubjectRef(taskId);
+		const active = leases.getActive(subjectRef);
+		if (!active) fail("lease_not_active", `task ${taskId} has no active lease`, 409);
+		const expectedGeneration = readExpectedLeaseGeneration(input.expectedGeneration);
+		if (expectedGeneration !== active.generation) {
+			fail(
+				"lease_stale",
+				`task ${taskId} lease generation is ${active.generation}, expected ${expectedGeneration}`,
+				409,
+			);
+		}
+		const note = readLeaseNote(input.note);
+		if (actor.agentId) {
+			const isHolder =
+				actor.agentId === active.holderAgentId &&
+				(actor.execution === undefined || actor.execution.threadId === active.holderThreadId);
+			if (!isHolder) {
+				if (leases.wasReplacedHolder(subjectRef, actor.agentId)) {
+					fail(
+						"lease_stale",
+						`task ${taskId} lease was replaced; agent ${actor.agentId} no longer holds generation ${active.generation}`,
+						409,
+					);
+				}
+				fail(
+					"lease_holder_mismatch",
+					`task ${taskId} is leased to ${active.holderAgentId} (generation ${active.generation})`,
+					403,
+				);
+			}
+		}
+		const execution = current.executionRef ?? null;
+		if (this.executionActive(execution) && actor.agentId) {
+			const sameTurn =
+				actor.execution !== undefined && execution?.turnExecutionId === actor.execution.turnExecutionId;
+			if (!sameTurn) {
+				fail(
+					"task_execution_active",
+					`task ${taskId} is executing in turn ${execution!.turnExecutionId}; wait for it to end`,
+					409,
+				);
+			}
+		}
+		return { task: current, active, expectedGeneration, ...(note !== undefined ? { note } : {}) };
+	}
+
+	/** F104.2: predecessor → owner → previous holder → unassigned (enabled agents only). */
+	private resolveReturnTarget(
+		task: TaskItem,
+		active: ActionLease,
+		userId: string,
+	): { agentId: string; threadId: string; source: "predecessor" | "owner" | "previous_holder" } | null {
+		const candidates: Array<{
+			agentId: string;
+			threadId: string;
+			source: "predecessor" | "owner" | "previous_holder";
+		}> = [];
+		if (active.predecessorAgentId && active.predecessorAgentId !== active.holderAgentId) {
+			candidates.push({
+				agentId: active.predecessorAgentId,
+				threadId: active.predecessorThreadId ?? task.threadId,
+				source: "predecessor",
+			});
+		}
+		if (task.ownerAgentId && task.ownerAgentId !== active.holderAgentId) {
+			candidates.push({ agentId: task.ownerAgentId, threadId: task.threadId, source: "owner" });
+		}
+		const prior = this.requireLeases().getPrior(taskLeaseSubjectRef(task.id), active.generation);
+		if (prior && prior.holderAgentId !== active.holderAgentId) {
+			candidates.push({
+				agentId: prior.holderAgentId,
+				threadId: prior.holderThreadId,
+				source: "previous_holder",
+			});
+		}
+		for (const candidate of candidates) {
+			const agent = this.deps.registry.agents.get(candidate.agentId);
+			if (!agent?.enabled) continue;
+			const thread = this.deps.threads.get(candidate.threadId);
+			if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) continue;
+			if (thread.createdBy !== userId) continue;
+			return candidate;
+		}
+		return null;
+	}
+
+	/**
+	 * F104.2: active holder (or operator) returns the lease to its predecessor / owner /
+	 * previous holder; when no target exists the task becomes unheld (completed(returned)).
+	 */
+	returnLease(taskId: string, input: Record<string, unknown>, actor: TaskActor): TaskLeaseReturnResult {
+		const { task: current, active, note } = this.activeLeaseForAction(taskId, input, actor);
+		const now = this.clock();
+		const target = this.resolveReturnTarget(current, active, actor.userId);
+		const messageId = `msg:taskreturn:${taskId}:${now}:${randomUUID().slice(0, 8)}`;
+		const messageRef = `message:${messageId}`;
+		const nextGeneration = active.generation + 1;
+		const run = () => {
+			const leases = this.requireLeases();
+			const completed = leases.complete(
+				active.leaseId,
+				{
+					kind: "returned",
+					at: now,
+					...(actor.agentId ? { byAgentId: actor.agentId } : {}),
+					...(target ? { returnedToAgentId: target.agentId, returnedToThreadId: target.threadId } : {}),
+					...(note !== undefined ? { note } : {}),
+				},
+				now,
+			);
+			if (!completed) fail("lease_stale", `task ${taskId} lease changed concurrently`, 409);
+			let created: ActionLease | null = null;
+			if (target) {
+				created = leases.insert({
+					leaseId: `lease:${randomUUID()}`,
+					subjectRef: taskLeaseSubjectRef(taskId),
+					generation: nextGeneration,
+					holderAgentId: target.agentId,
+					holderThreadId: target.threadId,
+					dispatchMessageId: messageId,
+					dispatchThreadId: target.threadId,
+					predecessorAgentId: active.holderAgentId,
+					predecessorThreadId: active.holderThreadId,
+					now,
+				});
+			}
+			const updated = this.clearTaskExecution(current, now);
+			this.appendEvent(
+				updated,
+				eventActor(actor),
+				"lease_returned",
+				{
+					fromLeaseId: active.leaseId,
+					fromGeneration: active.generation,
+					fromHolderAgentId: active.holderAgentId,
+					...(created && target
+						? {
+								leaseId: created.leaseId,
+								generation: created.generation,
+								holderAgentId: created.holderAgentId,
+								holderThreadId: created.holderThreadId,
+								dispatchMessageId: created.dispatchMessageId,
+								target: target.source,
+							}
+						: { target: "unassigned" }),
+					...(note !== undefined ? { note } : {}),
+				},
+				now,
+			);
+			let appendedMessageId: string | null = null;
+			let queueEntryId: string | null = null;
+			if (target && created) {
+				const why = updated.why.replace(/\s+/g, " ").trim().slice(0, 200);
+				const content = [
+					`[任务退回] ${updated.title}`,
+					`- 从：${active.holderAgentId} → 到：${target.agentId}`,
+					`- 任务：${taskId}`,
+					`- lease：gen ${active.generation} → gen ${created.generation}`,
+					...(why !== "" ? [`- 背景：${why}`] : []),
+					...(note !== undefined ? [`- 备注：${note}`] : []),
+				].join("\n");
+				const messageFrom = actor.agentId
+					? ({ kind: "agent", agentId: actor.agentId } as const)
+					: ({ kind: "user", userId: actor.userId } as const);
+				const record: TaskReturnRecord = {
+					v: 1,
+					taskId,
+					fromAgentId: actor.agentId ?? null,
+					toAgentId: target.agentId,
+					fromLeaseId: active.leaseId,
+					leaseId: created.leaseId,
+					generation: created.generation,
+					messageRef,
+					at: now,
+					...(note !== undefined ? { note } : {}),
+				};
+				this.deps.messages?.append({
+					id: messageId,
+					threadId: target.threadId,
+					from: messageFrom,
+					content,
+					extra: { taskRef: { taskId }, taskReturn: record },
+					now,
+				});
+				if (this.deps.messages) appendedMessageId = messageId;
+				if (this.deps.queue) {
+					const queued = this.deps.queue.enqueue(
+						{
+							threadId: target.threadId,
+							sourceRecordId: messageId,
+							messageId,
+							attempt: 1,
+							owner: { kind: "system", service: "task-return" },
+							kind: "message_wake",
+							from: { kind: "system", service: "task-return" },
+							content,
+							targets: [{ kind: "agent", id: target.agentId }],
+							priority: "normal",
+							execution: {
+								a2aParentTurnExecutionId: null,
+								a2aTriggerMessageId: messageId,
+								a2aDepth: 0,
+								multiMentionRequestId: null,
+								multiMentionCallbackDepth: null,
+							},
+						},
+						now,
+					);
+					queueEntryId = queued.entry?.queueEntryId ?? null;
+				}
+			}
+			return { updated, created, appendedMessageId, queueEntryId };
+		};
+		const result = this.deps.db ? runInTransaction(this.deps.db, run) : run();
+		this.deps.changeBus?.publish(current.threadId, ["tasks", "messages", "queue"]);
+		if (target && target.threadId !== current.threadId) {
+			this.deps.changeBus?.publish(target.threadId, ["messages", "queue"]);
+		}
+		return {
+			task: this.view(result.updated),
+			lease: result.created,
+			messageId: result.appendedMessageId,
+			queueEntryId: result.queueEntryId,
+		};
+	}
+
+	/** F104.2: active holder (or operator) releases the lease without a successor. */
+	releaseLease(taskId: string, input: Record<string, unknown>, actor: TaskActor): TaskLeaseReleaseResult {
+		const { task: current, active, note } = this.activeLeaseForAction(taskId, input, actor);
+		const now = this.clock();
+		const run = () => {
+			const leases = this.requireLeases();
+			const cancelled = leases.cancel(
+				active.leaseId,
+				{
+					kind: "cancelled",
+					at: now,
+					...(actor.agentId ? { byAgentId: actor.agentId } : {}),
+					...(note !== undefined ? { note } : {}),
+				},
+				now,
+			);
+			if (!cancelled) fail("lease_stale", `task ${taskId} lease changed concurrently`, 409);
+			const updated = this.clearTaskExecution(current, now);
+			this.appendEvent(
+				updated,
+				eventActor(actor),
+				"lease_released",
+				{
+					leaseId: active.leaseId,
+					generation: active.generation,
+					holderAgentId: active.holderAgentId,
+					...(note !== undefined ? { note } : {}),
+				},
+				now,
+			);
+			return { updated, cancelled };
+		};
+		const result = this.deps.db ? runInTransaction(this.deps.db, run) : run();
+		this.deps.changeBus?.publish(current.threadId, ["tasks"]);
+		return { task: this.view(result.updated), lease: result.cancelled };
+	}
+
+	/** F104.2: cross-thread custody list for the user's live threads. */
+	listCustody(query: ListCustodyQuery, actor: TaskActor): CustodyListResult {
+		let status: "active" | "closed" | "all" = "active";
+		if (query.status !== undefined && query.status !== null) {
+			if (query.status !== "active" && query.status !== "closed" && query.status !== "all") {
+				fail("invalid_input", "status must be active, closed, or all");
+			}
+			status = query.status;
+		}
+		let holderAgentId: string | undefined;
+		if (query.holderAgentId !== undefined && query.holderAgentId !== null) {
+			if (typeof query.holderAgentId !== "string" || query.holderAgentId.trim() === "") {
+				fail("invalid_input", "holderAgentId must be a non-empty string");
+			}
+			holderAgentId = query.holderAgentId.trim();
+		}
+		const limit = readLimit(query.limit);
+		const result = this.deps.store.listCustody({ createdBy: actor.userId, status, holderAgentId, limit });
+		return {
+			entries: result.entries.map(({ lease, task, threadTitle }) => ({
+				lease,
+				task: { ...this.view(task), threadTitle },
+			})),
+			total: result.total,
+		};
 	}
 
 	/**
@@ -1923,6 +2272,8 @@ export class TaskService {
 						dispatchMessageId: latest.dispatchMessageId,
 						dispatchThreadId: latest.dispatchThreadId,
 						terminalPredicate: latest.terminalPredicate,
+						...(latest.predecessorAgentId ? { predecessorAgentId: latest.predecessorAgentId } : {}),
+						...(latest.predecessorThreadId ? { predecessorThreadId: latest.predecessorThreadId } : {}),
 						...(latest.outcome ? { outcome: latest.outcome } : {}),
 						updatedAt: latest.updatedAt,
 					}

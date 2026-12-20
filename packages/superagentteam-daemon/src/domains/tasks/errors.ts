@@ -16,7 +16,8 @@ export type TaskErrorCode =
 	| "dispatch_evidence_invalid"
 	| "task_lease_active"
 	| "lease_holder_mismatch"
-	| "lease_stale";
+	| "lease_stale"
+	| "lease_not_active";
 
 export class TaskError extends Error {
 	readonly code: TaskErrorCode;

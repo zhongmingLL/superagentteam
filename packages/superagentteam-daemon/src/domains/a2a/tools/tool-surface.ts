@@ -13,6 +13,9 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_update_task",
 	"superagentteam_list_tasks",
 	"superagentteam_handoff_task",
+	"superagentteam_return_task",
+	"superagentteam_release_task",
+	"superagentteam_list_custody",
 	"superagentteam_track_pr",
 	"superagentteam_track_issue",
 	"superagentteam_close_contract_task",
@@ -35,12 +38,13 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Your ordinary final answer is committed to this thread automatically. Do NOT call superagentteam_post_message just to publish your final answer; use it only for a separate mid-turn update or to wake another agent.",
 	"Use superagentteam_thread_context to read a bounded window before replying.",
 	"Use superagentteam_list_agents to find enabled agents outside the current thread roster by sopDefinitionId, roleId, or capabilityTier; it returns ids, names, mentions, SOP, role, and tier only (no credentials or model details).",
-	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done; kinds work/pr_tracking/issue_tracking). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing (the caller's turn binds as executionRef until it ends). Hand off an owned work task to another agent with superagentteam_handoff_task (expectedOwnerRevision CAS): it advances ownerRevision/ownerChangedAt, records the handoff message on the task, and wakes the target. Set wait on a work task with {when:[...]} (any-of github_pr merged/closed/ci_success/review_approved or deployment_revision), optionally expiresAt; the daemon freezes the baseline at registration, replaces prior waits with a new generation, and wakes the owner once without changing status. Marking done records who/when and the daemon verifies observable evidence; tasks remain tracking records, not execution leases.",
+	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done; kinds work/pr_tracking/issue_tracking). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing (the caller's turn binds as executionRef until it ends). Hand off an owned work task to another agent with superagentteam_handoff_task (expectedOwnerRevision CAS): it advances ownerRevision/ownerChangedAt, records the handoff message on the task, and wakes the target. Set wait on a work task with {when:[...]} (any-of github_pr merged/closed/ci_success/review_approved or deployment_revision), optionally expiresAt; the daemon freezes the baseline at registration, replaces prior waits with a new generation, and wakes the owner once without changing status. Marking done records who/when and the daemon verifies observable evidence; tasks remain tracking records, not execution leases. With an active action lease, only the lease holder or the owner/operator may update the task.",
 	"Use superagentteam_track_pr to track a GitHub PR's CI/conflict/review state as a pr_tracking task. The daemon polls `gh pr view` read-only and wakes the owner when the observed state changes; it never performs a merge or changes task status.",
 	"Use superagentteam_track_issue to track a GitHub issue's state/comments as an issue_tracking task. The daemon polls `gh issue view` read-only and wakes the owner when the issue state changes or new comments appear; it never writes to GitHub and never changes task status.",
 	"Use superagentteam_create_task with entrustedWork for a contract task (admission sourceRefs must cite same-thread user messages; developmentScope pins feature/phase/revision; intendedOutcome + closure.condition/expectedSignal). Update progress/time/artifactRefs via superagentteam_update_task (expectedRevision required; developmentScope is immutable). Close a contract task with superagentteam_close_contract_task: state=satisfied needs evidenceRefs; cancelled/abandoned need disposition. Open contract tasks cannot be marked done via update_task.",
 	"F103 dispatch gate: work tasks auto-detect F-IDs from title + why. Pass currentFeatureId to exclude your current feature; if external F-IDs remain and dispatchGate is omitted, the task persists dispatchGate.status='missing' with a dispatchGateWarning. Resolve it by cross-posting with superagentteam_cross_post_message + dispatch:{taskId} (resolves the gate in the same transaction), or call superagentteam_update_task with dispatchGate {status:'dispatched', dispatchedThreadId, dispatchedMessageId} (server-verified against a real cross-post from this thread) or {status:'not_dispatched', reason}.",
 	"F104 action lease: dispatch:{taskId, action:'implement'} acquires an exclusive lease for the task (one active holder per task). If another active lease exists the tool returns {outcome:'safe_wait', lease} without sending a message or waking anyone; use dispatch.replace:{expectedGeneration} (owner/operator) to reassign with generation+1. The active lease holder may update the leased task and close it with status=done; a replaced/completed old holder gets lease_stale. review/investigate dispatches remain message-only (no lease).",
+	"F104.2 lease return/release + custody: the active lease holder (or operator) can return the ball to its predecessor with superagentteam_return_task (expectedGeneration CAS; new generation+1 + [任务退回] wake when a target exists) or release the lease without a successor with superagentteam_release_task (lease cancelled). Use superagentteam_list_custody to read leases across the user's live threads (default active; each entry carries {lease, task} with wait/dispatchGate/custody).",
 	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody.",
 	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
 	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
@@ -367,7 +371,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_update_task",
 		description:
-			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId, wait, dispatchGate, or contract progress/time/artifactRefs via entrustedWork). Contract tasks (entrustedWork present) cannot be marked done here — close them via superagentteam_close_contract_task; developmentScope is immutable; contract updates require expectedRevision. Ownership: only the task's owner or the operator can update an assigned task; any agent may claim an unassigned task by setting status=doing (the caller becomes owner) or assign it explicitly. The owner may reassign ownerAgentId (null releases). Pass expectedRevision for compare-and-swap. Optional wait sets/replaces a one-shot any-of await on a work task: {when:[{kind:'github_pr', pr:'owner/repo#123', expect:'merged'|'closed'|'ci_success'|'review_approved'} or {kind:'deployment_revision', revision:'<sha>'}, ...], expiresAt?}. Registration freezes the PR/deployment baseline (fails closed if the observation fails) and increments generation, replacing any active wait; the daemon wakes the owner once when any predicate matches or when it expires, never changing task status. The legacy single condition {source:'github_pr', pr, expect} or {source:'deployment_revision', revision} is still accepted but deprecated. Pass wait=null to cancel an active wait; marking done also cancels it. Marking done records who/when and the daemon verifies observable evidence (PR merged/closed or an approved SOP gate) — the task card shows verified vs agent-declared. Marking done also pauses active linked scheduled triggers (resume them manually in Schedule; reopening does not auto-resume). F103: pass dispatchGate to resolve a missing gate — {status:'dispatched', dispatchedThreadId, dispatchedMessageId} is server-verified against a real cross-post from this thread; {status:'not_dispatched', reason} records an explicit opt-out. Pure tracking for execution.",
+			"Update a task in the current thread (status todo/doing/blocked/done, title, why, ownerAgentId, relatedFeatureId, wait, dispatchGate, or contract progress/time/artifactRefs via entrustedWork). Contract tasks (entrustedWork present) cannot be marked done here — close them via superagentteam_close_contract_task; developmentScope is immutable; contract updates require expectedRevision. Ownership: only the task's owner or the operator can update an assigned task; any agent may claim an unassigned task by setting status=doing (the caller becomes owner) or assign it explicitly — while an active action lease exists, only the lease holder (or owner/operator) may update or claim, and other agents get lease_holder_mismatch/lease_stale. The owner may reassign ownerAgentId (null releases). Pass expectedRevision for compare-and-swap. Optional wait sets/replaces a one-shot any-of await on a work task: {when:[{kind:'github_pr', pr:'owner/repo#123', expect:'merged'|'closed'|'ci_success'|'review_approved'} or {kind:'deployment_revision', revision:'<sha>'}, ...], expiresAt?}. Registration freezes the PR/deployment baseline (fails closed if the observation fails) and increments generation, replacing any active wait; the daemon wakes the owner once when any predicate matches or when it expires, never changing task status. The legacy single condition {source:'github_pr', pr, expect} or {source:'deployment_revision', revision} is still accepted but deprecated. Pass wait=null to cancel an active wait; marking done also cancels it. Marking done records who/when and the daemon verifies observable evidence (PR merged/closed or an approved SOP gate) — the task card shows verified vs agent-declared. Marking done also pauses active linked scheduled triggers (resume them manually in Schedule; reopening does not auto-resume). F103: pass dispatchGate to resolve a missing gate — {status:'dispatched', dispatchedThreadId, dispatchedMessageId} is server-verified against a real cross-post from this thread; {status:'not_dispatched', reason} records an explicit opt-out. Pure tracking for execution.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -441,6 +445,50 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				toAgentId: { type: "string", minLength: 1, maxLength: 200 },
 				expectedOwnerRevision: { type: "integer", minimum: 0 },
 				note: { type: "string", maxLength: 2_000 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_return_task",
+		description:
+			"Return the active action lease (task execution ownership) to its predecessor — the agent who dispatched or last handed off the ball — or fall back to the task owner, the previous lease holder, or unassigned. Only the current active lease holder (in the holder thread) or the operator may return; expectedGeneration is a CAS against the active lease generation. One transaction completes the old lease (outcome 'returned'); when a target exists it creates a generation+1 active lease, appends a [任务退回] message to the target thread carrying extra.taskReturn, and wakes the target; with no target the task becomes unheld. Does not change task status or owner.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["taskId", "expectedGeneration"],
+			properties: {
+				taskId: { type: "string", minLength: 1, maxLength: 200 },
+				expectedGeneration: { type: "integer", minimum: 1 },
+				note: { type: "string", maxLength: 600 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_release_task",
+		description:
+			"Release (drop) the active action lease for a task without a successor. Only the current active lease holder (in the holder thread) or the operator may release; expectedGeneration is a CAS against the active lease generation. One transaction marks the lease cancelled (outcome 'cancelled') and clears the task execution binding; no message or wake is sent, and task status/owner stay unchanged. A later dispatch can acquire generation+1.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["taskId", "expectedGeneration"],
+			properties: {
+				taskId: { type: "string", minLength: 1, maxLength: 200 },
+				expectedGeneration: { type: "integer", minimum: 1 },
+				note: { type: "string", maxLength: 600 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_list_custody",
+		description:
+			"Read action leases (custody / 球权) across the user's live threads. Defaults to active leases (who currently holds the ball); status='closed' returns completed/cancelled leases, status='all' returns both. Optional holderAgentId filter and limit (default 50, max 200). Each entry is {lease, task} where task includes wait, dispatchGate, executionRef, status, owner and current custody — use it to answer who holds the ball, what it is waiting on, and where it goes next.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			properties: {
+				status: { type: "string", enum: ["active", "closed", "all"] },
+				holderAgentId: { type: "string", minLength: 1, maxLength: 200 },
+				limit: { type: "integer", minimum: 1, maximum: 200 },
 			},
 		},
 	},

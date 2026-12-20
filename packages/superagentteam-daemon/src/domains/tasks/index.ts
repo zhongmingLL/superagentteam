@@ -26,9 +26,12 @@ export {
 	type TaskNudgeSweepResult,
 } from "./nudge.ts";
 export {
+	type ListCustodyQuery,
 	type ListTasksQuery,
 	type TaskActor,
 	type TaskHandoffResult,
+	type TaskLeaseReleaseResult,
+	type TaskLeaseReturnResult,
 	TaskService,
 	type TaskServiceDeps,
 	type TaskUpdateOptions,

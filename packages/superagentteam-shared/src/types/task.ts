@@ -285,6 +285,8 @@ export type TaskEventKind =
 	| "dispatch_gate"
 	| "lease_acquired"
 	| "lease_replaced"
+	| "lease_returned"
+	| "lease_released"
 	| "lease_completed"
 	| "archived"
 	| "unarchived";
@@ -321,6 +323,20 @@ export interface TaskHandoffRecord {
 	fromAgentId: string | null;
 	toAgentId: string;
 	ownerRevision: number;
+	messageRef: string;
+	at: number;
+	note?: string;
+}
+
+/** F104.2: immutable return record carried on the lease-return message (`MessageExtra.taskReturn`). */
+export interface TaskReturnRecord {
+	v: 1;
+	taskId: string;
+	fromAgentId: string | null;
+	toAgentId: string;
+	fromLeaseId: string;
+	leaseId: string;
+	generation: number;
 	messageRef: string;
 	at: number;
 	note?: string;
@@ -380,6 +396,9 @@ export interface ActionLeaseOutcome {
 	byAgentId?: string;
 	/** Present when kind="replaced". */
 	replacedByLeaseId?: string;
+	/** F104.2: present when kind="returned" and a new holder took over. */
+	returnedToAgentId?: string;
+	returnedToThreadId?: string;
 	note?: string;
 }
 
@@ -397,6 +416,9 @@ export interface ActionLease {
 	dispatchMessageId: string;
 	dispatchThreadId: string;
 	terminalPredicate: { kind: "task_done" };
+	/** F104.2: agent/thread who dispatched or handed off this lease (return target). */
+	predecessorAgentId?: string;
+	predecessorThreadId?: string;
 	outcome?: ActionLeaseOutcome;
 	createdAt: number;
 	updatedAt: number;
@@ -413,6 +435,8 @@ export interface TaskCustodyView {
 	dispatchMessageId: string;
 	dispatchThreadId: string;
 	terminalPredicate: { kind: "task_done" };
+	predecessorAgentId?: string;
+	predecessorThreadId?: string;
 	outcome?: ActionLeaseOutcome;
 	updatedAt: number;
 }
@@ -526,5 +550,17 @@ export function extractFeatureIds(text: string): string[] {
 
 export interface GlobalTaskListResult {
 	tasks: GlobalTaskView[];
+	total: number;
+}
+
+// ── F104.2: global custody list (super-agent / operator view) ──
+
+export interface CustodyListEntry {
+	lease: ActionLease;
+	task: GlobalTaskView;
+}
+
+export interface CustodyListResult {
+	entries: CustodyListEntry[];
 	total: number;
 }

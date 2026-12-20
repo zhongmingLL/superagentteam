@@ -283,6 +283,9 @@ export type TaskEventKind =
 	| "escalated"
 	| "handoff"
 	| "dispatch_gate"
+	| "lease_acquired"
+	| "lease_replaced"
+	| "lease_completed"
 	| "archived"
 	| "unarchived";
 
@@ -360,6 +363,58 @@ export interface TaskDispatchRecord {
 	requestedByAgentId: string;
 	messageRef: string;
 	at: number;
+	/** F104: lease granted to the target (present when action=implement). */
+	leaseId?: string;
+	generation?: number;
+}
+
+// ── F104: task action lease (exclusive executor per subject) ──
+
+export type ActionLeaseStatus = "active" | "completed" | "cancelled";
+
+export type ActionLeaseOutcomeKind = "task_done" | "replaced" | "returned" | "cancelled";
+
+export interface ActionLeaseOutcome {
+	kind: ActionLeaseOutcomeKind;
+	at: number;
+	byAgentId?: string;
+	/** Present when kind="replaced". */
+	replacedByLeaseId?: string;
+	note?: string;
+}
+
+/** F104: one exclusive action lease for a task subject (Clowder ActionSuccessorLease, SAT-adapted). */
+export interface ActionLease {
+	leaseId: string;
+	/** v1: `task:<taskId>`. */
+	subjectRef: string;
+	actionFamily: "implement";
+	successorSlot: "implementer";
+	generation: number;
+	status: ActionLeaseStatus;
+	holderAgentId: string;
+	holderThreadId: string;
+	dispatchMessageId: string;
+	dispatchThreadId: string;
+	terminalPredicate: { kind: "task_done" };
+	outcome?: ActionLeaseOutcome;
+	createdAt: number;
+	updatedAt: number;
+	completedAt?: number;
+}
+
+/** F104: read-only custody projection embedded in TaskView. */
+export interface TaskCustodyView {
+	leaseId: string;
+	generation: number;
+	status: ActionLeaseStatus;
+	holderAgentId: string;
+	holderThreadId: string;
+	dispatchMessageId: string;
+	dispatchThreadId: string;
+	terminalPredicate: { kind: "task_done" };
+	outcome?: ActionLeaseOutcome;
+	updatedAt: number;
 }
 
 export interface TaskItem {
@@ -430,6 +485,8 @@ export interface LinkedTriggerSummary {
 
 export interface TaskView extends TaskItem {
 	linkedTriggers: LinkedTriggerSummary[];
+	/** F104: latest action lease projection for this task (null when never leased). */
+	custody?: TaskCustodyView | null;
 }
 
 export interface TaskListResult {

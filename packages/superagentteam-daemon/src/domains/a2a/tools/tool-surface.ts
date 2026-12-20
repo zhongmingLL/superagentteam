@@ -40,6 +40,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Use superagentteam_track_issue to track a GitHub issue's state/comments as an issue_tracking task. The daemon polls `gh issue view` read-only and wakes the owner when the issue state changes or new comments appear; it never writes to GitHub and never changes task status.",
 	"Use superagentteam_create_task with entrustedWork for a contract task (admission sourceRefs must cite same-thread user messages; developmentScope pins feature/phase/revision; intendedOutcome + closure.condition/expectedSignal). Update progress/time/artifactRefs via superagentteam_update_task (expectedRevision required; developmentScope is immutable). Close a contract task with superagentteam_close_contract_task: state=satisfied needs evidenceRefs; cancelled/abandoned need disposition. Open contract tasks cannot be marked done via update_task.",
 	"F103 dispatch gate: work tasks auto-detect F-IDs from title + why. Pass currentFeatureId to exclude your current feature; if external F-IDs remain and dispatchGate is omitted, the task persists dispatchGate.status='missing' with a dispatchGateWarning. Resolve it by cross-posting with superagentteam_cross_post_message + dispatch:{taskId} (resolves the gate in the same transaction), or call superagentteam_update_task with dispatchGate {status:'dispatched', dispatchedThreadId, dispatchedMessageId} (server-verified against a real cross-post from this thread) or {status:'not_dispatched', reason}.",
+	"F104 action lease: dispatch:{taskId, action:'implement'} acquires an exclusive lease for the task (one active holder per task). If another active lease exists the tool returns {outcome:'safe_wait', lease} without sending a message or waking anyone; use dispatch.replace:{expectedGeneration} (owner/operator) to reassign with generation+1. The active lease holder may update the leased task and close it with status=done; a replaced/completed old holder gets lease_stale. review/investigate dispatches remain message-only (no lease).",
 	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody.",
 	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
 	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
@@ -85,6 +86,14 @@ const TASK_DISPATCH_SCHEMA = {
 	properties: {
 		taskId: { type: "string", minLength: 1, maxLength: 200 },
 		action: { type: "string", enum: ["implement", "review", "investigate"] },
+		replace: {
+			type: "object",
+			additionalProperties: false,
+			required: ["expectedGeneration"],
+			properties: {
+				expectedGeneration: { type: "integer", minimum: 1 },
+			},
+		},
 	},
 } as const;
 

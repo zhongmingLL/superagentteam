@@ -326,6 +326,31 @@ describe("F095.8 TasksPage", () => {
 		);
 	});
 
+	it("renders F104 custody chips on the global page", async () => {
+		const leased = task({
+			id: "task:leased",
+			custody: {
+				leaseId: "lease:1",
+				generation: 1,
+				status: "active",
+				holderAgentId: "a2",
+				holderThreadId: "t2",
+				dispatchMessageId: "msg:1",
+				dispatchThreadId: "t2",
+				terminalPredicate: { kind: "task_done" },
+				updatedAt: 1_000,
+			},
+		});
+		const load = vi.fn(async () => true);
+		useGlobalTasksStore.setState({ tasks: [leased], total: 1, status: "ready", load });
+		render(
+			<MemoryRouter>
+				<TasksPage />
+			</MemoryRouter>,
+		);
+		expect(screen.getByTestId("global-task-custody-task:leased")).toHaveTextContent("持球：a2 · gen 1");
+	});
+
 	it("enables the Tasks entry in the navigation rail", () => {
 		render(
 			<MemoryRouter initialEntries={["/"]}>

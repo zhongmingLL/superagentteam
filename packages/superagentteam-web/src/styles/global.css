@@ -12118,6 +12118,20 @@ svg {
 	color: var(--st-success);
 }
 
+.st-task-custody {
+	flex: none;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: var(--st-primary-soft);
+	color: var(--st-primary);
+	font-size: 10px;
+}
+
+.st-task-custody.is-completed {
+	background: var(--st-surface-3);
+	color: var(--st-muted);
+}
+
 .st-task-verified {
 	flex: none;
 	padding: 1px 6px;

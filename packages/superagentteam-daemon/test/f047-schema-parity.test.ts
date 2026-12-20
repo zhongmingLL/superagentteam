@@ -13,6 +13,7 @@ const dirs: string[] = [];
 
 /** Every non-internal table a fresh F018 DB must have (two-way documented). */
 const CANONICAL_TABLES = [
+	"action_leases",
 	"agent_read_state",
 	"agent_sessions",
 	"approval_requests",

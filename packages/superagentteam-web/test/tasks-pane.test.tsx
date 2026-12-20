@@ -833,4 +833,66 @@ describe("F095 TasksPane", () => {
 			expect(screen.getByTestId("task-history-task:gated")).toHaveTextContent("派发门禁 → 已派发"),
 		);
 	});
+
+	it("shows F104 custody chips and summarizes lease history events", async () => {
+		const custody = {
+			leaseId: "lease:1",
+			generation: 2,
+			status: "active" as const,
+			holderAgentId: "a2",
+			holderThreadId: "t2",
+			dispatchMessageId: "msg:1",
+			dispatchThreadId: "t2",
+			terminalPredicate: { kind: "task_done" as const },
+			updatedAt: 1_000,
+		};
+		const leased: TaskView = { ...TASK, id: "task:leased", title: "执行租约任务", custody };
+		const done: TaskView = {
+			...TASK,
+			id: "task:leased-done",
+			title: "已收口任务",
+			status: "done",
+			custody: { ...custody, status: "completed", outcome: { kind: "task_done", at: 2_000 } },
+		};
+		useTasksStore.setState({
+			threadId: "t1",
+			tasks: [leased, done],
+			events: {
+				"task:leased": [
+					{
+						id: "ev:lease-1",
+						taskId: "task:leased",
+						threadId: "t1",
+						at: 1_000,
+						actor: { kind: "agent" as const, agentId: "a1" },
+						kind: "lease_acquired" as const,
+						detail: { holderAgentId: "a2", generation: 1 },
+						revision: 1,
+					},
+					{
+						id: "ev:lease-2",
+						taskId: "task:leased",
+						threadId: "t1",
+						at: 2_000,
+						actor: { kind: "agent" as const, agentId: "a1" },
+						kind: "lease_replaced" as const,
+						detail: { holderAgentId: "a3", generation: 2 },
+						revision: 2,
+					},
+				],
+			},
+			total: 2,
+			status: "ready",
+		});
+		render(<TasksPane threadId="t1" agents={agents} />);
+		expect(screen.getByTestId("task-custody-task:leased")).toHaveTextContent("持球：a2 · gen 2");
+		fireEvent.click(screen.getByRole("button", { name: /已完成 ×1/ }));
+		expect(screen.getByTestId("task-custody-task:leased-done")).toHaveTextContent("已收口：task_done");
+		const leasedCard = screen.getByTestId("task-item-task:leased");
+		fireEvent.click(within(leasedCard).getByRole("button", { name: "历史" }));
+		await waitFor(() => {
+			expect(screen.getByTestId("task-history-task:leased")).toHaveTextContent("取得租约 → a2 · gen 1");
+			expect(screen.getByTestId("task-history-task:leased")).toHaveTextContent("改派 → a3 · gen 2");
+		});
+	});
 });

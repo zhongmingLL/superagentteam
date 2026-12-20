@@ -5,6 +5,7 @@ import type { ApprovalCardExtra, ApprovalDecisionExtra, ApprovalMaterializationE
 import type { MessageAttachment } from "./attachment.ts";
 import type { HoldMessageExtra } from "./hold.ts";
 import type { ProviderFailureDiagnostics } from "./provider-diagnostics.ts";
+import type { ReviewAckRecord, ReviewRequestRecord, ReviewVerdictRecord } from "./review.ts";
 import type { SopDiscussionRecord, SopGateRecord } from "./sop-gate.ts";
 import type { SopSelectionRecord } from "./sop-selection.ts";
 import type {
@@ -257,6 +258,12 @@ export interface StoredMessage {
 		sopSelection?: SopSelectionRecord[];
 		/** F092.3: single-point gate decision record (signer + consulted + evidence). */
 		sopGate?: SopGateRecord;
+		/** F108: review request packet. */
+		reviewRequest?: ReviewRequestRecord;
+		/** F108: reviewer consumption receipt for a review request. */
+		reviewAck?: ReviewAckRecord;
+		/** F108: exact-HEAD review verdict with findings. */
+		reviewVerdict?: ReviewVerdictRecord;
 		/** F092.3: multi-architect design discussion provenance (trigger + participants). */
 		sopDiscussion?: SopDiscussionRecord;
 		/** F092.5: hard-failure notice produced after provider retries are exhausted. */

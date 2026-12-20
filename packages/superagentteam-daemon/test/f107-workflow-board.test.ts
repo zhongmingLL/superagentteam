@@ -331,6 +331,7 @@ describe("F107 workflow board checks + feature link", () => {
 			},
 			feature: null,
 			latestGates: [],
+			review: { latestRequest: null, latestVerdict: null },
 		});
 		expectToolError(() => w.service.getWorkflowSop(ctx(), { threadId: "t3" }), "thread_access_denied");
 		expectToolError(() => w.service.getWorkflowSop(ctx(), { threadId: "missing" }), "thread_not_found");

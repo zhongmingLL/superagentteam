@@ -29,6 +29,9 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_withdraw_approval",
 	"superagentteam_propose_schedule",
 	"superagentteam_record_sop_gate",
+	"superagentteam_request_review",
+	"superagentteam_ack_review_request",
+	"superagentteam_record_review_verdict",
 ] as const;
 
 export type A2A_V1ToolName = (typeof A2A_V1_TOOL_NAMES)[number];
@@ -50,6 +53,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"F104.2 lease return/release + custody: the active lease holder (or operator) can return the ball to its predecessor with superagentteam_return_task (expectedGeneration CAS; new generation+1 + [任务退回] wake when a target exists) or release the lease without a successor with superagentteam_release_task (lease cancelled). Use superagentteam_list_custody to read leases across the user's live threads (default active; each entry carries {lease, task} with wait/dispatchGate/custody).",
 	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody. Optional checks ({qualityGatePassed,reviewApproved,visionGuardDone,branchSynced}) accept only attested or unknown from agents (verified is daemon-evidence only); optional featureId links an existing F-number from the project's BACKLOG/docs.",
 	"Use superagentteam_get_workflow_sop to read the thread's workflow board (read-only): SOP binding, stages/gates, stage bulletin, four checks, linked feature/BACKLOG status, and the latest gate decision per gate.",
+	"Use superagentteam_request_review to open a typed review packet (non-author reviewerAgentId, subjectRef, exact full reviewedHeadSha, summary; optional acceptedSourceRef/acceptedRevision + evidenceRefs); it wakes the reviewer and resets checks.reviewApproved to unknown. The reviewer may superagentteam_ack_review_request (consumption) and records one immutable superagentteam_record_review_verdict per request (verdict + severity/stance findings, exact head); approved writes checks.reviewApproved=verified, changes_requested writes unknown.",
 	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
 	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
 	"After a hold wake, re-evaluate nextStep against the current thread and user instructions; do not blindly execute a stale instruction.",
@@ -803,6 +807,74 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				exactRevision: { type: "string", minLength: 1, maxLength: 200 },
 				consulted: { type: "array", items: { type: "string", minLength: 1 } },
 				bodyMd: { type: "string", minLength: 1, maxLength: 32 * 1024 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_request_review",
+		description:
+			"Create a durable review request (packet) in the current thread and wake the named reviewer agent. Use before review: pass a non-author reviewerAgentId, a stable subjectRef (e.g. pr:owner/repo#565), the exact full reviewedHeadSha (40/64 lowercase hex), and a summary. Optional acceptedSourceRef + acceptedRevision must be provided together (feature doc path with full hex revision, or thread_<id>#<messageId> with matching message id); optional evidenceRefs. Rejects self-review and invalid head/source formats. When the thread has an active SOP bulletin, resets checks.reviewApproved to unknown. Returns {request, message, queueEntryId}, with piExtToolCallId replay idempotency.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["reviewerAgentId", "subjectRef", "reviewedHeadSha", "summary"],
+			properties: {
+				reviewerAgentId: { type: "string", minLength: 1, maxLength: 200 },
+				subjectRef: { type: "string", minLength: 1, maxLength: 240 },
+				reviewedHeadSha: { type: "string", minLength: 40, maxLength: 64 },
+				summary: { type: "string", minLength: 1, maxLength: 4000 },
+				acceptedSourceRef: { type: "string", minLength: 1, maxLength: 300 },
+				acceptedRevision: { type: "string", minLength: 1, maxLength: 200 },
+				evidenceRefs: {
+					type: "array",
+					items: { type: "string", minLength: 1, maxLength: 300 },
+					maxItems: 20,
+				},
+			},
+		},
+	},
+	{
+		name: "superagentteam_ack_review_request",
+		description:
+			"Record that the assigned reviewer consumed a review request (reviewer-only; the requester and other agents are rejected). Idempotent: a second ack returns the existing receipt. Advances the request status from pending to acknowledged; a verdict may follow with or without an ack.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["requestId"],
+			properties: {
+				requestId: { type: "string", minLength: 1, maxLength: 300 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_record_review_verdict",
+		description:
+			"Record an exact-HEAD review verdict (reviewer-only, never the requester). reviewedHeadSha must equal the request head (review_head_mismatch otherwise). verdict: approved | changes_requested | commented. findings[] each require severity (P1|P2|P3), stance (fix|accept), and summary (optional file/line); approved/commented cannot carry P1/P2 fix findings, changes_requested needs at least one. One immutable verdict per request (review already verdicted); re-review needs a new request. Approved writes checks.reviewApproved=verified on the thread bulletin, changes_requested writes unknown, commented leaves it. Returns {verdict, message, checkUpdated}.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["requestId", "reviewedHeadSha", "verdict"],
+			properties: {
+				requestId: { type: "string", minLength: 1, maxLength: 300 },
+				reviewedHeadSha: { type: "string", minLength: 40, maxLength: 64 },
+				verdict: { type: "string", enum: ["approved", "changes_requested", "commented"] },
+				findings: {
+					type: "array",
+					maxItems: 50,
+					items: {
+						type: "object",
+						additionalProperties: false,
+						required: ["severity", "stance", "summary"],
+						properties: {
+							severity: { type: "string", enum: ["P1", "P2", "P3"] },
+							stance: { type: "string", enum: ["fix", "accept"] },
+							summary: { type: "string", minLength: 1, maxLength: 1000 },
+							file: { type: "string", minLength: 1, maxLength: 300 },
+							line: { type: "integer", minimum: 1 },
+						},
+					},
+				},
+				summary: { type: "string", minLength: 1, maxLength: 4000 },
 			},
 		},
 	},

@@ -270,6 +270,13 @@ agent 只能写 `attested` / `unknown`，`verified` 保留给 daemon 机器证�
 - verdict 覆盖 exact HEAD 或可机械证明的 continuity；旧 approval 不批准新实质
   HEAD。P1/P2 修复只回提出 finding 的 active source 覆盖真实 delta；不因
   SHA-only / 机械变化重开 reviewer。
+- 运行时 review 用 `superagentteam_request_review` 开 review packet（非作者
+  reviewer + `subjectRef` + 完整 `reviewedHeadSha`）并唤醒 reviewer；reviewer 可
+  `superagentteam_ack_review_request` 记 consumption，并用
+  `superagentteam_record_review_verdict` 记录每个 request 唯一、不可变的 exact-HEAD
+  verdict（findings 必带 severity + stance）；`approved` 由 daemon 写
+  `checks.reviewApproved = verified`，`changes_requested` 回落 `unknown`，复审开新
+  request（新 HEAD 不继承旧 approval）。
 - 每个 finding 有 severity（P1/P2 blocking，P3 non-blocking）与 stance
   （修 / 不修 + 理由）；“修不修都行”不是 review。
 - `superagentteam-fresh-context-review` 是 finding generator，不是 verdict 或

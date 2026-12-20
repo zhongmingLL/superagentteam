@@ -25,7 +25,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 >   `cat-cafe-skills/{feat-lifecycle,worktree,tdd,quality-gate,request-review,receive-review,merge-gate,fresh-context-review}`、
 >   `packages/mcp-server` 工具面（179 工具，开发 SOP 相关 ~40）、`packages/shared/src/types/task.ts`。
 > - SAT：`docs/sop/develop-sop.md`、`sop-definitions/develop-sop.yaml`（v0.9.0：4 roles / 6 stages / 6 gates / 50 rules）、
->   `packages/superagentteam-skills`（32 skills：8 base + 24 dev SOP）、A2A 工具面（23 A2A + rich block = 24 worker tools）、
+>   `packages/superagentteam-skills`（32 skills：8 base + 24 dev SOP）、A2A 工具面（24 A2A + rich block = 25 worker tools）、
 >   `packages/superagentteam-daemon/src/domains/`、`BACKLOG.md`。
 >
 > **图例：** ✅ SAT 已有等价能力；🟡 部分/仅文档约定/仅 CLI；❌ SAT 缺该动作；➖ 有意不采用（设计差异）。
@@ -76,7 +76,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 | 等待 / 定时唤醒 | ✅ | F087 `hold_ball`（wakeWhen/wakeAfterMs）+ F086 `scheduled_triggers` + `propose_schedule` |
 | 任务板（毛线球） | ✅ | F095–F105：`TaskItem` 四类任务（F097）、契约任务（F098）、PR/Issue 跟踪（F096/F099/F101）、统一等待（F100）、执行绑定/交接（F102）、`dispatchGate`（F103）、Action Lease + return/release + 全局 Custody 页（F104/F104.2）、`superagentteam-task` base skill（F105） |
 | 记忆检索（agent-facing） | 🟡 | `superagentteam memory index/status/recall/read/trigger` CLI + SOP triggers 已有（F012），但未暴露为 A2A 工具、未进 turn context |
-| Feature 索引 / 追踪链 | 🟡 | `BACKLOG.md` / `docs/features/` + `check:doc-index`；无 `feat_index` 工具、无 ROADMAP 冷热层 |
+| Feature 索引 / 追踪链 | ✅ | `superagentteam_feat_index`（F106）：按 F 号 / 关键词 / 短状态查 `BACKLOG.md` + `docs/features/**` + `docs/plans/*.md`；只读、有界、无第二份索引（ROADMAP 冷热层仍不做） |
 | Worktree / review 沙箱 | 🟡 | SOP 文档约定 + agent 自行 `git worktree`；无固化脚本/工具与隔离回执 |
 | Review 工具化 | 🟡 | reviewer/acceptor 角色 + role-target 派发 + `record_sop_gate`；无 review packet / verdict 工具、exact-HEAD 绑定、consumption 测量、receive-review 闭环 |
 | PR / CI 跟踪 | ✅ | F096 + F101：`kind=pr_tracking` + daemon `gh pr view` 轮询 + 变化唤醒 owner + Hub 状态卡 + PR 评论游标（含 inline review comments / 评论分页 / 停止恢复） |
@@ -119,7 +119,6 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 |---|---|---|
 | P0 | **Workflow board 读取 / checks** | 只有 `update_workflow_stage`；无 `get_workflow_sop` 等价物；`thread_context` 不返回 bulletin（stage 只在 system prompt）；无 4 项 checks、无 feature/BACKLOG 关联 |
 | P0 | **Memory A2A 工具化** | 有 `cli/memory.ts`（F012 检索）与 SOP 触发，但 A2A 工具面无 search/recall/read，也未进 turn context |
-| P0 | **Feature 索引** | 无 `feat_index` 等价工具（按 F 号/关键词查 feature/plan/BACKLOG/状态）；只有 `check:doc-index` 静态校验 + `relatedFeatureId` |
 | P0 | **Review 工具化** | 有 role-target 选人 + `record_sop_gate`（单签 + gateAuthorities）；无 review packet / verdict（exact HEAD + severity/stance）/ consumption / receive-review 运行时记录，仍靠 skill 文本 + 聊天 |
 | P1 | Worktree / sandbox 工具化 | 无 `worktree` 创建/释放工具与回执 |
 | P1 | 约定面预检 | F089 已决定后置，未做 |
@@ -143,7 +142,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 1. **把 022 的口径对齐代码**（小）：要么补 predicate evaluator 子集（`command_pattern` / `changed_files_require_command` / `git_state_predicate` / `path_exists`）+ compliance 检查脚本，要么把 §2.3 改成「仅校验 schema、运行期 unsupported」；否则文档会持续误导。
 2. **SOP 可观测补齐**（中）：`SopTurnTrace` 暴露到 invocation/trajectory API 与 Hub + 发射 `sop.*` 事件；这直接对应 G6。
-3. **F089 close 前需要 operator 拍板范围**：P0 四项（workflow board、memory 工具、feature index、review 工具化）是继续留在 F089 close 前补齐，还是拆成后续 feature、让 F089 以「平台 + 开发 SOP + dogfood」先 close？现在两者混在一起，F089 会无限期 open。
+3. **F089 close 前需要 operator 拍板范围**：P0 三项（workflow board、memory 工具、review 工具化）是继续留在 F089 close 前补齐，还是拆成后续 feature、让 F089 以「平台 + 开发 SOP + dogfood」先 close？现在两者混在一起，F089 会无限期 open。
 4. **补一次覆盖当前 v0.9.0 的 dogfood / compliance eval**，再走 F089（及 F093）的愿景守护 + operator 硬门。
 5. v2 项按需立项（stage-scoped / task skills / `sop.import` / `tool_policy.deny`）。
 
@@ -151,4 +150,5 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 - 2026-12-15 首次调研：F095 PR #513 合入，P0 #1 任务板补齐。
 - 2026-12-20 F095–F105（含 F104.2）收口：任务全家桶、Action Lease、全局 Custody 页、`superagentteam-task` base skill 已合入 `superagentteam-work` @ `1f03075aa`。
+- 2026-12-21 F106 Feature index 收口：只读 `superagentteam_feat_index` 合入 `627682dbe`（PR #561）；P0 动作缺口剩 workflow board / memory 工具 / review 工具化（F107 / F108 进行中）。
 - 待 operator 拍板 §4 #3（F089 close 范围）后，按优先级推进 §4 #1/#2/#4，并把结果回写本文件与 `0022`。

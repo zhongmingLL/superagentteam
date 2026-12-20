@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-21：建三个任务 1）Feature index 2）Wo
 
 # F106: Feature index — feat_index 等价工具
 
-> **Status: spec** — 依赖 F089（开发 SOP 动作缺口 P0 #3）。
+> **Status: implemented — PR #561 merged `627682dbe`（reviewed exact HEAD `e58375edc`，砚砚 approve 无 P1/P2，CI 7/7）；runtime 已部署 `627682dbe`（bootSequence 279，无新 migration）。** — 依赖 F089（开发 SOP 动作缺口 P0 #3）。
 > 实施计划：`docs/plans/0087-f106-feature-index.md`。
 
 ## Why

@@ -3,10 +3,11 @@
 Curated skill catalog for SuperAgentTeam. The manifest lists only routing metadata; the skill
 `name`, `description`, and `triggers` come from each `SKILL.md` frontmatter.
 
-The shipped catalog contains six base collaboration skills
-(`superagentteam-identity`, `superagentteam-a2a`, `superagentteam-decision`,
-`superagentteam-evidence`, `superagentteam-safety`, `superagentteam-context`)
-plus the presentation skill `superagentteam-rich-messaging`. The
+The shipped catalog contains seven base collaboration skills
+(`superagentteam-identity`, `superagentteam-a2a`, `superagentteam-task`,
+`superagentteam-decision`, `superagentteam-evidence`, `superagentteam-safety`,
+`superagentteam-context`) plus the presentation skill
+`superagentteam-rich-messaging`. The
 `superagentteam-verify` and `superagentteam-review` W0a placeholders were removed
 in F089 because they were catalog fixtures written before the thread-first
 runtime. Development SOP skills that have not passed the six-gate migration are

@@ -37,8 +37,22 @@ skills:
       - 领域专属交接策略
       - 用文本 @ 当路由
     output: "一个已路由的 A2A 动作，或有意的纯文本回复"
-    next: superagentteam-decision
+    next: superagentteam-task
     sop_step: a2a
+  - skillId: superagentteam-task
+    path: skills/superagentteam-task
+    sourceKind: repo-local
+    category: task
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 一次性动作或普通最终回复
+      - 定时任务与 operator 审批
+      - 替代 A2A 路由或执行器
+    output: "选对任务类型与工具调用，保持所有权、状态与证据诚实"
+    next: superagentteam-decision
+    sop_step: task
   - skillId: superagentteam-decision
     path: skills/superagentteam-decision
     sourceKind: repo-local

@@ -8,6 +8,7 @@ import type {
 	TaskAwaitPredicate,
 	TaskAwaitState,
 	TaskCompletion,
+	TaskCustodyView,
 	TaskEvent,
 } from "@superagentteam/shared/types";
 
@@ -176,6 +177,12 @@ export function taskEventSummary(event: TaskEvent): string {
 			if (detail.to === "dispatched") return "派发门禁 → 已派发";
 			if (detail.to === "not_dispatched") return "派发门禁 → 未派发";
 			return "派发门禁";
+		case "lease_acquired":
+			return `取得租约 → ${String(detail.holderAgentId ?? "?")} · gen ${String(detail.generation ?? 1)}`;
+		case "lease_replaced":
+			return `改派 → ${String(detail.holderAgentId ?? "?")} · gen ${String(detail.generation ?? 1)}`;
+		case "lease_completed":
+			return `收口：${String(detail.outcome ?? "done")}`;
 		case "nudged":
 			return "系统催办";
 		case "escalated":
@@ -216,6 +223,30 @@ export function dispatchGateSummary(gate: DispatchGateState): {
 		label: "未派发",
 		title: gate.reason ?? "",
 	};
+}
+
+/** F104: one-line custody (action lease) chip copy for task cards. */
+export function custodySummary(custody: TaskCustodyView): {
+	status: "active" | "completed" | "cancelled";
+	label: string;
+	title: string;
+} {
+	const title = `lease ${custody.leaseId} · dispatch ${custody.dispatchMessageId} · gen ${custody.generation}`;
+	if (custody.status === "active") {
+		return {
+			status: "active",
+			label: `持球：${custody.holderAgentId} · gen ${custody.generation}`,
+			title,
+		};
+	}
+	if (custody.status === "completed") {
+		return {
+			status: "completed",
+			label: `已收口：${custody.outcome?.kind ?? "done"}`,
+			title,
+		};
+	}
+	return { status: "cancelled", label: "租约已取消", title };
 }
 
 export function taskEventActorLabel(event: TaskEvent, labelOf: (agentId: string) => string): string {

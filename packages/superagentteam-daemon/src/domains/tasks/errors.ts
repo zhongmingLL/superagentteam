@@ -13,7 +13,10 @@ export type TaskErrorCode =
 	| "task_execution_active"
 	| "task_assignment_changed"
 	| "task_closed"
-	| "dispatch_evidence_invalid";
+	| "dispatch_evidence_invalid"
+	| "task_lease_active"
+	| "lease_holder_mismatch"
+	| "lease_stale";
 
 export class TaskError extends Error {
 	readonly code: TaskErrorCode;

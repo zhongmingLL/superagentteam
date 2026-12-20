@@ -25,6 +25,7 @@ import { taskHistoryArchiveMigration } from "./024-task-history-archive.ts";
 import { taskItemV2Migration } from "./025-taskitem-v2.ts";
 import { taskExecutionHandoffMigration } from "./026-task-execution-handoff.ts";
 import { taskDispatchGateMigration } from "./027-task-dispatch-gate.ts";
+import { taskActionLeaseMigration } from "./028-task-action-lease.ts";
 
 /**
  * F018 migration unit. 0005 §4.2 defines the v1 table set; migrations are
@@ -71,6 +72,7 @@ export const F018_MIGRATIONS: readonly ControlMigration[] = [
 	taskItemV2Migration,
 	taskExecutionHandoffMigration,
 	taskDispatchGateMigration,
+	taskActionLeaseMigration,
 ];
 
 export function assertF018MigrationSet(migrations: readonly ControlMigration[]): void {

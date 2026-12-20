@@ -10,6 +10,7 @@ import {
 	PR_REVIEW_LABELS,
 	PR_STATE_LABELS,
 	commentLocationLabel,
+	custodySummary,
 	dispatchGateSummary,
 	isTerminalPrState,
 	waitOutcomeSummary,
@@ -172,6 +173,7 @@ export function TasksPage() {
 							const prState = task.automationState?.kind === "pr" ? task.automationState : null;
 							const issueState = task.automationState?.kind === "issue" ? task.automationState : null;
 							const dispatch = task.dispatchGate ? dispatchGateSummary(task.dispatchGate) : null;
+							const custody = task.custody ? custodySummary(task.custody) : null;
 							const lastCheckedAt = prState?.lastCheckedAt ?? 0;
 							const issueCheckedAt = issueState?.lastCheckedAt ?? 0;
 							const prTerminal = prState ? isTerminalPrState(prState.state) : false;
@@ -200,6 +202,15 @@ export function TasksPage() {
 											title={dispatch.title}
 										>
 											{dispatch.label}
+										</span>
+									) : null}
+									{custody ? (
+										<span
+											className={`st-task-custody is-${custody.status}`}
+											data-testid={`global-task-custody-${task.id}`}
+											title={custody.title}
+										>
+											{custody.label}
 										</span>
 									) : null}
 									{task.kind === "pr_tracking" ? <span className="st-task-kind">PR 跟踪</span> : null}

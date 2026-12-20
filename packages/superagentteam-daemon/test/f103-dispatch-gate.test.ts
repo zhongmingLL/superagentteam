@@ -6,7 +6,13 @@ import { canonicalFeatureId, extractFeatureIds } from "@superagentteam/shared/ty
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type A2ARuntime, buildA2ARuntime } from "../src/app/a2a-runtime.ts";
-import { A2A_CREDENTIAL_TOOL_NAMES, type A2AToolContext, A2AToolError } from "../src/domains/a2a/tools/tool-service.ts";
+import {
+	A2A_CREDENTIAL_TOOL_NAMES,
+	type A2AToolContext,
+	A2AToolError,
+	type PostMessageResult,
+	type SafeWaitResult,
+} from "../src/domains/a2a/tools/tool-service.ts";
 import { A2A_PROMPT_GUIDELINES, A2A_V1_TOOL_NAMES, A2A_V1_TOOL_SPECS } from "../src/domains/a2a/tools/tool-surface.ts";
 import { buildRegistry } from "../src/domains/agents/registry.ts";
 import { TaskError } from "../src/domains/tasks/index.ts";
@@ -182,6 +188,11 @@ function expectCode(fn: () => unknown, code: string): void {
 		expect(error instanceof TaskError || error instanceof A2AToolError).toBe(true);
 		expect((error as { code: string }).code).toBe(code);
 	}
+}
+
+function sent(result: PostMessageResult | SafeWaitResult): PostMessageResult {
+	if ("outcome" in result) expect.unreachable(`expected sent result, got ${result.outcome}`);
+	return result;
 }
 
 describe("F103 feature ID detection", () => {
@@ -415,12 +426,14 @@ describe("F103 task-linked cross-thread dispatch", () => {
 		});
 		expect(task.dispatchGate?.status).toBe("missing");
 
-		const result = world.runtime.a2aTools.crossPostMessage(world.agentCtx(te, "a1"), {
-			threadId: "t2",
-			targets: [{ kind: "agent", id: "a2" }],
-			bodyMd: "请评估并修复 F073 的问题。",
-			dispatch: { taskId: task.id, action: "implement" },
-		});
+		const result = sent(
+			world.runtime.a2aTools.crossPostMessage(world.agentCtx(te, "a1"), {
+				threadId: "t2",
+				targets: [{ kind: "agent", id: "a2" }],
+				bodyMd: "请评估并修复 F073 的问题。",
+				dispatch: { taskId: task.id, action: "implement" },
+			}),
+		);
 		expect(result.message.threadId).toBe("t2");
 		expect(result.message.content).toContain("[任务派发] 修复 F073 权限缺陷");
 		expect(result.message.content).toContain("请评估并修复 F073 的问题。");
@@ -472,18 +485,22 @@ describe("F103 task-linked cross-thread dispatch", () => {
 			ownerAgentId: "a1",
 		});
 		const ctx = world.agentCtx(te, "a1");
-		const first = world.runtime.a2aTools.crossPostMessage(ctx, {
-			threadId: "t2",
-			targets: [{ kind: "agent", id: "a2" }],
-			bodyMd: "请 review",
-			dispatch: { taskId: task.id, action: "review" },
-		});
-		const replay = world.runtime.a2aTools.crossPostMessage(ctx, {
-			threadId: "t2",
-			targets: [{ kind: "agent", id: "a2" }],
-			bodyMd: "请 review",
-			dispatch: { taskId: task.id, action: "review" },
-		});
+		const first = sent(
+			world.runtime.a2aTools.crossPostMessage(ctx, {
+				threadId: "t2",
+				targets: [{ kind: "agent", id: "a2" }],
+				bodyMd: "请 review",
+				dispatch: { taskId: task.id, action: "review" },
+			}),
+		);
+		const replay = sent(
+			world.runtime.a2aTools.crossPostMessage(ctx, {
+				threadId: "t2",
+				targets: [{ kind: "agent", id: "a2" }],
+				bodyMd: "请 review",
+				dispatch: { taskId: task.id, action: "review" },
+			}),
+		);
 		expect(replay.replayed).toBe(true);
 		expect(replay.message.id).toBe(first.message.id);
 		expect(replay.taskDispatch).toMatchObject({
@@ -576,11 +593,13 @@ describe("F103 task-linked cross-thread dispatch", () => {
 			title: "同 thread 派发",
 			ownerAgentId: "a1",
 		});
-		const result = world.runtime.a2aTools.postMessage(world.agentCtx(te, "a1"), {
-			targets: [{ kind: "agent", id: "a1" }],
-			bodyMd: "请继续处理",
-			dispatch: { taskId: task.id, action: "investigate" },
-		});
+		const result = sent(
+			world.runtime.a2aTools.postMessage(world.agentCtx(te, "a1"), {
+				targets: [{ kind: "agent", id: "a1" }],
+				bodyMd: "请继续处理",
+				dispatch: { taskId: task.id, action: "investigate" },
+			}),
+		);
 		expect(result.message.content).toContain("[任务派发] 同 thread 派发");
 		expect(result.message.extra?.taskRef).toEqual({ taskId: task.id });
 		expect(result.message.extra?.taskDispatch).toMatchObject({
@@ -605,6 +624,7 @@ describe("F103 migration 027 task-dispatch-gate", () => {
 		dirs.push(dir);
 		const fd = new F018Database({ path: join(dir, "f103.db") });
 		fd.migrateUp();
+		expect(fd.migrateDown()).toBe(true); // task-action-lease (028) — leave 027 active
 		const cols = (fd.db.prepare("PRAGMA table_info(tasks)").all() as Array<{ name: string }>).map((row) => row.name);
 		expect(cols).toContain("detected_feature_ids_json");
 		expect(cols).toContain("dispatch_gate_json");

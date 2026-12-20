@@ -162,6 +162,7 @@ updated: 2026-12-14
 | [`features/F101-pr-tracking-enhancements.md`](features/F101-pr-tracking-enhancements.md) | F101（implemented）：PR 跟踪增强 — inline review comments + 评论分页 + 停止/恢复体验（实施计划 `plans/0081`；报告 `reports/2026-12-19-f101-pr-tracking.md`） |
 | [`features/F102-execution-handoff.md`](features/F102-execution-handoff.md) | F102（implemented）：执行绑定 + 任务交接 — `executionRef` / `ownerRevision` / ordinary handoff（migration 026；实施计划 `plans/0082`；报告 `reports/2026-12-19-f102-task-handoff.md`） |
 | [`features/F103-cross-thread-dispatch.md`](features/F103-cross-thread-dispatch.md) | F103（implemented）：跨 thread 派活 + dispatchGate — `detectedFeatureIds` / `dispatchGate` / task-linked dispatch（migration 027；实施计划 `plans/0083`；报告 `reports/2026-12-19-f103-cross-thread-dispatch.md`） |
+| [`features/F104-action-lease.md`](features/F104-action-lease.md) | F104（implemented）：任务执行租约 — Action Lease（safe_wait / generation / replace / holder 执行绑定；migration 028；实施计划 `plans/0084`；报告 `reports/2026-12-20-f104-action-lease.md`） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

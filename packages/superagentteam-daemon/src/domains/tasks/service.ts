@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
 import type {
+	ActionLease,
 	DispatchGateState,
 	EntrustedWorkV1,
 	GlobalTaskListResult,
@@ -42,6 +43,7 @@ import {
 } from "./contract.ts";
 import { TaskError } from "./errors.ts";
 import type { TaskEventStore } from "./events.ts";
+import { ActionLeaseStore, taskLeaseSubjectRef } from "./leases.ts";
 import type { TaskStore, UpdateTaskRecordPatch } from "./store.ts";
 import { buildTaskAwaitState, cancelTaskAwaitState, parseTaskWaitInput, waitOutcomeId } from "./wait-input.ts";
 
@@ -64,6 +66,8 @@ export interface TaskServiceDeps {
 	queue?: QueueLedgerStore;
 	/** F102: transaction boundary for handoff (task + message + wake). */
 	db?: DatabaseSync;
+	/** F104: action lease ledger (defaults to a store on `db` when present). */
+	leases?: ActionLeaseStore;
 	/** F102: resolves a TurnExecution's status/start time for execution binding fences. */
 	executionInfo?: (turnExecutionId: string) => { status: TurnExecutionStatus; startedAt: number } | null;
 	schedulerStore?: SchedulerStore;
@@ -263,10 +267,12 @@ function readOwnerRevision(value: unknown, required: boolean): number | undefine
 export class TaskService {
 	private readonly deps: TaskServiceDeps;
 	private readonly clock: () => number;
+	private readonly leases?: ActionLeaseStore;
 
 	constructor(deps: TaskServiceDeps) {
 		this.deps = deps;
 		this.clock = deps.clock ?? Date.now;
+		this.leases = deps.leases ?? (deps.db ? new ActionLeaseStore(deps.db) : undefined);
 	}
 
 	create(threadId: string, input: Record<string, unknown>, actor: TaskActor): TaskView {
@@ -613,11 +619,41 @@ export class TaskService {
 			if (actor.agentId) fail("invalid_input", "archived is operator-only");
 			archived = input.archived;
 		}
-		// F095.11: ownership — an assigned task is only writable by its owner or the operator.
-		// An unassigned task stays open to the thread; an agent claim (status -> doing, no
-		// explicit owner field) assigns the caller as owner.
+		// F095.11/F104: ownership — assigned tasks are writable by the owner or operator; an active
+		// lease holder may update the leased task (execution right); other agents are refused.
+		// An unassigned task without an active lease stays open to the thread.
+		const latestLease = this.leases?.getLatest(taskLeaseSubjectRef(current.id)) ?? null;
+		const activeLease = latestLease?.status === "active" ? latestLease : null;
+		const actorIsLeaseHolder =
+			activeLease !== null &&
+			actor.agentId === activeLease.holderAgentId &&
+			(actor.execution === undefined || actor.execution.threadId === activeLease.holderThreadId);
 		if (actor.agentId) {
-			if (current.ownerAgentId !== null && current.ownerAgentId !== actor.agentId) {
+			const isOwner = current.ownerAgentId === actor.agentId;
+			if (
+				!isOwner &&
+				!actorIsLeaseHolder &&
+				latestLease &&
+				latestLease.status !== "active" &&
+				latestLease.holderAgentId === actor.agentId
+			) {
+				fail("lease_stale", `task ${taskId} lease generation ${latestLease.generation} is no longer active`, 409);
+			}
+			if (activeLease && !actorIsLeaseHolder && !isOwner) {
+				if (this.leases?.wasReplacedHolder(taskLeaseSubjectRef(current.id), actor.agentId)) {
+					fail(
+						"lease_stale",
+						`task ${taskId} lease was replaced; agent ${actor.agentId} no longer holds generation ${activeLease.generation}`,
+						409,
+					);
+				}
+				fail(
+					"lease_holder_mismatch",
+					`task ${taskId} is leased to ${activeLease.holderAgentId} (generation ${activeLease.generation})`,
+					403,
+				);
+			}
+			if (!isOwner && !actorIsLeaseHolder && current.ownerAgentId !== null) {
 				fail(
 					"task_not_owner",
 					`task ${taskId} is owned by ${current.ownerAgentId}; only the owner or operator can update it`,
@@ -627,6 +663,18 @@ export class TaskService {
 			if (current.ownerAgentId === null && patch.status === "doing" && input.ownerAgentId === undefined) {
 				patch.ownerAgentId = actor.agentId;
 			}
+		}
+		if (
+			activeLease &&
+			patch.ownerAgentId !== undefined &&
+			patch.ownerAgentId !== current.ownerAgentId &&
+			!(current.ownerAgentId === null && patch.ownerAgentId === actor.agentId && actorIsLeaseHolder)
+		) {
+			fail(
+				"task_lease_active",
+				`task ${taskId} has an active lease (generation ${activeLease.generation}); use handoff_task to transfer ownership`,
+				409,
+			);
 		}
 		if (input.dispatchGate !== undefined) {
 			if (current.kind !== "work") fail("invalid_input", "dispatchGate only applies to work tasks");
@@ -664,21 +712,17 @@ export class TaskService {
 		}
 		const nextStatus = patch.status ?? current.status;
 		const nextOwner = patch.ownerAgentId !== undefined ? patch.ownerAgentId : current.ownerAgentId;
+		const actorCanBindExecution = activeLease ? actorIsLeaseHolder : nextOwner === actor.agentId;
 		if (
 			hasMutation &&
 			actor.agentId &&
 			actorExecution &&
-			nextOwner === actor.agentId &&
+			actorCanBindExecution &&
 			current.kind === "work" &&
 			nextStatus !== "done"
 		) {
 			// F102: a turn started before the last owner change cannot bind unless it is the handoff turn.
-			if (
-				!currentExecutionActive &&
-				current.ownerAgentId === nextOwner &&
-				patch.ownerChangedAt === undefined &&
-				current.ownerChangedAt !== undefined
-			) {
+			if (!currentExecutionActive && patch.ownerChangedAt === undefined && current.ownerChangedAt !== undefined) {
 				const startedAt = this.deps.executionInfo?.(actorExecution.turnExecutionId)?.startedAt;
 				const handoffMessageId = current.lastAppliedHandoffMessageRef?.slice("message:".length);
 				const isHandoffTurn =
@@ -738,7 +782,12 @@ export class TaskService {
 		}
 		let updated = current;
 		if (Object.keys(patch).length > 0) {
-			updated = this.deps.store.update(current.id, patch, expectedRevision, now);
+			const apply = () => {
+				const next = this.deps.store.update(current.id, patch, expectedRevision, now);
+				if (next.status === "done") this.completeLeaseForTaskDone(next, actor, now, "update");
+				return next;
+			};
+			updated = this.deps.db ? runInTransaction(this.deps.db, apply) : apply();
 		} else if (expectedRevision !== undefined && current.revision !== expectedRevision) {
 			fail(
 				"task_revision_conflict",
@@ -954,6 +1003,209 @@ export class TaskService {
 		return updated;
 	}
 
+	private requireLeases(): ActionLeaseStore {
+		if (!this.leases) fail("invalid_input", "action lease store is unavailable");
+		return this.leases;
+	}
+
+	/**
+	 * F104: acquire (or explicitly replace) the implement lease for a task during dispatch
+	 * admission. Called inside the caller's message transaction. Returns `safe_wait` /
+	 * `stale_generation` without creating a lease/event when another lease owns the subject.
+	 */
+	acquireDispatchLease(input: {
+		task: TaskItem;
+		holderAgentId: string;
+		holderThreadId: string;
+		dispatchMessageId: string;
+		replace?: { expectedGeneration: number };
+		actor: TaskActor;
+		now: number;
+	}):
+		| { outcome: "acquired" | "replaced"; lease: ActionLease }
+		| { outcome: "safe_wait" | "stale_generation"; lease: ActionLease } {
+		const leases = this.requireLeases();
+		const subjectRef = taskLeaseSubjectRef(input.task.id);
+		const active = leases.getActive(subjectRef);
+		if (input.replace) {
+			if (input.actor.agentId && input.task.ownerAgentId !== input.actor.agentId) {
+				fail(
+					"task_not_owner",
+					`task ${input.task.id} is owned by ${input.task.ownerAgentId ?? "nobody"}; only the owner or operator can replace its lease`,
+					403,
+				);
+			}
+			if (!active) fail("invalid_input", "no active lease to replace");
+			if (active.generation !== input.replace.expectedGeneration) {
+				return { outcome: "stale_generation", lease: active };
+			}
+			const nextLeaseId = `lease:${randomUUID()}`;
+			const completed = leases.complete(
+				active.leaseId,
+				{
+					kind: "replaced",
+					at: input.now,
+					...(input.actor.agentId ? { byAgentId: input.actor.agentId } : {}),
+					replacedByLeaseId: nextLeaseId,
+				},
+				input.now,
+			);
+			if (!completed) return { outcome: "stale_generation", lease: active };
+			const created = leases.insert({
+				leaseId: nextLeaseId,
+				subjectRef,
+				generation: active.generation + 1,
+				holderAgentId: input.holderAgentId,
+				holderThreadId: input.holderThreadId,
+				dispatchMessageId: input.dispatchMessageId,
+				dispatchThreadId: input.holderThreadId,
+				now: input.now,
+			});
+			const eventTask = this.clearTaskExecution(input.task, input.now);
+			this.appendEvent(
+				eventTask,
+				eventActor(input.actor),
+				"lease_replaced",
+				{
+					fromLeaseId: active.leaseId,
+					fromHolderAgentId: active.holderAgentId,
+					fromGeneration: active.generation,
+					leaseId: created.leaseId,
+					generation: created.generation,
+					holderAgentId: created.holderAgentId,
+					holderThreadId: created.holderThreadId,
+					dispatchMessageId: created.dispatchMessageId,
+					source: "dispatch",
+				},
+				input.now,
+			);
+			return { outcome: "replaced", lease: created };
+		}
+		if (active) return { outcome: "safe_wait", lease: active };
+		const latest = leases.getLatest(subjectRef);
+		const created = leases.insert({
+			subjectRef,
+			generation: (latest?.generation ?? 0) + 1,
+			holderAgentId: input.holderAgentId,
+			holderThreadId: input.holderThreadId,
+			dispatchMessageId: input.dispatchMessageId,
+			dispatchThreadId: input.holderThreadId,
+			now: input.now,
+		});
+		const eventTask = this.clearTaskExecution(input.task, input.now);
+		this.appendEvent(
+			eventTask,
+			eventActor(input.actor),
+			"lease_acquired",
+			{
+				leaseId: created.leaseId,
+				generation: created.generation,
+				holderAgentId: created.holderAgentId,
+				holderThreadId: created.holderThreadId,
+				dispatchMessageId: created.dispatchMessageId,
+				actionFamily: created.actionFamily,
+				successorSlot: created.successorSlot,
+			},
+			input.now,
+		);
+		return { outcome: "acquired", lease: created };
+	}
+
+	/** F104: dispatch/lease transfer clears the previous execution binding so the holder can bind. */
+	private clearTaskExecution(task: TaskItem, now: number): TaskItem {
+		const latest = this.deps.store.get(task.id) ?? task;
+		if (!latest.executionRef) return latest;
+		return this.deps.store.update(task.id, { executionRef: null }, undefined, now);
+	}
+
+	/** F104: complete the active lease when the leased task reaches `done` (terminal predicate). */
+	private completeLeaseForTaskDone(
+		task: TaskItem,
+		actor: TaskActor,
+		now: number,
+		source: "update" | "close_contract",
+	): void {
+		const leases = this.leases;
+		if (!leases) return;
+		const active = leases.getActive(taskLeaseSubjectRef(task.id));
+		if (!active) return;
+		const completed = leases.complete(
+			active.leaseId,
+			{
+				kind: "task_done",
+				at: now,
+				...(actor.agentId ? { byAgentId: actor.agentId } : {}),
+			},
+			now,
+		);
+		if (!completed) return;
+		this.appendEvent(
+			task,
+			eventActor(actor),
+			"lease_completed",
+			{
+				leaseId: completed.leaseId,
+				generation: completed.generation,
+				outcome: "task_done",
+				holderAgentId: completed.holderAgentId,
+				source,
+			},
+			now,
+		);
+	}
+
+	/** F104: handoff transfers an active lease to the new owner with generation+1. */
+	private replaceLeaseForHandoff(
+		task: TaskItem,
+		active: ActionLease,
+		toAgentId: string,
+		messageId: string,
+		actor: TaskActor,
+		now: number,
+	): void {
+		const leases = this.leases;
+		if (!leases) return;
+		const nextLeaseId = `lease:${randomUUID()}`;
+		const completed = leases.complete(
+			active.leaseId,
+			{
+				kind: "replaced",
+				at: now,
+				...(actor.agentId ? { byAgentId: actor.agentId } : {}),
+				replacedByLeaseId: nextLeaseId,
+			},
+			now,
+		);
+		if (!completed) return;
+		const created = leases.insert({
+			leaseId: nextLeaseId,
+			subjectRef: taskLeaseSubjectRef(task.id),
+			generation: active.generation + 1,
+			holderAgentId: toAgentId,
+			holderThreadId: task.threadId,
+			dispatchMessageId: messageId,
+			dispatchThreadId: task.threadId,
+			now,
+		});
+		this.appendEvent(
+			task,
+			eventActor(actor),
+			"lease_replaced",
+			{
+				fromLeaseId: active.leaseId,
+				fromHolderAgentId: active.holderAgentId,
+				fromGeneration: active.generation,
+				leaseId: created.leaseId,
+				generation: created.generation,
+				holderAgentId: created.holderAgentId,
+				holderThreadId: created.holderThreadId,
+				dispatchMessageId: created.dispatchMessageId,
+				source: "handoff",
+			},
+			now,
+		);
+	}
+
 	/**
 	 * F102: same-thread ordinary task handoff. One transaction reassigns the owner (advancing
 	 * ownerRevision + ownerChangedAt, recording lastAppliedHandoffMessageRef), appends the
@@ -1023,6 +1275,7 @@ export class TaskService {
 		const messageFrom = actor.agentId
 			? ({ kind: "agent", agentId: actor.agentId } as const)
 			: ({ kind: "user", userId: actor.userId } as const);
+		const activeLease = this.leases?.getActive(taskLeaseSubjectRef(taskId)) ?? null;
 		const run = () => {
 			const updated = this.deps.store.update(
 				taskId,
@@ -1049,6 +1302,9 @@ export class TaskService {
 				},
 				now,
 			);
+			if (activeLease) {
+				this.replaceLeaseForHandoff(updated, activeLease, toAgentId, messageId, actor, now);
+			}
 			this.deps.messages?.append({
 				id: messageId,
 				threadId: current.threadId,
@@ -1095,6 +1351,14 @@ export class TaskService {
 		const current = this.deps.store.get(taskId);
 		if (!current) fail("task_not_found", `task ${taskId} not found`, 404);
 		this.requireThread(current.threadId, actor.userId);
+		const activeLease = this.leases?.getActive(taskLeaseSubjectRef(current.id)) ?? null;
+		if (activeLease) {
+			fail(
+				"task_lease_active",
+				`task ${taskId} has an active lease (generation ${activeLease.generation}); cannot delete`,
+				409,
+			);
+		}
 		const detachedTriggerIds = this.deps.schedulerStore?.detachTaskId(current.id, this.clock()) ?? [];
 		const deleted = this.deps.store.delete(current.id);
 		if (!deleted) fail("task_not_found", `task ${taskId} not found`, 404);
@@ -1192,7 +1456,12 @@ export class TaskService {
 		if (current.wait?.status === "active") {
 			patch.wait = cancelTaskAwaitState(current.wait, now, "task_done");
 		}
-		const updated = this.deps.store.update(current.id, patch, expectedRevision, now);
+		const applyClose = () => {
+			const next = this.deps.store.update(current.id, patch, expectedRevision, now);
+			this.completeLeaseForTaskDone(next, actor, now, "close_contract");
+			return next;
+		};
+		const updated = this.deps.db ? runInTransaction(this.deps.db, applyClose) : applyClose();
 		if (this.deps.schedulerStore) {
 			for (const trigger of this.deps.schedulerStore.listByTaskId(updated.id)) {
 				if (trigger.status === "active") {
@@ -1640,9 +1909,24 @@ export class TaskService {
 	}
 
 	private view(task: TaskItem): TaskView {
+		const latest = this.leases?.getLatest(taskLeaseSubjectRef(task.id)) ?? null;
 		return {
 			...task,
 			linkedTriggers: this.deps.schedulerStore?.listByTaskId(task.id) ?? [],
+			custody: latest
+				? {
+						leaseId: latest.leaseId,
+						generation: latest.generation,
+						status: latest.status,
+						holderAgentId: latest.holderAgentId,
+						holderThreadId: latest.holderThreadId,
+						dispatchMessageId: latest.dispatchMessageId,
+						dispatchThreadId: latest.dispatchThreadId,
+						terminalPredicate: latest.terminalPredicate,
+						...(latest.outcome ? { outcome: latest.outcome } : {}),
+						updatedAt: latest.updatedAt,
+					}
+				: null,
 		};
 	}
 }

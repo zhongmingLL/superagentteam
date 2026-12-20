@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
 import {
+	type ActionLease,
 	type AgentCapabilityTier,
 	type ApprovalRequestInput,
 	type DispatchGateState,
@@ -187,6 +188,8 @@ export interface CrossPostMessageInput extends PostMessageInput {
 export interface TaskDispatchInput {
 	taskId: string;
 	action?: TaskDispatchAction;
+	/** F104: explicit reassignment of an active implement lease (generation CAS). */
+	replace?: { expectedGeneration: number };
 }
 
 export interface UpdateWorkflowStageInput {
@@ -225,6 +228,15 @@ export interface PostMessageResult {
 	sopSelection?: SopSelectionRecord[];
 	/** F103: present when the message was a task-linked dispatch. */
 	taskDispatch?: TaskDispatchResult;
+	/** F104: active lease when the dispatch acquired/replaced one. */
+	lease?: ActionLease;
+}
+
+/** F104: dispatch hit an active lease (or a stale replace generation); no message/wake was created. */
+export interface SafeWaitResult {
+	outcome: "safe_wait" | "stale_generation";
+	lease: ActionLease;
+	replayed: false;
 }
 
 export interface TaskDispatchResult {
@@ -235,6 +247,7 @@ export interface TaskDispatchResult {
 	sourceThreadId: string;
 	targetThreadId: string;
 	dispatchGate?: DispatchGateState;
+	lease?: ActionLease;
 }
 
 export interface CrossPostMessageResult extends PostMessageResult {
@@ -299,15 +312,38 @@ interface AdmittedMessage {
 	warnPingPong?: boolean;
 	sopSelection?: SopSelectionRecord[];
 	taskDispatch?: TaskDispatchResult;
+	lease?: ActionLease;
+}
+
+interface AdmittedLeaseConflict {
+	outcome: "safe_wait" | "stale_generation";
+	lease: ActionLease;
+	replayed: false;
+	sourceThreadId: string;
+	targetThreadId: string;
 }
 
 class ReplayRace extends Error {}
+class LeaseConflictSignal extends Error {
+	readonly result: { outcome: "safe_wait" | "stale_generation"; lease: ActionLease };
+
+	constructor(result: { outcome: "safe_wait" | "stale_generation"; lease: ActionLease }) {
+		super(result.outcome);
+		this.result = result;
+	}
+}
+
+function isAdmittedLeaseConflict(value: AdmittedMessage | AdmittedLeaseConflict): value is AdmittedLeaseConflict {
+	return "outcome" in value;
+}
 
 function fail(code: A2AToolErrorCode, message?: string): never {
 	throw new A2AToolError(code, message);
 }
 
-function readTaskDispatchInput(value: unknown): { taskId: string; action: TaskDispatchAction } | null {
+function readTaskDispatchInput(
+	value: unknown,
+): { taskId: string; action: TaskDispatchAction; replace?: { expectedGeneration: number } } | null {
 	if (value === undefined || value === null) return null;
 	if (typeof value !== "object" || Array.isArray(value)) fail("invalid_input", "dispatch must be an object");
 	const record = value as Record<string, unknown>;
@@ -317,7 +353,22 @@ function readTaskDispatchInput(value: unknown): { taskId: string; action: TaskDi
 	if (action !== undefined && action !== "implement" && action !== "review" && action !== "investigate") {
 		fail("invalid_input", "dispatch.action must be implement, review, or investigate");
 	}
-	return { taskId, action: (action ?? "implement") as TaskDispatchAction };
+	const resolvedAction = (action ?? "implement") as TaskDispatchAction;
+	let replace: { expectedGeneration: number } | undefined;
+	if (record.replace !== undefined && record.replace !== null) {
+		if (resolvedAction !== "implement") {
+			fail("invalid_input", "dispatch.replace is only valid for action=implement");
+		}
+		if (typeof record.replace !== "object" || Array.isArray(record.replace)) {
+			fail("invalid_input", "dispatch.replace must be an object");
+		}
+		const expectedGeneration = (record.replace as Record<string, unknown>).expectedGeneration;
+		if (typeof expectedGeneration !== "number" || !Number.isInteger(expectedGeneration) || expectedGeneration < 1) {
+			fail("invalid_input", "dispatch.replace.expectedGeneration must be a positive integer");
+		}
+		replace = { expectedGeneration };
+	}
+	return { taskId, action: resolvedAction, ...(replace ? { replace } : {}) };
 }
 
 function composeDispatchBody(
@@ -624,8 +675,13 @@ export class A2AToolService {
 		return this.requireTasks().closeContract(taskId, input, this.taskActor(ctx));
 	}
 
-	postMessage(ctx: A2AToolContext, input: PostMessageInput): PostMessageResult {
+	postMessage(ctx: A2AToolContext, input: PostMessageInput & { dispatch?: undefined }): PostMessageResult;
+	postMessage(ctx: A2AToolContext, input: PostMessageInput): PostMessageResult | SafeWaitResult;
+	postMessage(ctx: A2AToolContext, input: PostMessageInput): PostMessageResult | SafeWaitResult {
 		const admitted = this.admit(ctx, input, ctx.threadId, false);
+		if (isAdmittedLeaseConflict(admitted)) {
+			return { outcome: admitted.outcome, lease: admitted.lease, replayed: false };
+		}
 		this.deps.changeBus?.publish(admitted.targetThreadId, ["messages", "queue", "thread"]);
 		if (admitted.queueEntryId) this.deps.onQueueAdmitted?.(admitted.targetThreadId);
 		return {
@@ -635,11 +691,20 @@ export class A2AToolService {
 			...(admitted.warnPingPong ? { warnPingPong: true } : {}),
 			...(admitted.sopSelection ? { sopSelection: admitted.sopSelection } : {}),
 			...(admitted.taskDispatch ? { taskDispatch: admitted.taskDispatch } : {}),
+			...(admitted.lease ? { lease: admitted.lease } : {}),
 		};
 	}
 
-	crossPostMessage(ctx: A2AToolContext, input: CrossPostMessageInput): CrossPostMessageResult {
+	crossPostMessage(
+		ctx: A2AToolContext,
+		input: CrossPostMessageInput & { dispatch?: undefined },
+	): CrossPostMessageResult;
+	crossPostMessage(ctx: A2AToolContext, input: CrossPostMessageInput): CrossPostMessageResult | SafeWaitResult;
+	crossPostMessage(ctx: A2AToolContext, input: CrossPostMessageInput): CrossPostMessageResult | SafeWaitResult {
 		const admitted = this.admit(ctx, input, input.threadId, true);
+		if (isAdmittedLeaseConflict(admitted)) {
+			return { outcome: admitted.outcome, lease: admitted.lease, replayed: false };
+		}
 		this.deps.changeBus?.publish(admitted.targetThreadId, ["messages", "queue", "thread"]);
 		if (admitted.taskDispatch?.dispatchGate) this.deps.changeBus?.publish(ctx.threadId, ["tasks"]);
 		if (admitted.queueEntryId) this.deps.onQueueAdmitted?.(admitted.targetThreadId);
@@ -652,6 +717,7 @@ export class A2AToolService {
 			...(admitted.warnPingPong ? { warnPingPong: true } : {}),
 			...(admitted.sopSelection ? { sopSelection: admitted.sopSelection } : {}),
 			...(admitted.taskDispatch ? { taskDispatch: admitted.taskDispatch } : {}),
+			...(admitted.lease ? { lease: admitted.lease } : {}),
 		};
 	}
 
@@ -1079,7 +1145,7 @@ export class A2AToolService {
 		input: PostMessageInput,
 		targetThreadId: string,
 		crossPost: boolean,
-	): AdmittedMessage {
+	): AdmittedMessage | AdmittedLeaseConflict {
 		const now = ctx.now ?? this.clock();
 		if (typeof ctx.piExtToolCallId !== "string" || !ctx.piExtToolCallId.trim()) {
 			fail("invalid_input", "piExtToolCallId is required");
@@ -1238,9 +1304,30 @@ export class A2AToolService {
 				? composeDispatchBody(dispatchTask, dispatchInput, ctx.threadId, ctx.callerAgentId, input.bodyMd)
 				: input.bodyMd;
 		if (Buffer.byteLength(content, "utf8") > MAX_BODY_BYTES) fail("body_too_large");
-		const taskDispatchRecord: TaskDispatchRecord | undefined =
-			dispatchTask && dispatchInput
-				? {
+		let message: StoredMessage | null = null;
+		let queueEntryId: string | null = null;
+		let dispatchGate: DispatchGateState | undefined;
+		let lease: ActionLease | undefined;
+		try {
+			runInTransaction(this.deps.db, () => {
+				let taskDispatchRecord: TaskDispatchRecord | undefined;
+				if (dispatchTask && dispatchInput) {
+					if (dispatchInput.action === "implement") {
+						const leaseAttempt = this.requireTasks().acquireDispatchLease({
+							task: dispatchTask,
+							holderAgentId: targets[0]!.id,
+							holderThreadId: targetThreadId,
+							dispatchMessageId: messageId,
+							replace: dispatchInput.replace,
+							actor: this.taskActor(ctx),
+							now,
+						});
+						if (leaseAttempt.outcome === "safe_wait" || leaseAttempt.outcome === "stale_generation") {
+							throw new LeaseConflictSignal(leaseAttempt);
+						}
+						lease = leaseAttempt.lease;
+					}
+					taskDispatchRecord = {
 						v: 1,
 						taskId: dispatchTask.id,
 						action: dispatchInput.action,
@@ -1248,13 +1335,9 @@ export class A2AToolService {
 						requestedByAgentId: ctx.callerAgentId,
 						messageRef: `message:${messageId}`,
 						at: now,
-					}
-				: undefined;
-		let message: StoredMessage | null = null;
-		let queueEntryId: string | null = null;
-		let dispatchGate: DispatchGateState | undefined;
-		try {
-			runInTransaction(this.deps.db, () => {
+						...(lease ? { leaseId: lease.leaseId, generation: lease.generation } : {}),
+					};
+				}
 				message = this.deps.messages.append({
 					id: messageId,
 					threadId: targetThreadId,
@@ -1350,6 +1433,15 @@ export class A2AToolService {
 				if (reserved.outcome === "replayed") throw new ReplayRace();
 			});
 		} catch (error) {
+			if (error instanceof LeaseConflictSignal) {
+				return {
+					outcome: error.result.outcome,
+					lease: error.result.lease,
+					replayed: false,
+					sourceThreadId: ctx.threadId,
+					targetThreadId,
+				};
+			}
 			if (error instanceof ReplayRace) {
 				const claim = this.deps.credentials.getToolCallClaim(ctx.callerTurnExecutionId, ctx.piExtToolCallId);
 				if (!claim) fail("pi_ext_tool_call_replay_missing");
@@ -1388,6 +1480,7 @@ export class A2AToolService {
 						sourceThreadId: ctx.threadId,
 						targetThreadId,
 						...(dispatchGate ? { dispatchGate } : {}),
+						...(lease ? { lease } : {}),
 					}
 				: undefined;
 		return {
@@ -1399,6 +1492,7 @@ export class A2AToolService {
 			...(warnPingPong ? { warnPingPong } : {}),
 			...(sopSelection ? { sopSelection } : {}),
 			...(taskDispatch ? { taskDispatch } : {}),
+			...(lease ? { lease } : {}),
 		};
 	}
 }

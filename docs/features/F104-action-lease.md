@@ -14,7 +14,7 @@ source_decision: "operator 2026-12-20「按照你的建议调整实施」— F10
 
 > **Status: implemented — PR #554 merged `4134a882f`（reviewed exact HEAD `724a70264`，砚砚 approve 无 P1/P2，CI 7/7）；runtime 已部署 `4134a882f`（bootSequence 273，migration 028 `task-action-lease` applied）。** — 依赖 F097（TaskItem v2）、F102（executionRef / ownerRevision / handoff）、
 > F103（dispatch / dispatchGate）；实施计划：`docs/plans/0084-f104-action-lease.md`。
-> **F104.2（2026-12-20，operator「F104.2」）：见文末 §F104.2 —— holder return/release + 全局 Custody 页 + `list_custody`。**
+> **F104.2（2026-12-20，operator「F104.2」）：已合入 —— PR #558 merged `98d1a537c`；runtime 已部署 `98d1a537c`（bootSequence 277，migration 029 applied）；见文末 §F104.2。**
 >
 > **参考**：Clowder `ActionSuccessorLease`（`domains/ball-custody/action-successor-*`）——只复用契约语义与核心字段形状，
 > 不搬 Redis/Lua 存储、standing/freshness/approval/recovery 子系统与 Ball Custody 8 态投影状态机。
@@ -176,7 +176,7 @@ Migration 028：
 
 ## F104.2: holder return/release + 全局 Custody 页 + `list_custody`
 
-> **Status: implemented（本地验证完成；review / merge 待）— 2026-12-20，operator「F104.2」** — F104 的第二个增量；实施计划
+> **Status: implemented — PR #558 merged `98d1a537c`（reviewed exact HEAD `2b6196958` + test-only `383139673`，砚砚 approve 无 P1/P2，CI 7/7）；runtime 已部署 `98d1a537c`（bootSequence 277，migration 029 `task-action-lease-return` applied）。** — F104 的第二个增量；实施计划
 > `docs/plans/0086-f104.2-lease-return-custody.md`。
 
 ### Why

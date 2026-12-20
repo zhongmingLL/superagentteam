@@ -2,16 +2,16 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AccountConfig, AgentCatalog, AgentConfig } from "@superagentteam/shared/types";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createConsoleToken } from "../src/api/console-link.ts";
 import { type A2ARuntime, buildA2ARuntime } from "../src/app/a2a-runtime.ts";
 import {
-	A2A_CREDENTIAL_TOOL_NAMES,
 	type A2AToolContext,
 	A2AToolError,
 	type PostMessageResult,
 	type SafeWaitResult,
+	WORKER_CREDENTIAL_TOOL_NAMES,
 } from "../src/domains/a2a/tools/tool-service.ts";
 import { A2A_PROMPT_GUIDELINES, A2A_V1_TOOL_NAMES, A2A_V1_TOOL_SPECS } from "../src/domains/a2a/tools/tool-surface.ts";
 import { initOperatorCredential } from "../src/domains/access/operator.ts";
@@ -22,6 +22,7 @@ import type { WorkerRpcConnection, WorkerSpawnPort } from "../src/domains/worker
 import { type DaemonHandle, startDaemon } from "../src/index.ts";
 import { F018Database } from "../src/infrastructure/db/database.ts";
 import { F018_MIGRATIONS } from "../src/infrastructure/db/migrations/index.ts";
+import superagentteamA2AExtension from "../src/pi-worker/a2a-extension.ts";
 
 const ACCOUNT: AccountConfig = { ref: "main", provider: "pi", apiKeyRef: "KEY", models: ["m1"] };
 const HUB_ORIGIN = "http://localhost:3000";
@@ -68,13 +69,15 @@ class NeverSpawnPort implements WorkerSpawnPort {
 	}
 }
 
-afterEach(() => {
+afterEach(async () => {
 	for (const runtime of runtimes.splice(0)) {
+		await runtime.control?.stop();
 		runtime.taskWatcher.stop();
 		runtime.taskWait.stop();
 		runtime.taskNudge.stop();
 	}
 	for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+	vi.unstubAllEnvs();
 });
 
 function makeWorld() {
@@ -149,7 +152,7 @@ function makeWorld() {
 			agentId,
 			agentSessionId: session.id,
 			userId: "u1",
-			allowedTools: [...A2A_CREDENTIAL_TOOL_NAMES],
+			allowedTools: [...WORKER_CREDENTIAL_TOOL_NAMES],
 			now,
 		});
 		return { invocationId, turnExecutionId, triggerMessageId: "msg-trigger" };
@@ -667,5 +670,184 @@ describe("F104.2 A2A surface + REST global custody", () => {
 		} finally {
 			await daemon?.stop();
 		}
+	});
+});
+
+describe("F104.2 worker credential reachability", () => {
+	it("keeps every A2A tool in the worker credential allowlist", () => {
+		const allowed = new Set<string>(WORKER_CREDENTIAL_TOOL_NAMES);
+		const missing = A2A_V1_TOOL_NAMES.map((name) => name.slice("superagentteam_".length)).filter(
+			(name) => !allowed.has(name),
+		);
+		expect(missing).toEqual([]);
+		for (const name of ["return_task", "release_task", "list_custody", "track_issue", "close_contract_task"]) {
+			expect(allowed.has(name)).toBe(true);
+		}
+	});
+
+	it("executes return/release/list_custody + track_issue through the control/extension path", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "f1042-control-"));
+		dirs.push(dir);
+		const fd = new F018Database({ path: join(dir, "f1042-control.db") });
+		const registry = buildRegistry({ version: 1, agents: [agentConfig("a1"), agentConfig("a2")] }, [ACCOUNT]);
+		const socketPath = join(dir, "a2a.sock");
+		const runtime = buildA2ARuntime({
+			db: fd.db,
+			registry,
+			spawn: new NeverSpawnPort(),
+			clock: () => 1_000,
+			processStartedAt: 1,
+			controlSocketPath: socketPath,
+		});
+		runtimes.push(runtime);
+		runtime.threads.create({ id: "t1", projectPath: "/p1", createdBy: "u1", now: 1 });
+		runtime.threads.create({ id: "t2", projectPath: "/p2", createdBy: "u1", now: 1 });
+		runtime.messages.append({
+			id: "msg-user-1",
+			threadId: "t1",
+			from: { kind: "user", userId: "u1" },
+			content: "go",
+			now: 2,
+		});
+
+		function mintWorker(agentId: string, threadId: string, suffix: string) {
+			const projectPath = threadId === "t1" ? "/p1" : "/p2";
+			const session = runtime.sessions.ensureActive({
+				threadId,
+				agentId,
+				userId: "u1",
+				workingDirectory: projectPath,
+				now: 1,
+			});
+			const invocationId = `inv-${suffix}`;
+			const turnExecutionId = `te-${suffix}`;
+			runtime.records.create({
+				invocationId,
+				threadId,
+				userId: "u1",
+				sourceRecordId: `src-${suffix}`,
+				userMessageId: null,
+				targetAgentIds: [agentId],
+				now: 2,
+			});
+			runtime.turns.createRunning({
+				turnExecutionId,
+				parentInvocationId: invocationId,
+				threadId,
+				userId: "u1",
+				agentId,
+				executionKind: "ordinary",
+				causal: { triggerMessageId: "msg-user-1", a2aDepth: 0 },
+				startedAt: 3,
+			});
+			const minted = runtime.credentials.create({
+				turnExecutionId,
+				parentInvocationId: invocationId,
+				threadId,
+				agentId,
+				agentSessionId: session.id,
+				userId: "u1",
+				allowedTools: [...WORKER_CREDENTIAL_TOOL_NAMES],
+				now: 3,
+			});
+			const workerId = `w-${suffix}`;
+			runtime.workerStore.ensure({
+				workerId,
+				poolKey: { projectPath, accountRef: "main", provider: "pi", model: "m1" },
+				now: 4,
+				leaseTtlMs: 300_000,
+			});
+			runtime.workerStore.markOnline(workerId, 4242, 4);
+			runtime.bindings.bind({ agentSessionId: session.id, workerId, now: 4 });
+			return { workerId, token: minted.token, invocationId, turnExecutionId };
+		}
+		const w1 = mintWorker("a1", "t1", "1");
+		const w2 = mintWorker("a2", "t2", "2");
+
+		const task = runtime.taskStore.create({
+			threadId: "t1",
+			title: "控制路径任务",
+			why: "",
+			status: "doing",
+			ownerAgentId: "a1",
+			createdBy: { kind: "operator", userId: "u1" },
+			userId: "u1",
+			sourceMessageId: null,
+			relatedFeatureId: null,
+			now: 5,
+		});
+		runtime.a2aTools.crossPostMessage(
+			{
+				threadId: "t1",
+				userId: "u1",
+				callerAgentId: "a1",
+				callerTurnExecutionId: w1.turnExecutionId,
+				callerParentInvocationId: w1.invocationId,
+				piExtToolCallId: "seed-dispatch",
+				triggerMessageId: "msg-user-1",
+				a2aDepth: 0,
+				now: 1_000,
+			},
+			{
+				threadId: "t2",
+				targets: [{ kind: "agent", id: "a2" }],
+				bodyMd: "请接手",
+				dispatch: { taskId: task.id, action: "implement" },
+			},
+		);
+
+		await runtime.control!.start();
+		type ExecutableTool = {
+			execute: (
+				toolCallId: string,
+				params: Record<string, unknown>,
+				signal?: AbortSignal,
+			) => Promise<{ details: Record<string, unknown> }>;
+		};
+		const buildTools = (worker: { workerId: string; token: string }) => {
+			vi.stubEnv("SUPERAGENTTEAM_CONTROL_SOCKET", socketPath);
+			vi.stubEnv("SUPERAGENTTEAM_CONTROL_TOKEN", worker.token);
+			vi.stubEnv("SUPERAGENTTEAM_WORKER_ID", worker.workerId);
+			const tools = new Map<string, ExecutableTool>();
+			superagentteamA2AExtension({
+				on: () => {},
+				registerTool: (tool) => {
+					tools.set(tool.name, tool as ExecutableTool);
+				},
+			});
+			return tools;
+		};
+
+		const a2Tools = buildTools(w2);
+		const listed = await a2Tools.get("superagentteam_list_custody")!.execute("call-custody", {});
+		const listResult = listed.details.result as {
+			total: number;
+			entries: Array<{ lease: { holderAgentId: string; generation: number } }>;
+		};
+		expect(listResult.total).toBe(1);
+		expect(listResult.entries[0]?.lease).toMatchObject({ holderAgentId: "a2", generation: 1 });
+
+		const returned = await a2Tools.get("superagentteam_return_task")!.execute("call-return", {
+			taskId: task.id,
+			expectedGeneration: 1,
+		});
+		const returnResult = returned.details.result as {
+			lease: { holderAgentId: string; generation: number };
+		};
+		expect(returnResult.lease).toMatchObject({ holderAgentId: "a1", generation: 2 });
+
+		const a1Tools = buildTools(w1);
+		const released = await a1Tools.get("superagentteam_release_task")!.execute("call-release", {
+			taskId: task.id,
+			expectedGeneration: 2,
+		});
+		const releaseResult = released.details.result as { lease: { status: string } };
+		expect(releaseResult.lease.status).toBe("cancelled");
+
+		const tracked = await a1Tools.get("superagentteam_track_issue")!.execute("call-issue", {
+			issue: "acme/app#7",
+		});
+		const issueResult = tracked.details.result as { kind: string };
+		expect(issueResult.kind).toBe("issue_tracking");
 	});
 });

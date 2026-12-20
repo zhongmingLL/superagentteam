@@ -63,4 +63,7 @@ related_features: [superagentteam/F108, superagentteam/F089, superagentteam/F107
 
 ## 4. Review / merge
 
-- 待 review / merge。
+- Review：砚砚（缅因猫 glm5.3f）approve，exact HEAD `e5a9f172f`，无 P1/P2（3 条非阻塞 P3：bulletin CAS 在 verdict 事务外、deleted request 未检 deletedAt、immutable 扫 200 条窗口）。
+- CI：PR #565 7/7 全绿（run `50662318159`）。
+- Merge：PR #565 merged `0d178b02b`（merge tree `ab2abff0` 与 PR head tree 一致）；post-merge push CI `50663180529` success。
+- Runtime：已部署 `0d178b02b`（bootSequence 282，health ready，web 200，write path ok；无新 migration；备份 `f018.db.bak-f108-runtime-20261220T1829Z`）。

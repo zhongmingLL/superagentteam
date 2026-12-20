@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-21：建三个任务 1）Feature index 2）Wo
 
 # F107: Workflow board 读取 + checks
 
-> **Status: spec** — 依赖 F089（SOP 平台 / stage bulletin）与 F106（feature index）。
+> **Status: implemented — PR #563 merged `5fbba53a3`（reviewed exact HEAD `f7746dfc8`，砚砚 approve 无 P1/P2，CI 7/7）；runtime 已部署 `5fbba53a3`（bootSequence 281，无新 migration）。** — 依赖 F089（SOP 平台 / stage bulletin）与 F106（feature index）。
 > 实施计划：`docs/plans/0088-f107-workflow-board.md`。
 
 ## Why

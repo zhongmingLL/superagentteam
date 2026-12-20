@@ -362,6 +362,9 @@ export class A2AControlServer {
 				case "superagentteam_list_agents":
 					result = this.deps.a2aTools.listAgents(input as unknown as ListAgentsInput);
 					break;
+				case "superagentteam_feat_index":
+					result = this.deps.a2aTools.featIndex(ctx, input);
+					break;
 				case "superagentteam_create_task":
 					result = this.deps.a2aTools.createTask(ctx, input);
 					break;

@@ -7,6 +7,7 @@ import {
 	type ApprovalRequestInput,
 	type CustodyListResult,
 	type DispatchGateState,
+	type FeatureIndexResult,
 	MAX_A2A_DEPTH,
 	type QueueTarget,
 	SOP_DEFINITIONS_BY_ID,
@@ -25,6 +26,7 @@ import type { ChangeBus } from "../../../infrastructure/events/bus.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
 import type { ApprovalService } from "../../approvals/index.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
+import { FeatureIndexError, readFeatureIndex } from "../../feature-index/index.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import { hasLineStartOperatorMention } from "../../messages/user-mention.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
@@ -66,6 +68,7 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"multi_mention",
 	"thread_context",
 	"list_agents",
+	"feat_index",
 	"create_task",
 	"update_task",
 	"list_tasks",
@@ -139,7 +142,8 @@ export type A2AToolErrorCode =
 	| "sop_discussion_not_authorized"
 	| "sop_discussion_unavailable"
 	| "sop_gate_unknown"
-	| "sop_gate_not_authorized";
+	| "sop_gate_not_authorized"
+	| "feature_index_unavailable";
 
 export class A2AToolError extends Error {
 	readonly code: A2AToolErrorCode;
@@ -587,6 +591,35 @@ export class A2AToolService {
 
 	listAgents(input: ListAgentsInput = {}): ListAgentsResult {
 		return listAgentsFromRegistry(this.deps.registry, input);
+	}
+
+	/** F106: read-only feature index over the thread project's BACKLOG / docs/features / docs/plans. */
+	featIndex(ctx: A2AToolContext, input: Record<string, unknown>): FeatureIndexResult {
+		const thread = this.deps.threads.get(ctx.threadId);
+		if (!thread) fail("thread_not_found");
+		if (!thread.projectPath.trim()) fail("thread_project_path_required");
+		if (input.featureId !== undefined && typeof input.featureId !== "string") {
+			fail("invalid_input", "featureId must be a string");
+		}
+		if (input.query !== undefined && typeof input.query !== "string") fail("invalid_input", "query must be a string");
+		if (input.status !== undefined && typeof input.status !== "string")
+			fail("invalid_input", "status must be a string");
+		if (input.limit !== undefined && typeof input.limit !== "number") fail("invalid_input", "limit must be a number");
+		try {
+			return readFeatureIndex(thread.projectPath, {
+				...(typeof input.featureId === "string" ? { featureId: input.featureId } : {}),
+				...(typeof input.query === "string" ? { query: input.query } : {}),
+				...(typeof input.status === "string" ? { status: input.status } : {}),
+				...(typeof input.limit === "number" ? { limit: input.limit } : {}),
+			});
+		} catch (error) {
+			if (error instanceof FeatureIndexError) {
+				if (error.code === "project_path_required") fail("thread_project_path_required", error.message);
+				if (error.code === "invalid_input") fail("invalid_input", error.message);
+				fail("feature_index_unavailable", error.message);
+			}
+			throw error;
+		}
 	}
 
 	private requireTasks(): TaskService {

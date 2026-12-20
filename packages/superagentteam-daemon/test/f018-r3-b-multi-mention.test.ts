@@ -388,6 +388,7 @@ describe("F018 R3-b multi_mention create", () => {
 					"cross_post_message",
 					"create_rich_block",
 					"create_task",
+					"feat_index",
 					"get_approval",
 					"get_hold_status",
 					"handoff_task",

@@ -12,6 +12,7 @@ const THREAD_TASK_EVENTS_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)\/event
 const THREAD_TASK_CLOSE_CONTRACT_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)\/close-contract$/;
 const THREAD_TASK_HANDOFF_PATH = /^\/api\/threads\/([^/]+)\/tasks\/([^/]+)\/handoff$/;
 const GLOBAL_TASKS_PATH = "/api/global-tasks";
+const GLOBAL_CUSTODY_PATH = "/api/global-custody";
 
 export interface TaskRoutes {
 	handle(request: IncomingMessage, response: ServerResponse, url: URL, context: ApiRouteContext): Promise<boolean>;
@@ -73,6 +74,33 @@ export function createTaskRoutes(options: TaskRoutesOptions): TaskRoutes {
 
 	return {
 		async handle(request, response, url, context): Promise<boolean> {
+			if (request.method === "GET" && url.pathname === GLOBAL_CUSTODY_PATH) {
+				const rawLimit = url.searchParams.get("limit");
+				let limit: number | undefined;
+				if (rawLimit !== null) {
+					const parsed = Number(rawLimit);
+					if (!Number.isInteger(parsed)) {
+						sendError(response, 400, "invalid_input", "limit must be an integer");
+						return true;
+					}
+					limit = parsed;
+				}
+				try {
+					const result = runtime.tasks.listCustody(
+						{
+							status: url.searchParams.get("status") ?? undefined,
+							holderAgentId: url.searchParams.get("holderAgentId") ?? undefined,
+							limit,
+						},
+						{ userId: context.session.userId },
+					);
+					sendJson(response, 200, result);
+				} catch (error) {
+					failTask(response, error);
+				}
+				return true;
+			}
+
 			if (request.method === "GET" && url.pathname === GLOBAL_TASKS_PATH) {
 				const rawLimit = url.searchParams.get("limit");
 				let limit: number | undefined;

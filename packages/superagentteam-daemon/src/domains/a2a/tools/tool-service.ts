@@ -5,6 +5,7 @@ import {
 	type ActionLease,
 	type AgentCapabilityTier,
 	type ApprovalRequestInput,
+	type CustodyListResult,
 	type DispatchGateState,
 	MAX_A2A_DEPTH,
 	type QueueTarget,
@@ -43,6 +44,8 @@ import {
 	parseTaskWaitInput,
 	type TaskActor,
 	type TaskHandoffResult,
+	type TaskLeaseReleaseResult,
+	type TaskLeaseReturnResult,
 	type TaskService,
 	type TaskUpdateOptions,
 	type TaskWaitBaselineProvider,
@@ -624,6 +627,26 @@ export class A2AToolService {
 	handoffTask(ctx: A2AToolContext, input: Record<string, unknown>): TaskHandoffResult {
 		const taskId = typeof input.taskId === "string" ? input.taskId : "";
 		return this.requireTasks().handoff(taskId, input, this.taskActor(ctx));
+	}
+
+	/** F104.2: active holder returns the lease to its predecessor/owner (or unassigned). */
+	returnTask(ctx: A2AToolContext, input: Record<string, unknown>): TaskLeaseReturnResult {
+		const taskId = typeof input.taskId === "string" ? input.taskId : "";
+		return this.requireTasks().returnLease(taskId, input, this.taskActor(ctx));
+	}
+
+	/** F104.2: active holder releases the lease without a successor. */
+	releaseTask(ctx: A2AToolContext, input: Record<string, unknown>): TaskLeaseReleaseResult {
+		const taskId = typeof input.taskId === "string" ? input.taskId : "";
+		return this.requireTasks().releaseLease(taskId, input, this.taskActor(ctx));
+	}
+
+	/** F104.2: cross-thread custody list for the user's live threads. */
+	listCustody(ctx: A2AToolContext, input: Record<string, unknown>): CustodyListResult {
+		return this.requireTasks().listCustody(
+			{ status: input.status, holderAgentId: input.holderAgentId, limit: input.limit },
+			this.taskActor(ctx),
+		);
 	}
 
 	updateTask(ctx: A2AToolContext, input: Record<string, unknown> & { wait?: null | undefined }): TaskView;
@@ -1318,6 +1341,8 @@ export class A2AToolService {
 							holderAgentId: targets[0]!.id,
 							holderThreadId: targetThreadId,
 							dispatchMessageId: messageId,
+							predecessorAgentId: ctx.callerAgentId,
+							predecessorThreadId: ctx.threadId,
 							replace: dispatchInput.replace,
 							actor: this.taskActor(ctx),
 							now,

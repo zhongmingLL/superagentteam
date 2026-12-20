@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
 import type {
+	ActionLease,
 	DispatchGateState,
 	EntrustedWorkV1,
 	TaskAutomationState,
@@ -15,6 +16,7 @@ import type {
 } from "@superagentteam/shared/types";
 
 import { TaskError } from "./errors.ts";
+import { type ActionLeaseRow, mapLeaseRow } from "./leases.ts";
 
 // F095 Task Store: durable thread-scoped work items.
 // Tasks are tracking records only: no queue/wake/authorization side effects.
@@ -125,6 +127,26 @@ export interface GlobalTaskRecord {
 
 export interface ListGlobalTaskRecordsResult {
 	tasks: GlobalTaskRecord[];
+	total: number;
+}
+
+/** F104.2: global custody list filter (user-scoped, same visibility as global tasks). */
+export interface ListCustodyRecordsFilter {
+	createdBy: string;
+	/** `active` (default) | `closed` (completed/cancelled) | `all`. */
+	status?: "active" | "closed" | "all";
+	holderAgentId?: string;
+	limit?: number;
+}
+
+export interface CustodyRecord {
+	lease: ActionLease;
+	task: TaskItem;
+	threadTitle: string | null;
+}
+
+export interface ListCustodyRecordsResult {
+	entries: CustodyRecord[];
 	total: number;
 }
 
@@ -334,6 +356,47 @@ export class TaskStore {
 			tasks: rows.map((row) => ({ task: mapTask(row), threadTitle: row.thread_title ?? null })),
 			total: totalRow.count,
 		};
+	}
+
+	/** F104.2: cross-thread custody rows for the user's live threads (lease-centric). */
+	listCustody(filter: ListCustodyRecordsFilter): ListCustodyRecordsResult {
+		const clauses = ["threads.created_by = ?", "threads.deleted_at IS NULL"];
+		const params: Array<string | number> = [filter.createdBy];
+		const status = filter.status ?? "active";
+		if (status === "active") {
+			clauses.push("action_leases.status = 'active'");
+		} else if (status === "closed") {
+			clauses.push("action_leases.status IN ('completed', 'cancelled')");
+		}
+		if (filter.holderAgentId !== undefined) {
+			clauses.push("action_leases.holder_agent_id = ?");
+			params.push(filter.holderAgentId);
+		}
+		const where = clauses.join(" AND ");
+		const join =
+			"FROM action_leases JOIN tasks ON action_leases.subject_ref = 'task:' || tasks.task_id" +
+			" JOIN threads ON threads.id = tasks.thread_id";
+		const totalRow = this.db.prepare(`SELECT COUNT(*) AS count ${join} WHERE ${where}`).get(...params) as {
+			count: number;
+		};
+		const limit = filter.limit ?? 50;
+		const rows = this.db
+			.prepare(
+				`SELECT action_leases.*, tasks.task_id AS task_id, threads.title AS thread_title
+				 ${join}
+				 WHERE ${where}
+				 ORDER BY CASE WHEN action_leases.status = 'active' THEN 0 ELSE 1 END,
+				          action_leases.updated_at DESC, action_leases.lease_id ASC
+				 LIMIT ?`,
+			)
+			.all(...params, limit) as unknown as Array<ActionLeaseRow & { task_id: string; thread_title: string | null }>;
+		const entries: CustodyRecord[] = [];
+		for (const row of rows) {
+			const task = this.get(row.task_id);
+			if (!task) continue;
+			entries.push({ lease: mapLeaseRow(row), task, threadTitle: row.thread_title ?? null });
+		}
+		return { entries, total: totalRow.count };
 	}
 
 	listByKind(kind: TaskKind, limit = 200): TaskItem[] {

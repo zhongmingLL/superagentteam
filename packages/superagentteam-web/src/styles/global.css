@@ -12648,6 +12648,74 @@ button.st-task-triggers:hover {
 	color: var(--st-muted);
 }
 
+.st-custody-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.st-custody-item {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 12px 14px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-1);
+}
+
+.st-custody-item.is-completed,
+.st-custody-item.is-cancelled {
+	opacity: 0.78;
+}
+
+.st-custody-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	min-width: 0;
+	flex-wrap: wrap;
+}
+
+.st-custody-subject {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	flex-wrap: wrap;
+}
+
+.st-custody-meta {
+	justify-content: flex-start;
+	gap: 14px;
+	color: var(--st-muted);
+	font-size: 12px;
+}
+
+.st-custody-cell {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.st-custody-label {
+	color: var(--st-muted);
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.st-custody-updated {
+	flex: none;
+	color: var(--st-muted);
+	font-size: 11px;
+}
+
 @media (max-width: 760px) {
 	.st-tasks-page {
 		padding: 18px 14px 40px;

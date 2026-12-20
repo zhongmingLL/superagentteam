@@ -352,6 +352,7 @@ describe("004 down rebuilds attempts without session/worker FKs", () => {
 		dirs.push(dir);
 		const db = new F018Database({ path: join(dir, "f018.db"), noMigrate: true });
 		db.migrateUp();
+		db.migrateDown(); // drops 029 (task action lease return)
 		db.migrateDown(); // drops 028 (task action lease)
 		db.migrateDown(); // drops 027 (task dispatch gate)
 		db.migrateDown(); // drops 026 (task execution handoff)

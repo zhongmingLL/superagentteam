@@ -43,7 +43,8 @@ export type IconName =
 	| "select"
 	| "copy"
 	| "trajectory"
-	| "inbox";
+	| "inbox"
+	| "custody";
 
 const paths: Record<IconName, ReactNode> = {
 	threads: (
@@ -67,6 +68,12 @@ const paths: Record<IconName, ReactNode> = {
 			<path d="M13 6h8" />
 			<path d="M13 12h8" />
 			<path d="M13 18h8" />
+		</>
+	),
+	custody: (
+		<>
+			<circle cx="12" cy="12" r="9" />
+			<circle cx="12" cy="12" r="3" />
 		</>
 	),
 	memory: (

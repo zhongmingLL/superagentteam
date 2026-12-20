@@ -391,6 +391,7 @@ describe("F018 R3-b multi_mention create", () => {
 					"feat_index",
 					"get_approval",
 					"get_hold_status",
+					"get_workflow_sop",
 					"handoff_task",
 					"hold_ball",
 					"list_agents",

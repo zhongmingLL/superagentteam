@@ -13,6 +13,7 @@ import {
 	SOP_DEFINITIONS_BY_ID,
 	type SopGateRecord,
 	type SopSelectionRecord,
+	type SopWorkflowChecks,
 	type StoredMessage,
 	type TaskDispatchAction,
 	type TaskDispatchRecord,
@@ -20,13 +21,15 @@ import {
 	type TaskListResult,
 	type TaskView,
 	type ThreadSopBinding,
+	type WorkflowGateDecisionView,
+	type WorkflowSopView,
 } from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
 import type { ChangeBus } from "../../../infrastructure/events/bus.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
 import type { ApprovalService } from "../../approvals/index.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
-import { FeatureIndexError, readFeatureIndex } from "../../feature-index/index.ts";
+import { FeatureIndexError, normalizeFeatureId, readFeatureIndex } from "../../feature-index/index.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import { hasLineStartOperatorMention } from "../../messages/user-mention.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
@@ -42,6 +45,11 @@ import {
 	selectLeadArchitect,
 	selectReviewerCandidate,
 } from "../../sop-platform/sop-role-selection.ts";
+import {
+	isSopCheckStatus,
+	materializeWorkflowChecks,
+	SOP_WORKFLOW_CHECK_KEYS,
+} from "../../sop-platform/workflow-checks.ts";
 import {
 	parseTaskWaitInput,
 	type TaskActor,
@@ -80,6 +88,7 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"track_issue",
 	"close_contract_task",
 	"update_workflow_stage",
+	"get_workflow_sop",
 	"hold_ball",
 	"get_hold_status",
 	"request_approval",
@@ -213,7 +222,13 @@ export interface UpdateWorkflowStageInput {
 		done?: string[];
 		currentFocus?: string;
 	};
+	checks?: Partial<SopWorkflowChecks>;
+	featureId?: string | null;
 	expectedVersion?: number;
+}
+
+export interface GetWorkflowSopInput {
+	threadId?: string;
 }
 
 export interface RecordSopGateInput {
@@ -839,6 +854,59 @@ export class A2AToolService {
 			}
 			bulletinInput.resumeCapsule = nextCapsule;
 		}
+		if (input.checks !== undefined) {
+			if (typeof input.checks !== "object" || input.checks === null || Array.isArray(input.checks)) {
+				fail("invalid_input", "checks must be an object");
+			}
+			const rawChecks = input.checks as Record<string, unknown>;
+			const unknownKeys = Object.keys(rawChecks).filter(
+				(key) => !(SOP_WORKFLOW_CHECK_KEYS as readonly string[]).includes(key),
+			);
+			if (unknownKeys.length > 0) fail("invalid_input", `unknown check key: ${unknownKeys.join(", ")}`);
+			const nextChecks: Partial<SopWorkflowChecks> = {};
+			for (const key of SOP_WORKFLOW_CHECK_KEYS) {
+				const value = rawChecks[key];
+				if (value === undefined) continue;
+				if (value === "verified") {
+					fail(
+						"invalid_input",
+						`checks.${key}=verified is reserved for daemon evidence; agents may write attested or unknown`,
+					);
+				}
+				if (!isSopCheckStatus(value)) {
+					fail("invalid_input", `checks.${key} must be attested or unknown`);
+				}
+				nextChecks[key] = value;
+			}
+			bulletinInput.checks = nextChecks;
+		}
+		if (input.featureId !== undefined) {
+			if (input.featureId === null) {
+				bulletinInput.featureId = null;
+			} else if (typeof input.featureId !== "string") {
+				fail("invalid_input", "featureId must be an F-number or null");
+			} else {
+				const normalized = normalizeFeatureId(input.featureId);
+				if (!normalized) fail("invalid_input", "featureId must look like F107 or superagentteam/F107");
+				if (!thread.projectPath.trim()) {
+					fail("thread_project_path_required", "linking featureId requires the thread projectPath");
+				}
+				let indexed: FeatureIndexResult;
+				try {
+					indexed = readFeatureIndex(thread.projectPath, { featureId: normalized });
+				} catch (error) {
+					if (error instanceof FeatureIndexError) {
+						if (error.code === "invalid_input") fail("invalid_input", error.message);
+						fail("feature_index_unavailable", error.message);
+					}
+					throw error;
+				}
+				if (indexed.total === 0) {
+					fail("invalid_input", `feature ${normalized} was not found in the project's BACKLOG/docs`);
+				}
+				bulletinInput.featureId = normalized;
+			}
+		}
 		const result = this.deps.threads.updateSopBulletin(
 			ctx.threadId,
 			bulletinInput,
@@ -853,6 +921,64 @@ export class A2AToolService {
 		}
 		this.deps.changeBus?.publish(ctx.threadId, ["thread"]);
 		return { sopBinding: result.thread.sopBinding ?? null };
+	}
+
+	/** F107: read-only workflow board over the thread SOP binding + stage bulletin. */
+	getWorkflowSop(ctx: A2AToolContext, input: Record<string, unknown>): WorkflowSopView {
+		let threadId = ctx.threadId;
+		if (input.threadId !== undefined) {
+			if (typeof input.threadId !== "string" || input.threadId.trim() === "") {
+				fail("invalid_input", "threadId must be a non-empty string");
+			}
+			threadId = input.threadId.trim();
+		}
+		const thread = this.deps.threads.get(threadId);
+		if (!thread) fail("thread_not_found");
+		if (thread.deletedAt !== null && thread.deletedAt !== undefined) fail("thread_deleted");
+		if (thread.createdBy !== ctx.userId) fail("thread_access_denied");
+
+		const binding = thread.sopBinding;
+		let sop: WorkflowSopView["sop"] = null;
+		if (binding) {
+			const definition = SOP_DEFINITIONS_BY_ID[binding.sopDefinitionId as keyof typeof SOP_DEFINITIONS_BY_ID];
+			sop = {
+				sopDefinitionId: binding.sopDefinitionId,
+				sopVersion: binding.sopVersion,
+				sopRevision: binding.sopRevision,
+				status: binding.status,
+				stages: definition ? [...(definition.stages as readonly string[])] : [],
+				gates: definition ? [...(definition.gates as readonly string[])] : [],
+			};
+		}
+		const bulletin = binding?.bulletin ?? null;
+		const checks = materializeWorkflowChecks(bulletin?.checks);
+		let feature: WorkflowSopView["feature"] = null;
+		if (bulletin?.featureId && thread.projectPath.trim() !== "") {
+			try {
+				const indexed = readFeatureIndex(thread.projectPath, { featureId: bulletin.featureId });
+				feature = indexed.results.find((entry) => entry.id === bulletin.featureId) ?? null;
+			} catch {
+				feature = null;
+			}
+		}
+		const gateByGateId = new Map<string, WorkflowGateDecisionView>();
+		for (const message of this.deps.messages.getByThread(thread.id, 200)) {
+			const gate = message.extra?.sopGate;
+			if (!gate || typeof gate.gateId !== "string") continue;
+			gateByGateId.set(gate.gateId, {
+				gateId: gate.gateId,
+				decision: gate.decision,
+				signerAgentId: gate.signerAgentId,
+				signerRole: gate.signerRole,
+				exactRevision: gate.exactRevision,
+				recordedAt: gate.recordedAt,
+				messageId: message.id,
+			});
+		}
+		const latestGates = [...gateByGateId.values()]
+			.sort((left, right) => right.recordedAt - left.recordedAt || left.gateId.localeCompare(right.gateId))
+			.slice(0, 20);
+		return { threadId: thread.id, sop, bulletin, checks, feature, latestGates };
 	}
 
 	recordSopGate(ctx: A2AToolContext, input: RecordSopGateInput): RecordSopGateResult {

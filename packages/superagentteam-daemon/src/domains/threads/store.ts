@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import type {
+	SopWorkflowChecks,
 	Thread,
 	ThreadGoal,
 	ThreadLabel,
@@ -9,6 +10,12 @@ import type {
 	ThreadSopStageBulletin,
 } from "@superagentteam/shared/types";
 import { isSopStageForDefinition, isSopStageId } from "@superagentteam/shared/types";
+import { normalizeFeatureId } from "../feature-index/index.ts";
+import {
+	isSopCheckStatus,
+	materializeWorkflowChecks,
+	SOP_WORKFLOW_CHECK_KEYS,
+} from "../sop-platform/workflow-checks.ts";
 
 // F018 R1-a ThreadStore (0009). Written fresh against the v1 schema; legacy
 // task-first thread code is frozen and was not used as a skeleton.
@@ -51,6 +58,10 @@ export interface UpdateSopStageBulletinInput {
 		done?: string[];
 		currentFocus?: string;
 	};
+	/** F107: partial checks; omitted keys keep their current value. */
+	checks?: Partial<SopWorkflowChecks>;
+	/** F107: linked feature id (normalized F-number) or null to clear. */
+	featureId?: string | null;
 	expectedVersion?: number;
 }
 
@@ -151,6 +162,27 @@ function parseSopStageBulletin(value: unknown, sopDefinitionId?: string): Thread
 	) {
 		return undefined;
 	}
+	let checks: SopWorkflowChecks | undefined;
+	if (value.checks !== undefined) {
+		if (!isRecord(value.checks)) return undefined;
+		for (const key of SOP_WORKFLOW_CHECK_KEYS) {
+			const checkValue = (value.checks as Record<string, unknown>)[key];
+			if (checkValue !== undefined && !isSopCheckStatus(checkValue)) return undefined;
+		}
+		checks = materializeWorkflowChecks(value.checks as Partial<SopWorkflowChecks>);
+	}
+	let featureId: string | null | undefined;
+	if (value.featureId !== undefined) {
+		if (value.featureId === null) {
+			featureId = null;
+		} else if (typeof value.featureId === "string") {
+			const normalized = normalizeFeatureId(value.featureId);
+			if (!normalized) return undefined;
+			featureId = normalized;
+		} else {
+			return undefined;
+		}
+	}
 	let resumeCapsule: ThreadSopStageBulletin["resumeCapsule"];
 	if (value.resumeCapsule !== undefined) {
 		if (!isRecord(value.resumeCapsule)) return undefined;
@@ -177,6 +209,8 @@ function parseSopStageBulletin(value: unknown, sopDefinitionId?: string): Thread
 		...(typeof value.batonHolder === "string" ? { batonHolder: value.batonHolder } : {}),
 		...(value.nextSkill !== undefined ? { nextSkill: value.nextSkill } : {}),
 		...(resumeCapsule ? { resumeCapsule } : {}),
+		...(checks !== undefined ? { checks } : {}),
+		...(featureId !== undefined ? { featureId } : {}),
 	};
 }
 
@@ -533,6 +567,21 @@ export class ThreadStore {
 							...(input.resumeCapsule.done !== undefined ? { done: [...input.resumeCapsule.done] } : {}),
 						}
 					: current?.resumeCapsule;
+			const nextChecks =
+				current?.checks !== undefined || input.checks !== undefined
+					? materializeWorkflowChecks({
+							...(current?.checks ?? {}),
+							...(input.checks ?? {}),
+						})
+					: undefined;
+			let nextFeatureId: string | null | undefined;
+			if (input.featureId === null) {
+				nextFeatureId = null;
+			} else if (typeof input.featureId === "string") {
+				nextFeatureId = normalizeFeatureId(input.featureId) ?? current?.featureId;
+			} else {
+				nextFeatureId = current?.featureId;
+			}
 			const bulletin: ThreadSopStageBulletin = {
 				stage,
 				version: (current?.version ?? 0) + 1,
@@ -549,6 +598,8 @@ export class ThreadStore {
 						? { nextSkill: current.nextSkill }
 						: {}),
 				...(nextCapsule !== undefined ? { resumeCapsule: nextCapsule } : {}),
+				...(nextChecks !== undefined ? { checks: nextChecks } : {}),
+				...(nextFeatureId !== undefined ? { featureId: nextFeatureId } : {}),
 			};
 			const nextBinding: ThreadSopBinding = { ...binding, bulletin };
 			const changed =

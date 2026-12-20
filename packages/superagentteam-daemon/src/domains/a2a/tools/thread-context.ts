@@ -1,12 +1,15 @@
 import type {
 	MessageLifecycle,
 	StoredMessage,
+	Thread,
 	ThreadContextInput,
 	ThreadContextMessageView,
 	ThreadContextResult,
+	ThreadContextWorkflow,
 } from "@superagentteam/shared/types";
 import { visibleTo } from "../../context/assembler.ts";
 import type { MessageStore } from "../../messages/store.ts";
+import { materializeWorkflowChecks } from "../../sop-platform/workflow-checks.ts";
 import type { ThreadStore } from "../../threads/store.ts";
 import { A2AToolError } from "./tool-service.ts";
 
@@ -68,6 +71,23 @@ function toView(message: StoredMessage): ThreadContextMessageView {
 	};
 }
 
+function workflowSummary(thread: Thread): ThreadContextWorkflow | undefined {
+	const binding = thread.sopBinding;
+	if (!binding || binding.status !== "active") return undefined;
+	const bulletin = binding.bulletin;
+	return {
+		sopDefinitionId: binding.sopDefinitionId,
+		sopVersion: binding.sopVersion,
+		stage: bulletin?.stage ?? null,
+		...(bulletin?.batonHolder !== undefined ? { batonHolder: bulletin.batonHolder } : {}),
+		...(bulletin?.nextSkill !== undefined ? { nextSkill: bulletin.nextSkill } : {}),
+		...(bulletin?.resumeCapsule !== undefined ? { resumeCapsule: bulletin.resumeCapsule } : {}),
+		checks: materializeWorkflowChecks(bulletin?.checks),
+		featureId: bulletin?.featureId ?? null,
+		bulletinVersion: bulletin?.version ?? null,
+	};
+}
+
 export class ThreadContextService {
 	private readonly threads: ThreadStore;
 	private readonly messages: MessageStore;
@@ -87,19 +107,25 @@ export class ThreadContextService {
 		if (!thread) fail("thread_not_found");
 		if (thread.deletedAt !== null && thread.deletedAt !== undefined) fail("thread_deleted");
 		if (thread.createdBy !== caller.userId) fail("thread_access_denied");
+		const workflow = workflowSummary(thread);
 
 		if (input.anchor !== undefined) {
-			return this.readAnchor(caller, threadId, input);
+			return this.readAnchor(caller, threadId, input, workflow);
 		}
 		const beforeSeq = input.cursor !== undefined ? decodeCursor(input.cursor) : undefined;
 		const raw =
 			beforeSeq !== undefined
 				? this.messages.getByThreadBefore(threadId, beforeSeq, limit)
 				: this.messages.getByThread(threadId, limit);
-		return this.window(caller, threadId, raw, true);
+		return this.window(caller, threadId, raw, true, workflow);
 	}
 
-	private readAnchor(caller: ThreadContextCaller, threadId: string, input: ThreadContextInput): ThreadContextResult {
+	private readAnchor(
+		caller: ThreadContextCaller,
+		threadId: string,
+		input: ThreadContextInput,
+		workflow: ThreadContextWorkflow | undefined,
+	): ThreadContextResult {
 		const anchor = this.messages.get(input.anchor!);
 		if (!anchor || anchor.threadId !== threadId) fail("invalid_anchor");
 		const before = readInt(input.before, DEFAULT_ANCHOR_BEFORE, 0, MAX_ANCHOR_WINDOW, "before");
@@ -118,6 +144,7 @@ export class ThreadContextService {
 			messages: visible,
 			hasMore,
 			...(hasMore ? { nextCursor: encodeCursor(oldest) } : {}),
+			...(workflow ? { workflow } : {}),
 		};
 	}
 
@@ -126,6 +153,7 @@ export class ThreadContextService {
 		threadId: string,
 		raw: StoredMessage[],
 		allowOlder: boolean,
+		workflow: ThreadContextWorkflow | undefined,
 	): ThreadContextResult {
 		const visible = raw.filter((message) => visibleTo(message, caller.callerAgentId)).map(toView);
 		const oldest = raw[0]?.seq;
@@ -136,6 +164,7 @@ export class ThreadContextService {
 			messages: visible,
 			hasMore,
 			...(hasMore ? { nextCursor: encodeCursor(oldest!) } : {}),
+			...(workflow ? { workflow } : {}),
 		};
 	}
 }

@@ -3,6 +3,7 @@
 // creates a queue entry.
 
 import type { MessageContent, MessageFrom, MessageLifecycle } from "./message.ts";
+import type { ThreadContextWorkflow } from "./workflow-sop.ts";
 
 export interface ThreadContextInput {
 	/** Omitted = the caller's current thread. */
@@ -34,4 +35,6 @@ export interface ThreadContextResult {
 	messages: ThreadContextMessageView[];
 	hasMore: boolean;
 	nextCursor?: string;
+	/** F107: active SOP stage/checks/feature summary when the thread has an active SOP binding. */
+	workflow?: ThreadContextWorkflow;
 }

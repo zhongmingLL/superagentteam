@@ -21,6 +21,7 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_track_issue",
 	"superagentteam_close_contract_task",
 	"superagentteam_update_workflow_stage",
+	"superagentteam_get_workflow_sop",
 	"superagentteam_hold_ball",
 	"superagentteam_get_hold_status",
 	"superagentteam_request_approval",
@@ -47,7 +48,8 @@ export const A2A_PROMPT_GUIDELINES = [
 	"F103 dispatch gate: work tasks auto-detect F-IDs from title + why. Pass currentFeatureId to exclude your current feature; if external F-IDs remain and dispatchGate is omitted, the task persists dispatchGate.status='missing' with a dispatchGateWarning. Resolve it by cross-posting with superagentteam_cross_post_message + dispatch:{taskId} (resolves the gate in the same transaction), or call superagentteam_update_task with dispatchGate {status:'dispatched', dispatchedThreadId, dispatchedMessageId} (server-verified against a real cross-post from this thread) or {status:'not_dispatched', reason}.",
 	"F104 action lease: dispatch:{taskId, action:'implement'} acquires an exclusive lease for the task (one active holder per task). If another active lease exists the tool returns {outcome:'safe_wait', lease} without sending a message or waking anyone; use dispatch.replace:{expectedGeneration} (owner/operator) to reassign with generation+1. The active lease holder may update the leased task and close it with status=done; a replaced/completed old holder gets lease_stale. review/investigate dispatches remain message-only (no lease).",
 	"F104.2 lease return/release + custody: the active lease holder (or operator) can return the ball to its predecessor with superagentteam_return_task (expectedGeneration CAS; new generation+1 + [任务退回] wake when a target exists) or release the lease without a successor with superagentteam_release_task (lease cancelled). Use superagentteam_list_custody to read leases across the user's live threads (default active; each entry carries {lease, task} with wait/dispatchGate/custody).",
-	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody.",
+	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody. Optional checks ({qualityGatePassed,reviewApproved,visionGuardDone,branchSynced}) accept only attested or unknown from agents (verified is daemon-evidence only); optional featureId links an existing F-number from the project's BACKLOG/docs.",
+	"Use superagentteam_get_workflow_sop to read the thread's workflow board (read-only): SOP binding, stages/gates, stage bulletin, four checks, linked feature/BACKLOG status, and the latest gate decision per gate.",
 	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
 	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
 	"After a hold wake, re-evaluate nextStep against the current thread and user instructions; do not blindly execute a stale instruction.",
@@ -561,7 +563,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_update_workflow_stage",
 		description:
-			"Update the current thread's SOP stage bulletin (a signboard, not flow control). Use at stage transitions; include resumeCapsule.currentFocus so the next cat can cold-start. It does not change ball custody, gates, or the SOP binding revision.",
+			"Update the current thread's SOP stage bulletin (a signboard, not flow control). Use at stage transitions; include resumeCapsule.currentFocus so the next cat can cold-start. Optional checks ({qualityGatePassed, reviewApproved, visionGuardDone, branchSynced}) accept attested or unknown from agents only — verified is reserved for daemon evidence; omitted check keys keep their current value. Optional featureId links an existing F-number from the project's BACKLOG/docs (null clears it). It does not change ball custody, gates, or the SOP binding revision.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -583,7 +585,30 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 						currentFocus: { type: "string", maxLength: 4_000 },
 					},
 				},
+				checks: {
+					type: "object",
+					additionalProperties: false,
+					properties: {
+						qualityGatePassed: { type: "string", enum: ["attested", "unknown"] },
+						reviewApproved: { type: "string", enum: ["attested", "unknown"] },
+						visionGuardDone: { type: "string", enum: ["attested", "unknown"] },
+						branchSynced: { type: "string", enum: ["attested", "unknown"] },
+					},
+				},
+				featureId: { type: ["string", "null"], minLength: 1, maxLength: 100 },
 				expectedVersion: { type: "integer", minimum: 0 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_get_workflow_sop",
+		description:
+			"Read the current thread's SOP workflow board (read-only). Returns the SOP binding (id/version/revision/status), compiled stages and gates, the stage bulletin (stage/baton/nextSkill/resumeCapsule/checks/featureId/version), the four materialized checks (qualityGatePassed/reviewApproved/visionGuardDone/branchSynced, default unknown), the linked feature and its BACKLOG/status/doc metadata when featureId is set, and the latest gate decision per gate from recent thread messages. Defaults to the caller's thread; an explicit threadId must belong to the same user.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			properties: {
+				threadId: { type: "string", minLength: 1, maxLength: 200 },
 			},
 		},
 	},

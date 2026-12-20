@@ -237,6 +237,9 @@ alpha dogfood 之后、尚未被 dogfood trace 覆盖：
   `request-review`（review-request-template）；不迁 Clowder 家规 / PR bot / 历史教训类
   refs。`sop-turn-plan` skill hash 扩到整个 skill 目录（含 refs），skills 测试加
   refs 链接闭合校验。
+- **F105 Task base skill（2026-12-20）**：新增 base core
+  `superagentteam-task`（F095–F104 task 操作知识）；catalog 变为 32 skills
+  （8 base + 24 dev SOP）；见 `docs/features/F105-task-base-skill.md`。
 
 ## Dependencies
 

@@ -25,7 +25,7 @@ related_features: [F089]
 | Clowder `refs/` 文件 | 40 |
 | 开发 SOP 核心链 skill | 12 |
 | 开发 SOP 支撑 skill | 约 18 |
-| SAT 当前 skill | 31（7 base + 24 dev SOP） |
+| SAT 当前 skill | 32（8 base + 24 dev SOP） |
 
 > 计数口径：59 = YAML 解析后 `manifest.yaml` 的 `skills` 对象顶层 key 数；
 > 目录 60 = 59 个 skill 目录 + `refs/`。`rg '^  [a-z0-9-]+:'` 得到 70，是因为

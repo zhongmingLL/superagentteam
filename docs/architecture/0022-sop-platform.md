@@ -880,6 +880,7 @@ HookPipeline 组装；它没有 per-SOP `assets/sop-assets`、SOP role catalog�
 |---|---|---|
 | `superagentteam-identity` | 身份与团队 | 身份常量、签名、禁止冒充、role/team、项目命名 |
 | `superagentteam-a2a` | 协作原语 | post / cross / multi_mention / thread_context、queue、hold、@ 路由、loop guard、投递回执 |
+| `superagentteam-task` | 任务系统（F105 新增） | task 载体选择、四类任务、ownership / CAS / handoff、dispatchGate、Action Lease、wait / tracking、常见错误 |
 | `superagentteam-decision` | 决策 | 决策漏斗、可逆性判断、接 / 退 / 升、Push Back、Decision Packet、何时找 operator |
 | `superagentteam-evidence` | 证据 | fresh command run、implemented/verified/merged/live/accepted、source audit、claim 边界 |
 | `superagentteam-safety` | 安全 | 生产数据边界、secret、不可逆操作、权限、工具策略、runtime 单实例 |

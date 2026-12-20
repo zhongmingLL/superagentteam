@@ -42,18 +42,19 @@ related_features: [F089]
 > 指向 `roles/<role-id>.md`），由 SOP prompt plan 加载；它们不进 skill
 > catalog，也不改变工具权限。
 
-## 2. base core skill（新增，6 个）
+## 2. base core skill（7 个；`superagentteam-task` 由 F105 新增）
 
 | skill（目标名） | 覆盖 | 内容锚点 | 与 L0 的分工 |
 |---|---|---|---|
 | `superagentteam-identity` | 身份与团队 | 身份常量、签名、禁止冒充、role / team、项目命名（SuperAgentTeam vs codeteam） | L0 只写“我是谁 / 不能冒充”；skill 写 roster、签名格式、命名迁移 |
 | `superagentteam-a2a` | A2A 协作 | post / cross / multi_mention / thread_context、queue、hold、@ 路由、loop guard、投递回执、cross-thread 规则 | L0 只写工具契约与“文本 @ 不路由”；skill 写场景与失败处理 |
+| `superagentteam-task` | 任务系统 | F095–F104 task 操作知识：载体选择、四类任务、ownership/CAS、handoff、dispatchGate、Action Lease、wait/tracking、常见错误（F105） | L0 只写 task 工具契约与铁律；skill 写选择、生命周期与失败模式 |
 | `superagentteam-decision` | 决策 | 决策漏斗、可逆性、接 / 退 / 升、Push Back、Decision Packet、何时找 operator | L0 只写“不可逆 / 愿景 / 僵局找 operator”；skill 写判断步骤 |
 | `superagentteam-evidence` | 证据 | fresh command run、implemented→accepted 状态、source audit、claim 边界、memory / recall 路由 | L0 只写“无证据不宣称完成”；skill 写证据阶梯与报告格式 |
 | `superagentteam-safety` | 安全 | 生产数据边界、secret、不可逆操作、runtime 单实例、工具策略、权限 | L0 只写铁律；skill 写检查清单与升级路径 |
 | `superagentteam-context` | 上下文 | session / context 管理、压缩、handoff、memory 路由、skill 加载规则 | L0 只写“先读真相源”；skill 写 handoff / 压缩 / 技能路由方法 |
 
-**F089.3 status:** the six base core skills are in
+**F089.3 / F105 status:** the seven base core skills are in
 `packages/superagentteam-skills/skills/` with manifest `layer: base`; the ten
 development SOP skills below are now in the catalog with `layer: sop` /
 `sops: [development]`. The deferral ledger is empty. Six-gate evidence is in

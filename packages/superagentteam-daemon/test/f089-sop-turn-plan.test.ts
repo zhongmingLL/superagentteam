@@ -122,6 +122,7 @@ describe("F089.3 SOP turn plan", () => {
 		expect(plan.trace.sopDefinitionId).toBeNull();
 		expect(plan.trace.actingRole).toBeNull();
 		expect(plan.trace.baseSkillIds).toContain("superagentteam-identity");
+		expect(plan.trace.baseSkillIds).toContain("superagentteam-task");
 		expect(plan.trace.sopSkillIds).toEqual([]);
 		expect(plan.trace.planHash).toMatch(/^[0-9a-f]{64}$/u);
 	});

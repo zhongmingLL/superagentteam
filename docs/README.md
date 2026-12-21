@@ -167,6 +167,7 @@ updated: 2026-12-14
 | [`features/F106-feature-index.md`](features/F106-feature-index.md) | F106（implemented）：Feature index — `feat_index` 等价工具（按 F 号 / 关键词 / 状态查 BACKLOG + feature 文档 + plans；实施计划 `plans/0087`；报告 `reports/2026-12-21-f106-feature-index.md`） |
 | [`features/F107-workflow-board.md`](features/F107-workflow-board.md) | F107（implemented）：Workflow board 读取 + checks — `get_workflow_sop` 等价读模型 + 4 项 checks + feature/BACKLOG 关联（实施计划 `plans/0088`；报告 `reports/2026-12-21-f107-workflow-board.md`） |
 | [`features/F108-review-tooling.md`](features/F108-review-tooling.md) | F108（implemented）：Review 工具化 — review packet / exact-HEAD verdict / consumption / receive-review 闭环（实施计划 `plans/0089`；报告 `reports/2026-12-21-f108-review-tooling.md`） |
+| [`features/F109-memory-redesign.md`](features/F109-memory-redesign.md) | F109（draft）：Memory 重新设计 — thread-first 证据记忆（Clowder 调研；docs/messages/sessions 三源 + A2A 工具 + stage-trigger recall；待 Design Gate） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

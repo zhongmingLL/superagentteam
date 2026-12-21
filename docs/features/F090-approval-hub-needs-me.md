@@ -6,7 +6,7 @@ doc_kind: spec
 status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-11
-updated: 2026-12-12
+updated: 2026-12-21
 source_decision: "operator 2026-12-10/11 mission: 调研 Clowder F246/F310，设计并在 SAT 实现 F090；设计 gate 通过后再写产品代码"
 ---
 
@@ -899,8 +899,9 @@ v1 的 “revoke” 只指 **requester 撤回 open request**（withdraw）。`ac
   真实 worker/agent 调用 `superagentteam_request_approval`，operator API decide，
   断言 receipt message + wake + agent 下一 turn 读到 receipt（`APPROVAL_WAKE_ACK`）。
 - U: implemented `packages/superagentteam-web/e2e/tests/f090-needs-me.spec.ts` +
-  `packages/superagentteam-web/test/approval-card.test.tsx` — 真实 thread/Needs Me 页面；
-  approve、exact return、空态；1440/390 截图在 `docs/design/F090/`。
+  `packages/superagentteam-web/test/approval-card.test.tsx` +
+  `packages/superagentteam-web/test/needs-me-page.test.tsx` — 真实 thread/Needs Me 页面；
+  approve、exact return、空态、页面壳与 tabs 一致性；1440/390 截图在 `docs/design/F090/`。
 - P: n/a — isolated temp stack + mock Anthropic provider；没有外部 provider / 发布路径。
 
 > U 层在“用户能在 Hub 看见/操作”时必填；`n/a` 必须写 reason。
@@ -1159,6 +1160,25 @@ operator 决定重开 F090，v1 已合入的部分保持不回退：
   response 上写 `messages.mentions_user`。只写注意力标记，不创建 routing/wake。
   A2A `post_message` 继续共用同一 detector。
 - 测试：detector 单测 + T2 settlement 测试（line-start true；inline/token/fenced false）。
+
+### UI consistency bugfix（2026-12-21）
+
+- operator 反馈 Needs Me 页面与 Schedule / Tasks / Custody / Memory 不一致：页面容器
+  `max-width: 1220px; margin: 0 auto` 导致宽屏左边缘大块留白；标题/副标题间距、
+  下划线 tab、右侧计数样式均与其他独立页不同；空列表时同时渲染虚线空态卡和
+  “选择左侧一条…”详情占位，形成重复空态。
+- 修复：改用共享 `st-tasks-page` 页面壳（全宽、`28px 34px 60px`、独立滚动）和
+  `st-tasks-page-head` 页头；页头右侧提供与 Tasks / Custody / Memory 一致的「刷新」；
+  tabs 复用 `st-scheduled-tabs` 分段胶囊，计数摘要移到 toolbar 右侧并沿用
+  `st-scheduled-hint`；空列表且无选中项时只渲染 `st-scheduled-empty` 单一空态；
+  有选中项时保留详情区，维持“决定后详情原地更新”的 F090 契约。
+- 回归测试：新增 `packages/superagentteam-web/test/needs-me-page.test.tsx`（单一空态、
+  共享页头/tabs、决定最后一条 open 后保留详情）；`f090-needs-me.spec.ts` 增加
+  Playwright 断言（标题左边缘与 Schedule 对齐、active tab 计算样式一致、空态不出现
+  重复详情占位）；重拍 `docs/design/F090/f090-needs-me-1440.png` /
+  `f090-needs-me-390.png`。
+- 验证：web 单测 67 files / 397 tests passed；`f090-needs-me.spec.ts` Playwright 3/3
+  passed；`npm run check:web` 与 `npm --workspace @superagentteam/web run build` pass。
 
 ## 20. Sources
 

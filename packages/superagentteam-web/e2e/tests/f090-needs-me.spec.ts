@@ -105,3 +105,75 @@ test("F090 Needs Me shows a 503 error instead of a fake empty list", async ({ pa
 	await expect(page.getByRole("alert")).toBeVisible();
 	await expect(page.getByRole("alert")).toContainText("重试");
 });
+
+test("F090 Needs Me matches the shared standalone page shell and empty state", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+
+	await page.goto("/scheduled");
+	await expect(page.getByRole("heading", { name: "Schedule" })).toBeVisible();
+	const scheduleHeading = await page.getByRole("heading", { name: "Schedule" }).boundingBox();
+	const scheduleTab = await page
+		.locator('[role="tab"]')
+		.first()
+		.evaluate((node) => {
+			const style = getComputedStyle(node);
+			return { height: style.height, borderRadius: style.borderRadius, backgroundColor: style.backgroundColor };
+		});
+
+	await page.goto("/needs-me");
+	await expect(page.getByTestId("needs-me-page")).toBeVisible();
+	const needsMeHeading = await page.getByRole("heading", { name: "Needs Me" }).boundingBox();
+	expect(scheduleHeading).not.toBeNull();
+	expect(needsMeHeading).not.toBeNull();
+	expect(Math.abs((needsMeHeading?.x ?? 0) - (scheduleHeading?.x ?? 0))).toBeLessThanOrEqual(1);
+	const needsMeTab = await page
+		.locator('[role="tab"]')
+		.first()
+		.evaluate((node) => {
+			const style = getComputedStyle(node);
+			return { height: style.height, borderRadius: style.borderRadius, backgroundColor: style.backgroundColor };
+		});
+	expect(needsMeTab).toEqual(scheduleTab);
+
+	await page.route("**/api/needs-me/summary", (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({
+				open: 0,
+				unread: 0,
+				settled: 0,
+				coverage: { state: "complete", unavailableSources: [] },
+				mentions: { open: 0, unread: 0, settled: 0 },
+			}),
+		}),
+	);
+	await page.route("**/api/needs-me/mentions**", (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({
+				items: [],
+				counts: { open: 0, unread: 0, settled: 0 },
+				coverage: { state: "complete", unavailableSources: [] },
+				nextCursor: null,
+			}),
+		}),
+	);
+	await page.route(/\/api\/needs-me(\?.*)?$/, (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({
+				items: [],
+				counts: { open: 0, unread: 0, settled: 0 },
+				coverage: { state: "complete", unavailableSources: [] },
+				nextCursor: null,
+			}),
+		}),
+	);
+	await page.reload();
+	await expect(page.getByTestId("needs-me-empty")).toContainText("现在没有待批准的审批");
+	await expect(page.getByText("选择左侧一条审批或提到你的消息")).toHaveCount(0);
+	await expect(page.getByTestId("needs-me-detail")).toHaveCount(0);
+});

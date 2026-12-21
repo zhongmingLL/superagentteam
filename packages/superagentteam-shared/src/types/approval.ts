@@ -52,6 +52,19 @@ export interface SchedulerMutationProposal {
 
 export type SchedulerProposal = SchedulerCreateProposal | SchedulerMutationProposal;
 
+/** F112: agent-proposed new thread; operator acceptance materializes it. */
+export interface ThreadProposal {
+	kind: "thread";
+	/** Final workspace directory; resolved at propose time (source thread path if omitted). */
+	projectPath: string;
+	/** Ordered routing preferences; [] means no preferred agent. */
+	preferredAgents: string[];
+	/** Optional seed message body; source envelope is appended as provenance. */
+	initialMessage?: string;
+}
+
+export type ApprovalProposal = SchedulerProposal | ThreadProposal;
+
 export type ApprovalMaterializationState = "not_started" | "in_progress" | "succeeded" | "failed";
 
 export interface ApprovalMaterialization {
@@ -74,8 +87,8 @@ export interface ApprovalRequestInput {
 	targetRefs?: string[];
 	expiresInMs?: number;
 	supersedesApprovalId?: string;
-	/** Typed scheduler change; when present, an accepted decision materializes it. */
-	proposal?: SchedulerProposal;
+	/** Typed scheduler or thread change; when present, an accepted decision materializes it. */
+	proposal?: ApprovalProposal;
 }
 
 /** Typed link on the approval card message (`messages.extra.approval`). */
@@ -131,7 +144,7 @@ export interface ApprovalItem {
 	expiresAt?: number;
 	navigation: { threadId: string; messageId: string; originMessageId?: string };
 	receiptMessageId?: string;
-	proposal?: SchedulerProposal;
+	proposal?: ApprovalProposal;
 	materialization?: ApprovalMaterialization;
 }
 

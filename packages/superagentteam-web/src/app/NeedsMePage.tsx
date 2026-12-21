@@ -420,6 +420,7 @@ export function NeedsMePage() {
 									onJumpToMessage={jumpToApprovalMessage}
 									onNotify={handleNotify}
 									onMaterialize={handleMaterialize}
+									onOpenThread={(threadId) => navigate(`/thread/${encodeURIComponent(threadId)}`)}
 								/>
 							</>
 						) : selectedMention ? (

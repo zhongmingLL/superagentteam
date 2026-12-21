@@ -402,6 +402,7 @@ describe("F018 R3-b multi_mention create", () => {
 					"multi_mention",
 					"post_message",
 					"propose_schedule",
+					"propose_thread",
 					"ack_review_request",
 					"record_sop_gate",
 					"record_review_verdict",

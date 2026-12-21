@@ -580,6 +580,7 @@ const MessageRow = memo(function MessageRow({
 							}
 							onOpenNeedsMe={onOpenNeedsMe}
 							onJumpToMessage={onJumpToMessage}
+							onOpenThread={onOpenThread}
 						/>
 					) : (
 						<div className="st-approval-fallback">

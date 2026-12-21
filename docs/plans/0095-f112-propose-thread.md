@@ -1,0 +1,59 @@
+---
+title: "F112 implementation plan — agent propose_thread"
+doc_kind: plan
+status: in-progress
+created: 2026-12-21
+updated: 2026-12-21
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+feature: F112
+related_features: [superagentteam/F112, superagentteam/F090, superagentteam/F018, superagentteam/F073]
+---
+
+# F112 implementation plan
+
+来源：`docs/features/F112-propose-thread.md`；operator 2026-12-21「下一个实现 Thread 提议 agent propose_thread」。
+
+## 1. 目标与范围
+
+- 新增 A2A tool `superagentteam_propose_thread`，只创建 `approval.request`（`proposal.kind="thread"`），
+  operator 在现有 ApprovalCard / Needs Me 审批；批准后 materialize 创建 thread + seed。
+- 复用 F090 `approval_requests.proposal_json` + `materialization_*`；不建第二表、不做 migration。
+- 不在 v1 做 approval-time edit / reportingMode / parent hierarchy / group/pin。
+
+## 2. 关键契约
+
+- `ApprovalProposal = SchedulerProposal | ThreadProposal`；旧 scheduler / generic approval 兼容。
+- `propose_thread` 输入：title / why / projectPath? / initialMessage? / preferredAgents? /
+  expiresInMs? / supersedesApprovalId?；projectPath 省略继承 source，显式非法 fail loud。
+- thread 创建：确定性 `threadId`（approvalId 派生）；createdBy=operator；titleSource=agent；
+  preferredAgents 非空时写入；seed message 确定性 ID、requester-authored、`extra.crossPost` 指向 source；
+  首位 routable preferred agent 一次 seed wake（queue source/attempt 幂等）。
+- 权限：agent 无 decide；operator-only decision + CSRF + revision CAS + operationId；requester 可 withdraw。
+- 失败可重试（现有 materialize endpoint / Needs Me）；重试不重复 thread/seed/wake。
+
+## 3. 工作单元
+
+| W | 内容 | 出口 |
+|---|---|---|
+| W1 | shared `ThreadProposal` / `ApprovalProposal`；thread proposal builder/validator；tool surface/credential/control/tool-service 接线 | tool 调用只生成 approval card，不建 thread |
+| W2 | ApprovalService generic proposal parsing + thread materialization（thread/seed/preferredAgents/wake/retry） | daemon tests 覆盖 approve/reject/withdraw/retry/idempotency |
+| W3 | ApprovalCard thread proposal UI + materialization 打开新 thread；ThreadPage/NeedsMePage 接线 + web tests | 1440/390 可读，scheduler/generic 不回归 |
+| W4 | docs/BACKLOG/README 同步 + targeted/full 验证 + review/merge/部署/closeout | 全部检查与 PR 证据 |
+
+## 4. 验证
+
+- daemon 定向：`f112-propose-thread.test.ts`（builder / tool / approval decision / materialize / retry / withdraw /
+  cross-user / invalid input / secret / queue wake / 幂等）。
+- F090 回归：`f090-approval-service.test.ts`、`f090-approval-tool.test.ts`、`f090-approval-api.test.ts`。
+- web：`approval-card-thread-proposal.test.tsx` + `ApprovalCard`/NeedsMe/ThreadPage 既有测试 + typography。
+- 构建 / 静态：`build:offline`、`npm run check`、根 `tsc --noEmit`、daemon/web 全量、可运行的 E2E。
+
+## 5. 回滚
+
+- 无 migration / 无新表；revert 本 PR 即移除 `propose_thread` tool、thread proposal 分支与 UI；
+  既有 approval_requests 行保留（旧版本会忽略 `kind:"thread"` proposal 的渲染，或用前先 revert）。
+- 已创建的 thread / seed 不删除；需要时按 thread 软删除流程处理。
+
+## 6. Outcome
+
+待实现、review、merge、runtime 部署后回填。

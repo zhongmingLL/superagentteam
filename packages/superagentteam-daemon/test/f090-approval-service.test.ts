@@ -153,7 +153,7 @@ describe("F090 approval service", () => {
 			},
 		);
 		expect(decided.approval.materialization?.state).toBe("succeeded");
-		expect(decided.approval.proposal?.action).toBe("create");
+		expect(decided.approval.proposal).toMatchObject({ kind: "scheduler", action: "create" });
 		const ref = decided.approval.materialization?.ref;
 		expect(ref).toMatch(/^sched:/u);
 		const trigger = world.schedulerStore.get(ref!);

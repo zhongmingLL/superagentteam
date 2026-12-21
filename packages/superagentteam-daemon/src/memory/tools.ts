@@ -8,6 +8,7 @@ import type {
 	EvidenceSourceKind,
 	EvidenceSourceRef,
 	MemorySearchScope,
+	ProvenanceTier,
 } from "./contract.ts";
 import { type MemoryDatabase, openMemoryDatabase, resolveMemoryDatabasePath } from "./database.ts";
 import { MemoryError } from "./errors.ts";
@@ -84,6 +85,7 @@ export interface MemorySearchHit {
 	readonly drillDown: EvidenceDrillDown;
 	readonly stale: boolean;
 	readonly staleReasons: readonly string[];
+	readonly updatedAt: number;
 	readonly threadId?: string;
 }
 
@@ -105,6 +107,7 @@ export interface MemoryReadItem {
 	readonly summary: string | null;
 	readonly source: EvidenceSourceRef;
 	readonly drillDown: EvidenceDrillDown;
+	readonly provenanceTier: ProvenanceTier;
 	readonly updatedAt: number;
 }
 
@@ -295,6 +298,7 @@ export class MemoryToolService {
 						drillDown: hit.drillDown,
 						stale: hit.stale,
 						staleReasons: hit.staleReasons,
+						updatedAt: hit.updatedAt,
 						...(threadFromDrill ? { threadId: threadFromDrill } : {}),
 					};
 				});
@@ -343,6 +347,7 @@ export class MemoryToolService {
 						summary: read.item.summary,
 						source: read.item.source,
 						drillDown: read.item.drillDown,
+						provenanceTier: read.item.provenanceTier,
 						updatedAt: read.item.updatedAt,
 					},
 					content: clipped.text,

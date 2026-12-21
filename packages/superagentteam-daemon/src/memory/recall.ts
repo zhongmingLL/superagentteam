@@ -627,6 +627,7 @@ export class MemoryRecall {
 			drillDown: parseDrillDown(row.drill_down_json, row.source_kind, row.source_ref),
 			stale: freshness.stale,
 			staleReasons: freshness.reasons,
+			updatedAt: row.updated_at,
 		};
 	}
 

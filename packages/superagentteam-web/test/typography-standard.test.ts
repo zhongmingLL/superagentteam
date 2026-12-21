@@ -18,10 +18,7 @@ function readStyle(name: "tokens.css" | "global.css"): string {
 	return readFileSync(join(process.cwd(), "src", "styles", name), "utf8");
 }
 
-function sectionFontSizes(
-	css: string,
-	marker: string | readonly string[],
-): Array<{ selector: string; value: string }> {
+function sectionFontSizes(css: string, marker: string | readonly string[]): Array<{ selector: string; value: string }> {
 	const markers = typeof marker === "string" ? [marker] : marker;
 	const declarations: Array<{ selector: string; value: string }> = [];
 	for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -70,6 +67,14 @@ describe("Hub typography standard", () => {
 			".st-thread-label",
 			".st-thread-rename-error",
 		]);
+		expect(declarations.length).toBeGreaterThan(10);
+		for (const { selector, value } of declarations) {
+			expect(value, selector).toMatch(/^var\(--st-text-(caption|meta|ui|value|list-title|body|title|page-title)\)$/);
+		}
+	});
+
+	it("keeps every Memory page font-size on the shared text scale", () => {
+		const declarations = sectionFontSizes(readStyle("global.css"), ".st-memory");
 		expect(declarations.length).toBeGreaterThan(10);
 		for (const { selector, value } of declarations) {
 			expect(value, selector).toMatch(/^var\(--st-text-(caption|meta|ui|value|list-title|body|title|page-title)\)$/);

@@ -12,10 +12,10 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 # Clowder 开发 SOP 动作清单 → SAT 现状与待办
 
 > 用途：operator 2026-12-15 要求「调研 Clowder 整个开发 SOP 会做什么事情（例如创建任务），
-> 当前 SAT 还缺哪些动作」；2026-12-21 基于已落地项（F089–F105，含 F104.2）重新复核。
+> 当前 SAT 还缺哪些动作」；2026-12-21 基于已落地项（F089–F110，含 F104.2 / F106–F110）重新复核。
 > 本文把 Clowder 开发 SOP 的动作面逐项列出、对照 SAT 现状，并把缺口整理成待办清单。
 >
-> **2026-12-21 复核基准：** `superagentteam-work` @ `1f03075aa`（F104.2 closeout）；
+> **2026-12-21 复核基准：** `superagentteam-work` @ `36020b550`（F110 closeout）；
 > 对照 `docs/architecture/0022-sop-platform.md`、`docs/features/F089/clowder-sop-isolation-mapping.md`
 > 与当前代码。§1 保留 Clowder 动作参考；§2–§5 为本次复核更新。
 >
@@ -60,8 +60,8 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 ## 2. SAT 现状对照（2026-12-21）
 
-> 基准：`superagentteam-work` @ `1f03075aa`（F104.2 closeout）。
-> F095–F105（含 F104.2）已合入；下表按当前代码与文档复核，不沿用旧状态。
+> 基准：`superagentteam-work` @ `36020b550`（F110 closeout）。
+> F095–F110（含 F104.2 / F106–F110）已合入；下表按当前代码与文档复核，不沿用旧状态。
 
 ### 2.1 Clowder 动作面 → SAT 现状
 
@@ -71,11 +71,11 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 | Thread 上下文 / 花名册 | ✅ | `thread_context` + `list_agents`（F093.3）+ 精简 T2 roster |
 | SOP 定义 / 角色 / 选人 | ✅ | `develop-sop.yaml` v0.9.0（4 roles / 6 stages / 6 gates / 50 rules）+ F089 + F092 动态选人 + 多架构师讨论 |
 | SOP 阶段告示牌 | ✅ | F107：`update_workflow_stage`（stage / baton / nextSkill / resumeCapsule / 4 项 checks / featureId）+ 只读 `get_workflow_sop`（binding + stages/gates + bulletin + materialized checks + feature/BACKLOG join + latestGates）；`thread_context` 附 `workflow` 摘要 |
-| Gate 记录 | 🟡 | `record_sop_gate`（单点签 + evidenceRefs + exactRevision）；无 evidence manifest / HEAD 校验工具 |
+| Gate 记录 | 🟡 | `record_sop_gate`（单点签 + evidenceRefs + exactRevision）+ F108 `record_review_verdict`（exact HEAD + severity/stance）；仍无 evidence manifest / HEAD 校验工具 |
 | 审批 / Needs Me | ✅ | F090 `request/get/withdraw_approval` + Needs Me |
 | 等待 / 定时唤醒 | ✅ | F087 `hold_ball`（wakeWhen/wakeAfterMs）+ F086 `scheduled_triggers` + `propose_schedule` |
 | 任务板（毛线球） | ✅ | F095–F105：`TaskItem` 四类任务（F097）、契约任务（F098）、PR/Issue 跟踪（F096/F099/F101）、统一等待（F100）、执行绑定/交接（F102）、`dispatchGate`（F103）、Action Lease + return/release + 全局 Custody 页（F104/F104.2）、`superagentteam-task` base skill（F105） |
-| 记忆检索（agent-facing） | 🟡 | `superagentteam memory index/status/recall/read/trigger` CLI + SOP triggers 已有（F012），但未暴露为 A2A 工具、未进 turn context |
+| 记忆检索（agent-facing） | ✅ | F109.1 三源索引（docs / messages / sealed sessions）+ F109.2 A2A 三工具（`search_evidence` / `memory_read` / `list_recent`）+ F109.3 T11 turn-context cues + eval；F110 Memory Hub 只读页（`/memory` + 4 个 `GET /api/memory/*`，覆盖度 / 检索 / drill-down / 索引状态） |
 | Feature 索引 / 追踪链 | ✅ | `superagentteam_feat_index`（F106）：按 F 号 / 关键词 / 短状态查 `BACKLOG.md` + `docs/features/**` + `docs/plans/*.md`；只读、有界、无第二份索引（ROADMAP 冷热层仍不做） |
 | Worktree / review 沙箱 | 🟡 | SOP 文档约定 + agent 自行 `git worktree`；无固化脚本/工具与隔离回执 |
 | Review 工具化 | ✅ | F108：`request_review`（非自审 packet + wake + 重置 reviewApproved）/ `ack_review_request`（reviewer consumption）/ `record_review_verdict`（exact HEAD + severity/stance findings + immutable + 复审新 request）；`approved` → `reviewApproved = verified`；`get_workflow_sop.review` 读模型；另保留 `record_sop_gate` |
@@ -89,6 +89,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 | Session handoff | 🟡 | 系统自动 seal + continuation capsule；无 agent 主动 `propose_session_handoff` |
 | Thread 提议 / 投票 | ❌ | agent 不能 `propose_thread`；无 `start_vote` |
 | 摩擦上报 | ❌ | 无 `capture_paw_feel` 等价物 |
+| SOP 观测 / 评测 | 🟡 | 每轮 `SopTurnTrace` 落库 `turn_executions.sop_trace_json`；API（invocation/trajectory）与 Hub 未暴露；`sop.*` 事件未发射；无 predicate 运行期求值器；无 `check:sop-doc-sync`；compliance eval 仍停在 v0.1.0 |
 
 ### 2.2 022 原缺口清单（G1–G8）复核
 
@@ -99,7 +100,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 | G3 thread 级 SOP 绑定 | ✅ 已补 | `ThreadSopBinding`（`POST /api/threads` + 重绑/版本 pin + session seal）；`NewThreadDialog` 主架构师下拉（F089.3/F092.4） |
 | G4 skill plan 解析 + worker 注入 | ✅ 已补 | `sop-turn-plan.ts` → 显式 `--skill` 路径 + `SopTurnTrace`（planHash / skillContentHashes / degraded） |
 | G5 隔离矩阵 | ✅ 主体已落；部分 v2 | session seal/rebind、role binding、artifacts、schedule 已落；memory 命名空间与 `tool_policy.deny` 仍是 v2 |
-| G6 SOP 观测与评测 | 🟡 只做了一半 | 每轮 trace 落库 `turn_executions.sop_trace_json`；但 API/Web 未暴露、`sop.*` 事件未发射、无 predicate evaluator、compliance eval 是一次性文档 |
+| G6 SOP 观测与评测 | 🟡 只做了一半 | 每轮 trace 落库 `turn_executions.sop_trace_json`；但 API/Web 未暴露（F106–F110 未触及 SOP 观测面）、`sop.*` 事件未发射、无 predicate evaluator、compliance eval 是一次性文档（v0.1.0） |
 | G7 role 定义 / role prompt 运行点 | ✅ 已补 | `develop-sop.yaml` roles + `workflow-triggers.yaml` + F091 prompt builder + F092 动态选人 |
 | G8 SOP assets 加载 | ✅ 已补 | `assets/sop-assets/develop-sop/` + F094 `check:prompt-assets` |
 
@@ -115,9 +116,11 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 ### 3.1 动作面
 
+> **P0 动作面已清零**（2026-12-21）：F106 Feature index → F107 Workflow board → F108 Review 工具化 →
+> F109 Memory A2A 工具 + cues → F110 Memory Hub 页面全部合入并部署。下表为剩余 P1 及非动作面缺口。
+
 | 级别 | 缺口 | 当前状态 |
 |---|---|---|
-| P0 | **Memory A2A 工具化** | 有 `cli/memory.ts`（F012 检索）与 SOP 触发，但 A2A 工具面无 search/recall/read，也未进 turn context |
 | P1 | Worktree / sandbox 工具化 | 无 `worktree` 创建/释放工具与回执 |
 | P1 | 约定面预检 | F089 已决定后置，未做 |
 | P1 | 愿景守护 / feature close 工具化 | 目前靠 F090 approval + 人工；无独立 verdict 记录 + operator 硬门 receipt |
@@ -128,7 +131,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 ### 3.2 收口与验证
 
 - **F089 close 双门未过**（独立愿景守护需非作者非 reviewer + operator 硬门）；**F093 close 同样 pending**。
-- **Dogfood / compliance eval 过期**：只覆盖 v0.1.0 一个 docs-only thread；之后 v0.2.0–v0.9.0 的 50 条规则、24 个 SOP skill、F092 动态选人、F100–F104.2 task 能力都没进过评测。
+- **Dogfood / compliance eval 过期**：只覆盖 v0.1.0 一个 docs-only thread；之后 v0.2.0–v0.9.0 的 50 条规则、24 个 SOP skill、F092 动态选人、F095–F110（task / review / memory / Hub）能力都没进过评测。
 - **平台只验证了 1 个 SOP**（`development`）；第二份 SOP 未实测。
 
 ### 3.3 明确 v2 / 设计差异（不是缺口）
@@ -138,10 +141,10 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 ## 4. 建议优先级
 
-1. **把 022 的口径对齐代码**（小）：要么补 predicate evaluator 子集（`command_pattern` / `changed_files_require_command` / `git_state_predicate` / `path_exists`）+ compliance 检查脚本，要么把 §2.3 改成「仅校验 schema、运行期 unsupported」；否则文档会持续误导。
-2. **SOP 可观测补齐**（中）：`SopTurnTrace` 暴露到 invocation/trajectory API 与 Hub + 发射 `sop.*` 事件；这直接对应 G6。
-3. **F089 close 前需要 operator 拍板范围**：P0 一项（memory 工具）是继续留在 F089 close 前补齐，还是拆成后续 feature、让 F089 以「平台 + 开发 SOP + dogfood」先 close？现在两者混在一起，F089 会无限期 open。
-4. **补一次覆盖当前 v0.9.0 的 dogfood / compliance eval**，再走 F089（及 F093）的愿景守护 + operator 硬门。
+1. **把 022 的口径对齐代码，并补 SOP 可观测（G6）**（小→中）：022 §1.1 / §2.3 / §5.5 现在仍写「predicate 已实现 / `sop.*` 事件已定义」，但代码只有编译期 schema 校验、`SopTurnTrace` 只落库；先把文档说真（或补 predicate evaluator 子集），再把 `SopTurnTrace` 暴露到 invocation/trajectory API 与 Hub + 发射 `sop.*` 事件 + `check:sop-doc-sync`。
+2. **补一次覆盖当前 v0.9.0 的 dogfood / compliance eval**（中）：覆盖 50 条规则、24 个 SOP skill、F092 动态选人、F095–F110（task / review / memory / Hub）；否则 F089 close 的 G6 证据只有 v0.1.0。
+3. **F089（及 F093）close 双门需要 operator 拍板**（不可逆）：独立愿景守护（非作者、非 reviewer）+ operator 硬门；F110 收官后 P0 动作面已清零，具备以「SOP 平台 + 开发 SOP + v0.9.0 真跑一遍」收口的条件（P1 拆后续 feature）。不拍板则 F089 保持 in-progress。
+4. **P1 动作面按 dogfood 摩擦再排**：worktree 工具化、愿景守护 / feature close 工具化、eval / verdict / friction 闭环（`publish_verdict` / `record_eval_lifecycle` / `capture_paw_feel`）、Agent 主动能力（`propose_thread` / `start_vote` / `workspace_navigate` / `preview_open` / `generate_document` / `publish_image` / `propose_session_handoff`）、cloud context-blind review（DP-SOP-3）。
 5. v2 项按需立项（stage-scoped / task skills / `sop.import` / `tool_policy.deny`）。
 
 ## 5. 后续
@@ -151,4 +154,6 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 - 2026-12-21 F106 Feature index 收口：只读 `superagentteam_feat_index` 合入 `627682dbe`（PR #561）；P0 动作缺口剩 workflow board / memory 工具 / review 工具化（F107 / F108 进行中）。
 - 2026-12-21 F107 Workflow board 收口：`get_workflow_sop` + 4 项 checks + featureId 关联合入 `5fbba53a3`（PR #563）；P0 动作缺口剩 memory 工具 / review 工具化（F108 进行中）。
 - 2026-12-21 F108 Review 工具化收口：`request_review` / `ack_review_request` / `record_review_verdict` + `reviewApproved=verified` daemon 写入合入 `0d178b02b`（PR #565）；operator 三项任务（F106 → F107 → F108）全部收官；P0 动作面仅剩 memory 工具。
-- 待 operator 拍板 §4 #3（F089 close 范围）后，按优先级推进 §4 #1/#2/#4，并把结果回写本文件与 `0022`。
+- 2026-12-21 F109.1–.3 Memory 收口：`memory.db` v2 三源索引 + A2A 三工具 + T11 turn-context cues + eval 合入 `8895600fb`（PR #568 / #570 / #572）；runtime bootSequence 286。
+- 2026-12-21 F110 Memory Hub 收口：只读 `/memory` 页面 + 4 个 `GET /api/memory/*` 合入 `0f7260ae6`（PR #575，reviewed HEAD `c9504a665`，砚砚 approve 无 P1/P2）；runtime bootSequence 288；closeout PR #576 merged `36020b550`。**P0 动作面清零**，Memory 线四段闭环（F109.1 索引 → F109.2 工具 → F109.3 cues → F110 Hub）。
+- 待 operator 拍板 §4 #3（F089 / F093 close 双门）后，按 §4 #1 → #2 推进，并把结果回写本文件与 `0022`。

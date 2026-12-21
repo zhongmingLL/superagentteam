@@ -59,6 +59,7 @@ import { WorkerPool, type WorkerSpawnPort } from "../domains/workers/pool.ts";
 import { WorkerBindingStore, WorkerStore } from "../domains/workers/store.ts";
 import type { ChangeBus } from "../infrastructure/events/bus.ts";
 import { MemoryToolService } from "../memory/tools.ts";
+import { MemoryCueService } from "../memory/turn-cues.ts";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../observability/runtime-telemetry.ts";
 import type { A2ALog } from "../shared/a2a-log.ts";
 
@@ -126,6 +127,8 @@ export interface A2ARuntime {
 	a2aTools: A2AToolService;
 	/** F109.2: read-only evidence memory tools. */
 	memoryTools: MemoryToolService;
+	/** F109.3: bounded turn-context memory cues. */
+	memoryCues: MemoryCueService;
 	threadContext: ThreadContextService;
 	multiMentionOrchestrator: MultiMentionOrchestrator;
 	loopGuard: LoopGuardService;
@@ -366,6 +369,11 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		...(deps.dataDir ? { dataDir: deps.dataDir } : {}),
 		clock,
 	});
+	const memoryCues = new MemoryCueService({
+		controlDb: db,
+		...(deps.dataDir ? { dataDir: deps.dataDir } : {}),
+		clock,
+	});
 	const a2aTools = new A2AToolService({
 		db,
 		registry: deps.registry,
@@ -472,6 +480,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 			sopTurnPlanner:
 				deps.sopTurnPlanner ??
 				createSopTurnPlanner({ catalog: loadCuratedCatalog({ catalogRoot: resolveSkillsCatalogRoot() }) }),
+			memoryCues,
 			...(deps.log ? { log: deps.log } : {}),
 		}),
 		runner: runAgentTurn,
@@ -556,6 +565,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		mentions,
 		a2aTools,
 		memoryTools,
+		memoryCues,
 		threadContext,
 		multiMentionOrchestrator,
 		loopGuard,

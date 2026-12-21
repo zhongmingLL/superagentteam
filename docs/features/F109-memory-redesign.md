@@ -16,7 +16,7 @@ source_decision: "operator 2026-12-21「下一个memory相关的，之前在task
 > implemented & deployed（PR #568 merged `b4dfe3e3b`，reviewed exact HEAD `29e8e4598`，砚砚
 > approve 无 P1/P2；CI 7/7；runtime bootSequence 284）；F109.2 A2A 三工具 implemented &
 > deployed（PR #570 merged `061251f4e`，reviewed exact HEAD `726d71f9`，砚砚 approve 无 P1/P2；
-> CI 7/7；runtime bootSequence 285）；F109.3 未开工。**
+> CI 7/7；runtime bootSequence 285）；F109.3 turn-context + eval 已实现（待 review/merge）。**
 > 旧 task-first 设计：`docs/features/F012-w6a-memory-evidence.md` /
 > `docs/architecture/memory-schema.md`；Clowder 对照见 §2。
 
@@ -254,7 +254,7 @@ lastActiveAt / session sealedAt）；threads 项带 `threadId` + title + 最近�
 |---|---|---|
 | F109.1 索引基座 | `memory.db` v2 additive（message/session source + cursors）；message / session indexer；daemon 增量刷新；coverage/stale/prune；测试 | ✅ implemented — PR #568 merged `b4dfe3e3b`（reviewed exact HEAD `29e8e4598`，砚砚 approve 无 P1/P2；CI 7/7）；runtime 已部署 `b4dfe3e3b`（bootSequence 284，boot 自动刷新 memory.db v2：file 433 / message 426 / session 1） |
 | F109.2 A2A 工具 | `search_evidence` / `memory_read` / `list_recent` 注册 + credential + control + guideline + L0 + golden；`thread_context`/`get_workflow_sop` 不重复 | ✅ implemented — PR #570 merged `061251f4e`（reviewed exact HEAD `726d71f9`，砚砚 approve 无 P1/P2；CI 7/7）；runtime 已部署 `061251f4e`（bootSequence 285） |
-| F109.3 Turn context + eval | stage-trigger bounded recall 注入；`superagentteam-context` skill 更新；评测 fixture + 真实 dogfood | 每轮有界 cue；hit@5 / drill 可回归 |
+| F109.3 Turn context + eval | stage-trigger bounded recall 注入；`superagentteam-context` skill 更新；评测 fixture + 真实 dogfood | ✅ 实现完成（待 review/merge）：T11 Memory cues（≤6 条 / ≤1536B / 当前 thread 窗口排除 / 失败隔离）；eval fixture 20 queries hit@5 20/20 + drill 20/20 + negative 3/3 |
 | F109.4（v2，另行立项） | `graph_resolve`、hybrid embeddings、SOP memory namespace、collections/library、lifecycle metrics、Perspective、Hub UI | 按需 |
 
 ## 11. Design Gate（2026-12-21 已拍板）
@@ -333,5 +333,25 @@ operator 2026-12-21 通过 Decision Packet 拍板：**六项全部按推荐执�
   （bootSequence 285，health ready，web/threads 200，write path ok；新三工具在 runtime dist
   surface 可见；无 control migration；部署前备份 `f018.db.bak-f109.2-runtime-20261221T054833Z`，
   integrity ok）。
+
+### 13.2 F109.3 实现记录（2026-12-21）
+
+- **MemoryRecall**：`search` 增 `excludeThreadId`（当前 thread message/session 不进入 cue，
+  file 保持项目可见）。
+- **MemoryCueService**（`memory/turn-cues.ts`）：复用 7 triggers；SOP stage 映射
+  kickoff/impl/quality_gate→verify/review/merge/completion（无 stage 时 SOP active→design、
+  有 task→impl）；query 由 thread title/goal + task title/why/feature + window file tokens 组成；
+  top ≤6、≤1536 bytes、header `### Memory cues (indexed scope only; indexStatus=...)`（stale 标记）、
+  每条 `[kind] title — snippet (anchor)` + 固定 footer；owner/未删过滤；无索引/无命中/异常 → null。
+- **Turn-context T11**：`TurnContextInput.memoryCuesBlock` + optional readonly hook T11（order 760，
+  T10 之后、T8 之前）；`createContextAssembler` 调 `forTurn`（异常仅记 `memory_cues_unavailable`，
+  turn 不失败）；`A2ARuntime` 注入 `MemoryCueService`；无 block 时旧 prompt 字节不变。
+- **Skill/L0**：`superagentteam-context` 明确三工具 + Memory cues 语义 + 只读写面；L0 a2a 行 +
+  guideline 增 Memory cues 提示；f094 golden/revision 同步。
+- **Eval fixture**：`test/fixtures/f109-memory-eval.json` 20 queries（docs/threads/sessions/all）+
+  3 negative queries；`f109-memory-eval.test.ts` 断言 hit@5 20/20、drill 20/20、negative zero-hit 3/3、
+  总延迟 <5s（不依赖 LLM/网络）。
+- **AC-F109.3**：每轮有界 cue ✓；排除当前 thread 窗口 ✓；无索引/null 不注入 ✓；失败隔离 ✓；
+  skill/L0 更新 ✓；eval fixture 可回归 ✓；`f109-turn-cues.test.ts` 5 tests。
 
 [宪宪/deepseek-flash🐾]

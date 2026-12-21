@@ -183,6 +183,21 @@ export const V1_TURN_CONTEXT_HOOKS: readonly TurnContextHook[] = [
 		},
 	},
 	{
+		id: "T11",
+		name: "Memory cues",
+		stage: "turn",
+		order: 760,
+		required: false,
+		enabled: true,
+		kind: "prompt",
+		classification: READONLY_CONTEXT,
+		resolve: (runtime) => {
+			const content = runtime.input.memoryCuesBlock?.trim() ?? "";
+			if (content === "") return { status: "skipped", reasonCode: "no_memory_cues" };
+			return { status: "fired", content };
+		},
+	},
+	{
 		id: "T8",
 		name: "Thread history",
 		stage: "turn",

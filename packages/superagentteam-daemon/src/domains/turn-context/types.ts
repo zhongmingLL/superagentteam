@@ -21,6 +21,8 @@ export interface TurnContextInput {
 	readonly sopTurnPlan: SopTurnPlan | null;
 	/** F095.5: current thread task snapshot input (read-only tracking records). */
 	readonly tasks?: readonly TaskItem[];
+	/** F109.3: precomputed bounded memory cue block (indexed-scope pointers); absent means no cues. */
+	readonly memoryCuesBlock?: string;
 	readonly maxChars?: number;
 	readonly systemPromptBuilder?: (agent: AgentConfig, options?: SystemPromptOptions) => SystemPromptBuildResult;
 }

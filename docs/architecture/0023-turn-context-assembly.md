@@ -13,7 +13,7 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 
 ## 0. 结论
 
-- **采用 hook 思路，但不复制 Clowder 的 45 个 hook。** SAT v1 做 **2 个 stage、13 个 hook** 的最小统一层。
+- **采用 hook 思路，但不复制 Clowder 的 45 个 hook。** SAT v1 做 **2 个 stage、14 个 hook** 的最小统一层。
 - **daemon 统一产出 `TurnContextPlan`**：system prompt 片段（可选）、user prompt、skill plan、逐 hook trace。
 - **pi kernel 保持只读。** 不把 identity / roster / MCP / skills 再复制进 daemon；pi 自己的 system prompt 与 skills XML 仍由 pi 负责；SAT 的 A2A 花名册查询走只读 `superagentteam_list_agents`（F093.3），不塞进 L0 或每轮全量 roster。
 - **先改名、再迁移。** `plan.ts` → `sop-turn-plan.ts`，它只负责 SOP slice；统一层另建 `domains/turn-context/`。
@@ -21,6 +21,7 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 - **F093.2 as-built（2026-12-15）：** `domains/turn-context/{types,hooks,pipeline}.ts` 已按 typed hook registry 落地；S1/S2 + T1–T10 + X1 全部有 trace；`f093-turn-context-pipeline` 与 `f018-r2-session-history` golden 守卫 byte-level 兼容。v1 不引入 YAML manifest/DSL，见 §3.2。
 - **F093.3 as-built（2026-12-15）：** T2 只渲染当前 thread roster（participants + acting agent + active binding lead/pins；`human:*` 与 detached binding 排除），并指向只读 `superagentteam_list_agents`（按 `sopDefinitionId` / `roleId` / `capabilityTier` 过滤，默认 20 / 上限 50）；每轮 prompt 不再注入全量 enabled agents。
 - **F095.5 as-built（2026-12-16）：** T10 在 turn prompt 注入当前 thread 的任务快照（doing > blocked > todo > done；最多 8 open + 2 done；blocked 提醒 + why；title/why 截断与 sanitize）；无任务时 skipped（`no_tasks`），既有无任务 prompt 字节不变。任务读取失败只记 `task_snapshot_unavailable` warning，不阻塞本轮。**F095.7：** 在 blocked 提醒之外增加 `⏳` ≥3 天未更新的 doing / blocked 滞留提醒（todo / done 不提醒）。**F096：** T10 只渲染 `kind=work` 任务，`pr_tracking` 任务不进入 agent prompt。
+- **F109.3 as-built（2026-12-21）：** T11 在 turn prompt 注入有界 `### Memory cues (indexed scope only)` 指针块（≤6 条 / ≤1536 bytes；排除当前 thread 窗口；owner/未删过滤；无索引/异常 skipped，不失败）；`MemoryCueService` 复用 7 个 retrieval trigger，由 SOP stage/task/feature/window 生成 query。
 
 ## 1. 当前真相（as-built，F093.3 后）
 
@@ -33,6 +34,7 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 | SOP slice | `domains/sop-platform/sop-turn-plan.ts` → turn hooks T4–T7 | SOP header + stage bulletin + `docs/sop/<slug>.md` + workflow hints；F093.1 起 role base prompt / agent overlay 上移 L0，不再重复 |
 | thread prompt | `domains/context/assembler.ts` → turn hooks T1/T2/T3/T8 | `buildThreadPromptSections` 输出 header / thread roster（participants + lead/pins）/ goal / history 块 |
 | task snapshot | `domains/tasks/snapshot.ts` → turn hook T10 | 当前 thread 的持久任务摘要（F095.5）；仅做只读上下文，不触达 gate / 球权 / 调度 |
+| memory cues | `domains/memory/turn-cues.ts` → turn hook T11 | 有界历史证据指针（F109.3）；只读 memory.db + control 过滤；不自动下结论 |
 | prior responses / skill plan | turn hooks T9 / X1 | T9 渲染同轮串行前序回复；X1 是 skill plan side output，不占正文 |
 | 统一组装 | `domains/turn-context/pipeline.ts` | 校验 hooks → 执行 session/turn stages → 生成 prompt/sections/trace/planHash |
 | L0 historical | `superagentteam-pi-adapter` | `src/l0/compiler.ts` 是未接线历史实现，不是 daemon 生产真相 |
@@ -40,7 +42,7 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 最终 user prompt（`domains/turn-context/pipeline.ts`，`route.ts` 只做数据查询与附件收集）：
 
 ```text
-turn prompt blocks (T4–T7 → T1/T2/T3/T10/T8 → T9) joined by "\n\n" + trailing "\n"
+turn prompt blocks (T4–T7 → T1/T2/T3/T10/T11/T8 → T9) joined by "\n\n" + trailing "\n"
 ```
 
 历史缺口（F093.2 前）与处置：

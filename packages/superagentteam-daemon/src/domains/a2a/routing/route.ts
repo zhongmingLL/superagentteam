@@ -1,4 +1,5 @@
 import type { AgentConfig, ProviderFailureDiagnostics, SopTurnTrace } from "@superagentteam/shared/types";
+import type { MemoryCueService } from "../../../memory/turn-cues.ts";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../../observability/runtime-telemetry.ts";
 import type { A2ALog } from "../../../shared/a2a-log.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
@@ -258,6 +259,8 @@ export interface ContextAssemblerDeps {
 	tasks?: Pick<TaskStore, "list">;
 	/** F091: system prompt builder (test seam). */
 	systemPromptBuilder?: (agent: AgentConfig, options?: SystemPromptOptions) => SystemPromptBuildResult;
+	/** F109.3: bounded turn-context memory cues (failure-isolated; absent disables cues). */
+	memoryCues?: Pick<MemoryCueService, "forTurn">;
 	log?: A2ALog;
 }
 
@@ -300,6 +303,25 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 				displayName: agent.displayName,
 				mentionPatterns: agent.mentionPatterns,
 			}));
+		let memoryCuesBlock: string | undefined;
+		if (deps.memoryCues) {
+			try {
+				const cue = deps.memoryCues.forTurn({
+					thread,
+					userId: prepared.userId,
+					stageHint: sopTurnPlan?.trace.stageHint ?? null,
+					...(tasks !== undefined ? { tasks } : {}),
+					windowRows: window.rows,
+				});
+				if (cue) memoryCuesBlock = cue.block;
+			} catch (error) {
+				deps.log?.("warn", "memory_cues_unavailable", {
+					thread_id: prepared.threadId,
+					agent_id: prepared.agentId,
+					error: error instanceof Error ? error.message : String(error),
+				});
+			}
+		}
 		const turnContextPlan = runTurnContextPipeline({
 			thread,
 			agent: prepared.agentConfig,
@@ -309,6 +331,7 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			priorResponses,
 			sopTurnPlan,
 			...(tasks !== undefined ? { tasks } : {}),
+			...(memoryCuesBlock !== undefined ? { memoryCuesBlock } : {}),
 			...(deps.systemPromptBuilder ? { systemPromptBuilder: deps.systemPromptBuilder } : {}),
 		});
 		if (sopTurnPlan && sopTurnPlan.warnings.length > 0) {

@@ -203,6 +203,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
 				});
 			a2aControlPlane = new A2ADaemonControlPlane({
 				...a2aOptions,
+				installationRoot: installation.realRoot,
 				runningRevision: options.runningRevision,
 				dataDir: paths.dataDir,
 				changeBus,

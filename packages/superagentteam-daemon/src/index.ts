@@ -29,6 +29,13 @@ export { type MemoryDatabase, openMemoryDatabase, resolveMemoryDatabasePath } fr
 export { MemoryError, type MemoryErrorCode } from "./memory/errors.ts";
 export { type IndexRunSummary, MemoryIndexer, type MemoryIndexOptions } from "./memory/indexer.ts";
 export { MemoryRecall, type MemoryRecallOptions } from "./memory/recall.ts";
+export {
+	type MemoryRefreshOptions,
+	type MemoryRefreshRunInfo,
+	type MemoryRefreshRunInput,
+	type MemoryRefreshRunner,
+	MemoryRefreshService,
+} from "./memory/refresh.ts";
 export { MemoryService } from "./memory/service.ts";
 export {
 	buildTriggerRequest,

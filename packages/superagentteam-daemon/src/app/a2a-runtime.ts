@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { AgentStreamEvent } from "@superagentteam/shared/types";
+import type { AgentSession, AgentStreamEvent, SessionArtifactView } from "@superagentteam/shared/types";
 import { loadCuratedCatalog } from "@superagentteam/skills";
 import { OperatorMessageIngress } from "../domains/a2a/ingress/router.ts";
 import { LoopGuardService } from "../domains/a2a/loop-guard.ts";
@@ -84,6 +84,8 @@ export interface A2ARuntimeDeps {
 	controlSocketPath?: string;
 	/** F055: thread-first telemetry (best-effort). */
 	telemetry?: RuntimeTelemetry;
+	/** F109: notified after a full session seal so the daemon can schedule a memory refresh. */
+	onSessionSealed?: (session: AgentSession, artifact: SessionArtifactView) => void;
 	/** F089.3: test seam for the daemon-owned SOP turn-plan resolver. */
 	sopTurnPlanner?: SopTurnPlanner;
 	/** F096: test seam for the PR/CI poller fetcher and interval. */
@@ -317,6 +319,9 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		queue,
 		telemetry,
 		clock,
+		...(deps.onSessionSealed
+			? { onSealed: ({ session, artifact }) => deps.onSessionSealed?.(session, artifact) }
+			: {}),
 	});
 	const workerStore = new WorkerStore(db);
 	const bindingStore = new WorkerBindingStore(db);

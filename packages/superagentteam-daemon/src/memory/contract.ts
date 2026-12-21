@@ -1,4 +1,8 @@
-export type EvidenceSourceKind = "file" | "control";
+export type EvidenceSourceKind = "file" | "control" | "message" | "session";
+
+/** F109: indexable source scopes. `file` is repo docs; message/session come from the control DB. */
+export type MemoryIndexSource = "file" | "message" | "session";
+export type MemoryIndexScope = MemoryIndexSource | "all";
 
 export type EvidenceKind =
 	| "feature"
@@ -54,11 +58,64 @@ export interface ControlEvidenceSourceRef {
 	readonly updatedAt: number;
 }
 
-export type EvidenceSourceRef = FileEvidenceSourceRef | ControlEvidenceSourceRef;
+export interface MessageEvidenceSourceRef {
+	readonly kind: "message";
+	readonly ref: `message:${string}`;
+	readonly threadId: string;
+	readonly messageId: string;
+	readonly seq: number;
+	readonly sha256: string;
+	readonly updatedAt: number;
+}
+
+export interface SessionEvidenceSourceRef {
+	readonly kind: "session";
+	readonly ref: `session:${string}`;
+	readonly sessionId: string;
+	readonly threadId: string;
+	readonly agentId: string;
+	readonly seq: number;
+	readonly sha256: string;
+	readonly updatedAt: number;
+}
+
+export type EvidenceSourceRef =
+	| FileEvidenceSourceRef
+	| ControlEvidenceSourceRef
+	| MessageEvidenceSourceRef
+	| SessionEvidenceSourceRef;
 
 export type EvidenceDrillDown =
 	| { readonly kind: "file"; readonly sourceRef: string; readonly path: string; readonly line?: number }
-	| { readonly kind: "control"; readonly sourceRef: string; readonly table: ControlTable; readonly id: string };
+	| { readonly kind: "control"; readonly sourceRef: string; readonly table: ControlTable; readonly id: string }
+	| {
+			readonly kind: "message";
+			readonly sourceRef: string;
+			readonly threadId: string;
+			readonly messageId: string;
+	  }
+	| {
+			readonly kind: "session";
+			readonly sourceRef: string;
+			readonly sessionId: string;
+			readonly threadId: string;
+			readonly agentId: string;
+			readonly seq: number;
+	  };
+
+/** F109: normalized indexable document built by each source adapter. */
+export interface EvidenceDocument {
+	readonly source: EvidenceSourceRef;
+	readonly kind: EvidenceKind;
+	readonly status: EvidenceStatus;
+	readonly title: string;
+	readonly summary: string | null;
+	readonly keywords: readonly string[];
+	readonly content: string;
+	readonly provenanceTier: ProvenanceTier;
+	readonly drillDown: EvidenceDrillDown;
+	readonly metadata: Record<string, unknown>;
+}
 
 export interface EvidenceItem {
 	readonly anchor: string;
@@ -109,7 +166,13 @@ export interface Coverage {
 	readonly stale: boolean;
 	readonly degraded: boolean;
 	readonly reasons: readonly string[];
-	readonly counts: { readonly evidence: number; readonly file: number; readonly control: number };
+	readonly counts: {
+		readonly evidence: number;
+		readonly file: number;
+		readonly control: number;
+		readonly message: number;
+		readonly session: number;
+	};
 }
 
 export interface RecallResult {

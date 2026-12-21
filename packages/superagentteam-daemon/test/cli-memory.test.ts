@@ -3,6 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { MessageStore } from "../src/domains/messages/store.ts";
+import { ThreadStore } from "../src/domains/threads/store.ts";
+import { F018Database } from "../src/infrastructure/db/database.ts";
 
 const CLI = join(process.cwd(), "dist/cli.js");
 const dirs: string[] = [];
@@ -98,5 +101,45 @@ describe("memory CLI", () => {
 		const digest = rawCli(["memory", "digest", "--run", "missing-run"]);
 		expect(digest.status).toBe(1);
 		expect(digest.stderr).toContain("unknown memory command");
+	});
+
+	it("indexes message sources with --scope all when the control DB is present", () => {
+		const control = new F018Database({ path: join(dataDir, "f018.db") });
+		try {
+			const threads = new ThreadStore(control.db);
+			const messages = new MessageStore(control.db);
+			threads.create({ id: "t1", projectPath: repo, title: "CLI thread", createdBy: "u1", now: 1000 });
+			messages.append({
+				id: "m1",
+				threadId: "t1",
+				from: { kind: "user", userId: "u1" },
+				content: "cli message evidence zeta",
+				now: 1100,
+			});
+		} finally {
+			control.close();
+		}
+		const index = cliJson<{ status: string; counts: { file: number; message: number; session: number } }>([
+			"memory",
+			"index",
+			"--repo",
+			repo,
+			"--scope",
+			"all",
+		]);
+		expect(index).toMatchObject({ status: "fresh", counts: { file: 1, message: 1, session: 0 } });
+		const status = cliJson<{ coverage: { counts: { message: number } } }>(["memory", "status"]);
+		expect(status.coverage.counts.message).toBe(1);
+		const recall = cliJson<{ items: { anchor: string }[] }>(["memory", "recall", "zeta"]);
+		expect(recall.items[0]).toMatchObject({ anchor: "message:t1#m1" });
+	});
+
+	it("fails closed when an explicit source scope needs a missing control DB", () => {
+		const result = rawCli(["memory", "index", "--repo", repo, "--scope", "message", "--json"]);
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain('"code":"memory_unavailable"');
+		const invalid = rawCli(["memory", "index", "--repo", repo, "--scope", "nope", "--json"]);
+		expect(invalid.status).toBe(1);
+		expect(invalid.stderr).toContain('"code":"invalid_input"');
 	});
 });

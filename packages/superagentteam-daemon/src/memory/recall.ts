@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
 import type {
 	ControlEvidenceSourceRef,
 	ControlTable,
@@ -9,6 +10,7 @@ import type {
 	EvidenceItem,
 	EvidenceKind,
 	EvidencePassage,
+	EvidenceSourceKind,
 	EvidenceSourceRef,
 	EvidenceStatus,
 	ProvenanceTier,
@@ -20,6 +22,8 @@ import { MemoryError } from "./errors.ts";
 import { sha256Hex } from "./hash.ts";
 import { decodeKeywords } from "./keywords.ts";
 import { redactSecrets } from "./redaction.ts";
+import { messageSourceHash } from "./sources/message.ts";
+import { sessionSourceHash } from "./sources/session.ts";
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
@@ -31,6 +35,8 @@ export interface MemoryRecallOptions {
 	readonly collectionId?: string;
 	readonly now?: () => number;
 	readonly staleAfterMs?: number;
+	/** F109: optional read-only control DB used to verify message/session freshness. */
+	readonly controlDb?: DatabaseSync;
 }
 
 export interface SearchOptions {
@@ -46,13 +52,14 @@ interface EvidenceRow {
 	readonly title: string;
 	readonly summary: string | null;
 	readonly keywords: string | null;
-	readonly source_kind: "file" | "control";
+	readonly source_kind: EvidenceSourceKind;
 	readonly source_ref: string;
 	readonly source_path: string | null;
 	readonly source_hash: string;
 	readonly source_updated_at: number | null;
 	readonly provenance_tier: ProvenanceTier | null;
 	readonly drill_down_json: string | null;
+	readonly metadata_json?: string | null;
 	readonly updated_at: number;
 	readonly score?: number;
 	readonly match_kind?: "fts" | "lexical_fallback";
@@ -81,7 +88,7 @@ interface RunRow {
 	readonly error_summary_json: string;
 }
 
-function parseDrillDown(value: string | null, sourceKind: "file" | "control", sourceRef: string): EvidenceDrillDown {
+function parseDrillDown(value: string | null, sourceKind: EvidenceSourceKind, sourceRef: string): EvidenceDrillDown {
 	if (value) {
 		try {
 			const parsed = JSON.parse(value) as Partial<EvidenceDrillDown>;
@@ -106,12 +113,46 @@ function parseDrillDown(value: string | null, sourceKind: "file" | "control", so
 					id: parsed.id,
 				};
 			}
+			if (
+				sourceKind === "message" &&
+				parsed.kind === "message" &&
+				typeof parsed.threadId === "string" &&
+				typeof parsed.messageId === "string"
+			) {
+				return {
+					kind: "message",
+					sourceRef: typeof parsed.sourceRef === "string" ? parsed.sourceRef : sourceRef,
+					threadId: parsed.threadId,
+					messageId: parsed.messageId,
+				};
+			}
+			if (
+				sourceKind === "session" &&
+				parsed.kind === "session" &&
+				typeof parsed.sessionId === "string" &&
+				typeof parsed.threadId === "string" &&
+				typeof parsed.agentId === "string" &&
+				typeof parsed.seq === "number"
+			) {
+				return {
+					kind: "session",
+					sourceRef: typeof parsed.sourceRef === "string" ? parsed.sourceRef : sourceRef,
+					sessionId: parsed.sessionId,
+					threadId: parsed.threadId,
+					agentId: parsed.agentId,
+					seq: parsed.seq,
+				};
+			}
 		} catch {
 			// Fall through to the source-derived drill-down.
 		}
 	}
 	if (sourceKind === "file") throw new MemoryError("parse_error", `evidence ${sourceRef} has no file drill-down`);
-	throw new MemoryError("parse_error", `evidence ${sourceRef} has no control drill-down`);
+	if (sourceKind === "control")
+		throw new MemoryError("parse_error", `evidence ${sourceRef} has no control drill-down`);
+	if (sourceKind === "message")
+		throw new MemoryError("parse_error", `evidence ${sourceRef} has no message drill-down`);
+	throw new MemoryError("parse_error", `evidence ${sourceRef} has no session drill-down`);
 }
 
 function mapSource(row: EvidenceRow): EvidenceSourceRef {
@@ -120,6 +161,42 @@ function mapSource(row: EvidenceRow): EvidenceSourceRef {
 			kind: "file",
 			ref: row.source_ref as `file:${string}`,
 			path: row.source_path ?? "",
+			sha256: row.source_hash,
+			updatedAt: row.source_updated_at ?? row.updated_at,
+		};
+	}
+	if (row.source_kind === "message") {
+		const drillDown = parseDrillDown(row.drill_down_json, "message", row.source_ref);
+		if (drillDown.kind !== "message")
+			throw new MemoryError("parse_error", `evidence ${row.source_ref} is not message`);
+		let seq = 0;
+		try {
+			const metadata = JSON.parse(row.metadata_json ?? "{}") as { seq?: unknown };
+			if (typeof metadata.seq === "number") seq = metadata.seq;
+		} catch {
+			// Missing metadata only loses the source seq; the anchor still resolves.
+		}
+		return {
+			kind: "message",
+			ref: row.source_ref as `message:${string}`,
+			threadId: drillDown.threadId,
+			messageId: drillDown.messageId,
+			seq,
+			sha256: row.source_hash,
+			updatedAt: row.source_updated_at ?? row.updated_at,
+		};
+	}
+	if (row.source_kind === "session") {
+		const drillDown = parseDrillDown(row.drill_down_json, "session", row.source_ref);
+		if (drillDown.kind !== "session")
+			throw new MemoryError("parse_error", `evidence ${row.source_ref} is not session`);
+		return {
+			kind: "session",
+			ref: row.source_ref as `session:${string}`,
+			sessionId: drillDown.sessionId,
+			threadId: drillDown.threadId,
+			agentId: drillDown.agentId,
+			seq: drillDown.seq,
 			sha256: row.source_hash,
 			updatedAt: row.source_updated_at ?? row.updated_at,
 		};
@@ -199,7 +276,7 @@ export class MemoryRecall {
 				stale: true,
 				degraded: true,
 				reasons: ["index_never_run"],
-				counts: { evidence: 0, file: 0, control: 0 },
+				counts: { evidence: 0, file: 0, control: 0, message: 0, session: 0 },
 			};
 		}
 		const latest = this.memory.database
@@ -286,19 +363,31 @@ export class MemoryRecall {
 		return row ?? null;
 	}
 
-	private counts(collectionId: string): { evidence: number; file: number; control: number } {
+	private counts(collectionId: string): {
+		evidence: number;
+		file: number;
+		control: number;
+		message: number;
+		session: number;
+	} {
 		const row = this.memory.database
 			.prepare(
 				`SELECT COUNT(*) AS evidence,
 					COALESCE(SUM(CASE WHEN source_kind = 'file' THEN 1 ELSE 0 END), 0) AS file,
-					COALESCE(SUM(CASE WHEN source_kind = 'control' THEN 1 ELSE 0 END), 0) AS control
+					COALESCE(SUM(CASE WHEN source_kind = 'control' THEN 1 ELSE 0 END), 0) AS control,
+					COALESCE(SUM(CASE WHEN source_kind = 'message' THEN 1 ELSE 0 END), 0) AS message,
+					COALESCE(SUM(CASE WHEN source_kind = 'session' THEN 1 ELSE 0 END), 0) AS session
 				 FROM evidence_items WHERE collection_id = ?`,
 			)
-			.get(collectionId) as { evidence?: number; file?: number; control?: number } | undefined;
+			.get(collectionId) as
+			| { evidence?: number; file?: number; control?: number; message?: number; session?: number }
+			| undefined;
 		return {
 			evidence: Number(row?.evidence ?? 0),
 			file: Number(row?.file ?? 0),
 			control: Number(row?.control ?? 0),
+			message: Number(row?.message ?? 0),
+			session: Number(row?.session ?? 0),
 		};
 	}
 
@@ -321,7 +410,7 @@ export class MemoryRecall {
 					.prepare(
 						`SELECT e.anchor, e.kind, e.status, e.title, e.summary, e.keywords, e.source_kind, e.source_ref,
 							e.source_path, e.source_hash, e.source_updated_at, e.provenance_tier, e.drill_down_json,
-							e.updated_at, -bm25(evidence_fts) AS score
+							e.metadata_json, e.updated_at, -bm25(evidence_fts) AS score
 						 FROM evidence_fts JOIN evidence_items e ON e.rowid = evidence_fts.rowid
 						 WHERE evidence_fts MATCH ? AND e.collection_id = ?${kindClause}
 						 ORDER BY bm25(evidence_fts) LIMIT ?`,
@@ -342,7 +431,7 @@ export class MemoryRecall {
 			const rows = this.memory.database
 				.prepare(
 					`SELECT anchor, kind, status, title, summary, keywords, source_kind, source_ref, source_path,
-						source_hash, source_updated_at, provenance_tier, drill_down_json, updated_at, 0.5 AS score
+						source_hash, source_updated_at, provenance_tier, drill_down_json, metadata_json, updated_at, 0.5 AS score
 					 FROM evidence_items e
 					 WHERE e.collection_id = ? AND (e.title LIKE ? ESCAPE '\\' OR e.summary LIKE ? ESCAPE '\\' OR e.content LIKE ? ESCAPE '\\')${kindClause}
 					 ORDER BY e.updated_at DESC LIMIT ?`,
@@ -428,6 +517,63 @@ export class MemoryRecall {
 				return { stale: true, reasons: ["source_missing"] };
 			}
 		}
+		if (source.kind === "message") {
+			const controlDb = this.options.controlDb;
+			if (!controlDb) return { stale: false, reasons: [] };
+			try {
+				const row = controlDb
+					.prepare(
+						`SELECT m.id, m.thread_id, m.seq, m.author_kind, m.author_id, m.body_md, m.updated_at,
+							m.deleted_at, t.deleted_at AS thread_deleted_at
+						 FROM messages m JOIN threads t ON t.id = m.thread_id
+						 WHERE m.id = ? AND m.thread_id = ?`,
+					)
+					.get(source.messageId, source.threadId) as
+					| {
+							id: string;
+							thread_id: string;
+							seq: number;
+							author_kind: "user" | "agent" | "system";
+							author_id: string;
+							body_md: string;
+							updated_at: number;
+							deleted_at: number | null;
+							thread_deleted_at: number | null;
+					  }
+					| undefined;
+				if (!row) return { stale: true, reasons: ["source_missing"] };
+				if (row.deleted_at !== null || row.thread_deleted_at !== null) {
+					return { stale: true, reasons: ["source_deleted"] };
+				}
+				return messageSourceHash(row) === source.sha256
+					? { stale: false, reasons: [] }
+					: { stale: true, reasons: ["source_changed"] };
+			} catch {
+				return { stale: true, reasons: ["source_check_failed"] };
+			}
+		}
+		if (source.kind === "session") {
+			const controlDb = this.options.controlDb;
+			if (!controlDb) return { stale: false, reasons: [] };
+			try {
+				const row = controlDb
+					.prepare(
+						`SELECT sa.digest_json, sa.transcript_json, t.deleted_at AS thread_deleted_at
+						 FROM session_artifacts sa JOIN threads t ON t.id = sa.thread_id
+						 WHERE sa.session_id = ?`,
+					)
+					.get(source.sessionId) as
+					| { digest_json: string; transcript_json: string; thread_deleted_at: number | null }
+					| undefined;
+				if (!row) return { stale: true, reasons: ["source_missing"] };
+				if (row.thread_deleted_at !== null) return { stale: true, reasons: ["source_deleted"] };
+				return sessionSourceHash(row) === source.sha256
+					? { stale: false, reasons: [] }
+					: { stale: true, reasons: ["source_changed"] };
+			} catch {
+				return { stale: true, reasons: ["source_check_failed"] };
+			}
+		}
 		return { stale: false, reasons: ["control_source_retired"] };
 	}
 
@@ -436,7 +582,7 @@ export class MemoryRecall {
 		const row = this.memory.database
 			.prepare(
 				`SELECT anchor, kind, status, title, summary, keywords, source_kind, source_ref, source_path,
-					source_hash, source_updated_at, provenance_tier, drill_down_json, updated_at
+					source_hash, source_updated_at, provenance_tier, drill_down_json, metadata_json, updated_at
 				 FROM evidence_items WHERE anchor = ?`,
 			)
 			.get(anchor) as EvidenceRow | undefined;

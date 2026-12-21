@@ -1,4 +1,13 @@
-import type { Coverage, EvidenceKind, RetrievalTrigger } from "../memory/contract.ts";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type {
+	Coverage,
+	EvidenceKind,
+	MemoryIndexScope,
+	MemoryIndexSource,
+	RetrievalTrigger,
+} from "../memory/contract.ts";
 import { type MemoryDatabase, openMemoryDatabase, resolveMemoryDatabasePath } from "../memory/database.ts";
 import { MemoryError } from "../memory/errors.ts";
 import { MemoryIndexer } from "../memory/indexer.ts";
@@ -48,7 +57,7 @@ function syntheticCoverage(reason: string): Coverage {
 		stale: true,
 		degraded: true,
 		reasons: [reason],
-		counts: { evidence: 0, file: 0, control: 0 },
+		counts: { evidence: 0, file: 0, control: 0, message: 0, session: 0 },
 	};
 }
 
@@ -80,6 +89,15 @@ function parseTrigger(value: string | undefined): RetrievalTrigger | undefined {
 	return value as RetrievalTrigger;
 }
 
+function parseScope(args: ParsedArgs): MemoryIndexScope | undefined {
+	const raw = option(args, "scope");
+	if (raw === undefined) return undefined;
+	if (raw !== "file" && raw !== "message" && raw !== "session" && raw !== "all") {
+		throw new MemoryError("invalid_input", "--scope must be one of file|message|session|all");
+	}
+	return raw;
+}
+
 function limit(args: ParsedArgs): number | undefined {
 	const raw = option(args, "limit");
 	if (raw === undefined) return undefined;
@@ -101,7 +119,7 @@ function writeCoverage(coverage: Coverage): void {
 		`coverage: scope=${coverage.scope} indexStatus=${coverage.indexStatus} stale=${coverage.stale} degraded=${coverage.degraded}`,
 	);
 	writeLine(
-		`counts: evidence=${coverage.counts.evidence} file=${coverage.counts.file} control=${coverage.counts.control}`,
+		`counts: evidence=${coverage.counts.evidence} file=${coverage.counts.file} message=${coverage.counts.message} session=${coverage.counts.session} control=${coverage.counts.control}`,
 	);
 	if (coverage.reasons.length > 0) writeLine(`reasons: ${coverage.reasons.join(",")}`);
 }
@@ -136,6 +154,7 @@ export function runMemoryCommand(argv: readonly string[]): number {
 	const [subcommand] = args.positionals;
 	if (!subcommand || subcommand === "help") {
 		writeLine("usage: superagentteam memory <index|status|recall|read|trigger> [options]");
+		writeLine("  index options: --repo <dir> --scope file|message|session|all --full --redact-secrets");
 		return 0;
 	}
 	if (subcommand === "index") return runIndex(args, json);
@@ -150,26 +169,55 @@ function runIndex(args: ParsedArgs, json: boolean): number {
 	const data = dataDir(args);
 	const root = option(args, "repo") ?? process.cwd();
 	const path = memoryPath(args);
+	const scope = parseScope(args);
+	const controlPath = join(data, "f018.db");
+	const hasControl = existsSync(controlPath);
+	let sources: MemoryIndexSource[];
+	if (scope === "all") {
+		if (!hasControl) {
+			throw new MemoryError("memory_unavailable", `control database not found: ${controlPath}`, {
+				details: { reason: "control_db_absent" },
+			});
+		}
+		sources = ["file", "message", "session"];
+	} else if (scope !== undefined) {
+		if (scope !== "file" && !hasControl) {
+			throw new MemoryError("memory_unavailable", `control database not found: ${controlPath}`, {
+				details: { reason: "control_db_absent" },
+			});
+		}
+		sources = [scope];
+	} else {
+		sources = hasControl ? ["file", "message", "session"] : ["file"];
+	}
 	const memory = openMemoryDatabase({ path });
+	let controlDb: DatabaseSync | null = null;
 	try {
+		controlDb = hasControl && sources.some((source) => source !== "file") ? new DatabaseSync(controlPath) : null;
+		if (controlDb) controlDb.exec("PRAGMA busy_timeout = 5000");
 		const summary = new MemoryIndexer(memory, {
 			root,
 			dataDir: data,
 			mode: flag(args, "full") ? "full" : "incremental",
 			secretMode: flag(args, "redact-secrets") ? "redact" : "skip",
+			sources,
+			...(controlDb ? { controlDb } : {}),
 		}).run();
 		if (json) writeJson({ memoryDb: path, ...summary });
 		else {
 			writeLine(
 				`indexed ${summary.sourceCount} sources (${summary.skippedCount} unchanged) in ${summary.endedAt - summary.startedAt}ms`,
 			);
-			writeLine(`status: ${summary.status}; errors: ${summary.errorCount}; file=${summary.counts.file}`);
+			writeLine(
+				`status: ${summary.status}; errors: ${summary.errorCount}; file=${summary.counts.file} message=${summary.counts.message} session=${summary.counts.session}`,
+			);
 			for (const error of summary.errors)
 				writeLine(`  ${error.errorKind}: ${error.sourcePath ?? "-"} ${error.detail}`);
 		}
 		return 0;
 	} finally {
 		memory.close();
+		controlDb?.close();
 	}
 }
 

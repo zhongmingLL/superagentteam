@@ -37,6 +37,11 @@ Context 管理是判断，不是反射。警告是让你检查工作状态的提
 ## Memory 与 skill
 
 - 先读真相源，再从聊天记忆召回。
+- 工具：`superagentteam_search_evidence`（历史证据，scope `docs` / `threads` / `sessions`）、
+  `superagentteam_memory_read`（按 anchor 打开原文）、`superagentteam_list_recent`（零先验浏览）。
+- turn context 里的 `### Memory cues` 只是有界索引指针（≤6 条 / ≤1.5KB，已排除当前 thread
+  窗口）：先 drill 原文再依赖；无索引/过期时可能不出现，不要当成“没有历史”。
+- 记忆只读：持久知识写 `docs/lessons/` / feature doc / thread message，由索引回读。
 - 用有界 memory search / drill 工具；不要倾倒整段历史。
 - 加载与任务匹配的最小 skill，并保持 base / domain 边界清楚。
 

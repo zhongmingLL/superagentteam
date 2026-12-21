@@ -55,6 +55,18 @@ export {
 	retrieveForTrigger,
 	triggerKinds,
 } from "./memory/triggers.ts";
+export {
+	MEMORY_CUES_FOOTER,
+	MEMORY_CUES_HEADER,
+	MEMORY_CUES_MAX_BYTES,
+	MEMORY_CUES_MAX_ITEMS,
+	type MemoryCueBuildResult,
+	type MemoryCueInput,
+	MemoryCueService,
+	type MemoryCueServiceDeps,
+	renderMemoryCues,
+	resolveTriggerForStage,
+} from "./memory/turn-cues.ts";
 export * from "./observability/index.ts";
 export { ControlError, type ControlErrorCode } from "./shared/control/errors.ts";
 export { DaemonError, type DaemonErrorCode } from "./shared/errors.ts";

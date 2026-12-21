@@ -47,6 +47,8 @@ export interface SearchOptions {
 	readonly sourceKinds?: readonly EvidenceSourceKind[];
 	/** F109.2: restrict message/session evidence to one thread; file evidence is unaffected. */
 	readonly threadId?: string;
+	/** F109.3: exclude one thread's messages/sessions (current-thread window is already in turn context). */
+	readonly excludeThreadId?: string;
 	/** F109.2: message/session evidence must belong to this owner; file evidence stays project-visible. */
 	readonly ownerId?: string;
 }
@@ -544,6 +546,7 @@ export class MemoryRecall {
 			readonly sourceKinds?: readonly EvidenceSourceKind[];
 			readonly ownerId?: string;
 			readonly threadId?: string;
+			readonly excludeThreadId?: string;
 		},
 	): { sql: string; params: Array<string | number> } {
 		const clauses: string[] = ["e.collection_id = ?"];
@@ -565,6 +568,10 @@ export class MemoryRecall {
 		if (options.threadId) {
 			clauses.push(`(e.source_kind = 'file' OR json_extract(e.metadata_json, '$.threadId') = ?)`);
 			params.push(options.threadId);
+		}
+		if (options.excludeThreadId) {
+			clauses.push(`(e.source_kind = 'file' OR json_extract(e.metadata_json, '$.threadId') <> ?)`);
+			params.push(options.excludeThreadId);
 		}
 		return { sql: clauses.join(" AND "), params };
 	}

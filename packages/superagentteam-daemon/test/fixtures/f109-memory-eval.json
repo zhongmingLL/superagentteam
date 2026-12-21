@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "description": "F109.3 deterministic retrieval eval (docs + thread messages + sealed sessions; no LLM or network)",
+  "user": "u-eval",
+  "docs": [
+    {
+      "path": "docs/features/F109.md",
+      "title": "F109 memory redesign",
+      "content": "thread-first evidence memory redesign docs anchor"
+    },
+    {
+      "path": "docs/decisions/020-memory.md",
+      "title": "ADR 020 memory architecture",
+      "content": "independent derived index rebuildable from canonical sources"
+    },
+    {
+      "path": "docs/plans/0090-f109.1.md",
+      "title": "F109.1 plan",
+      "content": "schema v2 message session cursors incremental"
+    },
+    {
+      "path": "docs/lessons/L-001.md",
+      "title": "Lesson review gate",
+      "content": "exact head verdict required for approval"
+    },
+    {
+      "path": "docs/architecture/memory.md",
+      "title": "Memory architecture",
+      "content": "evidence first recall with drill down windows"
+    },
+    {
+      "path": "docs/reports/f109.md",
+      "title": "F109 report",
+      "content": "merge runtime bootSequence backup integrity"
+    }
+  ],
+  "threads": [
+    {
+      "id": "t-eval-1",
+      "title": "Polling plan",
+      "messages": [{ "id": "m-eval-1", "content": "choose polling over webhook for CI checks" }]
+    },
+    {
+      "id": "t-eval-2",
+      "title": "Review findings",
+      "messages": [{ "id": "m-eval-2", "content": "finding P2 exact head mismatch verdict" }]
+    },
+    {
+      "id": "t-eval-3",
+      "title": "Memory schema",
+      "messages": [{ "id": "m-eval-3", "content": "cursors lastSeq updatedAt design" }]
+    },
+    {
+      "id": "t-eval-4",
+      "title": "Turn context",
+      "messages": [{ "id": "m-eval-4", "content": "bounded recall stage trigger budget" }]
+    },
+    {
+      "id": "t-eval-5",
+      "title": "Runtime deploy",
+      "messages": [{ "id": "m-eval-5", "content": "bootSequence backup integrity deployed" }]
+    }
+  ],
+  "sessions": [
+    { "id": "s-eval-1", "threadId": "t-eval-3", "agentId": "a-eval", "text": "sealed session cursor migration decision" },
+    { "id": "s-eval-2", "threadId": "t-eval-4", "agentId": "a-eval", "text": "sealed session cue budget review" },
+    { "id": "s-eval-3", "threadId": "t-eval-2", "agentId": "a-eval", "text": "sealed session verdict discussion" },
+    { "id": "s-eval-4", "threadId": "t-eval-5", "agentId": "a-eval", "text": "sealed session runtime rollback" }
+  ],
+  "queries": [
+    { "id": "docs-f109", "query": "thread-first evidence memory", "scope": "docs", "expectAny": ["file:docs/features/F109.md"] },
+    { "id": "docs-adr", "query": "independent derived index rebuildable", "scope": "docs", "expectAny": ["file:docs/decisions/020-memory.md"] },
+    { "id": "docs-plan", "query": "schema v2 cursors incremental", "scope": "docs", "expectAny": ["file:docs/plans/0090-f109.1.md"] },
+    { "id": "docs-lesson", "query": "exact head verdict approval", "scope": "docs", "expectAny": ["file:docs/lessons/L-001.md"] },
+    { "id": "docs-arch", "query": "evidence first drill down", "scope": "docs", "expectAny": ["file:docs/architecture/memory.md"] },
+    { "id": "docs-report", "query": "merge runtime bootSequence backup", "scope": "docs", "expectAny": ["file:docs/reports/f109.md"] },
+    { "id": "thread-polling", "query": "polling webhook CI", "scope": "threads", "expectAny": ["message:t-eval-1#m-eval-1"] },
+    { "id": "thread-review", "query": "exact head mismatch finding", "scope": "threads", "expectAny": ["message:t-eval-2#m-eval-2"] },
+    { "id": "thread-schema", "query": "cursors lastSeq updatedAt", "scope": "threads", "expectAny": ["message:t-eval-3#m-eval-3"] },
+    { "id": "thread-cues", "query": "bounded recall stage trigger", "scope": "threads", "expectAny": ["message:t-eval-4#m-eval-4"] },
+    { "id": "thread-runtime", "query": "bootSequence backup integrity", "scope": "threads", "expectAny": ["message:t-eval-5#m-eval-5"] },
+    { "id": "session-cursor", "query": "sealed session cursor migration", "scope": "sessions", "expectAny": ["session:s-eval-1"] },
+    { "id": "session-cue", "query": "sealed session cue budget", "scope": "sessions", "expectAny": ["session:s-eval-2"] },
+    { "id": "session-verdict", "query": "sealed session verdict discussion", "scope": "sessions", "expectAny": ["session:s-eval-3"] },
+    { "id": "session-runtime", "query": "sealed session runtime rollback", "scope": "sessions", "expectAny": ["session:s-eval-4"] },
+    { "id": "all-memory", "query": "thread-first memory", "scope": "all", "expectAny": ["file:docs/features/F109.md", "message:t-eval-3#m-eval-3"] },
+    { "id": "all-cursors", "query": "cursors updatedAt incremental", "scope": "all", "expectAny": ["file:docs/plans/0090-f109.1.md", "message:t-eval-3#m-eval-3"] },
+    { "id": "all-budget", "query": "bounded recall budget", "scope": "all", "expectAny": ["message:t-eval-4#m-eval-4", "session:s-eval-2"] },
+    { "id": "all-runtime", "query": "bootSequence backup runtime", "scope": "all", "expectAny": ["file:docs/reports/f109.md", "message:t-eval-5#m-eval-5"] },
+    { "id": "all-verdict", "query": "exact head verdict", "scope": "all", "expectAny": ["file:docs/lessons/L-001.md", "message:t-eval-2#m-eval-2"] }
+  ],
+  "negativeQueries": [
+    { "id": "neg-absent", "query": "zqxnonexistenttoken", "scope": "all" },
+    { "id": "neg-cjk", "query": "月球基地不存在", "scope": "all" },
+    { "id": "neg-code", "query": "qwertyasdfzxcv", "scope": "docs" }
+  ]
+}

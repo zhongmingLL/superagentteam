@@ -13,7 +13,8 @@ source_decision: "operator 2026-12-21「下一个memory相关的，之前在task
 # F109: Memory 重新设计 — thread-first 证据记忆（Clowder 调研）
 
 > **Status: in-progress — operator 2026-12-21 Design Gate 通过（六项全按推荐）；F109.1 索引基座
-> 已实现（待 review/merge），F109.2 / F109.3 未开工。**
+> implemented & deployed（PR #568 merged `b4dfe3e3b`，reviewed exact HEAD `29e8e4598`，砚砚
+> approve 无 P1/P2；CI 7/7；runtime bootSequence 284）；F109.2 / F109.3 未开工。**
 > 旧 task-first 设计：`docs/features/F012-w6a-memory-evidence.md` /
 > `docs/architecture/memory-schema.md`；Clowder 对照见 §2。
 
@@ -249,7 +250,7 @@ lastActiveAt / session sealedAt）；threads 项带 `threadId` + title + 最近�
 
 | Phase | 内容 | 出口 |
 |---|---|---|
-| F109.1 索引基座 | `memory.db` v2 additive（message/session source + cursors）；message / session indexer；daemon 增量刷新；coverage/stale/prune；测试 | ✅ 实现完成（待 review/merge）：`memory index` 重建覆盖三源；增量正确；旧数据不丢 |
+| F109.1 索引基座 | `memory.db` v2 additive（message/session source + cursors）；message / session indexer；daemon 增量刷新；coverage/stale/prune；测试 | ✅ implemented — PR #568 merged `b4dfe3e3b`（reviewed exact HEAD `29e8e4598`，砚砚 approve 无 P1/P2；CI 7/7）；runtime 已部署 `b4dfe3e3b`（bootSequence 284，boot 自动刷新 memory.db v2：file 433 / message 426 / session 1） |
 | F109.2 A2A 工具 | `search_evidence` / `memory_read` / `list_recent` 注册 + credential + control + guideline + L0 + golden；`thread_context`/`get_workflow_sop` 不重复 | agent 在 A2A 中可查历史证据并 drill 原文 |
 | F109.3 Turn context + eval | stage-trigger bounded recall 注入；`superagentteam-context` skill 更新；评测 fixture + 真实 dogfood | 每轮有界 cue；hit@5 / drill 可回归 |
 | F109.4（v2，另行立项） | `graph_resolve`、hybrid embeddings、SOP memory namespace、collections/library、lifecycle metrics、Perspective、Hub UI | 按需 |
@@ -298,5 +299,10 @@ operator 2026-12-21 通过 Decision Packet 拍板：**六项全部按推荐执�
   并覆盖三源；显式 scope 需要 control DB 缺失时 fail closed；`status` 输出三源 counts。
 - **AC-F109.1**：`memory index` 重建三源 ✓；增量/删除/restore 正确 ✓；v1 旧数据不丢 ✓；
   secret 不泄漏 ✓；daemon boot/seal 刷新链路 ✓；`test/f109-memory.test.ts` 7 tests + CLI 2 tests。
+- **合并与部署**：PR #568 merged `b4dfe3e3b`（merge tree `36aa50d5c` 与 PR head tree 一致；
+  reviewed exact HEAD `29e8e4598`，砚砚 approve 无 P1/P2；CI 7/7 run `50734669232`）；
+  post-merge push CI `50735174915` success；runtime 已部署 `b4dfe3e3b`（bootSequence 284，
+  health ready，web/threads 200，write path ok；无 control migration；部署前备份
+  `f018.db.bak-f109.1-runtime-20261221T052636Z`，integrity ok）。
 
 [宪宪/deepseek-flash🐾]

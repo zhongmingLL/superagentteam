@@ -12,6 +12,7 @@ export interface ApprovalCardProps {
 	onDecide?: (decision: ApprovalDecisionChoice, reason?: string) => Promise<void>;
 	onOpenNeedsMe?: () => void;
 	onJumpToMessage?: (messageId: string) => void;
+	onOpenThread?: (threadId: string) => void;
 	onNotify?: () => Promise<string>;
 	onMaterialize?: () => Promise<void>;
 }
@@ -56,6 +57,7 @@ export function ApprovalCard({
 	onDecide,
 	onOpenNeedsMe,
 	onJumpToMessage,
+	onOpenThread,
 	onNotify,
 	onMaterialize,
 }: ApprovalCardProps) {
@@ -71,6 +73,8 @@ export function ApprovalCard({
 	const requester = approval.requester.displayName ?? approval.requester.agentId;
 	const receiptMessageId = approval.receiptMessageId;
 	const originMessageId = approval.navigation.originMessageId;
+	const materializedRef = approval.materialization?.ref;
+	const isThreadProposal = approval.proposal?.kind === "thread";
 
 	const submit = async (decision: ApprovalDecisionChoice): Promise<void> => {
 		if (!onDecide || submitting) return;
@@ -138,7 +142,7 @@ export function ApprovalCard({
 				<h4>批准后会怎样</h4>
 				<p>{approval.impact}</p>
 			</section>
-			{approval.proposal ? (
+			{approval.proposal?.kind === "scheduler" ? (
 				<section className="st-approval-proposal">
 					<h4>定时任务提案</h4>
 					{approval.proposal.action === "create" ? (
@@ -168,31 +172,58 @@ export function ApprovalCard({
 					)}
 				</section>
 			) : null}
+			{approval.proposal?.kind === "thread" ? (
+				<section className="st-approval-proposal">
+					<h4>新 Thread 提案</h4>
+					<p>项目：{approval.proposal.projectPath}</p>
+					<p>
+						首选 Agent：
+						{approval.proposal.preferredAgents.length > 0
+							? approval.proposal.preferredAgents.join("、")
+							: "未指定（仅保留 seed 消息）"}
+					</p>
+					<p>来源：{approval.source.threadTitle ?? approval.source.threadId}</p>
+					{approval.proposal.initialMessage ? (
+						<pre className="st-approval-proposal-content">{approval.proposal.initialMessage}</pre>
+					) : null}
+				</section>
+			) : null}
 			{approval.proposal && (approval.resolution === "accepted" || approval.materialization?.state === "failed") ? (
 				<section className="st-approval-materialization" aria-live="polite">
-					<h4>执行结果</h4>
+					<h4>{isThreadProposal ? "创建结果" : "执行结果"}</h4>
 					{approval.materialization?.state === "succeeded" ? (
-						<p className="is-success">已执行 · {approval.materialization.ref ?? "done"}</p>
+						<>
+							<p className="is-success">
+								{isThreadProposal ? "已创建" : "已执行"} · {materializedRef ?? "done"}
+							</p>
+							{isThreadProposal && materializedRef && onOpenThread ? (
+								<button type="button" className="st-button" onClick={() => onOpenThread(materializedRef)}>
+									打开新 Thread
+								</button>
+							) : null}
+						</>
 					) : approval.materialization?.state === "failed" ? (
 						<>
-							<p className="is-error">执行失败：{approval.materialization.error ?? "unknown"}</p>
+							<p className="is-error">
+								{isThreadProposal ? "创建失败" : "执行失败"}：{approval.materialization.error ?? "unknown"}
+							</p>
 							{onMaterialize ? (
 								<button type="button" className="st-button" disabled={materializing} onClick={() => void materialize()}>
-									{materializing ? "重试中…" : "重试执行"}
+									{materializing ? "重试中…" : isThreadProposal ? "重试创建" : "重试执行"}
 								</button>
 							) : null}
 						</>
 					) : approval.materialization?.state === "not_started" ? (
 						<>
-							<p>执行尚未开始。</p>
+							<p>{isThreadProposal ? "创建尚未开始。" : "执行尚未开始。"}</p>
 							{onMaterialize ? (
 								<button type="button" className="st-button" disabled={materializing} onClick={() => void materialize()}>
-									{materializing ? "执行中…" : "执行"}
+									{materializing ? (isThreadProposal ? "创建中…" : "执行中…") : isThreadProposal ? "创建" : "执行"}
 								</button>
 							) : null}
 						</>
 					) : (
-						<p>执行中…</p>
+						<p>{isThreadProposal ? "创建中…" : "执行中…"}</p>
 					)}
 					{materializeError ? <p className="st-error">{materializeError}</p> : null}
 				</section>
@@ -248,7 +279,13 @@ export function ApprovalCard({
 					) : null}
 					{mode === "approve" ? (
 						<div className="st-approval-confirm">
-							<p className="st-approval-caution">批准只记录决定，不会自动执行；requester 仍要自己执行并核对结果。</p>
+							<p className="st-approval-caution">
+								{isThreadProposal
+									? "批准后系统会创建新 Thread；请确认标题、项目归属和首选 Agent 正确。"
+									: approval.proposal?.kind === "scheduler"
+										? "批准后系统会执行定时任务变更；请确认触发时间与目标正确。"
+										: "批准只记录决定，不会自动执行；requester 仍要自己执行并核对结果。"}
+							</p>
 							<textarea
 								value={reason}
 								onChange={(event) => setReason(event.target.value)}

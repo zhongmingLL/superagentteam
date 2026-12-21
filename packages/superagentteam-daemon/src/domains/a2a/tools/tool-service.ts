@@ -74,6 +74,7 @@ import {
 	type TaskUpdateOptions,
 	type TaskWaitBaselineProvider,
 } from "../../tasks/index.ts";
+import { buildThreadProposalApproval, ThreadProposalError } from "../../threads/proposal.ts";
 import type { ThreadStore, UpdateSopStageBulletinInput } from "../../threads/store.ts";
 import type { LoopGuardService } from "../loop-guard.ts";
 
@@ -112,6 +113,7 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"get_approval",
 	"withdraw_approval",
 	"propose_schedule",
+	"propose_thread",
 	"record_sop_gate",
 	"request_review",
 	"ack_review_request",
@@ -1806,6 +1808,38 @@ export class A2AToolService {
 			);
 		} catch (error) {
 			if (error instanceof SchedulerProposalError) fail("invalid_input", error.message);
+			throw error;
+		}
+		const result = this.deps.approvals.request(draft.input, {
+			userId: ctx.userId,
+			agentId: ctx.callerAgentId,
+			threadId: ctx.threadId,
+			turnExecutionId: ctx.callerTurnExecutionId,
+			toolCallId: ctx.piExtToolCallId,
+			triggerMessageId: ctx.triggerMessageId ?? null,
+		});
+		return {
+			status: "open",
+			approvalId: result.approval.approval_id,
+			revision: result.approval.revision,
+			cardMessageId: result.approval.card_message_id,
+			expiresAt: result.approval.expires_at,
+			proposal: draft.proposal,
+			deduped: result.deduped,
+			replayed: result.replayed,
+		};
+	}
+
+	proposeThread(ctx: A2AToolContext, input: Record<string, unknown>): Record<string, unknown> {
+		let draft: ReturnType<typeof buildThreadProposalApproval>;
+		try {
+			draft = buildThreadProposalApproval(
+				input,
+				{ threadId: ctx.threadId, userId: ctx.userId, callerAgentId: ctx.callerAgentId },
+				{ threads: this.deps.threads, registry: this.deps.registry },
+			);
+		} catch (error) {
+			if (error instanceof ThreadProposalError) fail("invalid_input", error.message);
 			throw error;
 		}
 		const result = this.deps.approvals.request(draft.input, {

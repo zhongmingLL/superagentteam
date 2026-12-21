@@ -31,6 +31,7 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_get_approval",
 	"superagentteam_withdraw_approval",
 	"superagentteam_propose_schedule",
+	"superagentteam_propose_thread",
 	"superagentteam_record_sop_gate",
 	"superagentteam_request_review",
 	"superagentteam_ack_review_request",
@@ -62,6 +63,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
 	"After a hold wake, re-evaluate nextStep against the current thread and user instructions; do not blindly execute a stale instruction.",
 	"Use superagentteam_request_approval when a concrete action or plan needs an operator decision. Never fabricate approval cards with rich blocks or plain text; text asking for approval is not a durable request.",
+	"Use superagentteam_propose_thread when work needs its own thread; it only creates an operator approval card and never creates the thread directly. Approval materializes the thread with a requester-authored seed message and preferred agents. A GitHub target repo is not a local projectPath; pass projectPath explicitly when the source thread is in another project.",
 	"To get the operator's attention, put @operator at the start of a line in your ordinary final response; it appears in Needs Me. This is an attention marker, not A2A routing, and no tool call is needed. An @ mention inside ordinary prose does not create an attention item.",
 	"An approval is a decision request, not a Task, custody, or action lease. Acceptance is not execution: verify the decision receipt and execute the action yourself.",
 	"Do not request approval for status updates, ordinary questions, or permissions you already have.",
@@ -884,6 +886,29 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 					required: ["action", "rationale", "triggerId"],
 				},
 			],
+		},
+	},
+	{
+		name: "superagentteam_propose_thread",
+		description:
+			"Propose a new thread for operator approval instead of creating it directly. Creates an approval card in the current thread and a Needs Me item; acceptance materializes a new thread with projectPath, preferredAgents, and a requester-authored seed message. Omit projectPath to inherit the current thread's workspace; omit preferredAgents to default to the caller agent, or pass [] for none. Use for independent issues, subtasks, or features that need their own context, not for a thread the operator can create directly without agent work.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["title", "why"],
+			properties: {
+				title: { type: "string", minLength: 1, maxLength: 200 },
+				why: { type: "string", minLength: 1, maxLength: 2_000 },
+				projectPath: { type: "string", minLength: 1, maxLength: 500 },
+				initialMessage: { type: "string", minLength: 1, maxLength: 4_000 },
+				preferredAgents: {
+					type: "array",
+					items: { type: "string", minLength: 1, maxLength: 200 },
+					maxItems: 10,
+				},
+				expiresInMs: { type: "integer", minimum: 300_000, maximum: 2_592_000_000 },
+				supersedesApprovalId: { type: "string", minLength: 1, maxLength: 200 },
+			},
 		},
 	},
 	{

@@ -45,7 +45,7 @@ export const VOTES_DOWN = [
 ] as const;
 
 export const votesMigration: ControlMigration = {
-	version: 31,
+	version: 32,
 	name: "votes",
 	up: [...VOTES_UP],
 	down: [...VOTES_DOWN],

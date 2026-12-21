@@ -458,6 +458,9 @@ export class A2AControlServer {
 				case "superagentteam_propose_thread":
 					result = this.deps.a2aTools.proposeThread(ctx, input);
 					break;
+				case "superagentteam_propose_session_handoff":
+					result = this.deps.a2aTools.proposeSessionHandoff(ctx, input);
+					break;
 			}
 			span?.setStatus("ok");
 			return result;

@@ -36,6 +36,7 @@ import { InvocationTracker } from "../domains/queue/tracker/index.ts";
 import { RichBlockService } from "../domains/rich-blocks/service.ts";
 import { MessageWakeHandler, SchedulerService, SchedulerStore } from "../domains/scheduler/index.ts";
 import { SessionArtifactStore } from "../domains/sessions/artifacts.ts";
+import { SessionHandoffStore } from "../domains/sessions/handoff.ts";
 import { SessionSealService } from "../domains/sessions/seal-service.ts";
 import { AgentSessionStore } from "../domains/sessions/store.ts";
 import {
@@ -119,6 +120,7 @@ export interface A2ARuntime {
 	sessions: AgentSessionStore;
 	sessionArtifacts: SessionArtifactStore;
 	sessionSeal: SessionSealService;
+	sessionHandoffs: SessionHandoffStore;
 	credentials: InvocationCredentialStore;
 	drafts: ResponseDraftStore;
 	multiMention: MultiMentionStore;
@@ -185,6 +187,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 	const readState = new AgentReadStateStore(db);
 	const sessions = new AgentSessionStore(db);
 	const sessionArtifacts = new SessionArtifactStore(db);
+	const sessionHandoffs = new SessionHandoffStore(db);
 	const credentials = new InvocationCredentialStore(db);
 	const drafts = new ResponseDraftStore(db);
 	const multiMention = new MultiMentionStore(db);
@@ -365,6 +368,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		onQueueAdmitted: deps.onQueueAdmitted,
 		clock,
 		schedulerProposals: { store: schedulerStore, threads, registry: deps.registry, tasks: taskStore },
+		sessionHandoff: { seal: sessionSeal, store: sessionHandoffs },
 	});
 	const memoryTools = new MemoryToolService({
 		controlDb: db,
@@ -401,6 +405,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		tasks,
 		memoryTools,
 		votes,
+		sessions,
 		attachments,
 		waitBaseline: taskWait,
 		changeBus: deps.changeBus,
@@ -497,6 +502,8 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 				deps.sopTurnPlanner ??
 				createSopTurnPlanner({ catalog: loadCuratedCatalog({ catalogRoot: resolveSkillsCatalogRoot() }) }),
 			memoryCues,
+			sessionHandoffs,
+			clock,
 			...(deps.log ? { log: deps.log } : {}),
 		}),
 		runner: runAgentTurn,
@@ -573,6 +580,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		sessions,
 		sessionArtifacts,
 		sessionSeal,
+		sessionHandoffs,
 		credentials,
 		drafts,
 		multiMention,

@@ -202,13 +202,16 @@ export function NeedsMePage() {
 		if (!selectedApproval) return;
 		const result = await decide(selectedApproval.approvalId, decision, reason, overrides);
 		const isThreadProposal = selectedApproval.proposal?.kind === "thread";
+		const isSessionHandoff = selectedApproval.proposal?.kind === "session_handoff";
 		setWakeReason(result.wake.state === "enqueued" ? null : result.wake.reason);
 		setDecisionNotice(
 			result.wake.state === "enqueued"
 				? decision === "accepted"
 					? isThreadProposal
 						? "已批准；请查看下方创建结果（requester 已收到通知）。"
-						: "已批准；requester 已收到通知。批准不代表动作已执行。"
+						: isSessionHandoff
+							? "已批准；请查看下方接力结果（requester 已收到通知）。"
+							: "已批准；requester 已收到通知。批准不代表动作已执行。"
 					: "已拒绝；requester 已收到通知。"
 				: `已记录决定，但${wakeFailureLabel(result.wake.reason)}`,
 		);

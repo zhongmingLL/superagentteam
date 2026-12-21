@@ -443,7 +443,7 @@ describe("F117 votes migration", () => {
 		const dir = mkdtempSync(join(tmpdir(), "f117-migration-"));
 		dirs.push(dir);
 		const db = new F018Database({ path: join(dir, "f018.db"), noMigrate: true });
-		expect(db.migrateUp()).toBe(31);
+		expect(db.migrateUp()).toBe(32);
 		const sql = (
 			db.db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'votes'").get() as {
 				sql: string;

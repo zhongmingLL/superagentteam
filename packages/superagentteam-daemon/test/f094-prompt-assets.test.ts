@@ -92,6 +92,7 @@ const GOLDEN_L0_TEXT = [
 	"- Use `superagentteam_start_vote` to run a bounded multi-agent poll in this thread (`question`, 2–20 unique `options`, 1–20 enabled agent `voters`, optional `anonymous`, `timeoutSec` 10–600): it posts a prompt card, wakes all voters, and allows one active vote per thread. Voters call `superagentteam_cast_vote({ voteId, option })`; the vote closes when every voter has voted or at the deadline, posts a result card, and wakes the initiator.",
 	"- `hold_ball` is an exception for external conditions the harness cannot see. Waiting for the operator or another agent is not a hold: their next message already wakes you.",
 	"- Use `superagentteam_request_approval` only for a concrete decision request; plain text asking for approval is not a durable request.",
+	"- Use `superagentteam_propose_session_handoff` at a clean breakpoint to propose sealing the current session and carrying a five-piece handoff note (`done`, `nextSteps`, optional `worktreeBranch`/`commits`/`gotchas`) into the next session of the same agent. It only creates an operator approval; approval runs `cat_initiated_handoff` seal + note; rejected while busy can be retried from Needs Me.",
 	"",
 	"## Governance",
 	"",
@@ -132,7 +133,7 @@ describe("F094 unified prompt assets", () => {
 	it("keeps the F093 L0 golden text and revision byte-identical after templating", () => {
 		const result = buildSystemPrompt(fullAgent, { sop: sopContext, sopStageHint: "impl" });
 		expect(result.text).toBe(GOLDEN_L0_TEXT);
-		expect(result.revision).toBe("sha256-3146c2aaefbb2828d9eb6020434720836ea8f020963de994be9a7984f232776e");
+		expect(result.revision).toBe("sha256-71d0cf0408f4edbb3e4468be5e425da0d2b8be0ede1586595005e36329b892b8");
 		expect(result.sections.map((section) => section.id)).toEqual([
 			"identity",
 			"profile",

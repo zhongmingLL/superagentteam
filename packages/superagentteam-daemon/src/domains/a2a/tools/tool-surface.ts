@@ -37,6 +37,7 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_withdraw_approval",
 	"superagentteam_propose_schedule",
 	"superagentteam_propose_thread",
+	"superagentteam_propose_session_handoff",
 	"superagentteam_record_sop_gate",
 	"superagentteam_request_review",
 	"superagentteam_ack_review_request",
@@ -73,6 +74,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"After a hold wake, re-evaluate nextStep against the current thread and user instructions; do not blindly execute a stale instruction.",
 	"Use superagentteam_request_approval when a concrete action or plan needs an operator decision. Never fabricate approval cards with rich blocks or plain text; text asking for approval is not a durable request.",
 	"Use superagentteam_propose_thread when work needs its own thread; it only creates an operator approval card and never creates the thread directly. The operator can edit fields or request revision before approving; approval materializes the thread with a requester-authored seed message, preferredAgents, parentThreadId, reportingMode, declaredWorkMode, and a `## 主 Thread` reporting header. preferredAgents is the sole assignment source (omit for none; do not repeat their @mentions at the start of initialMessage); an explicit `#ideate` tag in initialMessage wakes all preferredAgents in parallel, otherwise only the first routable one is woken. A GitHub target repo is not a local projectPath; pass projectPath explicitly when the source thread is in another project.",
+	"Use superagentteam_propose_session_handoff at a clean breakpoint to propose sealing the current session and carrying a five-piece handoff note (done, nextSteps, optional worktreeBranch/commits/gotchas) into the next session of the same agent. It only creates an operator approval; approval runs cat_initiated_handoff seal + note, rejected while busy can be retried from Needs Me.",
 	"To get the operator's attention, put @operator at the start of a line in your ordinary final response; it appears in Needs Me. This is an attention marker, not A2A routing, and no tool call is needed. An @ mention inside ordinary prose does not create an attention item.",
 	"An approval is a decision request, not a Task, custody, or action lease. Acceptance is not execution: verify the decision receipt and execute the action yourself.",
 	"Do not request approval for status updates, ordinary questions, or permissions you already have.",
@@ -871,6 +873,27 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 			additionalProperties: false,
 			properties: {
 				holdId: { type: "string", minLength: 1 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_propose_session_handoff",
+		description:
+			"Propose sealing the current agent session at a clean breakpoint and carrying a high-fidelity handoff note into the next session of the same agent in this thread. Creates an operator approval only; nothing is sealed until the operator approves. Requires done and nextSteps; optional worktreeBranch, commits (7-64 hex SHAs, max 20), and gotchas. On approval the active session is sealed with cat_initiated_handoff and the note is injected once into the next session's turn context; if the agent is busy the seal fails and can be retried from Needs Me.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["done", "nextSteps"],
+			properties: {
+				done: { type: "string", minLength: 1, maxLength: 4_000 },
+				nextSteps: { type: "string", minLength: 1, maxLength: 4_000 },
+				worktreeBranch: { type: "string", maxLength: 200 },
+				commits: {
+					type: "array",
+					maxItems: 20,
+					items: { type: "string", minLength: 7, maxLength: 64 },
+				},
+				gotchas: { type: "string", maxLength: 4_000 },
 			},
 		},
 	},

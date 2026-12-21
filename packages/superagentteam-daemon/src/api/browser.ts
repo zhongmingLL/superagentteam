@@ -17,6 +17,7 @@ import { createInvocationRoutes, type InvocationRoutes } from "./routes/invocati
 import { createLabelRoutes, type LabelRoutes } from "./routes/labels.ts";
 import { createLegacyRoutes, type LegacyRoutes } from "./routes/legacy.ts";
 import { createLiveRoutes, type LiveRoutes } from "./routes/live.ts";
+import { createMemoryRoutes, type MemoryRoutes } from "./routes/memory.ts";
 import { createMessageActionRoutes, type MessageActionRoutes } from "./routes/message-actions.ts";
 import { createMessageRoutes, type MessageRoutes } from "./routes/messages.ts";
 import { createNeedsMeRoutes, type NeedsMeRoutes } from "./routes/needs-me.ts";
@@ -142,6 +143,9 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 		? createSessionRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus })
 		: null;
 	const taskRoutes: TaskRoutes | null = options.a2a ? createTaskRoutes({ runtime: options.a2a.runtime }) : null;
+	const memoryRoutes: MemoryRoutes | null = options.a2a
+		? createMemoryRoutes({ runtime: options.a2a.runtime, dataDir: options.dataDir, clock })
+		: null;
 	const telemetryRoutes: TelemetryRoutes | null = options.telemetry
 		? createTelemetryRoutes({
 				telemetry: options.telemetry,
@@ -298,6 +302,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (invocationRoutes?.handle(request, response, url, context)) return true;
 			if (threadRoutes && (await threadRoutes.handle(request, response, url, context))) return true;
 			if (taskRoutes && (await taskRoutes.handle(request, response, url, context))) return true;
+			if (memoryRoutes && (await memoryRoutes.handle(request, response, url, context))) return true;
 			if (labelRoutes && (await labelRoutes.handle(request, response, url, context))) return true;
 			if (queueRoutes && (await queueRoutes.handle(request, response, url, context))) return true;
 			if (schedulerRoutes && (await schedulerRoutes.handle(request, response, url, context))) return true;
@@ -319,6 +324,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (
 				!threadRoutes ||
 				!taskRoutes ||
+				!memoryRoutes ||
 				!labelRoutes ||
 				!messageRoutes ||
 				!messageActionRoutes ||

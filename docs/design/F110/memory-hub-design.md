@@ -5,6 +5,7 @@ Status: design（待 operator Design Gate）· 2026-12-21 · 宪宪
 - Feature spec：`docs/features/F110-memory-hub-page.md`
 - Mock：`memory-hub-mock.html`（可切换 `证据检索` / `索引状态`）
 - 截图：`memory-hub-1440.png` · `memory-hub-status-1440.png` · `memory-hub-dark-1440.png` · `memory-hub-390.png`
+- 实现截图（e2e 实拍）：`f110-memory-1440.png` · `f110-memory-status-1440.png` · `f110-memory-dark-1440.png` · `f110-memory-390.png`
 
 ## 0. 一句话
 

@@ -136,6 +136,7 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 	const threadsActive = pathname === "/" || pathname.startsWith("/thread/");
 	const scheduleActive = pathname.startsWith("/scheduled");
 	const settingsActive = pathname.startsWith("/settings");
+	const memoryActive = pathname.startsWith("/memory");
 	const projectActionsDisabled = query.trim() !== "";
 
 	return (
@@ -179,10 +180,15 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 					<Icon name="tasks" size={16} />
 					<span>Tasks</span>
 				</button>
-				<button type="button" disabled title="Memory 页面尚未实现">
+				<Link
+					to="/memory"
+					className={memoryActive ? "is-active" : ""}
+					aria-current={memoryActive ? "page" : undefined}
+					onClick={onClose}
+				>
 					<Icon name="memory" size={16} />
 					<span>Memory</span>
-				</button>
+				</Link>
 			</nav>
 			<button type="button" className="st-new-thread" onClick={() => showDialog()}>
 				<Icon name="plus" size={14} />

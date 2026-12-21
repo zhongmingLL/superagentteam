@@ -168,7 +168,7 @@ updated: 2026-12-14
 | [`features/F107-workflow-board.md`](features/F107-workflow-board.md) | F107（implemented）：Workflow board 读取 + checks — `get_workflow_sop` 等价读模型 + 4 项 checks + feature/BACKLOG 关联（实施计划 `plans/0088`；报告 `reports/2026-12-21-f107-workflow-board.md`） |
 | [`features/F108-review-tooling.md`](features/F108-review-tooling.md) | F108（implemented）：Review 工具化 — review packet / exact-HEAD verdict / consumption / receive-review 闭环（实施计划 `plans/0089`；报告 `reports/2026-12-21-f108-review-tooling.md`） |
 | [`features/F109-memory-redesign.md`](features/F109-memory-redesign.md) | F109（implemented v1）：Memory 重新设计 — thread-first 证据记忆（Clowder 调研；docs/messages/sessions 三源 + A2A 三工具 + T11 turn-context cues + eval；F109.1–.3 已合入部署；F109.4 v2 未立项） |
-| [`features/F110-memory-hub-page.md`](features/F110-memory-hub-page.md) | F110（design）：Memory Hub 页面 — 只读证据记忆浏览（覆盖度 / 检索 / drill-down / 索引健康；4 个只读 `/api/memory/*`；设计稿 `docs/design/F110/memory-hub-design.md` + mock / 截图；待 Design Gate） |
+| [`features/F110-memory-hub-page.md`](features/F110-memory-hub-page.md) | F110（in-progress，PR #575）：Memory Hub 页面 — 只读证据记忆浏览（覆盖度 / 检索 / drill-down / 索引健康；4 个只读 `/api/memory/*`；`/memory` standalone 页；设计稿 `docs/design/F110/` + e2e 截图） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

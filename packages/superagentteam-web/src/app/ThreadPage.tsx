@@ -151,8 +151,8 @@ export function ThreadPage() {
 	]);
 
 	useEffect(() => {
-		if (!threadId || paneParam !== "tasks") return;
-		useWorkspaceStore.getState().openFor(threadId, "tasks");
+		if (!threadId || (paneParam !== "tasks" && paneParam !== "sessions")) return;
+		useWorkspaceStore.getState().openFor(threadId, paneParam);
 		const next = new URLSearchParams(searchParams);
 		next.delete("pane");
 		setSearchParams(next, { replace: true });

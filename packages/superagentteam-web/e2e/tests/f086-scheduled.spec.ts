@@ -1,8 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ScheduledTrigger } from "@superagentteam/shared/types";
 import { expect, test } from "@playwright/test";
+import type { ScheduledTrigger } from "@superagentteam/shared/types";
 
 const SHOT_DIR = fileURLToPath(new URL("../../../../docs/design/F086", import.meta.url));
 
@@ -104,7 +104,11 @@ test("F086 Schedule page creates, previews, pauses and fits 1440/390", async ({ 
 			lastFiredAt: null,
 		};
 		triggers = [trigger, ...triggers];
-		await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ trigger, replayed: false }) });
+		await route.fulfill({
+			status: 201,
+			contentType: "application/json",
+			body: JSON.stringify({ trigger, replayed: false }),
+		});
 	});
 	await page.route(/\/api\/scheduler\/triggers\/[^/]+\/(pause|resume)$/, async (route) => {
 		const url = new URL(route.request().url());
@@ -207,6 +211,6 @@ test("mobile drawer nav includes Schedule and scrolls to the remaining icons", a
 	}));
 	expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
 	await nav.evaluate((element) => element.scrollTo({ left: element.scrollWidth }));
-	await expect(nav.getByRole("button", { name: "Memory" })).toBeVisible();
+	await expect(nav.getByRole("link", { name: "Memory" })).toBeVisible();
 	await page.screenshot({ path: resolve(shotDir, "mobile-drawer-nav-scrolled-390.png") });
 });

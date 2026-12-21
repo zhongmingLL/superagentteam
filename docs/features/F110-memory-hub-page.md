@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F110]
 related_features: [superagentteam/F109, superagentteam/F020, superagentteam/F027, superagentteam/F065, superagentteam/F095]
 topics: [memory, hub, ui, evidence, read-only, drill-down, typography]
 doc_kind: spec
-status: design
+status: spec
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-21
 updated: 2026-12-21
@@ -12,7 +12,8 @@ source_decision: "operator 2026-12-21：hub 上预留 memory 页面，memory 前
 
 # F110: Memory Hub 页面 — 只读证据记忆浏览（覆盖度 / 检索 / drill-down / 索引健康）
 
-> **Status: design（待 operator Design Gate）** — 依赖 F109（memory.db v2 三源索引 +
+> **Status: implementing — operator 2026-12-21「可以，开工」通过 Design Gate（默认全按推荐）；
+> 实施计划：`docs/plans/0093-f110-memory-hub-page.md`。** 依赖 F109（memory.db v2 三源索引 +
 > `search_evidence` / `memory_read` / `list_recent`）。
 > 视觉与交互设计：`docs/design/F110/memory-hub-design.md`；mock：`docs/design/F110/memory-hub-mock.html`；
 > 截图：`memory-hub-1440.png`、`memory-hub-status-1440.png`、`memory-hub-dark-1440.png`、`memory-hub-390.png`。
@@ -263,3 +264,23 @@ interface IndexErrorSummary {
 ## Open Questions
 
 见 §11 Design Gate。
+
+## 13. 实现记录（2026-12-21）
+
+- **Shared**：`packages/superagentteam-shared/src/types/memory.ts`（F110 HTTP DTO：coverage / search /
+  recent / read / status）；`types/index.ts` 导出。
+- **Daemon**：`memory/status.ts` `MemoryStatusService`（只读 coverage + 最近 5 runs + 最新 run
+  错误 ≤20 + cursors；缺库 `memory_db_absent`）；`api/routes/memory.ts` 4 个 GET 路由并在
+  `api/browser.ts` 注册；复用 `MemoryToolService`（owner 隔离 / 脱敏 / 有界）。
+  F109 additive：`MemorySearchHit.updatedAt`（recall hit 带 `updated_at`）+
+  `MemoryReadItem.provenanceTier`。
+- **Web**：`domains/memory/{api,labels,store}.ts`；`components/memory/{MemoryCoverageBar,MemoryResultList,MemoryDetail,MemoryStatusView}.tsx`；
+  `app/MemoryPage.tsx`；`App.tsx` `/memory`；`AppShell` standalone；`NavRail` + `ThreadSidebar` 移动端
+  启用 Memory；`ThreadPage` 支持 `?pane=sessions`（session anchor 跳转）；`global.css` `st-memory-*`。
+- **验证**：daemon 全量 **162 files passed / 4 skipped；1068 tests passed / 5 skipped**（含
+  `f110-memory-api` 3 tests + f109 四套 20 tests）；skills 2 files / 18 tests；pi-adapter 5 files /
+  15 tests（1 skipped）；web 全量 **66 files / 392 tests**；e2e `f110-memory-hub` 3 tests
+  （1440 / 深色 / 390 无横向溢出 / absent）；截图
+  `docs/design/F110/f110-memory-{1440,status-1440,dark-1440,390}.png`；`tsc --noEmit`、
+  `build:offline`、biome、doc-index / ts-imports / daemon-layout / prompt-assets /
+  legacy-boundary / entry-graphs / sop-definitions 全绿。

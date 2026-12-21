@@ -155,6 +155,7 @@ export interface EvidenceHit {
 	readonly drillDown: EvidenceDrillDown;
 	readonly stale: boolean;
 	readonly staleReasons: readonly string[];
+	readonly updatedAt: number;
 }
 
 export type CoverageIndexStatus = "fresh" | "degraded" | "interrupted" | "failed" | "indexing" | "never_run";

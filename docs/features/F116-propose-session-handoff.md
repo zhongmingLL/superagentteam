@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F116]
 related_features: [superagentteam/F089, superagentteam/F054, superagentteam/F090]
 topics: [session, handoff, continuity, a2a-tool, approval, agent-proactive]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-22
 updated: 2026-12-22
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-22：1-5 都做，建 5 个 task，连续完�
 
 # F116: Session 接力 — agent 主动提议封存并交接
 
-> **Status: in-progress** — 依赖 F089（Agent 主动能力 P2 #4）；Clowder 参考 F225（cat-initiated session handoff）。
+> **Status: implemented** — 依赖 F089（Agent 主动能力 P2 #4）；Clowder 参考 F225（cat-initiated session handoff）。
 
 ## Why
 
@@ -60,16 +60,16 @@ source_decision: "operator 2026-12-22：1-5 都做，建 5 个 task，连续完�
 
 ## Acceptance Criteria
 
-- [ ] AC-1：`superagentteam_propose_session_handoff` 注册在 `A2A_V1_TOOL_NAMES` /
+- [x] AC-1：`superagentteam_propose_session_handoff` 注册在 `A2A_V1_TOOL_NAMES` /
   `A2A_CREDENTIAL_TOOL_NAMES` / `A2A_V1_TOOL_SPECS` / control dispatch / guideline / L0。
-- [ ] AC-2：输入校验（done/nextSteps 必填、长度、commits 形态、branch/gotchas）；无 active session
+- [x] AC-2：输入校验（done/nextSteps 必填、长度、commits 形态、branch/gotchas）；无 active session
   fail loud；同 session 重复提议 dedupe。
-- [ ] AC-3：批准后 `session_handoff_notes` 落库 + session 以 `cat_initiated_handoff` 封存；
+- [x] AC-3：批准后 `session_handoff_notes` 落库 + session 以 `cat_initiated_handoff` 封存；
   拒绝不封存；seal 被拒（busy）时 materialization failed 且可重试。
-- [ ] AC-4：下一段 session 的第一次 turn context 含 `### Session handoff` block（内容为五件套），
+- [x] AC-4：下一段 session 的第一次 turn context 含 `### Session handoff` block（内容为五件套），
   第二次 turn 不再注入；不串 agent / thread。
-- [ ] AC-5：migration 031 up/down 干净；审批卡展示 proposal 五件套。
-- [ ] AC-6：daemon / web 定向测试、`npm run check`、`build:offline` 全绿；非作者 review。
+- [x] AC-5：migration 031 up/down 干净；审批卡展示 proposal 五件套。
+- [x] AC-6：daemon / web 定向测试、`npm run check`、`build:offline` 全绿；非作者 review。
 
 ## AC-E2E
 
@@ -102,4 +102,23 @@ source_decision: "operator 2026-12-22：1-5 都做，建 5 个 task，连续完�
 
 ## 实施记录
 
-- 待实现完成后回填。
+- 2026-12-22 实现：shared `SessionHandoffProposal`（kind `session_handoff`）+ `ApprovalProposal` union；
+  migration 031 `session_handoff_notes`（STRICT、`session_id UNIQUE`、pending partial index）；
+  `domains/sessions/handoff.ts`（五件套校验 + `claimForTurn` 一次性消费 + T12 prompt block）；
+  approval readProposal/secret scan/materialize（seal `cat_initiated_handoff` + note，busy/post-seal
+  note 写失败保留决定并可重试）；A2A `superagentteam_propose_session_handoff`（surface/credential/
+  control/guideline/L0）；T12 turn-context hook；Web ApprovalCard/NeedsMe 接力提案与结果四态。
+- 本地验证：daemon 169 files / 1130 tests、web 72 files / 425 tests、`npm run check`、`build:offline` 全绿；
+  `f116-session-handoff.test.ts` 覆盖 surface / 校验去重 / accept-reject-busy-retry / note recover /
+  T12 注入隔离；`approval-card-session-handoff.test.tsx` 覆盖 Web 四态。
+- 非作者 review：PR #595 exact HEAD `4d503d5a352fe2a3a62a4482edb85c8d990df5cf`，砚砚 approve，
+  无 P1/P2；3 条非阻塞 P3（claim 取最新时同 agent/thread 全量 retire 旧 pending；commits 上限由
+  proposal 输入层控制，store 层只做 JSON array 校验；detail 预检 + seal 执行两段，正确性由 seal
+  内部 CAS 保证）。
+- CI：7/7 run `50873237057`（changes / verify / tests 9m46s / supply-chain / mcp-conformance /
+  e2e-browser / build-check-test）全绿；base 经 #596 更新 F115 closeout 后 normal merge
+  `04420bfbf`（仅 BACKLOG/README 邻近行冲突，双方保留，continuity comment 已留）。
+- 合入：PR #595 merged `da8d34b8ca00f8d8c39a6c44245c522377f98bd9`；post-merge push CI `50875352114`。
+- Runtime 部署：`da8d34b8ca00f8d8c39a6c44245c522377f98bd9`，bootSequence 303，health ready，
+  web 200，`runtime status --check-write` ok；migration 031 applied；部署前备份
+  `f018.db.bak-f116-runtime-20261221T1905Z`，integrity ok。

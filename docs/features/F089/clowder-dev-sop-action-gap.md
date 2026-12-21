@@ -19,7 +19,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 > 对照 `docs/architecture/0022-sop-platform.md`、`docs/features/F089/clowder-sop-isolation-mapping.md`
 > 与当前代码。§1 保留 Clowder 动作参考；§2–§5 为本次复核更新。
 >
-> **2026-12-21 F111 更新：** SOP 可观测面（trajectory `sopTrace`、Hub 展示、`sop.*` 日志事件、
+> **2026-12-21 F111 更新（PR #578）：** SOP 可观测面（trajectory `sopTrace`、Hub 展示、`sop.*` 日志事件、
 > `check:sop-doc-sync`）与 022 口径对齐已实现并进入 review；predicate 运行期求值器与
 > v0.9.0 compliance eval 仍未实现。实现状态以 `docs/features/F111-sop-observability.md` 为准。
 >
@@ -161,5 +161,5 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 - 2026-12-21 F109.1–.3 Memory 收口：`memory.db` v2 三源索引 + A2A 三工具 + T11 turn-context cues + eval 合入 `8895600fb`（PR #568 / #570 / #572）；runtime bootSequence 286。
 - 2026-12-21 F110 Memory Hub 收口：只读 `/memory` 页面 + 4 个 `GET /api/memory/*` 合入 `0f7260ae6`（PR #575，reviewed HEAD `c9504a665`，砚砚 approve 无 P1/P2）；runtime bootSequence 288；closeout PR #576 merged `36020b550`。**P0 动作面清零**，Memory 线四段闭环（F109.1 索引 → F109.2 工具 → F109.3 cues → F110 Hub）。
 - 2026-12-21 F089 gap 复核刷新：PR #577 merged `e724b3ae4`。
-- 2026-12-21 F111 SOP 可观测 + 022 口径对齐：实现与文档已落（feature doc `docs/features/F111-sop-observability.md`，plan `0094`），等待 review / merge；不把 predicate evaluator / v0.9.0 compliance eval 算入本次交付。
+- 2026-12-21 F111 SOP 可观测 + 022 口径对齐：PR #578 已开（feature doc `docs/features/F111-sop-observability.md`，plan `0094`），等待 review / merge；不把 predicate evaluator / v0.9.0 compliance eval 算入本次交付。
 - 待 operator 拍板 §4 #3（F089 / F093 close 双门）后，按 §4 #1 → #2 推进，并把结果回写本文件与 `0022`。

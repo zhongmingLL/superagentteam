@@ -13,7 +13,7 @@ source_decision: "operator 2026-12-21：022 口径对齐 + SOP 可观测"
 # F111: 022 口径对齐 + SOP 可观测
 
 > **Status: implementing — operator 2026-12-21 点单「022 口径对齐 + SOP 可观测」；
-> 实现与文档已落，等待独立 review / merge。** 基线：`origin/superagentteam-work` @
+> 实现与文档已提交 PR #578，等待独立 review / merge。** 基线：`origin/superagentteam-work` @
 > `e724b3ae4`（PR #577 F089 gap 复核）。实施计划：
 > `docs/plans/0094-f111-sop-observability.md`。
 >
@@ -214,4 +214,4 @@ interface SopTurnPlanDrift {
   `package.json` 增加 `check:sop-doc-sync` 并接入 `npm run check`。
 - **Docs**：本文件、`docs/plans/0094-f111-sop-observability.md`、`BACKLOG.md`、`docs/README.md`、
   `docs/architecture/0022-sop-platform.md`、`docs/features/F089/clowder-dev-sop-action-gap.md`。
-- **状态**：实现与全量验证完成；review / CI / merge / runtime 部署待收口后回填。
+- **状态**：实现与全量验证完成，PR #578 已开；review / CI / merge / runtime 部署待收口后回填。

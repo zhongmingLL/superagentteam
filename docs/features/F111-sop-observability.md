@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F111]
 related_features: [superagentteam/F089, superagentteam/F093, superagentteam/F059, superagentteam/F110]
 topics: [sop, observability, trajectory, events, doc-sync, hub]
 doc_kind: spec
-status: implementing
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-21
 updated: 2026-12-21
@@ -12,8 +12,11 @@ source_decision: "operator 2026-12-21：022 口径对齐 + SOP 可观测"
 
 # F111: 022 口径对齐 + SOP 可观测
 
-> **Status: implementing — operator 2026-12-21 点单「022 口径对齐 + SOP 可观测」；
-> 实现与文档已提交 PR #578，等待独立 review / merge。** 基线：`origin/superagentteam-work` @
+> **Status: implemented — operator 2026-12-21 点单「022 口径对齐 + SOP 可观测」；
+> PR #578 merged `ff7f7ecd14c10475c1b2344c2c9fb0f67dcfa2a3`（reviewed exact HEAD
+> `0d7fade50d4bb7e21ecf1cb8e160338548072c09`，砚砚 approve 无 P1/P2；3 条非阻塞 P3；
+> CI 7/7 run `50811199986` success）；runtime 已部署 `ff7f7ecd1`（bootSequence 290，
+> health ready，web 200，`--check-write` ok）。** 基线：`origin/superagentteam-work` @
 > `e724b3ae4`（PR #577 F089 gap 复核）。实施计划：
 > `docs/plans/0094-f111-sop-observability.md`。
 >
@@ -172,7 +175,12 @@ interface SopTurnPlanDrift {
 - `NODE_ENV=development npm run build:offline`、`npm run check`（含 `check:sop-doc-sync`、doc-index、
   ts-imports、daemon-layout、prompt-assets、legacy-boundary、entry-graphs、account-provider-catalog、
   `tsc --noEmit`、`check:web`、browser-smoke）全绿。
-- 待 review / merge 后补 CI / merge / runtime 部署记录。
+- PR CI：run `50811199986` **7/7 success**（changes / verify / tests / supply-chain /
+  mcp-conformance / e2e-browser / build-check-test）。
+- Post-merge push CI：run `50813035714` **attempt 2 success**（attempt 1 的 `e2e-browser` 在
+  `Install Chromium` 因外部 apt 源 `packages.microsoft.com` 返回 403 失败；重跑后全绿，
+  其余 jobs 首轮已全绿）。
+- Review / merge / runtime 记录见 §8。
 
 ## 7. 风险与边界
 
@@ -214,4 +222,13 @@ interface SopTurnPlanDrift {
   `package.json` 增加 `check:sop-doc-sync` 并接入 `npm run check`。
 - **Docs**：本文件、`docs/plans/0094-f111-sop-observability.md`、`BACKLOG.md`、`docs/README.md`、
   `docs/architecture/0022-sop-platform.md`、`docs/features/F089/clowder-dev-sop-action-gap.md`。
-- **状态**：实现与全量验证完成，PR #578 已开；review / CI / merge / runtime 部署待收口后回填。
+- **Review**：砚砚（缅因猫 glm5.3f）approve，exact HEAD `0d7fade50`（无 P1/P2；3 条非阻塞 P3：
+  `sop.*` 事件落 `daemon.log` 靠 grep、drift 仅观测不处置、SOP hashes 未折叠）。
+- **合并与部署**：PR #578 merged `ff7f7ecd14c10475c1b2344c2c9fb0f67dcfa2a3`（merge tree 与 PR
+  head tree 一致 `ec3937089`）；实现 PR CI 7/7 run `50811199986` success；post-merge push CI
+  `50813035714` attempt 2 success；runtime ff-only 到 `ff7f7ecd1` + `build:offline` +
+  `runtime start`（bootSequence 290，health ready，web 200，`--check-write` ok；部署前备份
+  `f018.db.bak-f111-runtime-20261221T1338Z`，integrity ok；account-provider-catalog current 41
+  providers）。真机只读 smoke：7 个现有 thread trajectory API 均 200；历史 `turn_executions`
+  1360 turns 中 0 条 `sop_trace_json`，因此无历史 SOP trace 样本（不向生产数据造样本）。
+- **状态**：已合入并部署；predicate 运行期 evaluator 与 v0.9.0 compliance eval 仍为明确后续缺口。

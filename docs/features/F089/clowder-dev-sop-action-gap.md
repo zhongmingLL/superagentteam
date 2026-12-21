@@ -15,12 +15,13 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 > 当前 SAT 还缺哪些动作」；2026-12-21 基于已落地项（F089–F110，含 F104.2 / F106–F110）重新复核。
 > 本文把 Clowder 开发 SOP 的动作面逐项列出、对照 SAT 现状，并把缺口整理成待办清单。
 >
-> **2026-12-21 复核基准：** `superagentteam-work` @ `36020b550`（F110 closeout）；
+> **2026-12-21 复核基准：** `superagentteam-work` @ `ff7f7ecd1`（F111 merge；F106–F110 原复核基准
+> `36020b550` / F110 closeout）；
 > 对照 `docs/architecture/0022-sop-platform.md`、`docs/features/F089/clowder-sop-isolation-mapping.md`
 > 与当前代码。§1 保留 Clowder 动作参考；§2–§5 为本次复核更新。
 >
-> **2026-12-21 F111 更新（PR #578）：** SOP 可观测面（trajectory `sopTrace`、Hub 展示、`sop.*` 日志事件、
-> `check:sop-doc-sync`）与 022 口径对齐已实现并进入 review；predicate 运行期求值器与
+> **2026-12-21 F111 更新（PR #578 merged `ff7f7ecd1`）：** SOP 可观测面（trajectory `sopTrace`、Hub 展示、`sop.*` 日志事件、
+> `check:sop-doc-sync`）与 022 口径对齐已合入并部署；predicate 运行期求值器与
 > v0.9.0 compliance eval 仍未实现。实现状态以 `docs/features/F111-sop-observability.md` 为准。
 >
 > **调研口径：**
@@ -145,7 +146,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 ## 4. 建议优先级
 
-1. **022 口径对齐 + SOP 可观测（F111）**（已完成，待合入）：022 §1.1 / §2.3 / §2.4 / §5.5 / §7.3 已与代码对齐；`SopTurnTrace` 已暴露到 trajectory API 与 Hub；`sop.*` 事件已接入本地 JSONL 日志；`check:sop-doc-sync` 已纳入 `npm run check`。残留 predicate 运行期 evaluator 与 v0.9.0 compliance eval 归入 #2。
+1. **022 口径对齐 + SOP 可观测（F111）**（已完成并合入，PR #578 merged `ff7f7ecd1`）：022 §1.1 / §2.3 / §2.4 / §5.5 / §7.3 已与代码对齐；`SopTurnTrace` 已暴露到 trajectory API 与 Hub；`sop.*` 事件已接入本地 JSONL 日志；`check:sop-doc-sync` 已纳入 `npm run check`。残留 predicate 运行期 evaluator 与 v0.9.0 compliance eval 归入 #2。
 2. **补一次覆盖当前 v0.9.0 的 dogfood / compliance eval**（中）：覆盖 50 条规则、24 个 SOP skill、F092 动态选人、F095–F110（task / review / memory / Hub）；否则 F089 close 的 G6 证据只有 v0.1.0。
 3. **F089（及 F093）close 双门需要 operator 拍板**（不可逆）：独立愿景守护（非作者、非 reviewer）+ operator 硬门；F110 收官后 P0 动作面已清零，具备以「SOP 平台 + 开发 SOP + v0.9.0 真跑一遍」收口的条件（P1 拆后续 feature）。不拍板则 F089 保持 in-progress。
 4. **P1 动作面按 dogfood 摩擦再排**：worktree 工具化、愿景守护 / feature close 工具化、eval / verdict / friction 闭环（`publish_verdict` / `record_eval_lifecycle` / `capture_paw_feel`）、Agent 主动能力（`propose_thread` / `start_vote` / `workspace_navigate` / `preview_open` / `generate_document` / `publish_image` / `propose_session_handoff`）、cloud context-blind review（DP-SOP-3）。
@@ -161,5 +162,5 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 - 2026-12-21 F109.1–.3 Memory 收口：`memory.db` v2 三源索引 + A2A 三工具 + T11 turn-context cues + eval 合入 `8895600fb`（PR #568 / #570 / #572）；runtime bootSequence 286。
 - 2026-12-21 F110 Memory Hub 收口：只读 `/memory` 页面 + 4 个 `GET /api/memory/*` 合入 `0f7260ae6`（PR #575，reviewed HEAD `c9504a665`，砚砚 approve 无 P1/P2）；runtime bootSequence 288；closeout PR #576 merged `36020b550`。**P0 动作面清零**，Memory 线四段闭环（F109.1 索引 → F109.2 工具 → F109.3 cues → F110 Hub）。
 - 2026-12-21 F089 gap 复核刷新：PR #577 merged `e724b3ae4`。
-- 2026-12-21 F111 SOP 可观测 + 022 口径对齐：PR #578 已开（feature doc `docs/features/F111-sop-observability.md`，plan `0094`），等待 review / merge；不把 predicate evaluator / v0.9.0 compliance eval 算入本次交付。
+- 2026-12-21 F111 SOP 可观测 + 022 口径对齐收口：PR #578 merged `ff7f7ecd1`（reviewed exact HEAD `0d7fade50`，砚砚 approve 无 P1/P2；CI 7/7 run `50811199986`）；post-merge push CI `50813035714` attempt 2 success；runtime 已部署 `ff7f7ecd1`（bootSequence 290，health ready，web 200，`--check-write` ok；备份 `f018.db.bak-f111-runtime-20261221T1338Z`）；不把 predicate evaluator / v0.9.0 compliance eval 算入本次交付。
 - 待 operator 拍板 §4 #3（F089 / F093 close 双门）后，按 §4 #1 → #2 推进，并把结果回写本文件与 `0022`。

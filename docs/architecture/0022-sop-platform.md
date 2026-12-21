@@ -15,7 +15,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 > F089.1–F089.3 已按本文落地；F089.4 dogfood 已完成，close 待独立愿景守护 +
 > operator 硬门。
 >
-> **2026-12-21 对齐（F111）：** §1.1 / §2.3 / §2.4 / §5.5 / §7.3 已按当前代码审计口径；
+> **2026-12-21 对齐（F111，PR #578 merged `ff7f7ecd1`）：** §1.1 / §2.3 / §2.4 / §5.5 / §7.3 已按当前代码审计口径；
 > SOP 观测读模型、`sop.*` 生命周期日志与 `check:sop-doc-sync` 已接入；运行期 predicate
 > evaluator 与 v0.9.0 compliance eval 仍未实现，不得把设计词汇当作机器 gate。
 >

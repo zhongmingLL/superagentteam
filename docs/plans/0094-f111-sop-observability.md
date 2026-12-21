@@ -1,7 +1,7 @@
 ---
 title: "F111 implementation plan — 022 口径对齐 + SOP 可观测"
 doc_kind: plan
-status: in-progress
+status: done
 created: 2026-12-21
 updated: 2026-12-21
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -65,5 +65,9 @@ related_features: [superagentteam/F111, superagentteam/F089, superagentteam/F093
 
 ## 6. Outcome
 
-- 实现与全量验证完成，PR #578 已开；待 review / 合入 / 部署后回填：reviewed HEAD、CI、
-  merge commit、runtime bootSequence。
+- PR #578 merged `ff7f7ecd14c10475c1b2344c2c9fb0f67dcfa2a3`（reviewed exact HEAD `0d7fade50`，
+  砚砚 approve 无 P1/P2；3 条非阻塞 P3）；实现 PR CI 7/7 run `50811199986` success；post-merge
+  push CI `50813035714` attempt 2 success（attempt 1 e2e-browser 受外部 apt 源 403 影响）。
+- runtime 已部署 `ff7f7ecd1`（bootSequence 290，health ready，web 200，`--check-write` ok；
+  部署前备份 `f018.db.bak-f111-runtime-20261221T1338Z`）。predicate 运行期 evaluator 与
+  v0.9.0 compliance eval 仍未实现，留后续 feature / dogfood。

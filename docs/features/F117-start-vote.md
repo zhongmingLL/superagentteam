@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F117]
 related_features: [superagentteam/F089, superagentteam/F079]
 topics: [vote, a2a-tool, collaboration, agent-proactive]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-22
 updated: 2026-12-22
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-22：1-5 都做，建 5 个 task，连续完�
 
 # F117: 多猫投票 — `start_vote` / `cast_vote` + 全员/超时收口
 
-> **Status: in-progress** — 依赖 F089（Agent 主动能力 P2 #5）；Clowder 参考 F079 `cat_cafe_start_vote`。
+> **Status: implemented** — 依赖 F089（Agent 主动能力 P2 #5）；Clowder 参考 F079 `cat_cafe_start_vote`。
 
 ## Why
 
@@ -60,18 +60,18 @@ source_decision: "operator 2026-12-22：1-5 都做，建 5 个 task，连续完�
 
 ## Acceptance Criteria
 
-- [ ] AC-1：`superagentteam_start_vote` / `superagentteam_cast_vote` 注册在 `A2A_V1_TOOL_NAMES` /
+- [x] AC-1：`superagentteam_start_vote` / `superagentteam_cast_vote` 注册在 `A2A_V1_TOOL_NAMES` /
   `A2A_CREDENTIAL_TOOL_NAMES` / `A2A_V1_TOOL_SPECS` / control dispatch / guideline / L0。
-- [ ] AC-2：`start_vote` 校验 question/options/voters/timeout/anonymous；无 active vote 时创建
+- [x] AC-2：`start_vote` 校验 question/options/voters/timeout/anonymous；无 active vote 时创建
   prompt 消息 + rich card + 一条多 target wake；同 thread 已有 active vote 返回 `vote_already_active`；
   同 tool call 重放幂等。
-- [ ] AC-3：`cast_vote` 校验 thread/active/deadline/voter/option；全员投完自动关闭并写 result
+- [x] AC-3：`cast_vote` 校验 thread/active/deadline/voter/option；全员投完自动关闭并写 result
   message + rich card；非匿名含每票明细，匿名只含 tally；关闭后 best-effort 唤醒 initiator。
-- [ ] AC-4：`VoteService.sweep(now)` 将过期 active vote 关闭为 `timeout`、写 result message + card、
+- [x] AC-4：`VoteService.sweep(now)` 将过期 active vote 关闭为 `timeout`、写 result message + card、
   best-effort 唤醒 initiator；已有关闭幂等，不重复发结果。
-- [ ] AC-5：migration 032 up/down 干净；`votes` 表进入 canonical schema 校验；JSON/状态 CHECK 与
+- [x] AC-5：migration 032 up/down 干净；`votes` 表进入 canonical schema 校验；JSON/状态 CHECK 与
   partial unique index 生效。
-- [ ] AC-6：daemon 定向测试、Web card 渲染测试、`npm run check`、`build:offline` 全绿；非作者 review。
+- [x] AC-6：daemon 定向测试、Web card 渲染测试、`npm run check`、`build:offline` 全绿；非作者 review。
 
 ## AC-E2E
 
@@ -109,5 +109,23 @@ source_decision: "operator 2026-12-22：1-5 都做，建 5 个 task，连续完�
 
 ## 实施记录
 
-- 待实现完成后回填。
+- 2026-12-22 实现：shared `VoteView` / `VoteMessageExtra` + `StoredMessage.extra.vote`；migration 032
+  `votes`（STRICT、state/close 一致性 CHECK、options/voters JSON 约束、每 thread 单 active partial
+  unique index）；`domains/votes/{errors,store,format,service}`（start/cast/sweep + prompt/result
+  rich card + 匿名投影）；A2A 两工具 + surface/credential/control/guideline/L0；daemon startup +
+  sweep loop 调 `runtime.votes.sweep`；Web 复用既有 RichBlocks card（无 web/src 改动）。
+- 本地验证：daemon 170 files / 1136 tests、web 73 files / 427 tests、`npm run check`、
+  `build:offline` 全绿；`f117-start-vote.test.ts` 覆盖 surface / 校验 / one-active / replay /
+  multi-target wake / invalid voter+option / all-voted close / timeout sweep / anonymous privacy /
+  migration 约束与 round-trip；`vote-card.test.tsx` 覆盖 prompt/result card（含 14 options 不截断）。
+- 非作者 review：PR #598 exact HEAD `5a6348c2eab47bf4bf1f594cc741e48cb4e75dd2`，砚砚 approve，
+  无 P1/P2；3 条非阻塞 P3（匿名票 DB 仍保留原始 ballots 供发起者审计，view 已隐藏；改票需新
+  toolCall，同 toolCall 改票 conflict；daemon 停机跨 deadline 的 vote 在重启后 sweep 关闭，期间
+  cast 会触发 `VoteExpiredSignal` 即时关闭）。
+- CI：7/7 run `50876295362`（changes / verify / tests 10m19s / supply-chain / mcp-conformance /
+  e2e-browser / build-check-test）全绿；base 为 F116 closeout 后最新 `bce3988cd`。
+- 合入：PR #598 merged `29e8b0bb25f4ca4916e7e50f94e4f1c314b27064`；post-merge push CI `50878478125`。
+- Runtime 部署：`29e8b0bb25f4ca4916e7e50f94e4f1c314b27064`，bootSequence 304，health ready，
+  web 200，`runtime status --check-write` ok；migration 032 applied；部署前备份
+  `f018.db.bak-f117-runtime-20261221T1916Z`，integrity ok。
 

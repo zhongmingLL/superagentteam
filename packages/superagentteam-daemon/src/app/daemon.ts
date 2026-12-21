@@ -12,6 +12,7 @@ import {
 	type ObservabilityRuntime,
 } from "../observability/runtime.ts";
 import { createRuntimeTelemetry } from "../observability/runtime-telemetry.ts";
+import type { A2ALog } from "../shared/a2a-log.ts";
 import { envValue } from "../shared/env.ts";
 import { DaemonError } from "../shared/errors.ts";
 import { appendBootRecord, nextBootSequence } from "./boot-ledger.ts";
@@ -190,17 +191,16 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
 	persist();
 	const observability = createRuntime(options, paths.dataDir);
 	const telemetry = createRuntimeTelemetry(observability);
+	const routeLog: A2ALog = (level, event, fields) => {
+		observability.logs?.append(level, event, fields);
+	};
 
 	let a2aControlPlane: A2ADaemonControlPlane | null = null;
 	if (useA2A) {
 		try {
 			const a2aOptions = options.a2aControlPlane === false ? {} : (options.a2aControlPlane ?? {});
 			const injectedStream = a2aOptions.onStreamEvent;
-			const controlPlaneLog =
-				a2aOptions.log ??
-				((level, event, fields) => {
-					observability.logs?.append(level, event, fields);
-				});
+			const controlPlaneLog = a2aOptions.log ?? routeLog;
 			a2aControlPlane = new A2ADaemonControlPlane({
 				...a2aOptions,
 				installationRoot: installation.realRoot,
@@ -336,6 +336,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
 		consoleRedirect: serveStatic ? "/" : undefined,
 		secureCookies: options.secureCookies ?? false,
 		changeBus,
+		log: routeLog,
 		telemetry,
 		daemonHealth: health,
 		eventHeartbeatMs: options.eventHeartbeatMs,

@@ -214,6 +214,57 @@ describe("F082 TrajectoryPane", () => {
 		expect(screen.getByText("turn_started")).toBeInTheDocument();
 	});
 
+	it("renders the SOP trace in the invocation summary and agent timeline", async () => {
+		const sopTrace = {
+			sopDefinitionId: "development",
+			sopVersion: "0.9.0",
+			sopRevision: "d".repeat(64),
+			actingRole: "coder",
+			agentSopDefinitionId: "development",
+			agentSopRoleId: "coder",
+			promptPlanHash: "a".repeat(64),
+			roleBasePromptHash: "b".repeat(64),
+			roleOverlayHash: "c".repeat(64),
+			planHash: "e".repeat(64),
+			baseSkillIds: ["superagentteam-identity", "superagentteam-task"],
+			sopSkillIds: ["superagentteam-tdd"],
+			taskSkillIds: [],
+			skillContentHashes: {
+				"superagentteam-identity": "1".repeat(64),
+				"superagentteam-tdd": "2".repeat(64),
+			},
+			stageHint: "impl",
+		};
+		const detail: InvocationTrajectoryDetail = {
+			...DETAIL,
+			agents: [{ ...DETAIL.agents[0]!, sopTrace }],
+		};
+		const summary: InvocationTrajectory = {
+			...SUMMARY,
+			agents: [{ ...SUMMARY.agents[0]!, sopTrace }],
+		};
+		render(
+			<TrajectoryPane
+				threadId="thread:1"
+				api={fakeApi({ invocations: [summary], scannedInvocations: 1, truncated: false }, detail)}
+				agentLabel={(id) => labels[id] ?? id}
+			/>,
+		);
+
+		fireEvent.click(await screen.findByRole("button", { name: /Agent a1/ }));
+		expect(await screen.findByTestId("trajectory-summary-sop")).toHaveTextContent("development@0.9.0 · coder");
+		const block = screen.getByTestId("trajectory-sop");
+		expect(block).toHaveTextContent("development@0.9.0");
+		expect(block).toHaveTextContent("role · coder");
+		expect(block).toHaveTextContent("stage · impl");
+		expect(block).toHaveTextContent("role overlay");
+		expect(block).toHaveTextContent("base 2");
+		expect(block).toHaveTextContent("sop 1");
+		expect(block).toHaveTextContent("task 0");
+		expect(block).toHaveTextContent("技能与哈希（2）");
+		expect(block).toHaveTextContent("superagentteam-tdd");
+	});
+
 	it("shows empty and error states", async () => {
 		const empty = fakeApi({ invocations: [], scannedInvocations: 0, truncated: false });
 		const { rerender } = render(<TrajectoryPane threadId="thread:1" api={empty} />);

@@ -153,6 +153,7 @@ function summaryAgent(
 		toolCount: tools.length,
 		errorCount: errors + terminalError,
 		transcript: session?.piSessionFile ? "pi_session" : "ledger",
+		...(turn?.sopTrace ? { sopTrace: turn.sopTrace } : {}),
 	};
 }
 

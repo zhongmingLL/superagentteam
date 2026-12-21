@@ -4,6 +4,7 @@ import { operatorCredentialPaths } from "../domains/access/operator.ts";
 import type { AgentRegistry } from "../domains/agents/registry.ts";
 import type { ChangeBus } from "../infrastructure/events/bus.ts";
 import type { RuntimeTelemetry } from "../observability/runtime-telemetry.ts";
+import type { A2ALog } from "../shared/a2a-log.ts";
 import { verifyConsoleToken } from "./console-link.ts";
 import { sendError, sendJson } from "./http.ts";
 import { type AgentRoutes, createAgentRoutes } from "./routes/agents.ts";
@@ -73,6 +74,8 @@ export interface BrowserApiOptions {
 	secureCookies?: boolean;
 	changeBus?: ChangeBus;
 	eventHeartbeatMs?: number;
+	/** F111: structured lifecycle log for SOP binding events. */
+	log?: A2ALog;
 	sessionStore?: SessionStore;
 	/** Dev-only: create a loopback operator session when no cookie is present. */
 	devAutoLogin?: boolean;
@@ -100,7 +103,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 	const allowedOrigins = options.allowedOrigins ?? [options.hubOrigin];
 	const nonces = new Map<string, number>();
 	const threadRoutes = options.a2a
-		? createThreadRoutes({ runtime: options.a2a.runtime, clock, changeBus: options.changeBus })
+		? createThreadRoutes({ runtime: options.a2a.runtime, clock, changeBus: options.changeBus, log: options.log })
 		: null;
 	const labelRoutes: LabelRoutes | null = options.a2a
 		? createLabelRoutes({ runtime: options.a2a.runtime, clock, changeBus: options.changeBus })

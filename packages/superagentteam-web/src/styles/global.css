@@ -13579,3 +13579,110 @@ button.st-task-triggers:hover {
 		min-width: 0;
 	}
 }
+
+/* F111 SOP observability (trajectory) */
+.st-trajectory-summary-sop {
+	margin: 6px 0 0;
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+	font-family: var(--st-font-mono);
+}
+
+.st-trajectory-sop {
+	margin-top: 10px;
+	padding: 9px 11px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-2);
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+}
+
+.st-trajectory-sop-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+	font-size: var(--st-text-caption);
+	color: var(--st-body);
+}
+
+.st-trajectory-sop-head strong {
+	color: var(--st-ink);
+	font-size: var(--st-text-meta);
+}
+
+.st-trajectory-sop-label {
+	display: inline-flex;
+	align-items: center;
+	height: 17px;
+	padding: 0 5px;
+	border-radius: 4px;
+	background: var(--st-primary-soft);
+	color: var(--st-primary);
+	font-size: var(--st-text-caption);
+	font-weight: 700;
+	letter-spacing: 0.02em;
+}
+
+.st-trajectory-sop-chip {
+	display: inline-flex;
+	align-items: center;
+	height: 17px;
+	padding: 0 6px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 999px;
+	background: var(--st-surface-1);
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+}
+
+.st-trajectory-sop-chip.is-warn {
+	color: var(--st-warning);
+	border-color: color-mix(in srgb, var(--st-warning) 35%, transparent);
+}
+
+.st-trajectory-sop-hashes,
+.st-trajectory-sop-skills {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+}
+
+.st-trajectory-sop-hashes code,
+.st-trajectory-sop-details code {
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+	color: var(--st-body);
+}
+
+.st-trajectory-sop-details {
+	width: 100%;
+}
+
+.st-trajectory-sop-details summary {
+	cursor: pointer;
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+}
+
+.st-trajectory-sop-details ul {
+	list-style: none;
+	margin: 6px 0 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.st-trajectory-sop-details li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 2px 0;
+}

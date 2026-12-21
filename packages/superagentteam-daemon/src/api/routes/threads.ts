@@ -14,6 +14,7 @@ import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import type { UpdateSopStageBulletinInput } from "../../domains/threads/store.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
+import type { A2ALog } from "../../shared/a2a-log.ts";
 import { HttpError, readJsonBody, sendError, sendJson } from "../http.ts";
 import { requireCsrf } from "../session.ts";
 import type { ApiRouteContext } from "./context.ts";
@@ -50,6 +51,8 @@ export interface ThreadRoutesOptions {
 	runtime: A2ARuntime;
 	changeBus?: ChangeBus;
 	clock?: () => number;
+	/** F111: structured lifecycle log for SOP binding events (`sop.rebound`). */
+	log?: A2ALog;
 }
 
 function toView(thread: Thread, unreadCount = 0): ThreadView {
@@ -248,7 +251,17 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 					status: "active",
 				};
 				const bound = threads.setSopBinding(thread.id, binding, now);
-				if (bound) createdThread = bound;
+				if (bound) {
+					createdThread = bound;
+					options.log?.("info", "sop.rebound", {
+						thread_id: thread.id,
+						action: "bind",
+						sop_definition_id: binding.sopDefinitionId,
+						sop_version: binding.sopVersion,
+						sop_revision: binding.sopRevision,
+						user_id: context.session.userId,
+					});
+				}
 			}
 			options.changeBus?.publish(thread.id, ["thread"]);
 			sendJson(response, 201, toView(createdThread));
@@ -761,6 +774,17 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		};
 		const updated = threads.setSopBinding(resolved.threadId, binding, clock());
 		if (!updated) return fail(response, 404, "thread_not_found", `thread ${resolved.threadId} not found`);
+		options.log?.("info", "sop.rebound", {
+			thread_id: resolved.threadId,
+			action: resolved.thread.sopBinding?.status === "active" ? "rebind" : "bind",
+			sop_definition_id: binding.sopDefinitionId,
+			sop_version: binding.sopVersion,
+			sop_revision: binding.sopRevision,
+			...(resolved.thread.sopBinding?.sopDefinitionId
+				? { previous_sop_definition_id: resolved.thread.sopBinding.sopDefinitionId }
+				: {}),
+			user_id: context.session.userId,
+		});
 		options.changeBus?.publish(resolved.threadId, ["thread"]);
 		sendJson(response, 200, { sopBinding: updated.sopBinding ?? binding });
 		return true;
@@ -791,6 +815,14 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		const detached: ThreadSopBinding = { ...current, status: "detached", rebindReason: "operator_detached" };
 		const updated = threads.setSopBinding(resolved.threadId, detached, clock());
 		if (!updated) return fail(response, 404, "thread_not_found", `thread ${resolved.threadId} not found`);
+		options.log?.("info", "sop.rebound", {
+			thread_id: resolved.threadId,
+			action: "detach",
+			sop_definition_id: current.sopDefinitionId,
+			sop_version: current.sopVersion,
+			sop_revision: current.sopRevision,
+			user_id: context.session.userId,
+		});
 		options.changeBus?.publish(resolved.threadId, ["thread"]);
 		sendJson(response, 200, { sopBinding: updated.sopBinding ?? detached });
 		return true;

@@ -401,6 +401,7 @@ describe("F018 R3-b multi_mention create", () => {
 					"memory_read",
 					"multi_mention",
 					"post_message",
+					"preview_open",
 					"propose_schedule",
 					"propose_thread",
 					"ack_review_request",

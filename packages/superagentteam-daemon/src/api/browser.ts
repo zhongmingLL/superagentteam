@@ -22,6 +22,7 @@ import { createMemoryRoutes, type MemoryRoutes } from "./routes/memory.ts";
 import { createMessageActionRoutes, type MessageActionRoutes } from "./routes/message-actions.ts";
 import { createMessageRoutes, type MessageRoutes } from "./routes/messages.ts";
 import { createNeedsMeRoutes, type NeedsMeRoutes } from "./routes/needs-me.ts";
+import { createPreviewRoutes, type PreviewRoutes } from "./routes/preview.ts";
 import { createProjectRoutes, type ProjectRoutes } from "./routes/projects.ts";
 import { createQueueRoutes, type QueueRoutes } from "./routes/queue.ts";
 import { createSchedulerRoutes, type SchedulerRoutes } from "./routes/scheduler.ts";
@@ -123,6 +124,10 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 	const workspaceRoutes: WorkspaceRoutes | null = options.a2a
 		? createWorkspaceRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus })
 		: null;
+	const previewRoutes: PreviewRoutes | null =
+		options.a2a && options.changeBus
+			? createPreviewRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus })
+			: null;
 	const artifactRoutes: ArtifactRoutes | null = options.a2a
 		? createArtifactRoutes({ runtime: options.a2a.runtime })
 		: null;
@@ -318,6 +323,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (messageRoutes && (await messageRoutes.handle(request, response, url, context))) return true;
 			if (messageActionRoutes && (await messageActionRoutes.handle(request, response, url, context))) return true;
 			if (workspaceRoutes && (await workspaceRoutes.handle(request, response, url, context))) return true;
+			if (previewRoutes && (await previewRoutes.handle(request, response, url, context))) return true;
 			if (attachmentRoutes?.handle(request, response, url, context)) return true;
 			if (artifactRoutes?.handle(request, response, url, context)) return true;
 			if (trajectoryRoutes?.handle(request, response, url, context)) return true;
@@ -334,6 +340,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 				!approvalRoutes ||
 				!needsMeRoutes ||
 				!workspaceRoutes ||
+				!previewRoutes ||
 				!attachmentRoutes ||
 				!artifactRoutes ||
 				!trajectoryRoutes ||

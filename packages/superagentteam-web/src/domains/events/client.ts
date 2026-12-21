@@ -27,11 +27,23 @@ export interface ThreadNavigateEvent {
 	at: number;
 }
 
+/** F114: agent-initiated localhost preview delivered over the thread SSE. */
+export interface ThreadPreviewEvent {
+	threadId: string;
+	requestId: string;
+	url: string;
+	host: "localhost" | "127.0.0.1";
+	port: number;
+	path: string;
+	at: number;
+}
+
 export interface ThreadEventHandlers {
 	onReady: () => void;
 	onChange: (event: ThreadChangeEvent) => void;
 	onStream?: (event: ThreadStreamEvent) => void;
 	onNavigate?: (event: ThreadNavigateEvent) => void;
+	onPreview?: (event: ThreadPreviewEvent) => void;
 	onError: () => void;
 }
 
@@ -120,6 +132,35 @@ export function parseNavigateEvent(data: unknown): ThreadNavigateEvent | null {
 	};
 }
 
+export function parsePreviewEvent(data: unknown): ThreadPreviewEvent | null {
+	if (typeof data !== "string") return null;
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(data) as unknown;
+	} catch {
+		return null;
+	}
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+	const value = parsed as Record<string, unknown>;
+	if (typeof value.threadId !== "string" || typeof value.requestId !== "string" || value.requestId === "") return null;
+	if (value.host !== "localhost" && value.host !== "127.0.0.1") return null;
+	if (typeof value.port !== "number" || !Number.isInteger(value.port) || value.port < 1024 || value.port > 65535) {
+		return null;
+	}
+	if (typeof value.path !== "string" || value.path === "") return null;
+	if (typeof value.url !== "string" || value.url === "") return null;
+	if (typeof value.at !== "number" || !Number.isFinite(value.at)) return null;
+	return {
+		threadId: value.threadId,
+		requestId: value.requestId,
+		url: value.url,
+		host: value.host,
+		port: value.port,
+		path: value.path,
+		at: value.at,
+	};
+}
+
 function browserEventSource(url: string): EventSourceLike {
 	const source = new EventSource(url);
 	return {
@@ -160,6 +201,11 @@ export function connectThreadEvents(
 		const navigate = parseNavigateEvent((event as MessageEvent).data);
 		if (navigate && navigate.threadId === threadId) handlers.onNavigate?.(navigate);
 	};
+	const onPreview = (event: Event): void => {
+		if (closed) return;
+		const preview = parsePreviewEvent((event as MessageEvent).data);
+		if (preview && preview.threadId === threadId) handlers.onPreview?.(preview);
+	};
 	const onError = (): void => {
 		if (!closed) handlers.onError();
 	};
@@ -167,6 +213,7 @@ export function connectThreadEvents(
 	source.addEventListener("change", onChange);
 	source.addEventListener("stream", onStream);
 	source.addEventListener("navigate", onNavigate);
+	source.addEventListener("preview", onPreview);
 	source.onerror = onError;
 	return () => {
 		closed = true;
@@ -174,6 +221,7 @@ export function connectThreadEvents(
 		source.removeEventListener("change", onChange);
 		source.removeEventListener("stream", onStream);
 		source.removeEventListener("navigate", onNavigate);
+		source.removeEventListener("preview", onPreview);
 		source.close();
 	};
 }

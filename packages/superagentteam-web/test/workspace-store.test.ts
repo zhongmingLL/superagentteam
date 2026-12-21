@@ -122,4 +122,39 @@ describe("workspace UI store", () => {
 		store.getState().close();
 		expect(store.getState().pendingReveal).toBeNull();
 	});
+
+	it("opens an agent preview target on the preview surface and clears it on retarget/close", () => {
+		const store = useWorkspaceStore;
+		store.getState().openPreview("thread:1", {
+			url: "http://localhost:5173/",
+			host: "localhost",
+			port: 5173,
+			path: "/",
+			requestId: "req-1",
+		});
+		expect(store.getState()).toMatchObject({
+			threadId: "thread:1",
+			open: true,
+			activeSurface: "preview",
+			surfaces: ["preview"],
+			previewTarget: { url: "http://localhost:5173/", port: 5173, nonce: 1 },
+		});
+		store.getState().openPreview("thread:1", {
+			url: "http://localhost:5174/",
+			host: "localhost",
+			port: 5174,
+			path: "/",
+		});
+		expect(store.getState().previewTarget).toMatchObject({ port: 5174, nonce: 2 });
+		store.getState().retarget("thread:2");
+		expect(store.getState().previewTarget).toBeNull();
+		store.getState().openPreview("thread:2", {
+			url: "http://localhost:5173/",
+			host: "localhost",
+			port: 5173,
+			path: "/",
+		});
+		store.getState().close();
+		expect(store.getState().previewTarget).toBeNull();
+	});
 });

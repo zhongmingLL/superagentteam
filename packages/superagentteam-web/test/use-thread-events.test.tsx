@@ -177,4 +177,43 @@ describe("useThreadEvents", () => {
 			at: 1,
 		});
 	});
+
+	it("forwards preview events to onPreview", () => {
+		const sources: MockEventSource[] = [];
+		const onPreview = vi.fn();
+		renderHook(() =>
+			useThreadEvents({
+				threadId: "thread:1",
+				onRefresh: () => {},
+				onPreview,
+				createSource: () => {
+					const source = new MockEventSource();
+					sources.push(source);
+					return source;
+				},
+			}),
+		);
+		sources[0]?.emit("ready");
+		sources[0]?.emit(
+			"preview",
+			JSON.stringify({
+				threadId: "thread:1",
+				requestId: "p1",
+				url: "http://localhost:5173/",
+				host: "localhost",
+				port: 5173,
+				path: "/",
+				at: 1,
+			}),
+		);
+		expect(onPreview).toHaveBeenCalledWith({
+			threadId: "thread:1",
+			requestId: "p1",
+			url: "http://localhost:5173/",
+			host: "localhost",
+			port: 5173,
+			path: "/",
+			at: 1,
+		});
+	});
 });

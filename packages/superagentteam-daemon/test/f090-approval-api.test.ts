@@ -15,6 +15,7 @@ import { createConsoleToken } from "../src/api/console-link.ts";
 import { initOperatorCredential } from "../src/domains/access/operator.ts";
 import { ApprovalError } from "../src/domains/approvals/errors.ts";
 import { buildSchedulerProposalApproval } from "../src/domains/scheduler/proposal.ts";
+import { buildThreadProposalApproval } from "../src/domains/threads/proposal.ts";
 import { type DaemonHandle, startDaemon } from "../src/index.ts";
 
 const HUB_ORIGIN = "http://localhost:3000";
@@ -379,5 +380,87 @@ describe("F090 approval API", () => {
 		expect(retry.status).toBe(200);
 		const retried = (await retry.json()) as { approval: { materialization?: { state: string } } };
 		expect(retried.approval.materialization?.state).toBe("succeeded");
+	});
+
+	it("supports thread overrides and revision requests through the approval API", async () => {
+		const runtime = daemon!.a2aControlPlane!.runtime;
+		const draft = buildThreadProposalApproval(
+			{
+				title: "API thread",
+				why: "Needs its own context",
+				projectPath: projectDir,
+				preferredAgents: ["a1"],
+			},
+			{ threadId, userId: auth.userId, callerAgentId: "a1" },
+			{ threads: runtime.threads, registry: runtime.registry },
+		);
+		const created = runtime.approvals.request(draft.input, {
+			userId: auth.userId,
+			agentId: "a1",
+			threadId,
+			turnExecutionId: "turn:api:thread",
+			toolCallId: "call:api:thread",
+			triggerMessageId: null,
+		});
+		const revision = await fetch(
+			`${base}/api/approvals/${encodeURIComponent(created.approval.approval_id)}/request-revision`,
+			{
+				method: "POST",
+				headers: headers(),
+				body: JSON.stringify({ instruction: "改标题", choices: { reportingMode: "none" } }),
+			},
+		);
+		expect(revision.status).toBe(200);
+		const revised = (await revision.json()) as {
+			approval: { revision: number; revisionRequest?: { instruction: string } };
+			messageId: string;
+		};
+		expect(revised.approval.revision).toBe(2);
+		expect(revised.approval.revisionRequest?.instruction).toBe("改标题");
+		expect(revised.messageId).toMatch(/^msg:approval-revision:/u);
+
+		const invalid = await fetch(
+			`${base}/api/approvals/${encodeURIComponent(created.approval.approval_id)}/decision`,
+			{
+				method: "POST",
+				headers: headers(),
+				body: JSON.stringify({
+					decision: "accepted",
+					expectedRevision: 2,
+					operationId: "op-api-invalid-overrides",
+					overrides: "not-an-object",
+				}),
+			},
+		);
+		expect(invalid.status).toBe(400);
+
+		const decision = await fetch(
+			`${base}/api/approvals/${encodeURIComponent(created.approval.approval_id)}/decision`,
+			{
+				method: "POST",
+				headers: headers(),
+				body: JSON.stringify({
+					decision: "accepted",
+					expectedRevision: 2,
+					operationId: "op-api-thread-override",
+					overrides: { title: "API thread edited", reportingMode: "state-transitions" },
+				}),
+			},
+		);
+		expect(decision.status).toBe(200);
+		const decided = (await decision.json()) as {
+			approval: {
+				title: string;
+				proposal?: { kind?: string; reportingMode?: string };
+				appliedOverrides?: { title?: string };
+				materialization?: { state?: string; ref?: string };
+			};
+		};
+		expect(decided.approval.title).toBe("API thread edited");
+		expect(decided.approval.appliedOverrides?.title).toBe("API thread edited");
+		expect(decided.approval.proposal).toMatchObject({ kind: "thread", reportingMode: "state-transitions" });
+		expect(decided.approval.materialization?.state).toBe("succeeded");
+		const thread = runtime.threads.get(decided.approval.materialization!.ref!);
+		expect(thread).toMatchObject({ title: "API thread edited", reportingMode: "state-transitions" });
 	});
 });

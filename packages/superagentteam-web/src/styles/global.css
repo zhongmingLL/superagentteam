@@ -11546,6 +11546,51 @@ svg {
 	font-size: var(--st-text-caption);
 }
 
+.st-approval-edit {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+}
+
+.st-approval-edit label {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+}
+
+.st-approval-edit input[type="text"],
+.st-approval-edit select,
+.st-approval-edit textarea {
+	width: 100%;
+	padding: 7px 9px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-canvas);
+	color: var(--st-body);
+	font-size: var(--st-text-ui);
+}
+
+.st-approval-edit textarea {
+	min-height: 64px;
+	resize: vertical;
+}
+
+.st-approval-edit .st-approval-check {
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+	color: var(--st-body);
+	font-size: var(--st-text-ui);
+}
+
+.st-approval-notice {
+	margin: 0;
+	color: var(--st-success);
+	font-size: var(--st-text-caption);
+}
+
 .st-approval-foot {
 	display: flex;
 	flex-wrap: wrap;

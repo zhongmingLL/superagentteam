@@ -25,6 +25,7 @@ import {
 	type TaskItem,
 	type TaskListResult,
 	type TaskView,
+	type ThreadProposal,
 	type ThreadSopBinding,
 	type WorkflowGateDecisionView,
 	type WorkflowReviewRequestView,
@@ -1831,12 +1832,31 @@ export class A2AToolService {
 	}
 
 	proposeThread(ctx: A2AToolContext, input: Record<string, unknown>): Record<string, unknown> {
+		let inherited: ThreadProposal | undefined;
+		const supersedesId = typeof input.supersedesApprovalId === "string" ? input.supersedesApprovalId.trim() : "";
+		if (supersedesId !== "") {
+			try {
+				const previous = this.deps.approvals.getForAgent(ctx.userId, ctx.threadId, supersedesId);
+				if (previous.proposal?.kind === "thread") {
+					const choices = previous.revisionRequest?.choices;
+					inherited = {
+						...previous.proposal,
+						...(choices?.projectPath ? { projectPath: choices.projectPath } : {}),
+						...(choices?.reportingMode ? { reportingMode: choices.reportingMode } : {}),
+						...(choices?.declaredWorkMode ? { declaredWorkMode: choices.declaredWorkMode } : {}),
+						...(choices?.pinned !== undefined ? { suggestedPinned: choices.pinned } : {}),
+					};
+				}
+			} catch {
+				// ApprovalService reports not-found/forbidden for the superseded approval.
+			}
+		}
 		let draft: ReturnType<typeof buildThreadProposalApproval>;
 		try {
 			draft = buildThreadProposalApproval(
 				input,
 				{ threadId: ctx.threadId, userId: ctx.userId, callerAgentId: ctx.callerAgentId },
-				{ threads: this.deps.threads, registry: this.deps.registry },
+				{ threads: this.deps.threads, registry: this.deps.registry, ...(inherited ? { inherited } : {}) },
 			);
 		} catch (error) {
 			if (error instanceof ThreadProposalError) fail("invalid_input", error.message);

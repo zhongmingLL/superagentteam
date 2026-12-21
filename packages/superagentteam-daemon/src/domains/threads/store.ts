@@ -1,6 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import type {
+	DeclaredWorkMode,
+	ReportingMode,
 	SopWorkflowChecks,
 	Thread,
 	ThreadGoal,
@@ -27,6 +29,9 @@ export interface CreateThreadInput {
 	title?: string | null;
 	titleSource?: "user" | "agent" | "system";
 	createdBy: string;
+	parentThreadId?: string | null;
+	reportingMode?: ReportingMode;
+	declaredWorkMode?: DeclaredWorkMode;
 	now: number;
 }
 
@@ -85,6 +90,9 @@ interface ThreadRow {
 	pinned_at: number | null;
 	favorited_at: number | null;
 	preferred_agents_json: string;
+	parent_thread_id: string | null;
+	reporting_mode: string | null;
+	declared_work_mode: string | null;
 	goal_json: string | null;
 	sop_binding_json: string | null;
 }
@@ -265,6 +273,9 @@ function mapThread(row: ThreadRow, participants: string[], labels: string[] = []
 		favoritedAt: row.favorited_at,
 		labels,
 		preferredAgents: parsePreferredAgents(row.preferred_agents_json),
+		...(row.parent_thread_id ? { parentThreadId: row.parent_thread_id } : {}),
+		...(row.reporting_mode ? { reportingMode: row.reporting_mode as ReportingMode } : {}),
+		...(row.declared_work_mode ? { declaredWorkMode: row.declared_work_mode as DeclaredWorkMode } : {}),
 		...(goal ? { goal } : {}),
 		...(sopBinding ? { sopBinding } : {}),
 		deletedAt: row.deleted_at,
@@ -292,7 +303,7 @@ export class ThreadStore {
 		if (!input.createdBy.trim()) throw new Error("thread_created_by_empty");
 		this.db
 			.prepare(
-				"INSERT INTO threads (id, project_path, title, title_source, created_by, last_active_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+				"INSERT INTO threads (id, project_path, title, title_source, created_by, parent_thread_id, reporting_mode, declared_work_mode, last_active_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			)
 			.run(
 				input.id,
@@ -300,6 +311,9 @@ export class ThreadStore {
 				input.title ?? null,
 				input.titleSource ?? null,
 				input.createdBy,
+				input.parentThreadId ?? null,
+				input.reportingMode ?? null,
+				input.declaredWorkMode ?? null,
 				input.now,
 				input.now,
 				input.now,

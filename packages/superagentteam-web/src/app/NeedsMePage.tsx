@@ -1,4 +1,4 @@
-import type { ApprovalItem, MentionItem } from "@superagentteam/shared/types";
+import type { ApprovalItem, MentionItem, ThreadProposalOverrides } from "@superagentteam/shared/types";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -96,6 +96,7 @@ export function NeedsMePage() {
 	const setIncludeSettled = useApprovalsStore((state) => state.setIncludeSettled);
 	const select = useApprovalsStore((state) => state.select);
 	const decide = useApprovalsStore((state) => state.decide);
+	const requestRevision = useApprovalsStore((state) => state.requestRevision);
 	const notify = useApprovalsStore((state) => state.notify);
 	const materialize = useApprovalsStore((state) => state.materialize);
 
@@ -193,17 +194,30 @@ export function NeedsMePage() {
 		}
 	};
 
-	const handleDecide = async (decision: ApprovalDecisionChoice, reason?: string): Promise<void> => {
+	const handleDecide = async (
+		decision: ApprovalDecisionChoice,
+		reason?: string,
+		overrides?: ThreadProposalOverrides,
+	): Promise<void> => {
 		if (!selectedApproval) return;
-		const result = await decide(selectedApproval.approvalId, decision, reason);
+		const result = await decide(selectedApproval.approvalId, decision, reason, overrides);
+		const isThreadProposal = selectedApproval.proposal?.kind === "thread";
 		setWakeReason(result.wake.state === "enqueued" ? null : result.wake.reason);
 		setDecisionNotice(
 			result.wake.state === "enqueued"
 				? decision === "accepted"
-					? "已批准；requester 已收到通知。批准不代表动作已执行。"
+					? isThreadProposal
+						? "已批准；请查看下方创建结果（requester 已收到通知）。"
+						: "已批准；requester 已收到通知。批准不代表动作已执行。"
 					: "已拒绝；requester 已收到通知。"
 				: `已记录决定，但${wakeFailureLabel(result.wake.reason)}`,
 		);
+	};
+
+	const handleRequestRevision = async (instruction: string): Promise<void> => {
+		if (!selectedApproval) return;
+		await requestRevision(selectedApproval.approvalId, { instruction });
+		setDecisionNotice("已发送修改请求；requester 会被唤醒并重提。");
 	};
 
 	const handleNotify = async (): Promise<string> => {
@@ -417,6 +431,7 @@ export function NeedsMePage() {
 									approval={selectedApproval}
 									variant="detail"
 									onDecide={handleDecide}
+									onRequestRevision={handleRequestRevision}
 									onJumpToMessage={jumpToApprovalMessage}
 									onNotify={handleNotify}
 									onMaterialize={handleMaterialize}

@@ -301,7 +301,14 @@ describe("F112 propose_thread tool surface", () => {
 			status: string;
 			approvalId: string;
 			revision: number;
-			proposal: { kind: string; projectPath: string; preferredAgents: string[]; initialMessage?: string };
+			proposal: {
+				kind: string;
+				projectPath: string;
+				parentThreadId?: string;
+				preferredAgents: string[];
+				initialMessage?: string;
+				reportingMode?: string;
+			};
 			replayed: boolean;
 			deduped: boolean;
 		};
@@ -312,8 +319,10 @@ describe("F112 propose_thread tool surface", () => {
 		expect(result.proposal).toEqual({
 			kind: "thread",
 			projectPath: dir,
+			parentThreadId: "t1",
 			preferredAgents: ["a2", "a1"],
 			initialMessage: "Start with the CI logs.",
+			reportingMode: "final-only",
 		});
 		expect(world.runtime.threads.list({ createdBy: "u1", includeDeleted: true })).toHaveLength(threadsBefore);
 
@@ -361,13 +370,15 @@ describe("F112 propose_thread tool surface", () => {
 });
 
 describe("F112 thread proposal builder", () => {
-	it("inherits the source projectPath and defaults preferredAgents to the caller", () => {
+	it("inherits the source projectPath and defaults preferredAgents to empty with final-only reporting", () => {
 		const world = makeServiceWorld();
 		const built = draft(world, { title: "Investigate flaky CI", why: "Needs its own context" });
 		expect(built.proposal).toEqual({
 			kind: "thread",
 			projectPath: world.sourceProjectDir,
-			preferredAgents: ["a1"],
+			parentThreadId: "t1",
+			preferredAgents: [],
+			reportingMode: "final-only",
 		});
 		expect(built.input.subjectRef).toMatch(/^thread:proposal:/u);
 		expect(built.input.title).toBe("Investigate flaky CI");
@@ -375,7 +386,7 @@ describe("F112 thread proposal builder", () => {
 		expect(built.input.requestKind).toBe("action");
 		expect(built.input.actionKind).toBe("write");
 		expect(built.input.risk).toBe("medium");
-		expect(built.input.targetRefs).toEqual([world.sourceProjectDir, "a1"]);
+		expect(built.input.targetRefs).toEqual([world.sourceProjectDir, "t1"]);
 	});
 
 	it("normalizes explicit projectPath, initialMessage, and deduped preferredAgents", () => {
@@ -390,8 +401,10 @@ describe("F112 thread proposal builder", () => {
 		expect(built.proposal).toEqual({
 			kind: "thread",
 			projectPath: world.projectDir,
+			parentThreadId: "t1",
 			preferredAgents: ["a2", "a1"],
 			initialMessage: "Start here",
+			reportingMode: "final-only",
 		});
 		const explicitEmpty = draft(world, {
 			title: "No preferred",
@@ -476,7 +489,11 @@ describe("F112 thread proposal materialization", () => {
 
 	it("keeps retries and decision replays idempotent", () => {
 		const world = makeServiceWorld();
-		const built = draft(world, { title: "Idempotent", why: "No duplicates" });
+		const built = draft(world, {
+			title: "Idempotent",
+			why: "No duplicates",
+			preferredAgents: ["a2"],
+		});
 		const threadsBefore = world.threads.list({ createdBy: "u1", includeDeleted: true }).length;
 		const created = world.service.request(built.input, requester("call-thread-1"));
 		const decided = world.service.decide(
@@ -512,7 +529,12 @@ describe("F112 thread proposal materialization", () => {
 		const ephemeralProject = join(world.dir, "ephemeral");
 		mkdirSync(ephemeralProject);
 		const created = world.service.request(
-			draft(world, { title: "Ephemeral", why: "Retry path", projectPath: ephemeralProject }).input,
+			draft(world, {
+				title: "Ephemeral",
+				why: "Retry path",
+				projectPath: ephemeralProject,
+				preferredAgents: ["a2"],
+			}).input,
 			requester("call-retry"),
 		);
 		rmdirSync(ephemeralProject);

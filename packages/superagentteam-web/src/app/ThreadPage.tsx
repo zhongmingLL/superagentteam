@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import type { ApprovalItem } from "@superagentteam/shared/types";
+import type { ApprovalItem, ThreadProposalOverrides } from "@superagentteam/shared/types";
 
 import { Composer } from "@/components/chat/Composer";
 import { MessageList } from "@/components/chat/MessageList";
@@ -67,6 +67,7 @@ export function ThreadPage() {
 	);
 	const loadThreadApprovals = useApprovalsStore((state) => state.loadThread);
 	const decideApproval = useApprovalsStore((state) => state.decide);
+	const requestRevisionApproval = useApprovalsStore((state) => state.requestRevision);
 	const reset = useChatStore((state) => state.reset);
 	const a2aThreadId = useA2AStore((state) => state.threadId);
 	const a2aQueue = useA2AStore((state) => state.queue);
@@ -307,12 +308,25 @@ export function ThreadPage() {
 		[threadApprovals],
 	);
 	const handleDecideApproval = useCallback(
-		async (approvalId: string, decision: "accepted" | "rejected", reason?: string) => {
-			await decideApproval(approvalId, decision, reason);
+		async (
+			approvalId: string,
+			decision: "accepted" | "rejected",
+			reason?: string,
+			overrides?: ThreadProposalOverrides,
+		) => {
+			await decideApproval(approvalId, decision, reason, overrides);
 			if (threadId) await loadThreadApprovals(threadId);
 			await refresh();
 		},
 		[decideApproval, loadThreadApprovals, refresh, threadId],
+	);
+	const handleRequestRevisionApproval = useCallback(
+		async (approvalId: string, instruction: string) => {
+			await requestRevisionApproval(approvalId, { instruction });
+			if (threadId) await loadThreadApprovals(threadId);
+			await refresh();
+		},
+		[loadThreadApprovals, refresh, requestRevisionApproval, threadId],
 	);
 	const openNeedsMe = useCallback(() => navigate("/needs-me"), [navigate]);
 
@@ -492,6 +506,7 @@ export function ThreadPage() {
 				onCancelHold={deleted ? undefined : handleCancelHoldAction}
 				approvals={approvalsMap}
 				onDecideApproval={deleted ? undefined : handleDecideApproval}
+				onRequestRevisionApproval={deleted ? undefined : handleRequestRevisionApproval}
 				onOpenNeedsMe={openNeedsMe}
 			/>
 			{a2aMatches && (a2aStatus === "error" || a2aError !== undefined) ? (

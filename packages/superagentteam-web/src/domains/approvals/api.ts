@@ -2,6 +2,7 @@ import type {
 	ApprovalDecisionInput,
 	ApprovalDecisionResult,
 	ApprovalItem,
+	ApprovalRevisionInput,
 	ApprovalWakeResult,
 	NeedsMeListResponse,
 	NeedsMeSummaryResponse,
@@ -21,6 +22,10 @@ export interface ApprovalApi {
 	get(approvalId: string): Promise<{ approval: ApprovalItem }>;
 	listThread(threadId: string, includeSettled?: boolean): Promise<{ approvals: ApprovalItem[] }>;
 	decide(approvalId: string, input: Omit<ApprovalDecisionInput, "approvalId">): Promise<ApprovalDecisionResult>;
+	requestRevision(
+		approvalId: string,
+		input: ApprovalRevisionInput,
+	): Promise<{ approval: ApprovalItem; messageId: string }>;
 	notify(approvalId: string): Promise<{ wake: ApprovalWakeResult }>;
 	materialize(approvalId: string): Promise<{ approval: ApprovalItem }>;
 }
@@ -55,6 +60,12 @@ export function createApprovalApi(client: Pick<ApiClient, "get" | "post">): Appr
 		},
 		decide(approvalId, input) {
 			return client.post<ApprovalDecisionResult>(`/api/approvals/${encodeURIComponent(approvalId)}/decision`, input);
+		},
+		requestRevision(approvalId, input) {
+			return client.post<{ approval: ApprovalItem; messageId: string }>(
+				`/api/approvals/${encodeURIComponent(approvalId)}/request-revision`,
+				input,
+			);
 		},
 		notify(approvalId) {
 			return client.post<{ wake: ApprovalWakeResult }>(

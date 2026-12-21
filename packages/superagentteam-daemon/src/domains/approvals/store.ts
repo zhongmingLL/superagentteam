@@ -39,6 +39,8 @@ export interface ApprovalRow {
 	terminal_by: string | null;
 	decision_reason: string | null;
 	decision_operation_id: string | null;
+	decision_overrides_json: string | null;
+	revision_request_json: string | null;
 	receipt_message_id: string | null;
 	revision: number;
 	expires_at: number | null;
@@ -83,6 +85,9 @@ export interface UpdateDecisionInput {
 	terminalBy: string;
 	reason: string | null;
 	operationId: string;
+	title: string;
+	proposalJson: string | null;
+	overridesJson: string | null;
 	receiptMessageId: string;
 	now: number;
 }
@@ -366,7 +371,8 @@ export class ApprovalStore {
 			.prepare(
 				`UPDATE approval_requests
 				 SET resolution = ?, terminal_at = ?, terminal_by = ?, decision_reason = ?,
-				     decision_operation_id = ?, receipt_message_id = ?, revision = revision + 1, updated_at = ?
+				     decision_operation_id = ?, title = ?, proposal_json = ?, decision_overrides_json = ?,
+				     receipt_message_id = ?, revision = revision + 1, updated_at = ?
 				 WHERE approval_id = ? AND resolution = 'open' AND revision = ?`,
 			)
 			.run(
@@ -375,12 +381,31 @@ export class ApprovalStore {
 				input.terminalBy,
 				input.reason,
 				input.operationId,
+				input.title,
+				input.proposalJson,
+				input.overridesJson,
 				input.receiptMessageId,
 				input.now,
 				input.approvalId,
 				input.expectedRevision,
 			).changes;
 		return changed > 0 ? this.get(input.approvalId) : null;
+	}
+
+	recordRevisionRequest(
+		approvalId: string,
+		expectedRevision: number,
+		revisionJson: string,
+		now: number,
+	): ApprovalRow | null {
+		const changed = this.db
+			.prepare(
+				`UPDATE approval_requests
+				 SET revision_request_json = ?, revision = revision + 1, updated_at = ?
+				 WHERE approval_id = ? AND resolution = 'open' AND revision = ?`,
+			)
+			.run(revisionJson, now, approvalId, expectedRevision).changes;
+		return changed > 0 ? this.get(approvalId) : null;
 	}
 
 	close(input: CloseApprovalInput): ApprovalRow | null {

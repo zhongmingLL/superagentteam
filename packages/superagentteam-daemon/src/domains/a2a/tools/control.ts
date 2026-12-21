@@ -401,6 +401,15 @@ export class A2AControlServer {
 				case "superagentteam_get_workflow_sop":
 					result = this.deps.a2aTools.getWorkflowSop(ctx, input);
 					break;
+				case "superagentteam_search_evidence":
+					result = this.deps.a2aTools.searchEvidence(ctx, input);
+					break;
+				case "superagentteam_memory_read":
+					result = this.deps.a2aTools.memoryRead(ctx, input);
+					break;
+				case "superagentteam_list_recent":
+					result = this.deps.a2aTools.listRecent(ctx, input);
+					break;
 				case "superagentteam_record_sop_gate":
 					result = this.deps.a2aTools.recordSopGate(ctx, input as unknown as RecordSopGateInput);
 					break;

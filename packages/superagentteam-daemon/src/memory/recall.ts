@@ -43,6 +43,44 @@ export interface SearchOptions {
 	readonly query: string;
 	readonly kinds?: readonly EvidenceKind[];
 	readonly limit?: number;
+	/** F109.2: restrict to docs (file) / threads (message) / sessions (session). */
+	readonly sourceKinds?: readonly EvidenceSourceKind[];
+	/** F109.2: restrict message/session evidence to one thread; file evidence is unaffected. */
+	readonly threadId?: string;
+	/** F109.2: message/session evidence must belong to this owner; file evidence stays project-visible. */
+	readonly ownerId?: string;
+}
+
+export interface ListRecentOptions {
+	readonly sourceKinds?: readonly EvidenceSourceKind[];
+	readonly kinds?: readonly EvidenceKind[];
+	/** Inclusive lower bound (epoch ms) on the source timestamp. */
+	readonly since?: number;
+	readonly limit?: number;
+	readonly ownerId?: string;
+}
+
+export interface RecentEvidenceItem {
+	readonly anchor: string;
+	readonly kind: EvidenceKind;
+	readonly status: EvidenceStatus;
+	readonly title: string;
+	readonly summary: string | null;
+	readonly source: EvidenceSourceRef;
+	readonly drillDown: EvidenceDrillDown;
+	readonly updatedAt: number;
+	readonly threadId?: string;
+	readonly threadTitle?: string | null;
+	readonly authorKind?: string;
+	readonly authorId?: string;
+	readonly messageId?: string;
+	readonly sessionId?: string;
+	readonly agentId?: string;
+}
+
+export interface RecentQueryResult {
+	readonly items: readonly RecentEvidenceItem[];
+	readonly coverage: Coverage;
 }
 
 interface EvidenceRow {
@@ -153,6 +191,19 @@ function parseDrillDown(value: string | null, sourceKind: EvidenceSourceKind, so
 	if (sourceKind === "message")
 		throw new MemoryError("parse_error", `evidence ${sourceRef} has no message drill-down`);
 	throw new MemoryError("parse_error", `evidence ${sourceRef} has no session drill-down`);
+}
+
+function parseMetadata(value: string | null | undefined): Record<string, unknown> {
+	if (!value) return {};
+	try {
+		const parsed = JSON.parse(value) as unknown;
+		if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+			return parsed as Record<string, unknown>;
+		}
+	} catch {
+		// Malformed metadata degrades to an empty projection; the anchor still resolves.
+	}
+	return {};
 }
 
 function mapSource(row: EvidenceRow): EvidenceSourceRef {
@@ -397,12 +448,11 @@ export class MemoryRecall {
 		const limit = Math.min(Math.max(options.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
 		const query = options.query.trim();
 		if (!query || !collection) return { query, items: [], coverage };
-		const kinds = options.kinds ? [...new Set(options.kinds)] : [];
 		const ftsQuery = normalizeFtsQuery(query);
 		const like = likePattern(query);
 		const hits: EvidenceHit[] = [];
 		const seen = new Set<string>();
-		const kindClause = kinds.length > 0 ? ` AND e.kind IN (${kinds.map(() => "?").join(",")})` : "";
+		const filters = this.buildFilters(collection.id, options);
 
 		if (ftsQuery) {
 			try {
@@ -412,10 +462,10 @@ export class MemoryRecall {
 							e.source_path, e.source_hash, e.source_updated_at, e.provenance_tier, e.drill_down_json,
 							e.metadata_json, e.updated_at, -bm25(evidence_fts) AS score
 						 FROM evidence_fts JOIN evidence_items e ON e.rowid = evidence_fts.rowid
-						 WHERE evidence_fts MATCH ? AND e.collection_id = ?${kindClause}
+						 WHERE evidence_fts MATCH ? AND ${filters.sql}
 						 ORDER BY bm25(evidence_fts) LIMIT ?`,
 					)
-					.all(ftsQuery, collection.id, ...kinds, limit) as unknown as EvidenceRow[];
+					.all(ftsQuery, ...filters.params, limit) as unknown as EvidenceRow[];
 				for (const row of rows) {
 					if (seen.has(row.anchor)) continue;
 					seen.add(row.anchor);
@@ -433,10 +483,10 @@ export class MemoryRecall {
 					`SELECT anchor, kind, status, title, summary, keywords, source_kind, source_ref, source_path,
 						source_hash, source_updated_at, provenance_tier, drill_down_json, metadata_json, updated_at, 0.5 AS score
 					 FROM evidence_items e
-					 WHERE e.collection_id = ? AND (e.title LIKE ? ESCAPE '\\' OR e.summary LIKE ? ESCAPE '\\' OR e.content LIKE ? ESCAPE '\\')${kindClause}
+					 WHERE ${filters.sql} AND (e.title LIKE ? ESCAPE '\\' OR e.summary LIKE ? ESCAPE '\\' OR e.content LIKE ? ESCAPE '\\')
 					 ORDER BY e.updated_at DESC LIMIT ?`,
 				)
-				.all(collection.id, like, like, like, ...kinds, fallbackLimit) as unknown as EvidenceRow[];
+				.all(...filters.params, like, like, like, fallbackLimit) as unknown as EvidenceRow[];
 			for (const row of rows) {
 				if (seen.has(row.anchor)) continue;
 				seen.add(row.anchor);
@@ -448,6 +498,101 @@ export class MemoryRecall {
 			query,
 			items: hits.slice(0, limit),
 			coverage,
+		};
+	}
+
+	/** F109.2: zero-prior recent listing ordered by source time; messages are deduped per thread. */
+	listRecent(options: ListRecentOptions = {}): RecentQueryResult {
+		const coverage = this.coverage();
+		const collection = this.collection();
+		const limit = Math.min(Math.max(options.limit ?? 20, 1), 50);
+		if (!collection) return { items: [], coverage };
+		const filters = this.buildFilters(collection.id, options);
+		if (options.since !== undefined) {
+			filters.sql += " AND COALESCE(e.source_updated_at, e.updated_at) >= ?";
+			filters.params.push(options.since);
+		}
+		const rows = this.memory.database
+			.prepare(
+				`SELECT e.anchor, e.kind, e.status, e.title, e.summary, e.keywords, e.source_kind, e.source_ref,
+					e.source_path, e.source_hash, e.source_updated_at, e.provenance_tier, e.drill_down_json,
+					e.metadata_json, e.updated_at
+				 FROM evidence_items e
+				 WHERE ${filters.sql}
+				 ORDER BY COALESCE(e.source_updated_at, e.updated_at) DESC, e.anchor ASC
+				 LIMIT ?`,
+			)
+			.all(...filters.params, Math.min(limit * 5, 250)) as unknown as EvidenceRow[];
+		const items: RecentEvidenceItem[] = [];
+		const seenThreads = new Set<string>();
+		for (const row of rows) {
+			const item = this.recentFromRow(row);
+			if (row.source_kind === "message") {
+				if (!item.threadId || seenThreads.has(item.threadId)) continue;
+				seenThreads.add(item.threadId);
+			}
+			items.push(item);
+			if (items.length >= limit) break;
+		}
+		return { items, coverage };
+	}
+
+	private buildFilters(
+		collectionId: string,
+		options: {
+			readonly kinds?: readonly EvidenceKind[];
+			readonly sourceKinds?: readonly EvidenceSourceKind[];
+			readonly ownerId?: string;
+			readonly threadId?: string;
+		},
+	): { sql: string; params: Array<string | number> } {
+		const clauses: string[] = ["e.collection_id = ?"];
+		const params: Array<string | number> = [collectionId];
+		const kinds = options.kinds ? [...new Set(options.kinds)] : [];
+		if (kinds.length > 0) {
+			clauses.push(`e.kind IN (${kinds.map(() => "?").join(",")})`);
+			params.push(...kinds);
+		}
+		const sourceKinds = options.sourceKinds ? [...new Set(options.sourceKinds)] : [];
+		if (sourceKinds.length > 0) {
+			clauses.push(`e.source_kind IN (${sourceKinds.map(() => "?").join(",")})`);
+			params.push(...sourceKinds);
+		}
+		if (options.ownerId) {
+			clauses.push(`(e.source_kind = 'file' OR json_extract(e.metadata_json, '$.threadOwnerId') = ?)`);
+			params.push(options.ownerId);
+		}
+		if (options.threadId) {
+			clauses.push(`(e.source_kind = 'file' OR json_extract(e.metadata_json, '$.threadId') = ?)`);
+			params.push(options.threadId);
+		}
+		return { sql: clauses.join(" AND "), params };
+	}
+
+	private recentFromRow(row: EvidenceRow): RecentEvidenceItem {
+		const metadata = parseMetadata(row.metadata_json);
+		const text = (value: unknown): string | undefined =>
+			typeof value === "string" && value !== "" ? value : undefined;
+		const threadTitle = typeof metadata.threadTitle === "string" ? metadata.threadTitle : null;
+		const base = {
+			anchor: row.anchor,
+			kind: row.kind,
+			status: row.status,
+			title: redactSecrets(row.title).text,
+			summary: row.summary === null ? null : redactSecrets(row.summary).text,
+			source: mapSource(row),
+			drillDown: parseDrillDown(row.drill_down_json, row.source_kind, row.source_ref),
+			updatedAt: row.source_updated_at ?? row.updated_at,
+		};
+		return {
+			...base,
+			...(text(metadata.threadId) ? { threadId: text(metadata.threadId) } : {}),
+			...(threadTitle !== null ? { threadTitle } : {}),
+			...(text(metadata.authorKind) ? { authorKind: text(metadata.authorKind) } : {}),
+			...(text(metadata.authorId) ? { authorId: text(metadata.authorId) } : {}),
+			...(text(metadata.messageId) ? { messageId: text(metadata.messageId) } : {}),
+			...(text(metadata.sessionId) ? { sessionId: text(metadata.sessionId) } : {}),
+			...(text(metadata.agentId) ? { agentId: text(metadata.agentId) } : {}),
 		};
 	}
 

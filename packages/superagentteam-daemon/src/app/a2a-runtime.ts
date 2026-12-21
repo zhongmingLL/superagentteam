@@ -58,6 +58,7 @@ import { ThreadStore } from "../domains/threads/store.ts";
 import { WorkerPool, type WorkerSpawnPort } from "../domains/workers/pool.ts";
 import { WorkerBindingStore, WorkerStore } from "../domains/workers/store.ts";
 import type { ChangeBus } from "../infrastructure/events/bus.ts";
+import { MemoryToolService } from "../memory/tools.ts";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../observability/runtime-telemetry.ts";
 import type { A2ALog } from "../shared/a2a-log.ts";
 
@@ -123,6 +124,8 @@ export interface A2ARuntime {
 	approvals: ApprovalService;
 	mentions: MentionService;
 	a2aTools: A2AToolService;
+	/** F109.2: read-only evidence memory tools. */
+	memoryTools: MemoryToolService;
 	threadContext: ThreadContextService;
 	multiMentionOrchestrator: MultiMentionOrchestrator;
 	loopGuard: LoopGuardService;
@@ -357,6 +360,12 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		clock,
 		schedulerProposals: { store: schedulerStore, threads, registry: deps.registry, tasks: taskStore },
 	});
+	const memoryTools = new MemoryToolService({
+		controlDb: db,
+		threads,
+		...(deps.dataDir ? { dataDir: deps.dataDir } : {}),
+		clock,
+	});
 	const a2aTools = new A2AToolService({
 		db,
 		registry: deps.registry,
@@ -368,6 +377,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		approvals,
 		schedulerStore,
 		tasks,
+		memoryTools,
 		waitBaseline: taskWait,
 		changeBus: deps.changeBus,
 		onQueueAdmitted: deps.onQueueAdmitted,
@@ -545,6 +555,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		approvals,
 		mentions,
 		a2aTools,
+		memoryTools,
 		threadContext,
 		multiMentionOrchestrator,
 		loopGuard,

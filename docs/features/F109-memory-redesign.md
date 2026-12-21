@@ -14,7 +14,8 @@ source_decision: "operator 2026-12-21「下一个memory相关的，之前在task
 
 > **Status: in-progress — operator 2026-12-21 Design Gate 通过（六项全按推荐）；F109.1 索引基座
 > implemented & deployed（PR #568 merged `b4dfe3e3b`，reviewed exact HEAD `29e8e4598`，砚砚
-> approve 无 P1/P2；CI 7/7；runtime bootSequence 284）；F109.2 / F109.3 未开工。**
+> approve 无 P1/P2；CI 7/7；runtime bootSequence 284）；F109.2 A2A 三工具已实现（待
+> review/merge）；F109.3 未开工。**
 > 旧 task-first 设计：`docs/features/F012-w6a-memory-evidence.md` /
 > `docs/architecture/memory-schema.md`；Clowder 对照见 §2。
 
@@ -251,7 +252,7 @@ lastActiveAt / session sealedAt）；threads 项带 `threadId` + title + 最近�
 | Phase | 内容 | 出口 |
 |---|---|---|
 | F109.1 索引基座 | `memory.db` v2 additive（message/session source + cursors）；message / session indexer；daemon 增量刷新；coverage/stale/prune；测试 | ✅ implemented — PR #568 merged `b4dfe3e3b`（reviewed exact HEAD `29e8e4598`，砚砚 approve 无 P1/P2；CI 7/7）；runtime 已部署 `b4dfe3e3b`（bootSequence 284，boot 自动刷新 memory.db v2：file 433 / message 426 / session 1） |
-| F109.2 A2A 工具 | `search_evidence` / `memory_read` / `list_recent` 注册 + credential + control + guideline + L0 + golden；`thread_context`/`get_workflow_sop` 不重复 | agent 在 A2A 中可查历史证据并 drill 原文 |
+| F109.2 A2A 工具 | `search_evidence` / `memory_read` / `list_recent` 注册 + credential + control + guideline + L0 + golden；`thread_context`/`get_workflow_sop` 不重复 | ✅ 实现完成（待 review/merge）：三工具可用，owner/thread 权限 + bounded 输出 + coverage/hybrid 降级 |
 | F109.3 Turn context + eval | stage-trigger bounded recall 注入；`superagentteam-context` skill 更新；评测 fixture + 真实 dogfood | 每轮有界 cue；hit@5 / drill 可回归 |
 | F109.4（v2，另行立项） | `graph_resolve`、hybrid embeddings、SOP memory namespace、collections/library、lifecycle metrics、Perspective、Hub UI | 按需 |
 
@@ -304,5 +305,26 @@ operator 2026-12-21 通过 Decision Packet 拍板：**六项全部按推荐执�
   post-merge push CI `50735174915` success；runtime 已部署 `b4dfe3e3b`（bootSequence 284，
   health ready，web/threads 200，write path ok；无 control migration；部署前备份
   `f018.db.bak-f109.1-runtime-20261221T052636Z`，integrity ok）。
+
+### 13.1 F109.2 实现记录（2026-12-21）
+
+- **MemoryRecall 过滤 + listRecent**：`search` 支持 `sourceKinds`（docs→file / threads→message /
+  sessions→session / all）、`threadId`、`ownerId`（message/session 按 `metadata.threadOwnerId`）；
+  新增 `listRecent`（按 `COALESCE(source_updated_at, updated_at)` 倒序，threads 按 thread 去重）。
+- **MemoryToolService**：`searchEvidence` / `memoryRead` / `listRecent`；输入校验
+  （query≤2000、scope/mode/kinds/limit、since ISO 或 24h/7d）；`threadId` 校验 owner/未删除；
+  输出有界（snippet≤300、content≤8KB + truncated、limit 20/50）；memory.db 缺失时返回空结果 +
+  `coverage.reasons=["memory_db_absent"]`；`mode=hybrid` 诚实返回
+  `degraded=true, effectiveMode=lexical, degradeReason="hybrid_unavailable_v1"`。
+- **A2A surface**：`superagentteam_search_evidence` / `superagentteam_memory_read` /
+  `superagentteam_list_recent` 进 `A2A_V1_TOOL_NAMES`、`WORKER_CREDENTIAL_TOOL_NAMES`、
+  `A2A_V1_TOOL_SPECS`、control dispatch、`A2A_PROMPT_GUIDELINES`、`assets/l0/a2a.md` +
+  `f094` golden；`buildA2ARuntime` 注入 `MemoryToolService`；新增 `memory_unavailable` 错误码。
+- **权限/安全**：message/session 仅返回调用者 owner 的 thread；显式 threadId 校验
+  `thread_not_found`/`thread_deleted`/`thread_access_denied`；文件证据保持项目可见；
+  删除 thread/message 不返回；read 出口 redaction + 8KB 截断。
+- **AC-F109.2**：三工具注册/credential/control/guideline/L0 ✓；scope/threadId/kinds/hybrid/
+  coverage/owner 过滤 ✓；read typed 坐标 + stale + bounded ✓；list_recent 去重/since/排序 ✓；
+  `test/f109-memory-tools.test.ts` 7 tests（含 control/extension 实链）。
 
 [宪宪/deepseek-flash🐾]

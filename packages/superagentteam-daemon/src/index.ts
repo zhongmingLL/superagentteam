@@ -38,6 +38,18 @@ export {
 } from "./memory/refresh.ts";
 export { MemoryService } from "./memory/service.ts";
 export {
+	type MemoryReadItem,
+	type MemoryReadResult,
+	type MemoryRecentItem,
+	type MemoryRecentResult,
+	type MemorySearchHit,
+	type MemorySearchResult,
+	MemoryToolError,
+	type MemoryToolErrorCode,
+	MemoryToolService,
+	type MemoryToolServiceDeps,
+} from "./memory/tools.ts";
+export {
 	buildTriggerRequest,
 	renderTriggerContext,
 	retrieveForTrigger,

@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F114]
 related_features: [superagentteam/F089, superagentteam/F113]
 topics: [preview, hub, a2a-tool, sse, agent-proactive]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-22
 updated: 2026-12-22
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-22：1-5 都做，建 5 个 task，连续完�
 
 # F114: 页面预览 — Hub 预览面板 + agent 主动打开 localhost 应用
 
-> **Status: in-progress** — 依赖 F089（Agent 主动能力 P1 #2）；Clowder 参考 F120（Hub embedded browser）。
+> **Status: implemented — PR #591 merged `777f573de`（reviewed exact HEAD `82148b7aa`，砚砚 approve 无 P1/P2；CI 7/7 run `50863357963` attempt 2）；runtime 已部署 `777f573de`（bootSequence 301，无 migration）。** — 依赖 F089（Agent 主动能力 P1 #2）；Clowder 参考 F120（Hub embedded browser）。
 
 ## Why
 
@@ -68,7 +68,7 @@ https 自签证书 dev server。
   requestId/threadId 匹配；未知/stale 返回 `{acked:false}`。
 - [x] AC-5：PreviewPanel 支持手动输入端口/URL 打开（同样校验）、刷新、新窗口、窄屏切换；
   `RightRail` preview surface 不再显示占位。
-- [ ] AC-6：daemon / web 定向测试、`npm run check`、`build:offline` 全绿；非作者 review。
+- [x] AC-6：daemon / web 定向测试、`npm run check`、`build:offline` 全绿；非作者 review。
 
 ## AC-E2E
 
@@ -116,4 +116,13 @@ https 自签证书 dev server。
   web `preview-url` / `preview-panel` / `events-client` / `use-thread-events` / `workspace-store` /
   `right-rail` 全绿；daemon 167 files / 1118 tests、web 71 files / 422 tests、`npm run check`、
   `build:offline` 全绿。
-- 非作者 review、CI、合入、runtime 部署：待回填。
+- **Review**：砚砚 approve exact HEAD `82148b7aa`（无 P1/P2；3 条非阻塞 P3：`allow-same-origin + allow-scripts`
+  在恶意目标前提下的理论风险、blocked ports 静态数组需手动同步、PreviewPanel 错误提示无 `aria-live`）。
+- **合并与 CI**：PR #591 merged `777f573de6581ea159ba89c6f9517f2cd105bdfc`；base 经 F113 closeout
+  （PR #592 `673078585`）前进，normal merge `4643a59e1`（无 authored delta；冲突仅 BACKLOG/README 邻行，
+  保留 F113 implemented + F114 in-progress）；CI 7/7 run `50863357963`（e2e-browser attempt 1 因
+  `packages.microsoft.com` 403 安装 Chromium 失败，rerun attempt 2 全绿）；post-merge push CI
+  `50866270032` success。
+- **部署**：备份 `f018.db.bak-f114-runtime-20261221T1810Z`（integrity ok）→ `runtime end` → runtime
+  worktree ff-only 到 `777f573de` → `build:offline` → `runtime start`（bootSequence 301，health ready，
+  web 200，`--check-write` ok；无 migration；daemon/web dist 已含 preview_open）。

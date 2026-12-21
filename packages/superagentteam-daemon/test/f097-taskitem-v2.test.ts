@@ -411,7 +411,7 @@ describe("F097 migration 025 (TaskItem v2)", () => {
 			)
 			.run();
 
-		expect(db.migrateUp()).toBe(7);
+		expect(db.migrateUp()).toBe(8);
 		expect(db.appliedVersions().map((row) => row.version)).toContain(25);
 		expect(db.db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
 		expect(db.db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
@@ -569,7 +569,8 @@ describe("F097 migration 025 (TaskItem v2)", () => {
 				"INSERT INTO task_events (event_id, task_id, seq, thread_id, at, actor_kind, actor_id, kind, revision) VALUES ('e1', 'task:pr', 1, 't1', 120, 'system', 'x', 'created', 1)",
 			)
 			.run();
-		expect(db.migrateUp()).toBe(7);
+		expect(db.migrateUp()).toBe(8);
+		expect(db.migrateDown()).toBe(true); // votes
 		expect(db.migrateDown()).toBe(true); // session-handoff-notes
 		expect(db.migrateDown()).toBe(true); // thread-proposal-parity
 		expect(db.migrateDown()).toBe(true); // task-action-lease-return
@@ -672,8 +673,9 @@ describe("F097 migration 025 (TaskItem v2)", () => {
 					"INSERT INTO threads (id, project_path, created_by, last_active_at, created_at, updated_at) VALUES ('t1', '/p', 'u1', 1, 1, 1)",
 				)
 				.run();
-			expect(failDb.migrateUp()).toBe(7);
+			expect(failDb.migrateUp()).toBe(8);
 			testCase.mutate(failDb);
+			expect(failDb.migrateDown()).toBe(true); // votes
 			expect(failDb.migrateDown()).toBe(true); // session-handoff-notes
 			expect(failDb.migrateDown()).toBe(true); // thread-proposal-parity
 			expect(failDb.migrateDown()).toBe(true); // task-action-lease-return
@@ -697,7 +699,7 @@ describe("F097 migration 025 (TaskItem v2)", () => {
 		expect(flagged).toEqual([25]);
 
 		const db = makeDb();
-		expect(db.migrateUp()).toBe(31);
+		expect(db.migrateUp()).toBe(32);
 		expect(db.db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
 		expect(db.migrateUp()).toBe(0);
 		expect(db.db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });

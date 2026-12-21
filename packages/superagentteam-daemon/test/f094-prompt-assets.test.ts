@@ -89,6 +89,7 @@ const GOLDEN_L0_TEXT = [
 	"- Use `superagentteam_get_workflow_sop` to read the thread's workflow board (read-only): SOP binding, stages/gates, stage bulletin, four checks, linked feature/BACKLOG status, and the latest gate decision per gate.",
 	"- Use `superagentteam_request_review` to open a typed review packet (non-author `reviewerAgentId`, `subjectRef`, exact full `reviewedHeadSha`, `summary`; optional `acceptedSourceRef`/`acceptedRevision` + `evidenceRefs`); it wakes the reviewer and resets `checks.reviewApproved` to `unknown`.",
 	"- The reviewer may `superagentteam_ack_review_request` (consumption) and records one immutable `superagentteam_record_review_verdict` per request (`verdict` + severity/stance `findings`, exact head); `approved` writes `checks.reviewApproved=verified`, `changes_requested` writes `unknown`.",
+	"- Use `superagentteam_start_vote` to run a bounded multi-agent poll in this thread (`question`, 2–20 unique `options`, 1–20 enabled agent `voters`, optional `anonymous`, `timeoutSec` 10–600): it posts a prompt card, wakes all voters, and allows one active vote per thread. Voters call `superagentteam_cast_vote({ voteId, option })`; the vote closes when every voter has voted or at the deadline, posts a result card, and wakes the initiator.",
 	"- `hold_ball` is an exception for external conditions the harness cannot see. Waiting for the operator or another agent is not a hold: their next message already wakes you.",
 	"- Use `superagentteam_request_approval` only for a concrete decision request; plain text asking for approval is not a durable request.",
 	"- Use `superagentteam_propose_session_handoff` at a clean breakpoint to propose sealing the current session and carrying a five-piece handoff note (`done`, `nextSteps`, optional `worktreeBranch`/`commits`/`gotchas`) into the next session of the same agent. It only creates an operator approval; approval runs `cat_initiated_handoff` seal + note; rejected while busy can be retried from Needs Me.",
@@ -132,7 +133,7 @@ describe("F094 unified prompt assets", () => {
 	it("keeps the F093 L0 golden text and revision byte-identical after templating", () => {
 		const result = buildSystemPrompt(fullAgent, { sop: sopContext, sopStageHint: "impl" });
 		expect(result.text).toBe(GOLDEN_L0_TEXT);
-		expect(result.revision).toBe("sha256-4a250c11ae07809598a7e32911f2cc7dcb7b6f35882c89d41b8ccf4eb28ddb80");
+		expect(result.revision).toBe("sha256-71d0cf0408f4edbb3e4468be5e425da0d2b8be0ede1586595005e36329b892b8");
 		expect(result.sections.map((section) => section.id)).toEqual([
 			"identity",
 			"profile",

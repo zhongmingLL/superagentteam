@@ -13,6 +13,8 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_workspace_navigate",
 	"superagentteam_preview_open",
 	"superagentteam_publish_image",
+	"superagentteam_start_vote",
+	"superagentteam_cast_vote",
 	"superagentteam_create_task",
 	"superagentteam_update_task",
 	"superagentteam_list_tasks",
@@ -55,6 +57,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Use superagentteam_workspace_navigate to open or reveal a file/directory in the current thread's Hub Workspace panel (action=open for a file at an optional line; action=reveal expands the tree to a file or directory without opening a tab). It returns deliveryStatus applied/blocked/queued/unconfirmed from the Hub client ack; only claim the operator saw it when deliveryStatus=applied.",
 	"Use superagentteam_preview_open to show a running localhost dev server in the current thread's Hub preview panel (port 1024-65535, host localhost or 127.0.0.1, optional absolute path; loopback only and SuperAgentTeam/Clowder service ports are blocked). It returns deliveryStatus applied/blocked/queued/unconfirmed from the Hub client ack; only claim the operator saw the page when deliveryStatus=applied.",
 	"Use superagentteam_publish_image to publish an existing PNG/JPEG/WebP/GIF inside the thread workspace as a durable image message (AttachmentStore + media_gallery; max 8MB). It returns messageId, attachment metadata, and attachment URL; replaying the same tool call is idempotent.",
+	"Use superagentteam_start_vote to run a bounded multi-agent poll in this thread (question, 2-20 unique options, 1-20 enabled agent voters, optional anonymous, timeoutSec 10-600). It posts a prompt card and wakes all voters; only one vote may be active per thread. Voters call superagentteam_cast_vote with the voteId and an option; the vote closes when every voter has voted or at the deadline, posts a result card, and wakes the initiator.",
 	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done; kinds work/pr_tracking/issue_tracking). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing (the caller's turn binds as executionRef until it ends). Hand off an owned work task to another agent with superagentteam_handoff_task (expectedOwnerRevision CAS): it advances ownerRevision/ownerChangedAt, records the handoff message on the task, and wakes the target. Set wait on a work task with {when:[...]} (any-of github_pr merged/closed/ci_success/review_approved or deployment_revision), optionally expiresAt; the daemon freezes the baseline at registration, replaces prior waits with a new generation, and wakes the owner once without changing status. Marking done records who/when and the daemon verifies observable evidence; tasks remain tracking records, not execution leases. With an active action lease, only the lease holder or the owner/operator may update the task.",
 	"Use superagentteam_track_pr to track a GitHub PR's CI/conflict/review state as a pr_tracking task. The daemon polls `gh pr view` read-only and wakes the owner when the observed state changes; it never performs a merge or changes task status.",
 	"Use superagentteam_track_issue to track a GitHub issue's state/comments as an issue_tracking task. The daemon polls `gh issue view` read-only and wakes the owner when the issue state changes or new comments appear; it never writes to GitHub and never changes task status.",
@@ -428,6 +431,47 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				path: { type: "string", minLength: 1, maxLength: 1000 },
 				alt: { type: "string", maxLength: 200 },
 				title: { type: "string", maxLength: 200 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_start_vote",
+		description:
+			"Start a bounded multi-agent vote in the current thread. question is 1-500 chars; options are 2-20 unique non-empty strings (each <=100 chars); voters are 1-20 enabled agent ids (see the thread roster or superagentteam_list_agents). Optional anonymous hides voter-to-option mapping in results and views; timeoutSec is 10-600 (default 120). Creates a prompt message + rich card and wakes all voters in one message_wake; only one active vote is allowed per thread. Replaying the same tool call is idempotent.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["question", "options", "voters"],
+			properties: {
+				question: { type: "string", minLength: 1, maxLength: 500 },
+				options: {
+					type: "array",
+					minItems: 2,
+					maxItems: 20,
+					items: { type: "string", minLength: 1, maxLength: 100 },
+				},
+				voters: {
+					type: "array",
+					minItems: 1,
+					maxItems: 20,
+					items: { type: "string", minLength: 1, maxLength: 200 },
+				},
+				anonymous: { type: "boolean" },
+				timeoutSec: { type: "integer", minimum: 10, maximum: 600 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_cast_vote",
+		description:
+			"Cast or update your ballot in an active thread vote. You must be a designated voter; option must exactly match one of the vote's options. When every designated voter has voted, the vote closes immediately and posts a result card; otherwise it closes at the deadline. Replaying the same tool call is idempotent.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["voteId", "option"],
+			properties: {
+				voteId: { type: "string", minLength: 1, maxLength: 200 },
+				option: { type: "string", minLength: 1, maxLength: 100 },
 			},
 		},
 	},

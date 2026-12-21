@@ -175,6 +175,7 @@ updated: 2026-12-14
 | [`features/F114-preview-open.md`](features/F114-preview-open.md) | F114（implemented，PR #591 merged `777f573de`）：页面预览 — Hub PreviewPanel（iframe + URL/刷新/新窗口/窄屏）+ agent `superagentteam_preview_open`（loopback + 端口白名单 + SSE + ack；runtime bootSequence 301） |
 | [`features/F115-publish-image.md`](features/F115-publish-image.md) | F115（implemented，PR #593 merged `5aef53368`）：发布图片 — agent `superagentteam_publish_image`（workspace 图片 → AttachmentStore → media_gallery 消息 + artifact 投影 + 幂等；runtime bootSequence 302） |
 | [`features/F116-propose-session-handoff.md`](features/F116-propose-session-handoff.md) | F116（implemented，PR #595 merged `da8d34b8c`）：Session 接力 — agent `superagentteam_propose_session_handoff`（F090 approval → seal `cat_initiated_handoff` → migration 031 note → 下一段 T12 注入；runtime bootSequence 303） |
+| [`features/F117-start-vote.md`](features/F117-start-vote.md) | F117（in-progress）：多猫投票 — `superagentteam_start_vote` / `superagentteam_cast_vote`（migration 032 votes + prompt/result card + 全员/超时收口 + initiator wake） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

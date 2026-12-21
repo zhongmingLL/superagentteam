@@ -202,6 +202,11 @@ export class A2ADaemonControlPlane {
 				this.recordLoopError(error);
 			}
 			try {
+				this.runtime.votes.sweep(this.clock());
+			} catch (error) {
+				this.recordLoopError(error);
+			}
+			try {
 				this.runtime.holdCommands?.recover(this.clock());
 			} catch (error) {
 				this.recordLoopError(error);
@@ -328,6 +333,11 @@ export class A2ADaemonControlPlane {
 			await this.runtime.reaper.runOnce(this.clock());
 			try {
 				this.runtime.approvals.sweep(this.clock());
+			} catch (error) {
+				this.recordLoopError(error);
+			}
+			try {
+				this.runtime.votes.sweep(this.clock());
 			} catch (error) {
 				this.recordLoopError(error);
 			}

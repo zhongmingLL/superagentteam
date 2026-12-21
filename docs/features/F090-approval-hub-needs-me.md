@@ -1199,6 +1199,11 @@ operator 决定重开 F090，v1 已合入的部分保持不回退：
   并同步 `mobile-drawer-nav-390.png` / `mobile-drawer-nav-scrolled-390.png`。
 - 验证：web 单测 68 files / 402 tests passed；`f090-needs-me.spec.ts` 4/4 passed；
   F086 mobile e2e 2/2 passed；`npm run check:web` 与 web build pass。
+- 合入：PR #584 merged `b7a94e12fd372c1a4ab7d29db0a20f25d212ec64`（2026-12-21；
+  砚砚 review approve 无 P1/P2；PR CI 7/7 run `50842358708` success；post-merge push CI
+  `50844125124` success）。
+- 已知 follow-up（未搭车）：移动抽屉导航里的 `Tasks 页面尚未实现` disabled 占位和缺
+  Custody 入口仍保持原样，需另立 bugfix 处理。
 
 ## 20. Sources
 

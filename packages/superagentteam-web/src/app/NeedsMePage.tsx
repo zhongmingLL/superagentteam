@@ -151,6 +151,7 @@ export function NeedsMePage() {
 	const loading = status === "loading" || mentionStatus === "loading";
 	const errorText = error ?? mentionError;
 	const hasVisible = approvalGroups.length > 0 || mentionGroups.length > 0;
+	const hasContent = hasVisible || selected !== null;
 
 	const changeTab = (next: Tab): void => {
 		setTab(next);
@@ -242,8 +243,8 @@ export function NeedsMePage() {
 				: { title: "还没有已处理的记录", body: "批准、拒绝或已回复的记录会保留在这里。" };
 
 	return (
-		<main className="st-needs-me-page" data-testid="needs-me-page">
-			<header className="st-needs-me-head">
+		<main className="st-tasks-page st-needs-me-page" data-testid="needs-me-page">
+			<header className="st-tasks-page-head">
 				<div>
 					<Link className="st-link-button st-needs-me-home" to="/">
 						← Threads
@@ -251,43 +252,44 @@ export function NeedsMePage() {
 					<h1>Needs Me</h1>
 					<p>需要你决定或回应的事。批准只记录决定，不会自动执行。</p>
 				</div>
-				<div className="st-needs-me-counts" aria-label="Needs Me 计数">
-					<strong>{openTotal}</strong>
-					<span>待处理</span>
-					<span>
-						{counts.open} 待批准 · {mentionCounts.open} 提到我
-					</span>
-					{unreadTotal > 0 ? <em>{unreadTotal} 未读</em> : null}
-				</div>
+				<button type="button" className="st-button st-button-secondary" disabled={loading} onClick={retry}>
+					刷新
+				</button>
 			</header>
-			<div className="st-needs-me-tabs" role="tablist">
-				<button
-					type="button"
-					role="tab"
-					aria-selected={tab === "open"}
-					className={tab === "open" ? "is-active" : ""}
-					onClick={() => changeTab("open")}
-				>
-					待批准 <span>{counts.open}</span>
-				</button>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={tab === "mentions"}
-					className={tab === "mentions" ? "is-active" : ""}
-					onClick={() => changeTab("mentions")}
-				>
-					提到我 <span>{mentionCounts.open}</span>
-				</button>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={tab === "settled"}
-					className={tab === "settled" ? "is-active" : ""}
-					onClick={() => changeTab("settled")}
-				>
-					已处理 <span>{settledTotal}</span>
-				</button>
+			<div className="st-scheduled-toolbar">
+				<div className="st-scheduled-tabs" role="tablist" aria-label="Needs Me 筛选">
+					<button
+						type="button"
+						role="tab"
+						aria-selected={tab === "open"}
+						className={tab === "open" ? "is-active" : ""}
+						onClick={() => changeTab("open")}
+					>
+						待批准 {counts.open}
+					</button>
+					<button
+						type="button"
+						role="tab"
+						aria-selected={tab === "mentions"}
+						className={tab === "mentions" ? "is-active" : ""}
+						onClick={() => changeTab("mentions")}
+					>
+						提到我 {mentionCounts.open}
+					</button>
+					<button
+						type="button"
+						role="tab"
+						aria-selected={tab === "settled"}
+						className={tab === "settled" ? "is-active" : ""}
+						onClick={() => changeTab("settled")}
+					>
+						已处理 {settledTotal}
+					</button>
+				</div>
+				<span className="st-scheduled-hint st-needs-me-counts" aria-label="Needs Me 计数">
+					{openTotal} 待处理 · {counts.open} 待批准 · {mentionCounts.open} 提到我
+					{unreadTotal > 0 ? <em> · {unreadTotal} 未读</em> : null}
+				</span>
 			</div>
 			{errorText ? (
 				<div className="st-needs-me-error" role="alert">
@@ -297,153 +299,156 @@ export function NeedsMePage() {
 					</button>
 				</div>
 			) : null}
-			{!errorText && !hasVisible && !loading ? (
-				<div className="st-needs-me-empty">
+			{!hasContent && !errorText && loading ? <p className="st-tasks-page-empty">加载中…</p> : null}
+			{!hasContent && !errorText && !loading ? (
+				<div className="st-scheduled-empty" data-testid="needs-me-empty">
 					<h2>{emptyCopy.title}</h2>
 					<p>{emptyCopy.body}</p>
 				</div>
 			) : null}
-			<div className={`st-needs-me-layout${selected ? " has-selection" : ""}`}>
-				<section className="st-needs-me-list" aria-busy={loading} data-testid="needs-me-list">
-					{approvalGroups.length > 0 ? (
-						<>
-							{tab === "settled" ? <h2 className="st-needs-me-section-title">审批</h2> : null}
-							{approvalGroups.map((group) => (
-								<div className="st-needs-me-group" key={`approval:${group.threadId}`}>
-									<div className="st-needs-me-group-head">
-										<button
-											type="button"
-											className="st-link-button"
-											onClick={() => navigate(`/thread/${encodeURIComponent(group.threadId)}`)}
-										>
-											{group.title}
-										</button>
-										<span>{group.items.length} 项</span>
+			{hasContent ? (
+				<div className={`st-needs-me-layout${selected ? " has-selection" : ""}`}>
+					<section className="st-needs-me-list" aria-busy={loading} data-testid="needs-me-list">
+						{approvalGroups.length > 0 ? (
+							<>
+								{tab === "settled" ? <h2 className="st-needs-me-section-title">审批</h2> : null}
+								{approvalGroups.map((group) => (
+									<div className="st-needs-me-group" key={`approval:${group.threadId}`}>
+										<div className="st-needs-me-group-head">
+											<button
+												type="button"
+												className="st-link-button"
+												onClick={() => navigate(`/thread/${encodeURIComponent(group.threadId)}`)}
+											>
+												{group.title}
+											</button>
+											<span>{group.items.length} 项</span>
+										</div>
+										{group.items.map((item) => (
+											<button
+												type="button"
+												key={item.approvalId}
+												className={`st-needs-me-item${selectedApproval?.approvalId === item.approvalId ? " is-selected" : ""}${item.unread ? " is-unread" : ""}`}
+												onClick={() => selectApproval(item.approvalId)}
+												data-testid={`needs-me-item-${item.approvalId}`}
+											>
+												<span className={`st-approval-risk is-${item.risk}`}>{riskLabel(item.risk)}</span>
+												<span className="st-needs-me-item-title">{item.title}</span>
+												<span className="st-needs-me-item-meta">
+													{item.requester.displayName ?? item.requester.agentId} · {formatTime(item.createdAt)}
+												</span>
+												{item.unread ? <span className="st-needs-me-unread" aria-label="未读" /> : null}
+											</button>
+										))}
 									</div>
-									{group.items.map((item) => (
-										<button
-											type="button"
-											key={item.approvalId}
-											className={`st-needs-me-item${selectedApproval?.approvalId === item.approvalId ? " is-selected" : ""}${item.unread ? " is-unread" : ""}`}
-											onClick={() => selectApproval(item.approvalId)}
-											data-testid={`needs-me-item-${item.approvalId}`}
-										>
-											<span className={`st-approval-risk is-${item.risk}`}>{riskLabel(item.risk)}</span>
-											<span className="st-needs-me-item-title">{item.title}</span>
-											<span className="st-needs-me-item-meta">
-												{item.requester.displayName ?? item.requester.agentId} · {formatTime(item.createdAt)}
-											</span>
-											{item.unread ? <span className="st-needs-me-unread" aria-label="未读" /> : null}
-										</button>
-									))}
-								</div>
-							))}
-						</>
-					) : null}
-					{mentionGroups.length > 0 ? (
-						<>
-							{tab === "settled" ? <h2 className="st-needs-me-section-title">提到我</h2> : null}
-							{mentionGroups.map((group) => (
-								<div className="st-needs-me-group" key={`mention:${group.threadId}`}>
-									<div className="st-needs-me-group-head">
-										<button
-											type="button"
-											className="st-link-button"
-											onClick={() => navigate(`/thread/${encodeURIComponent(group.threadId)}`)}
-										>
-											{group.title}
-										</button>
-										<span>{group.items.length} 项</span>
+								))}
+							</>
+						) : null}
+						{mentionGroups.length > 0 ? (
+							<>
+								{tab === "settled" ? <h2 className="st-needs-me-section-title">提到我</h2> : null}
+								{mentionGroups.map((group) => (
+									<div className="st-needs-me-group" key={`mention:${group.threadId}`}>
+										<div className="st-needs-me-group-head">
+											<button
+												type="button"
+												className="st-link-button"
+												onClick={() => navigate(`/thread/${encodeURIComponent(group.threadId)}`)}
+											>
+												{group.title}
+											</button>
+											<span>{group.items.length} 项</span>
+										</div>
+										{group.items.map((item) => (
+											<button
+												type="button"
+												key={item.mentionId}
+												className={`st-needs-me-item${selectedMention?.mentionId === item.mentionId ? " is-selected" : ""}${item.unread ? " is-unread" : ""}`}
+												onClick={() => selectMention(item)}
+												data-testid={`needs-me-mention-${item.mentionId}`}
+											>
+												<span className="st-approval-risk is-medium">提到你</span>
+												<span className="st-needs-me-item-title">{item.excerpt}</span>
+												<span className="st-needs-me-item-meta">
+													{item.author.displayName ?? item.author.agentId} · {formatTime(item.createdAt)}
+												</span>
+												{item.unread ? <span className="st-needs-me-unread" aria-label="未读" /> : null}
+											</button>
+										))}
 									</div>
-									{group.items.map((item) => (
-										<button
-											type="button"
-											key={item.mentionId}
-											className={`st-needs-me-item${selectedMention?.mentionId === item.mentionId ? " is-selected" : ""}${item.unread ? " is-unread" : ""}`}
-											onClick={() => selectMention(item)}
-											data-testid={`needs-me-mention-${item.mentionId}`}
-										>
-											<span className="st-approval-risk is-medium">提到你</span>
-											<span className="st-needs-me-item-title">{item.excerpt}</span>
-											<span className="st-needs-me-item-meta">
-												{item.author.displayName ?? item.author.agentId} · {formatTime(item.createdAt)}
-											</span>
-											{item.unread ? <span className="st-needs-me-unread" aria-label="未读" /> : null}
-										</button>
-									))}
-								</div>
-							))}
-						</>
-					) : null}
-					{tab === "open" && nextCursor ? (
-						<button type="button" className="st-button st-button-secondary st-needs-me-more" onClick={() => void loadMore()}>
-							加载更多
-						</button>
-					) : null}
-					{(tab === "mentions" || tab === "settled") && mentionNextCursor ? (
-						<button
-							type="button"
-							className="st-button st-button-secondary st-needs-me-more"
-							onClick={() => void loadMoreMentions()}
-						>
-							加载更多
-						</button>
-					) : null}
-				</section>
-				<section className="st-needs-me-detail" data-testid="needs-me-detail" aria-live="polite">
-					{selectedApproval ? (
-						<>
+								))}
+							</>
+						) : null}
+						{tab === "open" && nextCursor ? (
+							<button type="button" className="st-button st-button-secondary st-needs-me-more" onClick={() => void loadMore()}>
+								加载更多
+							</button>
+						) : null}
+						{(tab === "mentions" || tab === "settled") && mentionNextCursor ? (
 							<button
 								type="button"
-								className="st-link-button st-needs-me-back"
-								onClick={() => {
-									select(null);
-									setSelectedMentionId(null);
-									setDecisionNotice(null);
-								}}
+								className="st-button st-button-secondary st-needs-me-more"
+								onClick={() => void loadMoreMentions()}
 							>
-								← 返回列表
+								加载更多
 							</button>
-							{decisionNotice ? (
-								<p className="st-needs-me-notice" role="status" title={wakeReason ?? undefined}>
-									{decisionNotice}
-								</p>
-							) : null}
-							<ApprovalCard
-								approval={selectedApproval}
-								variant="detail"
-								onDecide={handleDecide}
-								onJumpToMessage={jumpToApprovalMessage}
-								onNotify={handleNotify}
-								onMaterialize={handleMaterialize}
-								onOpenThread={(threadId) => navigate(`/thread/${encodeURIComponent(threadId)}`)}
-							/>
-						</>
-					) : selectedMention ? (
-						<>
-							<button
-								type="button"
-								className="st-link-button st-needs-me-back"
-								onClick={() => {
-									select(null);
-									setSelectedMentionId(null);
-								}}
-							>
-								← 返回列表
-							</button>
-							<MentionCard
-								mention={selectedMention}
-								onOpenThread={jumpToMentionMessage}
-								onMarkSeen={() => markMentionSeen(selectedMention.mentionId)}
-							/>
-						</>
-					) : (
-						<div className="st-needs-me-detail-empty">
-							<p>选择左侧一条审批或提到你的消息，查看上下文并处理。</p>
-						</div>
-					)}
-				</section>
-			</div>
+						) : null}
+					</section>
+					<section className="st-needs-me-detail" data-testid="needs-me-detail" aria-live="polite">
+						{selectedApproval ? (
+							<>
+								<button
+									type="button"
+									className="st-link-button st-needs-me-back"
+									onClick={() => {
+										select(null);
+										setSelectedMentionId(null);
+										setDecisionNotice(null);
+									}}
+								>
+									← 返回列表
+								</button>
+								{decisionNotice ? (
+									<p className="st-needs-me-notice" role="status" title={wakeReason ?? undefined}>
+										{decisionNotice}
+									</p>
+								) : null}
+								<ApprovalCard
+									approval={selectedApproval}
+									variant="detail"
+									onDecide={handleDecide}
+									onJumpToMessage={jumpToApprovalMessage}
+									onNotify={handleNotify}
+									onMaterialize={handleMaterialize}
+									onOpenThread={(threadId) => navigate(`/thread/${encodeURIComponent(threadId)}`)}
+								/>
+							</>
+						) : selectedMention ? (
+							<>
+								<button
+									type="button"
+									className="st-link-button st-needs-me-back"
+									onClick={() => {
+										select(null);
+										setSelectedMentionId(null);
+									}}
+								>
+									← 返回列表
+								</button>
+								<MentionCard
+									mention={selectedMention}
+									onOpenThread={jumpToMentionMessage}
+									onMarkSeen={() => markMentionSeen(selectedMention.mentionId)}
+								/>
+							</>
+						) : (
+							<div className="st-needs-me-detail-empty">
+								<p>选择左侧一条审批或提到你的消息，查看上下文并处理。</p>
+							</div>
+						)}
+					</section>
+				</div>
+			) : null}
 		</main>
 	);
 }

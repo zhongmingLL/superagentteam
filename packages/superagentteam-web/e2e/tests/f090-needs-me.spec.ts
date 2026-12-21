@@ -177,3 +177,20 @@ test("F090 Needs Me matches the shared standalone page shell and empty state", a
 	await expect(page.getByText("选择左侧一条审批或提到你的消息")).toHaveCount(0);
 	await expect(page.getByTestId("needs-me-detail")).toHaveCount(0);
 });
+
+test("F090 mobile drawer nav reaches Needs Me", async ({ page }) => {
+	const shotDir = resolve(process.cwd(), "../../docs/design/F090");
+	mkdirSync(shotDir, { recursive: true });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/");
+	await page.getByRole("button", { name: "打开侧栏" }).click();
+	await page.waitForTimeout(300);
+	const drawerNav = page.getByRole("navigation", { name: "移动端导航" });
+	const needsMe = drawerNav.getByRole("link", { name: /Needs Me/ });
+	await expect(needsMe).toBeVisible();
+	await page.screenshot({ path: resolve(shotDir, "f090-needs-me-mobile-drawer-390.png") });
+	await needsMe.click();
+	await expect(page).toHaveURL(/\/needs-me$/u);
+	await expect(page.getByTestId("needs-me-page")).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Needs Me" })).toBeVisible();
+});

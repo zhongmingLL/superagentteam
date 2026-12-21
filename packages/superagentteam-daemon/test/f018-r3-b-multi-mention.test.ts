@@ -417,6 +417,7 @@ describe("F018 R3-b multi_mention create", () => {
 					"update_task",
 					"update_workflow_stage",
 					"withdraw_approval",
+					"workspace_navigate",
 				].sort(),
 			);
 		}

@@ -174,6 +174,7 @@ export function WorkspacePanel({
 	treesRef.current = trees;
 	const highlightedLineRef = useRef<HTMLSpanElement | null>(null);
 	const selectedRowRef = useRef<HTMLButtonElement | null>(null);
+	const revealRowRef = useRef<HTMLButtonElement | null>(null);
 	const revealedPathRef = useRef<string | null>(null);
 	const editorRef = useRef<HTMLTextAreaElement | null>(null);
 	const highlightLayerRef = useRef<HTMLPreElement | null>(null);
@@ -185,6 +186,9 @@ export function WorkspacePanel({
 	tabsRef.current = tabs;
 	const pendingOpen = useWorkspaceStore((state) => state.pendingOpen);
 	const consumePendingOpen = useWorkspaceStore((state) => state.consumePendingOpen);
+	const pendingReveal = useWorkspaceStore((state) => state.pendingReveal);
+	const consumePendingReveal = useWorkspaceStore((state) => state.consumePendingReveal);
+	const [revealTarget, setRevealTarget] = useState<string | null>(null);
 
 	const activeTab = tabs.find((tab) => tab.path === activePath) ?? null;
 	const activeFile = activeTab?.file ?? null;
@@ -344,6 +348,29 @@ export function WorkspacePanel({
 		void openTab(pendingOpen.path, pendingOpen.line);
 		consumePendingOpen();
 	}, [consumePendingOpen, openTab, pendingOpen]);
+
+	useEffect(() => {
+		if (!pendingReveal) return;
+		revealInTree(pendingReveal);
+		setExpanded((current) => {
+			if (current.has(pendingReveal)) return current;
+			const next = new Set(current);
+			next.add(pendingReveal);
+			return next;
+		});
+		if (treesRef.current[pendingReveal] === undefined) void loadTree(pendingReveal);
+		setRevealTarget(pendingReveal);
+		consumePendingReveal();
+	}, [consumePendingReveal, loadTree, pendingReveal, revealInTree]);
+
+	useEffect(() => {
+		if (revealTarget === null) return;
+		const row = revealRowRef.current;
+		if (row === null) return;
+		row.scrollIntoView?.({ block: "nearest" });
+		revealRowRef.current = null;
+		setRevealTarget(null);
+	}, [expanded, revealTarget, trees]);
 
 	const activeLine = activeTab?.line ?? null;
 	useEffect(() => {
@@ -606,7 +633,8 @@ export function WorkspacePanel({
 					<div key={entry.path} className="st-workspace-node">
 						<button
 							type="button"
-							className={`st-workspace-row is-dir${open ? " is-open" : ""}`}
+							ref={revealTarget === entry.path ? revealRowRef : undefined}
+							className={`st-workspace-row is-dir${open ? " is-open" : ""}${revealTarget === entry.path ? " is-revealed" : ""}`}
 							style={{ paddingLeft: 8 + depth * 14 }}
 							aria-expanded={open}
 							onClick={() => toggleDirectory(entry.path)}
@@ -643,8 +671,8 @@ export function WorkspacePanel({
 				<button
 					key={entry.path}
 					type="button"
-					ref={activePath === entry.path ? selectedRowRef : undefined}
-					className={`st-workspace-row${activePath === entry.path ? " is-selected" : ""}`}
+					ref={revealTarget === entry.path ? revealRowRef : activePath === entry.path ? selectedRowRef : undefined}
+					className={`st-workspace-row${activePath === entry.path ? " is-selected" : ""}${revealTarget === entry.path ? " is-revealed" : ""}`}
 					style={{ paddingLeft: 8 + depth * 14 }}
 					onClick={() => void openTab(entry.path)}
 				>

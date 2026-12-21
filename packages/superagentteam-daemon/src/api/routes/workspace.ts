@@ -14,6 +14,7 @@ import {
 	type WorkspaceSearchMode,
 	writeWorkspaceText,
 } from "../../domains/workspace/files.ts";
+import type { ChangeBus, WorkspaceNavigateAck } from "../../infrastructure/events/bus.ts";
 import { HttpError, readJsonBody, sendError, sendJson } from "../http.ts";
 import type { ApiRouteContext } from "./context.ts";
 
@@ -22,8 +23,10 @@ const FILE_PATH = "/api/workspace/file";
 const RAW_PATH = "/api/workspace/file/raw";
 const SEARCH_PATH = "/api/workspace/search";
 const EDIT_SESSION_PATH = "/api/workspace/edit-session";
+const NAVIGATE_ACK_PATH = "/api/workspace/navigate/ack";
 const MAX_WRITE_BODY_BYTES = 1024 * 1024;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
+const NAVIGATE_ACK_STATUSES = ["applied", "queued", "blocked"] as const;
 
 export interface WorkspaceRoutes {
 	handle(request: IncomingMessage, response: ServerResponse, url: URL, context: ApiRouteContext): Promise<boolean>;
@@ -31,6 +34,7 @@ export interface WorkspaceRoutes {
 
 export interface WorkspaceRoutesOptions {
 	runtime: A2ARuntime;
+	changeBus?: ChangeBus;
 }
 
 function fail(response: ServerResponse, status: number, code: string, message: string): true {
@@ -126,8 +130,42 @@ export function createWorkspaceRoutes(options: WorkspaceRoutesOptions): Workspac
 				url.pathname === SEARCH_PATH);
 		const isWritePath = method === "PUT" && url.pathname === FILE_PATH;
 		const isEditSessionPath = url.pathname === EDIT_SESSION_PATH;
-		if (!isReadPath && !isWritePath && !isEditSessionPath) return false;
+		const isNavigateAckPath = url.pathname === NAVIGATE_ACK_PATH;
+		if (!isReadPath && !isWritePath && !isEditSessionPath && !isNavigateAckPath) return false;
 		if (isEditSessionPath && method !== "POST" && method !== "DELETE") return false;
+		if (isNavigateAckPath && method !== "POST") return false;
+
+		if (isNavigateAckPath) {
+			let body: unknown;
+			try {
+				body = await readJsonBody(request, 64 * 1024);
+			} catch (error) {
+				if (error instanceof HttpError) return fail(response, error.status, error.code, error.message);
+				throw error;
+			}
+			const threadId = stringField(body, "threadId");
+			const thread = authorizeThread(threadId, response, context);
+			if (!thread || threadId === undefined) return true;
+			const requestId = stringField(body, "requestId");
+			const status = stringField(body, "status");
+			const reason = stringField(body, "reason");
+			if (requestId === undefined || requestId.trim() === "" || requestId.length > 200) {
+				return fail(response, 400, "invalid_input", "requestId must be a non-empty string (max 200 chars)");
+			}
+			if (status === undefined || !(NAVIGATE_ACK_STATUSES as readonly string[]).includes(status)) {
+				return fail(response, 400, "invalid_input", "status must be applied, queued, or blocked");
+			}
+			if (reason !== undefined && reason.length > 200) {
+				return fail(response, 400, "invalid_input", "reason must be at most 200 chars");
+			}
+			const ack: WorkspaceNavigateAck = {
+				status: status as WorkspaceNavigateAck["status"],
+				...(reason !== undefined && reason.trim() !== "" ? { reason: reason.trim() } : {}),
+			};
+			const acked = options.changeBus?.ackNavigate(requestId, threadId, ack) ?? false;
+			sendJson(response, 200, { acked });
+			return true;
+		}
 
 		if (url.pathname === EDIT_SESSION_PATH) {
 			let body: unknown;

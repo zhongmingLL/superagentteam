@@ -98,6 +98,7 @@ function fakeApi(): WorkspaceApi {
 			sha256: "c".repeat(64),
 			size: content.length,
 		})),
+		ackNavigate: vi.fn(async () => ({ acked: true })),
 	};
 }
 
@@ -431,6 +432,26 @@ describe("F057 WorkspacePanel", () => {
 			expect(useWorkspaceStore.getState().pendingOpen).toBeNull();
 		} finally {
 			useWorkspaceStore.setState({ pendingOpen: null });
+		}
+	});
+
+	it("reveals a directory/file from an agent navigate request without opening a file tab", async () => {
+		try {
+			useWorkspaceStore.setState({ threadId: "thread:1", open: true, pendingReveal: "docs" });
+			const api = fakeApi();
+			render(<WorkspacePanel threadId="thread:1" api={api} onClose={vi.fn()} />);
+			expect(await screen.findByRole("button", { name: /guide\.md/ })).toBeInTheDocument();
+			expect(screen.getByRole("button", { name: "docs" })).toHaveAttribute("aria-expanded", "true");
+			expect(api.file).not.toHaveBeenCalled();
+			expect(useWorkspaceStore.getState().pendingReveal).toBeNull();
+
+			act(() => {
+				useWorkspaceStore.getState().requestReveal("docs/guide.md");
+			});
+			expect(await screen.findByRole("button", { name: /guide\.md/ })).toBeInTheDocument();
+			expect(api.file).not.toHaveBeenCalled();
+		} finally {
+			useWorkspaceStore.setState({ pendingReveal: null });
 		}
 	});
 });

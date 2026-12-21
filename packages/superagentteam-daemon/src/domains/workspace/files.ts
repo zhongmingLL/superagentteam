@@ -142,6 +142,12 @@ export interface WorkspaceMediaView {
 	mime: string;
 }
 
+export interface WorkspaceTarget {
+	relativePath: string;
+	absolutePath: string;
+	type: "file" | "directory";
+}
+
 function isInside(candidate: string, prefix: string): boolean {
 	const rel = relative(resolve(prefix), resolve(candidate));
 	return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
@@ -269,6 +275,41 @@ export function listWorkspaceTree(root: string, input: string | undefined, depth
 	const budget = { remaining: MAX_TREE_ENTRIES, truncated: false };
 	const entries = listEntries(dir.absolutePath, dir.relativePath, effectiveDepth, budget);
 	return { path: dir.relativePath, entries, truncated: budget.truncated };
+}
+
+/**
+ * F113: resolve a workspace-relative path (or an absolute path inside the
+ * workspace root) to a contained file/directory target. Same deny policy as
+ * the read endpoints: traversal, denied segments, memory-deny roots, and
+ * symlink escapes are rejected.
+ */
+export function resolveWorkspaceTarget(root: string, input: string): WorkspaceTarget {
+	const raw = input.trim();
+	if (raw === "") throw new WorkspaceError("path_invalid", "path is required");
+	if (raw.includes("\u0000")) throw new WorkspaceError("path_invalid", "path contains NUL");
+	let relativePath: string;
+	if (isAbsolute(raw)) {
+		let absoluteReal: string;
+		try {
+			absoluteReal = realpathSync(raw);
+		} catch {
+			throw new WorkspaceError("path_not_found", "path not found");
+		}
+		if (!isInside(absoluteReal, root)) {
+			throw new WorkspaceError("path_denied", "resolved path escapes workspace root");
+		}
+		relativePath = relative(root, absoluteReal).split(sep).join("/");
+	} else {
+		relativePath = normalizeRelativePath(raw);
+	}
+	if (relativePath === "") throw new WorkspaceError("path_invalid", "path is required");
+	const entry = resolveEntry(root, relativePath);
+	const info = statSync(entry.absolutePath);
+	return {
+		relativePath: entry.relativePath,
+		absolutePath: entry.absolutePath,
+		type: info.isDirectory() ? "directory" : "file",
+	};
 }
 
 export function guessMime(filePath: string): string {

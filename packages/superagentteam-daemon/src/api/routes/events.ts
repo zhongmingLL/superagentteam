@@ -59,6 +59,7 @@ export function createEventRoutes(options: EventRoutesOptions): EventRoutes {
 		let timer: ReturnType<typeof setInterval> | undefined;
 		let unsubscribe: (() => void) | undefined;
 		let unsubscribeStream: (() => void) | undefined;
+		let unsubscribeNavigate: (() => void) | undefined;
 
 		const cleanup = (): void => {
 			if (closed) return;
@@ -66,6 +67,7 @@ export function createEventRoutes(options: EventRoutesOptions): EventRoutes {
 			if (timer !== undefined) clearInterval(timer);
 			unsubscribe?.();
 			unsubscribeStream?.();
+			unsubscribeNavigate?.();
 			if (!response.writableEnded) response.end();
 		};
 
@@ -82,6 +84,15 @@ export function createEventRoutes(options: EventRoutesOptions): EventRoutes {
 			if (closed) return;
 			try {
 				writeSse(response, "stream", event);
+			} catch {
+				cleanup();
+			}
+		});
+
+		unsubscribeNavigate = options.bus.subscribeNavigate(threadId, (event) => {
+			if (closed) return;
+			try {
+				writeSse(response, "navigate", event);
 			} catch {
 				cleanup();
 			}

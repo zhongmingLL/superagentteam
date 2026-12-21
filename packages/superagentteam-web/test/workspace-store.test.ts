@@ -85,6 +85,7 @@ describe("workspace UI store", () => {
 			activeSurface: "artifacts",
 			trajectoryFocus: { threadId: "thread:1", messageId: "msg:1", nonce: 1 },
 			pendingOpen: { path: "stale.ts" },
+			pendingReveal: "docs/stale.md",
 			artifactsScope: "global",
 			artifactsFilter: "code",
 			artifactsQuery: "app",
@@ -100,10 +101,25 @@ describe("workspace UI store", () => {
 			activeSurface: "artifacts",
 			trajectoryFocus: null,
 			pendingOpen: null,
+			pendingReveal: null,
 			artifactsScope: "global",
 			artifactsFilter: "code",
 			artifactsQuery: "app",
 			artifactsSelectedId: "artifact:1",
 		});
+	});
+
+	it("queues reveal requests until consumed and clears them on close", () => {
+		const store = useWorkspaceStore;
+		store.setState({ pendingReveal: null, open: true });
+
+		store.getState().requestReveal("docs/features/F113-workspace-navigate.md");
+		expect(store.getState().pendingReveal).toBe("docs/features/F113-workspace-navigate.md");
+		store.getState().consumePendingReveal();
+		expect(store.getState().pendingReveal).toBeNull();
+
+		store.getState().requestReveal("docs");
+		store.getState().close();
+		expect(store.getState().pendingReveal).toBeNull();
 	});
 });

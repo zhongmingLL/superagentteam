@@ -77,6 +77,12 @@ import {
 } from "../../tasks/index.ts";
 import { buildThreadProposalApproval, ThreadProposalError } from "../../threads/proposal.ts";
 import type { ThreadStore, UpdateSopStageBulletinInput } from "../../threads/store.ts";
+import { WorkspaceError } from "../../workspace/files.ts";
+import {
+	navigateWorkspace,
+	WorkspaceNavigateInputError,
+	type WorkspaceNavigateResult,
+} from "../../workspace/navigate.ts";
 import type { LoopGuardService } from "../loop-guard.ts";
 
 // F018 R3-a A2A text tools (0007 §3.8): post_message / cross_post_message.
@@ -93,6 +99,7 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"thread_context",
 	"list_agents",
 	"feat_index",
+	"workspace_navigate",
 	"search_evidence",
 	"memory_read",
 	"list_recent",
@@ -177,6 +184,10 @@ export type A2AToolErrorCode =
 	| "sop_gate_not_authorized"
 	| "feature_index_unavailable"
 	| "memory_unavailable"
+	| "workspace_path_invalid"
+	| "workspace_path_denied"
+	| "workspace_path_not_found"
+	| "workspace_not_a_file"
 	| "review_request_not_found"
 	| "review_not_reviewer"
 	| "review_head_mismatch"
@@ -355,6 +366,8 @@ export interface A2AToolServiceDeps {
 	/** F100: captures the wait baseline (PR/deployment observation) at registration. */
 	waitBaseline?: TaskWaitBaselineProvider;
 	changeBus?: ChangeBus;
+	/** F113: how long the navigate tool waits for a Hub client ack before returning queued. */
+	navigateAckTimeoutMs?: number;
 	/** F075: kick the daemon drain immediately after a targeted tool admission. */
 	onQueueAdmitted?: (threadId: string) => void;
 	clock?: () => number;
@@ -750,6 +763,35 @@ export class A2AToolService {
 				if (error.code === "project_path_required") fail("thread_project_path_required", error.message);
 				if (error.code === "invalid_input") fail("invalid_input", error.message);
 				fail("feature_index_unavailable", error.message);
+			}
+			throw error;
+		}
+	}
+
+	/** F113: agent-initiated Workspace navigation via thread-scoped SSE + ack. */
+	async workspaceNavigate(ctx: A2AToolContext, input: Record<string, unknown>): Promise<WorkspaceNavigateResult> {
+		const thread = this.deps.threads.get(ctx.threadId);
+		if (!thread) fail("thread_not_found");
+		if (thread.createdBy !== ctx.userId) fail("thread_access_denied");
+		if (!thread.projectPath.trim()) fail("thread_project_path_required");
+		try {
+			return await navigateWorkspace({
+				threadId: ctx.threadId,
+				projectPath: thread.projectPath,
+				request: input,
+				...(this.deps.changeBus ? { changeBus: this.deps.changeBus } : {}),
+				...(this.deps.navigateAckTimeoutMs !== undefined ? { timeoutMs: this.deps.navigateAckTimeoutMs } : {}),
+				now: this.clock,
+			});
+		} catch (error) {
+			if (error instanceof WorkspaceNavigateInputError) fail("invalid_input", error.message);
+			if (error instanceof WorkspaceError) {
+				if (error.code === "workspace_root_missing") fail("thread_project_path_required", error.message);
+				if (error.code === "path_invalid") fail("workspace_path_invalid", error.message);
+				if (error.code === "path_denied") fail("workspace_path_denied", error.message);
+				if (error.code === "path_not_found") fail("workspace_path_not_found", error.message);
+				if (error.code === "not_a_file") fail("workspace_not_a_file", error.message);
+				fail("workspace_path_invalid", error.message);
 			}
 			throw error;
 		}

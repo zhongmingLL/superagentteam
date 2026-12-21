@@ -147,4 +147,34 @@ describe("useThreadEvents", () => {
 		await vi.advanceTimersByTimeAsync(500);
 		expect(sources).toHaveLength(1);
 	});
+
+	it("forwards navigate events to onNavigate", () => {
+		const sources: MockEventSource[] = [];
+		const onNavigate = vi.fn();
+		renderHook(() =>
+			useThreadEvents({
+				threadId: "thread:1",
+				onRefresh: () => {},
+				onNavigate,
+				createSource: () => {
+					const source = new MockEventSource();
+					sources.push(source);
+					return source;
+				},
+			}),
+		);
+		sources[0]?.emit("ready");
+		sources[0]?.emit(
+			"navigate",
+			JSON.stringify({ threadId: "thread:1", requestId: "r1", action: "open", path: "README.md", line: 2, at: 1 }),
+		);
+		expect(onNavigate).toHaveBeenCalledWith({
+			threadId: "thread:1",
+			requestId: "r1",
+			action: "open",
+			path: "README.md",
+			line: 2,
+			at: 1,
+		});
+	});
 });

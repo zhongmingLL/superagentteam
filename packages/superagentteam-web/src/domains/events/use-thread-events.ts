@@ -8,6 +8,7 @@ import {
 	connectThreadEvents,
 	type EventSourceFactory,
 	type ThreadChangeEvent,
+	type ThreadNavigateEvent,
 	type ThreadStreamEvent,
 } from "./client.ts";
 import { useEventStore } from "./store.ts";
@@ -21,6 +22,7 @@ export interface UseThreadEventsOptions {
 	threadId?: string;
 	onRefresh: (topics: readonly ChangeTopic[]) => void;
 	onStream?: (event: ThreadStreamEvent) => void;
+	onNavigate?: (event: ThreadNavigateEvent) => void;
 	createSource?: EventSourceFactory;
 	probeSession?: () => Promise<"ok" | "unauthorized" | "unavailable">;
 	reconnectBaseMs?: number;
@@ -35,6 +37,7 @@ export function useThreadEvents(options: UseThreadEventsOptions): void {
 		threadId,
 		onRefresh,
 		onStream,
+		onNavigate,
 		createSource,
 		probeSession = defaultProbe,
 		reconnectBaseMs = DEFAULT_RECONNECT_BASE_MS,
@@ -45,6 +48,8 @@ export function useThreadEvents(options: UseThreadEventsOptions): void {
 	refreshRef.current = onRefresh;
 	const streamRef = useRef(onStream);
 	streamRef.current = onStream;
+	const navigateRef = useRef(onNavigate);
+	navigateRef.current = onNavigate;
 	const begin = useEventStore((state) => state.begin);
 	const setStatus = useEventStore((state) => state.setStatus);
 	const reset = useEventStore((state) => state.reset);
@@ -117,6 +122,9 @@ export function useThreadEvents(options: UseThreadEventsOptions): void {
 					},
 					onStream(event: ThreadStreamEvent) {
 						if (!disposed) streamRef.current?.(event);
+					},
+					onNavigate(event: ThreadNavigateEvent) {
+						if (!disposed) navigateRef.current?.(event);
 					},
 					onError() {
 						if (disposed) return;

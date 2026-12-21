@@ -365,6 +365,9 @@ export class A2AControlServer {
 				case "superagentteam_feat_index":
 					result = this.deps.a2aTools.featIndex(ctx, input);
 					break;
+				case "superagentteam_workspace_navigate":
+					result = await this.deps.a2aTools.workspaceNavigate(ctx, input);
+					break;
 				case "superagentteam_create_task":
 					result = this.deps.a2aTools.createTask(ctx, input);
 					break;

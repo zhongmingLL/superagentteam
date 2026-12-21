@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { connectThreadEvents, type EventSourceLike, parseChangeEvent, parseStreamEvent } from "@/domains/events/client";
+import {
+	connectThreadEvents,
+	type EventSourceLike,
+	parseChangeEvent,
+	parseNavigateEvent,
+	parseStreamEvent,
+} from "@/domains/events/client";
 
 class MockEventSource implements EventSourceLike {
 	readonly listeners = new Map<string, Set<(event: Event) => void>>();
@@ -40,7 +46,13 @@ class MockEventSource implements EventSourceLike {
 describe("thread event client", () => {
 	it("connects to the active thread, parses ready/change, and closes cleanly", () => {
 		let source: MockEventSource | undefined;
-		const handlers = { onReady: vi.fn(), onChange: vi.fn(), onStream: vi.fn(), onError: vi.fn() };
+		const handlers = {
+			onReady: vi.fn(),
+			onChange: vi.fn(),
+			onStream: vi.fn(),
+			onNavigate: vi.fn(),
+			onError: vi.fn(),
+		};
 		const close = connectThreadEvents("thread:1", handlers, (url) => {
 			source = new MockEventSource(url);
 			return source;
@@ -80,6 +92,15 @@ describe("thread event client", () => {
 		);
 		source?.emit("change", "not-json");
 		source?.emit("stream", "not-json");
+		source?.emit(
+			"navigate",
+			JSON.stringify({ threadId: "thread:1", requestId: "r1", action: "open", path: "README.md", line: 2, at: 1 }),
+		);
+		source?.emit(
+			"navigate",
+			JSON.stringify({ threadId: "thread:2", requestId: "r2", action: "reveal", path: "docs", at: 1 }),
+		);
+		source?.emit("navigate", "not-json");
 		source?.fail();
 		close();
 
@@ -102,6 +123,15 @@ describe("thread event client", () => {
 			},
 		});
 		expect(handlers.onStream).toHaveBeenCalledTimes(1);
+		expect(handlers.onNavigate).toHaveBeenCalledWith({
+			threadId: "thread:1",
+			requestId: "r1",
+			action: "open",
+			path: "README.md",
+			line: 2,
+			at: 1,
+		});
+		expect(handlers.onNavigate).toHaveBeenCalledTimes(1);
 		expect(handlers.onError).toHaveBeenCalledTimes(1);
 		expect(source?.closed).toBe(true);
 	});
@@ -135,5 +165,31 @@ describe("thread event client", () => {
 		expect(parseStreamEvent(JSON.stringify({ threadId: "thread:1" }))).toBeNull();
 		expect(parseStreamEvent(JSON.stringify({ threadId: "thread:1", event: { type: "thinking" } }))).toBeNull();
 		expect(parseStreamEvent("not-json")).toBeNull();
+	});
+
+	it("validates navigate envelopes", () => {
+		expect(
+			parseNavigateEvent(JSON.stringify({ threadId: "t1", requestId: "r1", action: "reveal", path: "docs", at: 3 })),
+		).toEqual({ threadId: "t1", requestId: "r1", action: "reveal", path: "docs", at: 3 });
+		expect(
+			parseNavigateEvent(
+				JSON.stringify({ threadId: "t1", requestId: "r1", action: "open", path: "a.ts", line: 4, at: 3 }),
+			),
+		).toEqual({ threadId: "t1", requestId: "r1", action: "open", path: "a.ts", line: 4, at: 3 });
+		expect(
+			parseNavigateEvent(JSON.stringify({ threadId: "t1", requestId: "r1", action: "skip", path: "a", at: 3 })),
+		).toBeNull();
+		expect(
+			parseNavigateEvent(JSON.stringify({ threadId: "t1", requestId: "", action: "open", path: "a", at: 3 })),
+		).toBeNull();
+		expect(
+			parseNavigateEvent(JSON.stringify({ threadId: "t1", requestId: "r1", action: "open", path: "", at: 3 })),
+		).toBeNull();
+		expect(
+			parseNavigateEvent(
+				JSON.stringify({ threadId: "t1", requestId: "r1", action: "open", path: "a", line: 0, at: 3 }),
+			),
+		).toBeNull();
+		expect(parseNavigateEvent("not-json")).toBeNull();
 	});
 });

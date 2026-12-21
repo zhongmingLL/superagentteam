@@ -369,6 +369,7 @@ consumer census：
 - 区分 `implemented`、`verified locally`、`merged`、`live`、`accepted`。
 - 没验证就说没验证；plan 或无关 passing test 不是 proof。
 - UI 工作要打开真实入口，记录 URL、操作与结果；读代码不等于看效果。
+- 要 operator 看文件 / 日志 / diff 时用 `superagentteam_workspace_navigate` 打开 Hub Workspace；只有 `deliveryStatus=applied` 才能说“已打开看到”，`queued` / `unconfirmed` 要如实说明。
 - Handoff 包含：goal、scope、why、current state、evidence、risks / unknowns，
   以及下一棒 owner 和 action。
 - 外部数字 / benchmark / 因果 / 趋势等 claim 进文档或决策前先做 source audit

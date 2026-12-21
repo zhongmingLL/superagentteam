@@ -277,6 +277,7 @@ describe("F109.3 turn-context memory cues", () => {
 			},
 			stale: false,
 			staleReasons: [],
+			updatedAt: 1,
 		}));
 		const coverage = {
 			workspaceId: "ws",

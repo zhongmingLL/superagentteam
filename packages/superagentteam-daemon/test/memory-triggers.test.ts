@@ -110,6 +110,7 @@ describe("retrieval triggers", () => {
 				drillDown: { kind: "file" as const, sourceRef: `file:docs/${index}.md`, path: `docs/${index}.md` },
 				stale: false,
 				staleReasons: [],
+				updatedAt: 1,
 			})),
 			coverage: {
 				workspaceId: "ws",

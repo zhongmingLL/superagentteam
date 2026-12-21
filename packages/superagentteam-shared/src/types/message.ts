@@ -94,6 +94,15 @@ export interface RichMessageExtra {
 	blocks: RichBlock[];
 }
 
+/** F115: provenance for an agent-published workspace image message. */
+export interface PublishedImageExtra {
+	v: 1;
+	attachment: MessageAttachment;
+	path: string;
+	alt?: string;
+	title?: string;
+}
+
 /** F031 limits are shared by the tool, store, and renderer. */
 export const MAX_RICH_BLOCKS = 20;
 export const MAX_RICH_BLOCK_BYTES = 64 * 1024;
@@ -270,6 +279,8 @@ export interface StoredMessage {
 		hardFailure?: HardFailureExtra;
 		/** F079: operator-uploaded images for this message. */
 		attachments?: MessageAttachment[];
+		/** F115: agent-published workspace image provenance. */
+		publishedImage?: PublishedImageExtra;
 	};
 }
 

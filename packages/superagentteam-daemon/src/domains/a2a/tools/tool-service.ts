@@ -43,8 +43,10 @@ import {
 } from "../../../memory/tools.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
 import type { ApprovalService } from "../../approvals/index.ts";
+import type { AttachmentStore } from "../../attachments/store.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
 import { FeatureIndexError, normalizeFeatureId, readFeatureIndex } from "../../feature-index/index.ts";
+import { PublishImageError, type PublishImageResult, publishWorkspaceImage } from "../../media/publish-image.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import { hasLineStartOperatorMention } from "../../messages/user-mention.ts";
 import { openPreview, type PreviewOpenResult, PreviewTargetError } from "../../preview/open.ts";
@@ -104,6 +106,7 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"feat_index",
 	"workspace_navigate",
 	"preview_open",
+	"publish_image",
 	"search_evidence",
 	"memory_read",
 	"list_recent",
@@ -153,6 +156,7 @@ export type A2AToolErrorCode =
 	| "thread_deleted"
 	| "thread_access_denied"
 	| "thread_project_path_required"
+	| "attachments_unavailable"
 	| "invalid_reply_to"
 	| "invalid_anchor"
 	| "invalid_cursor"
@@ -373,6 +377,8 @@ export interface A2AToolServiceDeps {
 	waitBaseline?: TaskWaitBaselineProvider;
 	/** F116: session store for propose_session_handoff. */
 	sessions?: AgentSessionStore;
+	/** F115: thread-scoped attachment storage for publish_image. */
+	attachments?: AttachmentStore | null;
 	changeBus?: ChangeBus;
 	/** F113: how long the navigate tool waits for a Hub client ack before returning queued. */
 	navigateAckTimeoutMs?: number;
@@ -795,16 +801,50 @@ export class A2AToolService {
 			});
 		} catch (error) {
 			if (error instanceof WorkspaceNavigateInputError) fail("invalid_input", error.message);
-			if (error instanceof WorkspaceError) {
-				if (error.code === "workspace_root_missing") fail("thread_project_path_required", error.message);
-				if (error.code === "path_invalid") fail("workspace_path_invalid", error.message);
-				if (error.code === "path_denied") fail("workspace_path_denied", error.message);
-				if (error.code === "path_not_found") fail("workspace_path_not_found", error.message);
-				if (error.code === "not_a_file") fail("workspace_not_a_file", error.message);
-				fail("workspace_path_invalid", error.message);
-			}
+			if (error instanceof WorkspaceError) this.failWorkspaceError(error);
 			throw error;
 		}
+	}
+
+	/** F115: publish a workspace image into a durable thread message (AttachmentStore + media_gallery). */
+	publishImage(ctx: A2AToolContext, input: Record<string, unknown>): PublishImageResult {
+		const thread = this.deps.threads.get(ctx.threadId);
+		if (!thread) fail("thread_not_found");
+		if (thread.createdBy !== ctx.userId) fail("thread_access_denied");
+		if (!thread.projectPath.trim()) fail("thread_project_path_required");
+		const now = ctx.now ?? this.clock();
+		try {
+			const result = publishWorkspaceImage({
+				threadId: ctx.threadId,
+				userId: ctx.userId,
+				agentId: ctx.callerAgentId,
+				projectPath: thread.projectPath,
+				turnExecutionId: ctx.callerTurnExecutionId,
+				toolCallId: ctx.piExtToolCallId,
+				request: input,
+				attachments: this.deps.attachments ?? null,
+				messages: this.deps.messages,
+				now,
+			});
+			if (!result.replayed) this.deps.changeBus?.publish(ctx.threadId, ["messages", "thread"]);
+			return result;
+		} catch (error) {
+			if (error instanceof PublishImageError) {
+				if (error.code === "attachments_unavailable") fail("attachments_unavailable", error.message);
+				fail("invalid_input", error.message);
+			}
+			if (error instanceof WorkspaceError) this.failWorkspaceError(error);
+			throw error;
+		}
+	}
+
+	private failWorkspaceError(error: WorkspaceError): never {
+		if (error.code === "workspace_root_missing") fail("thread_project_path_required", error.message);
+		if (error.code === "path_invalid") fail("workspace_path_invalid", error.message);
+		if (error.code === "path_denied") fail("workspace_path_denied", error.message);
+		if (error.code === "path_not_found") fail("workspace_path_not_found", error.message);
+		if (error.code === "not_a_file") fail("workspace_not_a_file", error.message);
+		fail("workspace_path_invalid", error.message);
 	}
 
 	/** F114: agent-initiated localhost preview via thread-scoped SSE + ack. */

@@ -7,6 +7,7 @@ import type { AttachmentStore } from "../../attachments/store.ts";
 import type { HistoryAssembler, HistoryWindow } from "../../context/assembler.ts";
 import type { PreparedDispatch } from "../../execution/invoke-single-agent.ts";
 import type { MessageStore } from "../../messages/store.ts";
+import { formatSessionHandoffBlock, type SessionHandoffStore } from "../../sessions/handoff.ts";
 import { type SopTurnPlan, SopTurnPlanError, type SopTurnPlanner } from "../../sop-platform/sop-turn-plan.ts";
 import type { SystemPromptBuildResult, SystemPromptOptions } from "../../system-prompt/builder.ts";
 import type { TaskStore } from "../../tasks/store.ts";
@@ -261,6 +262,9 @@ export interface ContextAssemblerDeps {
 	systemPromptBuilder?: (agent: AgentConfig, options?: SystemPromptOptions) => SystemPromptBuildResult;
 	/** F109.3: bounded turn-context memory cues (failure-isolated; absent disables cues). */
 	memoryCues?: Pick<MemoryCueService, "forTurn">;
+	/** F116: one-shot session handoff note store (failure-isolated; absent disables). */
+	sessionHandoffs?: SessionHandoffStore;
+	clock?: () => number;
 	log?: A2ALog;
 }
 
@@ -389,6 +393,23 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 				});
 			}
 		}
+		let handoffNoteBlock: string | undefined;
+		if (deps.sessionHandoffs) {
+			try {
+				const note = deps.sessionHandoffs.claimForTurn(
+					prepared.threadId,
+					prepared.agentId,
+					(deps.clock ?? Date.now)(),
+				);
+				if (note) handoffNoteBlock = formatSessionHandoffBlock(note);
+			} catch (error) {
+				deps.log?.("warn", "session_handoff_unavailable", {
+					thread_id: prepared.threadId,
+					agent_id: prepared.agentId,
+					error: error instanceof Error ? error.message : String(error),
+				});
+			}
+		}
 		const turnContextPlan = runTurnContextPipeline({
 			thread,
 			agent: prepared.agentConfig,
@@ -399,6 +420,7 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			sopTurnPlan,
 			...(tasks !== undefined ? { tasks } : {}),
 			...(memoryCuesBlock !== undefined ? { memoryCuesBlock } : {}),
+			...(handoffNoteBlock !== undefined ? { handoffNoteBlock } : {}),
 			...(deps.systemPromptBuilder ? { systemPromptBuilder: deps.systemPromptBuilder } : {}),
 		});
 		if (sopTurnPlan && sopTurnPlan.warnings.length > 0) {

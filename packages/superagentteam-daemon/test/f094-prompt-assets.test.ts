@@ -91,6 +91,7 @@ const GOLDEN_L0_TEXT = [
 	"- The reviewer may `superagentteam_ack_review_request` (consumption) and records one immutable `superagentteam_record_review_verdict` per request (`verdict` + severity/stance `findings`, exact head); `approved` writes `checks.reviewApproved=verified`, `changes_requested` writes `unknown`.",
 	"- `hold_ball` is an exception for external conditions the harness cannot see. Waiting for the operator or another agent is not a hold: their next message already wakes you.",
 	"- Use `superagentteam_request_approval` only for a concrete decision request; plain text asking for approval is not a durable request.",
+	"- Use `superagentteam_propose_session_handoff` at a clean breakpoint to propose sealing the current session and carrying a five-piece handoff note (`done`, `nextSteps`, optional `worktreeBranch`/`commits`/`gotchas`) into the next session of the same agent. It only creates an operator approval; approval runs `cat_initiated_handoff` seal + note; rejected while busy can be retried from Needs Me.",
 	"",
 	"## Governance",
 	"",
@@ -131,7 +132,7 @@ describe("F094 unified prompt assets", () => {
 	it("keeps the F093 L0 golden text and revision byte-identical after templating", () => {
 		const result = buildSystemPrompt(fullAgent, { sop: sopContext, sopStageHint: "impl" });
 		expect(result.text).toBe(GOLDEN_L0_TEXT);
-		expect(result.revision).toBe("sha256-fe245a83cb93ae25fd56df7fad7da6f627812a6e7fe2b8feca335306e39fd248");
+		expect(result.revision).toBe("sha256-4a250c11ae07809598a7e32911f2cc7dcb7b6f35882c89d41b8ccf4eb28ddb80");
 		expect(result.sections.map((section) => section.id)).toEqual([
 			"identity",
 			"profile",

@@ -23,6 +23,8 @@ export interface TurnContextInput {
 	readonly tasks?: readonly TaskItem[];
 	/** F109.3: precomputed bounded memory cue block (indexed-scope pointers); absent means no cues. */
 	readonly memoryCuesBlock?: string;
+	/** F116: one-shot agent-initiated session handoff note for this turn. */
+	readonly handoffNoteBlock?: string;
 	readonly maxChars?: number;
 	readonly systemPromptBuilder?: (agent: AgentConfig, options?: SystemPromptOptions) => SystemPromptBuildResult;
 }

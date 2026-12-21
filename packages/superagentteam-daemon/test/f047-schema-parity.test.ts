@@ -34,6 +34,7 @@ const CANONICAL_TABLES = [
 	"scheduled_runs",
 	"scheduled_triggers",
 	"session_artifacts",
+	"session_handoff_notes",
 	"task_events",
 	"tasks",
 	"thread_labels",

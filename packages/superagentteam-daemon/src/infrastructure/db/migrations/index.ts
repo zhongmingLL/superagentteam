@@ -28,6 +28,7 @@ import { taskDispatchGateMigration } from "./027-task-dispatch-gate.ts";
 import { taskActionLeaseMigration } from "./028-task-action-lease.ts";
 import { taskActionLeaseReturnMigration } from "./029-task-action-lease-return.ts";
 import { threadProposalParityMigration } from "./030-thread-proposal-parity.ts";
+import { sessionHandoffNotesMigration } from "./031-session-handoff-notes.ts";
 
 /**
  * F018 migration unit. 0005 §4.2 defines the v1 table set; migrations are
@@ -77,6 +78,7 @@ export const F018_MIGRATIONS: readonly ControlMigration[] = [
 	taskActionLeaseMigration,
 	taskActionLeaseReturnMigration,
 	threadProposalParityMigration,
+	sessionHandoffNotesMigration,
 ];
 
 export function assertF018MigrationSet(migrations: readonly ControlMigration[]): void {

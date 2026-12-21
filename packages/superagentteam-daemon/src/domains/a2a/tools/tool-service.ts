@@ -51,6 +51,8 @@ import { openPreview, type PreviewOpenResult, PreviewTargetError } from "../../p
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
 import { buildSchedulerProposalApproval, SchedulerProposalError } from "../../scheduler/proposal.ts";
 import type { SchedulerStore } from "../../scheduler/store.ts";
+import { buildSessionHandoffApproval, SessionHandoffError } from "../../sessions/handoff.ts";
+import type { AgentSessionStore } from "../../sessions/store.ts";
 import {
 	resolveAgentModelIdentity,
 	resolveCapabilityTier,
@@ -124,6 +126,7 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"withdraw_approval",
 	"propose_schedule",
 	"propose_thread",
+	"propose_session_handoff",
 	"record_sop_gate",
 	"request_review",
 	"ack_review_request",
@@ -186,6 +189,7 @@ export type A2AToolErrorCode =
 	| "sop_gate_not_authorized"
 	| "feature_index_unavailable"
 	| "memory_unavailable"
+	| "session_unavailable"
 	| "workspace_path_invalid"
 	| "workspace_path_denied"
 	| "workspace_path_not_found"
@@ -367,6 +371,8 @@ export interface A2AToolServiceDeps {
 	memoryTools?: MemoryToolService;
 	/** F100: captures the wait baseline (PR/deployment observation) at registration. */
 	waitBaseline?: TaskWaitBaselineProvider;
+	/** F116: session store for propose_session_handoff. */
+	sessions?: AgentSessionStore;
 	changeBus?: ChangeBus;
 	/** F113: how long the navigate tool waits for a Hub client ack before returning queued. */
 	navigateAckTimeoutMs?: number;
@@ -1874,6 +1880,42 @@ export class A2AToolService {
 			);
 		} catch (error) {
 			if (error instanceof SchedulerProposalError) fail("invalid_input", error.message);
+			throw error;
+		}
+		const result = this.deps.approvals.request(draft.input, {
+			userId: ctx.userId,
+			agentId: ctx.callerAgentId,
+			threadId: ctx.threadId,
+			turnExecutionId: ctx.callerTurnExecutionId,
+			toolCallId: ctx.piExtToolCallId,
+			triggerMessageId: ctx.triggerMessageId ?? null,
+		});
+		return {
+			status: "open",
+			approvalId: result.approval.approval_id,
+			revision: result.approval.revision,
+			cardMessageId: result.approval.card_message_id,
+			expiresAt: result.approval.expires_at,
+			proposal: draft.proposal,
+			deduped: result.deduped,
+			replayed: result.replayed,
+		};
+	}
+
+	proposeSessionHandoff(ctx: A2AToolContext, input: Record<string, unknown>): Record<string, unknown> {
+		const thread = this.deps.threads.get(ctx.threadId);
+		if (!thread) fail("thread_not_found");
+		if (thread.createdBy !== ctx.userId) fail("thread_access_denied");
+		if (!this.deps.sessions) fail("session_unavailable", "session store is unavailable");
+		let draft: ReturnType<typeof buildSessionHandoffApproval>;
+		try {
+			draft = buildSessionHandoffApproval(
+				input,
+				{ threadId: ctx.threadId, userId: ctx.userId, callerAgentId: ctx.callerAgentId },
+				{ sessions: this.deps.sessions },
+			);
+		} catch (error) {
+			if (error instanceof SessionHandoffError) fail("invalid_input", error.message);
 			throw error;
 		}
 		const result = this.deps.approvals.request(draft.input, {

@@ -72,7 +72,19 @@ export interface ThreadProposal {
 	suggestedPinned?: boolean;
 }
 
-export type ApprovalProposal = SchedulerProposal | ThreadProposal;
+/** F116: agent-proposed clean-breakpoint handoff to a fresh session. */
+export interface SessionHandoffProposal {
+	kind: "session_handoff";
+	sessionId: string;
+	sessionSeq: number;
+	done: string;
+	nextSteps: string;
+	worktreeBranch?: string;
+	commits?: string[];
+	gotchas?: string;
+}
+
+export type ApprovalProposal = SchedulerProposal | ThreadProposal | SessionHandoffProposal;
 
 /** F112 Phase 2: operator approval-time overrides for a thread proposal. */
 export interface ThreadProposalOverrides {

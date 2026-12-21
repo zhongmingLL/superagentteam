@@ -167,6 +167,7 @@ export function ApprovalCard({
 	const materializedRef = approval.materialization?.ref;
 	const threadProposal = approval.proposal?.kind === "thread" ? approval.proposal : null;
 	const isThreadProposal = threadProposal !== null;
+	const sessionHandoffProposal = approval.proposal?.kind === "session_handoff" ? approval.proposal : null;
 
 	const startApprove = (): void => {
 		if (threadProposal) setEdit(initialThreadEdit(approval, threadProposal));
@@ -334,13 +335,36 @@ export function ApprovalCard({
 					) : null}
 				</section>
 			) : null}
+			{sessionHandoffProposal ? (
+				<section className="st-approval-proposal">
+					<h4>Session 接力提案</h4>
+					<p>
+						当前 Session：seq {sessionHandoffProposal.sessionSeq} · {sessionHandoffProposal.sessionId}
+					</p>
+					<p>已完成</p>
+					<pre className="st-approval-proposal-content">{sessionHandoffProposal.done}</pre>
+					<p>下一步</p>
+					<pre className="st-approval-proposal-content">{sessionHandoffProposal.nextSteps}</pre>
+					{sessionHandoffProposal.worktreeBranch ? <p>工作分支：{sessionHandoffProposal.worktreeBranch}</p> : null}
+					{sessionHandoffProposal.commits && sessionHandoffProposal.commits.length > 0 ? (
+						<p>Commits：{sessionHandoffProposal.commits.join("、")}</p>
+					) : null}
+					{sessionHandoffProposal.gotchas ? (
+						<>
+							<p>注意事项</p>
+							<pre className="st-approval-proposal-content">{sessionHandoffProposal.gotchas}</pre>
+						</>
+					) : null}
+				</section>
+			) : null}
 			{approval.proposal && (approval.resolution === "accepted" || approval.materialization?.state === "failed") ? (
 				<section className="st-approval-materialization" aria-live="polite">
-					<h4>{isThreadProposal ? "创建结果" : "执行结果"}</h4>
+					<h4>{isThreadProposal ? "创建结果" : sessionHandoffProposal ? "接力结果" : "执行结果"}</h4>
 					{approval.materialization?.state === "succeeded" ? (
 						<>
 							<p className="is-success">
-								{isThreadProposal ? "已创建" : "已执行"} · {materializedRef ?? "done"}
+								{isThreadProposal ? "已创建" : sessionHandoffProposal ? "已封存并写入交接" : "已执行"} ·{" "}
+								{materializedRef ?? "done"}
 							</p>
 							{isThreadProposal && materializedRef && onOpenThread ? (
 								<button type="button" className="st-button" onClick={() => onOpenThread(materializedRef)}>
@@ -351,25 +375,42 @@ export function ApprovalCard({
 					) : approval.materialization?.state === "failed" ? (
 						<>
 							<p className="is-error">
-								{isThreadProposal ? "创建失败" : "执行失败"}：{approval.materialization.error ?? "unknown"}
+								{isThreadProposal ? "创建失败" : sessionHandoffProposal ? "接力失败" : "执行失败"}：
+								{approval.materialization.error ?? "unknown"}
 							</p>
 							{onMaterialize ? (
 								<button type="button" className="st-button" disabled={materializing} onClick={() => void materialize()}>
-									{materializing ? "重试中…" : isThreadProposal ? "重试创建" : "重试执行"}
+									{materializing
+										? "重试中…"
+										: isThreadProposal
+											? "重试创建"
+											: sessionHandoffProposal
+												? "重试接力"
+												: "重试执行"}
 								</button>
 							) : null}
 						</>
 					) : approval.materialization?.state === "not_started" ? (
 						<>
-							<p>{isThreadProposal ? "创建尚未开始。" : "执行尚未开始。"}</p>
+							<p>{isThreadProposal ? "创建尚未开始。" : sessionHandoffProposal ? "接力尚未开始。" : "执行尚未开始。"}</p>
 							{onMaterialize ? (
 								<button type="button" className="st-button" disabled={materializing} onClick={() => void materialize()}>
-									{materializing ? (isThreadProposal ? "创建中…" : "执行中…") : isThreadProposal ? "创建" : "执行"}
+									{materializing
+										? isThreadProposal
+											? "创建中…"
+											: sessionHandoffProposal
+												? "接力中…"
+												: "执行中…"
+										: isThreadProposal
+											? "创建"
+											: sessionHandoffProposal
+												? "开始接力"
+												: "执行"}
 								</button>
 							) : null}
 						</>
 					) : (
-						<p>{isThreadProposal ? "创建中…" : "执行中…"}</p>
+						<p>{isThreadProposal ? "创建中…" : sessionHandoffProposal ? "接力中…" : "执行中…"}</p>
 					)}
 					{materializeError ? <p className="st-error">{materializeError}</p> : null}
 				</section>
@@ -438,9 +479,11 @@ export function ApprovalCard({
 							<p className="st-approval-caution">
 								{threadProposal
 									? "批准后系统会创建新 Thread；请确认标题、项目归属、父 Thread、首选 Agent 和回报模式正确；下方可直接修改。"
-									: approval.proposal?.kind === "scheduler"
-										? "批准后系统会执行定时任务变更；请确认触发时间与目标正确。"
-										: "批准只记录决定，不会自动执行；requester 仍要自己执行并核对结果。"}
+									: sessionHandoffProposal
+										? "批准后系统会封存当前 session 并写入 handoff note；若 agent 仍忙，封存会失败并可在下方重试。"
+										: approval.proposal?.kind === "scheduler"
+											? "批准后系统会执行定时任务变更；请确认触发时间与目标正确。"
+											: "批准只记录决定，不会自动执行；requester 仍要自己执行并核对结果。"}
 							</p>
 							{threadProposal && edit ? (
 								<div className="st-approval-edit">

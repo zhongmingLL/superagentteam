@@ -371,6 +371,7 @@ describe("F018 R5-a A2A control bridge", () => {
 			"superagentteam_post_message",
 			"superagentteam_preview_open",
 			"superagentteam_propose_schedule",
+			"superagentteam_propose_session_handoff",
 			"superagentteam_propose_thread",
 			"superagentteam_record_review_verdict",
 			"superagentteam_record_sop_gate",

@@ -32,6 +32,7 @@ import {
 	approvalRiskFloor,
 	maxApprovalRisk,
 	type SchedulerProposal,
+	type SessionHandoffProposal,
 	type ThreadProposal,
 	type ThreadProposalOverrides,
 	type ThreadRevisionChoices,
@@ -48,6 +49,8 @@ import {
 	type SchedulerProposalDeps,
 	SchedulerProposalError,
 } from "../scheduler/proposal.ts";
+import { readSessionHandoffProposal, SessionHandoffError, type SessionHandoffStore } from "../sessions/handoff.ts";
+import type { SessionSealService } from "../sessions/seal-service.ts";
 import {
 	executeThreadProposal,
 	readRevisionChoices,
@@ -98,6 +101,8 @@ export interface ApprovalServiceDeps {
 	onQueueAdmitted?: (threadId: string) => void;
 	clock?: () => number;
 	schedulerProposals?: SchedulerProposalDeps;
+	/** F116: session handoff materialization (seal + note persistence). */
+	sessionHandoff?: { seal: SessionSealService; store: SessionHandoffStore };
 }
 
 interface NormalizedRequest {
@@ -235,6 +240,9 @@ function receiptContent(row: ApprovalRow, reason: string | null): string {
 				if (proposalKindFromJson(row.proposal_json) === "thread") {
 					return `审批结果：已批准「${row.title}」。决定已记录；系统将创建新的 thread，结果会随后写入本 thread。`;
 				}
+				if (proposalKindFromJson(row.proposal_json) === "session_handoff") {
+					return `审批结果：已批准「${row.title}」。决定已记录；系统将封存当前 session 并写入 handoff note，结果会随后写入本 thread。`;
+				}
 				return `审批结果：已批准「${row.title}」。决定已记录；系统将执行定时任务变更，结果会随后写入本 thread。`;
 			}
 			return `审批结果：已批准「${row.title}」。这只是 operator 的决定，不代表动作已执行；请 requester 自行核对后执行。`;
@@ -274,13 +282,10 @@ function encodeCursor(offset: number): string {
 }
 
 function readProposal(value: unknown): ApprovalProposal {
-	if (
-		typeof value === "object" &&
-		value !== null &&
-		!Array.isArray(value) &&
-		(value as Record<string, unknown>).kind === "thread"
-	) {
-		return readThreadProposal(value);
+	if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+		const kind = (value as Record<string, unknown>).kind;
+		if (kind === "thread") return readThreadProposal(value);
+		if (kind === "session_handoff") return readSessionHandoffProposal(value);
 	}
 	return readSchedulerProposal(value);
 }
@@ -291,7 +296,7 @@ function proposalKindFromJson(raw: string | null): ApprovalProposal["kind"] | nu
 		const parsed = JSON.parse(raw) as unknown;
 		if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
 			const kind = (parsed as Record<string, unknown>).kind;
-			if (kind === "scheduler" || kind === "thread") return kind;
+			if (kind === "scheduler" || kind === "thread" || kind === "session_handoff") return kind;
 		}
 	} catch {
 		return null;
@@ -361,6 +366,7 @@ export class ApprovalService {
 	private readonly onQueueAdmitted?: (threadId: string) => void;
 	private readonly clock: () => number;
 	private readonly schedulerProposals?: SchedulerProposalDeps;
+	private readonly sessionHandoff?: { seal: SessionSealService; store: SessionHandoffStore };
 
 	constructor(deps: ApprovalServiceDeps) {
 		this.db = deps.db;
@@ -373,6 +379,7 @@ export class ApprovalService {
 		this.onQueueAdmitted = deps.onQueueAdmitted;
 		this.clock = deps.clock ?? Date.now;
 		this.schedulerProposals = deps.schedulerProposals;
+		this.sessionHandoff = deps.sessionHandoff;
 	}
 
 	request(input: ApprovalRequestInput, requester: ApprovalRequester): ApprovalRequestResult {
@@ -1000,7 +1007,11 @@ export class ApprovalService {
 			try {
 				proposal = readProposal(input.proposal);
 			} catch (error) {
-				if (error instanceof SchedulerProposalError || error instanceof ThreadProposalError) {
+				if (
+					error instanceof SchedulerProposalError ||
+					error instanceof ThreadProposalError ||
+					error instanceof SessionHandoffError
+				) {
 					fail("approval_invalid_input", error.message);
 				}
 				throw error;
@@ -1022,6 +1033,13 @@ export class ApprovalService {
 			assertNoSecret("proposal.projectPath", proposal.projectPath);
 			assertNoSecret("proposal.initialMessage", proposal.initialMessage ?? null);
 			for (const agentId of proposal.preferredAgents) assertNoSecret("proposal.preferredAgents", agentId);
+		}
+		if (proposal?.kind === "session_handoff") {
+			assertNoSecret("proposal.done", proposal.done);
+			assertNoSecret("proposal.nextSteps", proposal.nextSteps);
+			assertNoSecret("proposal.worktreeBranch", proposal.worktreeBranch ?? null);
+			assertNoSecret("proposal.gotchas", proposal.gotchas ?? null);
+			for (const commit of proposal.commits ?? []) assertNoSecret("proposal.commits", commit);
 		}
 		return {
 			subjectRef,
@@ -1155,7 +1173,71 @@ export class ApprovalService {
 		if (proposal.kind === "thread") {
 			return this.materializeThreadProposal(row, proposal, operatorUserId, now);
 		}
+		if (proposal.kind === "session_handoff") {
+			return this.materializeSessionHandoffProposal(row, proposal, operatorUserId, now);
+		}
 		return this.materializeSchedulerProposal(row, proposal, operatorUserId, now);
+	}
+
+	private materializeSessionHandoffProposal(
+		row: ApprovalRow,
+		proposal: SessionHandoffProposal,
+		operatorUserId: string,
+		now: number,
+	): ApprovalRow {
+		if (!this.sessionHandoff) {
+			return this.failMaterialization(row, new Error("session handoff executor is unavailable"), now);
+		}
+		if (!this.store.markMaterializationInProgress(row.approval_id, now)) {
+			return this.store.get(row.approval_id) ?? row;
+		}
+		try {
+			const { seal, store } = this.sessionHandoff;
+			const detail = seal.detail(proposal.sessionId, operatorUserId);
+			if ("outcome" in detail) {
+				throw new Error(`session seal rejected: ${detail.code}: ${detail.message}`);
+			}
+			const { session } = detail;
+			if (
+				session.threadId !== row.source_thread_id ||
+				session.agentId !== row.requester_agent_id ||
+				session.seq !== proposal.sessionSeq
+			) {
+				throw new Error("session changed since proposal; re-propose from the current session");
+			}
+			const existingNote = store.getBySession(proposal.sessionId);
+			if (existingNote) return this.completeSessionHandoffMaterialization(row, existingNote.id, now);
+			if (session.status === "active") {
+				const sealed = seal.seal(proposal.sessionId, operatorUserId, "cat_initiated_handoff");
+				if (sealed.outcome !== "sealed") {
+					throw new Error(`session seal rejected: ${sealed.code}: ${sealed.message}`);
+				}
+			} else if (!(session.status === "sealed" && session.sealReason === "cat_initiated_handoff")) {
+				throw new Error(
+					`session seal rejected: session_not_active: session ${proposal.sessionId} is ${session.status}`,
+				);
+			}
+			const note = store.create({
+				threadId: session.threadId,
+				agentId: session.agentId,
+				proposal,
+				createdBy: row.requester_agent_id,
+				now,
+			});
+			return this.completeSessionHandoffMaterialization(row, note.id, now);
+		} catch (error) {
+			const reason = (error instanceof Error ? error.message : String(error)).slice(0, 1_000);
+			const updated = this.store.markMaterializationFailed(row.approval_id, reason, now) ?? row;
+			this.appendMaterializationMessage(updated, "failed", null, reason);
+			return updated;
+		}
+	}
+
+	private completeSessionHandoffMaterialization(row: ApprovalRow, ref: string, now: number): ApprovalRow {
+		const updated = this.store.markMaterializationSucceeded(row.approval_id, ref, now) ?? row;
+		this.appendMaterializationMessage(updated, "succeeded", ref, null);
+		this.changeBus?.publish(row.source_thread_id, ["messages", "thread"], now);
+		return updated;
 	}
 
 	private materializeThreadProposal(
@@ -1244,10 +1326,14 @@ export class ApprovalService {
 			state === "succeeded"
 				? kind === "thread"
 					? `审批执行结果：新 thread 已创建（${ref ?? "unknown"}）。`
-					: `审批执行结果：定时任务变更已完成（${ref ?? "unknown"}）。`
+					: kind === "session_handoff"
+						? `审批执行结果：session 已封存，handoff note 已记录（${ref ?? "unknown"}）。`
+						: `审批执行结果：定时任务变更已完成（${ref ?? "unknown"}）。`
 				: kind === "thread"
 					? `审批执行结果：创建 thread 失败（${error ?? "unknown"}）。决定已保留，可在 Needs Me 重试执行。`
-					: `审批执行结果：定时任务变更失败（${error ?? "unknown"}）。决定已保留，可在 Needs Me 重试执行。`;
+					: kind === "session_handoff"
+						? `审批执行结果：session 封存/交接失败（${error ?? "unknown"}）。决定已保留，可在 Needs Me 重试执行。`
+						: `审批执行结果：定时任务变更失败（${error ?? "unknown"}）。决定已保留，可在 Needs Me 重试执行。`;
 		this.messages.append({
 			id,
 			threadId: row.source_thread_id,

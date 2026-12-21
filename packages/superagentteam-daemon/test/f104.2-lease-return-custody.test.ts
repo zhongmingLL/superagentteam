@@ -551,7 +551,7 @@ describe("F104.2 migration 029 task-action-lease-return", () => {
 			)
 			.run();
 
-		expect(db.migrateUp()).toBe(2);
+		expect(db.migrateUp()).toBe(3);
 		const cols = (db.db.prepare("PRAGMA table_info(action_leases)").all() as Array<{ name: string }>).map(
 			(row) => row.name,
 		);
@@ -572,6 +572,7 @@ describe("F104.2 migration 029 task-action-lease-return", () => {
 			)
 			.run();
 
+		expect(db.migrateDown()).toBe(true); // 031 session-handoff-notes
 		expect(db.migrateDown()).toBe(true); // 030 thread-proposal-parity
 		expect(() => db.migrateDown()).toThrow();
 		db.db.prepare("DELETE FROM task_events WHERE event_id IN ('ev-returned', 'ev-released')").run();
@@ -580,7 +581,7 @@ describe("F104.2 migration 029 task-action-lease-return", () => {
 			(row) => row.name,
 		);
 		expect(colsAfter).not.toContain("predecessor_agent_id");
-		expect(db.migrateUp()).toBe(2);
+		expect(db.migrateUp()).toBe(3);
 	});
 });
 

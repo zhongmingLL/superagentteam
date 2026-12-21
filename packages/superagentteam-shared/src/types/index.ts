@@ -30,4 +30,5 @@ export * from "./task.ts";
 export * from "./thread.ts";
 export * from "./thread-context.ts";
 export * from "./trajectory.ts";
+export * from "./vote.ts";
 export * from "./workflow-sop.ts";

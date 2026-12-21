@@ -89,6 +89,7 @@ const GOLDEN_L0_TEXT = [
 	"- Use `superagentteam_get_workflow_sop` to read the thread's workflow board (read-only): SOP binding, stages/gates, stage bulletin, four checks, linked feature/BACKLOG status, and the latest gate decision per gate.",
 	"- Use `superagentteam_request_review` to open a typed review packet (non-author `reviewerAgentId`, `subjectRef`, exact full `reviewedHeadSha`, `summary`; optional `acceptedSourceRef`/`acceptedRevision` + `evidenceRefs`); it wakes the reviewer and resets `checks.reviewApproved` to `unknown`.",
 	"- The reviewer may `superagentteam_ack_review_request` (consumption) and records one immutable `superagentteam_record_review_verdict` per request (`verdict` + severity/stance `findings`, exact head); `approved` writes `checks.reviewApproved=verified`, `changes_requested` writes `unknown`.",
+	"- Use `superagentteam_start_vote` to run a bounded multi-agent poll in this thread (`question`, 2–20 unique `options`, 1–20 enabled agent `voters`, optional `anonymous`, `timeoutSec` 10–600): it posts a prompt card, wakes all voters, and allows one active vote per thread. Voters call `superagentteam_cast_vote({ voteId, option })`; the vote closes when every voter has voted or at the deadline, posts a result card, and wakes the initiator.",
 	"- `hold_ball` is an exception for external conditions the harness cannot see. Waiting for the operator or another agent is not a hold: their next message already wakes you.",
 	"- Use `superagentteam_request_approval` only for a concrete decision request; plain text asking for approval is not a durable request.",
 	"",
@@ -131,7 +132,7 @@ describe("F094 unified prompt assets", () => {
 	it("keeps the F093 L0 golden text and revision byte-identical after templating", () => {
 		const result = buildSystemPrompt(fullAgent, { sop: sopContext, sopStageHint: "impl" });
 		expect(result.text).toBe(GOLDEN_L0_TEXT);
-		expect(result.revision).toBe("sha256-fe245a83cb93ae25fd56df7fad7da6f627812a6e7fe2b8feca335306e39fd248");
+		expect(result.revision).toBe("sha256-3146c2aaefbb2828d9eb6020434720836ea8f020963de994be9a7984f232776e");
 		expect(result.sections.map((section) => section.id)).toEqual([
 			"identity",
 			"profile",

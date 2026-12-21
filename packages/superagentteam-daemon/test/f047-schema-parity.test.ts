@@ -41,6 +41,7 @@ const CANONICAL_TABLES = [
 	"thread_read_state",
 	"threads",
 	"turn_executions",
+	"votes",
 	"worker_bindings",
 	"workers",
 ] as const;

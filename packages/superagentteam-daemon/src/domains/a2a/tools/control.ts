@@ -374,6 +374,12 @@ export class A2AControlServer {
 				case "superagentteam_publish_image":
 					result = this.deps.a2aTools.publishImage(ctx, input);
 					break;
+				case "superagentteam_start_vote":
+					result = this.deps.a2aTools.startVote(ctx, input);
+					break;
+				case "superagentteam_cast_vote":
+					result = this.deps.a2aTools.castVote(ctx, input);
+					break;
 				case "superagentteam_create_task":
 					result = this.deps.a2aTools.createTask(ctx, input);
 					break;

@@ -17,6 +17,7 @@ import type {
 	TaskReturnRecord,
 	TaskWaitSource,
 } from "./task.ts";
+import type { VoteMessageExtra } from "./vote.ts";
 
 // ---------------------------------------------------------------- 0007 §3.1
 
@@ -262,6 +263,8 @@ export interface StoredMessage {
 		approvalDecision?: ApprovalDecisionExtra;
 		/** F090 v2: scheduler proposal materialization result. */
 		approvalMaterialization?: ApprovalMaterializationExtra;
+		/** F117: structured vote prompt/result marker. */
+		vote?: VoteMessageExtra;
 		multiMention?: MultiMentionExtra;
 		/** F092.2: daemon-side SOP role selection provenance for role-targeted dispatches. */
 		sopSelection?: SopSelectionRecord[];

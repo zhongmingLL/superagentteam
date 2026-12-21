@@ -80,6 +80,13 @@ import {
 } from "../../tasks/index.ts";
 import { buildThreadProposalApproval, ThreadProposalError } from "../../threads/proposal.ts";
 import type { ThreadStore, UpdateSopStageBulletinInput } from "../../threads/store.ts";
+import {
+	type VoteCastResult,
+	VoteError,
+	type VoteErrorCode,
+	type VoteService,
+	type VoteStartResult,
+} from "../../votes/index.ts";
 import { WorkspaceError } from "../../workspace/files.ts";
 import {
 	navigateWorkspace,
@@ -105,6 +112,8 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"workspace_navigate",
 	"preview_open",
 	"publish_image",
+	"start_vote",
+	"cast_vote",
 	"search_evidence",
 	"memory_read",
 	"list_recent",
@@ -197,7 +206,8 @@ export type A2AToolErrorCode =
 	| "review_request_not_found"
 	| "review_not_reviewer"
 	| "review_head_mismatch"
-	| "review_already_verdict";
+	| "review_already_verdict"
+	| VoteErrorCode;
 
 export class A2AToolError extends Error {
 	readonly code: A2AToolErrorCode;
@@ -373,6 +383,8 @@ export interface A2AToolServiceDeps {
 	waitBaseline?: TaskWaitBaselineProvider;
 	/** F115: thread-scoped attachment storage for publish_image. */
 	attachments?: AttachmentStore | null;
+	/** F117: thread-scoped multi-agent votes. */
+	votes?: VoteService;
 	changeBus?: ChangeBus;
 	/** F113: how long the navigate tool waits for a Hub client ack before returning queued. */
 	navigateAckTimeoutMs?: number;
@@ -1934,6 +1946,34 @@ export class A2AToolService {
 			deduped: result.deduped,
 			replayed: result.replayed,
 		};
+	}
+
+	startVote(ctx: A2AToolContext, input: Record<string, unknown>): VoteStartResult {
+		if (typeof ctx.piExtToolCallId !== "string" || !ctx.piExtToolCallId.trim()) {
+			fail("invalid_input", "piExtToolCallId is required");
+		}
+		assertCredentialAllowsTool(this.deps.credentials, ctx.callerTurnExecutionId, "start_vote");
+		if (!this.deps.votes) fail("vote_unavailable", "vote service is unavailable");
+		try {
+			return this.deps.votes.start(ctx, input);
+		} catch (error) {
+			if (error instanceof VoteError) fail(error.code, error.message);
+			throw error;
+		}
+	}
+
+	castVote(ctx: A2AToolContext, input: Record<string, unknown>): VoteCastResult {
+		if (typeof ctx.piExtToolCallId !== "string" || !ctx.piExtToolCallId.trim()) {
+			fail("invalid_input", "piExtToolCallId is required");
+		}
+		assertCredentialAllowsTool(this.deps.credentials, ctx.callerTurnExecutionId, "cast_vote");
+		if (!this.deps.votes) fail("vote_unavailable", "vote service is unavailable");
+		try {
+			return this.deps.votes.cast(ctx, input);
+		} catch (error) {
+			if (error instanceof VoteError) fail(error.code, error.message);
+			throw error;
+		}
 	}
 
 	proposeThread(ctx: A2AToolContext, input: Record<string, unknown>): Record<string, unknown> {

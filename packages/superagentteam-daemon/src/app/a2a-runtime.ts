@@ -55,6 +55,7 @@ import {
 	TaskWatcherService,
 } from "../domains/tasks/index.ts";
 import { ThreadStore } from "../domains/threads/store.ts";
+import { VoteService } from "../domains/votes/service.ts";
 import { WorkerPool, type WorkerSpawnPort } from "../domains/workers/pool.ts";
 import { WorkerBindingStore, WorkerStore } from "../domains/workers/store.ts";
 import type { ChangeBus } from "../infrastructure/events/bus.ts";
@@ -165,6 +166,8 @@ export interface A2ARuntime {
 	taskWatcher: TaskWatcherService;
 	/** F095.11: stale work-task nudger (system harness). */
 	taskNudge: TaskNudgeService;
+	/** F117: thread-scoped multi-agent votes. */
+	votes: VoteService;
 	holdStore: HoldStore;
 	holds: HoldService;
 	holdCommands: HoldCommandRunner | null;
@@ -374,6 +377,17 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		...(deps.dataDir ? { dataDir: deps.dataDir } : {}),
 		clock,
 	});
+	const votes = new VoteService({
+		db,
+		registry: deps.registry,
+		threads,
+		messages,
+		queue,
+		credentials,
+		...(deps.changeBus ? { changeBus: deps.changeBus } : {}),
+		...(deps.onQueueAdmitted ? { onQueueAdmitted: deps.onQueueAdmitted } : {}),
+		clock,
+	});
 	const a2aTools = new A2AToolService({
 		db,
 		registry: deps.registry,
@@ -386,6 +400,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		schedulerStore,
 		tasks,
 		memoryTools,
+		votes,
 		attachments,
 		waitBaseline: taskWait,
 		changeBus: deps.changeBus,
@@ -597,6 +612,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		taskWait,
 		taskWatcher,
 		taskNudge,
+		votes,
 		holdStore,
 		holds,
 		holdCommands,

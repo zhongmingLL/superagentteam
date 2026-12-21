@@ -371,6 +371,9 @@ export class A2AControlServer {
 				case "superagentteam_preview_open":
 					result = await this.deps.a2aTools.previewOpen(ctx, input);
 					break;
+				case "superagentteam_publish_image":
+					result = this.deps.a2aTools.publishImage(ctx, input);
+					break;
 				case "superagentteam_create_task":
 					result = this.deps.a2aTools.createTask(ctx, input);
 					break;

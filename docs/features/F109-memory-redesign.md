@@ -14,8 +14,9 @@ source_decision: "operator 2026-12-21「下一个memory相关的，之前在task
 
 > **Status: in-progress — operator 2026-12-21 Design Gate 通过（六项全按推荐）；F109.1 索引基座
 > implemented & deployed（PR #568 merged `b4dfe3e3b`，reviewed exact HEAD `29e8e4598`，砚砚
-> approve 无 P1/P2；CI 7/7；runtime bootSequence 284）；F109.2 A2A 三工具已实现（待
-> review/merge）；F109.3 未开工。**
+> approve 无 P1/P2；CI 7/7；runtime bootSequence 284）；F109.2 A2A 三工具 implemented &
+> deployed（PR #570 merged `061251f4e`，reviewed exact HEAD `726d71f9`，砚砚 approve 无 P1/P2；
+> CI 7/7；runtime bootSequence 285）；F109.3 未开工。**
 > 旧 task-first 设计：`docs/features/F012-w6a-memory-evidence.md` /
 > `docs/architecture/memory-schema.md`；Clowder 对照见 §2。
 
@@ -252,7 +253,7 @@ lastActiveAt / session sealedAt）；threads 项带 `threadId` + title + 最近�
 | Phase | 内容 | 出口 |
 |---|---|---|
 | F109.1 索引基座 | `memory.db` v2 additive（message/session source + cursors）；message / session indexer；daemon 增量刷新；coverage/stale/prune；测试 | ✅ implemented — PR #568 merged `b4dfe3e3b`（reviewed exact HEAD `29e8e4598`，砚砚 approve 无 P1/P2；CI 7/7）；runtime 已部署 `b4dfe3e3b`（bootSequence 284，boot 自动刷新 memory.db v2：file 433 / message 426 / session 1） |
-| F109.2 A2A 工具 | `search_evidence` / `memory_read` / `list_recent` 注册 + credential + control + guideline + L0 + golden；`thread_context`/`get_workflow_sop` 不重复 | ✅ 实现完成（待 review/merge）：三工具可用，owner/thread 权限 + bounded 输出 + coverage/hybrid 降级 |
+| F109.2 A2A 工具 | `search_evidence` / `memory_read` / `list_recent` 注册 + credential + control + guideline + L0 + golden；`thread_context`/`get_workflow_sop` 不重复 | ✅ implemented — PR #570 merged `061251f4e`（reviewed exact HEAD `726d71f9`，砚砚 approve 无 P1/P2；CI 7/7）；runtime 已部署 `061251f4e`（bootSequence 285） |
 | F109.3 Turn context + eval | stage-trigger bounded recall 注入；`superagentteam-context` skill 更新；评测 fixture + 真实 dogfood | 每轮有界 cue；hit@5 / drill 可回归 |
 | F109.4（v2，另行立项） | `graph_resolve`、hybrid embeddings、SOP memory namespace、collections/library、lifecycle metrics、Perspective、Hub UI | 按需 |
 
@@ -326,5 +327,11 @@ operator 2026-12-21 通过 Decision Packet 拍板：**六项全部按推荐执�
 - **AC-F109.2**：三工具注册/credential/control/guideline/L0 ✓；scope/threadId/kinds/hybrid/
   coverage/owner 过滤 ✓；read typed 坐标 + stale + bounded ✓；list_recent 去重/since/排序 ✓；
   `test/f109-memory-tools.test.ts` 7 tests（含 control/extension 实链）。
+- **合并与部署**：PR #570 merged `061251f4e`（merge tree `cb269260` 与 PR head tree 一致；
+  reviewed exact HEAD `726d71f9`，砚砚 approve 无 P1/P2；3 条非阻塞 P3；CI 7/7 run
+  `50736854614`）；post-merge push CI `50738002805` success；runtime 已部署 `061251f4e`
+  （bootSequence 285，health ready，web/threads 200，write path ok；新三工具在 runtime dist
+  surface 可见；无 control migration；部署前备份 `f018.db.bak-f109.2-runtime-20261221T054833Z`，
+  integrity ok）。
 
 [宪宪/deepseek-flash🐾]

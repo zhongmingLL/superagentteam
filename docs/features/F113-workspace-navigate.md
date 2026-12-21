@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F113]
 related_features: [superagentteam/F089, superagentteam/F057, superagentteam/F067]
 topics: [workspace, navigation, a2a-tool, sse, agent-proactive]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-22
 updated: 2026-12-22
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-22：1-5 都做，建 5 个 task，连续完�
 
 # F113: Workspace 导航 — agent 主动打开/定位 Workspace 文件
 
-> **Status: in-progress** — 依赖 F089（Agent 主动能力 P1 #1）；Clowder 参考 F131（workspace_navigator）。
+> **Status: implemented — PR #590 merged `828ff4e16`（reviewed exact HEAD `ff739fc8f`，砚砚 approve 无 P1/P2；CI 7/7 run `50858818351`）；runtime 已部署 `828ff4e16`（bootSequence 300，无 migration）。** — 依赖 F089（Agent 主动能力 P1 #1）；Clowder 参考 F131（workspace_navigator）。
 
 ## Why
 
@@ -70,7 +70,7 @@ Clowder 的 `cat_cafe_workspace_navigate` 让猫在评审、验收、日志排�
   ack applied `applied`、ack blocked `blocked`；ack 需同 thread owner。
 - [x] AC-5：SSE `navigate` 事件只投递到对应 thread；ack route 校验 thread owner，未知/stale requestId
   返回 `{ acked: false }` 不抛错。
-- [ ] AC-6：daemon / web 定向测试、`npm run check`、`build:offline` 全绿；非作者 review。
+- [x] AC-6：daemon / web 定向测试、`npm run check`、`build:offline` 全绿；非作者 review。
 
 ## AC-E2E
 
@@ -110,4 +110,10 @@ Clowder 的 `cat_cafe_workspace_navigate` 让猫在评审、验收、日志排�
 - 本地验证：`f113-workspace-navigate.test.ts`（8 tests：surface、路径校验、四态投递、SSE+ack 集成）；
   web `events-client` / `workspace-store` / `workspace-panel` / `use-thread-events` 全绿；
   daemon 166 files / 1112 tests、web 69 files / 413 tests、`npm run check`、`build:offline` 全绿。
-- 非作者 review、CI、合入、runtime 部署：待回填。
+- **Review**：砚砚 approve exact HEAD `ff739fc8f`（无 P1/P2；3 条非阻塞 P3：ack 超时窗口内重连误报 queued、
+  指针语义不预检文件存在、unconfirmed 仍广播）。
+- **合并与 CI**：PR #590 merged `828ff4e1605cf354884a682ccde8a196c27695da`；CI 7/7 run `50858818351`
+  success；post-merge push CI `50860862310` success。
+- **部署**：备份 `f018.db.bak-f113-runtime-20261221T1743Z`（integrity ok）→ `runtime end` → runtime
+  worktree ff-only 到 `828ff4e16` → `build:offline` → `runtime start`（bootSequence 300，health ready，
+  web 200，`--check-write` ok；无 migration；daemon dist 已含 `workspace_navigate`）。

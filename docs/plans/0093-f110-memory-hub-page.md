@@ -1,7 +1,7 @@
 ---
 title: "F110 implementation plan — Memory Hub 页面（只读证据记忆浏览）"
 doc_kind: plan
-status: planned
+status: done
 created: 2026-12-21
 updated: 2026-12-21
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -54,3 +54,10 @@ operator 2026-12-21「可以，开工」通过 Design Gate（默认全按推荐�
 ## 5. 回滚
 
 - revert 本 PR 即可：无 migration、无 control DB 变更、无 memory.db schema 变更；页面与路由为纯新增。
+
+## 6. Outcome
+
+- 实现完成：W1–W4 已落；daemon 全量 162 files / 1068 tests；web 全量 66 files / 392 tests；e2e
+  `f110-memory-hub` 3 tests；证据见 `docs/features/F110-memory-hub-page.md` §13。
+- PR #575 merged `0f7260ae6`（reviewed exact HEAD `c9504a665`，砚砚 approve 无 P1/P2；CI 7/7）；
+  post-merge push CI `50792943093` success；runtime 已部署 `0f7260ae6`（bootSequence 288）。

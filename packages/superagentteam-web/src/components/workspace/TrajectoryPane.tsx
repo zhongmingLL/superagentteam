@@ -1,6 +1,7 @@
 import type {
 	InvocationTrajectory,
 	InvocationTrajectoryDetail,
+	SopTurnTrace,
 	ThreadTrajectoryView,
 	TrajectoryAgent,
 	TrajectoryAgentSummary,
@@ -97,6 +98,72 @@ function stateLabel(status: string | undefined): string | undefined {
 function reasonLabel(reason: string): string {
 	if (reason.startsWith("canceled:")) return "已取消";
 	return TERMINAL_REASON_LABEL[reason] ?? reason;
+}
+
+function shortHash(value: string): string {
+	return value.length > 10 ? `${value.slice(0, 10)}…` : value;
+}
+
+/** F111: per-turn SOP / skill / hash audit block (ids and hashes only). */
+function SopTraceBlock({ trace }: { trace: SopTurnTrace }) {
+	const skillHashes = Object.entries(trace.skillContentHashes);
+	const scopeLabel = trace.sopDefinitionId
+		? `${trace.sopDefinitionId}@${trace.sopVersion ?? "?"}`
+		: "未绑定 SOP（base-only）";
+	return (
+		<div className="st-trajectory-sop" data-testid="trajectory-sop">
+			<div className="st-trajectory-sop-head">
+				<span className="st-trajectory-sop-label">SOP</span>
+				<strong>{scopeLabel}</strong>
+				{trace.actingRole ? <span className="st-trajectory-sop-chip">role · {trace.actingRole}</span> : null}
+				{trace.stageHint ? <span className="st-trajectory-sop-chip">stage · {trace.stageHint}</span> : null}
+				{trace.degraded ? (
+					<span className="st-trajectory-sop-chip is-warn">degraded · {trace.degraded}</span>
+				) : null}
+			</div>
+			<div className="st-trajectory-sop-hashes">
+				<span title={trace.planHash}>
+					plan <code>{shortHash(trace.planHash)}</code>
+				</span>
+				<span title={trace.promptPlanHash}>
+					prompt plan <code>{shortHash(trace.promptPlanHash)}</code>
+				</span>
+				{trace.sopRevision ? (
+					<span title={trace.sopRevision}>
+						revision <code>{shortHash(trace.sopRevision)}</code>
+					</span>
+				) : null}
+				{trace.roleBasePromptHash ? (
+					<span title={trace.roleBasePromptHash}>
+						role base <code>{shortHash(trace.roleBasePromptHash)}</code>
+					</span>
+				) : null}
+				{trace.roleOverlayHash ? (
+					<span title={trace.roleOverlayHash}>
+						role overlay <code>{shortHash(trace.roleOverlayHash)}</code>
+					</span>
+				) : null}
+			</div>
+			<div className="st-trajectory-sop-skills">
+				<span>base {trace.baseSkillIds.length}</span>
+				<span>sop {trace.sopSkillIds.length}</span>
+				<span>task {trace.taskSkillIds.length}</span>
+				{skillHashes.length > 0 ? (
+					<details className="st-trajectory-sop-details">
+						<summary>技能与哈希（{skillHashes.length}）</summary>
+						<ul>
+							{skillHashes.map(([skillId, hash]) => (
+								<li key={skillId}>
+									<code>{skillId}</code>
+									<code title={hash}>{shortHash(hash)}</code>
+								</li>
+							))}
+						</ul>
+					</details>
+				) : null}
+			</div>
+		</div>
+	);
 }
 
 function agentsLabel(agents: readonly TrajectoryAgentSummary[], fallback: readonly string[], label: (id: string) => string): string {
@@ -598,6 +665,20 @@ function SummaryBlock({
 				</div>
 			</div>
 			<p className="st-trajectory-summary-line">{invocationSummary(invocation, agentLabel)}</p>
+			{agents.some((agent) => agent.sopTrace) ? (
+				<p className="st-trajectory-summary-sop" data-testid="trajectory-summary-sop">
+					{agents
+						.filter((agent) => agent.sopTrace)
+						.map((agent) => {
+							const trace = agent.sopTrace!;
+							const scope = trace.sopDefinitionId
+								? `${trace.sopDefinitionId}@${trace.sopVersion ?? "?"}`
+								: "base-only";
+							return `${scope}${trace.actingRole ? ` · ${trace.actingRole}` : ""}${trace.degraded ? ` · degraded:${trace.degraded}` : ""}`;
+						})
+						.join(" / ")}
+				</p>
+			) : null}
 			{single && agents[0]?.usage ? (
 				<p className="st-trajectory-summary-token-line">{tokenLine(agents[0].usage)}</p>
 			) : null}
@@ -659,6 +740,7 @@ function AgentTimeline({
 				) : null}
 			</header>
 			)}
+			{agent.sopTrace ? <SopTraceBlock trace={agent.sopTrace} /> : null}
 			{hideHeader && agent.transcript !== "pi_session" ? (
 				<p className="st-trajectory-fallback-note">
 					{agent.transcript === "unavailable"

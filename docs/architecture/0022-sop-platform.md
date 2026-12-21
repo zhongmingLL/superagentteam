@@ -3,9 +3,9 @@ title: "SuperAgentTeam SOP platform — definition, layering, isolation, runtime
 doc_kind: architecture
 status: active
 created: 2026-12-08
-updated: 2026-12-14
+updated: 2026-12-21
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
-related_features: [F089, F018, F019]
+related_features: [F089, F018, F019, F091, F093, F111]
 source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开发 SOP 覆盖代码开发、review、验收，后续 SOP 是其他领域（如小说撰写，未定），不是 review/release/docs 各自成为 SOP"
 ---
 
@@ -14,6 +14,10 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 > **Status: active。** 本文是 F089 的设计交付；D1–D15 已在 DP-F089 拍板，
 > F089.1–F089.3 已按本文落地；F089.4 dogfood 已完成，close 待独立愿景守护 +
 > operator 硬门。
+>
+> **2026-12-21 对齐（F111）：** §1.1 / §2.3 / §2.4 / §5.5 / §7.3 已按当前代码审计口径；
+> SOP 观测读模型、`sop.*` 生命周期日志与 `check:sop-doc-sync` 已接入；运行期 predicate
+> evaluator 与 v0.9.0 compliance eval 仍未实现，不得把设计词汇当作机器 gate。
 >
 > **本文回答什么。** SOP 定义模型、三层 skill 架构、SOP 绑定与隔离、daemon /
 > worker 运行时接入、版本 / 迁移 / 评估。**不回答**某个具体 skill 的正文怎么写；
@@ -64,19 +68,23 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 
 ### 1.1 SuperAgentTeam 当前真相
 
+> 2026-12-21 审计口径（F111）：下表描述当前代码事实；历史设计时缺口见 §1.3。
+
 | 面 | 当前状态 | 证据 |
 |---|---|---|
-| SOP 文本 | 当前 `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP（208 行，迁移源），项目事实在 `AGENTS.md`；SAT 目标叙事是 `docs/sop/develop-sop.md`；没有机器定义 | `docs/SOP.md` |
-| SOP 机器定义（legacy orphan） | repo 根有 `sop-definitions/development.yaml` + `scripts/sop-definitions.mjs`；旧 WorkflowSop schema（`checks` / `evidenceKind`），脚本硬编码该文件与 `packages/superagentteam-daemon/src/shared/control/sop-definition.generated.ts`；无 npm script、生成物不存在、无 import，属于 unwired 死脚本 | `sop-definitions/development.yaml`、`scripts/sop-definitions.mjs` |
-| skill catalog | `packages/superagentteam-skills` 有 manifest + 校验器；F089 清理后 shipped catalog 只保留 `rich-messaging`（两个 W0a 占位已删除） | `manifest.yaml`、`src/catalog.ts` |
-| worker skill 注入 | A2A worker 以 `--no-skills` 启动，只显式注入 `rich-messaging` 一个 skill | `pi-spawn.ts` 的 `richMessagingSkillPath` |
+| SOP 文本 | `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP / 迁移源；SAT 人类叙事是 `docs/sop/develop-sop.md`；机器真相是 `sop-definitions/develop-sop.yaml`（v0.9.0：4 roles / 6 stages / 6 gates / 50 rules） | `docs/SOP.md`、`docs/sop/develop-sop.md`、`sop-definitions/develop-sop.yaml` |
+| SOP 机器定义 | `sop-definitions/develop-sop.yaml` 由 `scripts/sop-definitions-lib.mjs` 校验，生成 `packages/superagentteam-shared/src/types/sop-definition.generated.ts`（`SOP_DEFINITIONS_BY_ID`）；`check:sop-definitions` / `gen:sop-definitions` 纳入 npm；50 条规则分布为 43 `manual_only` / 3 `command_pattern` / 3 `changed_files_require_command` / 1 `git_state_predicate` / 0 `path_exists` | `sop-definitions/develop-sop.yaml`、`scripts/check-sop-definitions.mjs`、`packages/superagentteam-shared/src/types/sop-definition.generated.ts` |
+| skill catalog | `packages/superagentteam-skills` 有 manifest + 校验器；当前 shipped catalog 为 32 skills（8 base + 24 development SOP；F105 新增 `superagentteam-task`） | `packages/superagentteam-skills/manifest.yaml`、`src/catalog.ts` |
+| worker skill 注入 | A2A worker 以 `--no-skills` 启动；daemon 的 `sop-turn-plan` 生成显式 `--skill` 路径（base 在前，SOP 在后），由 turn-context pipeline 传给 worker；每轮记录 `SopTurnTrace` | `domains/sop-platform/sop-turn-plan.ts`、`domains/turn-context/pipeline.ts`、`domains/workers/pi-spawn.ts` |
 | pi-adapter | `resource-loader` 支持 `additionalSkillPaths`；`createAgentSessionWithL0` 支持 `curatedSkillPaths` | `resource-loader.ts`、`session.ts` |
-| L0 | L0 compiler 在 pi-adapter 内（coder/reviewer/verifier 模板），A2A daemon worker 路径未使用 | `l0/compiler.ts`；daemon 中未发现 `compileL0` 调用 |
-| SOP 运行时状态 | `workflow_sops` / `backlog_items` 在 thread-first v1 中 deferred；SOP/backlog 真相是 docs + skills。F089.4 增加 thread-level `sop_binding_json.bulletin` 轻量阶段告示牌（不是 WorkflowSop） | `docs/reuse/sop-bulletin.md` |
+| L0 / system prompt | F091/F093 在 daemon 侧构建 per-session L0 与 turn-context prompt plan，通过 worker `--append-system-prompt` 注入；pi-adapter 的 `compileL0` 不是当前 A2A daemon 主路径 | `domains/system-prompt/builder.ts`、`domains/turn-context/pipeline.ts`、`domains/workers/pi-spawn.ts` |
+| SOP 运行时状态 | thread-first v1 不恢复 `workflow_sops` / `backlog_items` 状态机；thread `sopBinding` 保存 `sopId@version@revision`、role assignments 与轻量 `bulletin` 告示牌（不是 WorkflowSop）；每轮 trace 落 `turn_executions.sop_trace_json` | `domains/threads/store.ts`、`domains/sop-platform/sop-turn-plan.ts`、`docs/reuse/sop-bulletin.md` |
+| SOP 观测 | F111：`/api/thread-trajectory` 与 `/api/invocation-trajectory` 暴露 `TrajectoryAgentSummary.sopTrace`；Hub `TrajectoryPane` 展示 SOP 摘要与审计块；`sop.binding_resolved` / `sop.plan_resolved` / `sop.plan_invalid` / `sop.drift_detected` / `sop.rebound` 经既有 `A2ALog` 写入本地 JSONL 日志；`check:sop-doc-sync` 校验叙事 stage/gate/skill 引用 | `domains/trajectory/project.ts`、`components/workspace/TrajectoryPane.tsx`、`domains/a2a/routing/route.ts`、`api/routes/threads.ts`、`scripts/check-sop-doc-sync.mjs` |
 | A2A 底座 | thread / invocation / queue / turn / worker / credential / scheduler / hold 已 durable | `0005`、`0019` |
 
-**结论：** SAT 已经有“执行底座”和“skill 允许清单”，缺少的是“按 SOP 组合
-skill、隔离状态、并在运行时证明用了哪个 SOP / skill”的平台层。
+**结论：** SAT 已经具备 thread-first 执行底座、development SOP 机器定义 / 绑定 /
+注入 / 观测和 32-skill catalog。当前主要缺口是 predicate 运行期求值器、v0.9.0
+dogfood / compliance eval、以及 F089 / F093 close 双门，而不是基础执行链。
 
 **历史输入边界：** F007（W4 SOP gates）已 moved 到
 `docs/legacy/task-first/F007-w4-sop-gates.md`；它的 SOP gate 语义只作历史
@@ -104,7 +112,11 @@ Clowder 的隔离主要靠“文档 + 告示牌 + manifest 路由”，skill 是
 更强的**运行时分层与绑定**；但可以复用它的定义模型、predicate 词汇、
 codegen / check 思路和 must-survive 治理。
 
-### 1.3 缺口清单
+### 1.3 设计时缺口清单（F089 立项基线）
+
+> 以下保留 2026-12-08 设计时的 G1–G8 缺口，作为演进历史；G1–G5/G7/G8 已由
+> F089–F094 落地，G6 的观测面由 F111 补齐，剩余状态见
+> `docs/features/F089/clowder-dev-sop-action-gap.md`。
 
 | ID | 缺口 | 后果 |
 |---|---|---|
@@ -281,30 +293,34 @@ stages:
 
 ### 2.3 Predicate 词汇
 
-v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
+2026-12-21 代码审计口径：当前只实现了 `manual_only` 的人工 / review 语义；
+其他 predicate 只做**编译期 schema 校验**（`scripts/sop-definitions-lib.mjs`），
+**没有运行期 evaluator**。`develop-sop.yaml` 当前 50 条规则分布为：
+43 `manual_only` / 3 `command_pattern` / 3 `changed_files_require_command` /
+1 `git_state_predicate` / 0 `path_exists`。
 
-| predicate | v1 状态 | 用途 |
+| predicate | 当前状态 | 设计用途 / 边界 |
 |---|---|---|
-| `manual_only` | 实现 | 语义判断；必须写清 reason，不能假装机器已验 |
-| `command_pattern` | 实现 | 检查命令是否被记录 / 匹配（如 `npm run build:offline`） |
-| `changed_files_require_command` | 实现 | 改了某些路径必须跑某个命令 / 检查（如 upstream 文件 → `UPSTREAM.md`） |
-| `git_state_predicate` | 实现 | 分支匹配 / ahead-behind / 受保护分支检查（v1 支持 `branch_matches`、`ahead_zero`、`behind_zero`、`not_protected_branch`） |
-| `path_exists` | 实现 | feature doc、BACKLOG 行、artifact 是否存在 |
+| `manual_only` | 实现（人工 / review） | 语义判断；必须写清 reason，不能假装机器已验 |
+| `command_pattern` | 仅编译期 schema 校验；运行期 evaluator 未实现 | 计划检查命令是否被记录 / 匹配（如 `npm run build:offline`）；当前不得当机器 pass |
+| `changed_files_require_command` | 仅编译期 schema 校验；运行期 evaluator 未实现 | 计划检查改了某些路径必须跑某命令 / 检查；当前不得当机器 pass |
+| `git_state_predicate` | 仅编译期 schema 校验；运行期 evaluator 未实现 | 计划做分支匹配 / ahead-behind / 受保护分支检查；当前不得当机器 pass |
+| `path_exists` | 仅编译期 schema 校验；当前规则数为 0 | 计划检查 feature doc / BACKLOG / artifact 是否存在；当前不得当机器 pass |
 | `command_sequence` | 设计保留 | 未来做事故模式检查 |
 | `env_check` / `handle_check` / `sha_dedup` | 设计保留 | 未来做环境 / 角色 / SHA 去重检查 |
 | `design_gate_evidence` | 设计保留 | 未来做 consumer delta 检查 |
-| `manual_only` 以外的未实现 predicate | 编译期可存在，评估期返回 `unsupported`，不得静默当 pass | 诚实降级 |
 
-**诚实原则：** 机器没实现的规则必须标 `manual_only` 或 `unsupported`；不能
-把人工判断包装成机器 gate。
+**诚实原则：** 机器没实现的规则必须按人工规则执行；YAML 里出现 predicate
+不等于已有机器 gate。未来 evaluator 落地前，未实现 predicate 不得静默当 pass，
+也不得在 compliance 报告里计为自动通过。
 
 ### 2.4 机器真相 vs 人类叙事
 
 | 层 | 载体 | 真相级别 | 维护方式 |
 |---|---|---|---|
 | 机器定义 | `sop-definitions/*.yaml` | stage / skill / gate / rule 的单一机器真相 | 手写 + `check:sop-definitions` |
-| 生成类型 | `packages/superagentteam-shared/src/types/sop-definition.generated.ts`（目标路径） | 从机器定义生成，不手改 | `gen:sop-definitions` |
-| 人类叙事 | `docs/sop/develop-sop.md`（SAT 目标；迁移源 `docs/SOP.md`） | 解释“为什么 / 怎么判断”，不定义 id 集合 | 与机器定义同步；drift 检查 |
+| 生成类型 | `packages/superagentteam-shared/src/types/sop-definition.generated.ts` | 从机器定义生成，不手改 | `gen:sop-definitions`；`check:sop-definitions` 拒绝漂移 |
+| 人类叙事 | `docs/sop/develop-sop.md`（SAT 目标；迁移源 `docs/SOP.md`） | 解释“为什么 / 怎么判断”，不定义 id 集合 | 与机器定义同步；`check:sop-doc-sync` 做结构性 drift 检查 |
 | 项目事实 | `AGENTS.md` / `docs/plans/` | 项目命令、分支、环境、约束 | 项目维护；只覆盖项目事实 |
 
 **迁移后的规则：**
@@ -313,8 +329,10 @@ v1 采用 Clowder 兼容的 predicate 词汇，但只实现一个子集：
 - `docs/sop/develop-sop.md` 保留 SAT 叙事、例子、判断方法；不重复定义 id 集合。
 - `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP / 迁移源，不直接作为 SAT
   运行真相。
-- `check:sop-definitions` 校验 YAML；`check:sop-doc-sync`（未来）校验
-  `docs/sop/develop-sop.md` 引用的 stage / skill 不存在漂移。
+- `check:sop-definitions` 校验 YAML；`check:sop-doc-sync`（F111 已实现，纳入
+  `npm run check`）校验 `docs/sop/develop-sop.md` 覆盖 YAML 的 stage、引用的
+  gate 已定义、`superagentteam-*` skill token 存在于 catalog。它只防结构性
+  drift，语义一致性仍由 review / quality gate 负责。
 - `AGENTS.md` 仍是项目事实的最高优先级；但安全 / 身份 / review / 不可逆边界
   不允许因项目规则放宽。
 
@@ -983,7 +1001,11 @@ HookPipeline 组装；它没有 per-SOP `assets/sop-assets`、SOP role catalog�
 > decisions are recorded in
 > `docs/features/F089/clowder-sop-isolation-mapping.md`.
 
-F089 cleanup 后的 catalog 归属：
+> **历史快照说明（2026-12-21）：** 下表记录 F089 cleanup 当时点的 catalog 归属；
+> 当前 shipped catalog 已由 F089.2 / F105 扩为 32 skills（8 base + 24 development
+> SOP），见 §1.1。保留下表仅用于追溯 `rich-messaging` 与已删除占位的来源。
+
+F089 cleanup 后的 catalog 归属（历史）：
 
 | skill | 归属 | 说明 |
 |---|---|---|
@@ -1228,7 +1250,7 @@ ThreadSopBinding（required for SOP work；null → base-only）
 
 ### 5.5 可观测
 
-每轮至少记录：
+每轮至少记录（`SopTurnTrace` 落 `turn_executions.sop_trace_json`）：
 
 ```ts
 interface SopTurnTrace {
@@ -1246,17 +1268,35 @@ interface SopTurnTrace {
   sopSkillIds: string[];
   taskSkillIds: string[];
   skillContentHashes: Record<string, string>;
-  stageHint?: string;          // 未来 bulletin；v1 可空
+  stageHint?: string;          // thread sopBinding.bulletin.stage；未设置时为空
   degraded?: "sop_invalid" | "sop_narrative_missing" | "task_invalid";
 }
 ```
 
-- 挂在 `TurnExecution` 的 typed extra / trace 上；不新增第二套 SOP 运行账本。
-- 事件：`sop.binding_resolved`、`sop.plan_resolved`、`sop.plan_invalid`、
-  `sop.drift_detected`、`sop.rebound`。
-- 读模型：trajectory / invocation detail 显示“SOP + skills + hash”，方便
-  operator 审计“这轮到底用了什么”。
-- 隐私：只记录 id / hash / 路径，不记录 skill 正文或用户数据。
+**As-built（F111，2026-12-21）：**
+
+- **持久化**：`SopTurnTrace` 挂在 `TurnExecution.sopTrace`，由既有
+  `turn_executions.sop_trace_json` 持久化；不新增第二套 SOP 运行账本或事件表。
+- **读模型**：`GET /api/thread-trajectory` 的 `TrajectoryAgentSummary.sopTrace`
+  与 `GET /api/invocation-trajectory` 的 `InvocationTrajectoryDetail.agents[].sopTrace`
+  暴露同一 trace；Hub `TrajectoryPane` 在调用摘要行与 Agent 时间线展示 SOP scope、
+  acting role、stage、degraded、plan / prompt / revision / role hashes、skill 计数与
+  可展开的 skill content hash 列表（单 agent 与多 agent 都可见）。
+- **事件**：经既有 `A2ALog` 写入本地 observability JSONL 日志
+  （`dataDir/logs/daemon.log`，strict field allowlist；不新建表）：
+  - `sop.binding_resolved`（info）：thread / agent / SOP definition / pinned version + revision / acting role / agent SOP binding。
+  - `sop.plan_resolved`（info）：plan hash / instruction plan hash（`SopTurnTrace.promptPlanHash`）/ base + SOP + task skill counts / skill hash count / stage hint。
+  - `sop.plan_invalid`（warn）：planner 抛 `SopTurnPlanError` 或 trace 带 degraded 时记录 code 与 SOP identity。
+  - `sop.drift_detected`（warn）：thread pin 的 version / revision 与当前编译定义不一致时记录 pinned vs compiled 值与 drift booleans。
+  - `sop.rebound`（info）：thread binding create / update（`bind` / `rebind`）/ detach 时记录 action、SOP identity 与 previous SOP id。
+- **脱敏**：`STRICT_LOG_FIELD_ALLOWLIST` 明确放行上述 SOP 字段；事件只含 id / hash /
+  count / role / stage，不含 prompt、skill 正文或用户数据。
+- **文档结构检查**：`npm run check:sop-doc-sync` 校验 `docs/sop/develop-sop.md`
+  指向机器定义、覆盖全部 stage、只引用已定义 gate 与 catalog skill；它不替代
+  语义 review。
+- **仍缺（诚实边界）**：运行期 predicate evaluator 未实现（§2.3）；v0.9.0 的
+  dogfood / compliance eval 仍未完成。F111 只补齐观测读出与 022 口径，不宣称
+  规则已经机器合规。
 
 ### 5.6 失败模式
 
@@ -1430,14 +1470,19 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 |---|---|---|
 | 编译期 | schema / 引用 / 分层 / 冲突 / secret / revision | P1 |
 | 运行期 | plan 解析 / base 在场 / 路径安全 / 降级行为 | P3 |
-| SOP compliance | `manual_only` + `command_pattern` + `changed_files_require_command` + `git_state_predicate` + `path_exists` | P4 起 |
-| 观测量 | 绑定率、plan 失败率、base skill 缺失、SOP skill 触发率、gate 违规按 rule id | P3 / P4 |
+| SOP compliance | 当前人工 / review；`manual_only` 以外的 predicate 仅编译期校验，运行期 evaluator 未实现 | v0.9.0 dogfood / compliance eval 仍 pending |
+| 观测量 | F111 已提供 `SopTurnTrace` 读模型 + `sop.*` 日志事件 + `check:sop-doc-sync`；绑定率 / plan 失败率 / skill 触发率等指标汇总仍未建仪表盘 | P3 已落观测原语；P4 起聚合 |
 
 **SOP compliance eval 的边界：**
 
 - 只自动判断有稳定机器证据的 predicate；语义规则保持 `manual_only`。
+- 当前没有 predicate 运行期 evaluator；在它落地前，`command_pattern` /
+  `changed_files_require_command` / `git_state_predicate` / `path_exists` 只能按人工
+  证据核对，不得计为自动通过。
 - 不因为“eval 绿”就宣称完成；eval 不是 acceptance。
 - 不把 Clowder 的 predicate 全量搬过来；先实现 SAT 真正需要的子集。
+- `docs/features/F089/compliance-eval.md` 是 v0.1.0 的一次性评估；v0.9.0（50 rules /
+  32 skills / F092 动态选人 / F095–F110 能力）的重跑仍未完成。
 
 ### 7.4 回滚
 

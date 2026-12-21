@@ -7,7 +7,7 @@ import type { AttachmentStore } from "../../attachments/store.ts";
 import type { HistoryAssembler, HistoryWindow } from "../../context/assembler.ts";
 import type { PreparedDispatch } from "../../execution/invoke-single-agent.ts";
 import type { MessageStore } from "../../messages/store.ts";
-import type { SopTurnPlanner } from "../../sop-platform/sop-turn-plan.ts";
+import { type SopTurnPlan, SopTurnPlanError, type SopTurnPlanner } from "../../sop-platform/sop-turn-plan.ts";
 import type { SystemPromptBuildResult, SystemPromptOptions } from "../../system-prompt/builder.ts";
 import type { TaskStore } from "../../tasks/store.ts";
 import type { ThreadStore } from "../../threads/store.ts";
@@ -294,7 +294,74 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 				});
 			}
 		}
-		const sopTurnPlan = deps.sopTurnPlanner?.({ thread, agent: prepared.agentConfig }) ?? null;
+		let sopTurnPlan: SopTurnPlan | null = null;
+		if (deps.sopTurnPlanner) {
+			try {
+				sopTurnPlan = deps.sopTurnPlanner({ thread, agent: prepared.agentConfig });
+			} catch (error) {
+				if (error instanceof SopTurnPlanError) {
+					deps.log?.("warn", "sop.plan_invalid", {
+						thread_id: prepared.threadId,
+						agent_id: prepared.agentId,
+						sop_definition_id: thread.sopBinding?.sopDefinitionId ?? null,
+						code: error.code,
+					});
+				}
+				throw error;
+			}
+		}
+		if (sopTurnPlan) {
+			const trace = sopTurnPlan.trace;
+			if (trace.sopDefinitionId !== null || trace.agentSopDefinitionId !== null) {
+				deps.log?.("info", "sop.binding_resolved", {
+					thread_id: prepared.threadId,
+					agent_id: prepared.agentId,
+					sop_definition_id: trace.sopDefinitionId,
+					sop_version: trace.sopVersion,
+					sop_revision: trace.sopRevision,
+					acting_role: trace.actingRole,
+					agent_sop_definition_id: trace.agentSopDefinitionId,
+					agent_sop_role_id: trace.agentSopRoleId,
+				});
+			}
+			if (sopTurnPlan.drift) {
+				const drift = sopTurnPlan.drift;
+				deps.log?.("warn", "sop.drift_detected", {
+					thread_id: prepared.threadId,
+					agent_id: prepared.agentId,
+					sop_definition_id: drift.sopDefinitionId,
+					sop_version: drift.pinnedVersion,
+					compiled_version: drift.compiledVersion,
+					sop_revision: drift.pinnedRevision,
+					compiled_revision: drift.compiledRevision,
+					version_drift: drift.versionDrift,
+					revision_drift: drift.revisionDrift,
+				});
+			}
+			if (trace.degraded) {
+				deps.log?.("warn", "sop.plan_invalid", {
+					thread_id: prepared.threadId,
+					agent_id: prepared.agentId,
+					sop_definition_id: trace.sopDefinitionId,
+					code: trace.degraded,
+					stage_hint: trace.stageHint ?? null,
+				});
+			} else {
+				deps.log?.("info", "sop.plan_resolved", {
+					thread_id: prepared.threadId,
+					agent_id: prepared.agentId,
+					sop_definition_id: trace.sopDefinitionId,
+					acting_role: trace.actingRole,
+					plan_hash: trace.planHash,
+					instruction_plan_hash: trace.promptPlanHash,
+					base_skill_count: trace.baseSkillIds.length,
+					sop_skill_count: trace.sopSkillIds.length,
+					task_skill_count: trace.taskSkillIds.length,
+					skill_hash_count: Object.keys(trace.skillContentHashes).length,
+					stage_hint: trace.stageHint ?? null,
+				});
+			}
+		}
 		const participants = deps.threads.listParticipants(prepared.threadId);
 		const knownAgents = [...deps.registry.agents.values()]
 			.filter((agent) => agent.enabled)

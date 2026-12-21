@@ -1,4 +1,4 @@
-import type { InvocationRecordStatus, TurnExecutionStatus } from "./invocation.ts";
+import type { InvocationRecordStatus, SopTurnTrace, TurnExecutionStatus } from "./invocation.ts";
 
 /** F059: human-readable projection of one invocation from canonical ledgers. */
 export type TrajectoryStepKind =
@@ -72,6 +72,8 @@ export interface TrajectoryAgentSummary {
 	toolCount: number;
 	errorCount: number;
 	transcript: "pi_session" | "ledger" | "unavailable";
+	/** F111: SOP binding / prompt plan / skill plan audit for the agent's latest turn. */
+	sopTrace?: SopTurnTrace | null;
 }
 
 export interface TrajectoryAgent extends TrajectoryAgentSummary {

@@ -19,6 +19,10 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 > 对照 `docs/architecture/0022-sop-platform.md`、`docs/features/F089/clowder-sop-isolation-mapping.md`
 > 与当前代码。§1 保留 Clowder 动作参考；§2–§5 为本次复核更新。
 >
+> **2026-12-21 F111 更新（PR #578）：** SOP 可观测面（trajectory `sopTrace`、Hub 展示、`sop.*` 日志事件、
+> `check:sop-doc-sync`）与 022 口径对齐已实现并进入 review；predicate 运行期求值器与
+> v0.9.0 compliance eval 仍未实现。实现状态以 `docs/features/F111-sop-observability.md` 为准。
+>
 > **调研口径：**
 > - Clowder：`docs/SOP.md`（553 行，7 stage + 风险路由 + Co-Creation Docs/Artifact-only/Hotfix/Full Sync 车道）、
 >   `sop-definitions/development.yaml`（kickoff / impl / quality_gate / fresh_context / review / merge / completion）、
@@ -89,7 +93,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 | Session handoff | 🟡 | 系统自动 seal + continuation capsule；无 agent 主动 `propose_session_handoff` |
 | Thread 提议 / 投票 | ❌ | agent 不能 `propose_thread`；无 `start_vote` |
 | 摩擦上报 | ❌ | 无 `capture_paw_feel` 等价物 |
-| SOP 观测 / 评测 | 🟡 | 每轮 `SopTurnTrace` 落库 `turn_executions.sop_trace_json`；API（invocation/trajectory）与 Hub 未暴露；`sop.*` 事件未发射；无 predicate 运行期求值器；无 `check:sop-doc-sync`；compliance eval 仍停在 v0.1.0 |
+| SOP 观测 / 评测 | 🟡 观测已补（F111），评测仍缺 | F111：`SopTurnTrace` 已由 `/api/thread-trajectory` / `/api/invocation-trajectory` 暴露并在 Hub `TrajectoryPane` 展示；`sop.binding_resolved` / `sop.plan_resolved` / `sop.plan_invalid` / `sop.drift_detected` / `sop.rebound` 经既有 `A2ALog` 写本地 JSONL 日志；`check:sop-doc-sync` 已纳入 `npm run check`。仍无 predicate 运行期求值器；v0.9.0 compliance eval 未重跑（现有记录仅 v0.1.0） |
 
 ### 2.2 022 原缺口清单（G1–G8）复核
 
@@ -100,17 +104,17 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 | G3 thread 级 SOP 绑定 | ✅ 已补 | `ThreadSopBinding`（`POST /api/threads` + 重绑/版本 pin + session seal）；`NewThreadDialog` 主架构师下拉（F089.3/F092.4） |
 | G4 skill plan 解析 + worker 注入 | ✅ 已补 | `sop-turn-plan.ts` → 显式 `--skill` 路径 + `SopTurnTrace`（planHash / skillContentHashes / degraded） |
 | G5 隔离矩阵 | ✅ 主体已落；部分 v2 | session seal/rebind、role binding、artifacts、schedule 已落；memory 命名空间与 `tool_policy.deny` 仍是 v2 |
-| G6 SOP 观测与评测 | 🟡 只做了一半 | 每轮 trace 落库 `turn_executions.sop_trace_json`；但 API/Web 未暴露（F106–F110 未触及 SOP 观测面）、`sop.*` 事件未发射、无 predicate evaluator、compliance eval 是一次性文档（v0.1.0） |
+| G6 SOP 观测与评测 | 🟡 观测面已补（F111）；评测未补 | F111 补齐 trajectory API + Hub 读模型、`sop.*` 本地 JSONL 日志事件、`check:sop-doc-sync`；仍缺 predicate 运行期 evaluator 与覆盖 v0.9.0 的 compliance eval（现有一次性文档仅 v0.1.0） |
 | G7 role 定义 / role prompt 运行点 | ✅ 已补 | `develop-sop.yaml` roles + `workflow-triggers.yaml` + F091 prompt builder + F092 动态选人 |
 | G8 SOP assets 加载 | ✅ 已补 | `assets/sop-assets/develop-sop/` + F094 `check:prompt-assets` |
 
-### 2.3 022 口径与代码的 drift
+### 2.3 022 口径对齐记录（F111）
 
-以下三项在 022 里写为已实现 / 已定义，但当前代码没有对应实现；先记录为口径漂移，避免把设计意图当成运行事实：
+2026-12-21 F111 已把 022 与当前代码对齐；以下为对齐结果与唯一残留缺口：
 
-1. **predicate 运行期求值器缺失。** 022 §2.3 把 `command_pattern` / `changed_files_require_command` / `git_state_predicate` / `path_exists` 标为「实现」；实际只有 `scripts/sop-definitions-lib.mjs` 的编译期 schema 校验，`packages/` 无运行期求值。`develop-sop.yaml` 50 条规则为 43 `manual_only` / 3 `command_pattern` / 3 `changed_files_require_command` / 1 `git_state_predicate` / 0 `path_exists` —— 规则合规目前靠人工 / reviewer，没有机器 check。
-2. **SOP 观测读模型 / 事件缺失。** 022 §5.5 要求 trajectory / invocation detail 显示「SOP + skills + hash」并发射 `sop.binding_resolved` / `sop.plan_resolved` / `sop.plan_invalid` / `sop.drift_detected` / `sop.rebound`；当前 `SopTurnTrace` 只写 `turn_executions.sop_trace_json`，`packages/superagentteam-daemon/src/api` 与 `packages/superagentteam-web` 无引用，`sop.*` 事件无发射点。
-3. **`check:sop-doc-sync` 未实现。** 022 §2.4 标「未来」；YAML ↔ `docs/sop/develop-sop.md` 的漂移目前靠人工核对。
+1. **predicate 运行期求值器缺失（残留）。** 022 §2.3 现已明确：`command_pattern` / `changed_files_require_command` / `git_state_predicate` / `path_exists` 只有 `scripts/sop-definitions-lib.mjs` 的编译期 schema 校验，运行期 evaluator 未实现；`develop-sop.yaml` 50 条规则为 43 `manual_only` / 3 `command_pattern` / 3 `changed_files_require_command` / 1 `git_state_predicate` / 0 `path_exists` —— 规则合规仍靠人工 / reviewer，不能把 YAML predicate 当机器 pass。
+2. **SOP 观测读模型 / 事件已补（F111）。** `TrajectoryAgentSummary.sopTrace` 已进入 thread / invocation trajectory；Hub `TrajectoryPane` 展示 SOP scope / role / stage / hashes / skills；`sop.binding_resolved` / `sop.plan_resolved` / `sop.plan_invalid` / `sop.drift_detected` / `sop.rebound` 经既有 `A2ALog` 写本地 JSONL 日志（strict allowlist）。
+3. **`check:sop-doc-sync` 已实现（F111）。** `scripts/check-sop-doc-sync.mjs` 已加入 `npm run check`，校验 `docs/sop/develop-sop.md` 覆盖 YAML stages、gate id 与 catalog skill token；语义一致性仍交 review。
 
 ## 3. 仍缺的缺口（按优先级）
 
@@ -141,7 +145,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 ## 4. 建议优先级
 
-1. **把 022 的口径对齐代码，并补 SOP 可观测（G6）**（小→中）：022 §1.1 / §2.3 / §5.5 现在仍写「predicate 已实现 / `sop.*` 事件已定义」，但代码只有编译期 schema 校验、`SopTurnTrace` 只落库；先把文档说真（或补 predicate evaluator 子集），再把 `SopTurnTrace` 暴露到 invocation/trajectory API 与 Hub + 发射 `sop.*` 事件 + `check:sop-doc-sync`。
+1. **022 口径对齐 + SOP 可观测（F111）**（已完成，待合入）：022 §1.1 / §2.3 / §2.4 / §5.5 / §7.3 已与代码对齐；`SopTurnTrace` 已暴露到 trajectory API 与 Hub；`sop.*` 事件已接入本地 JSONL 日志；`check:sop-doc-sync` 已纳入 `npm run check`。残留 predicate 运行期 evaluator 与 v0.9.0 compliance eval 归入 #2。
 2. **补一次覆盖当前 v0.9.0 的 dogfood / compliance eval**（中）：覆盖 50 条规则、24 个 SOP skill、F092 动态选人、F095–F110（task / review / memory / Hub）；否则 F089 close 的 G6 证据只有 v0.1.0。
 3. **F089（及 F093）close 双门需要 operator 拍板**（不可逆）：独立愿景守护（非作者、非 reviewer）+ operator 硬门；F110 收官后 P0 动作面已清零，具备以「SOP 平台 + 开发 SOP + v0.9.0 真跑一遍」收口的条件（P1 拆后续 feature）。不拍板则 F089 保持 in-progress。
 4. **P1 动作面按 dogfood 摩擦再排**：worktree 工具化、愿景守护 / feature close 工具化、eval / verdict / friction 闭环（`publish_verdict` / `record_eval_lifecycle` / `capture_paw_feel`）、Agent 主动能力（`propose_thread` / `start_vote` / `workspace_navigate` / `preview_open` / `generate_document` / `publish_image` / `propose_session_handoff`）、cloud context-blind review（DP-SOP-3）。
@@ -156,4 +160,6 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 - 2026-12-21 F108 Review 工具化收口：`request_review` / `ack_review_request` / `record_review_verdict` + `reviewApproved=verified` daemon 写入合入 `0d178b02b`（PR #565）；operator 三项任务（F106 → F107 → F108）全部收官；P0 动作面仅剩 memory 工具。
 - 2026-12-21 F109.1–.3 Memory 收口：`memory.db` v2 三源索引 + A2A 三工具 + T11 turn-context cues + eval 合入 `8895600fb`（PR #568 / #570 / #572）；runtime bootSequence 286。
 - 2026-12-21 F110 Memory Hub 收口：只读 `/memory` 页面 + 4 个 `GET /api/memory/*` 合入 `0f7260ae6`（PR #575，reviewed HEAD `c9504a665`，砚砚 approve 无 P1/P2）；runtime bootSequence 288；closeout PR #576 merged `36020b550`。**P0 动作面清零**，Memory 线四段闭环（F109.1 索引 → F109.2 工具 → F109.3 cues → F110 Hub）。
+- 2026-12-21 F089 gap 复核刷新：PR #577 merged `e724b3ae4`。
+- 2026-12-21 F111 SOP 可观测 + 022 口径对齐：PR #578 已开（feature doc `docs/features/F111-sop-observability.md`，plan `0094`），等待 review / merge；不把 predicate evaluator / v0.9.0 compliance eval 算入本次交付。
 - 待 operator 拍板 §4 #3（F089 / F093 close 双门）后，按 §4 #1 → #2 推进，并把结果回写本文件与 `0022`。

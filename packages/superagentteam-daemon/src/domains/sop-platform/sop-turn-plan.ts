@@ -41,8 +41,21 @@ export interface SopTurnPlan {
 	skillPaths: string[];
 	trace: SopTurnTrace;
 	warnings: string[];
+	/** F111: pinned binding drifted from the compiled definition (version / revision). */
+	drift?: SopTurnPlanDrift | null;
 	/** F093: per-session SOP facts compiled into the system prompt L0; null when no active SOP. */
 	l0: SystemPromptSopContext | null;
+}
+
+/** F111: structured drift signal for the `sop.drift_detected` observability event. */
+export interface SopTurnPlanDrift {
+	readonly sopDefinitionId: string;
+	readonly pinnedVersion: string | null;
+	readonly compiledVersion: string;
+	readonly pinnedRevision: string | null;
+	readonly compiledRevision: string;
+	readonly versionDrift: boolean;
+	readonly revisionDrift: boolean;
 }
 
 export type SopTurnSectionKind = "sop-header" | "sop-bulletin" | "sop-narrative" | "workflow-hints";
@@ -259,6 +272,7 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 		let sopSkillList: CuratedSkill[] = [];
 		let degraded: SopTurnTrace["degraded"];
 		let l0: SystemPromptSopContext | null = null;
+		let drift: SopTurnPlanDrift | null = null;
 
 		if (binding && !definition) {
 			degraded = "sop_invalid";
@@ -267,12 +281,25 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 			degraded = "sop_invalid";
 			warnings.push(`thread SOP ${definition.id} is ${definition.status}; base-only`);
 		} else if (binding && definition) {
-			if (binding.sopRevision !== definition.revision) {
+			const revisionDrift = binding.sopRevision !== definition.revision;
+			const versionDrift = binding.sopVersion !== definition.version;
+			if (revisionDrift || versionDrift) {
+				drift = {
+					sopDefinitionId: definition.id,
+					pinnedVersion: binding.sopVersion,
+					compiledVersion: definition.version,
+					pinnedRevision: binding.sopRevision,
+					compiledRevision: definition.revision,
+					versionDrift,
+					revisionDrift,
+				};
+			}
+			if (revisionDrift) {
 				warnings.push(
 					`SOP ${definition.id} revision drift: thread pinned ${binding.sopRevision}, compiled ${definition.revision}`,
 				);
 			}
-			if (binding.sopVersion !== definition.version) {
+			if (versionDrift) {
 				warnings.push(
 					`SOP ${definition.id} version drift: thread pinned ${binding.sopVersion}, compiled ${definition.version}`,
 				);
@@ -407,6 +434,14 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 			...(binding?.bulletin?.stage ? { stageHint: binding.bulletin.stage } : {}),
 			...(degraded ? { degraded } : {}),
 		};
-		return { sopPromptPrefix, turnSections, skillPaths, trace, warnings, l0 };
+		return {
+			sopPromptPrefix,
+			turnSections,
+			skillPaths,
+			trace,
+			warnings,
+			...(drift ? { drift } : {}),
+			l0,
+		};
 	};
 }

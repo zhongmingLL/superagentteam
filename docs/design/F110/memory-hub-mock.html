@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>F110 Memory Hub — design mock</title>
+<style>
+@font-face{font-family:Inter;font-style:normal;font-weight:100 900;src:url("../../../packages/superagentteam-web/src/assets/fonts/Inter-Variable-latin.woff2") format("woff2")}
+:root{
+  --st-canvas:#f8fbff;--st-surface-1:#ffffff;--st-surface-2:#f1f5f9;--st-surface-3:#e8eef7;
+  --st-hairline:#e2e8f0;--st-hairline-strong:#cbd5e1;--st-ink:#0f172a;--st-body:#334155;--st-muted:#64748b;
+  --st-primary:#2563eb;--st-primary-active:#1d4ed8;--st-primary-soft:#dbeafe;--st-on-primary:#ffffff;--st-focus:#2563eb;
+  --st-success:#16a34a;--st-warning:#d97706;--st-info:#0284c7;--st-danger:#dc2626;
+  --st-radius-sm:6px;--st-radius-md:8px;--st-radius-lg:12px;--st-radius-xl:16px;
+  --st-shadow-soft:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.04);
+  --st-font-display:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Noto Sans CJK SC",sans-serif;
+  --st-font-body:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Noto Sans CJK SC",sans-serif;
+  --st-font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --st-text-caption:10.5px;--st-text-meta:11px;--st-text-ui:11.5px;--st-text-value:12px;
+  --st-text-list-title:12.5px;--st-text-body:13px;--st-text-title:15px;--st-text-page-title:16px;
+}
+[data-theme="dark"]{
+  --st-canvas:#0b1220;--st-surface-1:#0f172a;--st-surface-2:#111c30;--st-surface-3:#1a2740;
+  --st-hairline:#22314d;--st-hairline-strong:#33456b;--st-ink:#f8fafc;--st-body:#cbd5e1;--st-muted:#94a3b8;
+  --st-primary:#3b82f6;--st-primary-active:#60a5fa;--st-primary-soft:#172554;--st-on-primary:#ffffff;--st-focus:#60a5fa;
+  --st-success:#4ade80;--st-warning:#fbbf24;--st-info:#38bdf8;--st-danger:#f87171;
+  --st-shadow-soft:0 1px 2px rgba(0,0,0,.25),0 8px 24px rgba(0,0,0,.22);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--st-canvas);color:var(--st-body);font-family:var(--st-font-body);font-size:var(--st-text-body);line-height:1.55;-webkit-font-smoothing:antialiased}
+button,input,select{font-family:inherit}
+.st-shell{display:flex;min-height:100vh;background:var(--st-canvas)}
+
+/* NavRail (72px, same as Hub) */
+.st-nav-rail{width:72px;flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px 12px;background:var(--st-surface-2);border-right:1px solid var(--st-hairline)}
+.st-nav-logo{width:34px;height:34px;border-radius:9px;background:var(--st-primary);color:var(--st-on-primary);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;text-decoration:none}
+.st-nav-divider{width:32px;height:1px;background:var(--st-hairline);margin:2px 0}
+.st-nav-item{width:56px;height:48px;border:0;border-radius:var(--st-radius-md);background:transparent;color:var(--st-muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;text-decoration:none;font-size:9px;font-weight:500}
+.st-nav-item:hover{background:var(--st-surface-3);color:var(--st-ink)}
+.st-nav-item.is-active{background:var(--st-primary-soft);color:var(--st-primary)}
+.st-nav-item:disabled{opacity:.42;cursor:not-allowed}
+.st-nav-item svg{width:18px;height:18px}
+.st-nav-spacer{flex:1}
+.st-nav-version{font-size:7px;color:var(--st-muted);line-height:1.2}
+
+/* Page shell (st-tasks-page baseline) */
+.st-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.st-page{height:100%;overflow:auto;padding:28px 34px 60px}
+.st-page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:14px}
+.st-page-head h1{margin:0;color:var(--st-ink);font-family:var(--st-font-display);font-size:24px;line-height:1.15;letter-spacing:-.03em}
+.st-page-head p{margin:7px 0 0;color:var(--st-muted);font-size:var(--st-text-value);max-width:720px}
+.st-btn{height:32px;padding:0 12px;border-radius:var(--st-radius-md);border:1px solid var(--st-hairline);background:var(--st-surface-1);color:var(--st-body);font-size:var(--st-text-ui);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.st-btn:hover{background:var(--st-surface-2)}
+.st-btn.primary{background:var(--st-primary);border-color:var(--st-primary);color:var(--st-on-primary)}
+.st-btn.primary:hover{background:var(--st-primary-active)}
+.st-btn.sm{height:26px;padding:0 9px;font-size:var(--st-text-caption)}
+.st-btn svg{width:14px;height:14px}
+
+/* tabs (st-scheduled-tabs) */
+.st-tabs{display:inline-flex;gap:4px;background:var(--st-surface-2);padding:3px;border-radius:10px;margin-bottom:14px}
+.st-tab{height:28px;padding:0 14px;border:0;background:transparent;border-radius:7px;color:var(--st-muted);font-size:var(--st-text-ui);font-weight:600;cursor:pointer}
+.st-tab.is-active{background:var(--st-surface-1);color:var(--st-ink);box-shadow:0 1px 2px rgba(15,23,42,.08)}
+
+/* coverage strip */
+.st-coverage{border:1px solid var(--st-hairline);border-radius:var(--st-radius-lg);background:var(--st-surface-1);padding:12px 14px;margin-bottom:14px;box-shadow:var(--st-shadow-soft)}
+.st-coverage-main{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.st-pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:999px;font-size:var(--st-text-meta);font-weight:650;border:1px solid transparent;white-space:nowrap}
+.st-pill .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.st-pill.warning{background:#fffbeb;color:#b45309;border-color:#fde68a}
+.st-pill.success{background:#f0fdf4;color:#15803d;border-color:#bbf7d0}
+.st-pill.danger{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
+.st-pill.info{background:#f0f9ff;color:#0369a1;border-color:#bae6fd}
+.st-pill.neutral{background:var(--st-surface-2);color:var(--st-muted);border-color:var(--st-hairline)}
+[data-theme="dark"] .st-pill.warning{background:#2a2110;color:#fbbf24;border-color:#5b4310}
+[data-theme="dark"] .st-pill.success{background:#0f2518;color:#4ade80;border-color:#1c4a2e}
+[data-theme="dark"] .st-pill.danger{background:#2b1212;color:#f87171;border-color:#5b2020}
+[data-theme="dark"] .st-pill.info{background:#0b2231;color:#38bdf8;border-color:#164560}
+.st-counts{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:var(--st-text-value);color:var(--st-body)}
+.st-count-btn{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--st-body);font-size:var(--st-text-value);cursor:pointer}
+.st-count-btn:hover{background:var(--st-surface-2)}
+.st-count-btn b{color:var(--st-ink);font-weight:650}
+.st-count-btn span{color:var(--st-muted)}
+.st-coverage-time{margin-left:auto;color:var(--st-muted);font-size:var(--st-text-caption);white-space:nowrap}
+.st-coverage-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--st-hairline);font-size:var(--st-text-meta);color:var(--st-muted)}
+.st-coverage-note .warn{color:var(--st-warning);font-weight:600}
+.st-link{border:0;background:transparent;padding:0;color:var(--st-primary);font-size:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+.st-link:hover{text-decoration:underline}
+
+/* toolbar */
+.st-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.st-search{position:relative;flex:1 1 320px;min-width:220px}
+.st-search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--st-muted)}
+.st-search input{width:100%;height:36px;padding:0 32px 0 32px;border:1px solid var(--st-hairline);border-radius:var(--st-radius-md);background:var(--st-surface-1);color:var(--st-ink);font-size:var(--st-text-body);outline:none}
+.st-search input::placeholder{color:var(--st-muted)}
+.st-search input:focus{border-color:var(--st-focus);box-shadow:0 0 0 3px color-mix(in srgb,var(--st-focus) 16%,transparent)}
+.st-search .clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--st-muted);cursor:pointer;font-size:15px;line-height:1}
+.st-scope{display:inline-flex;gap:2px;padding:3px;background:var(--st-surface-2);border-radius:9px;overflow:auto;max-width:100%}
+.st-scope button{height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--st-muted);font-size:var(--st-text-ui);font-weight:600;cursor:pointer;white-space:nowrap}
+.st-scope button.is-active{background:var(--st-surface-1);color:var(--st-ink);box-shadow:0 1px 2px rgba(15,23,42,.08)}
+.st-toolbar select{height:32px;border:1px solid var(--st-hairline);border-radius:var(--st-radius-md);background:var(--st-surface-1);color:var(--st-ink);font-size:var(--st-text-ui);padding:0 8px;max-width:100%}
+.st-summary{margin:0 0 10px;color:var(--st-muted);font-size:var(--st-text-caption)}
+.st-summary b{color:var(--st-body);font-weight:600}
+
+/* split */
+.st-split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:14px;align-items:start}
+.st-results{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.st-result{border:1px solid var(--st-hairline);border-radius:var(--st-radius-md);background:var(--st-surface-1);padding:11px 13px;cursor:pointer;position:relative}
+.st-result:hover{background:var(--st-surface-2)}
+.st-result.is-selected{border-color:var(--st-primary);box-shadow:inset 2px 0 0 var(--st-primary);background:var(--st-surface-1)}
+.st-result-top{display:flex;align-items:center;gap:7px;min-width:0}
+.st-kind{flex:none;display:inline-flex;align-items:center;height:19px;padding:0 6px;border-radius:5px;font-size:var(--st-text-caption);font-weight:700;letter-spacing:.02em;text-transform:uppercase;background:var(--st-surface-3);color:var(--st-body);border:1px solid var(--st-hairline)}
+.st-kind.docs{background:var(--st-primary-soft);color:var(--st-primary);border-color:transparent}
+.st-kind.runtime{background:#e0f2fe;color:#0369a1;border-color:transparent}
+.st-kind.work{background:#fef3c7;color:#92400e;border-color:transparent}
+[data-theme="dark"] .st-kind.docs{background:#172554;color:#60a5fa}
+[data-theme="dark"] .st-kind.runtime{background:#0b2231;color:#38bdf8}
+[data-theme="dark"] .st-kind.work{background:#2a2110;color:#fbbf24}
+.st-result-title{color:var(--st-ink);font-size:var(--st-text-list-title);font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-stale{flex:none;font-size:10px;font-weight:650;color:var(--st-warning);border:1px solid color-mix(in srgb,var(--st-warning) 35%,transparent);border-radius:999px;padding:0 6px;height:18px;display:inline-flex;align-items:center}
+.st-snippet{margin:5px 0 0;color:var(--st-body);font-size:var(--st-text-body);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.st-result-meta{margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--st-muted);font-size:var(--st-text-caption)}
+.st-result-meta .src{font-family:var(--st-font-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.st-match{display:inline-flex;align-items:center;height:17px;padding:0 5px;border-radius:4px;border:1px solid var(--st-hairline);font-family:var(--st-font-mono);font-size:var(--st-text-caption);color:var(--st-muted)}
+.st-match.fts{color:var(--st-info);border-color:color-mix(in srgb,var(--st-info) 30%,transparent)}
+
+/* detail */
+.st-detail{position:sticky;top:0;min-width:0;border:1px solid var(--st-hairline);border-radius:var(--st-radius-lg);background:var(--st-surface-1);box-shadow:var(--st-shadow-soft);overflow:hidden}
+.st-detail-head{padding:14px 16px 10px;border-bottom:1px solid var(--st-hairline)}
+.st-detail-chips{display:flex;align-items:center;gap:6px;margin-bottom:7px;flex-wrap:wrap}
+.st-chip{display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:999px;font-size:10px;font-weight:650;background:var(--st-surface-2);color:var(--st-muted);border:1px solid var(--st-hairline)}
+.st-chip.ok{background:#f0fdf4;color:#15803d;border-color:#bbf7d0}
+[data-theme="dark"] .st-chip.ok{background:#0f2518;color:#4ade80;border-color:#1c4a2e}
+.st-detail h2{margin:0;color:var(--st-ink);font-size:var(--st-text-title);line-height:1.3;letter-spacing:-.01em;overflow-wrap:anywhere}
+.st-anchor-row{display:flex;align-items:center;gap:6px;margin-top:8px;min-width:0}
+.st-anchor{flex:1;min-width:0;font-family:var(--st-font-mono);font-size:var(--st-text-caption);color:var(--st-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-icon-btn{width:24px;height:24px;flex:none;border:1px solid var(--st-hairline);border-radius:6px;background:var(--st-surface-1);color:var(--st-muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.st-icon-btn:hover{background:var(--st-surface-2);color:var(--st-ink)}
+.st-icon-btn svg{width:12px;height:12px}
+.st-detail-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;padding:12px 16px;border-bottom:1px solid var(--st-hairline)}
+.st-meta-item{min-width:0}
+.st-meta-label{display:block;color:var(--st-muted);font-size:var(--st-text-caption);margin-bottom:2px}
+.st-meta-value{color:var(--st-body);font-size:var(--st-text-value);word-break:break-word}
+.st-meta-value.mono{font-family:var(--st-font-mono);font-size:var(--st-text-caption)}
+.st-detail-body{padding:12px 16px;max-height:360px;overflow:auto;border-bottom:1px solid var(--st-hairline)}
+.st-detail-body pre{margin:0;white-space:pre-wrap;word-break:break-word;font-family:var(--st-font-body);font-size:var(--st-text-body);line-height:1.62;color:var(--st-body)}
+.st-detail-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 16px;background:var(--st-surface-2)}
+.st-notice{display:flex;align-items:flex-start;gap:7px;margin:10px 16px 0;padding:8px 10px;border-radius:var(--st-radius-md);border:1px solid color-mix(in srgb,var(--st-warning) 35%,transparent);background:color-mix(in srgb,var(--st-warning) 8%,var(--st-surface-1));color:var(--st-body);font-size:var(--st-text-meta)}
+
+/* status view */
+.st-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.st-stat{border:1px solid var(--st-hairline);border-radius:var(--st-radius-lg);background:var(--st-surface-1);padding:12px 14px}
+.st-stat b{display:block;color:var(--st-ink);font-size:20px;line-height:1.2;letter-spacing:-.02em}
+.st-stat span{display:block;color:var(--st-muted);font-size:var(--st-text-caption);margin-top:2px}
+.st-panel{border:1px solid var(--st-hairline);border-radius:var(--st-radius-lg);background:var(--st-surface-1);margin-bottom:14px;overflow:hidden}
+.st-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--st-hairline)}
+.st-panel-head h3{margin:0;color:var(--st-ink);font-size:var(--st-text-title);letter-spacing:-.01em}
+.st-panel-head span{color:var(--st-muted);font-size:var(--st-text-caption)}
+.st-panel-body{padding:12px 14px}
+.st-kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}
+.st-row-list{list-style:none;margin:0;padding:0}
+.st-row-list li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;border-top:1px solid var(--st-hairline);font-size:var(--st-text-value)}
+.st-row-list li:first-child{border-top:0}
+.st-run-status{width:74px;flex:none}
+.st-mono{font-family:var(--st-font-mono);font-size:var(--st-text-caption);color:var(--st-muted)}
+.st-run-fill{flex:1;min-width:170px;color:var(--st-body)}
+.st-run-metrics{color:var(--st-muted);font-size:var(--st-text-caption)}
+.st-error-kind{flex:none;display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:5px;font-size:10px;font-weight:650;background:color-mix(in srgb,var(--st-warning) 12%,var(--st-surface-1));color:var(--st-warning);border:1px solid color-mix(in srgb,var(--st-warning) 30%,transparent)}
+.st-error-path{flex:1;min-width:180px;font-family:var(--st-font-mono);font-size:var(--st-text-caption);color:var(--st-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-sources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.st-source{border:1px solid var(--st-hairline);border-radius:var(--st-radius-md);padding:10px 12px;background:var(--st-surface-1)}
+.st-source b{display:block;color:var(--st-ink);font-size:var(--st-text-value);margin-bottom:3px}
+.st-source span{display:block;color:var(--st-muted);font-size:var(--st-text-caption);line-height:1.5}
+.st-code{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:var(--st-radius-md);background:var(--st-surface-2);border:1px solid var(--st-hairline);font-family:var(--st-font-mono);font-size:var(--st-text-caption);color:var(--st-ink)}
+.st-hint{color:var(--st-muted);font-size:var(--st-text-caption);margin:8px 0 0}
+.st-empty{padding:34px 16px;text-align:center;color:var(--st-muted);font-size:var(--st-text-value)}
+.st-empty b{display:block;color:var(--st-ink);font-size:var(--st-text-title);margin-bottom:4px}
+
+[hidden]{display:none !important}
+@media (max-width:1180px){
+  .st-split{grid-template-columns:minmax(0,1fr)}
+  .st-detail{position:static}
+  .st-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .st-sources{grid-template-columns:1fr}
+  .st-kv{grid-template-columns:1fr 1fr}
+}
+@media (max-width:900px){
+  .st-nav-rail{display:none}
+}
+@media (max-width:760px){
+  .st-page{padding:18px 14px 40px}
+  .st-page-head{flex-direction:column;align-items:stretch}
+  .st-page-head .st-btn{width:100%;justify-content:center}
+  .st-toolbar{flex-direction:column;align-items:stretch}
+  .st-search{flex:none;min-width:0}
+  .st-scope{justify-content:flex-start}
+  .st-toolbar select{width:100%}
+  .st-coverage-time{margin-left:0}
+  .st-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .st-kv{grid-template-columns:1fr}
+  .st-detail-meta{grid-template-columns:1fr 1fr}
+  .st-row-list li{padding:9px 12px}
+  .st-run-fill{min-width:0}
+}
+</style>
+</head>
+<body>
+<div class="st-shell">
+  <nav class="st-nav-rail" aria-label="主导航">
+    <a class="st-nav-logo" href="#" aria-label="SuperAgentTeam 首页"><span>S</span></a>
+    <span class="st-nav-divider" aria-hidden="true"></span>
+    <a class="st-nav-item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg><span>Threads</span></a>
+    <a class="st-nav-item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Schedule</span></a>
+    <a class="st-nav-item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span>Needs Me</span></a>
+    <a class="st-nav-item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="6" height="6" rx="1"/><path d="m3 17 2 2 4-4"/><path d="M13 6h8M13 12h8M13 18h8"/></svg><span>Tasks</span></a>
+    <a class="st-nav-item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg><span>Custody</span></a>
+    <a class="st-nav-item is-active" href="#" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg><span>Memory</span></a>
+    <span class="st-nav-spacer"></span>
+    <button class="st-nav-item" type="button" id="theme-toggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span>Theme</span></button>
+    <a class="st-nav-item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span>Settings</span></a>
+    <span class="st-nav-version">v1 · local</span>
+  </nav>
+
+  <main class="st-main">
+    <div class="st-page">
+      <header class="st-page-head">
+        <div>
+          <h1>Memory</h1>
+          <p>项目与团队的证据记忆：docs、thread 消息、封存 session 的只读索引。真相在原文；memory.db 可删可重建。</p>
+        </div>
+        <button class="st-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>刷新</button>
+      </header>
+
+      <div class="st-tabs" role="tablist" aria-label="Memory 视图">
+        <button class="st-tab is-active" type="button" data-view="evidence">证据检索</button>
+        <button class="st-tab" type="button" data-view="status">索引状态</button>
+      </div>
+
+      <!-- ============ Evidence view ============ -->
+      <section id="view-evidence">
+        <div class="st-coverage">
+          <div class="st-coverage-main">
+            <span class="st-pill warning"><span class="dot"></span>索引降级</span>
+            <div class="st-counts">
+              <button class="st-count-btn" type="button"><b>Docs</b><span>437</span></button>
+              <button class="st-count-btn" type="button"><b>Threads</b><span>426</span></button>
+              <button class="st-count-btn" type="button"><b>Sessions</b><span>1</span></button>
+            </div>
+            <span class="st-coverage-time">最近索引 2 小时前 · 14:28</span>
+          </div>
+          <div class="st-coverage-note">
+            <span class="warn">⚠ 最新一次索引有 4 条敏感内容已跳过（secret_redacted）</span>
+            <button class="st-link" type="button" data-goto="status">查看索引状态 →</button>
+          </div>
+        </div>
+
+        <div class="st-toolbar">
+          <div class="st-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="search" value="memory" aria-label="搜索证据" placeholder="搜索标题、正文、路径或会话…（Enter 搜索，清空回到最近）" />
+            <button class="clear" type="button" aria-label="清空搜索">×</button>
+          </div>
+          <div class="st-scope" role="tablist" aria-label="范围">
+            <button class="is-active" type="button">全部</button>
+            <button type="button">Docs</button>
+            <button type="button">Threads</button>
+            <button type="button">Sessions</button>
+          </div>
+          <select aria-label="证据类型">
+            <option>全部类型</option>
+            <option>feature</option><option>decision</option><option>plan</option><option>lesson</option>
+            <option>architecture</option><option>research</option><option>discussion</option>
+            <option>thread</option><option>session</option>
+          </select>
+        </div>
+
+        <p class="st-summary">共 <b>5</b> 条结果 · FTS trigram（短查询 lexical fallback）</p>
+
+        <div class="st-split">
+          <ul class="st-results" id="results">
+            <li class="st-result is-selected" tabindex="0">
+              <div class="st-result-top">
+                <span class="st-kind docs">feature</span>
+                <span class="st-result-title">F109 Memory 重新设计 — thread-first 证据记忆（Clowder 调研）</span>
+              </div>
+              <p class="st-snippet">SAT memory = 项目 / 团队证据记忆（evidence-first）… 三源：repo docs + thread messages + sealed session artifacts；A2A 三工具 + turn context cues。</p>
+              <div class="st-result-meta">
+                <span class="src">docs/features/F109-memory-redesign.md</span><span>·</span><span>2 小时前</span><span>·</span>
+                <span class="st-match fts">FTS</span><span>0.91</span>
+              </div>
+            </li>
+            <li class="st-result" tabindex="0">
+              <div class="st-result-top">
+                <span class="st-kind docs">research</span>
+                <span class="st-result-title">F109.3 turn-context memory cues + deterministic retrieval eval</span>
+              </div>
+              <p class="st-snippet">W1 memory：MemoryRecall.search 增 excludeThreadId… top ≤6、≤1536 bytes；20 queries hit@5 20/20、drill 20/20。</p>
+              <div class="st-result-meta">
+                <span class="src">docs/reports/2026-12-21-f109.3-turn-cues-eval.md</span><span>·</span><span>2 小时前</span><span>·</span>
+                <span class="st-match fts">FTS</span><span>0.88</span>
+              </div>
+            </li>
+            <li class="st-result" tabindex="0">
+              <div class="st-result-top">
+                <span class="st-kind docs">architecture</span>
+                <span class="st-result-title">P1 复用卡：Memory / Evidence</span>
+              </div>
+              <p class="st-snippet">F102 IEvidenceStore / F209 passage recall / F188 list_recent：SAT 沿用独立 memory.db，source 重写为 thread-first。</p>
+              <div class="st-result-meta">
+                <span class="src">docs/reuse/memory.md</span><span>·</span><span>2 小时前</span><span>·</span>
+                <span class="st-match fts">FTS</span><span>0.86</span>
+              </div>
+            </li>
+            <li class="st-result" tabindex="0">
+              <div class="st-result-top">
+                <span class="st-kind runtime">thread</span>
+                <span class="st-result-title">F109.3 PR #572 review 完成 — 放行（approve）</span>
+              </div>
+              <p class="st-snippet">cue 契约与预算 ✓；当前 thread 排除 + 隔离（双层）✓；T11 回归面 ✓；20 queries 四 scope 齐全…</p>
+              <div class="st-result-meta">
+                <span class="src">thread:thread_mxevelcf… · 缅因猫</span><span>·</span><span>1 小时前</span><span>·</span>
+                <span class="st-match fts">FTS</span><span>0.82</span>
+              </div>
+            </li>
+            <li class="st-result" tabindex="0">
+              <div class="st-result-top">
+                <span class="st-kind runtime">session</span>
+                <span class="st-result-title">session digest — 布偶猫 · F109 运行</span>
+              </div>
+              <p class="st-snippet">tools: command_execution, cat_cafe_post_message… files touched: docs/features/F109-memory-redesign.md…</p>
+              <div class="st-result-meta">
+                <span class="src">session:ea54886e7f4e</span><span>·</span><span>3 小时前</span><span>·</span>
+                <span class="st-match">LEXICAL</span><span>0.64</span>
+              </div>
+            </li>
+          </ul>
+
+          <aside class="st-detail" aria-label="证据详情">
+            <div class="st-detail-head">
+              <div class="st-detail-chips">
+                <span class="st-kind docs">feature</span>
+                <span class="st-chip ok">active</span>
+                <span class="st-chip">authoritative</span>
+              </div>
+              <h2>F109 Memory 重新设计 — thread-first 证据记忆（Clowder 调研）</h2>
+              <div class="st-anchor-row">
+                <span class="st-anchor">file:docs/features/F109-memory-redesign.md</span>
+                <button class="st-icon-btn" type="button" title="复制 anchor" aria-label="复制 anchor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>
+              </div>
+            </div>
+            <div class="st-detail-meta">
+              <div class="st-meta-item"><span class="st-meta-label">来源</span><span class="st-meta-value">docs/features/F109-memory-redesign.md</span></div>
+              <div class="st-meta-item"><span class="st-meta-label">更新时间</span><span class="st-meta-value">2 小时前 · 2026-12-21 14:15</span></div>
+              <div class="st-meta-item"><span class="st-meta-label">类型 / 状态</span><span class="st-meta-value">feature · active</span></div>
+              <div class="st-meta-item"><span class="st-meta-label">脱敏 / 截断</span><span class="st-meta-value">否 / 否</span></div>
+            </div>
+            <div class="st-detail-body">
+<pre># F109: Memory 重新设计 — thread-first 证据记忆（Clowder 调研）
+
+## 0. 结论先行
+
+1. SAT memory = 项目 / 团队证据记忆（evidence-first），不是 Clowder 的个人记忆产品面。
+   系统给证据 + 坐标 + 可打开的原文窗口；agent 读原文、判断、沉淀 artifact。
+2. 保留 F012 的独立 memory.db 派生索引（SQLite FTS5 + passages + redaction + coverage），
+   重写为 thread-first 三源：repo docs + thread messages + sealed session artifacts。
+3. Agent-facing A2A 工具三件套：superagentteam_search_evidence / memory_read / list_recent。
+4. Turn context 做有界 stage-trigger recall：≤6 条指针 + 摘要；细节靠工具 drill。</pre>
+            </div>
+            <div class="st-detail-actions">
+              <button class="st-btn primary sm" type="button">复制路径</button>
+              <button class="st-btn sm" type="button">复制 anchor</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ============ Status view ============ -->
+      <section id="view-status" hidden>
+        <div class="st-stat-grid">
+          <div class="st-stat"><b>864</b><span>证据总数</span></div>
+          <div class="st-stat"><b>437</b><span>Docs（file）</span></div>
+          <div class="st-stat"><b>426</b><span>Threads（message）</span></div>
+          <div class="st-stat"><b>1</b><span>Sessions（sealed）</span></div>
+        </div>
+
+        <div class="st-panel">
+          <div class="st-panel-head"><h3>索引概览</h3><span>indexed scope only · 只读</span></div>
+          <div class="st-panel-body">
+            <div class="st-kv">
+              <div class="st-meta-item"><span class="st-meta-label">indexStatus</span><span class="st-meta-value"><span class="st-pill warning" style="height:20px"><span class="dot"></span>degraded</span></span></div>
+              <div class="st-meta-item"><span class="st-meta-label">最近索引</span><span class="st-meta-value">2026-12-21 14:28（2 小时前）</span></div>
+              <div class="st-meta-item"><span class="st-meta-label">indexRunId</span><span class="st-meta-value mono">memrun:1797834483545:3c93945e…</span></div>
+              <div class="st-meta-item"><span class="st-meta-label">reasons</span><span class="st-meta-value mono">index_degraded</span></div>
+              <div class="st-meta-item"><span class="st-meta-label">collection</span><span class="st-meta-value">project:7627cd75…（superagentteam-runtime）</span></div>
+              <div class="st-meta-item"><span class="st-meta-label">cursors</span><span class="st-meta-value">message threads 7 · sessions 1</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="st-panel">
+          <div class="st-panel-head"><h3>最近运行</h3><span>最近 5 次 · incremental 由 daemon 自动触发</span></div>
+          <ul class="st-row-list">
+            <li><span class="st-run-status"><span class="st-pill warning" style="height:20px"><span class="dot"></span>degraded</span></span><span class="st-run-fill"><b>mixed</b> · incremental · 14:28 · 621ms</span><span class="st-run-metrics">452 sources · 452 skipped · 4 errors</span></li>
+            <li><span class="st-run-status"><span class="st-pill warning" style="height:20px"><span class="dot"></span>degraded</span></span><span class="st-run-fill"><b>mixed</b> · incremental · 14:16 · 452ms</span><span class="st-run-metrics">452 sources · 445 skipped · 4 errors</span></li>
+            <li><span class="st-run-status"><span class="st-pill warning" style="height:20px"><span class="dot"></span>degraded</span></span><span class="st-run-fill"><b>mixed</b> · incremental · 13:48 · 349ms</span><span class="st-run-metrics">450 sources · 444 skipped · 4 errors</span></li>
+          </ul>
+        </div>
+
+        <div class="st-panel">
+          <div class="st-panel-head"><h3>索引错误</h3><span>最新 run · 只记录路径与类型，不记录敏感内容</span></div>
+          <ul class="st-row-list">
+            <li><span class="st-error-kind">secret_redacted</span><span class="st-error-path">docs/reports/2026-11-28-f044-route-e2e-v2.md</span><span class="st-mono">skipped:high_entropy</span><span class="st-mono">14:28</span></li>
+            <li><span class="st-error-kind">secret_redacted</span><span class="st-error-path">docs/features/F048-a2a-queue-concurrency.md</span><span class="st-mono">skipped:high_entropy</span><span class="st-mono">14:28</span></li>
+            <li><span class="st-error-kind">secret_redacted</span><span class="st-error-path">docs/features/F046-a2a-tools-multi-mention.md</span><span class="st-mono">skipped:high_entropy</span><span class="st-mono">14:28</span></li>
+            <li><span class="st-error-kind">secret_redacted</span><span class="st-error-path">docs/features/F045-a2a-context-history.md</span><span class="st-mono">skipped:high_entropy</span><span class="st-mono">14:28</span></li>
+          </ul>
+        </div>
+
+        <div class="st-panel">
+          <div class="st-panel-head"><h3>覆盖范围与刷新方式</h3><span>本页只读；不在页面里写 memory.db</span></div>
+          <div class="st-panel-body">
+            <div class="st-sources">
+              <div class="st-source"><b>Docs · 437</b><span>repo docs/**/*.md + root docs；按文件 hash 增量。</span></div>
+              <div class="st-source"><b>Threads · 426</b><span>当前用户的 thread messages；按 seq 游标增量；删除不返回。</span></div>
+              <div class="st-source"><b>Sessions · 1</b><span>已封存 session digest + transcript；封存后刷新。</span></div>
+            </div>
+            <div class="st-code"><span>superagentteam memory index --scope all</span><button class="st-btn sm" type="button">复制命令</button></div>
+            <p class="st-hint">daemon 启动与 session 封存后自动增量刷新（失败隔离）；完整重建走上面的 CLI。索引变化后点右上「刷新」。</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<script>
+const tabs = [...document.querySelectorAll('.st-tab')];
+const views = { evidence: document.getElementById('view-evidence'), status: document.getElementById('view-status') };
+function show(view){
+  for (const t of tabs) t.classList.toggle('is-active', t.dataset.view === view);
+  views.evidence.hidden = view !== 'evidence';
+  views.status.hidden = view !== 'status';
+}
+for (const t of tabs) t.addEventListener('click', () => show(t.dataset.view));
+for (const el of document.querySelectorAll('[data-goto]')) el.addEventListener('click', () => show(el.dataset.goto));
+document.getElementById('theme-toggle').addEventListener('click', () => {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+});
+for (const row of document.querySelectorAll('#results .st-result')) {
+  row.addEventListener('click', () => {
+    for (const r of document.querySelectorAll('#results .st-result')) r.classList.remove('is-selected');
+    row.classList.add('is-selected');
+  });
+}
+</script>
+</body>
+</html>

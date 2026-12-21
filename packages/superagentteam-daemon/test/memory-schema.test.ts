@@ -36,10 +36,11 @@ describe("memory schema", () => {
 					"passage_vectors",
 					"index_runs",
 					"index_errors",
+					"index_cursors",
 					"schema_migrations",
 				]),
 			);
-			expect(memory.schemaVersion).toBe(1);
+			expect(memory.schemaVersion).toBe(2);
 			expect(memory.verifyIsolation()).toEqual({ databaseCount: 1, attached: [] });
 		} finally {
 			memory.close();

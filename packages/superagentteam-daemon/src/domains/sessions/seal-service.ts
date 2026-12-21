@@ -49,6 +49,8 @@ export interface SessionSealServiceDeps {
 	queue: QueueLedgerStore;
 	telemetry?: RuntimeTelemetry;
 	clock?: () => number;
+	/** F109: notify the daemon memory refresh after a full seal commits (failure-isolated). */
+	onSealed?: (result: { session: AgentSession; artifact: SessionArtifactView }) => void;
 }
 
 export interface SessionChainResult {
@@ -134,6 +136,11 @@ export class SessionSealService {
 				span?.setAttribute("transcript.bytes", result.artifact.transcriptBytes);
 				span?.setStatus("ok");
 				this.telemetry.recordSeal(result.session.sealReason === "manual" ? "manual" : "other");
+				try {
+					this.deps.onSealed?.({ session: result.session, artifact: result.artifact });
+				} catch {
+					// Memory refresh is a derived index hook; it must never fail a committed seal.
+				}
 			} else {
 				span?.setStatus("error", "seal_rejected");
 				this.telemetry.recordError("seal", result.code);

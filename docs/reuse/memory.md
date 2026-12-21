@@ -40,7 +40,9 @@ updated: 2026-11-18
 
 ## codeteam mapping
 
-- v1 = **project file evidence index**：repo docs、architecture/feature/plan、artifact files 的只读摘要；thread messages/run_events 需 source connector，defer→W6+；不做个人记忆。
+- v1 = **project + thread evidence index**：repo docs（file）+ thread messages（control DB，F109.1）
+  + sealed session artifacts（F054 digest/transcript，F109.1）的只读索引；A2A 工具面在 F109.2；
+  不做个人记忆 / 主动 cue / embeddings（v2）。
 - 存储：建议独立 `SUPERAGENTTEAM_MEMORY_DB`（默认 `SUPERAGENTTEAM_DATA_DIR/memory.db`），与控制面 SQLite 分离，避免 FTS/scan 大事务阻塞 handoff/approval。
 - 读面：`memory_search` / `memory_read` 只读工具 + CLI；结果带 anchor/kind/status/provenance/drillDown/coverage；不把空结果说成“不存在”。
 - 写面：只有 index/rebuild，由 daemon/CLI 触发；不接受 agent 自写 memory，不恢复 reflection/proactive。

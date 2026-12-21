@@ -121,7 +121,7 @@ describe("retrieval triggers", () => {
 				stale: false,
 				degraded: false,
 				reasons: [],
-				counts: { evidence: 20, file: 20, control: 0 },
+				counts: { evidence: 20, file: 20, control: 0, message: 0, session: 0 },
 			},
 		};
 		const block = renderTriggerContext(result, 500);

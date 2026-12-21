@@ -3,16 +3,17 @@ feature_ids: [superagentteam/F109]
 related_features: [superagentteam/F089, superagentteam/F012, superagentteam/F054, superagentteam/F106, superagentteam/F107, superagentteam/F108]
 topics: [memory, evidence, recall, thread-first, sop-platform, clowder-parity]
 doc_kind: spec
-status: draft
+status: spec
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-21
 updated: 2026-12-21
-source_decision: "operator 2026-12-21「下一个memory相关的，之前在task-first时设计，现在要全部重新设计下，调研下clowder，先给出设计」"
+source_decision: "operator 2026-12-21「下一个memory相关的，之前在task-first时设计，现在要全部重新设计下，调研下clowder，先给出设计」；同日 Design Gate 通过六项推荐并「开工」"
 ---
 
 # F109: Memory 重新设计 — thread-first 证据记忆（Clowder 调研）
 
-> **Status: draft — 设计提案，待 operator Design Gate。** 本文只给设计，不实现。
+> **Status: in-progress — operator 2026-12-21 Design Gate 通过（六项全按推荐）；F109.1 索引基座
+> 已实现（待 review/merge），F109.2 / F109.3 未开工。**
 > 旧 task-first 设计：`docs/features/F012-w6a-memory-evidence.md` /
 > `docs/architecture/memory-schema.md`；Clowder 对照见 §2。
 
@@ -119,7 +120,7 @@ Clowder 的 memory 是「证据检索 + 个人记忆 lane」的组合；SAT 只�
 |---|---|---|---|---|
 | `file`（现有） | repo `docs/**/*.md` + root docs（AGENTS / SUPERAGENTTEAM / README / UPSTREAM / KERNEL_GAPS） | `file:<relative-path>` | feature/decision/plan/lesson/architecture/research/discussion | 文件 hash / mtime |
 | `message`（新） | canonical `messages`（thread-first control DB） | `message:<threadId>#<messageId>` | `thread`（gate 记录可标 `review`/`verification`，task dispatch 可标 `task`，v1 可统一 `thread` + metadata） | 每 thread 的 `seq` 游标 |
-| `session`（新） | F054 `session_artifacts`（sealed digest + transcript） | `session:<sessionId>#<seq>`（passage ordinal） | `session` | 已封存 session 增量 / 重建 |
+| `session`（新） | F054 `session_artifacts`（sealed digest + transcript） | `session:<sessionId>`（passages `session:<sessionId>:<ordinal>`） | `session` | 已封存 session 增量 / 重建 |
 
 **v1 不索引**：tasks / PRs / issues（first-class 查询已覆盖）；任意源码文件（只索引 docs）；
 home / secret / 其他用户数据。
@@ -248,22 +249,22 @@ lastActiveAt / session sealedAt）；threads 项带 `threadId` + title + 最近�
 
 | Phase | 内容 | 出口 |
 |---|---|---|
-| F109.1 索引基座 | `memory.db` v2 additive（message/session source + cursors）；message / session indexer；daemon 增量刷新；coverage/stale/prune；测试 | `memory index` 重建覆盖三源；增量正确；旧数据不丢 |
+| F109.1 索引基座 | `memory.db` v2 additive（message/session source + cursors）；message / session indexer；daemon 增量刷新；coverage/stale/prune；测试 | ✅ 实现完成（待 review/merge）：`memory index` 重建覆盖三源；增量正确；旧数据不丢 |
 | F109.2 A2A 工具 | `search_evidence` / `memory_read` / `list_recent` 注册 + credential + control + guideline + L0 + golden；`thread_context`/`get_workflow_sop` 不重复 | agent 在 A2A 中可查历史证据并 drill 原文 |
 | F109.3 Turn context + eval | stage-trigger bounded recall 注入；`superagentteam-context` skill 更新；评测 fixture + 真实 dogfood | 每轮有界 cue；hit@5 / drill 可回归 |
 | F109.4（v2，另行立项） | `graph_resolve`、hybrid embeddings、SOP memory namespace、collections/library、lifecycle metrics、Perspective、Hub UI | 按需 |
 
-## 11. 待 operator 拍板（Design Gate）
+## 11. Design Gate（2026-12-21 已拍板）
 
-1. **v1 source 范围**：docs + thread messages + sealed session artifacts 三源（推荐），
-   还是只做 docs + messages（session 后置）？
+operator 2026-12-21 通过 Decision Packet 拍板：**六项全部按推荐执行**并「开工」。
+
+1. **v1 source 范围**：docs + thread messages + sealed session artifacts 三源。✅
 2. **写面**：v1 不做 agent 直写 memory（持久知识 → `docs/lessons/` / feature doc / thread
-   message），是否接受？还是需要 `retain_memory` 工具（需另行设计审核/物化流程）？
-3. **检索模式**：v1 lexical BM25 优先、embeddings/hybrid 放 v2（推荐）？
-4. **Turn context**：v1 就接 stage-trigger bounded recall（推荐，≤6 条 / ≤1.5KB）？
-5. **刷新方式**：daemon 增量刷新（boot + session seal）+ CLI full rebuild（推荐），
-   还是 v1 只保留 CLI 手动？
-6. **F109 分期**是否按 §10 推进（F109.1 → F109.2 → F109.3）？
+   message）。✅
+3. **检索模式**：v1 lexical BM25 优先、embeddings/hybrid 放 v2。✅
+4. **Turn context**：v1 就接 stage-trigger bounded recall（≤6 条 / ≤1.5KB）。✅
+5. **刷新方式**：daemon 增量刷新（boot + session seal）+ CLI full rebuild。✅
+6. **F109 分期**：按 §10 推进（F109.1 → F109.2 → F109.3）。✅
 
 ## 12. 风险
 
@@ -272,5 +273,30 @@ lastActiveAt / session sealedAt）；threads 项带 `threadId` + title + 最近�
 - **范围回流**：个人记忆/主动 cue 容易混入；本文明确 drop，实现时用 source/kind 白名单守住。
 - **评测缺位**：没有固定 query set 会退化成“感觉能搜到”；F109.3 强制 fixture。
 - **隐私**：message/session 比 docs 更敏感；redaction + 同 user 过滤 + 删除 prune 必须同时覆盖索引与出口。
+
+## 13. F109.1 实现记录（2026-12-21）
+
+- **schema v2（additive）**：`MEMORY_SCHEMA_VERSION=2`；`evidence_items.source_kind` 增加
+  `message`/`session`（`source_path` 仅 file 非空）；`index_runs.source_kind` 增加
+  `message`/`session`/`mixed`；新增 `index_cursors(source_kind, source_key, cursor_json, updated_at)`；
+  v1 → v2 自动迁移（FK-off 重建表、保留 rowid/passages/FTS、`PRAGMA foreign_key_check` 后恢复 FK）。
+- **message source**：索引未删除 thread 的未删除 message；`anchor=message:<threadId>#<messageId>`，
+  `kind=thread`、`metadata` 含 `threadId/messageId/seq/authorKind/authorId/threadOwnerId`；
+  按 thread 游标 `{lastSeq, lastUpdatedAt}` 增量；编辑更新、软删/删 thread prune（删 thread 时清游标，
+  restore 后可重建）。
+- **session source**：索引 F054 `session_artifacts`（digest 文本 + transcript）；
+  `anchor=session:<sessionId>`、`kind=session`、`provenance=derived`；
+  `metadata` 含 `sessionId/threadId/agentId/seq/sealReason/...`；thread 软删后 prune。
+- **安全**：message/session 走同一 `scanSecrets`/`redactSecrets`；skip 默认、`--redact-secrets`
+  脱敏；删除/跳过不残留旧 anchor；`index_errors` 不记 secret 值。
+- **recall**：`MemoryRecall` 支持 message/session 的 source/drillDown/coverage 计数；
+  `controlDb` 可选校验 source 变更/删除（`source_changed`/`source_deleted`/`source_missing`）。
+- **daemon 刷新**：`MemoryRefreshService`（debounce 1500ms、单并发、失败隔离、默认子进程
+  `dist/cli.js memory index`）；`A2ADaemonControlPlane` boot + `SessionSealService.onSealed`
+  触发；`close()` 等待进行中刷新。
+- **CLI**：`memory index --scope file|message|session|all`；默认自动发现 `dataDir/f018.db`
+  并覆盖三源；显式 scope 需要 control DB 缺失时 fail closed；`status` 输出三源 counts。
+- **AC-F109.1**：`memory index` 重建三源 ✓；增量/删除/restore 正确 ✓；v1 旧数据不丢 ✓；
+  secret 不泄漏 ✓；daemon boot/seal 刷新链路 ✓；`test/f109-memory.test.ts` 7 tests + CLI 2 tests。
 
 [宪宪/deepseek-flash🐾]

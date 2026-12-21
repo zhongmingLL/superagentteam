@@ -15,6 +15,7 @@ import {
 import type { WorkerSpawnPort } from "../domains/workers/pool.ts";
 import { F018Database } from "../infrastructure/db/database.ts";
 import type { ChangeBus } from "../infrastructure/events/bus.ts";
+import { MemoryRefreshService } from "../memory/refresh.ts";
 import type { RuntimeTelemetry } from "../observability/runtime-telemetry.ts";
 import type { A2ALog } from "../shared/a2a-log.ts";
 import { envValue } from "../shared/env.ts";
@@ -31,6 +32,8 @@ const MAX_ACTIVE_DRAINS = 8;
 
 export interface A2ADaemonControlPlaneOptions {
 	readonly dataDir: string;
+	/** F109: installation root used as the memory file-source root. */
+	readonly installationRoot?: string;
 	/** Test/composition injection; otherwise loaded from catalog/accounts files. */
 	readonly registry?: AgentRegistry;
 	readonly database?: F018Database;
@@ -85,6 +88,7 @@ export class A2ADaemonControlPlane {
 	readonly registry: AgentRegistry;
 	readonly runtime: A2ARuntime;
 	readonly controlSocket: string;
+	readonly memoryRefresh: MemoryRefreshService;
 	private readonly ownsDatabase: boolean;
 	private readonly clock: () => number;
 	private readonly changeBus?: ChangeBus;
@@ -132,6 +136,11 @@ export class A2ADaemonControlPlane {
 			);
 		}
 		this.controlSocket = options.controlSocketPath ?? defaultA2AControlSocketPath(options.dataDir);
+		this.memoryRefresh = new MemoryRefreshService({
+			root: options.installationRoot ?? options.dataDir,
+			dataDir: options.dataDir,
+			onError: (error) => this.recordLoopError(error),
+		});
 		const accountStore = new AccountStore({
 			accountsPath: this.accountsPath,
 			credentialsPath: join(dirname(this.accountsPath), "credentials.json"),
@@ -166,6 +175,7 @@ export class A2ADaemonControlPlane {
 				onQueueAdmitted: () => {
 					void this.requestDrain();
 				},
+				onSessionSealed: () => this.memoryRefresh.schedule("session_seal"),
 				changeBus: options.changeBus,
 				telemetry: options.telemetry,
 				...(options.log ? { log: options.log } : {}),
@@ -200,6 +210,7 @@ export class A2ADaemonControlPlane {
 			this.runtime.taskWatcher.start();
 			this.runtime.taskNudge.start();
 			this.started = true;
+			this.memoryRefresh.schedule("boot");
 			this.sweepWorkerDirs();
 			this.drainTimer = setInterval(() => {
 				void this.tick().catch((error) => this.recordLoopError(error));
@@ -271,6 +282,7 @@ export class A2ADaemonControlPlane {
 		this.runtime.scheduler.stop();
 		this.runtime.taskWatcher.stop();
 		this.runtime.taskNudge.stop();
+		await this.memoryRefresh.close();
 		await this.runtime.pool.closeAll("daemon-shutdown").catch(() => {});
 		await this.runtime.control?.stop().catch(() => {});
 		if (this.ownsDatabase) {

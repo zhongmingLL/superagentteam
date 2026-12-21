@@ -3,7 +3,7 @@ title: "codeteam memory schema（独立 memory.db）"
 doc_kind: schema-annex
 status: approved
 created: 2026-10-25
-updated: 2026-11-18
+updated: 2026-12-21
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related_review: reuse-review/memory.md
 ---
@@ -34,6 +34,14 @@ related_review: reuse-review/memory.md
 > ④ 新增 `evidence_passage_fts`；⑤ `index_runs` 增加 `mode`/`skipped_count`，
 > `source_kind` 增加 `control|mixed`。v1 的 file-only 语义仍成立；control 投影
 > 不改变 canonical truth，thread messages/run_events 仍不进入本 store。
+
+> **F109 v2 delta（2026-12-21）。** additive migration 2（`MEMORY_SCHEMA_VERSION=2`）：
+> ① `evidence_items.source_kind` 增加 `message`、`session`（`source_path` 仅 file 非空）；
+> ② `index_runs.source_kind` 增加 `message`、`session`、`mixed`；
+> ③ 新增 `index_cursors(source_kind, source_key, cursor_json, updated_at)`；
+> ④ message/session 与 file 一样走 secret scan/redact + 删除 prune。迁移时在 FK-off
+> 下重建 `evidence_items`/`index_runs`（保留 rowid、passages 与 FTS rebuild），
+> `PRAGMA foreign_key_check` 通过后恢复 FK；control DB 仍只读、不 ATTACH。
 
 > **Review/merge.** W6a P2/P3 修复在 `aeeb1420a` 由墨墨/砚砚复核通过；PR #62
 > 于 `c82b0679c` 合入 `codeteam-work`。
@@ -71,9 +79,9 @@ evidence_items(
   summary TEXT,
   keywords TEXT,                        -- U+001F separated; legacy whitespace accepted on read
   content TEXT,
-  source_kind TEXT NOT NULL CHECK (source_kind IN ('file','control')),
+  source_kind TEXT NOT NULL CHECK (source_kind IN ('file','control','message','session')),
   source_ref TEXT NOT NULL,              -- file:<repo-relative-path> | task:<id> | artifact:<id> | ...
-  source_path TEXT,                      -- file only; NULL for control
+  source_path TEXT,                      -- file only; NULL for control/message/session
   source_hash TEXT NOT NULL,
   source_updated_at INTEGER,
   provenance_tier TEXT CHECK (provenance_tier IN ('authoritative','derived','soft_clue')),
@@ -81,7 +89,7 @@ evidence_items(
   drill_down_json TEXT CHECK (drill_down_json IS NULL OR json_valid(drill_down_json)),
   metadata_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(metadata_json)),
   updated_at INTEGER NOT NULL,
-  CHECK ((source_kind = 'file' AND source_path IS NOT NULL) OR (source_kind = 'control' AND source_path IS NULL)),
+  CHECK ((source_kind = 'file' AND source_path IS NOT NULL) OR (source_kind IN ('control','message','session') AND source_path IS NULL)),
   UNIQUE (workspace_id, source_kind, source_ref)
 );
 
@@ -118,7 +126,7 @@ passage_vectors(
 index_runs(
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL,
-  source_kind TEXT NOT NULL CHECK (source_kind IN ('file','control','mixed')),
+  source_kind TEXT NOT NULL CHECK (source_kind IN ('file','control','message','session','mixed')),
   mode TEXT NOT NULL CHECK (mode IN ('full','incremental')),
   started_at INTEGER NOT NULL,
   ended_at INTEGER,
@@ -146,14 +154,27 @@ CREATE INDEX idx_evidence_source ON evidence_items(source_kind, source_ref);
 CREATE INDEX idx_evidence_collection ON evidence_items(collection_id);
 CREATE INDEX idx_index_runs_latest ON index_runs(workspace_id, started_at DESC);
 CREATE INDEX idx_index_errors_run ON index_errors(run_id);
+
+index_cursors(
+  source_kind TEXT NOT NULL CHECK (source_kind IN ('file','message','session')),
+  source_key TEXT NOT NULL,              -- message: threadId; session: 'all'; file: reserved
+  cursor_json TEXT NOT NULL CHECK (json_valid(cursor_json) AND json_type(cursor_json) = 'object'),
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (source_kind, source_key)
+);
 ```
 
 ## Sync / recovery rules
 
 - `source_kind='file'`：repo docs/ADRs/plan/feature/lesson/architecture/research/
   discussion（`docs/**/*.md` + root `AGENTS.md`/`CODETEAM.md`/`README.md`/
-  `UPSTREAM.md`/`KERNEL_GAPS.md`）。thread messages/run_events 仍需要新的 source
-  connector（`source_kind='message'` + cursor 列），不得用 roots 伪装。
+  `UPSTREAM.md`/`KERNEL_GAPS.md`）。
+- `source_kind='message'`：control DB `messages` 的未删除消息（`anchor=message:<threadId>#<messageId>`，
+  `kind=thread`）；按 thread 游标 `{lastSeq, lastUpdatedAt}` 增量；编辑更新、软删/删 thread prune，
+  thread 删除时清游标（restore 后重建）。`source_path` 为 NULL。
+- `source_kind='session'`：F054 `session_artifacts` 的 digest + transcript（`anchor=session:<sessionId>`，
+  `kind=session`，`provenance=derived`）；thread 软删后 prune；`source_path` 为 NULL。
+- control DB 只读查询、应用层 join，不 ATTACH；`index_cursors` 只是增量游标，不承载真相。
 - `source_kind='control'`：只读 `SUPERAGENTTEAM_DATA_DIR/control.db`，投影
   `tasks/artifacts/reviews/verifications/merges`；`source_ref` 是
   `task:<id>`/`artifact:<id>`/`review:<id>`/`verification:<id>`/`merge:<id>`，

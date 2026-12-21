@@ -1,25 +1,29 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { basename } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
 import { resolveInstallation } from "../app/installation.ts";
 import { envValue } from "../shared/env.ts";
-import type { EvidenceSourceRef } from "./contract.ts";
+import type { EvidenceDocument, EvidenceSourceKind, MemoryIndexSource } from "./contract.ts";
 import { type MemoryDatabase, resolveMemoryMaxFileBytes } from "./database.ts";
 import { MemoryError } from "./errors.ts";
 import { sha256Hex } from "./hash.ts";
 import { encodeKeywords } from "./keywords.ts";
 import { MemoryIndexLock, memoryLockPath } from "./lock.ts";
 import { redactSecrets, scanSecrets } from "./redaction.ts";
+import { chunkPassages, listRepoEvidenceFiles, parseMarkdownDocument, readFileEvidence } from "./sources/file.ts";
 import {
-	chunkPassages,
-	type FileEvidenceDocument,
-	listRepoEvidenceFiles,
-	parseMarkdownDocument,
-	readFileEvidence,
-} from "./sources/file.ts";
+	assertMessageSourceTables,
+	buildMessageEvidence,
+	listVisibleThreadMessages,
+	listVisibleThreads,
+} from "./sources/message.ts";
+import { assertSessionSourceTables, buildSessionEvidence, listVisibleSessionArtifacts } from "./sources/session.ts";
 
 export type IndexMode = "full" | "incremental";
 export type IndexErrorKind = "path_denied" | "secret_redacted" | "max_file_bytes" | "parse_error";
+
+const MEMORY_SOURCES: readonly MemoryIndexSource[] = ["file", "message", "session"];
 
 export interface MemoryIndexOptions {
 	readonly root: string;
@@ -31,6 +35,12 @@ export interface MemoryIndexOptions {
 	readonly denyPrefixes?: readonly string[];
 	readonly secretMode?: "skip" | "redact";
 	readonly now?: () => number;
+	/** F109: read-only control DB for message/session sources. Never ATTACHed to memory.db. */
+	readonly controlDb?: DatabaseSync;
+	/** F109: source scopes; defaults to all three when controlDb is given, file-only otherwise. */
+	readonly sources?: readonly MemoryIndexSource[];
+	/** F109: optional owner filter for message/session sources (threads.created_by). */
+	readonly userId?: string;
 }
 
 export interface IndexErrorSummary {
@@ -49,24 +59,44 @@ export interface IndexRunSummary {
 	readonly skippedCount: number;
 	readonly errorCount: number;
 	readonly errors: readonly IndexErrorSummary[];
-	readonly counts: { readonly file: number };
-}
-
-interface EvidenceDocument {
-	readonly source: EvidenceSourceRef;
-	readonly kind: FileEvidenceDocument["kind"];
-	readonly status: FileEvidenceDocument["status"];
-	readonly title: string;
-	readonly summary: string | null;
-	readonly keywords: readonly string[];
-	readonly content: string;
-	readonly provenanceTier: FileEvidenceDocument["provenanceTier"];
-	readonly drillDown: FileEvidenceDocument["drillDown"];
-	readonly metadata: Record<string, unknown>;
+	readonly counts: { readonly file: number; readonly message: number; readonly session: number };
 }
 
 interface ExistingEvidence {
 	readonly source_hash: string;
+}
+
+interface MessageCursor {
+	readonly lastSeq: number;
+	readonly lastUpdatedAt: number;
+}
+
+function resolveSources(options: MemoryIndexOptions): MemoryIndexSource[] {
+	const explicit = options.sources;
+	if (explicit !== undefined && explicit.length > 0) {
+		const unique = [...new Set(explicit)];
+		for (const source of unique) {
+			if (!MEMORY_SOURCES.includes(source)) {
+				throw new MemoryError("invalid_input", `unknown memory index source: ${String(source)}`);
+			}
+		}
+		return unique;
+	}
+	return options.controlDb ? [...MEMORY_SOURCES] : ["file"];
+}
+
+function parseMessageCursor(raw: Record<string, unknown> | null): MessageCursor {
+	const lastSeq = typeof raw?.lastSeq === "number" && Number.isFinite(raw.lastSeq) ? raw.lastSeq : 0;
+	const lastUpdatedAt =
+		typeof raw?.lastUpdatedAt === "number" && Number.isFinite(raw.lastUpdatedAt) ? raw.lastUpdatedAt : 0;
+	return { lastSeq: Math.max(0, Math.trunc(lastSeq)), lastUpdatedAt: Math.max(0, Math.trunc(lastUpdatedAt)) };
+}
+
+function threadIdFromAnchor(anchor: string): string | null {
+	if (!anchor.startsWith("message:")) return null;
+	const separator = anchor.indexOf("#", "message:".length);
+	if (separator < 0) return null;
+	return anchor.slice("message:".length, separator);
 }
 
 export class MemoryIndexer {
@@ -84,6 +114,27 @@ export class MemoryIndexer {
 		const root = this.options.root;
 		if (!existsSync(root) || !statSync(root).isDirectory()) {
 			throw new MemoryError("invalid_input", `memory index root is not a directory: ${root}`);
+		}
+		const sources = resolveSources(this.options);
+		const needsControl = sources.includes("message") || sources.includes("session");
+		if (needsControl && !this.options.controlDb) {
+			throw new MemoryError(
+				"memory_unavailable",
+				"control database is required for message/session memory sources",
+				{
+					details: { reason: "control_db_absent" },
+				},
+			);
+		}
+		if (needsControl) {
+			try {
+				if (sources.includes("message")) assertMessageSourceTables(this.options.controlDb!);
+				if (sources.includes("session")) assertSessionSourceTables(this.options.controlDb!);
+			} catch (error) {
+				throw new MemoryError("invalid_input", error instanceof Error ? error.message : String(error), {
+					cause: error,
+				});
+			}
 		}
 		const installation = resolveInstallation(root);
 		const workspaceId =
@@ -122,7 +173,7 @@ export class MemoryIndexer {
 				)
 				.run(collectionId, workspaceId, basename(root) || "superagentteam", root);
 
-			const sourceKind = "file";
+			const sourceKind = sources.length === 1 ? sources[0]! : "mixed";
 			this.memory.database
 				.prepare(
 					`INSERT INTO index_runs (id, workspace_id, source_kind, mode, started_at, status, worker_pid, source_count, skipped_count, error_count, error_summary_json)
@@ -165,7 +216,11 @@ export class MemoryIndexer {
 							document.source.sha256,
 							document.source.updatedAt,
 							document.provenanceTier,
-							document.source.kind === "file" ? "file" : document.source.table,
+							document.source.kind === "file"
+								? "file"
+								: document.source.kind === "control"
+									? document.source.table
+									: document.source.kind,
 							JSON.stringify(document.drillDown),
 							JSON.stringify(document.metadata),
 							now(),
@@ -189,48 +244,212 @@ export class MemoryIndexer {
 				}
 			};
 
-			const seenFile = new Set<string>();
-			for (const relativePath of listRepoEvidenceFiles(root)) {
-				const read = readFileEvidence({
-					root,
-					relativePath,
-					maxFileBytes,
-					denyPrefixes: this.options.denyPrefixes,
-				});
-				if (!read.ok) {
-					recordError(relativePath, read.errorKind, read.detail);
-					continue;
+			const prepareDocument = (label: string, document: EvidenceDocument): EvidenceDocument | null => {
+				const findings = scanSecrets(document.content);
+				if (findings.length === 0) return document;
+				const patterns = [...new Set(findings.map((finding) => finding.pattern))].join(",");
+				if ((this.options.secretMode ?? "skip") === "skip") {
+					recordError(label, "secret_redacted", `skipped:${patterns}`);
+					return null;
 				}
-				let raw = read.file.raw;
-				const findings = scanSecrets(raw);
-				if (findings.length > 0) {
-					const patterns = [...new Set(findings.map((finding) => finding.pattern))].join(",");
-					if ((this.options.secretMode ?? "skip") === "skip") {
-						recordError(relativePath, "secret_redacted", `skipped:${patterns}`);
+				recordError(label, "secret_redacted", `redacted:${patterns}`);
+				return {
+					...document,
+					title: redactSecrets(document.title).text,
+					summary: document.summary === null ? null : redactSecrets(document.summary).text,
+					content: redactSecrets(document.content).text,
+				};
+			};
+
+			const existingAnchors = (kind: EvidenceSourceKind): string[] =>
+				(
+					this.memory.database
+						.prepare(
+							"SELECT anchor FROM evidence_items WHERE collection_id = ? AND source_kind = ? ORDER BY anchor",
+						)
+						.all(collectionId, kind) as unknown as { anchor: string }[]
+				).map((row) => row.anchor);
+
+			const deleteAnchors = (anchors: readonly string[]): void => {
+				if (anchors.length === 0) return;
+				this.memory.database.exec("BEGIN IMMEDIATE");
+				try {
+					const remove = this.memory.database.prepare("DELETE FROM evidence_items WHERE anchor = ?");
+					for (const anchor of anchors) remove.run(anchor);
+					this.memory.database.exec("COMMIT");
+				} catch (error) {
+					try {
+						this.memory.database.exec("ROLLBACK");
+					} catch {
+						// Preserve the original delete failure.
+					}
+					throw error;
+				}
+			};
+
+			const getCursor = (kind: "message" | "session", key: string): Record<string, unknown> | null => {
+				const row = this.memory.database
+					.prepare("SELECT cursor_json FROM index_cursors WHERE source_kind = ? AND source_key = ?")
+					.get(kind, key) as { cursor_json?: string } | undefined;
+				if (!row?.cursor_json) return null;
+				try {
+					return JSON.parse(row.cursor_json) as Record<string, unknown>;
+				} catch {
+					return null;
+				}
+			};
+
+			const setCursor = (kind: "message" | "session", key: string, cursor: Record<string, unknown>): void => {
+				this.memory.database
+					.prepare(
+						`INSERT INTO index_cursors (source_kind, source_key, cursor_json, updated_at)
+						 VALUES (?, ?, ?, ?)
+						 ON CONFLICT(source_kind, source_key) DO UPDATE SET cursor_json = excluded.cursor_json, updated_at = excluded.updated_at`,
+					)
+					.run(kind, key, JSON.stringify(cursor), now());
+			};
+
+			const deleteCursor = (kind: "message" | "session", key: string): void => {
+				this.memory.database
+					.prepare("DELETE FROM index_cursors WHERE source_kind = ? AND source_key = ?")
+					.run(kind, key);
+			};
+
+			if (sources.includes("file")) {
+				const seenFile = new Set<string>();
+				for (const relativePath of listRepoEvidenceFiles(root)) {
+					const read = readFileEvidence({
+						root,
+						relativePath,
+						maxFileBytes,
+						denyPrefixes: this.options.denyPrefixes,
+					});
+					if (!read.ok) {
+						recordError(relativePath, read.errorKind, read.detail);
 						continue;
 					}
-					raw = redactSecrets(raw).text;
-					recordError(relativePath, "secret_redacted", `redacted:${patterns}`);
+					let raw = read.file.raw;
+					const findings = scanSecrets(raw);
+					if (findings.length > 0) {
+						const patterns = [...new Set(findings.map((finding) => finding.pattern))].join(",");
+						if ((this.options.secretMode ?? "skip") === "skip") {
+							recordError(relativePath, "secret_redacted", `skipped:${patterns}`);
+							continue;
+						}
+						raw = redactSecrets(raw).text;
+						recordError(relativePath, "secret_redacted", `redacted:${patterns}`);
+					}
+					const document = parseMarkdownDocument(
+						read.file.relativePath,
+						raw,
+						read.file.sha256,
+						read.file.updatedAt,
+					);
+					const passages = chunkPassages(document.content);
+					sourceCount += 1;
+					if (!upsert(document, passages)) skippedCount += 1;
+					seenFile.add(document.source.ref);
 				}
-				const document = parseMarkdownDocument(read.file.relativePath, raw, read.file.sha256, read.file.updatedAt);
-				const passages = chunkPassages(document.content);
-				sourceCount += 1;
-				if (!upsert(document, passages)) skippedCount += 1;
-				seenFile.add(document.source.ref);
+				if (mode === "full") this.prune(collectionId, "file", seenFile);
 			}
 
-			if (mode === "full") {
-				this.prune(collectionId, "file", seenFile);
+			if (sources.includes("message")) {
+				const controlDb = this.options.controlDb!;
+				const threads = listVisibleThreads(controlDb, this.options.userId);
+				const visibleThreadIds = new Set(threads.map((thread) => thread.id));
+				const existingByThread = new Map<string, string[]>();
+				for (const anchor of existingAnchors("message")) {
+					const threadId = threadIdFromAnchor(anchor);
+					if (!threadId) continue;
+					const list = existingByThread.get(threadId);
+					if (list) list.push(anchor);
+					else existingByThread.set(threadId, [anchor]);
+				}
+				for (const thread of threads) {
+					const cursor = parseMessageCursor(getCursor("message", thread.id));
+					const messages = listVisibleThreadMessages(controlDb, thread.id);
+					const visibleAnchors = new Set<string>();
+					const skippedAnchors: string[] = [];
+					let nextSeq = cursor.lastSeq;
+					let nextUpdatedAt = cursor.lastUpdatedAt;
+					for (const message of messages) {
+						const anchor = `message:${thread.id}#${message.id}`;
+						visibleAnchors.add(anchor);
+						if (message.seq > nextSeq) nextSeq = message.seq;
+						if (message.updated_at > nextUpdatedAt) nextUpdatedAt = message.updated_at;
+						const unchangedByCursor =
+							message.seq <= cursor.lastSeq &&
+							(cursor.lastUpdatedAt === 0 || message.updated_at < cursor.lastUpdatedAt);
+						if (mode === "incremental" && unchangedByCursor) continue;
+						sourceCount += 1;
+						const built = buildMessageEvidence(message, thread);
+						const document = prepareDocument(anchor, built.document);
+						if (!document) {
+							skippedAnchors.push(anchor);
+							continue;
+						}
+						if (!upsert(document, chunkPassages(document.content))) skippedCount += 1;
+					}
+					const stale = (existingByThread.get(thread.id) ?? []).filter((anchor) => !visibleAnchors.has(anchor));
+					deleteAnchors([...stale, ...skippedAnchors]);
+					setCursor("message", thread.id, { lastSeq: nextSeq, lastUpdatedAt: nextUpdatedAt });
+				}
+				for (const [threadId, anchors] of existingByThread) {
+					if (!visibleThreadIds.has(threadId)) {
+						deleteAnchors(anchors);
+						// A restored thread must be re-indexed from its first message, not skipped by a stale cursor.
+						deleteCursor("message", threadId);
+					}
+				}
+			}
+
+			if (sources.includes("session")) {
+				const controlDb = this.options.controlDb!;
+				const artifacts = listVisibleSessionArtifacts(controlDb, this.options.userId);
+				const seenSession = new Set<string>();
+				const skippedAnchors: string[] = [];
+				let lastSealedAt = 0;
+				let lastSessionId = "";
+				for (const row of artifacts) {
+					const anchor = `session:${row.session_id}`;
+					seenSession.add(anchor);
+					sourceCount += 1;
+					if (row.sealed_at > lastSealedAt || (row.sealed_at === lastSealedAt && row.session_id > lastSessionId)) {
+						lastSealedAt = row.sealed_at;
+						lastSessionId = row.session_id;
+					}
+					let built: ReturnType<typeof buildSessionEvidence>;
+					try {
+						built = buildSessionEvidence(row);
+					} catch (error) {
+						recordError(anchor, "parse_error", error instanceof Error ? error.message : String(error));
+						continue;
+					}
+					const document = prepareDocument(anchor, built.document);
+					if (!document) {
+						skippedAnchors.push(anchor);
+						continue;
+					}
+					if (!upsert(document, chunkPassages(document.content))) skippedCount += 1;
+				}
+				deleteAnchors([
+					...existingAnchors("session").filter((anchor) => !seenSession.has(anchor)),
+					...skippedAnchors,
+				]);
+				setCursor("session", "all", { lastSealedAt, lastSessionId });
 			}
 
 			const counts = {
 				file: this.countEvidence(collectionId, "file"),
+				message: this.countEvidence(collectionId, "message"),
+				session: this.countEvidence(collectionId, "session"),
 			};
 			const endedAt = now();
 			const status = errors.length > 0 ? "degraded" : "fresh";
 			const errorSummary = JSON.stringify({
 				byKind: errorCounts,
 				mode,
+				sources,
 			});
 			this.memory.database
 				.prepare(
@@ -272,7 +491,7 @@ export class MemoryIndexer {
 		}
 	}
 
-	private prune(collectionId: string, sourceKind: "file" | "control", seen: ReadonlySet<string>): void {
+	private prune(collectionId: string, sourceKind: EvidenceSourceKind, seen: ReadonlySet<string>): void {
 		const rows = this.memory.database
 			.prepare("SELECT anchor FROM evidence_items WHERE collection_id = ? AND source_kind = ?")
 			.all(collectionId, sourceKind) as unknown as { anchor: string }[];
@@ -293,7 +512,7 @@ export class MemoryIndexer {
 		}
 	}
 
-	private countEvidence(collectionId: string, sourceKind: "file" | "control"): number {
+	private countEvidence(collectionId: string, sourceKind: EvidenceSourceKind): number {
 		const row = this.memory.database
 			.prepare("SELECT COUNT(*) AS count FROM evidence_items WHERE collection_id = ? AND source_kind = ?")
 			.get(collectionId, sourceKind) as { count?: number } | undefined;

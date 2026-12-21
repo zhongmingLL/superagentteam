@@ -7,7 +7,7 @@ import { MemoryError } from "./errors.ts";
 export const MEMORY_DATABASE_FILE = "memory.db";
 export const DEFAULT_MEMORY_BUSY_TIMEOUT_MS = 5000;
 export const DEFAULT_MEMORY_MAX_FILE_BYTES = 512 * 1024;
-export const MEMORY_SCHEMA_VERSION = 1;
+export const MEMORY_SCHEMA_VERSION = 2;
 
 export interface MemoryDatabase {
 	readonly database: DatabaseSync;
@@ -30,7 +30,8 @@ interface SchemaMigrationRow {
 	applied_at: number;
 }
 
-const MEMORY_SCHEMA_STATEMENTS: readonly string[] = [
+/** v1 schema kept as-is for migration tests and for upgrading legacy memory.db files. */
+export const MEMORY_V1_SCHEMA_STATEMENTS: readonly string[] = [
 	`CREATE TABLE collections (
 		id TEXT PRIMARY KEY,
 		workspace_id TEXT NOT NULL,
@@ -149,6 +150,108 @@ const MEMORY_SCHEMA_STATEMENTS: readonly string[] = [
 	`CREATE INDEX idx_index_errors_run ON index_errors(run_id)`,
 ];
 
+// F109 migration 2 (additive): message/session sources + cursors. SQLite cannot
+// alter CHECK constraints, so evidence_items/index_runs are rebuilt with rowids
+// preserved (FTS + passages stay valid) while foreign keys are temporarily off.
+const MEMORY_V2_STATEMENTS: readonly string[] = [
+	"DROP TRIGGER IF EXISTS evidence_items_fts_ai",
+	"DROP TRIGGER IF EXISTS evidence_items_fts_ad",
+	"DROP TRIGGER IF EXISTS evidence_items_fts_au",
+	"DROP TABLE IF EXISTS evidence_fts",
+	`CREATE TABLE evidence_items_v2 (
+		anchor TEXT PRIMARY KEY,
+		workspace_id TEXT NOT NULL,
+		collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE RESTRICT,
+		kind TEXT NOT NULL CHECK (kind IN ('feature','decision','plan','lesson','architecture','thread','session','research','discussion','task','artifact','review','verification','merge')),
+		status TEXT NOT NULL CHECK (status IN ('active','done','archived','review','invalidated','superseded','drifted','stale','historical','retired')),
+		title TEXT NOT NULL,
+		summary TEXT,
+		keywords TEXT,
+		content TEXT,
+		source_kind TEXT NOT NULL CHECK (source_kind IN ('file','control','message','session')),
+		source_ref TEXT NOT NULL,
+		source_path TEXT,
+		source_hash TEXT NOT NULL,
+		source_updated_at INTEGER,
+		provenance_tier TEXT CHECK (provenance_tier IN ('authoritative','derived','soft_clue')),
+		provenance_source TEXT,
+		drill_down_json TEXT CHECK (drill_down_json IS NULL OR json_valid(drill_down_json)),
+		metadata_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(metadata_json)),
+		updated_at INTEGER NOT NULL,
+		CHECK ((source_kind = 'file' AND source_path IS NOT NULL) OR (source_kind IN ('control','message','session') AND source_path IS NULL)),
+		UNIQUE (workspace_id, source_kind, source_ref)
+	) STRICT`,
+	`INSERT INTO evidence_items_v2 (
+		rowid, anchor, workspace_id, collection_id, kind, status, title, summary, keywords, content,
+		source_kind, source_ref, source_path, source_hash, source_updated_at, provenance_tier,
+		provenance_source, drill_down_json, metadata_json, updated_at
+	)
+	SELECT rowid, anchor, workspace_id, collection_id, kind, status, title, summary, keywords, content,
+		source_kind, source_ref, source_path, source_hash, source_updated_at, provenance_tier,
+		provenance_source, drill_down_json, metadata_json, updated_at
+	FROM evidence_items`,
+	"DROP TABLE evidence_items",
+	"ALTER TABLE evidence_items_v2 RENAME TO evidence_items",
+	`CREATE VIRTUAL TABLE evidence_fts USING fts5(
+		title,
+		summary,
+		keywords,
+		content,
+		content='evidence_items',
+		content_rowid='rowid',
+		tokenize='trigram'
+	)`,
+	`CREATE TRIGGER evidence_items_fts_ai AFTER INSERT ON evidence_items BEGIN
+		INSERT INTO evidence_fts(rowid, title, summary, keywords, content)
+		VALUES (new.rowid, new.title, new.summary, new.keywords, new.content);
+	END`,
+	`CREATE TRIGGER evidence_items_fts_ad AFTER DELETE ON evidence_items BEGIN
+		INSERT INTO evidence_fts(evidence_fts, rowid, title, summary, keywords, content)
+		VALUES ('delete', old.rowid, old.title, old.summary, old.keywords, old.content);
+	END`,
+	`CREATE TRIGGER evidence_items_fts_au AFTER UPDATE ON evidence_items BEGIN
+		INSERT INTO evidence_fts(evidence_fts, rowid, title, summary, keywords, content)
+		VALUES ('delete', old.rowid, old.title, old.summary, old.keywords, old.content);
+		INSERT INTO evidence_fts(rowid, title, summary, keywords, content)
+		VALUES (new.rowid, new.title, new.summary, new.keywords, new.content);
+	END`,
+	"INSERT INTO evidence_fts(evidence_fts) VALUES('rebuild')",
+	"CREATE INDEX idx_evidence_workspace_kind ON evidence_items(workspace_id, kind, status)",
+	"CREATE INDEX idx_evidence_source ON evidence_items(source_kind, source_ref)",
+	"CREATE INDEX idx_evidence_collection ON evidence_items(collection_id)",
+	`CREATE TABLE index_runs_v2 (
+		id TEXT PRIMARY KEY,
+		workspace_id TEXT NOT NULL,
+		source_kind TEXT NOT NULL CHECK (source_kind IN ('file','control','message','session','mixed')),
+		mode TEXT NOT NULL DEFAULT 'incremental' CHECK (mode IN ('full','incremental')),
+		started_at INTEGER NOT NULL,
+		ended_at INTEGER,
+		status TEXT NOT NULL CHECK (status IN ('indexing','fresh','degraded','interrupted','failed')),
+		worker_pid INTEGER,
+		source_count INTEGER NOT NULL DEFAULT 0,
+		skipped_count INTEGER NOT NULL DEFAULT 0,
+		error_count INTEGER NOT NULL DEFAULT 0,
+		error_summary_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(error_summary_json) AND json_type(error_summary_json) = 'object')
+	) STRICT`,
+	`INSERT INTO index_runs_v2 (
+		rowid, id, workspace_id, source_kind, mode, started_at, ended_at, status, worker_pid,
+		source_count, skipped_count, error_count, error_summary_json
+	)
+	SELECT rowid, id, workspace_id, source_kind, mode, started_at, ended_at, status, worker_pid,
+		source_count, skipped_count, error_count, error_summary_json
+	FROM index_runs`,
+	"DROP TABLE index_runs",
+	"ALTER TABLE index_runs_v2 RENAME TO index_runs",
+	"CREATE INDEX idx_index_runs_latest ON index_runs(workspace_id, started_at DESC)",
+	`CREATE TABLE index_cursors (
+		source_kind TEXT NOT NULL CHECK (source_kind IN ('file','message','session')),
+		source_key TEXT NOT NULL,
+		cursor_json TEXT NOT NULL CHECK (json_valid(cursor_json) AND json_type(cursor_json) = 'object'),
+		updated_at INTEGER NOT NULL,
+		PRIMARY KEY (source_kind, source_key)
+	) STRICT`,
+];
+
 export function resolveMemoryDatabasePath(options: { path?: string; dataDir?: string } = {}): string {
 	const explicit = options.path ?? envValue(process.env, "MEMORY_DB");
 	if (explicit && explicit.trim() !== "") return explicit;
@@ -208,31 +311,74 @@ export function applyMemoryMigrations(database: DatabaseSync): number {
 	const rows = database
 		.prepare("SELECT version, name, applied_at FROM schema_migrations ORDER BY version")
 		.all() as unknown as SchemaMigrationRow[];
-	if (rows.length > 0 && rows[0]?.version !== 1) {
-		throw new MemoryError("memory_schema_ahead", "memory schema is not the expected v1");
-	}
-	if (rows.length > 1 || (rows.length === 1 && rows[0]?.name !== "memory-evidence-v1")) {
-		throw new MemoryError("memory_schema_ahead", "memory schema contains unknown migrations");
-	}
-	if (rows.length === 1) return 1;
-	database.exec("BEGIN IMMEDIATE");
-	try {
-		for (const statement of MEMORY_SCHEMA_STATEMENTS) database.exec(statement);
-		database
-			.prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (1, 'memory-evidence-v1', ?)")
-			.run(Date.now());
-		database.exec("COMMIT");
-	} catch (error) {
-		try {
-			database.exec("ROLLBACK");
-		} catch {
-			// Preserve the original migration failure.
+	const expected: readonly { version: number; name: string }[] = [
+		{ version: 1, name: "memory-evidence-v1" },
+		{ version: 2, name: "memory-evidence-v2" },
+	];
+	for (const row of rows) {
+		const match = expected.find((entry) => entry.version === row.version);
+		if (!match || match.name !== row.name || row.version > MEMORY_SCHEMA_VERSION) {
+			throw new MemoryError(
+				"memory_schema_ahead",
+				`memory schema contains unknown migration v${row.version} (${row.name})`,
+			);
 		}
-		throw new MemoryError("memory_schema_incomplete", `memory migration failed: ${String(error)}`, {
-			cause: error,
-		});
 	}
-	return 1;
+	if (rows.some((row, index) => row.version !== index + 1)) {
+		throw new MemoryError("memory_schema_ahead", "memory schema migrations are not contiguous (v1..vN)");
+	}
+	let version = rows.at(-1)?.version ?? 0;
+	if (version < 1) {
+		database.exec("BEGIN IMMEDIATE");
+		try {
+			for (const statement of MEMORY_V1_SCHEMA_STATEMENTS) database.exec(statement);
+			database
+				.prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (1, 'memory-evidence-v1', ?)")
+				.run(Date.now());
+			database.exec("COMMIT");
+			version = 1;
+		} catch (error) {
+			try {
+				database.exec("ROLLBACK");
+			} catch {
+				// Preserve the original migration failure.
+			}
+			throw new MemoryError("memory_schema_incomplete", `memory migration failed: ${String(error)}`, {
+				cause: error,
+			});
+		}
+	}
+	if (version < 2) {
+		// PRAGMA foreign_keys is a no-op inside a transaction: toggle it outside, then verify.
+		database.exec("PRAGMA foreign_keys = OFF");
+		try {
+			database.exec("BEGIN IMMEDIATE");
+			try {
+				for (const statement of MEMORY_V2_STATEMENTS) database.exec(statement);
+				database
+					.prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (2, 'memory-evidence-v2', ?)")
+					.run(Date.now());
+				const violations = database.prepare("PRAGMA foreign_key_check").all();
+				if (violations.length > 0) {
+					throw new Error(`foreign_key_check_failed: ${violations.length} row(s)`);
+				}
+				database.exec("COMMIT");
+				version = 2;
+			} catch (error) {
+				try {
+					database.exec("ROLLBACK");
+				} catch {
+					// Preserve the original migration failure.
+				}
+				throw new MemoryError("memory_schema_incomplete", `memory migration v2 failed: ${String(error)}`, {
+					cause: error,
+				});
+			}
+		} finally {
+			database.exec("PRAGMA foreign_keys = ON");
+		}
+	}
+	return version;
 }
 
 export function verifyMemorySchema(database: DatabaseSync): void {
@@ -245,6 +391,7 @@ export function verifyMemorySchema(database: DatabaseSync): void {
 		"passage_vectors",
 		"index_runs",
 		"index_errors",
+		"index_cursors",
 	];
 	const rows = database.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view')").all() as unknown as {
 		name: string;
@@ -265,7 +412,9 @@ export function verifyMemorySchema(database: DatabaseSync): void {
 
 function assertIsolation(database: DatabaseSync): { databaseCount: number; attached: string[] } {
 	const rows = database.prepare("PRAGMA database_list").all() as unknown as { name: string; file: string }[];
-	const attached = rows.map((row) => row.name).filter((name) => name !== "main" && name !== "temp");
+	// SQLite's implicit temp schema is not an attached database; PRAGMA foreign_key_check can materialize it.
+	const databases = rows.filter((row) => row.name !== "temp");
+	const attached = databases.map((row) => row.name).filter((name) => name !== "main");
 	if (attached.length > 0) {
 		throw new MemoryError(
 			"memory_isolation_violation",
@@ -275,7 +424,7 @@ function assertIsolation(database: DatabaseSync): { databaseCount: number; attac
 			},
 		);
 	}
-	return { databaseCount: rows.length, attached: [] };
+	return { databaseCount: databases.length, attached: [] };
 }
 
 export function openMemoryDatabase(options: OpenMemoryDatabaseOptions = {}): MemoryDatabase {

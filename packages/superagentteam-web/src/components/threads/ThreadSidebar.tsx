@@ -1,6 +1,7 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
+import { NeedsMeNavItem } from "@/components/approvals/NeedsMeNavItem";
 import { Icon } from "@/components/ui/Icon";
 import { useNewThreadDialog } from "@/domains/thread/dialog-store";
 import { listThreadProjects } from "@/domains/thread/projects";
@@ -167,6 +168,7 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 					<Icon name="clock" size={16} />
 					<span>Schedule</span>
 				</Link>
+				<NeedsMeNavItem variant="mobile" onNavigate={onClose} />
 				<Link
 					to="/settings"
 					className={settingsActive ? "is-active" : ""}

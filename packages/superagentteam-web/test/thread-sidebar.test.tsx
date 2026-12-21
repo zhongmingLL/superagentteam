@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ThreadSidebar } from "@/components/threads/ThreadSidebar";
 import { useAgentStore } from "@/domains/agent/store";
+import { useApprovalsStore } from "@/domains/approvals/store";
 import type { ThreadView } from "@/domains/thread/api";
 import { useNewThreadDialog } from "@/domains/thread/dialog-store";
 import { useThreadStore } from "@/domains/thread/store";
@@ -26,6 +27,10 @@ function thread(overrides: Partial<ThreadView> = {}): ThreadView {
 
 afterEach(() => {
 	useAgentStore.setState({ agents: [], status: "ready", error: undefined });
+	useApprovalsStore.setState({
+		counts: { open: 0, unread: 0, settled: 0 },
+		mentionCounts: { open: 0, unread: 0, settled: 0 },
+	});
 	useThreadStore.setState({
 		threads: [],
 		status: "ready",
@@ -77,6 +82,26 @@ describe("thread sidebar", () => {
 		);
 
 		expect(screen.getByLabelText("3 条未读")).toHaveTextContent("3");
+	});
+
+	it("adds Needs Me to the mobile drawer nav with its count badge", () => {
+		useApprovalsStore.setState({
+			counts: { open: 2, unread: 1, settled: 0 },
+			mentionCounts: { open: 1, unread: 0, settled: 0 },
+		});
+		const onClose = vi.fn();
+		render(
+			<MemoryRouter>
+				<ThreadSidebar open onClose={onClose} />
+			</MemoryRouter>,
+		);
+
+		const nav = screen.getByRole("navigation", { name: "移动端导航" });
+		const needsMe = within(nav).getByRole("link", { name: /Needs Me/ });
+		expect(needsMe).toHaveAttribute("href", "/needs-me");
+		expect(within(needsMe).getByLabelText("3 项待处理")).toHaveTextContent("3");
+		fireEvent.click(needsMe);
+		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 
 	it("opens thread settings and updates pin and favorite", async () => {

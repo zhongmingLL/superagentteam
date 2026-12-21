@@ -5541,6 +5541,7 @@ svg {
 
 	.st-sidebar-mobile-nav a,
 	.st-sidebar-mobile-nav button {
+		position: relative;
 		flex: 0 0 calc((100% - 12px) / 4);
 		min-width: 0;
 		scroll-snap-align: start;

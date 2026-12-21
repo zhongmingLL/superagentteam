@@ -6,7 +6,7 @@ doc_kind: spec
 status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-11
-updated: 2026-12-21
+updated: 2026-12-22
 source_decision: "operator 2026-12-10/11 mission: 调研 Clowder F246/F310，设计并在 SAT 实现 F090；设计 gate 通过后再写产品代码"
 ---
 
@@ -667,7 +667,8 @@ v1 的 “revoke” 只指 **requester 撤回 open request**（withdraw）。`ac
 
 - `App.tsx` 新增 `/needs-me` route（AppShell 内）。
 - AppShell 顶栏/侧栏新增 `Needs Me` 入口 + count badge（v1 15s polling summary；
-  进入页面/窗口 focus 时立即刷新）。
+  进入页面/窗口 focus 时立即刷新）；移动端 `ThreadSidebar` 抽屉导航同样提供
+  `Needs Me` 入口 + count badge。
 - `/needs-me?approval=<id>` 可直接选中某条 detail（Needs Me 内部跳转用）。
 - ThreadPage 的 ApprovalCard “Open in Needs Me” → `/needs-me?approval=<id>`。
 
@@ -900,8 +901,10 @@ v1 的 “revoke” 只指 **requester 撤回 open request**（withdraw）。`ac
   断言 receipt message + wake + agent 下一 turn 读到 receipt（`APPROVAL_WAKE_ACK`）。
 - U: implemented `packages/superagentteam-web/e2e/tests/f090-needs-me.spec.ts` +
   `packages/superagentteam-web/test/approval-card.test.tsx` +
-  `packages/superagentteam-web/test/needs-me-page.test.tsx` — 真实 thread/Needs Me 页面；
-  approve、exact return、空态、页面壳与 tabs 一致性；1440/390 截图在 `docs/design/F090/`。
+  `packages/superagentteam-web/test/needs-me-page.test.tsx` +
+  `packages/superagentteam-web/test/thread-sidebar.test.tsx` — 真实 thread/Needs Me 页面；
+  approve、exact return、空态、页面壳与 tabs 一致性、移动抽屉入口；1440/390 截图在
+  `docs/design/F090/`。
 - P: n/a — isolated temp stack + mock Anthropic provider；没有外部 provider / 发布路径。
 
 > U 层在“用户能在 Hub 看见/操作”时必填；`n/a` 必须写 reason。
@@ -1179,6 +1182,23 @@ operator 决定重开 F090，v1 已合入的部分保持不回退：
   `f090-needs-me-390.png`。
 - 验证：web 单测 67 files / 397 tests passed；`f090-needs-me.spec.ts` Playwright 3/3
   passed；`npm run check:web` 与 `npm --workspace @superagentteam/web run build` pass。
+
+### Mobile drawer nav entry bugfix（2026-12-22）
+
+- operator 反馈手机端找不到 Needs Me：≤900px 隐藏桌面 `NavRail`，移动端
+  `ThreadSidebar` 抽屉导航（`st-sidebar-mobile-nav`）只有 Threads / Schedule /
+  Settings / Tasks(disabled) / Memory，漏了 F090 入口。
+- 修复：`NeedsMeNavItem` 增加 `variant="rail" | "mobile"` 与 `onNavigate`，共用
+  active / counts / badge 逻辑；移动端插在 Schedule 后（与桌面 NavRail 顺序一致），
+  点击后调用 `onClose` 收起抽屉；移动导航项增加 `position: relative` 让共享
+  `.st-nav-badge` 正常定位。
+- 回归测试：`thread-sidebar.test.tsx` 断言移动导航 `Needs Me` 链接、合并计数 badge
+  (`3 项待处理`) 与 `onClose`；`f090-needs-me.spec.ts` 新增 390px Playwright 流程
+  （抽屉 → Needs Me → `/needs-me`）并重拍
+  `docs/design/F090/f090-needs-me-mobile-drawer-390.png`；F086 移动抽屉回归 2/2
+  并同步 `mobile-drawer-nav-390.png` / `mobile-drawer-nav-scrolled-390.png`。
+- 验证：web 单测 68 files / 402 tests passed；`f090-needs-me.spec.ts` 4/4 passed；
+  F086 mobile e2e 2/2 passed；`npm run check:web` 与 web build pass。
 
 ## 20. Sources
 

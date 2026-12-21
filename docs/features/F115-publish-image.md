@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F115]
 related_features: [superagentteam/F089, superagentteam/F079, superagentteam/F058]
 topics: [image, attachment, a2a-tool, artifacts, agent-proactive]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-22
 updated: 2026-12-22
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-22：1-5 都做，建 5 个 task，连续完�
 
 # F115: 发布图片 — agent 把本地图片持久发布到 thread
 
-> **Status: in-progress** — 依赖 F089（Agent 主动能力 P1 #3）；Clowder 参考 `cat_cafe_publish_image`。
+> **Status: implemented** — 依赖 F089（Agent 主动能力 P1 #3）；Clowder 参考 `cat_cafe_publish_image`。
 
 ## Why
 
@@ -61,7 +61,7 @@ UI 验证 / 真实入口证据需要把截图或设计图直接放进 thread 给
   AttachmentStore 可读回原 bytes，thread artifacts 投影出 image artifact。
 - [x] AC-5：同一 `piExtToolCallId` 重放返回 `replayed: true`，消息与附件不重复；changeBus 发布
   messages/thread。
-- [ ] AC-6：daemon 定向测试、`npm run check`、`build:offline` 全绿；非作者 review。
+- [x] AC-6：daemon 定向测试、`npm run check`、`build:offline` 全绿；非作者 review。
 
 ## AC-E2E
 
@@ -99,4 +99,13 @@ UI 验证 / 真实入口证据需要把截图或设计图直接放进 thread 给
   tool surface / credential / control / guideline / L0 全接线。
 - 本地验证：`f115-publish-image.test.ts`（surface / 成功发布+artifact / 幂等 / 校验）；
   daemon 全量 168 files / 1122 tests、`npm run check`、`build:offline` 全绿。
-- 非作者 review、CI、合入、runtime 部署：待回填。
+- 非作者 review：PR #593 exact HEAD `fac08f41889563024b48d1d929a93e7d8c8478ea`，砚砚 approve，
+  无 P1/P2；3 条非阻塞 P3（`readFileSync` 8MB 全量内存峰值；replay 元数据不校验源文件变更；
+  `publishedImage.path` 为发布时快照）。
+- CI：7/7 run `50869044434`（changes / verify / tests / supply-chain / mcp-conformance /
+  e2e-browser / build-check-test）全绿；base 经 #594 前进后 normal merge `cb43ee1f5`（仅
+  BACKLOG/README 邻近行冲突，双方保留，continuity comment 已留）。
+- 合入：PR #593 merged `5aef533682efb9349a1b39f198eab0fb1a4bd046`；post-merge push CI `50871530991`。
+- Runtime 部署：`5aef533682efb9349a1b39f198eab0fb1a4bd046`，bootSequence 302，health ready，
+  web 200，`runtime status --check-write` ok；无 migration；部署前备份
+  `f018.db.bak-f115-runtime-20261221T1840Z`，integrity ok。

@@ -24,10 +24,11 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 > （trajectory `sopTrace`、Hub 展示、`sop.*` 日志事件、`check:sop-doc-sync`）与 022 口径对齐已合入并部署；predicate 运行期求值器与
 > v0.9.0 compliance eval 仍未实现。实现状态以 `docs/features/F111-sop-observability.md` 为准。
 >
-> **2026-12-21 F112 更新（PR #582 merged `4d6b62d`）：** agent `propose_thread` 已合入并部署
-> （`superagentteam_propose_thread` 只创建 F090 审批卡；operator 批准后 materialize thread + requester seed +
-> preferredAgents + 首位 routable preferred agent 一次 seed wake；无 migration）；A2A worker tools 更新为
-> 32 A2A + rich block = 33。实现状态以 `docs/features/F112-propose-thread.md` 为准。
+> **2026-12-21/22 F112 更新（Phase 1 PR #582 merged `4d6b62d`；Phase 2 PR #585 merged `22e62a5a6`）：**
+> agent `propose_thread` 已合入并部署；Phase 2 对齐 Clowder F128 核心语义（approval-time edit / revision request /
+> parentThreadId / reportingMode / declaredWorkMode / seed 主 Thread 回报头 / `#ideate` 并行 wake / pinned；
+> migration 030），明确不照搬 Groups / task custody / text-@ fallback；A2A worker tools 为 32 A2A + rich block = 33。
+> 实现状态以 `docs/features/F112-propose-thread.md` 为准。
 >
 > **调研口径：**
 > - Clowder（local reference @ `e30a5c696`，2026-12-05）：`docs/SOP.md`（553 行，7 stage + 风险路由 + Co-Creation Docs/Artifact-only/Hotfix/Full Sync 车道）、
@@ -71,7 +72,8 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 ## 2. SAT 现状对照（2026-12-21）
 
-> 基准：`superagentteam-work` @ `4d6b62d`（F112 merge；F111 closeout `cc479b282` / 代码 merge `ff7f7ecd1`）。
+> 基准：`superagentteam-work` @ `22e62a5a6`（F112 Phase 2 merge；Phase 1 `4d6b62d`；F111 closeout `cc479b282` /
+> 代码 merge `ff7f7ecd1`）。
 > F095–F112（含 F104.2 / F106–F112）已合入并部署；下表按当前代码与文档复核，不沿用旧状态。
 
 ### 2.1 Clowder 动作面 → SAT 现状
@@ -99,7 +101,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 | 文档导出 / 图片发布 | ❌ | 有 rich block / artifacts / workspace 文件；无文档导出 / 图片发布工具 |
 | 预览 / 工作区打开 | 🟡 | Hub 有 Workspace / 预览（F057/F065/F070/F071）；agent 无主动打开/预览工具 |
 | Session handoff | 🟡 | 系统自动 seal + continuation capsule；无 agent 主动 `propose_session_handoff` |
-| Thread 提议 / 投票 | 🟡 提议已补（F112），投票仍缺 | F112：`superagentteam_propose_thread` 只创建 F090 审批卡（`proposal.kind="thread"`），operator 批准后 materialize thread + requester seed + preferredAgents + 首位 routable preferred agent 一次 seed wake；无 `start_vote` |
+| Thread 提议 / 投票 | 🟡 提议已补（F112 Phase 2），投票仍缺 | F112 Phase 1 + Phase 2：`superagentteam_propose_thread` → F090 审批卡；operator 可批准前编辑（overrides）或要求修改（revision request）；批准后 materialize thread（parentThreadId / reportingMode / declaredWorkMode / preferredAgents / pinned）+ requester seed（主 Thread 回报头 + routing credentials）+ 首位 routable seed wake（显式 `#ideate` 并行唤醒全部）；无 `start_vote` |
 | SOP 观测 / 评测 | 🟡 观测已补（F111），评测仍缺 | F111：`SopTurnTrace` 已由 `/api/thread-trajectory` / `/api/invocation-trajectory` 暴露并在 Hub `TrajectoryPane` 展示；`sop.binding_resolved` / `sop.plan_resolved` / `sop.plan_invalid` / `sop.drift_detected` / `sop.rebound` 经既有 `A2ALog` 写本地 JSONL 日志；`check:sop-doc-sync` 已纳入 `npm run check`。仍无 predicate 运行期求值器；v0.9.0 compliance eval 未重跑（现有记录仅 v0.1.0） |
 
 ### 2.2 022 原缺口清单（G1–G8）复核
@@ -176,4 +178,5 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 - 2026-12-21 F111 SOP 可观测 + 022 口径对齐收口：PR #578 merged `ff7f7ecd1`（reviewed exact HEAD `0d7fade50`，砚砚 approve 无 P1/P2；CI 7/7 run `50811199986`）；post-merge push CI `50813035714` attempt 2 success；runtime 已部署 `ff7f7ecd1`（bootSequence 290，health ready，web 200，`--check-write` ok；备份 `f018.db.bak-f111-runtime-20261221T1338Z`）；不把 predicate evaluator / v0.9.0 compliance eval 算入本次交付。
 - 2026-12-21 F111 后复核：基准更新到 `cc479b282`；修正 A2A worker tools 为 31 A2A + rich block = 32；补充 memory graph/`retain_memory_callback`、review owner-fact / skill-consumption、fresh-context subagent、F303 / Clowder 额外 predicate 边界。
 - 2026-12-21 F112 Thread 提议收口：`superagentteam_propose_thread` 合入 PR #582（merge `4d6b62d`，reviewed exact HEAD `46a726408`，砚砚 approve 无 P1/P2；CI 7/7 run `50823910887`；post-merge push CI `50825024157` success）；runtime 已部署 `4d6b62d66`（bootSequence 292；备份 `f018.db.bak-f112-runtime-20261221T1442Z`）；P1 Agent 主动能力剩 `start_vote` / `workspace_navigate` / `preview_open` / `generate_document` / `publish_image` / `propose_session_handoff`。
+- 2026-12-22 F112 Phase 2（重开）收口：`propose_thread` 对齐 Clowder F128 核心语义（approval-time edit / revision request / parentThreadId / reportingMode / declaredWorkMode / 主 Thread 回报头 / #ideate / pinned）；PR #585 merged `22e62a5a6`（reviewed exact HEAD `2c6fa6ec4`，砚砚 approve 无 P1/P2；CI 7/7 run `50846312845`；post-merge push CI `50847044311` success）；migration 030；runtime bootSequence 298；备份 `f018.db.bak-f112p2-runtime-20261221T1632Z`。
 - 待 operator 拍板 §4 #3（F089 / F093 close 双门）后，按 §4 #2 → #4 推进，并把结果回写本文件与 `0022`。

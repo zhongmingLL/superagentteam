@@ -1,11 +1,13 @@
 import type {
 	ApprovalDecisionResult,
 	ApprovalItem,
+	ApprovalRevisionInput,
 	ApprovalWakeResult,
 	MentionCounts,
 	NeedsMeCounts,
 	NeedsMeCoverage,
 	NeedsMeSummaryResponse,
+	ThreadProposalOverrides,
 } from "@superagentteam/shared/types";
 import { create } from "zustand";
 
@@ -36,7 +38,16 @@ export interface ApprovalsState {
 	loadThread(threadId: string): Promise<boolean>;
 	select(approvalId: string | null): void;
 	setIncludeSettled(value: boolean): Promise<boolean>;
-	decide(approvalId: string, decision: "accepted" | "rejected", reason?: string): Promise<ApprovalDecisionResult>;
+	decide(
+		approvalId: string,
+		decision: "accepted" | "rejected",
+		reason?: string,
+		overrides?: ThreadProposalOverrides,
+	): Promise<ApprovalDecisionResult>;
+	requestRevision(
+		approvalId: string,
+		input: ApprovalRevisionInput,
+	): Promise<{ approval: ApprovalItem; messageId: string }>;
 	notify(approvalId: string): Promise<ApprovalWakeResult>;
 	materialize(approvalId: string): Promise<ApprovalItem>;
 	markSeen(approvalId: string): Promise<void>;
@@ -48,12 +59,21 @@ function message(error: unknown, fallback: string): string {
 }
 
 export function createApprovalsStore(deps: {
-	api: Pick<ApprovalApi, "needsMe" | "summary" | "listThread" | "decide" | "notify" | "markSeen" | "materialize">;
+	api: Pick<
+		ApprovalApi,
+		"needsMe" | "summary" | "listThread" | "decide" | "requestRevision" | "notify" | "markSeen" | "materialize"
+	>;
 }) {
 	return create<ApprovalsState>((set, get) => {
 		const pendingDecisions = new Map<
 			string,
-			{ operationId: string; decision: "accepted" | "rejected"; reason: string; expectedRevision: number }
+			{
+				operationId: string;
+				decision: "accepted" | "rejected";
+				reason: string;
+				overridesKey: string;
+				expectedRevision: number;
+			}
 		>();
 		const replaceItem = (approval: ApprovalItem): void => {
 			set((state) => ({
@@ -161,28 +181,32 @@ export function createApprovalsStore(deps: {
 				return get().load({ includeSettled: value });
 			},
 
-			async decide(approvalId, decision, reason) {
+			async decide(approvalId, decision, reason, overrides) {
 				const item =
 					get().items.find((candidate) => candidate.approvalId === approvalId) ??
 					get().threadApprovals.find((candidate) => candidate.approvalId === approvalId);
 				if (!item) throw new Error("审批不存在或已变化");
 				const reasonText = reason?.trim() ?? "";
+				const overridesKey = overrides ? JSON.stringify(overrides) : "";
 				const pending = pendingDecisions.get(approvalId);
 				const sameIntent =
 					pending !== undefined &&
 					pending.decision === decision &&
 					pending.reason === reasonText &&
+					pending.overridesKey === overridesKey &&
 					pending.expectedRevision === item.revision;
 				const operationId = sameIntent ? pending.operationId : crypto.randomUUID();
 				pendingDecisions.set(approvalId, {
 					operationId,
 					decision,
 					reason: reasonText,
+					overridesKey,
 					expectedRevision: item.revision,
 				});
 				const result = await deps.api.decide(approvalId, {
 					decision,
 					...(reasonText !== "" ? { reason: reasonText } : {}),
+					...(overrides ? { overrides } : {}),
 					expectedRevision: item.revision,
 					operationId,
 				});
@@ -197,6 +221,12 @@ export function createApprovalsStore(deps: {
 					},
 				}));
 				void get().refreshSummary();
+				return result;
+			},
+
+			async requestRevision(approvalId, input) {
+				const result = await deps.api.requestRevision(approvalId, input);
+				replaceItem(result.approval);
 				return result;
 			},
 

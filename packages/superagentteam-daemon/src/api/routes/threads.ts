@@ -3,6 +3,8 @@ import { statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isAbsolute } from "node:path";
 import type {
+	DeclaredWorkMode,
+	ReportingMode,
 	StoredMessage,
 	Thread,
 	ThreadGoal,
@@ -38,6 +40,9 @@ export interface ThreadView {
 	favoritedAt?: number | null;
 	labels?: string[];
 	preferredAgents?: string[];
+	parentThreadId?: string | null;
+	reportingMode?: ReportingMode;
+	declaredWorkMode?: DeclaredWorkMode;
 	goal?: ThreadGoal;
 	sopBinding?: ThreadSopBinding;
 	unreadCount: number;
@@ -71,6 +76,9 @@ function toView(thread: Thread, unreadCount = 0): ThreadView {
 		favoritedAt: thread.favoritedAt ?? null,
 		labels: thread.labels ?? [],
 		preferredAgents: thread.preferredAgents ?? [],
+		parentThreadId: thread.parentThreadId ?? null,
+		...(thread.reportingMode ? { reportingMode: thread.reportingMode } : {}),
+		...(thread.declaredWorkMode ? { declaredWorkMode: thread.declaredWorkMode } : {}),
 		...(thread.goal ? { goal: thread.goal } : {}),
 		...(thread.sopBinding ? { sopBinding: thread.sopBinding } : {}),
 		unreadCount,

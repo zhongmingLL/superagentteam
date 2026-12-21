@@ -1,4 +1,15 @@
-import type { ApprovalItem } from "@superagentteam/shared/types";
+import type {
+	ApprovalItem,
+	DeclaredWorkMode,
+	ReportingMode,
+	ThreadProposal,
+	ThreadProposalOverrides,
+} from "@superagentteam/shared/types";
+import {
+	DECLARED_WORK_MODES,
+	REPORTING_MODES,
+	suggestedReportingModeForWorkMode,
+} from "@superagentteam/shared/types";
 import { useState } from "react";
 
 import { MarkdownContent } from "@/components/chat/MarkdownContent";
@@ -9,7 +20,12 @@ export type ApprovalDecisionChoice = "accepted" | "rejected";
 export interface ApprovalCardProps {
 	approval: ApprovalItem;
 	variant?: "thread" | "detail";
-	onDecide?: (decision: ApprovalDecisionChoice, reason?: string) => Promise<void>;
+	onDecide?: (
+		decision: ApprovalDecisionChoice,
+		reason?: string,
+		overrides?: ThreadProposalOverrides,
+	) => Promise<void>;
+	onRequestRevision?: (instruction: string) => Promise<void>;
 	onOpenNeedsMe?: () => void;
 	onJumpToMessage?: (messageId: string) => void;
 	onOpenThread?: (threadId: string) => void;
@@ -25,6 +41,29 @@ const ACTION_KIND_LABEL = {
 	external: "外部副作用",
 } as const;
 const RISK_LABEL = { low: "低风险", medium: "中风险", high: "高风险" } as const;
+const REPORTING_MODE_LABEL: Record<ReportingMode, string> = {
+	none: "autonomous（无强制回报）",
+	"final-only": "final-only（完成后一次总结）",
+	"state-transitions": "state-transitions（阶段回报）",
+	"blocking-ack": "blocking-ack（阻塞等 ack）",
+};
+const DECLARED_WORK_MODE_LABEL: Record<DeclaredWorkMode, string> = {
+	subtask: "subtask（跟随来源对话）",
+	parallel: "parallel（同组并行）",
+	investigation: "investigation（一次性调查）",
+	standalone: "standalone（独立推进）",
+};
+
+interface ThreadEditState {
+	title: string;
+	projectPath: string;
+	parentThreadId: string;
+	preferredAgents: string;
+	initialMessage: string;
+	reportingMode: ReportingMode;
+	declaredWorkMode: DeclaredWorkMode | "";
+	pinned: boolean;
+}
 
 function statusLabel(approval: ApprovalItem): string {
 	if (approval.resolution === "open") return "待决定";
@@ -51,30 +90,90 @@ function statusTone(approval: ApprovalItem): string {
 	return approval.closedReason ?? "closed";
 }
 
+function initialThreadEdit(approval: ApprovalItem, proposal: ThreadProposal): ThreadEditState {
+	return {
+		title: approval.title,
+		projectPath: proposal.projectPath,
+		parentThreadId: proposal.parentThreadId ?? approval.source.threadId,
+		preferredAgents: proposal.preferredAgents.join(", "),
+		initialMessage: proposal.initialMessage ?? "",
+		reportingMode: proposal.reportingMode ?? suggestedReportingModeForWorkMode(proposal.declaredWorkMode),
+		declaredWorkMode: proposal.declaredWorkMode ?? "",
+		pinned: proposal.suggestedPinned === true,
+	};
+}
+
+function buildThreadOverrides(
+	approval: ApprovalItem,
+	proposal: ThreadProposal,
+	edits: ThreadEditState,
+): ThreadProposalOverrides | undefined {
+	const overrides: ThreadProposalOverrides = {};
+	const title = edits.title.trim();
+	if (title !== approval.title) overrides.title = title;
+	const projectPath = edits.projectPath.trim();
+	if (projectPath !== proposal.projectPath) overrides.projectPath = projectPath;
+	const baseParent = proposal.parentThreadId ?? approval.source.threadId;
+	const parentThreadId = edits.parentThreadId.trim();
+	if (parentThreadId !== baseParent) overrides.parentThreadId = parentThreadId;
+	const agents = [
+		...new Set(
+			edits.preferredAgents
+				.split(",")
+				.map((item) => item.trim())
+				.filter((item) => item !== ""),
+		),
+	];
+	if (JSON.stringify(agents) !== JSON.stringify(proposal.preferredAgents)) overrides.preferredAgents = agents;
+	const initial = edits.initialMessage.trim();
+	if (initial !== (proposal.initialMessage ?? "")) overrides.initialMessage = initial === "" ? null : initial;
+	const baseReporting = proposal.reportingMode ?? suggestedReportingModeForWorkMode(proposal.declaredWorkMode);
+	if (edits.reportingMode !== baseReporting) overrides.reportingMode = edits.reportingMode;
+	const baseWorkMode = proposal.declaredWorkMode ?? "";
+	if (edits.declaredWorkMode !== baseWorkMode && edits.declaredWorkMode !== "") {
+		overrides.declaredWorkMode = edits.declaredWorkMode;
+	}
+	const basePinned = proposal.suggestedPinned === true;
+	if (edits.pinned !== basePinned) overrides.pinned = edits.pinned;
+	return Object.keys(overrides).length > 0 ? overrides : undefined;
+}
+
 export function ApprovalCard({
 	approval,
 	variant = "thread",
 	onDecide,
+	onRequestRevision,
 	onOpenNeedsMe,
 	onJumpToMessage,
 	onOpenThread,
 	onNotify,
 	onMaterialize,
 }: ApprovalCardProps) {
-	const [mode, setMode] = useState<"idle" | "approve" | "reject">("idle");
+	const [mode, setMode] = useState<"idle" | "approve" | "reject" | "revise">("idle");
 	const [reason, setReason] = useState("");
+	const [revisionInstruction, setRevisionInstruction] = useState("");
+	const [revisionNotice, setRevisionNotice] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [notifyState, setNotifyState] = useState<string | null>(null);
 	const [materializing, setMaterializing] = useState(false);
 	const [materializeError, setMaterializeError] = useState<string | null>(null);
+	const [edit, setEdit] = useState<ThreadEditState | null>(null);
 	const open = approval.resolution === "open";
 	const decided = approval.resolution === "accepted" || approval.resolution === "rejected";
 	const requester = approval.requester.displayName ?? approval.requester.agentId;
 	const receiptMessageId = approval.receiptMessageId;
 	const originMessageId = approval.navigation.originMessageId;
 	const materializedRef = approval.materialization?.ref;
-	const isThreadProposal = approval.proposal?.kind === "thread";
+	const threadProposal = approval.proposal?.kind === "thread" ? approval.proposal : null;
+	const isThreadProposal = threadProposal !== null;
+
+	const startApprove = (): void => {
+		if (threadProposal) setEdit(initialThreadEdit(approval, threadProposal));
+		setReason("");
+		setError(null);
+		setMode("approve");
+	};
 
 	const submit = async (decision: ApprovalDecisionChoice): Promise<void> => {
 		if (!onDecide || submitting) return;
@@ -82,14 +181,46 @@ export function ApprovalCard({
 			setError("拒绝需要写一个理由，requester 才能知道下一步怎么改。");
 			return;
 		}
+		let overrides: ThreadProposalOverrides | undefined;
+		if (decision === "accepted" && threadProposal && edit) {
+			if (edit.title.trim() === "" || edit.projectPath.trim() === "" || edit.parentThreadId.trim() === "") {
+				setError("标题、项目路径和父 Thread 不能为空。");
+				return;
+			}
+			overrides = buildThreadOverrides(approval, threadProposal, edit);
+		}
 		setSubmitting(true);
 		setError(null);
 		try {
-			await onDecide(decision, reason.trim() === "" ? undefined : reason.trim());
+			const note = reason.trim() === "" ? undefined : reason.trim();
+			if (overrides !== undefined) await onDecide(decision, note, overrides);
+			else await onDecide(decision, note);
 			setMode("idle");
 			setReason("");
+			setEdit(null);
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : "提交审批决定失败");
+		} finally {
+			setSubmitting(false);
+		}
+	};
+
+	const submitRevision = async (): Promise<void> => {
+		if (!onRequestRevision || submitting) return;
+		const instruction = revisionInstruction.trim();
+		if (instruction === "") {
+			setError("请填写要 requester 修改的内容。");
+			return;
+		}
+		setSubmitting(true);
+		setError(null);
+		try {
+			await onRequestRevision(instruction);
+			setMode("idle");
+			setRevisionInstruction("");
+			setRevisionNotice("已发送修改请求；requester 会被唤醒并按指示重提。");
+		} catch (cause) {
+			setError(cause instanceof Error ? cause.message : "发送修改请求失败");
 		} finally {
 			setSubmitting(false);
 		}
@@ -172,19 +303,34 @@ export function ApprovalCard({
 					)}
 				</section>
 			) : null}
-			{approval.proposal?.kind === "thread" ? (
+			{threadProposal ? (
 				<section className="st-approval-proposal">
 					<h4>新 Thread 提案</h4>
-					<p>项目：{approval.proposal.projectPath}</p>
+					<p>项目：{threadProposal.projectPath}</p>
+					<p>父 Thread：{threadProposal.parentThreadId ?? approval.source.threadId}</p>
 					<p>
 						首选 Agent：
-						{approval.proposal.preferredAgents.length > 0
-							? approval.proposal.preferredAgents.join("、")
+						{threadProposal.preferredAgents.length > 0
+							? threadProposal.preferredAgents.join("、")
 							: "未指定（仅保留 seed 消息）"}
 					</p>
+					<p>协作方式：{threadProposal.declaredWorkMode ? DECLARED_WORK_MODE_LABEL[threadProposal.declaredWorkMode] : "未声明"}</p>
+					<p>
+						回报模式：
+						{REPORTING_MODE_LABEL[
+							threadProposal.reportingMode ?? suggestedReportingModeForWorkMode(threadProposal.declaredWorkMode)
+						]}
+					</p>
+					<p>置顶建议：{threadProposal.suggestedPinned === true ? "建议置顶" : "不置顶"}</p>
 					<p>来源：{approval.source.threadTitle ?? approval.source.threadId}</p>
-					{approval.proposal.initialMessage ? (
-						<pre className="st-approval-proposal-content">{approval.proposal.initialMessage}</pre>
+					{threadProposal.initialMessage ? (
+						<pre className="st-approval-proposal-content">{threadProposal.initialMessage}</pre>
+					) : null}
+					{approval.appliedOverrides ? (
+						<p>批准时已修改：{Object.keys(approval.appliedOverrides).join("、")}</p>
+					) : null}
+					{approval.revisionRequest ? (
+						<p>最新修改要求：{approval.revisionRequest.instruction}</p>
 					) : null}
 				</section>
 			) : null}
@@ -253,16 +399,14 @@ export function ApprovalCard({
 			) : null}
 			{open && onDecide ? (
 				<section className="st-approval-decision" aria-live="polite">
+					{revisionNotice ? (
+						<p className="st-approval-notice" role="status">
+							{revisionNotice}
+						</p>
+					) : null}
 					{mode === "idle" ? (
 						<div className="st-approval-actions">
-							<button
-								type="button"
-								className="st-button"
-								onClick={() => {
-									setMode("approve");
-									setError(null);
-								}}
-							>
+							<button type="button" className="st-button" onClick={startApprove}>
 								批准
 							</button>
 							<button
@@ -275,17 +419,118 @@ export function ApprovalCard({
 							>
 								拒绝
 							</button>
+							{threadProposal && onRequestRevision ? (
+								<button
+									type="button"
+									className="st-link-button"
+									onClick={() => {
+										setMode("revise");
+										setError(null);
+									}}
+								>
+									要求修改
+								</button>
+							) : null}
 						</div>
 					) : null}
 					{mode === "approve" ? (
 						<div className="st-approval-confirm">
 							<p className="st-approval-caution">
-								{isThreadProposal
-									? "批准后系统会创建新 Thread；请确认标题、项目归属和首选 Agent 正确。"
+								{threadProposal
+									? "批准后系统会创建新 Thread；请确认标题、项目归属、父 Thread、首选 Agent 和回报模式正确；下方可直接修改。"
 									: approval.proposal?.kind === "scheduler"
 										? "批准后系统会执行定时任务变更；请确认触发时间与目标正确。"
 										: "批准只记录决定，不会自动执行；requester 仍要自己执行并核对结果。"}
 							</p>
+							{threadProposal && edit ? (
+								<div className="st-approval-edit">
+									<label>
+										标题
+										<input
+											type="text"
+											value={edit.title}
+											maxLength={200}
+											onChange={(event) => setEdit({ ...edit, title: event.target.value })}
+										/>
+									</label>
+									<label>
+										项目路径
+										<input
+											type="text"
+											value={edit.projectPath}
+											maxLength={500}
+											onChange={(event) => setEdit({ ...edit, projectPath: event.target.value })}
+										/>
+									</label>
+									<label>
+										父 Thread
+										<input
+											type="text"
+											value={edit.parentThreadId}
+											maxLength={200}
+											onChange={(event) => setEdit({ ...edit, parentThreadId: event.target.value })}
+										/>
+									</label>
+									<label>
+										首选 Agent（逗号分隔）
+										<input
+											type="text"
+											value={edit.preferredAgents}
+											placeholder="agentA, agentB；留空表示不指定"
+											onChange={(event) => setEdit({ ...edit, preferredAgents: event.target.value })}
+										/>
+									</label>
+									<label>
+										回报模式
+										<select
+											value={edit.reportingMode}
+											onChange={(event) =>
+												setEdit({ ...edit, reportingMode: event.target.value as ReportingMode })
+											}
+										>
+											{REPORTING_MODES.map((value) => (
+												<option key={value} value={value}>
+													{REPORTING_MODE_LABEL[value]}
+												</option>
+											))}
+										</select>
+									</label>
+									<label>
+										协作方式
+										<select
+											value={edit.declaredWorkMode}
+											onChange={(event) =>
+												setEdit({ ...edit, declaredWorkMode: event.target.value as DeclaredWorkMode | "" })
+											}
+										>
+											{threadProposal.declaredWorkMode ? null : <option value="">（未声明）</option>}
+											{DECLARED_WORK_MODES.map((value) => (
+												<option key={value} value={value}>
+													{DECLARED_WORK_MODE_LABEL[value]}
+												</option>
+											))}
+										</select>
+									</label>
+									<label className="st-approval-check">
+										<input
+											type="checkbox"
+											checked={edit.pinned}
+											onChange={(event) => setEdit({ ...edit, pinned: event.target.checked })}
+										/>
+										创建后置顶
+									</label>
+									<label>
+										初始消息
+										<textarea
+											value={edit.initialMessage}
+											maxLength={4_000}
+											rows={3}
+											placeholder="可选；留空则不写初始消息（来源说明仍会写入 seed）"
+											onChange={(event) => setEdit({ ...edit, initialMessage: event.target.value })}
+										/>
+									</label>
+								</div>
+							) : null}
 							<textarea
 								value={reason}
 								onChange={(event) => setReason(event.target.value)}
@@ -321,6 +566,34 @@ export function ApprovalCard({
 									onClick={() => void submit("rejected")}
 								>
 									{submitting ? "提交中…" : "确认拒绝"}
+								</button>
+								<button type="button" className="st-link-button" disabled={submitting} onClick={() => setMode("idle")}>
+									取消
+								</button>
+							</div>
+						</div>
+					) : null}
+					{mode === "revise" ? (
+						<div className="st-approval-confirm">
+							<p className="st-approval-caution">
+								发送修改要求会写入当前 Thread 并唤醒 requester；requester 重提后旧审批会自动收起。
+							</p>
+							<textarea
+								value={revisionInstruction}
+								onChange={(event) => setRevisionInstruction(event.target.value)}
+								placeholder="修改要求（必填）"
+								maxLength={2_000}
+								rows={3}
+								required
+							/>
+							<div className="st-approval-actions">
+								<button
+									type="button"
+									className="st-button"
+									disabled={submitting || revisionInstruction.trim() === ""}
+									onClick={() => void submitRevision()}
+								>
+									{submitting ? "发送中…" : "发送修改请求"}
 								</button>
 								<button type="button" className="st-link-button" disabled={submitting} onClick={() => setMode("idle")}>
 									取消

@@ -25,12 +25,16 @@ import {
 	type ApprovalRequestInput,
 	type ApprovalRequestKind,
 	type ApprovalResolution,
+	type ApprovalRevisionInput,
+	type ApprovalRevisionRequest,
 	type ApprovalRisk,
 	type ApprovalWakeResult,
 	approvalRiskFloor,
 	maxApprovalRisk,
 	type SchedulerProposal,
 	type ThreadProposal,
+	type ThreadProposalOverrides,
+	type ThreadRevisionChoices,
 } from "@superagentteam/shared/types";
 
 import { runInTransaction } from "../../infrastructure/db/database.ts";
@@ -44,7 +48,15 @@ import {
 	type SchedulerProposalDeps,
 	SchedulerProposalError,
 } from "../scheduler/proposal.ts";
-import { executeThreadProposal, readThreadProposal, ThreadProposalError } from "../threads/proposal.ts";
+import {
+	executeThreadProposal,
+	readRevisionChoices,
+	readRevisionInstruction,
+	readThreadProposal,
+	readThreadProposalOverrides,
+	resolveThreadProposalOverrides,
+	ThreadProposalError,
+} from "../threads/proposal.ts";
 import type { ThreadStore } from "../threads/store.ts";
 import { ApprovalError } from "./errors.ts";
 import type { ApprovalRow, ApprovalStore } from "./store.ts";
@@ -296,6 +308,48 @@ function parseProposalJson(raw: string | null): ApprovalProposal | undefined {
 	}
 }
 
+function parseJsonRecord(raw: string | null): Record<string, unknown> | undefined {
+	if (!raw) return undefined;
+	try {
+		const parsed = JSON.parse(raw) as unknown;
+		if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+			return parsed as Record<string, unknown>;
+		}
+	} catch {
+		return undefined;
+	}
+	return undefined;
+}
+
+function parseRevisionRequest(raw: string | null): ApprovalRevisionRequest | undefined {
+	const record = parseJsonRecord(raw);
+	if (!record) return undefined;
+	if (typeof record.messageId !== "string" || typeof record.instruction !== "string") return undefined;
+	if (typeof record.requestedBy !== "string" || typeof record.requestedAt !== "number") return undefined;
+	const choices =
+		typeof record.choices === "object" && record.choices !== null && !Array.isArray(record.choices)
+			? (record.choices as ThreadRevisionChoices)
+			: undefined;
+	return {
+		messageId: record.messageId,
+		instruction: record.instruction,
+		requestedBy: record.requestedBy,
+		requestedAt: record.requestedAt,
+		...(choices ? { choices } : {}),
+	};
+}
+
+function parseAppliedOverrides(raw: string | null): ThreadProposalOverrides | undefined {
+	const record = parseJsonRecord(raw);
+	if (!record) return undefined;
+	try {
+		const overrides = readThreadProposalOverrides(record);
+		return Object.keys(overrides).length > 0 ? overrides : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 export class ApprovalService {
 	private readonly db: DatabaseSync;
 	private readonly store: ApprovalStore;
@@ -372,7 +426,19 @@ export class ApprovalService {
 						fail("approval_not_found", "approval to supersede was not found");
 					}
 					if (old.subject_ref !== normalized.subjectRef) {
-						fail("approval_operation_conflict", "superseded approval has a different subjectRef");
+						const revisionRequest = parseRevisionRequest(old.revision_request_json);
+						const allowedRevisionSupersede =
+							proposalKindFromJson(old.proposal_json) === "thread" &&
+							normalized.proposal?.kind === "thread" &&
+							old.resolution === "open" &&
+							revisionRequest !== undefined &&
+							requester.triggerMessageId === revisionRequest.messageId;
+						if (!allowedRevisionSupersede) {
+							fail(
+								"approval_operation_conflict",
+								"superseded approval has a different subjectRef; a thread revision requires an operator revision request as the invocation source",
+							);
+						}
 					}
 					if (old.resolution === "open") {
 						if (!this.sourceAvailable(old)) {
@@ -530,6 +596,17 @@ export class ApprovalService {
 		if (input.decision === "rejected" && reason === null) {
 			fail("approval_reason_required", "a rejection reason is required");
 		}
+		let parsedOverrides: ThreadProposalOverrides | null = null;
+		if (input.overrides !== undefined) {
+			try {
+				const parsed = readThreadProposalOverrides(input.overrides);
+				parsedOverrides = Object.keys(parsed).length > 0 ? parsed : null;
+			} catch (error) {
+				if (error instanceof ThreadProposalError) fail("approval_invalid_input", error.message);
+				throw error;
+			}
+		}
+		const overridesJson = parsedOverrides ? JSON.stringify(parsedOverrides) : null;
 		const result = runInTransaction(this.db, (): DecideTxResult => {
 			const row = this.store.get(input.approvalId);
 			if (!row || row.owner_user_id !== operator.userId) fail("approval_not_found", "approval not found");
@@ -540,7 +617,8 @@ export class ApprovalService {
 				if (
 					row.resolution === input.decision &&
 					row.decision_operation_id === input.operationId &&
-					(row.decision_reason ?? null) === reason
+					(row.decision_reason ?? null) === reason &&
+					(row.decision_overrides_json ?? null) === overridesJson
 				) {
 					return { outcome: "replay", row };
 				}
@@ -554,6 +632,39 @@ export class ApprovalService {
 				const closed = this.closeSourceUnavailable(row, now);
 				return { outcome: "source_unavailable", row: closed };
 			}
+			let finalTitle = row.title;
+			let finalProposalJson = row.proposal_json;
+			const proposalKind = proposalKindFromJson(row.proposal_json);
+			if (parsedOverrides !== null && (input.decision !== "accepted" || proposalKind !== "thread")) {
+				fail("approval_invalid_input", "overrides are only valid when accepting a thread proposal");
+			}
+			if (input.decision === "accepted" && proposalKind === "thread" && row.proposal_json) {
+				let resolved: ReturnType<typeof resolveThreadProposalOverrides>;
+				try {
+					resolved = resolveThreadProposalOverrides(
+						readThreadProposal(JSON.parse(row.proposal_json)),
+						parsedOverrides ?? undefined,
+						{
+							sourceThreadId: row.source_thread_id,
+							userId: operator.userId,
+							title: row.title,
+							threads: this.threads,
+							registry: this.registry,
+						},
+					);
+				} catch (error) {
+					if (error instanceof ThreadProposalError) fail("approval_invalid_input", error.message);
+					throw error;
+				}
+				finalTitle = resolved.title;
+				finalProposalJson = JSON.stringify(resolved.proposal);
+				assertNoSecret("title", finalTitle);
+				assertNoSecret("proposal.projectPath", resolved.proposal.projectPath);
+				assertNoSecret("proposal.initialMessage", resolved.proposal.initialMessage ?? null);
+				for (const agentId of resolved.proposal.preferredAgents) {
+					assertNoSecret("proposal.preferredAgents", agentId);
+				}
+			}
 			const receipt = receiptMessageId(row.approval_id, input.decision);
 			const updated = this.store.updateDecision({
 				approvalId: row.approval_id,
@@ -563,6 +674,9 @@ export class ApprovalService {
 				terminalBy: operator.userId,
 				reason,
 				operationId: input.operationId,
+				title: finalTitle,
+				proposalJson: finalProposalJson,
+				overridesJson: parsedOverrides ? overridesJson : null,
 				receiptMessageId: receipt,
 				now,
 			});
@@ -599,6 +713,128 @@ export class ApprovalService {
 			),
 			receiptMessageId: decidedRow.receipt_message_id!,
 			wake,
+		};
+	}
+
+	requestRevision(
+		operator: ApprovalOperator,
+		approvalId: string,
+		input: ApprovalRevisionInput,
+	): { approval: ApprovalItem; messageId: string } {
+		if (operator.kind !== "operator") fail("approval_forbidden", "operator principal required");
+		const now = this.clock();
+		this.sweep(now);
+		let instruction: string;
+		let choices: ThreadRevisionChoices | undefined;
+		try {
+			instruction = readRevisionInstruction(input.instruction);
+			choices = readRevisionChoices(input.choices);
+		} catch (error) {
+			if (error instanceof ThreadProposalError) fail("approval_invalid_input", error.message);
+			throw error;
+		}
+		const result = runInTransaction(this.db, () => {
+			const row = this.store.get(approvalId);
+			if (!row || row.owner_user_id !== operator.userId) fail("approval_not_found", "approval not found");
+			if (row.resolution !== "open") {
+				if (row.resolution === "closed_without_decision" && row.closed_reason === "expired") {
+					fail("approval_expired", "approval has expired");
+				}
+				fail("approval_already_terminal", "approval is already terminal");
+			}
+			if (proposalKindFromJson(row.proposal_json) !== "thread") {
+				fail("approval_invalid_input", "revision requests are only valid for thread proposals");
+			}
+			if (!this.sourceAvailable(row)) {
+				const closed = this.closeSourceUnavailable(row, now);
+				return { outcome: "source_unavailable" as const, row: closed, messageId: "" };
+			}
+			const requester = this.registry.agents.get(row.requester_agent_id);
+			const firstHandle = requester?.mentionPatterns[0]?.trim();
+			const handle = firstHandle
+				? firstHandle.startsWith("@")
+					? firstHandle
+					: `@${firstHandle}`
+				: `@${row.requester_agent_id}`;
+			const messageId = `msg:approval-revision:${row.approval_id}:${randomUUID()}`;
+			const choiceLines: string[] = [];
+			if (choices?.projectPath) choiceLines.push(`建议 projectPath: ${choices.projectPath}`);
+			if (choices?.reportingMode) choiceLines.push(`建议 reportingMode: ${choices.reportingMode}`);
+			if (choices?.declaredWorkMode) choiceLines.push(`建议 declaredWorkMode: ${choices.declaredWorkMode}`);
+			if (choices?.pinned !== undefined) choiceLines.push(`建议 pinned: ${choices.pinned}`);
+			const content = [
+				handle,
+				"",
+				instruction,
+				...(choiceLines.length > 0 ? ["", ...choiceLines] : []),
+				"",
+				`请按上面的原话修改提议「${row.title}」，用 superagentteam_propose_thread 重提，带 supersedesApprovalId="${row.approval_id}"。preferredAgents 是派给谁的唯一来源，initialMessage 正文开头不要重复点名。新卡发布后旧卡会自动收起。`,
+			].join("\n");
+			const message = this.messages.append({
+				id: messageId,
+				threadId: row.source_thread_id,
+				from: { kind: "user", userId: operator.userId },
+				content,
+				replyTo: row.card_message_id,
+				extra: { targetAgentIds: [row.requester_agent_id] },
+				now,
+			});
+			let enqueued: ReturnType<QueueLedgerStore["enqueue"]>;
+			try {
+				enqueued = this.queue.enqueue(
+					{
+						threadId: row.source_thread_id,
+						sourceRecordId: message.id,
+						messageId: message.id,
+						attempt: 1,
+						owner: { kind: "user", userId: operator.userId },
+						kind: "conversation_input",
+						from: { kind: "user", userId: operator.userId },
+						content,
+						targets: [{ kind: "agent", id: row.requester_agent_id }],
+						priority: "normal",
+						execution: {
+							a2aParentTurnExecutionId: null,
+							a2aTriggerMessageId: message.id,
+							a2aDepth: 0,
+							multiMentionRequestId: null,
+							multiMentionCallbackDepth: null,
+						},
+					},
+					now,
+				);
+			} catch (error) {
+				if (error instanceof Error && error.message === "queue_full") {
+					fail("approval_capacity", "requester queue is full; retry the revision request");
+				}
+				throw error;
+			}
+			if (enqueued.outcome !== "enqueued") {
+				fail("approval_operation_conflict", "revision request could not be admitted");
+			}
+			const revision: ApprovalRevisionRequest = {
+				messageId: message.id,
+				instruction,
+				requestedBy: operator.userId,
+				requestedAt: now,
+				...(choices ? { choices } : {}),
+			};
+			const updated = this.store.recordRevisionRequest(row.approval_id, row.revision, JSON.stringify(revision), now);
+			if (!updated) fail("approval_stale", "approval changed");
+			return { outcome: "recorded" as const, row: updated, messageId: message.id };
+		});
+		if (result.outcome === "source_unavailable") {
+			fail("approval_source_unavailable", "approval source is unavailable");
+		}
+		this.onQueueAdmitted?.(result.row.source_thread_id);
+		this.changeBus?.publish(result.row.source_thread_id, ["messages", "thread"], now);
+		return {
+			approval: this.buildItem(
+				result.row,
+				this.threads.get(result.row.source_thread_id)?.title ?? null,
+				this.threads.getReadState(operator.userId, result.row.source_thread_id)?.lastReadSeq ?? 0,
+			),
+			messageId: result.messageId,
 		};
 	}
 
@@ -952,7 +1188,7 @@ export class ApprovalService {
 			});
 			const updated = this.store.markMaterializationSucceeded(row.approval_id, result.ref, now) ?? row;
 			this.appendMaterializationMessage(updated, "succeeded", result.ref, null);
-			if (result.wakeEnqueued) this.onQueueAdmitted?.(result.ref);
+			if (result.wakeTargets.length > 0) this.onQueueAdmitted?.(result.ref);
 			this.changeBus?.publish(result.ref, ["thread", "messages", "queue"], now);
 			return updated;
 		} catch (error) {
@@ -1035,6 +1271,8 @@ export class ApprovalService {
 	private buildItem(row: ApprovalRow, threadTitle: string | null, lastReadSeq: number): ApprovalItem {
 		const requester = this.registry.agents.get(row.requester_agent_id);
 		const proposal = parseProposalJson(row.proposal_json);
+		const appliedOverrides = parseAppliedOverrides(row.decision_overrides_json);
+		const revisionRequest = parseRevisionRequest(row.revision_request_json);
 		return {
 			kind: "approval",
 			approvalId: row.approval_id,
@@ -1083,6 +1321,8 @@ export class ApprovalService {
 						},
 					}
 				: {}),
+			...(appliedOverrides ? { appliedOverrides } : {}),
+			...(revisionRequest ? { revisionRequest } : {}),
 		};
 	}
 }

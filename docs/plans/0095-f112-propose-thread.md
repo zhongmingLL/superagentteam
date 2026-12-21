@@ -1,9 +1,9 @@
 ---
 title: "F112 implementation plan — agent propose_thread"
 doc_kind: plan
-status: done
+status: in-progress
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-22
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 feature: F112
 related_features: [superagentteam/F112, superagentteam/F090, superagentteam/F018, superagentteam/F073]
@@ -62,3 +62,17 @@ related_features: [superagentteam/F112, superagentteam/F090, superagentteam/F018
   根 `tsc --noEmit`、`npm run check`、`build:offline`、E2E trigger guard 全绿。
 - 部署：runtime `4d6b62d66`，bootSequence 292；备份 `f018.db.bak-f112-runtime-20261221T1442Z`；
   `GET /api/needs-me` 真机只读 smoke 200。
+
+## 7. Phase 2 — Clowder F128 全量对齐（2026-12-22 重开）
+
+operator：「不要建新feature，F112重开啊」。在 F112 内补齐 Clowder F128 对齐（见 feature doc §9）。
+
+| W | 内容 | 出口 |
+|---|---|---|
+| W5 | shared `ReportingMode`/`DeclaredWorkMode`/Thread 字段/`ThreadProposal` 扩展；migration 030（threads 3 列 + approval overrides/revision 列）；ThreadStore 读写 | schema up/down + store 测试 |
+| W6 | builder + materialization 对齐：parentThreadId / reportingMode / declaredWorkMode / preferredAgents 默认 [] / participants / pinned / seed 主 Thread 头 + salutation + routing creds / #ideate 多 target wake | daemon 定向测试 |
+| W7 | approval-time overrides + revision request（API/service/store）；ApprovalCard 展示/编辑/要求修改；NeedsMe/ThreadPage 接线 | daemon + web 测试 |
+| W8 | docs（F112/plan 0095/BACKLOG/README/F089 gap）+ full verification + review + merge + runtime deploy（migration 030）+ closeout | PR + runtime 证据 |
+
+验证：`f112-clowder-parity.test.ts` + `approval-card-thread-parity.test.tsx` + 既有 F090/F112 回归 + 全量 daemon/web +
+`npm run check` + `build:offline` + E2E trigger guard。

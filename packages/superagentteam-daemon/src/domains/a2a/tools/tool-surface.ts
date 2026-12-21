@@ -63,7 +63,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
 	"After a hold wake, re-evaluate nextStep against the current thread and user instructions; do not blindly execute a stale instruction.",
 	"Use superagentteam_request_approval when a concrete action or plan needs an operator decision. Never fabricate approval cards with rich blocks or plain text; text asking for approval is not a durable request.",
-	"Use superagentteam_propose_thread when work needs its own thread; it only creates an operator approval card and never creates the thread directly. Approval materializes the thread with a requester-authored seed message and preferred agents. A GitHub target repo is not a local projectPath; pass projectPath explicitly when the source thread is in another project.",
+	"Use superagentteam_propose_thread when work needs its own thread; it only creates an operator approval card and never creates the thread directly. The operator can edit fields or request revision before approving; approval materializes the thread with a requester-authored seed message, preferredAgents, parentThreadId, reportingMode, declaredWorkMode, and a `## 主 Thread` reporting header. preferredAgents is the sole assignment source (omit for none; do not repeat their @mentions at the start of initialMessage); an explicit `#ideate` tag in initialMessage wakes all preferredAgents in parallel, otherwise only the first routable one is woken. A GitHub target repo is not a local projectPath; pass projectPath explicitly when the source thread is in another project.",
 	"To get the operator's attention, put @operator at the start of a line in your ordinary final response; it appears in Needs Me. This is an attention marker, not A2A routing, and no tool call is needed. An @ mention inside ordinary prose does not create an attention item.",
 	"An approval is a decision request, not a Task, custody, or action lease. Acceptance is not execution: verify the decision receipt and execute the action yourself.",
 	"Do not request approval for status updates, ordinary questions, or permissions you already have.",
@@ -891,7 +891,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_propose_thread",
 		description:
-			"Propose a new thread for operator approval instead of creating it directly. Creates an approval card in the current thread and a Needs Me item; acceptance materializes a new thread with projectPath, preferredAgents, and a requester-authored seed message. Omit projectPath to inherit the current thread's workspace; omit preferredAgents to default to the caller agent, or pass [] for none. Use for independent issues, subtasks, or features that need their own context, not for a thread the operator can create directly without agent work.",
+			"Propose a new thread for operator approval instead of creating it directly. Creates an approval card in the current thread and a Needs Me item; acceptance materializes a new thread with projectPath, parentThreadId, preferredAgents, reportingMode, declaredWorkMode, an optional pin, and a requester-authored seed message carrying a `## 主 Thread` reporting header with routing credentials. preferredAgents is the single source of assignment: omit it for none (operator may add some), or list up to 10 agents in chain order; do not repeat their @mentions at the start of initialMessage, the server generates that salutation. Default dispatch wakes only the first preferred agent; include an explicit `#ideate` tag in initialMessage to wake all preferred agents in parallel. reportingMode options: final-only (default: report one summary when done), none (autonomous; only escalate blockers/operator decisions), state-transitions (report at each phase boundary), blocking-ack (wait for a source-thread ack at blockers). declaredWorkMode is a placement hint: subtask (default), parallel, investigation, standalone. Omit parentThreadId to use the current thread (projectPath inherits the effective parent); omit projectPath only when the child belongs to the parent's workspace. Operator may override fields or request a revision before approval. Use for independent issues, subtasks, or features that need their own context, not for a thread the operator can create directly without agent work.",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,
@@ -906,6 +906,16 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 					items: { type: "string", minLength: 1, maxLength: 200 },
 					maxItems: 10,
 				},
+				parentThreadId: { type: "string", minLength: 1, maxLength: 200 },
+				reportingMode: {
+					type: "string",
+					enum: ["none", "final-only", "state-transitions", "blocking-ack"],
+				},
+				declaredWorkMode: {
+					type: "string",
+					enum: ["subtask", "parallel", "investigation", "standalone"],
+				},
+				suggestedPinned: { type: "boolean" },
 				expiresInMs: { type: "integer", minimum: 300_000, maximum: 2_592_000_000 },
 				supersedesApprovalId: { type: "string", minLength: 1, maxLength: 200 },
 			},

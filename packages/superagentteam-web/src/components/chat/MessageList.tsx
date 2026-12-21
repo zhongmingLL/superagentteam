@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { HoldMessageExtra } from "@superagentteam/shared/types";
-import type { ApprovalItem } from "@superagentteam/shared/types";
+import type { ApprovalItem, ThreadProposalOverrides } from "@superagentteam/shared/types";
 import { isImageAttachmentMimeType } from "@superagentteam/shared/types";
 
 import type { LiveInvocationView } from "@/domains/a2a/api";
@@ -112,7 +112,9 @@ export interface MessageListProps {
 		approvalId: string,
 		decision: ApprovalDecisionChoice,
 		reason?: string,
+		overrides?: ThreadProposalOverrides,
 	) => Promise<void>;
+	onRequestRevisionApproval?: (approvalId: string, instruction: string) => Promise<void>;
 	onOpenNeedsMe?: () => void;
 }
 
@@ -500,6 +502,7 @@ const MessageRow = memo(function MessageRow({
 	onCancelHold,
 	approvals,
 	onDecideApproval,
+	onRequestRevisionApproval,
 	onOpenNeedsMe,
 }: {
 	message: MessageView;
@@ -533,7 +536,9 @@ const MessageRow = memo(function MessageRow({
 		approvalId: string,
 		decision: ApprovalDecisionChoice,
 		reason?: string,
+		overrides?: ThreadProposalOverrides,
 	) => Promise<void>;
+	onRequestRevisionApproval?: (approvalId: string, instruction: string) => Promise<void>;
 	onOpenNeedsMe?: () => void;
 }) {
 	const sender = message.from.kind;
@@ -575,7 +580,13 @@ const MessageRow = memo(function MessageRow({
 							variant="thread"
 							onDecide={
 								onDecideApproval
-									? (decision, reason) => onDecideApproval(approval.approvalId, decision, reason)
+									? (decision, reason, overrides) =>
+											onDecideApproval(approval.approvalId, decision, reason, overrides)
+									: undefined
+							}
+							onRequestRevision={
+								onRequestRevisionApproval
+									? (instruction) => onRequestRevisionApproval(approval.approvalId, instruction)
 									: undefined
 							}
 							onOpenNeedsMe={onOpenNeedsMe}
@@ -968,6 +979,7 @@ export function MessageList({
 	onCancelHold,
 	approvals,
 	onDecideApproval,
+	onRequestRevisionApproval,
 	onOpenNeedsMe,
 }: MessageListProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
@@ -1272,6 +1284,7 @@ export function MessageList({
 					onCancelHold={onCancelHold}
 					approvals={approvals}
 					onDecideApproval={onDecideApproval}
+					onRequestRevisionApproval={onRequestRevisionApproval}
 					onOpenNeedsMe={onOpenNeedsMe}
 					live={
 						message.lifecycle?.kind === "response" && message.lifecycle.status === "processing"

@@ -1,4 +1,5 @@
 import type { ScheduleTriggerSpec } from "./schedule.ts";
+import type { DeclaredWorkMode, ReportingMode } from "./thread.ts";
 
 // F090: operator approval inbox shared contracts.
 //
@@ -57,13 +58,52 @@ export interface ThreadProposal {
 	kind: "thread";
 	/** Final workspace directory; resolved at propose time (source thread path if omitted). */
 	projectPath: string;
+	/** F112 Phase 2: parent thread; absent on Phase 1 legacy proposals (resolved to source thread). */
+	parentThreadId?: string;
 	/** Ordered routing preferences; [] means no preferred agent. */
 	preferredAgents: string[];
 	/** Optional seed message body; source envelope is appended as provenance. */
 	initialMessage?: string;
+	/** F112 Phase 2: resolved at propose time (explicit or suggested from declaredWorkMode). */
+	reportingMode?: ReportingMode;
+	/** F112 Phase 2: declared placement role (Clowder F277 parity). */
+	declaredWorkMode?: DeclaredWorkMode;
+	/** F112 Phase 2: agent suggestion; operator may confirm or override at approval. */
+	suggestedPinned?: boolean;
 }
 
 export type ApprovalProposal = SchedulerProposal | ThreadProposal;
+
+/** F112 Phase 2: operator approval-time overrides for a thread proposal. */
+export interface ThreadProposalOverrides {
+	title?: string;
+	projectPath?: string;
+	parentThreadId?: string;
+	preferredAgents?: string[];
+	/** null clears the initial message; undefined keeps the proposed value. */
+	initialMessage?: string | null;
+	reportingMode?: ReportingMode;
+	declaredWorkMode?: DeclaredWorkMode;
+	/** Final pin choice; undefined falls back to suggestedPinned. */
+	pinned?: boolean;
+}
+
+/** F112 Phase 2: optional values an operator may suggest in a revision request. */
+export interface ThreadRevisionChoices {
+	projectPath?: string;
+	reportingMode?: ReportingMode;
+	declaredWorkMode?: DeclaredWorkMode;
+	pinned?: boolean;
+}
+
+/** F112 Phase 2: operator revision request recorded on an open thread proposal. */
+export interface ApprovalRevisionRequest {
+	messageId: string;
+	instruction: string;
+	requestedBy: string;
+	requestedAt: number;
+	choices?: ThreadRevisionChoices;
+}
 
 export type ApprovalMaterializationState = "not_started" | "in_progress" | "succeeded" | "failed";
 
@@ -146,6 +186,10 @@ export interface ApprovalItem {
 	receiptMessageId?: string;
 	proposal?: ApprovalProposal;
 	materialization?: ApprovalMaterialization;
+	/** F112 Phase 2: operator overrides applied at acceptance. */
+	appliedOverrides?: ThreadProposalOverrides;
+	/** F112 Phase 2: latest operator revision request on this approval. */
+	revisionRequest?: ApprovalRevisionRequest;
 }
 
 /** Explicit operator attention request (`@operator`), not a binary approval. */
@@ -208,6 +252,14 @@ export interface ApprovalDecisionInput {
 	reason?: string;
 	expectedRevision: number;
 	operationId: string;
+	/** F112 Phase 2: thread proposal overrides; valid only with decision=accepted on a thread proposal. */
+	overrides?: ThreadProposalOverrides;
+}
+
+/** F112 Phase 2: operator asks the requester to revise an open thread proposal. */
+export interface ApprovalRevisionInput {
+	instruction: string;
+	choices?: ThreadRevisionChoices;
 }
 
 export type ApprovalWakeResult = { state: "enqueued"; queueEntryId: string } | { state: "skipped"; reason: string };

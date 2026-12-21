@@ -77,6 +77,7 @@ describe("F090 v2 Needs Me", () => {
 				notify: vi.fn(),
 				markSeen: vi.fn(),
 				materialize: vi.fn(),
+				requestRevision: vi.fn(),
 			},
 		});
 		store.setState({ items: [approval()] });
@@ -100,6 +101,49 @@ describe("F090 v2 Needs Me", () => {
 		expect(onMarkSeen).toHaveBeenCalledTimes(1);
 		fireEvent.click(screen.getByRole("button", { name: "打开 thread 回复" }));
 		expect(onOpenThread).toHaveBeenCalledTimes(1);
+	});
+
+	it("forwards approval overrides and replaces the item on a revision request", async () => {
+		const decide = vi.fn().mockResolvedValue({
+			approval: approval({ revision: 2, resolution: "accepted" }),
+			receiptMessageId: "msg:receipt",
+			wake: { state: "enqueued", queueEntryId: "q1" },
+		});
+		const requestRevision = vi.fn().mockResolvedValue({
+			approval: approval({
+				revision: 2,
+				revisionRequest: {
+					messageId: "msg:rev",
+					instruction: "改标题",
+					requestedBy: "u1",
+					requestedAt: Date.now(),
+				},
+			}),
+			messageId: "msg:rev",
+		});
+		const store = createApprovalsStore({
+			api: {
+				needsMe: vi.fn(),
+				summary: vi.fn().mockResolvedValue({
+					open: 0,
+					unread: 0,
+					settled: 1,
+					coverage: { state: "complete", unavailableSources: [] },
+				}),
+				listThread: vi.fn(),
+				decide,
+				notify: vi.fn(),
+				markSeen: vi.fn(),
+				materialize: vi.fn(),
+				requestRevision,
+			},
+		});
+		store.setState({ items: [approval()] });
+		await store.getState().decide("appr_1", "accepted", undefined, { title: "Edited title" });
+		expect(decide.mock.calls[0]![1].overrides).toEqual({ title: "Edited title" });
+		await store.getState().requestRevision("appr_1", { instruction: "改标题" });
+		expect(requestRevision).toHaveBeenCalledWith("appr_1", { instruction: "改标题" });
+		expect(store.getState().items[0]!.revisionRequest?.instruction).toBe("改标题");
 	});
 
 	it("maps wake failure reasons to user language without leaking the raw code", () => {

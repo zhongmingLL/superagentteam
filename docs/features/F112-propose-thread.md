@@ -3,10 +3,10 @@ feature_ids: [superagentteam/F112]
 related_features: [superagentteam/F090, superagentteam/F018, superagentteam/F073, superagentteam/F089]
 topics: [thread, proposal, approval, agent-action, clowder-parity, hub]
 doc_kind: spec
-status: implemented
+status: in-progress
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-22
 source_decision: "operator 2026-12-21：下一个实现 Thread 提议 agent propose_thread"
 ---
 
@@ -20,6 +20,9 @@ source_decision: "operator 2026-12-21：下一个实现 Thread 提议 agent prop
 > 部署前备份 `f018.db.bak-f112-runtime-20261221T1442Z`，integrity ok）。基线：
 > `origin/superagentteam-work` @ `12f138e57`；Clowder 参考快照 `e30a5c696`（F128）。
 > 实施计划：`docs/plans/0095-f112-propose-thread.md`。
+>
+> **Phase 2 重开（2026-12-22）**：operator「不要建新feature，F112重开啊」；在 F112 内补齐
+> Clowder F128 全量对齐（见 §9），不新建 F113。Phase 1 记录保留；Phase 2 实施中。
 
 ## 0. Mandatory pre-read（Runtime/A2A）
 
@@ -280,4 +283,59 @@ scheduler 响应保持兼容。
   根 `tsc --noEmit`、`npm run check`、`NODE_ENV=development npm run build:offline`、
   `node scripts/check-e2e-trigger.mjs` 全绿。
 - **状态**：已合入并部署；v1 out-of-scope（approval-time edit / reportingMode / declaredWorkMode /
-  parentThreadId 层级 / suggested group-pin）留给后续。
+  parentThreadId 层级 / suggested group-pin）由 Phase 2（§9）补齐。
+
+## 9. Phase 2 — Clowder F128 全量对齐（2026-12-22 重开）
+
+> operator 2026-12-22：「不要建新feature，F112重开啊」。Phase 1（§1–§8）保留不动；Phase 2 在 F112 内把
+> `propose_thread` 的语义补齐到 Clowder F128，仅排除 SAT 没有对应物的概念。
+
+### 9.1 对齐范围（SAT 可映射项）
+
+1. **Proposal 字段**：`parentThreadId?`（默认 source thread，可指向本人其他 thread；projectPath 继承 effective parent）、
+   `reportingMode?`（`none` / `final-only` / `state-transitions` / `blocking-ack`；省略时按 `declaredWorkMode`：
+   parallel/standalone → `none`，否则 `final-only`）、`declaredWorkMode?`（`subtask` / `parallel` / `investigation` /
+   `standalone`）、`suggestedPinned?`；`preferredAgents` 省略默认改为 `[]`（对齐 Clowder `preferredCats`）。
+2. **Approval-time edit（overrides）**：operator 批准 thread proposal 时可覆盖 title / projectPath / parentThreadId /
+   preferredAgents / initialMessage（可清空）/ reportingMode / declaredWorkMode / pinned；最终值写回 proposal 审计并用于
+   materialization。
+3. **Revision request**：operator 可对 open thread proposal 发送修改指示（写源 thread 并唤醒 requester）；requester 用
+   `supersedesApprovalId` 重提，省略字段继承旧 proposal；允许不同 subjectRef 的修订 supersede（仅限有 revision request 且
+   invocation source = 该 revision message）。
+4. **Thread 创建字段**：threads 持久化 `parent_thread_id` / `reporting_mode` / `declared_work_mode`（migration 030）；
+   preferredAgents 写入 thread 并加入 participants；pinned 写入 `pinned_at`。
+5. **Seed 消息**：source agent 作者；server 生成 preferredAgents mention salutation（剥离 initialMessage 开头重复点名）；
+   `## 主 Thread` 回报头（source thread id/title、declaredWorkMode、reportingMode + routing credentials 指向
+   `superagentteam_cross_post_message({ threadId, targets: [{ kind: "agent", id }] })` + 串行接力说明）；source envelope + `extra.crossPost`；
+   复制源消息 contentBlocks / attachments。
+6. **Wake**：默认只唤醒首位当前 routable preferred agent；显式 `#ideate` 时并行唤醒所有 routable preferred agents
+   （单条 `message_wake` 多 target）；空 preferred 时只留 seed。
+7. **UI**：ApprovalCard 展示全部 proposal 字段，批准前可编辑（提交 overrides），支持「要求修改」；Thread 读模型/API 暴露
+   parentThreadId / reportingMode / declaredWorkMode。
+
+### 9.2 SAT 明确不对齐（无对应物，不伪造）
+
+- Clowder attention groups / `suggestedGroupId`：SAT 无 Groups；labels 是 operator-only UI 标签且不暴露给 A2A。
+- Clowder F167×F322 `subjectTaskId` / task custody binding：SAT 无 task-first custody，不授予跨 thread 任务授权。
+- Clowder `#execute` + 文本 @ 解析 fallback：SAT A2A 只认 typed targets；`preferredAgents` 是唯一收件人来源。
+- trusted auto-create settings：Clowder 亦未实现（默认关闭），不纳入。
+- Sidebar 层级树：Clowder 自己已拒绝；SAT 只在 thread API 暴露 parentThreadId。
+
+### 9.3 Phase 2 Acceptance Criteria
+
+- [ ] AC-P2-1：shared `ReportingMode` / `DeclaredWorkMode` + `Thread` 字段 + `ThreadProposal` 扩展；tool 输入与描述更新。
+- [ ] AC-P2-2：migration 030（threads 3 列 + 索引；approval_requests `decision_overrides_json` / `revision_request_json`）可 up/down。
+- [ ] AC-P2-3：builder 校验 parentThreadId 归属 / projectPath 继承 effective parent / reportingMode 默认 /
+  preferredAgents 默认 `[]`。
+- [ ] AC-P2-4：materialization 创建 thread 字段、participants、preference、pinned、seed（salutation + 主 Thread 头 +
+  routing credentials + reporting protocol + source envelope）、`#ideate` 多 target wake、重试幂等。
+- [ ] AC-P2-5：approval-time overrides：decision API/service 校验 + 持久化 + materialize 使用最终值；replay/conflict 语义正确。
+- [ ] AC-P2-6：revision request：operator 请求 → 唤醒 requester → 重新 propose 继承字段并 supersede；旧卡关闭 superseded。
+- [ ] AC-P2-7：ApprovalCard 展示/编辑 thread proposal + 要求修改；NeedsMe / ThreadPage 接线；scheduler/generic 不回归。
+- [ ] AC-P2-8：docs（F112 重开、plan 0095、BACKLOG/README、F089 gap）同步；daemon/web targeted + 全量 + build/check 绿。
+
+### Phase 2 AC-E2E
+
+- B: covered — `packages/superagentteam-daemon/test/f112-clowder-parity.test.ts`
+- U: covered — `packages/superagentteam-web/test/approval-card-thread-parity.test.tsx`
+- P: n/a — no external provider or network path

@@ -624,6 +624,7 @@ describe("F103 migration 027 task-dispatch-gate", () => {
 		dirs.push(dir);
 		const fd = new F018Database({ path: join(dir, "f103.db") });
 		fd.migrateUp();
+		expect(fd.migrateDown()).toBe(true); // thread-proposal-parity (030)
 		expect(fd.migrateDown()).toBe(true); // task-action-lease-return (029) — leave 028→027
 		expect(fd.migrateDown()).toBe(true); // task-action-lease (028) — leave 027 active
 		const cols = (fd.db.prepare("PRAGMA table_info(tasks)").all() as Array<{ name: string }>).map((row) => row.name);

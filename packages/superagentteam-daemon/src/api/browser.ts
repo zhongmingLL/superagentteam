@@ -121,7 +121,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 		? createNeedsMeRoutes({ runtime: options.a2a.runtime })
 		: null;
 	const workspaceRoutes: WorkspaceRoutes | null = options.a2a
-		? createWorkspaceRoutes({ runtime: options.a2a.runtime })
+		? createWorkspaceRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus })
 		: null;
 	const artifactRoutes: ArtifactRoutes | null = options.a2a
 		? createArtifactRoutes({ runtime: options.a2a.runtime })

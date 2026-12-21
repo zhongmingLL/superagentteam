@@ -23,6 +23,7 @@ import { useHoldsStore } from "@/domains/holds/store";
 import { useThreadStore } from "@/domains/thread/store";
 import { useTasksStore } from "@/domains/tasks/store";
 import { trajectoryApi } from "@/domains/trajectory/api";
+import { workspaceApi } from "@/domains/workspace/api";
 import { useWorkspaceStore } from "@/domains/workspace/store";
 import { usePolling } from "@/lib/polling";
 import { onWorkspaceOpen } from "@/lib/workspace-events";
@@ -281,6 +282,13 @@ export function ThreadPage() {
 		threadId: resolvedThread?.id,
 		onRefresh: handleEventRefresh,
 		onStream: (event) => useExecutionStore.getState().apply(event.threadId, event.event),
+		onNavigate: (event) => {
+			const workspace = useWorkspaceStore.getState();
+			workspace.openFor(event.threadId, "files");
+			if (event.action === "open") workspace.requestOpen(event.path, event.line);
+			else workspace.requestReveal(event.path);
+			void workspaceApi.ackNavigate(event.threadId, event.requestId, "applied").catch(() => undefined);
+		},
 	});
 	const realtimeStatus = useEventStore((state) => (state.threadId === threadId ? state.status : "idle"));
 	const realtimeLive = realtimeStatus === "live";

@@ -18,6 +18,31 @@ export interface StreamEvent {
 
 export type StreamListener = (event: StreamEvent) => void;
 
+/** F113: agent-initiated Workspace navigation delivered to the Hub. */
+export type WorkspaceNavigateAction = "open" | "reveal";
+
+export interface WorkspaceNavigateEvent {
+	threadId: string;
+	requestId: string;
+	action: WorkspaceNavigateAction;
+	path: string;
+	line?: number;
+	at: number;
+}
+
+export type WorkspaceNavigateListener = (event: WorkspaceNavigateEvent) => void;
+
+export interface WorkspaceNavigateAck {
+	status: "applied" | "queued" | "blocked";
+	reason?: string;
+}
+
+interface NavigateAckWaiter {
+	threadId: string;
+	resolve: (ack: WorkspaceNavigateAck | null) => void;
+	timer: ReturnType<typeof setTimeout>;
+}
+
 /**
  * In-process invalidation bus. It carries no truth: listeners must refetch the
  * HTTP read model after receiving an event.
@@ -25,6 +50,8 @@ export type StreamListener = (event: StreamEvent) => void;
 export class ChangeBus {
 	private readonly listeners = new Map<string, Set<ChangeListener>>();
 	private readonly streamListeners = new Map<string, Set<StreamListener>>();
+	private readonly navigateListeners = new Map<string, Set<WorkspaceNavigateListener>>();
+	private readonly navigateAcks = new Map<string, NavigateAckWaiter>();
 
 	subscribe(threadId: string, listener: ChangeListener): () => void {
 		let listeners = this.listeners.get(threadId);
@@ -88,5 +115,67 @@ export class ChangeBus {
 
 	streamSubscriberCount(threadId: string): number {
 		return this.streamListeners.get(threadId)?.size ?? 0;
+	}
+
+	subscribeNavigate(threadId: string, listener: WorkspaceNavigateListener): () => void {
+		let listeners = this.navigateListeners.get(threadId);
+		if (!listeners) {
+			listeners = new Set();
+			this.navigateListeners.set(threadId, listeners);
+		}
+		listeners.add(listener);
+		return () => {
+			const current = this.navigateListeners.get(threadId);
+			if (!current) return;
+			current.delete(listener);
+			if (current.size === 0) this.navigateListeners.delete(threadId);
+		};
+	}
+
+	/** Returns the number of subscribers that received the event. */
+	publishNavigate(event: WorkspaceNavigateEvent): number {
+		const listeners = this.navigateListeners.get(event.threadId);
+		if (!listeners) return 0;
+		let delivered = 0;
+		for (const listener of [...listeners]) {
+			try {
+				listener(event);
+				delivered += 1;
+			} catch {
+				// One broken stream must not hide navigation from other subscribers.
+			}
+		}
+		return delivered;
+	}
+
+	navigateSubscriberCount(threadId: string): number {
+		return this.navigateListeners.get(threadId)?.size ?? 0;
+	}
+
+	/** Registers an ack waiter BEFORE publishing so an immediate ack cannot be missed. */
+	waitForNavigateAck(requestId: string, threadId: string, timeoutMs: number): Promise<WorkspaceNavigateAck | null> {
+		const existing = this.navigateAcks.get(requestId);
+		if (existing) {
+			clearTimeout(existing.timer);
+			existing.resolve(null);
+			this.navigateAcks.delete(requestId);
+		}
+		return new Promise((resolve) => {
+			const timer = setTimeout(() => {
+				this.navigateAcks.delete(requestId);
+				resolve(null);
+			}, timeoutMs);
+			timer.unref?.();
+			this.navigateAcks.set(requestId, { threadId, resolve, timer });
+		});
+	}
+
+	ackNavigate(requestId: string, threadId: string, ack: WorkspaceNavigateAck): boolean {
+		const waiter = this.navigateAcks.get(requestId);
+		if (!waiter || waiter.threadId !== threadId) return false;
+		clearTimeout(waiter.timer);
+		this.navigateAcks.delete(requestId);
+		waiter.resolve(ack);
+		return true;
 	}
 }

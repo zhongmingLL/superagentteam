@@ -15,10 +15,23 @@ export interface ThreadStreamEvent {
 	event: AgentStreamEvent;
 }
 
+/** F113: agent-initiated Workspace navigation delivered over the thread SSE. */
+export type ThreadNavigateAction = "open" | "reveal";
+
+export interface ThreadNavigateEvent {
+	threadId: string;
+	requestId: string;
+	action: ThreadNavigateAction;
+	path: string;
+	line?: number;
+	at: number;
+}
+
 export interface ThreadEventHandlers {
 	onReady: () => void;
 	onChange: (event: ThreadChangeEvent) => void;
 	onStream?: (event: ThreadStreamEvent) => void;
+	onNavigate?: (event: ThreadNavigateEvent) => void;
 	onError: () => void;
 }
 
@@ -80,6 +93,33 @@ export function parseStreamEvent(data: unknown): ThreadStreamEvent | null {
 	return { threadId: value.threadId, event: event as AgentStreamEvent };
 }
 
+export function parseNavigateEvent(data: unknown): ThreadNavigateEvent | null {
+	if (typeof data !== "string") return null;
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(data) as unknown;
+	} catch {
+		return null;
+	}
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+	const value = parsed as Record<string, unknown>;
+	if (typeof value.threadId !== "string" || typeof value.requestId !== "string" || value.requestId === "") return null;
+	if (value.action !== "open" && value.action !== "reveal") return null;
+	if (typeof value.path !== "string" || value.path === "") return null;
+	if (typeof value.at !== "number" || !Number.isFinite(value.at)) return null;
+	if (value.line !== undefined) {
+		if (typeof value.line !== "number" || !Number.isInteger(value.line) || value.line < 1) return null;
+	}
+	return {
+		threadId: value.threadId,
+		requestId: value.requestId,
+		action: value.action,
+		path: value.path,
+		...(value.line !== undefined ? { line: value.line } : {}),
+		at: value.at,
+	};
+}
+
 function browserEventSource(url: string): EventSourceLike {
 	const source = new EventSource(url);
 	return {
@@ -115,18 +155,25 @@ export function connectThreadEvents(
 		const stream = parseStreamEvent((event as MessageEvent).data);
 		if (stream && stream.threadId === threadId) handlers.onStream?.(stream);
 	};
+	const onNavigate = (event: Event): void => {
+		if (closed) return;
+		const navigate = parseNavigateEvent((event as MessageEvent).data);
+		if (navigate && navigate.threadId === threadId) handlers.onNavigate?.(navigate);
+	};
 	const onError = (): void => {
 		if (!closed) handlers.onError();
 	};
 	source.addEventListener("ready", onReady);
 	source.addEventListener("change", onChange);
 	source.addEventListener("stream", onStream);
+	source.addEventListener("navigate", onNavigate);
 	source.onerror = onError;
 	return () => {
 		closed = true;
 		source.removeEventListener("ready", onReady);
 		source.removeEventListener("change", onChange);
 		source.removeEventListener("stream", onStream);
+		source.removeEventListener("navigate", onNavigate);
 		source.close();
 	};
 }

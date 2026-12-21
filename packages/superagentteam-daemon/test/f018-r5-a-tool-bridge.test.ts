@@ -384,6 +384,7 @@ describe("F018 R5-a A2A control bridge", () => {
 			"superagentteam_update_task",
 			"superagentteam_update_workflow_stage",
 			"superagentteam_withdraw_approval",
+			"superagentteam_workspace_navigate",
 		]);
 		const executed = await tools.get("superagentteam_post_message")!.execute("tc-1", {
 			bodyMd: "extension hello",

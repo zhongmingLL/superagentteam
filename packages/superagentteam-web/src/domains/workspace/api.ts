@@ -52,6 +52,8 @@ export interface WorkspaceWriteResult {
 	size: number;
 }
 
+export type WorkspaceNavigateAckStatus = "applied" | "queued" | "blocked";
+
 export interface WorkspaceApi {
 	tree(threadId: string, path?: string, depth?: number): Promise<WorkspaceTreeView>;
 	file(threadId: string, path: string): Promise<WorkspaceFileView>;
@@ -66,6 +68,12 @@ export interface WorkspaceApi {
 		baseSha256: string,
 		editSessionToken: string,
 	): Promise<WorkspaceWriteResult>;
+	ackNavigate(
+		threadId: string,
+		requestId: string,
+		status: WorkspaceNavigateAckStatus,
+		reason?: string,
+	): Promise<{ acked: boolean }>;
 }
 
 export function createWorkspaceApi(client: Pick<ApiClient, "get" | "post" | "put" | "delete">): WorkspaceApi {
@@ -100,6 +108,14 @@ export function createWorkspaceApi(client: Pick<ApiClient, "get" | "post" | "put
 				content,
 				baseSha256,
 				editSessionToken,
+			});
+		},
+		ackNavigate(threadId, requestId, status, reason) {
+			return client.post<{ acked: boolean }>("/api/workspace/navigate/ack", {
+				threadId,
+				requestId,
+				status,
+				...(reason !== undefined ? { reason } : {}),
 			});
 		},
 	};

@@ -53,6 +53,7 @@ export interface WorkspaceUiState {
 	fullscreen: boolean;
 	width: number;
 	pendingOpen: { path: string; line?: number } | null;
+	pendingReveal: string | null;
 	trajectoryFocus: TrajectoryFocus | null;
 	artifactsScope: ThreadArtifactScope;
 	artifactsFilter: ArtifactFilter;
@@ -69,6 +70,8 @@ export interface WorkspaceUiState {
 	setWidth(width: number): void;
 	requestOpen(path: string, line?: number): void;
 	consumePendingOpen(): void;
+	requestReveal(path: string): void;
+	consumePendingReveal(): void;
 	setArtifactsScope(scope: ThreadArtifactScope): void;
 	setArtifactsFilter(filter: ArtifactFilter): void;
 	setArtifactsQuery(query: string): void;
@@ -84,6 +87,7 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 	fullscreen: false,
 	width: readWidth(),
 	pendingOpen: null,
+	pendingReveal: null,
 	trajectoryFocus: null,
 	artifactsScope: "thread",
 	artifactsFilter: "all",
@@ -118,6 +122,7 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 			threadId,
 			open: true,
 			pendingOpen: null,
+			pendingReveal: null,
 			trajectoryFocus: null,
 		});
 	},
@@ -172,6 +177,12 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 	consumePendingOpen() {
 		set({ pendingOpen: null });
 	},
+	requestReveal(path) {
+		set({ pendingReveal: path });
+	},
+	consumePendingReveal() {
+		set({ pendingReveal: null });
+	},
 	setArtifactsScope(scope) {
 		set({ artifactsScope: scope, artifactsSelectedId: null });
 	},
@@ -185,6 +196,6 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 		set({ artifactsSelectedId: id });
 	},
 	close() {
-		set({ open: false, fullscreen: false, pendingOpen: null, trajectoryFocus: null });
+		set({ open: false, fullscreen: false, pendingOpen: null, pendingReveal: null, trajectoryFocus: null });
 	},
 }));

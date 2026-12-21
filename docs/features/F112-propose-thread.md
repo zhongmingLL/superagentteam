@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F112]
 related_features: [superagentteam/F090, superagentteam/F018, superagentteam/F073, superagentteam/F089]
 topics: [thread, proposal, approval, agent-action, clowder-parity, hub]
 doc_kind: spec
-status: implementing
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-21
 updated: 2026-12-21
@@ -12,9 +12,14 @@ source_decision: "operator 2026-12-21：下一个实现 Thread 提议 agent prop
 
 # F112: Thread 提议 — agent propose_thread（operator 审批后创建）
 
-> **Status: implementing — operator 2026-12-21 点单「下一个实现 Thread 提议 agent propose_thread」；
-> 采用推荐默认（见 §4）；实现中。** 基线：`origin/superagentteam-work` @ `12f138e57`；
-> Clowder 参考快照 `e30a5c696`（F128）。
+> **Status: implemented — operator 2026-12-21 点单「下一个实现 Thread 提议 agent propose_thread」；
+> 采用推荐默认（见 §4）。** PR #582 merged `4d6b62d6608b494cce1f0699a2622842c3202fbc`
+>（reviewed exact HEAD `46a72640807c87af2e3be4515d2db14a7e54a04d`，砚砚 approve 无 P1/P2；
+> 3 条非阻塞 P3；CI 7/7 run `50823910887` success）；post-merge push CI `50825024157` success；
+> runtime 已部署 `4d6b62d66`（bootSequence 292，health ready，web 200，`--check-write` ok；
+> 部署前备份 `f018.db.bak-f112-runtime-20261221T1442Z`，integrity ok）。基线：
+> `origin/superagentteam-work` @ `12f138e57`；Clowder 参考快照 `e30a5c696`（F128）。
+> 实施计划：`docs/plans/0095-f112-propose-thread.md`。
 
 ## 0. Mandatory pre-read（Runtime/A2A）
 
@@ -206,20 +211,20 @@ scheduler 响应保持兼容。
 
 ## 7. Acceptance Criteria
 
-- [ ] AC-1：`superagentteam_propose_thread` 注册在 A2A surface / credential allowlist；调用只产生
+- [x] AC-1：`superagentteam_propose_thread` 注册在 A2A surface / credential allowlist；调用只产生
   approval + ApprovalCard，不创建 thread。
-- [ ] AC-2：tool input 支持 title / why / projectPath / initialMessage / preferredAgents /
+- [x] AC-2：tool input 支持 title / why / projectPath / initialMessage / preferredAgents /
   expiresInMs / supersedesApprovalId；projectPath 非法 fail loud，省略继承 source；
   preferredAgents 校验 agent 存在且 enabled、≤10；secret 命中拒绝。
-- [ ] AC-3：operator accept 后 materialize 创建唯一 thread（确定性 ID）、设置 preferredAgents、
+- [x] AC-3：operator accept 后 materialize 创建唯一 thread（确定性 ID）、设置 preferredAgents、
   写入 requester-authored seed + crossPost 来源；首位 routable preferred agent 收到一次 seed wake；
   source thread 回执含 threadId。
-- [ ] AC-4：operator reject（理由必填）/ requester withdraw / 过期不创建 thread；agent 无 decide
+- [x] AC-4：operator reject（理由必填）/ requester withdraw / 过期不创建 thread；agent 无 decide
   tool；决策仍 operator-only + revision CAS + operationId 幂等。
-- [ ] AC-5：materialization 失败记录 error 且可重试；重试/重复点击不重复创建 thread/seed/wake。
-- [ ] AC-6：ApprovalCard 正确渲染 thread proposal（不渲染 scheduler 字段）并可打开已创建 thread；
+- [x] AC-5：materialization 失败记录 error 且可重试；重试/重复点击不重复创建 thread/seed/wake。
+- [x] AC-6：ApprovalCard 正确渲染 thread proposal（不渲染 scheduler 字段）并可打开已创建 thread；
   scheduler proposal 与 generic approval 回归不破。
-- [ ] AC-7：docs / BACKLOG / docs README / F089 gap（closeout 时）同步，验证命令全绿。
+- [x] AC-7：docs / BACKLOG / docs README / F089 gap（closeout 时）同步，验证命令全绿。
 
 ## AC-E2E
 
@@ -241,6 +246,38 @@ scheduler 响应保持兼容。
   suggested group/pin、requester revision request；需要时重新提议或后续 feature。
 - 创建 thread 后的 seed wake 只启动首位 routable preferred agent；不自动 fan-out 多猫。
 
-## 8. Implementation record（待实现后回填）
+## 8. Implementation record（2026-12-21）
 
-待 W1–W4 完成后更新。
+- **Shared**：`packages/superagentteam-shared/src/types/approval.ts` 增加 `ThreadProposal` 与
+  `ApprovalProposal = SchedulerProposal | ThreadProposal`；`ApprovalRequestInput.proposal` /
+  `ApprovalItem.proposal` 扩展为 union。
+- **Daemon**：新增 `domains/threads/proposal.ts`（builder 校验 + `readThreadProposal` +
+  `executeThreadProposal` + 确定性 `threadProposalThreadId` / `threadProposalSeedMessageId`）；
+  `domains/approvals/service.ts` 按 `proposal.kind` 分派 scheduler / thread materialization，
+  统一 secret scan 覆盖 `proposal.projectPath` / `initialMessage` / `preferredAgents`，receipt 与
+  materialization 文案按 kind 区分；`domains/a2a/tools/{tool-surface,tool-service,control}.ts`
+  注册 `superagentteam_propose_thread`（surface / credential allowlist / control / service）。
+- **Web**：`components/approvals/ApprovalCard.tsx` 增加 thread proposal 分支（项目 / 首选 agent /
+  来源 / initialMessage）与按 kind 的批准/执行/失败/重试文案，成功后「打开新 Thread」；
+  `components/chat/MessageList.tsx` 与 `app/NeedsMePage.tsx` 接线 `onOpenThread`。
+- **Tests**：`packages/superagentteam-daemon/test/f112-propose-thread.test.ts`（12 tests：control
+  bridge 只建审批卡、builder 校验、materialization、幂等重试、失败重试、空/不可路由 preferredAgents、
+  secret、dedupe/supersede、reject/withdraw/cross-user）；`packages/superagentteam-web/test/approval-card-thread-proposal.test.tsx`
+  （4 tests）；同步 F018 tool allowlist 与 F090 union 窄化断言。
+- **Docs**：本文件、`docs/plans/0095-f112-propose-thread.md`、`BACKLOG.md`、`docs/README.md`、
+  `docs/features/F089/clowder-dev-sop-action-gap.md`（`propose_thread` 已补；A2A worker tools
+  更新为 32 A2A + rich block = 33）。
+- **Review**：砚砚（缅因猫 glm5.3f）approve，exact HEAD `46a726408`（无 P1/P2；3 条非阻塞 P3：
+  部分成功后重试的 wake admission conflict 可后续视作幂等成功、wake 只发首位 routable preferred
+  agent、seed `lifecycle: input` 计入上下文窗口）。
+- **合并与部署**：PR #582 merged `4d6b62d6608b494cce1f0699a2622842c3202fbc`（reviewed exact HEAD
+  `46a72640807c87af2e3be4515d2db14a7e54a04d`）；实现 PR CI 7/7 run `50823910887` success；
+  post-merge push CI `50825024157` success；runtime ff-only → `4d6b62d66` + `build:offline` +
+  `runtime start`（bootSequence 292，health ready，web 200，`--check-write` ok；部署前备份
+  `f018.db.bak-f112-runtime-20261221T1442Z`，integrity ok）。真机只读 smoke：console session
+  换取后 `GET /api/needs-me?limit=5` 200（open 0 / unread 0 / settled 1）。
+- **验证**：daemon 164 passed / 4 skipped，1086 passed / 5 skipped；web 67 files / 397 tests；
+  根 `tsc --noEmit`、`npm run check`、`NODE_ENV=development npm run build:offline`、
+  `node scripts/check-e2e-trigger.mjs` 全绿。
+- **状态**：已合入并部署；v1 out-of-scope（approval-time edit / reportingMode / declaredWorkMode /
+  parentThreadId 层级 / suggested group-pin）留给后续。

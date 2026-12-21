@@ -1,7 +1,7 @@
 ---
 title: "F112 implementation plan — agent propose_thread"
 doc_kind: plan
-status: in-progress
+status: done
 created: 2026-12-21
 updated: 2026-12-21
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -56,4 +56,9 @@ related_features: [superagentteam/F112, superagentteam/F090, superagentteam/F018
 
 ## 6. Outcome
 
-待实现、review、merge、runtime 部署后回填。
+- 已实现并合入 PR #582（merge `4d6b62d6608b494cce1f0699a2622842c3202fbc`；reviewed exact HEAD
+  `46a72640807c87af2e3be4515d2db14a7e54a04d`，砚砚 approve 无 P1/P2）；无 migration / 无新表。
+- 验证：daemon 164 passed / 4 skipped（1086 tests passed / 5 skipped）；web 67 files / 397 tests；
+  根 `tsc --noEmit`、`npm run check`、`build:offline`、E2E trigger guard 全绿。
+- 部署：runtime `4d6b62d66`，bootSequence 292；备份 `f018.db.bak-f112-runtime-20261221T1442Z`；
+  `GET /api/needs-me` 真机只读 smoke 200。

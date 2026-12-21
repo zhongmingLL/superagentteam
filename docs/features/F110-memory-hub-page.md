@@ -12,7 +12,11 @@ source_decision: "operator 2026-12-21：hub 上预留 memory 页面，memory 前
 
 # F110: Memory Hub 页面 — 只读证据记忆浏览（覆盖度 / 检索 / drill-down / 索引健康）
 
-> **Status: implementing — operator 2026-12-21「可以，开工」通过 Design Gate（默认全按推荐）；
+> **Status: implemented — operator 2026-12-21「可以，开工」通过 Design Gate（默认全按推荐）；
+> PR #575 merged `0f7260ae6`（reviewed exact HEAD `c9504a665`，砚砚 approve 无 P1/P2；3 条非阻塞 P3；
+> CI 7/7 run `50792203001`）；post-merge push CI `50792943093` success；runtime 已部署 `0f7260ae6`
+> （bootSequence 288，health ready，web 200，`/api/threads` 200，`--check-write` ok；真机 memory API
+> smoke：status / search / recent / items 全通，evidence 867 / file 440 / message 426 / session 1）。
 > 实施计划：`docs/plans/0093-f110-memory-hub-page.md`。** 依赖 F109（memory.db v2 三源索引 +
 > `search_evidence` / `memory_read` / `list_recent`）。
 > 视觉与交互设计：`docs/design/F110/memory-hub-design.md`；mock：`docs/design/F110/memory-hub-mock.html`；
@@ -284,3 +288,16 @@ interface IndexErrorSummary {
   `docs/design/F110/f110-memory-{1440,status-1440,dark-1440,390}.png`；`tsc --noEmit`、
   `build:offline`、biome、doc-index / ts-imports / daemon-layout / prompt-assets /
   legacy-boundary / entry-graphs / sop-definitions 全绿。
+- **Review**：砚砚（缅因猫 glm5.3f）approve，exact HEAD `2287bb62c`（无 P1/P2；3 条非阻塞 P3：
+  search/recent 无 HTTP 缓存头、status 无 owner 维度、URL 参数解析与 A2A 层重复）；CI `verify/Check`
+  因根 `tsc --noEmit` 覆盖 test 文件报两处 `EvidenceHit` fixture 缺 `updatedAt`（`f109-turn-cues` /
+  `memory-triggers`）→ 修复 commit `c9504a665`（2 test files / +2 行 `updatedAt: 1`），砚砚 scoped delta
+  review 确认（continuity 桥接，产品语义未变）。
+- **合并与部署**：PR #575 merged `0f7260ae6`（merge tree 与 PR head tree 一致 `17070c601e`）；
+  实现 PR CI 7/7 run `50792203001` success；post-merge push CI `50792943093` **7/7 success**；
+  runtime ff-only 到 `0f7260ae6` + `build:offline` + `runtime start`（bootSequence 288，health ready，
+  web 200，`/api/threads` 200，`--check-write` ok；部署前备份
+  `f018.db.bak-f110-runtime-20261221T114240Z`，integrity ok）；真机 memory API smoke：
+  status available=true（evidence 867 / file 440 / message 426 / session 1，indexStatus=degraded 因
+  secret_redacted）、search `F110 memory` 3 hits、recent docs 3 items、read `file:docs/features/F110-memory-hub-page.md`
+  found + authoritative；`/memory` SPA 路由 200，dist 含 Memory 页文案。

@@ -1,6 +1,6 @@
 # F110 Memory Hub 页面设计
 
-Status: design（待 operator Design Gate）· 2026-12-21 · 宪宪
+Status: implemented（PR #575 merged `0f7260ae6`；operator 2026-12-21 Design Gate 通过）· 2026-12-21 · 宪宪
 
 - Feature spec：`docs/features/F110-memory-hub-page.md`
 - Mock：`memory-hub-mock.html`（可切换 `证据检索` / `索引状态`）

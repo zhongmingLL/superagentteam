@@ -12,11 +12,11 @@ source_decision: "operator 2026-12-21「下一个memory相关的，之前在task
 
 # F109: Memory 重新设计 — thread-first 证据记忆（Clowder 调研）
 
-> **Status: in-progress — operator 2026-12-21 Design Gate 通过（六项全按推荐）；F109.1 索引基座
-> implemented & deployed（PR #568 merged `b4dfe3e3b`，reviewed exact HEAD `29e8e4598`，砚砚
-> approve 无 P1/P2；CI 7/7；runtime bootSequence 284）；F109.2 A2A 三工具 implemented &
-> deployed（PR #570 merged `061251f4e`，reviewed exact HEAD `726d71f9`，砚砚 approve 无 P1/P2；
-> CI 7/7；runtime bootSequence 285）；F109.3 turn-context + eval 已实现（待 review/merge）。**
+> **Status: v1 implemented & deployed — operator 2026-12-21 Design Gate 通过（六项全按推荐）；
+> F109.1 索引基座（PR #568 merged `b4dfe3e3b`，bootSequence 284）；F109.2 A2A 三工具（PR #570
+> merged `061251f4e`，bootSequence 285）；F109.3 turn-context + eval（PR #572 merged `8895600fb`，
+> reviewed exact HEAD `ea54886e7`，砚砚 approve 无 P1/P2；CI 7/7；bootSequence 286）。
+> F109.4（v2：graph / embeddings / namespace / Hub UI）未立项。**
 > 旧 task-first 设计：`docs/features/F012-w6a-memory-evidence.md` /
 > `docs/architecture/memory-schema.md`；Clowder 对照见 §2。
 
@@ -254,7 +254,7 @@ lastActiveAt / session sealedAt）；threads 项带 `threadId` + title + 最近�
 |---|---|---|
 | F109.1 索引基座 | `memory.db` v2 additive（message/session source + cursors）；message / session indexer；daemon 增量刷新；coverage/stale/prune；测试 | ✅ implemented — PR #568 merged `b4dfe3e3b`（reviewed exact HEAD `29e8e4598`，砚砚 approve 无 P1/P2；CI 7/7）；runtime 已部署 `b4dfe3e3b`（bootSequence 284，boot 自动刷新 memory.db v2：file 433 / message 426 / session 1） |
 | F109.2 A2A 工具 | `search_evidence` / `memory_read` / `list_recent` 注册 + credential + control + guideline + L0 + golden；`thread_context`/`get_workflow_sop` 不重复 | ✅ implemented — PR #570 merged `061251f4e`（reviewed exact HEAD `726d71f9`，砚砚 approve 无 P1/P2；CI 7/7）；runtime 已部署 `061251f4e`（bootSequence 285） |
-| F109.3 Turn context + eval | stage-trigger bounded recall 注入；`superagentteam-context` skill 更新；评测 fixture + 真实 dogfood | ✅ 实现完成（待 review/merge）：T11 Memory cues（≤6 条 / ≤1536B / 当前 thread 窗口排除 / 失败隔离）；eval fixture 20 queries hit@5 20/20 + drill 20/20 + negative 3/3 |
+| F109.3 Turn context + eval | stage-trigger bounded recall 注入；`superagentteam-context` skill 更新；评测 fixture + 真实 dogfood | ✅ implemented — PR #572 merged `8895600fb`（reviewed exact HEAD `ea54886e7`，砚砚 approve 无 P1/P2；CI 7/7）；runtime 已部署 `8895600fb`（bootSequence 286）；T11 Memory cues（≤6 条 / ≤1536B / 当前 thread 窗口排除 / 失败隔离）+ eval fixture 20 queries hit@5 20/20 + drill 20/20 + negative 3/3 |
 | F109.4（v2，另行立项） | `graph_resolve`、hybrid embeddings、SOP memory namespace、collections/library、lifecycle metrics、Perspective、Hub UI | 按需 |
 
 ## 11. Design Gate（2026-12-21 已拍板）
@@ -353,5 +353,11 @@ operator 2026-12-21 通过 Decision Packet 拍板：**六项全部按推荐执�
   总延迟 <5s（不依赖 LLM/网络）。
 - **AC-F109.3**：每轮有界 cue ✓；排除当前 thread 窗口 ✓；无索引/null 不注入 ✓；失败隔离 ✓；
   skill/L0 更新 ✓；eval fixture 可回归 ✓；`f109-turn-cues.test.ts` 5 tests。
+- **合并与部署**：PR #572 merged `8895600fb`（merge tree `8cd5b5d8` 与 PR head tree 一致；
+  reviewed exact HEAD `ea54886e7`，砚砚 approve 无 P1/P2；2 条非阻塞 P3；CI 7/7 run
+  `50740248093`）；post-merge push CI `50741452100` success；runtime 已部署 `8895600fb`
+  （bootSequence 286，health ready，web/threads 200，write path ok；T11/MemoryCueService 在
+  runtime dist 可见；无 control migration；部署前备份 `f018.db.bak-f109.3-runtime-20261221T061541Z`，
+  integrity ok）。
 
 [宪宪/deepseek-flash🐾]

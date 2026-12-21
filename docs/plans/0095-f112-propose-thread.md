@@ -1,7 +1,7 @@
 ---
 title: "F112 implementation plan — agent propose_thread"
 doc_kind: plan
-status: in-progress
+status: done
 created: 2026-12-21
 updated: 2026-12-22
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -76,3 +76,8 @@ operator：「不要建新feature，F112重开啊」。在 F112 内补齐 Clowde
 
 验证：`f112-clowder-parity.test.ts` + `approval-card-thread-parity.test.tsx` + 既有 F090/F112 回归 + 全量 daemon/web +
 `npm run check` + `build:offline` + E2E trigger guard。
+
+**Phase 2 Outcome（2026-12-22）**：已实现并合入 PR #585（merge `22e62a5a60516cec1d1576d88a56f1070259f0cf`；
+reviewed exact HEAD `2c6fa6ec4a1e20bf7cd823132bc8b67c3d026061`，砚砚 approve 无 P1/P2）；migration 030 已应用；
+runtime `22e62a5a6`（bootSequence 298）；备份 `f018.db.bak-f112p2-runtime-20261221T1632Z`；验证 daemon 165 files /
+1104 tests、web 69 files / 409 tests、`npm run check`、`build:offline` 全绿。

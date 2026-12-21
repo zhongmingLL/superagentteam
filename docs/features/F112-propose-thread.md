@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F112]
 related_features: [superagentteam/F090, superagentteam/F018, superagentteam/F073, superagentteam/F089]
 topics: [thread, proposal, approval, agent-action, clowder-parity, hub]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-21
 updated: 2026-12-22
@@ -21,8 +21,13 @@ source_decision: "operator 2026-12-21：下一个实现 Thread 提议 agent prop
 > `origin/superagentteam-work` @ `12f138e57`；Clowder 参考快照 `e30a5c696`（F128）。
 > 实施计划：`docs/plans/0095-f112-propose-thread.md`。
 >
-> **Phase 2 重开（2026-12-22）**：operator「不要建新feature，F112重开啊」；在 F112 内补齐
-> Clowder F128 全量对齐（见 §9），不新建 F113。Phase 1 记录保留；Phase 2 实施中。
+> **Phase 2 重开并完成（2026-12-22）**：operator「不要建新feature，F112重开啊」；在 F112 内补齐
+> Clowder F128 全量对齐（见 §9），不新建 F113。PR #585 merged `22e62a5a60516cec1d1576d88a56f1070259f0cf`
+>（reviewed exact HEAD `2c6fa6ec4a1e20bf7cd823132bc8b67c3d026061`，砚砚 approve 无 P1/P2；3 条非阻塞 P3；
+> CI 7/7 run `50846312845` success；base 经 #584/#586 前进后 normal merge continuity 桥接；e2e-browser 首跑
+> `f087-hold-message` 390 flake 复跑 attempt 2 绿）；post-merge push CI `50847044311` success；runtime 已部署
+> `22e62a5a6`（bootSequence 298，health ready，web 200，`--check-write` ok；migration 030 applied；部署前备份
+> `f018.db.bak-f112p2-runtime-20261221T1632Z`，integrity ok；`GET /api/needs-me` 真机只读 smoke 200）。
 
 ## 0. Mandatory pre-read（Runtime/A2A）
 
@@ -283,7 +288,7 @@ scheduler 响应保持兼容。
   根 `tsc --noEmit`、`npm run check`、`NODE_ENV=development npm run build:offline`、
   `node scripts/check-e2e-trigger.mjs` 全绿。
 - **状态**：已合入并部署；v1 out-of-scope（approval-time edit / reportingMode / declaredWorkMode /
-  parentThreadId 层级 / suggested group-pin）由 Phase 2（§9）补齐。
+  parentThreadId 层级 / suggested group-pin）已由 Phase 2（§9）补齐并部署。
 
 ## 9. Phase 2 — Clowder F128 全量对齐（2026-12-22 重开）
 
@@ -323,19 +328,55 @@ scheduler 响应保持兼容。
 
 ### 9.3 Phase 2 Acceptance Criteria
 
-- [ ] AC-P2-1：shared `ReportingMode` / `DeclaredWorkMode` + `Thread` 字段 + `ThreadProposal` 扩展；tool 输入与描述更新。
-- [ ] AC-P2-2：migration 030（threads 3 列 + 索引；approval_requests `decision_overrides_json` / `revision_request_json`）可 up/down。
-- [ ] AC-P2-3：builder 校验 parentThreadId 归属 / projectPath 继承 effective parent / reportingMode 默认 /
+- [x] AC-P2-1：shared `ReportingMode` / `DeclaredWorkMode` + `Thread` 字段 + `ThreadProposal` 扩展；tool 输入与描述更新。
+- [x] AC-P2-2：migration 030（threads 3 列 + 索引；approval_requests `decision_overrides_json` / `revision_request_json`）可 up/down。
+- [x] AC-P2-3：builder 校验 parentThreadId 归属 / projectPath 继承 effective parent / reportingMode 默认 /
   preferredAgents 默认 `[]`。
-- [ ] AC-P2-4：materialization 创建 thread 字段、participants、preference、pinned、seed（salutation + 主 Thread 头 +
+- [x] AC-P2-4：materialization 创建 thread 字段、participants、preference、pinned、seed（salutation + 主 Thread 头 +
   routing credentials + reporting protocol + source envelope）、`#ideate` 多 target wake、重试幂等。
-- [ ] AC-P2-5：approval-time overrides：decision API/service 校验 + 持久化 + materialize 使用最终值；replay/conflict 语义正确。
-- [ ] AC-P2-6：revision request：operator 请求 → 唤醒 requester → 重新 propose 继承字段并 supersede；旧卡关闭 superseded。
-- [ ] AC-P2-7：ApprovalCard 展示/编辑 thread proposal + 要求修改；NeedsMe / ThreadPage 接线；scheduler/generic 不回归。
-- [ ] AC-P2-8：docs（F112 重开、plan 0095、BACKLOG/README、F089 gap）同步；daemon/web targeted + 全量 + build/check 绿。
+- [x] AC-P2-5：approval-time overrides：decision API/service 校验 + 持久化 + materialize 使用最终值；replay/conflict 语义正确。
+- [x] AC-P2-6：revision request：operator 请求 → 唤醒 requester → 重新 propose 继承字段并 supersede；旧卡关闭 superseded。
+- [x] AC-P2-7：ApprovalCard 展示/编辑 thread proposal + 要求修改；NeedsMe / ThreadPage 接线；scheduler/generic 不回归。
+- [x] AC-P2-8：docs（F112 重开、plan 0095、BACKLOG/README、F089 gap）同步；daemon/web targeted + 全量 + build/check 绿。
 
 ### Phase 2 AC-E2E
 
 - B: covered — `packages/superagentteam-daemon/test/f112-clowder-parity.test.ts`
 - U: covered — `packages/superagentteam-web/test/approval-card-thread-parity.test.tsx`
 - P: n/a — no external provider or network path
+
+### 9.4 Phase 2 Implementation record（2026-12-22）
+
+- **Shared**：`Thread` 增加 `parentThreadId` / `reportingMode` / `declaredWorkMode`；`ThreadProposal` 扩展
+  `parentThreadId` / `reportingMode` / `declaredWorkMode` / `suggestedPinned`；新增 `ThreadProposalOverrides`、
+  `ThreadRevisionChoices`、`ApprovalRevisionRequest`、`ApprovalRevisionInput`，`ApprovalDecisionInput.overrides`，
+  `ApprovalItem.appliedOverrides` / `revisionRequest`。
+- **Daemon**：migration 030（threads `parent_thread_id` / `reporting_mode` / `declared_work_mode` + 索引；
+  approval_requests `decision_overrides_json` / `revision_request_json`）；`threads/proposal.ts` 扩展 builder /
+  `resolveThreadProposalOverrides` / `readRevisionInstruction` / `readRevisionChoices` / `executeThreadProposal`
+  （salutation、`## 主 Thread` 回报头、routing credentials、serial chain、`#ideate` 并行 wake、participants、pin、
+  contentBlocks/attachments）；`approvals/service.ts` 接入 overrides 校验/持久化/replay、revision request、
+  thread revision supersede 与 source-message guard；`api/routes/approvals.ts` 增加 overrides 解析与
+  `POST /api/approvals/:id/request-revision`；A2A tool schema/description 与 proposal 继承接线。
+- **Web**：`ApprovalCard.tsx` 全字段展示 + 批准前编辑（overrides）+「要求修改」+ applied overrides / revisionRequest
+  展示；`NeedsMePage.tsx` / `ThreadPage.tsx` / `MessageList.tsx` 接线；`domains/approvals/{api,store}.ts` 支持
+  overrides / requestRevision；新增 `.st-approval-edit` / `.st-approval-notice` 样式。
+- **Tests**：新增 `packages/superagentteam-daemon/test/f112-clowder-parity.test.ts`（migration 030、builder 默认值、
+  overrides、revision、seed/wake）与 `packages/superagentteam-web/test/approval-card-thread-parity.test.tsx`；
+  更新 `f112-propose-thread.test.ts`、`f090-approval-api.test.ts`、`needs-me-v2.test.tsx` 及 migration down 链断言。
+- **Review**：砚砚（缅因猫 glm5.3f）approve exact HEAD `2c6fa6ec4`（无 P1/P2；3 条非阻塞 P3：`parent_thread_id`
+  无 FK（SQLite ADD COLUMN 限制，应用层校验兜底）、revision choices 不回扫 registry、`#ideate` 为文本约定解析）。
+- **合并与 continuity**：PR #585 merged `22e62a5a60516cec1d1576d88a56f1070259f0cf`；reviewed HEAD CI 7/7
+  run `50843538288` success；base 经 #584（`b7a94e12f` mobile nav）与 #586（`313260bfd` docs closeout）前进，
+  normal merge 两次（head `dd4af5192` → `7ec347075`），无 authored delta；base 变更路径与 F112 Phase 2 无
+  语义交集（`global.css` 仅 mobile nav +1 行，与 approval CSS 区域不相交）；CI `50844687405` attempt 1
+  `f087-hold-message` 390 flake → attempt 2 success，最终 CI `50846312845` 7/7 success；post-merge push CI
+  `50847044311` success。
+- **部署**：备份 `f018.db.bak-f112p2-runtime-20261221T1632Z`（integrity ok）→ `runtime end` → runtime worktree
+  ff-only 到 `22e62a5a6` → `build:offline` → `runtime start`（bootSequence 298，health ready，web 200，
+  `--check-write` ok；migration 030 applied：`30|thread-proposal-parity`，threads 新列存在）；真机只读 smoke
+  `GET /api/needs-me?limit=5` 200（open 0 / unread 0 / settled 1）。
+- **验证**：daemon 165 passed / 4 skipped，1104 passed / 5 skipped；web 69 files / 409 tests（含 #584 merge 后
+  thread-sidebar 测试）；根 `tsc --noEmit`、`npm run check`、`NODE_ENV=development npm run build:offline`、
+  `node scripts/check-e2e-trigger.mjs` 全绿。
+- **状态**：Phase 1 + Phase 2 均已合入并部署；3 条 P3 留作后续观察项。

@@ -4,6 +4,9 @@ export type EvidenceSourceKind = "file" | "control" | "message" | "session";
 export type MemoryIndexSource = "file" | "message" | "session";
 export type MemoryIndexScope = MemoryIndexSource | "all";
 
+/** F109.2: agent-facing search scopes mapped onto evidence source kinds. */
+export type MemorySearchScope = "docs" | "threads" | "sessions" | "all";
+
 export type EvidenceKind =
 	| "feature"
 	| "decision"

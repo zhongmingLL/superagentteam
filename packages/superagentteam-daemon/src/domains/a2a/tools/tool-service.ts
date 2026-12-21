@@ -33,6 +33,13 @@ import {
 } from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
 import type { ChangeBus } from "../../../infrastructure/events/bus.ts";
+import {
+	type MemoryReadResult,
+	type MemoryRecentResult,
+	type MemorySearchResult,
+	MemoryToolError,
+	type MemoryToolService,
+} from "../../../memory/tools.ts";
 import type { AgentRegistry } from "../../agents/registry.ts";
 import type { ApprovalService } from "../../approvals/index.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
@@ -84,6 +91,9 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"thread_context",
 	"list_agents",
 	"feat_index",
+	"search_evidence",
+	"memory_read",
+	"list_recent",
 	"create_task",
 	"update_task",
 	"list_tasks",
@@ -163,6 +173,7 @@ export type A2AToolErrorCode =
 	| "sop_gate_unknown"
 	| "sop_gate_not_authorized"
 	| "feature_index_unavailable"
+	| "memory_unavailable"
 	| "review_request_not_found"
 	| "review_not_reviewer"
 	| "review_head_mismatch"
@@ -336,6 +347,8 @@ export interface A2AToolServiceDeps {
 	schedulerStore?: SchedulerStore;
 	/** F095: thread-scoped task board. */
 	tasks?: TaskService;
+	/** F109.2: read-only evidence memory tools (search_evidence / memory_read / list_recent). */
+	memoryTools?: MemoryToolService;
 	/** F100: captures the wait baseline (PR/deployment observation) at registration. */
 	waitBaseline?: TaskWaitBaselineProvider;
 	changeBus?: ChangeBus;
@@ -735,6 +748,37 @@ export class A2AToolService {
 				if (error.code === "invalid_input") fail("invalid_input", error.message);
 				fail("feature_index_unavailable", error.message);
 			}
+			throw error;
+		}
+	}
+
+	/** F109.2: read-only evidence memory search over docs / thread messages / sealed sessions. */
+	searchEvidence(ctx: A2AToolContext, input: Record<string, unknown>): MemorySearchResult {
+		return this.runMemoryTool(() =>
+			this.deps.memoryTools!.searchEvidence({ userId: ctx.userId, threadId: ctx.threadId }, input),
+		);
+	}
+
+	/** F109.2: open one indexed evidence anchor with bounded redacted content and typed coordinates. */
+	memoryRead(ctx: A2AToolContext, input: Record<string, unknown>): MemoryReadResult {
+		return this.runMemoryTool(() =>
+			this.deps.memoryTools!.memoryRead({ userId: ctx.userId, threadId: ctx.threadId }, input),
+		);
+	}
+
+	/** F109.2: zero-prior recent evidence listing. */
+	listRecent(ctx: A2AToolContext, input: Record<string, unknown>): MemoryRecentResult {
+		return this.runMemoryTool(() =>
+			this.deps.memoryTools!.listRecent({ userId: ctx.userId, threadId: ctx.threadId }, input),
+		);
+	}
+
+	private runMemoryTool<T>(fn: () => T): T {
+		if (!this.deps.memoryTools) fail("memory_unavailable", "memory index tools are unavailable");
+		try {
+			return fn();
+		} catch (error) {
+			if (error instanceof MemoryToolError) fail(error.code, error.message);
 			throw error;
 		}
 	}

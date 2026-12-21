@@ -5,6 +5,7 @@ import {
 	type EventSourceLike,
 	parseChangeEvent,
 	parseNavigateEvent,
+	parsePreviewEvent,
 	parseStreamEvent,
 } from "@/domains/events/client";
 
@@ -51,6 +52,7 @@ describe("thread event client", () => {
 			onChange: vi.fn(),
 			onStream: vi.fn(),
 			onNavigate: vi.fn(),
+			onPreview: vi.fn(),
 			onError: vi.fn(),
 		};
 		const close = connectThreadEvents("thread:1", handlers, (url) => {
@@ -101,6 +103,19 @@ describe("thread event client", () => {
 			JSON.stringify({ threadId: "thread:2", requestId: "r2", action: "reveal", path: "docs", at: 1 }),
 		);
 		source?.emit("navigate", "not-json");
+		source?.emit(
+			"preview",
+			JSON.stringify({
+				threadId: "thread:1",
+				requestId: "p1",
+				url: "http://localhost:5173/",
+				host: "localhost",
+				port: 5173,
+				path: "/",
+				at: 1,
+			}),
+		);
+		source?.emit("preview", "not-json");
 		source?.fail();
 		close();
 
@@ -132,6 +147,16 @@ describe("thread event client", () => {
 			at: 1,
 		});
 		expect(handlers.onNavigate).toHaveBeenCalledTimes(1);
+		expect(handlers.onPreview).toHaveBeenCalledWith({
+			threadId: "thread:1",
+			requestId: "p1",
+			url: "http://localhost:5173/",
+			host: "localhost",
+			port: 5173,
+			path: "/",
+			at: 1,
+		});
+		expect(handlers.onPreview).toHaveBeenCalledTimes(1);
 		expect(handlers.onError).toHaveBeenCalledTimes(1);
 		expect(source?.closed).toBe(true);
 	});
@@ -191,5 +216,56 @@ describe("thread event client", () => {
 			),
 		).toBeNull();
 		expect(parseNavigateEvent("not-json")).toBeNull();
+	});
+
+	it("validates preview envelopes", () => {
+		expect(
+			parsePreviewEvent(
+				JSON.stringify({
+					threadId: "t1",
+					requestId: "r1",
+					url: "http://localhost:5173/",
+					host: "localhost",
+					port: 5173,
+					path: "/",
+					at: 3,
+				}),
+			),
+		).toEqual({
+			threadId: "t1",
+			requestId: "r1",
+			url: "http://localhost:5173/",
+			host: "localhost",
+			port: 5173,
+			path: "/",
+			at: 3,
+		});
+		expect(
+			parsePreviewEvent(
+				JSON.stringify({
+					threadId: "t1",
+					requestId: "r1",
+					url: "x",
+					host: "example.com",
+					port: 5173,
+					path: "/",
+					at: 3,
+				}),
+			),
+		).toBeNull();
+		expect(
+			parsePreviewEvent(
+				JSON.stringify({
+					threadId: "t1",
+					requestId: "r1",
+					url: "x",
+					host: "localhost",
+					port: 80,
+					path: "/",
+					at: 3,
+				}),
+			),
+		).toBeNull();
+		expect(parsePreviewEvent("not-json")).toBeNull();
 	});
 });

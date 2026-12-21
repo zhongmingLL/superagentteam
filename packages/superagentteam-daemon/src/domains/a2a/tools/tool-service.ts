@@ -47,6 +47,7 @@ import type { InvocationCredentialStore } from "../../credentials/store.ts";
 import { FeatureIndexError, normalizeFeatureId, readFeatureIndex } from "../../feature-index/index.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import { hasLineStartOperatorMention } from "../../messages/user-mention.ts";
+import { openPreview, type PreviewOpenResult, PreviewTargetError } from "../../preview/open.ts";
 import type { QueueLedgerStore } from "../../queue/ledger/store.ts";
 import { buildSchedulerProposalApproval, SchedulerProposalError } from "../../scheduler/proposal.ts";
 import type { SchedulerStore } from "../../scheduler/store.ts";
@@ -100,6 +101,7 @@ export const A2A_CREDENTIAL_TOOL_NAMES = [
 	"list_agents",
 	"feat_index",
 	"workspace_navigate",
+	"preview_open",
 	"search_evidence",
 	"memory_read",
 	"list_recent",
@@ -368,6 +370,8 @@ export interface A2AToolServiceDeps {
 	changeBus?: ChangeBus;
 	/** F113: how long the navigate tool waits for a Hub client ack before returning queued. */
 	navigateAckTimeoutMs?: number;
+	/** F114: how long the preview tool waits for a Hub client ack before returning queued. */
+	previewAckTimeoutMs?: number;
 	/** F075: kick the daemon drain immediately after a targeted tool admission. */
 	onQueueAdmitted?: (threadId: string) => void;
 	clock?: () => number;
@@ -793,6 +797,25 @@ export class A2AToolService {
 				if (error.code === "not_a_file") fail("workspace_not_a_file", error.message);
 				fail("workspace_path_invalid", error.message);
 			}
+			throw error;
+		}
+	}
+
+	/** F114: agent-initiated localhost preview via thread-scoped SSE + ack. */
+	async previewOpen(ctx: A2AToolContext, input: Record<string, unknown>): Promise<PreviewOpenResult> {
+		const thread = this.deps.threads.get(ctx.threadId);
+		if (!thread) fail("thread_not_found");
+		if (thread.createdBy !== ctx.userId) fail("thread_access_denied");
+		try {
+			return await openPreview({
+				threadId: ctx.threadId,
+				request: input,
+				...(this.deps.changeBus ? { changeBus: this.deps.changeBus } : {}),
+				...(this.deps.previewAckTimeoutMs !== undefined ? { timeoutMs: this.deps.previewAckTimeoutMs } : {}),
+				now: this.clock,
+			});
+		} catch (error) {
+			if (error instanceof PreviewTargetError) fail("invalid_input", error.message);
 			throw error;
 		}
 	}

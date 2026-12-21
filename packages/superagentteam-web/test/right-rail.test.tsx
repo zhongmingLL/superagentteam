@@ -52,6 +52,8 @@ function resetStore(): void {
 		fullscreen: false,
 		width: 420,
 		pendingOpen: null,
+		pendingReveal: null,
+		previewTarget: null,
 		trajectoryFocus: null,
 		artifactsScope: "thread",
 		artifactsFilter: "all",
@@ -79,6 +81,13 @@ function renderRail(onClose = vi.fn(), trajectoryApi?: TrajectoryApi) {
 beforeEach(resetStore);
 
 describe("F070 workspace workbench rail", () => {
+	it("renders the F114 PreviewPanel instead of the preview placeholder", () => {
+		useWorkspaceStore.setState({ activeSurface: "preview", surfaces: ["preview"] });
+		renderRail();
+		expect(screen.getByRole("heading", { name: "页面预览" })).toBeInTheDocument();
+		expect(screen.queryByText("当前 worktree 的页面预览（待接入）")).not.toBeInTheDocument();
+	});
+
 	it("opens on Home navigation before a surface is chosen", async () => {
 		renderRail();
 		const rail = screen.getByLabelText("Workspace 侧栏");

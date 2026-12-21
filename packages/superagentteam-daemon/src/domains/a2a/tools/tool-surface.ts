@@ -11,6 +11,7 @@ export const A2A_V1_TOOL_NAMES = [
 	"superagentteam_list_agents",
 	"superagentteam_feat_index",
 	"superagentteam_workspace_navigate",
+	"superagentteam_preview_open",
 	"superagentteam_create_task",
 	"superagentteam_update_task",
 	"superagentteam_list_tasks",
@@ -50,6 +51,7 @@ export const A2A_PROMPT_GUIDELINES = [
 	"Use superagentteam_list_agents to find enabled agents outside the current thread roster by sopDefinitionId, roleId, or capabilityTier; it returns ids, names, mentions, SOP, role, and tier only (no credentials or model details).",
 	"Use superagentteam_feat_index to look up F-numbered features from the thread project's BACKLOG.md, docs/features, and docs/plans (read-only; filter by featureId, query, or status; returns title, short status, owner, doc path, related features, topics, plans, and notes).",
 	"Use superagentteam_workspace_navigate to open or reveal a file/directory in the current thread's Hub Workspace panel (action=open for a file at an optional line; action=reveal expands the tree to a file or directory without opening a tab). It returns deliveryStatus applied/blocked/queued/unconfirmed from the Hub client ack; only claim the operator saw it when deliveryStatus=applied.",
+	"Use superagentteam_preview_open to show a running localhost dev server in the current thread's Hub preview panel (port 1024-65535, host localhost or 127.0.0.1, optional absolute path; loopback only and SuperAgentTeam/Clowder service ports are blocked). It returns deliveryStatus applied/blocked/queued/unconfirmed from the Hub client ack; only claim the operator saw the page when deliveryStatus=applied.",
 	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done; kinds work/pr_tracking/issue_tracking). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing (the caller's turn binds as executionRef until it ends). Hand off an owned work task to another agent with superagentteam_handoff_task (expectedOwnerRevision CAS): it advances ownerRevision/ownerChangedAt, records the handoff message on the task, and wakes the target. Set wait on a work task with {when:[...]} (any-of github_pr merged/closed/ci_success/review_approved or deployment_revision), optionally expiresAt; the daemon freezes the baseline at registration, replaces prior waits with a new generation, and wakes the owner once without changing status. Marking done records who/when and the daemon verifies observable evidence; tasks remain tracking records, not execution leases. With an active action lease, only the lease holder or the owner/operator may update the task.",
 	"Use superagentteam_track_pr to track a GitHub PR's CI/conflict/review state as a pr_tracking task. The daemon polls `gh pr view` read-only and wakes the owner when the observed state changes; it never performs a merge or changes task status.",
 	"Use superagentteam_track_issue to track a GitHub issue's state/comments as an issue_tracking task. The daemon polls `gh issue view` read-only and wakes the owner when the issue state changes or new comments appear; it never writes to GitHub and never changes task status.",
@@ -392,6 +394,21 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 				path: { type: "string", minLength: 1, maxLength: 1000 },
 				action: { type: "string", enum: ["open", "reveal"] },
 				line: { type: "integer", minimum: 1, maximum: 1_000_000 },
+			},
+		},
+	},
+	{
+		name: "superagentteam_preview_open",
+		description:
+			"Open a running localhost dev server in the current thread's Hub preview panel via an embedded iframe. Only loopback hosts (localhost or 127.0.0.1), ports 1024-65535, and non-SuperAgentTeam/Clowder service ports are allowed; path must be an absolute URL path (default /). Delivery is thread-scoped SSE with client ack: applied (client opened the panel), blocked (client could not apply), queued (connected client did not ack before timeout), or unconfirmed (no connected Hub client). Never claim the operator saw the page unless deliveryStatus=applied. The Hub cannot inspect cross-origin iframe content; targets that refuse framing need the panel's open-in-new-window fallback.",
+		inputSchema: {
+			type: "object",
+			additionalProperties: false,
+			required: ["port"],
+			properties: {
+				port: { type: "integer", minimum: 1024, maximum: 65535 },
+				path: { type: "string", minLength: 1, maxLength: 2_048 },
+				host: { type: "string", enum: ["localhost", "127.0.0.1"] },
 			},
 		},
 	},

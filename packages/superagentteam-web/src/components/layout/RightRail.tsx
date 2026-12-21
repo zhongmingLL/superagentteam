@@ -18,6 +18,7 @@ import { TasksPane } from "@/components/tasks/TasksPane";
 import { WorkspaceHome } from "@/components/workspace/WorkspaceHome";
 import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
 import { TrajectoryPane } from "@/components/workspace/TrajectoryPane";
+import { PreviewPanel } from "@/components/workspace/PreviewPanel";
 import { Icon } from "@/components/ui/Icon";
 import { formatRelative } from "@/lib/time";
 
@@ -37,7 +38,6 @@ const SURFACE_LABELS: Record<WorkspaceSurface, string> = {
 const PLACEHOLDERS: Partial<Record<WorkspaceSurface, { title: string; note: string }>> = {
 	changes: { title: "变更", note: "工作区未提交变更（待接 git diff API）" },
 	git: { title: "Git", note: "分支、提交与仓库状态（待接入）" },
-	preview: { title: "页面预览", note: "当前 worktree 的页面预览（待接入）" },
 };
 
 function shortId(value: string): string {
@@ -296,6 +296,7 @@ export function RightRail({
 						}
 					/>
 				) : null}
+				{activeSurface === "preview" ? <PreviewPanel /> : null}
 				{placeholder ? (
 					<section className="st-workspace-placeholder" aria-label={placeholder.title}>
 						<h3>{placeholder.title}</h3>

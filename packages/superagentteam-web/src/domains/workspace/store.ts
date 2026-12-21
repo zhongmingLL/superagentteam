@@ -1,6 +1,8 @@
 import type { ThreadArtifactScope, ThreadArtifactType } from "@superagentteam/shared/types";
 import { create } from "zustand";
 
+import type { PreviewHost } from "@/domains/preview/url";
+
 export type WorkspaceSurface =
 	| "home"
 	| "files"
@@ -17,6 +19,15 @@ export interface TrajectoryFocus {
 	threadId: string;
 	messageId?: string;
 	invocationId?: string;
+	nonce: number;
+}
+
+export interface PreviewTargetState {
+	url: string;
+	host: PreviewHost;
+	port: number;
+	path: string;
+	requestId?: string;
 	nonce: number;
 }
 
@@ -54,6 +65,7 @@ export interface WorkspaceUiState {
 	width: number;
 	pendingOpen: { path: string; line?: number } | null;
 	pendingReveal: string | null;
+	previewTarget: PreviewTargetState | null;
 	trajectoryFocus: TrajectoryFocus | null;
 	artifactsScope: ThreadArtifactScope;
 	artifactsFilter: ArtifactFilter;
@@ -72,6 +84,8 @@ export interface WorkspaceUiState {
 	consumePendingOpen(): void;
 	requestReveal(path: string): void;
 	consumePendingReveal(): void;
+	openPreview(threadId: string, target: Omit<PreviewTargetState, "nonce">): void;
+	clearPreview(): void;
 	setArtifactsScope(scope: ThreadArtifactScope): void;
 	setArtifactsFilter(filter: ArtifactFilter): void;
 	setArtifactsQuery(query: string): void;
@@ -88,6 +102,7 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 	width: readWidth(),
 	pendingOpen: null,
 	pendingReveal: null,
+	previewTarget: null,
 	trajectoryFocus: null,
 	artifactsScope: "thread",
 	artifactsFilter: "all",
@@ -123,6 +138,7 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 			open: true,
 			pendingOpen: null,
 			pendingReveal: null,
+			previewTarget: null,
 			trajectoryFocus: null,
 		});
 	},
@@ -183,6 +199,24 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 	consumePendingReveal() {
 		set({ pendingReveal: null });
 	},
+	openPreview(threadId, target) {
+		set((state) => {
+			const sameThread = state.threadId === threadId;
+			const surfaces = sameThread ? state.surfaces : [];
+			return {
+				threadId,
+				open: true,
+				activeSurface: "preview" as const,
+				surfaces: surfaces.includes("preview") ? surfaces : [...surfaces, "preview" as const],
+				previewTarget: { ...target, nonce: (state.previewTarget?.nonce ?? 0) + 1 },
+				pendingOpen: sameThread ? state.pendingOpen : null,
+				pendingReveal: sameThread ? state.pendingReveal : null,
+			};
+		});
+	},
+	clearPreview() {
+		set({ previewTarget: null });
+	},
 	setArtifactsScope(scope) {
 		set({ artifactsScope: scope, artifactsSelectedId: null });
 	},
@@ -196,6 +230,13 @@ export const useWorkspaceStore = create<WorkspaceUiState>((set) => ({
 		set({ artifactsSelectedId: id });
 	},
 	close() {
-		set({ open: false, fullscreen: false, pendingOpen: null, pendingReveal: null, trajectoryFocus: null });
+		set({
+			open: false,
+			fullscreen: false,
+			pendingOpen: null,
+			pendingReveal: null,
+			previewTarget: null,
+			trajectoryFocus: null,
+		});
 	},
 }));

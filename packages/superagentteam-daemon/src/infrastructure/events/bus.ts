@@ -43,6 +43,32 @@ interface NavigateAckWaiter {
 	timer: ReturnType<typeof setTimeout>;
 }
 
+/** F114: agent-initiated localhost preview delivered to the Hub preview panel. */
+export type PreviewHost = "localhost" | "127.0.0.1";
+
+export interface PreviewOpenEvent {
+	threadId: string;
+	requestId: string;
+	url: string;
+	host: PreviewHost;
+	port: number;
+	path: string;
+	at: number;
+}
+
+export type PreviewOpenListener = (event: PreviewOpenEvent) => void;
+
+export interface PreviewOpenAck {
+	status: "applied" | "queued" | "blocked";
+	reason?: string;
+}
+
+interface PreviewAckWaiter {
+	threadId: string;
+	resolve: (ack: PreviewOpenAck | null) => void;
+	timer: ReturnType<typeof setTimeout>;
+}
+
 /**
  * In-process invalidation bus. It carries no truth: listeners must refetch the
  * HTTP read model after receiving an event.
@@ -52,6 +78,8 @@ export class ChangeBus {
 	private readonly streamListeners = new Map<string, Set<StreamListener>>();
 	private readonly navigateListeners = new Map<string, Set<WorkspaceNavigateListener>>();
 	private readonly navigateAcks = new Map<string, NavigateAckWaiter>();
+	private readonly previewListeners = new Map<string, Set<PreviewOpenListener>>();
+	private readonly previewAcks = new Map<string, PreviewAckWaiter>();
 
 	subscribe(threadId: string, listener: ChangeListener): () => void {
 		let listeners = this.listeners.get(threadId);
@@ -175,6 +203,67 @@ export class ChangeBus {
 		if (!waiter || waiter.threadId !== threadId) return false;
 		clearTimeout(waiter.timer);
 		this.navigateAcks.delete(requestId);
+		waiter.resolve(ack);
+		return true;
+	}
+
+	subscribePreview(threadId: string, listener: PreviewOpenListener): () => void {
+		let listeners = this.previewListeners.get(threadId);
+		if (!listeners) {
+			listeners = new Set();
+			this.previewListeners.set(threadId, listeners);
+		}
+		listeners.add(listener);
+		return () => {
+			const current = this.previewListeners.get(threadId);
+			if (!current) return;
+			current.delete(listener);
+			if (current.size === 0) this.previewListeners.delete(threadId);
+		};
+	}
+
+	/** Returns the number of subscribers that received the event. */
+	publishPreview(event: PreviewOpenEvent): number {
+		const listeners = this.previewListeners.get(event.threadId);
+		if (!listeners) return 0;
+		let delivered = 0;
+		for (const listener of [...listeners]) {
+			try {
+				listener(event);
+				delivered += 1;
+			} catch {
+				// One broken stream must not hide preview from other subscribers.
+			}
+		}
+		return delivered;
+	}
+
+	previewSubscriberCount(threadId: string): number {
+		return this.previewListeners.get(threadId)?.size ?? 0;
+	}
+
+	waitForPreviewAck(requestId: string, threadId: string, timeoutMs: number): Promise<PreviewOpenAck | null> {
+		const existing = this.previewAcks.get(requestId);
+		if (existing) {
+			clearTimeout(existing.timer);
+			existing.resolve(null);
+			this.previewAcks.delete(requestId);
+		}
+		return new Promise((resolve) => {
+			const timer = setTimeout(() => {
+				this.previewAcks.delete(requestId);
+				resolve(null);
+			}, timeoutMs);
+			timer.unref?.();
+			this.previewAcks.set(requestId, { threadId, resolve, timer });
+		});
+	}
+
+	ackPreview(requestId: string, threadId: string, ack: PreviewOpenAck): boolean {
+		const waiter = this.previewAcks.get(requestId);
+		if (!waiter || waiter.threadId !== threadId) return false;
+		clearTimeout(waiter.timer);
+		this.previewAcks.delete(requestId);
 		waiter.resolve(ack);
 		return true;
 	}

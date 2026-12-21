@@ -16,7 +16,7 @@ source_decision: "operator 2026-12-21「下一个memory相关的，之前在task
 > F109.1 索引基座（PR #568 merged `b4dfe3e3b`，bootSequence 284）；F109.2 A2A 三工具（PR #570
 > merged `061251f4e`，bootSequence 285）；F109.3 turn-context + eval（PR #572 merged `8895600fb`，
 > reviewed exact HEAD `ea54886e7`，砚砚 approve 无 P1/P2；CI 7/7；bootSequence 286）。
-> F109.4（v2：graph / embeddings / namespace / Hub UI）未立项。**
+> F109.4（v2：graph / embeddings / namespace）未立项；Hub UI 页面由 F110 承接（design）。**
 > 旧 task-first 设计：`docs/features/F012-w6a-memory-evidence.md` /
 > `docs/architecture/memory-schema.md`；Clowder 对照见 §2。
 
@@ -255,7 +255,7 @@ lastActiveAt / session sealedAt）；threads 项带 `threadId` + title + 最近�
 | F109.1 索引基座 | `memory.db` v2 additive（message/session source + cursors）；message / session indexer；daemon 增量刷新；coverage/stale/prune；测试 | ✅ implemented — PR #568 merged `b4dfe3e3b`（reviewed exact HEAD `29e8e4598`，砚砚 approve 无 P1/P2；CI 7/7）；runtime 已部署 `b4dfe3e3b`（bootSequence 284，boot 自动刷新 memory.db v2：file 433 / message 426 / session 1） |
 | F109.2 A2A 工具 | `search_evidence` / `memory_read` / `list_recent` 注册 + credential + control + guideline + L0 + golden；`thread_context`/`get_workflow_sop` 不重复 | ✅ implemented — PR #570 merged `061251f4e`（reviewed exact HEAD `726d71f9`，砚砚 approve 无 P1/P2；CI 7/7）；runtime 已部署 `061251f4e`（bootSequence 285） |
 | F109.3 Turn context + eval | stage-trigger bounded recall 注入；`superagentteam-context` skill 更新；评测 fixture + 真实 dogfood | ✅ implemented — PR #572 merged `8895600fb`（reviewed exact HEAD `ea54886e7`，砚砚 approve 无 P1/P2；CI 7/7）；runtime 已部署 `8895600fb`（bootSequence 286）；T11 Memory cues（≤6 条 / ≤1536B / 当前 thread 窗口排除 / 失败隔离）+ eval fixture 20 queries hit@5 20/20 + drill 20/20 + negative 3/3 |
-| F109.4（v2，另行立项） | `graph_resolve`、hybrid embeddings、SOP memory namespace、collections/library、lifecycle metrics、Perspective、Hub UI | 按需 |
+| F109.4（v2，另行立项） | `graph_resolve`、hybrid embeddings、SOP memory namespace、collections/library、lifecycle metrics、Perspective（Hub UI 页面由 F110 承接，基于 v1 数据） | 按需 |
 
 ## 11. Design Gate（2026-12-21 已拍板）
 

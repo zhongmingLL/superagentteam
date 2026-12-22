@@ -1,3 +1,6 @@
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { expect, test } from "@playwright/test";
 
 interface MockGlobalTask {
@@ -167,4 +170,36 @@ test("F095.8 global Tasks page: aggregate, filter, and jump back to the thread t
 	await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 	expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("F095 mobile drawer nav reaches the global Tasks page", async ({ page }) => {
+	const shotDir = resolve(process.cwd(), "../../docs/design/F095");
+	mkdirSync(shotDir, { recursive: true });
+	await page.route(/\/api\/threads(\?.*)?$/, async (route) => {
+		if (route.request().method() !== "GET") return route.fallback();
+		await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ threads: [] }) });
+	});
+	await page.route(/\/api\/agents(?:\?.*)?$/, async (route) => {
+		await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ agents: [] }) });
+	});
+	await page.route(/\/api\/global-tasks(?:\?.*)?$/, async (route) => {
+		await route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({ tasks: [], total: 0 }),
+		});
+	});
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/");
+	await page.getByRole("button", { name: "打开侧栏" }).click();
+	await page.waitForTimeout(300);
+	const nav = page.getByRole("navigation", { name: "移动端导航" });
+	const tasks = nav.getByRole("link", { name: "Tasks", exact: true });
+	await expect(tasks).toBeVisible();
+	await expect(tasks).toHaveAttribute("href", "/tasks");
+	await page.screenshot({ path: resolve(shotDir, "f095-mobile-drawer-tasks-390.png") });
+	await tasks.click();
+	await expect(page).toHaveURL(/\/tasks$/u);
+	await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
 });

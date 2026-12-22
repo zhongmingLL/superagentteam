@@ -136,6 +136,8 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 	const { pathname } = useLocation();
 	const threadsActive = pathname === "/" || pathname.startsWith("/thread/");
 	const scheduleActive = pathname.startsWith("/scheduled");
+	const tasksActive = pathname.startsWith("/tasks");
+	const custodyActive = pathname.startsWith("/custody");
 	const settingsActive = pathname.startsWith("/settings");
 	const memoryActive = pathname.startsWith("/memory");
 	const projectActionsDisabled = query.trim() !== "";
@@ -170,18 +172,23 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 				</Link>
 				<NeedsMeNavItem variant="mobile" onNavigate={onClose} />
 				<Link
-					to="/settings"
-					className={settingsActive ? "is-active" : ""}
-					aria-current={settingsActive ? "page" : undefined}
+					to="/tasks"
+					className={tasksActive ? "is-active" : ""}
+					aria-current={tasksActive ? "page" : undefined}
 					onClick={onClose}
 				>
-					<Icon name="settings" size={16} />
-					<span>Settings</span>
-				</Link>
-				<button type="button" disabled title="Tasks 页面尚未实现">
 					<Icon name="tasks" size={16} />
 					<span>Tasks</span>
-				</button>
+				</Link>
+				<Link
+					to="/custody"
+					className={custodyActive ? "is-active" : ""}
+					aria-current={custodyActive ? "page" : undefined}
+					onClick={onClose}
+				>
+					<Icon name="custody" size={16} />
+					<span>Custody</span>
+				</Link>
 				<Link
 					to="/memory"
 					className={memoryActive ? "is-active" : ""}
@@ -190,6 +197,15 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 				>
 					<Icon name="memory" size={16} />
 					<span>Memory</span>
+				</Link>
+				<Link
+					to="/settings"
+					className={settingsActive ? "is-active" : ""}
+					aria-current={settingsActive ? "page" : undefined}
+					onClick={onClose}
+				>
+					<Icon name="settings" size={16} />
+					<span>Settings</span>
 				</Link>
 			</nav>
 			<button type="button" className="st-new-thread" onClick={() => showDialog()}>

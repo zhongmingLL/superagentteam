@@ -6,7 +6,7 @@ doc_kind: spec
 status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-22
 source_decision: "operator 2026-12-15：开始 task 设计；之前实现了定时任务（F086），考虑 Task 与定时任务的关系。"
 ---
 
@@ -369,3 +369,20 @@ interface TaskItem {
   - 保留：**不自动 TTL 删**（TTL=0 铁律）；已归档任务保留直到 operator 显式 DELETE；`task_events` 每任务上限 500 条。
 
 完整证据：`docs/reports/2026-12-17-f095-task-history-archive.md`。
+
+## Mobile drawer nav bugfix（2026-12-22）
+
+- operator 反馈手机端找不到 Tasks / 球权（Custody）页面：≤900px 桌面 `NavRail` 隐藏，
+  移动端 `ThreadSidebar` 抽屉导航（`st-sidebar-mobile-nav`）仍保留 F027 的禁用
+  「Tasks 页面尚未实现」占位按钮，且未加入 F104.2 的 `/custody` 入口；F095.8 与
+  F104.2 当时只接了桌面 NavRail。
+- 修复：`ThreadSidebar` 移动抽屉导航将 Tasks 改为 `<Link to="/tasks">`（active 派生
+  pathname），新增 `/custody` `<Link>`，并将 Settings 移到末尾，使 7 个入口顺序与桌面
+  `NavRail` 完全一致（Threads / Schedule / Needs Me / Tasks / Custody / Memory / Settings）；
+  首屏四格包含 Tasks，横向滑动揭示 Custody / Memory / Settings；点击任意入口收起抽屉。
+- 防回归：`thread-sidebar.test.tsx` 断言 Tasks/Custody 链接、active/aria-current、
+  `onClose`，以及移动抽屉 href 顺序与桌面 NavRail 一致（新增入口漏接移动端会直接红灯）。
+- 验证：web 全量 73 files / 430 tests；定向 E2E 4 specs / 11 tests（`f095-global-tasks`、
+  `f104.2-custody-page`、`f086-scheduled`、`f090-needs-me`）全绿；390px 截图
+  `docs/design/F095/f095-mobile-drawer-tasks-390.png`，并同步 F086 移动抽屉截图与
+  F090 移动抽屉截图。

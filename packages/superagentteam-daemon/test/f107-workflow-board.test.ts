@@ -294,7 +294,7 @@ describe("F107 workflow board checks + feature link", () => {
 		expect(view.threadId).toBe("t1");
 		expect(view.sop).toMatchObject({
 			sopDefinitionId: "development",
-			sopVersion: "0.9.0",
+			sopVersion: "0.10.0",
 			status: "active",
 		});
 		expect(view.sop?.stages).toEqual(expect.arrayContaining(["kickoff", "impl", "review", "merge", "completion"]));
@@ -347,7 +347,7 @@ describe("F107 workflow board checks + feature link", () => {
 		const result = w.threadContext.read({ threadId: "t1", userId: "u1", callerAgentId: "coder-1" }, {});
 		expect(result.workflow).toEqual({
 			sopDefinitionId: "development",
-			sopVersion: "0.9.0",
+			sopVersion: "0.10.0",
 			stage: "impl",
 			checks: {
 				qualityGatePassed: "attested",

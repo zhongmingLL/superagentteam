@@ -321,7 +321,7 @@ describe("F111 SOP observability", () => {
 		const redactor = createRedactor({ salt: "f111-salt" });
 		const fields = {
 			sop_definition_id: "development",
-			sop_version: "0.9.0",
+			sop_version: "0.10.0",
 			acting_role: "coder",
 			plan_hash: "a".repeat(64),
 			instruction_plan_hash: "b".repeat(64),

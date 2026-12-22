@@ -60,6 +60,8 @@ writing-skills / self-evolution）挂在 `layer: sop` / `sops: [development]`，
      `acceptance`、`fresh-context-review`、`co-creation-docs`、`console-dev`）。
    - `sop-definitions/develop-sop.yaml` 的 stage `skills[]` 只引用 SOP 专属 skill；
      重新生成 `sop-definition.generated.ts`（base 由 `createSopTurnPlanner` 始终注入）。
+   - 注入语义变化按 022 约定把 `develop-sop.yaml` 的 `version` 升到 **0.10.0**
+     （semver minor：roles/stages/gates/rules 结构不变，stage skills / base 注入策略改变）。
 3. **回归与文档**：
    - catalog 40 skills（27 base + 13 SOP）与 base/SOP 分层测试；无 Clowder 专有工具名/
      命令泄漏进 new skills。
@@ -111,9 +113,9 @@ writing-skills / self-evolution）挂在 `layer: sop` / `sops: [development]`，
 
 - **base 数量上升（27 个）**：未绑定线程也会注入全部 base skill 路径；需验证 pi 的
   skill 加载是可发现而非全量正文占用，且 base 组仍保持稳定顺序（manifest 顺序）。
-- **SOP 定义 revision 变化**：移除 base skills 会改变 `develop-sop.yaml` 的
-  definition revision 与 planHash；thread binding 的 drift 检查按设计提示，
-  不是数据破坏。部署后已有绑定可能提示 drift，需观察。
+- **SOP 定义 version + revision 变化**：移除 base skills 会改变 `develop-sop.yaml` 的
+  definition version（0.9.0 → 0.10.0）与 revision / planHash；thread binding 的 drift
+  检查按设计提示，不是数据破坏。部署后已有绑定可能提示 drift，需观察。
 - **skill 内容与真实工具漂移**：8 个 skill 必须只写 SAT 现成工具；新增能力改变工具面时
   同步更新 skill 与本测试。
 

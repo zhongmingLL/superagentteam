@@ -3,7 +3,7 @@ title: "F089 base collaboration skill vs development SOP skill — 清单与映�
 doc_kind: note
 status: draft
 created: 2026-12-08
-updated: 2026-12-13
+updated: 2026-12-22
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related_features: [F089]
 ---
@@ -32,6 +32,13 @@ related_features: [F089]
 
 **优先级：** `L0 > base core > base presentation > SOP > task`。低层不能放宽高层。
 
+> **F119 update（2026-12-22）：** operator 明确「和开发 SOP 不相关的 skill 都应该是
+> base」。因此 base 不再要求“所有 SOP 都会用”，而是默认承载跨领域通用能力；
+> `layer: sop` 只保留开发 SOP 专属 stage / lane skill。当前 catalog 40 skills
+> （27 base + 13 development SOP），权威归属见 `packages/superagentteam-skills/manifest.yaml`
+> 与 `docs/features/F119-skill-migration-base-layering.md`。下面 F089 当轮的分层表
+> 保留为历史依据，最新分层以 F119 为准。
+
 > **D12 命名口径（2026-12-13）：** 本表正文中的短名（如 `quality-gate`、
 > `merge-gate`）是 Clowder 源 skill 的对照名；SAT 的 SOP 定义、catalog 与
 > runtime 一律使用 `superagentteam-*` 稳定 ID，不维护逻辑名到 runtime 的
@@ -54,11 +61,19 @@ related_features: [F089]
 | `superagentteam-safety` | 安全 | 生产数据边界、secret、不可逆操作、runtime 单实例、工具策略、权限 | L0 只写铁律；skill 写检查清单与升级路径 |
 | `superagentteam-context` | 上下文 | session / context 管理、压缩、handoff、memory 路由、skill 加载规则 | L0 只写“先读真相源”；skill 写 handoff / 压缩 / 技能路由方法 |
 
-**F089.3 / F105 status:** the seven base core skills are in
+**F089.3 / F105 status（历史）:** the seven base core skills are in
 `packages/superagentteam-skills/skills/` with manifest `layer: base`; the ten
 development SOP skills below are now in the catalog with `layer: sop` /
 `sops: [development]`. The deferral ledger is empty. Six-gate evidence is in
 [`skill-migration-evidence.md`](skill-migration-evidence.md).
+
+**F119 status:** base 扩为 27 个：上述 7 个 + `superagentteam-task` + 8 个迁移
+（receive-handoff-grounding / thread-orchestration / cross-thread-sync /
+cross-cat-handoff / memory-navigation / memory-search-best-practices /
+workspace-navigator / schedule-tasks）+ 11 个通用方法论（collaborative-thinking /
+source-audit / plain-language / tech-writing / code-as-harness / writing-skills /
+self-evolution / incident-response / vision-rescue / eval-design / opensource-ops）。
+开发 SOP 专属 13 个保持 `layer: sop` / `sops: [development]`。
 
 **base core 的准入标准：**
 
@@ -188,7 +203,7 @@ development SOP dogfood.
 |---|---|---|
 | 迁移矩阵 X 行（媒体 / IM / 生活 / Collective / 内容制作） | 永不进入 catalog | Clowder 产品面 / 生活面，不属于 SAT code agent |
 | 迁移矩阵 D 行（UI / browser / guide / rich UI 等） | 目标 W 落地后再评估 | 依赖尚不存在的 Hub / Console 面 |
-| memory-navigation / memory-search-best-practices | defer 到 message source connector | 没有 message-mode 检索源时不可执行 |
+| memory-navigation / memory-search-best-practices | F119 已迁为 base | F109 已补 message-mode 检索源；不再 defer |
 | task-first custody / handoff / dispatch 旧族 | 不按原样迁移 | 与 F018 thread-first 冲突 |
 
 ## 6. Catalog 元数据建议
@@ -239,8 +254,8 @@ L0 → base core → base presentation → SOP skills → task skills
 2. ~~`acceptance` 是新增 skill，还是复用 `feat-lifecycle` 的 acceptance 段？~~
    F089.3 已定：新增 SAT-specific `superagentteam-acceptance`，F089.4 用真实
    dogfood 验收其范围。
-3. `cross-thread-sync` 是否应升为 base core（跨 thread 协作是所有 SOP 共用）？
-   （推荐：F089.3 时按实际使用频率再定；v1 先放 re-scope。）
+3. ~~`cross-thread-sync` 是否应升为 base core~~ → F119 已定为 base（连同其余 7 个
+   跨领域协作 skill）。
 4. 是否允许一个 skill 同时属于多个 SOP？（推荐：允许，但 base / SOP 不能混；
    多 SOP 归属需在 catalog 校验中列明。）
 

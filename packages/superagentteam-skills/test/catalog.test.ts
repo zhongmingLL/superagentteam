@@ -52,6 +52,25 @@ describe("curated skill catalog", () => {
 			"superagentteam-evidence",
 			"superagentteam-safety",
 			"superagentteam-context",
+			"superagentteam-memory-navigation",
+			"superagentteam-memory-search-best-practices",
+			"superagentteam-workspace-navigator",
+			"superagentteam-schedule-tasks",
+			"superagentteam-cross-thread-sync",
+			"superagentteam-cross-cat-handoff",
+			"superagentteam-receive-handoff-grounding",
+			"superagentteam-thread-orchestration",
+			"superagentteam-collaborative-thinking",
+			"superagentteam-source-audit",
+			"superagentteam-plain-language",
+			"superagentteam-tech-writing",
+			"superagentteam-code-as-harness",
+			"superagentteam-writing-skills",
+			"superagentteam-self-evolution",
+			"superagentteam-incident-response",
+			"superagentteam-vision-rescue",
+			"superagentteam-eval-design",
+			"superagentteam-opensource-ops",
 			"superagentteam-feat-lifecycle",
 			"superagentteam-writing-plans",
 			"superagentteam-worktree",
@@ -64,28 +83,11 @@ describe("curated skill catalog", () => {
 			"superagentteam-acceptance",
 			"superagentteam-fresh-context-review",
 			"superagentteam-co-creation-docs",
-			"superagentteam-code-as-harness",
-			"superagentteam-collaborative-thinking",
-			"superagentteam-source-audit",
-			"superagentteam-writing-skills",
-			"superagentteam-self-evolution",
-			"superagentteam-incident-response",
-			"superagentteam-vision-rescue",
-			"superagentteam-eval-design",
-			"superagentteam-plain-language",
-			"superagentteam-tech-writing",
-			"superagentteam-opensource-ops",
 			"superagentteam-console-dev",
 		]);
-		expect(catalog.skillPaths).toHaveLength(32);
+		expect(catalog.skillPaths).toHaveLength(40);
 		expect(catalog.skills[0]?.description).toContain("结构化");
-		expect(catalog.skills[0]?.triggers).toEqual([
-			"结构化回答",
-			"卡片",
-			"清单",
-			"diff",
-			"创建 rich block 前",
-		]);
+		expect(catalog.skills[0]?.triggers).toEqual(["结构化回答", "卡片", "清单", "diff", "创建 rich block 前"]);
 		expect(catalog.skills[0]?.next).toBeNull();
 		expect(catalog.aliases).toEqual({});
 		expect(resolveCuratedSkill(catalog, "superagentteam-verify")).toBeUndefined();
@@ -93,6 +95,39 @@ describe("curated skill catalog", () => {
 			"superagentteam-rich-messaging",
 		);
 		expect(catalog.skillPaths[0]).toBe(catalog.skills[0]?.dirPath);
+
+		const baseIds = catalog.skills.filter((skill) => skill.layer === "base").map((skill) => skill.skillId);
+		const sopIds = catalog.skills.filter((skill) => skill.layer === "sop").map((skill) => skill.skillId);
+		expect(baseIds).toHaveLength(27);
+		expect(sopIds).toHaveLength(13);
+		for (const skillId of [
+			"superagentteam-memory-navigation",
+			"superagentteam-memory-search-best-practices",
+			"superagentteam-workspace-navigator",
+			"superagentteam-schedule-tasks",
+			"superagentteam-cross-thread-sync",
+			"superagentteam-cross-cat-handoff",
+			"superagentteam-receive-handoff-grounding",
+			"superagentteam-thread-orchestration",
+			"superagentteam-collaborative-thinking",
+			"superagentteam-source-audit",
+			"superagentteam-plain-language",
+			"superagentteam-tech-writing",
+			"superagentteam-code-as-harness",
+			"superagentteam-writing-skills",
+			"superagentteam-self-evolution",
+			"superagentteam-incident-response",
+			"superagentteam-vision-rescue",
+			"superagentteam-eval-design",
+			"superagentteam-opensource-ops",
+		]) {
+			const skill = catalog.skills.find((entry) => entry.skillId === skillId);
+			expect(skill?.layer, skillId).toBe("base");
+			expect(skill?.sops, skillId).toEqual([]);
+		}
+		for (const skillId of sopIds) {
+			expect(catalog.skills.find((entry) => entry.skillId === skillId)?.sops).toEqual(["development"]);
+		}
 	});
 
 	it("requires SOP skills to declare a sop id and base skills to declare none", () => {

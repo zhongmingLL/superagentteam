@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -101,67 +101,43 @@ export const SOP_DEFINITIONS = {
     "skills": [
       "superagentteam-acceptance",
       "superagentteam-co-creation-docs",
-      "superagentteam-code-as-harness",
-      "superagentteam-collaborative-thinking",
       "superagentteam-console-dev",
       "superagentteam-debugging",
-      "superagentteam-eval-design",
       "superagentteam-feat-lifecycle",
       "superagentteam-fresh-context-review",
-      "superagentteam-incident-response",
       "superagentteam-merge-gate",
-      "superagentteam-opensource-ops",
-      "superagentteam-plain-language",
       "superagentteam-quality-gate",
       "superagentteam-receive-review",
       "superagentteam-request-review",
-      "superagentteam-self-evolution",
-      "superagentteam-source-audit",
       "superagentteam-tdd",
-      "superagentteam-tech-writing",
-      "superagentteam-vision-rescue",
       "superagentteam-worktree",
-      "superagentteam-writing-plans",
-      "superagentteam-writing-skills"
+      "superagentteam-writing-plans"
     ],
     "stageSkillsByRole": {
       "acceptor": [
         "superagentteam-acceptance",
-        "superagentteam-feat-lifecycle",
-        "superagentteam-incident-response",
-        "superagentteam-plain-language",
-        "superagentteam-self-evolution"
+        "superagentteam-feat-lifecycle"
       ],
       "architect": [
         "superagentteam-co-creation-docs",
-        "superagentteam-collaborative-thinking",
         "superagentteam-feat-lifecycle",
-        "superagentteam-plain-language",
-        "superagentteam-source-audit",
-        "superagentteam-tech-writing",
         "superagentteam-writing-plans"
       ],
       "coder": [
-        "superagentteam-code-as-harness",
         "superagentteam-console-dev",
         "superagentteam-debugging",
-        "superagentteam-eval-design",
         "superagentteam-merge-gate",
-        "superagentteam-opensource-ops",
         "superagentteam-quality-gate",
         "superagentteam-tdd",
-        "superagentteam-vision-rescue",
-        "superagentteam-worktree",
-        "superagentteam-writing-skills"
+        "superagentteam-worktree"
       ],
       "reviewer": [
         "superagentteam-fresh-context-review",
-        "superagentteam-opensource-ops",
         "superagentteam-receive-review",
         "superagentteam-request-review"
       ]
     },
-    "revision": "9a287136d67f41ec3488d846312ed05ed3f436e7f8ec4a7c9c8ed3bc8e1c243d"
+    "revision": "3766b19c5c831aacbaccecacfc9771b20ef71d766af6875af9bb69e256a2690e"
   }
 } as const;
 

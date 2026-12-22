@@ -23,8 +23,10 @@ cross-checks, predicate vocabulary/shape checks, and deterministic compile.
 
 ## F089.2 additions
 
-- Catalog entries now carry `layer` / `sops` / `load`; six base collaboration
-  skills plus `rich-messaging` are `layer: base`.
+- Catalog entries carry `layer` / `sops` / `load`. F119 (2026-12-22): 27 base
+  skills (8 original + 8 migrated Clowder development-adjacent skills + 11
+  cross-cutting methods) and 13 development-SOP skills; stage `skills[]` may
+  reference only `layer: sop` entries.
 - `assets/sop-assets/develop-sop/workflow-triggers.yaml` is canonical and validated
   for role coverage, base prompts, stages, and next roles.
 - Secret scan runs over SOP definitions, workflow-triggers assets, and the

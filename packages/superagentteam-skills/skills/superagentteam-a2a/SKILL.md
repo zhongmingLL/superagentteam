@@ -31,6 +31,11 @@ triggers: ["A2A", "post message", "cross thread", "multi mention", "thread conte
 
 不要用 hold 等一个人；对方的下一条消息本来就会唤醒你。
 
+同 thread task 所有权转交用 `superagentteam-handoff_task`；跨 thread 通知/派活、
+session 续接与 exact-HEAD review 路由见 `superagentteam-cross-cat-handoff` 与
+`superagentteam-cross-thread-sync`；接球前先按 `superagentteam-receive-handoff-grounding`
+核验 claim / owner / lease。
+
 ## 回执与循环
 
 - 回执只代表消息已投递，不代表目标已行动。

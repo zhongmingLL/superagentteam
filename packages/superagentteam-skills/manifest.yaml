@@ -105,6 +105,271 @@ skills:
     output: "在干净断点选择 continue、compress 或 handoff 的 context 决定"
     next: null
     sop_step: context
+  - skillId: superagentteam-memory-navigation
+    path: skills/superagentteam-memory-navigation
+    sourceKind: repo-local
+    category: context
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 已有精确 anchor 直接打开
+      - 代码符号查找（Grep/LSP）
+      - 外部网页调研
+    output: "选定 memory 入口与参数 + drill / 阅读路径"
+    next: superagentteam-memory-search-best-practices
+    sop_step: context
+  - skillId: superagentteam-memory-search-best-practices
+    path: skills/superagentteam-memory-search-best-practices
+    sourceKind: repo-local
+    category: context
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 只选第一入口（用 memory-navigation）
+      - 已知精确 anchor 直接读
+      - 代码符号查找
+    output: "单一 owner 的召回范围、原始证据与覆盖缺口"
+    next: superagentteam-source-audit
+    sop_step: context
+  - skillId: superagentteam-workspace-navigator
+    path: skills/superagentteam-workspace-navigator
+    sourceKind: repo-local
+    category: ui
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 编辑文件或改源码
+      - localhost 页面预览（用 preview_open）
+      - 外部 URL
+    output: "精确路径 + workspace_navigate 调用 + deliveryStatus 解释"
+    next: null
+    sop_step: context
+  - skillId: superagentteam-schedule-tasks
+    path: skills/superagentteam-schedule-tasks
+    sourceKind: repo-local
+    category: schedule
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 立即执行的一次性动作
+      - 同 turn 外部等待（用 hold_ball）
+      - 云端 remote-agent
+    output: "propose_schedule 审批提案 + decision 核对 + 物化/未执行状态"
+    next: superagentteam-task
+    sop_step: task
+  - skillId: superagentteam-cross-thread-sync
+    path: skills/superagentteam-cross-thread-sync
+    sourceKind: repo-local
+    category: collaboration
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 同 thread 通知（用 post_message）
+      - 跨猫任务交接（用 cross-cat-handoff）
+      - 新建 thread（用 thread-orchestration）
+    output: "routed cross-post + 持久状态处置"
+    next: superagentteam-cross-cat-handoff
+    sop_step: a2a
+  - skillId: superagentteam-cross-cat-handoff
+    path: skills/superagentteam-cross-cat-handoff
+    sourceKind: repo-local
+    category: collaboration
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 自己继续做的小事
+      - 纯 FYI 通知
+      - 同 agent session 续接（用 propose_session_handoff）
+    output: "交接包或责任/审查路由回执"
+    next: superagentteam-receive-handoff-grounding
+    sop_step: a2a
+  - skillId: superagentteam-receive-handoff-grounding
+    path: skills/superagentteam-receive-handoff-grounding
+    sourceKind: repo-local
+    category: collaboration
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 纯阅读无后续动作的 cross-post
+      - 本 thread 日常 @mention 无副作用
+      - 已完成自检的 implementation 下一步
+    output: "verified/mismatch/insufficient verdict + 接球动作"
+    next: superagentteam-task
+    sop_step: a2a
+  - skillId: superagentteam-thread-orchestration
+    path: skills/superagentteam-thread-orchestration
+    sourceKind: repo-local
+    category: collaboration
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 单一任务直接做
+      - 已有 thread 的跨 scope 信息（用 cross-thread-sync）
+      - 同 session 并行（用 subagent/工具能力）
+    output: "角色/依赖计划 + propose_thread/回流"
+    next: superagentteam-cross-thread-sync
+    sop_step: a2a
+  - skillId: superagentteam-collaborative-thinking
+    path: skills/superagentteam-collaborative-thinking
+    sourceKind: repo-local
+    category: collaboration
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 已有明确 spec 直接写代码
+      - 单猫执行已定方案
+    output: "共同理解、反例、取舍或结论；有授权需要留存时形成讨论记录"
+    next: superagentteam-writing-plans
+    sop_step: kickoff
+  - skillId: superagentteam-source-audit
+    path: skills/superagentteam-source-audit
+    sourceKind: repo-local
+    category: evidence
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 低风险常识
+      - 只读官方原文且不外推
+      - 已完成多源 deep research
+    output: "claim ledger + source / non-triviality / decision-fit 三轴 verdict + provenance"
+    next: superagentteam-feat-lifecycle
+    sop_step: kickoff
+  - skillId: superagentteam-plain-language
+    path: skills/superagentteam-plain-language
+    sourceKind: repo-local
+    category: writing
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 闲聊
+      - 简短事实回答
+      - 已锁定形式的纯制作
+    output: "自足说明或可看可操作的产物；不能交付的载体如实标缺口"
+    next: superagentteam-tech-writing
+    sop_step: kickoff
+  - skillId: superagentteam-tech-writing
+    path: skills/superagentteam-tech-writing
+    sourceKind: repo-local
+    category: writing
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 内部文档 / spec
+      - PPT 制作
+      - 单独生成图片
+      - 纯调研报告
+    output: "文章叙事弧 + claim/证据边界 + 视觉叙事图谱 + 页面级自检"
+    next: superagentteam-source-audit
+    sop_step: kickoff
+  - skillId: superagentteam-code-as-harness
+    path: skills/superagentteam-code-as-harness
+    sourceKind: repo-local
+    category: governance
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - first-time bugs with a clear error message
+      - unconfirmed one-off criticism
+    output: "root cause, evidence, and a code/process fix or explicit one-off disposition"
+    next: superagentteam-request-review
+    sop_step: quality_gate
+  - skillId: superagentteam-writing-skills
+    path: skills/superagentteam-writing-skills
+    sourceKind: repo-local
+    category: process
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 使用现有 skill
+      - 普通代码实现
+    output: "SKILL.md + manifest 条目 + SOP 定义接入（如需）"
+    next: superagentteam-quality-gate
+    sop_step: quality_gate
+  - skillId: superagentteam-self-evolution
+    path: skills/superagentteam-self-evolution
+    sourceKind: repo-local
+    category: process
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - capability evolution product entry
+      - one-off bug fixes
+      - routine SOP execution
+    output: "Scope Guard 记录 / Evolution Proposal / Episode → Method/Skill"
+    next: superagentteam-writing-skills
+    sop_step: completion
+  - skillId: superagentteam-incident-response
+    path: skills/superagentteam-incident-response
+    sourceKind: repo-local
+    category: ops
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - reversible minor mistakes
+      - ordinary bug fixes
+      - preventive confirmation
+    output: "情绪修复 + 止损行动 + 教训沉淀"
+    next: superagentteam-self-evolution
+    sop_step: completion
+  - skillId: superagentteam-vision-rescue
+    path: skills/superagentteam-vision-rescue
+    sourceKind: repo-local
+    category: process
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 未出现绝境信号的常规 debugging
+      - operator 已签字降级的目标
+      - trivial 任务
+    output: "Desperation Packet（六问证据评估）+ 新方向行动计划或 operator 升级请求"
+    next: superagentteam-self-evolution
+    sop_step: impl
+  - skillId: superagentteam-eval-design
+    path: skills/superagentteam-eval-design
+    sourceKind: repo-local
+    category: eval
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 单次交付自检（quality-gate）
+      - 外部 claim 审计（source-audit）
+      - 摩擦诊断（code-as-harness）
+    output: "测量与校准草案、指标出生证，或病名 + 处置"
+    next: superagentteam-self-evolution
+    sop_step: quality_gate
+  - skillId: superagentteam-opensource-ops
+    path: skills/superagentteam-opensource-ops
+    sourceKind: repo-local
+    category: community
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - 无外部产物的内部 feature
+      - 通用 thread 编排
+      - 替代外部 maintainer 的决定
+      - 发明 deployment 私有 export 命令
+    output: "grounded subject + 作者/认证身份对照 + adoption 五问 + sync/release custody"
+    next: superagentteam-request-review
+    sop_step: review
   - skillId: superagentteam-feat-lifecycle
     path: skills/superagentteam-feat-lifecycle
     sourceKind: repo-local
@@ -261,159 +526,6 @@ skills:
     output: "risk-matched docs delivery: direct push, short PR, or regular development"
     next: superagentteam-merge-gate
     sop_step: kickoff
-  - skillId: superagentteam-code-as-harness
-    path: skills/superagentteam-code-as-harness
-    sourceKind: repo-local
-    category: governance
-    layer: sop
-    sops: [development]
-    load: always
-    not_for:
-      - first-time bugs with a clear error message
-      - unconfirmed one-off criticism
-    output: "root cause, evidence, and a code/process fix or explicit one-off disposition"
-    next: superagentteam-request-review
-    sop_step: quality_gate
-  - skillId: superagentteam-collaborative-thinking
-    path: skills/superagentteam-collaborative-thinking
-    sourceKind: repo-local
-    category: collaboration
-    layer: sop
-    sops: [development]
-    load: always
-    not_for:
-      - 已有明确 spec 直接写代码
-      - 单猫执行已定方案
-    output: "共同理解、反例、取舍或结论；有授权需要留存时形成讨论记录"
-    next: superagentteam-writing-plans
-    sop_step: kickoff
-  - skillId: superagentteam-source-audit
-    path: skills/superagentteam-source-audit
-    sourceKind: repo-local
-    category: evidence
-    layer: sop
-    sops: [development]
-    load: always
-    not_for:
-      - 低风险常识
-      - 只读官方原文且不外推
-      - 已完成多源 deep research
-    output: "claim ledger + source / non-triviality / decision-fit 三轴 verdict + provenance"
-    next: superagentteam-feat-lifecycle
-    sop_step: kickoff
-  - skillId: superagentteam-writing-skills
-    path: skills/superagentteam-writing-skills
-    sourceKind: repo-local
-    category: process
-    layer: sop
-    sops: [development]
-    load: always
-    not_for:
-      - 使用现有 skill
-      - 普通代码实现
-    output: "SKILL.md + manifest 条目 + SOP 定义接入（如需）"
-    next: superagentteam-quality-gate
-    sop_step: quality_gate
-  - skillId: superagentteam-self-evolution
-    path: skills/superagentteam-self-evolution
-    sourceKind: repo-local
-    category: process
-    layer: sop
-    sops: [development]
-    load: always
-    not_for:
-      - capability evolution product entry
-      - one-off bug fixes
-      - routine SOP execution
-    output: "Scope Guard 记录 / Evolution Proposal / Episode → Method/Skill"
-    next: superagentteam-writing-skills
-    sop_step: completion
-  - skillId: superagentteam-incident-response
-    path: skills/superagentteam-incident-response
-    sourceKind: repo-local
-    category: ops
-    layer: sop
-    sops: [development]
-    load: always
-    not_for:
-      - reversible minor mistakes
-      - ordinary bug fixes
-      - preventive confirmation
-    output: "情绪修复 + 止损行动 + 教训沉淀"
-    next: superagentteam-self-evolution
-    sop_step: completion
-  - skillId: superagentteam-vision-rescue
-    path: skills/superagentteam-vision-rescue
-    sourceKind: repo-local
-    category: process
-    layer: sop
-    sops: [development]
-    load: always
-    not_for:
-      - 未出现绝境信号的常规 debugging
-      - operator 已签字降级的目标
-      - trivial 任务
-    output: "Desperation Packet（六问证据评估）+ 新方向行动计划或 operator 升级请求"
-    next: superagentteam-self-evolution
-    sop_step: impl
-  - skillId: superagentteam-eval-design
-    path: skills/superagentteam-eval-design
-    sourceKind: repo-local
-    category: eval
-    layer: sop
-    sops: [development]
-    load: always
-    not_for:
-      - 单次交付自检（quality-gate）
-      - 外部 claim 审计（source-audit）
-      - 摩擦诊断（code-as-harness）
-    output: "测量与校准草案、指标出生证，或病名 + 处置"
-    next: superagentteam-self-evolution
-    sop_step: quality_gate
-  - skillId: superagentteam-plain-language
-    path: skills/superagentteam-plain-language
-    sourceKind: repo-local
-    category: writing
-    layer: sop
-    sops: [development]
-    load: always
-    not_for:
-      - 闲聊
-      - 简短事实回答
-      - 已锁定形式的纯制作
-    output: "自足说明或可看可操作的产物；不能交付的载体如实标缺口"
-    next: superagentteam-tech-writing
-    sop_step: kickoff
-  - skillId: superagentteam-tech-writing
-    path: skills/superagentteam-tech-writing
-    sourceKind: repo-local
-    category: writing
-    layer: sop
-    sops: [development]
-    load: always
-    not_for:
-      - 内部文档 / spec
-      - PPT 制作
-      - 单独生成图片
-      - 纯调研报告
-    output: "文章叙事弧 + claim/证据边界 + 视觉叙事图谱 + 页面级自检"
-    next: superagentteam-source-audit
-    sop_step: kickoff
-  - skillId: superagentteam-opensource-ops
-    path: skills/superagentteam-opensource-ops
-    sourceKind: repo-local
-    category: community
-    layer: sop
-    sops: [development]
-    load: always
-    not_for:
-      - 无外部产物的内部 feature
-      - 通用 thread 编排
-      - 替代外部 maintainer 的决定
-      - 发明 deployment 私有 export 命令
-    output: "grounded subject + 作者/认证身份对照 + adoption 五问 + sync/release custody"
-    next: superagentteam-request-review
-    sop_step: review
   - skillId: superagentteam-console-dev
     path: skills/superagentteam-console-dev
     sourceKind: repo-local

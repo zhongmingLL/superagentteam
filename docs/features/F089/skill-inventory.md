@@ -3,7 +3,7 @@ title: "F089 Clowder development SOP skill / refs inventory"
 doc_kind: note
 status: draft
 created: 2026-12-13
-updated: 2026-12-15
+updated: 2026-12-22
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related_features: [F089]
 ---
@@ -17,6 +17,11 @@ related_features: [F089]
 > 盘点依据：`cat-cafe-skills/manifest.yaml` 的 `sop_step` / `next` 链、
 > `sop-definitions/development.yaml` 的 `suggested_skill`、以及 refs 文件章节。
 
+> **2026-12-22 F119 update：** 8 个此前缺/re-scope 的开发相关 skill 已迁移为 SAT-native
+> base skill；11 个跨领域通用方法论已升 base；开发 SOP 专属 13 个保持 `layer: sop`。
+> 当前 catalog 40（27 base + 13 dev SOP）；下表 SAT 现状保留 F089 当轮快照，最新状态见
+> `docs/features/F119-skill-migration-base-layering.md`。
+
 ## 1. 规模
 
 | 对象 | 数量 |
@@ -25,7 +30,7 @@ related_features: [F089]
 | Clowder `refs/` 文件 | 40 |
 | 开发 SOP 核心链 skill | 12 |
 | 开发 SOP 支撑 skill | 约 18 |
-| SAT 当前 skill | 32（8 base + 24 dev SOP） |
+| SAT 当前 skill | 40（27 base + 13 dev SOP；F119） |
 
 > 计数口径：59 = YAML 解析后 `manifest.yaml` 的 `skills` 对象顶层 key 数；
 > 目录 60 = 59 个 skill 目录 + `refs/`。`rg '^  [a-z0-9-]+:'` 得到 70，是因为
@@ -60,43 +65,43 @@ related_features: [F089]
 
 | skill | 用途 | SAT 现状 |
 |---|---|---|
-| `collaborative-thinking` | kickoff / plan 的讨论、收敛、反例 | 有（2026-12-13 P1） |
-| `source-audit` | 外部 claim / 调研进入设计或 AC 前审计 | 有（2026-12-13 P1） |
+| `collaborative-thinking` | kickoff / plan 的讨论、收敛、反例 | 有（F119 升 base） |
+| `source-audit` | 外部 claim / 调研进入设计或 AC 前审计 | 有（F119 升 base） |
 | `expert-panel` | 多猫架构 / 设计辩论 | 缺（需按 SAT A2A 重写） |
-| `thread-orchestration` | 多 thread 并行开发 | 缺（需 re-scope） |
+| `thread-orchestration` | 多 thread 并行开发 | 有（F119 迁移为 base） |
 
 ### 3.2 质量 / 评估 / 沉淀
 
 | skill | 用途 | SAT 现状 |
 |---|---|---|
-| `eval-design` | 判断 SOP / skill 是否真的改善行为 | 有（2026-12-13 P1 batch 3） |
-| `self-evolution` | completion 后的复盘、教训沉淀 | 有（2026-12-13 P1） |
-| `incident-response` | 任何 stage 的事故止损 / 复盘 | 有（2026-12-13 P1） |
-| `vision-rescue` | 任务陷入绝境时的突破框架 | 有（2026-12-13 P1 batch 3） |
-| `writing-skills` | 改 skill / MCP description 的元风险 | 有（2026-12-13 P1） |
+| `eval-design` | 判断 SOP / skill 是否真的改善行为 | 有（F119 升 base） |
+| `self-evolution` | completion 后的复盘、教训沉淀 | 有（F119 升 base） |
+| `incident-response` | 任何 stage 的事故止损 / 复盘 | 有（F119 升 base） |
+| `vision-rescue` | 任务陷入绝境时的突破框架 | 有（F119 升 base） |
+| `writing-skills` | 改 skill / MCP description 的元风险 | 有（F119 升 base） |
 
 ### 3.3 交付 / 沟通
 
 | skill | 用途 | SAT 现状 |
 |---|---|---|
-| `plain-language` | kickoff / acceptance / 中途汇报 | 有（2026-12-13 P2 batch 1） |
-| `tech-writing` | 技术文档 / 对外文章交付 | 有（2026-12-13 P2 batch 1） |
-| `opensource-ops` | external_contribution lane | 有（2026-12-13 P2 batch 2） |
-| `console-dev` | Console 前端交付范式 | 有（2026-12-13 P2 batch 3，D→A re-scope） |
+| `plain-language` | kickoff / acceptance / 中途汇报 | 有（F119 升 base） |
+| `tech-writing` | 技术文档 / 对外文章交付 | 有（F119 升 base） |
+| `opensource-ops` | external_contribution lane | 有（F119 升 base） |
+| `console-dev` | Console 前端交付范式 | 有（SOP；2026-12-13 P2 batch 3，D→A re-scope） |
 
 ### 3.4 A2A / 上下文 / 工具
 
 | skill | 用途 | SAT 现状 |
 |---|---|---|
-| `cross-thread-sync` | 跨 thread 协作 | 缺（部分在 base a2a） |
-| `cross-cat-handoff` | review / 开发交接 | 缺（需 re-scope） |
-| `receive-handoff-grounding` | 接球前真相核验 | 缺（需 re-scope） |
+| `cross-thread-sync` | 跨 thread 协作 | 有（F119 迁移为 base；a2a 仍保留基础路由） |
+| `cross-cat-handoff` | review / 开发交接 | 有（F119 迁移为 base） |
+| `receive-handoff-grounding` | 接球前真相核验 | 有（F119 迁移为 base） |
 | `custody-recognition` | task-first custody；SAT v1 不适用 | 不迁移，按 F018 re-scope |
-| `schedule-tasks` | 长任务 / 定时唤醒 | 缺（非核心） |
-| `memory-navigation` / `memory-search-best-practices` | kickoff / debugging 的 recall | 缺（通用能力） |
+| `schedule-tasks` | 长任务 / 定时唤醒 | 有（F119 迁移为 base） |
+| `memory-navigation` / `memory-search-best-practices` | kickoff / debugging 的 recall | 有（F119 迁移为 base） |
 | `context-self-management` | 长 session / 压缩 | 缺（通用能力） |
 | `convention-graph-discovery` | 改约定面前查影响 | 缺（F242 未来） |
-| `workspace-navigator` | 文件 / 日志打开到 Workspace | 缺（工具） |
+| `workspace-navigator` | 文件 / 日志打开到 Workspace | 有（F119 迁移为 base） |
 | `browser-preview` | 前端真实入口预览 | 缺（工具） |
 | `browser-automation` | 外部网站 / 登录态验证 | 缺（工具） |
 | `rich-messaging` | 结构化交付 | SAT base 有 |
@@ -194,29 +199,26 @@ related_features: [F089]
 同批基础设施：`sop-turn-plan` 的 `skillContentHashes` / `planHash` 改为对整个 skill
 目录（含 `refs/`）做确定性 hash；skills 测试新增 refs 链接闭合 + 无孤儿 ref 校验。
 
-## 6. SAT 覆盖与缺口
+## 6. SAT 覆盖与缺口（F119 后）
 
-SAT 当前 31 个：
+SAT 当前 40 个（27 base + 13 dev SOP；权威列表见 `packages/superagentteam-skills/manifest.yaml`）：
 
-- base：`identity` / `a2a` / `decision` / `evidence` / `safety` / `context` /
-  `rich-messaging`
-- dev SOP：`feat-lifecycle` / `writing-plans` / `worktree` / `tdd` / `debugging` /
-  `quality-gate` / `request-review` / `receive-review` / `merge-gate` /
-  `acceptance` / `fresh-context-review` / `co-creation-docs` / `code-as-harness` /
-  `collaborative-thinking` / `source-audit` / `writing-skills` /
-  `self-evolution` / `incident-response` / `vision-rescue` / `eval-design` /
-  `plain-language` / `tech-writing` / `opensource-ops` / `console-dev`
+- base（27）：原 8 个（identity / a2a / task / decision / evidence / safety / context /
+  rich-messaging）+ F119 迁移 8 个（memory-navigation / memory-search-best-practices /
+  workspace-navigator / schedule-tasks / cross-thread-sync / cross-cat-handoff /
+  receive-handoff-grounding / thread-orchestration）+ 11 个通用方法论（collaborative-thinking /
+  source-audit / plain-language / tech-writing / code-as-harness / writing-skills /
+  self-evolution / incident-response / vision-rescue / eval-design / opensource-ops）。
+- dev SOP（13）：`feat-lifecycle` / `writing-plans` / `worktree` / `tdd` / `debugging` /
+  `quality-gate` / `request-review` / `receive-review` / `merge-gate` / `acceptance` /
+  `fresh-context-review` / `co-creation-docs` / `console-dev`。
 
 缺口：
 
 1. **核心链缺口**：无；12 个核心链 skill 已全部在 catalog 中。
-2. **支撑 skill 缺口**：无（P2 交付类全部进入 catalog）；
-   `convention-graph-discovery`、`memory-navigation`、
-   `memory-search-best-practices`、`context-self-management`、
-   `workspace-navigator`、`browser-preview`、`browser-automation`。
-3. **需要 re-scope**：`expert-panel`、`thread-orchestration`、
-   `cross-thread-sync`、`cross-cat-handoff`、`receive-handoff-grounding`；
-   `custody-recognition` 属 task-first，SAT v1 不适用。
+2. **支撑 / 工具缺口**：`convention-graph-discovery`、`context-self-management`、
+   `browser-preview`、`browser-automation`（F113/F114 工具已有，skill 待迁）。
+3. **需 re-scope**：`expert-panel`、`custody-recognition`（task-first，SAT v1 不适用）。
 
 SAT 已有对应物的 refs（不整包迁移，做语义映射）：
 

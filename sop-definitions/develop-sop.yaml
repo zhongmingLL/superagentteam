@@ -22,7 +22,7 @@ description: >
   风险车道驱动的开发工作流。覆盖需求 / 设计门、计划、代码开发、自检、代码
   review、合入、需求验收与 feature close。Stage 是告示牌车道，不是必须串行
   经过的状态机；按行为、数据、安全、契约、不可逆五轴选择真实需要的车道。
-version: 0.9.0
+version: 0.10.0
 status: active
 extends: base-collaboration
 
@@ -163,7 +163,7 @@ stages:
     mode: lane
     description: 把原始诉求变成可验收的 feature 结果；方向未定时先过设计门。
     required_roles: [architect]
-    skills: [superagentteam-feat-lifecycle, superagentteam-writing-plans, superagentteam-co-creation-docs, superagentteam-collaborative-thinking, superagentteam-source-audit, superagentteam-plain-language, superagentteam-tech-writing]
+    skills: [superagentteam-feat-lifecycle, superagentteam-writing-plans, superagentteam-co-creation-docs]
     artifacts: [feature_doc, backlog_row]
     gates: [design_gate]
     hard_rules:
@@ -222,7 +222,7 @@ stages:
     mode: required
     description: 在隔离工位实现；行为变化先红后绿；upstream / kernel 变化必须留记录。
     required_roles: [coder]
-    skills: [superagentteam-worktree, superagentteam-tdd, superagentteam-debugging, superagentteam-vision-rescue, superagentteam-console-dev]
+    skills: [superagentteam-worktree, superagentteam-tdd, superagentteam-debugging, superagentteam-console-dev]
     artifacts: [worktree]
     hard_rules:
       - id: impl-worktree
@@ -310,7 +310,7 @@ stages:
     mode: required
     description: 按影响面跑验证阶梯；没有 fresh 证据不得宣称完成。
     required_roles: [coder]
-    skills: [superagentteam-quality-gate, superagentteam-code-as-harness, superagentteam-writing-skills, superagentteam-eval-design, superagentteam-console-dev]
+    skills: [superagentteam-quality-gate, superagentteam-console-dev]
     artifacts: [verification_evidence]
     gates: [quality_gate]
     hard_rules:
@@ -359,7 +359,7 @@ stages:
     mode: required
     description: reviewer 做代码检视，并可自行运行测试验证；coder 是被审作者（不是 co-reviewer）；verdict 覆盖最终实质 HEAD。
     required_roles: [reviewer]
-    skills: [superagentteam-request-review, superagentteam-receive-review, superagentteam-fresh-context-review, superagentteam-opensource-ops]
+    skills: [superagentteam-request-review, superagentteam-receive-review, superagentteam-fresh-context-review]
     artifacts: [review_verdict]
     gates: [review_gate]
     hard_rules:
@@ -425,7 +425,7 @@ stages:
     mode: required
     description: 合入受保护分支前满足 merge gate；不 force push；main 与 live 分开声明。
     required_roles: [coder]
-    skills: [superagentteam-merge-gate, superagentteam-opensource-ops]
+    skills: [superagentteam-merge-gate]
     gates: [merge_gate]
     hard_rules:
       - id: merge-gate-five
@@ -478,7 +478,7 @@ stages:
     mode: required
     description: acceptor 负责 feature close；每条 AC 有证据与处置；acceptance gate（隔离验收 / 真实入口 / 对照 AC）由 coder / reviewer 提供 acceptance 证据；用户可见 / 愿景变化需独立守护。
     required_roles: [acceptor]
-    skills: [superagentteam-feat-lifecycle, superagentteam-acceptance, superagentteam-self-evolution, superagentteam-incident-response, superagentteam-plain-language]
+    skills: [superagentteam-feat-lifecycle, superagentteam-acceptance]
     artifacts: [closeout, acceptance_record]
     gates: [acceptance_gate, completion_gate]
     hard_rules:

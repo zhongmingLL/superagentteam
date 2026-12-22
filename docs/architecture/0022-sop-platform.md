@@ -17,7 +17,10 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 >
 > **2026-12-21 对齐（F111，PR #578 merged `ff7f7ecd1`）：** §1.1 / §2.3 / §2.4 / §5.5 / §7.3 已按当前代码审计口径；
 > SOP 观测读模型、`sop.*` 生命周期日志与 `check:sop-doc-sync` 已接入；运行期 predicate
-> evaluator 与 v0.9.0 compliance eval 仍未实现，不得把设计词汇当作机器 gate。
+> evaluator 与 v0.10.0 compliance eval 仍未实现，不得把设计词汇当作机器 gate。
+>
+> **2026-12-22 对齐（F119）：** skill catalog 重分层为 40 skills（27 base + 13 development SOP）；
+> `develop-sop.yaml` 因 stage skill 注入语义变化升到 **v0.10.0**（revision 随之重算）。
 >
 > **本文回答什么。** SOP 定义模型、三层 skill 架构、SOP 绑定与隔离、daemon /
 > worker 运行时接入、版本 / 迁移 / 评估。**不回答**某个具体 skill 的正文怎么写；
@@ -72,9 +75,9 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 
 | 面 | 当前状态 | 证据 |
 |---|---|---|
-| SOP 文本 | `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP / 迁移源；SAT 人类叙事是 `docs/sop/develop-sop.md`；机器真相是 `sop-definitions/develop-sop.yaml`（v0.9.0：4 roles / 6 stages / 6 gates / 50 rules） | `docs/SOP.md`、`docs/sop/develop-sop.md`、`sop-definitions/develop-sop.yaml` |
+| SOP 文本 | `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP / 迁移源；SAT 人类叙事是 `docs/sop/develop-sop.md`；机器真相是 `sop-definitions/develop-sop.yaml`（v0.10.0：4 roles / 6 stages / 6 gates / 50 rules） | `docs/SOP.md`、`docs/sop/develop-sop.md`、`sop-definitions/develop-sop.yaml` |
 | SOP 机器定义 | `sop-definitions/develop-sop.yaml` 由 `scripts/sop-definitions-lib.mjs` 校验，生成 `packages/superagentteam-shared/src/types/sop-definition.generated.ts`（`SOP_DEFINITIONS_BY_ID`）；`check:sop-definitions` / `gen:sop-definitions` 纳入 npm；50 条规则分布为 43 `manual_only` / 3 `command_pattern` / 3 `changed_files_require_command` / 1 `git_state_predicate` / 0 `path_exists` | `sop-definitions/develop-sop.yaml`、`scripts/check-sop-definitions.mjs`、`packages/superagentteam-shared/src/types/sop-definition.generated.ts` |
-| skill catalog | `packages/superagentteam-skills` 有 manifest + 校验器；当前 shipped catalog 为 32 skills（8 base + 24 development SOP；F105 新增 `superagentteam-task`） | `packages/superagentteam-skills/manifest.yaml`、`src/catalog.ts` |
+| skill catalog | `packages/superagentteam-skills` 有 manifest + 校验器；当前 shipped catalog 为 40 skills（27 base + 13 development SOP；F105 新增 `superagentteam-task`，F119 迁移 8 个开发相关 skill 并把通用方法论升 base） | `packages/superagentteam-skills/manifest.yaml`、`src/catalog.ts` |
 | worker skill 注入 | A2A worker 以 `--no-skills` 启动；daemon 的 `sop-turn-plan` 生成显式 `--skill` 路径（base 在前，SOP 在后），由 turn-context pipeline 传给 worker；每轮记录 `SopTurnTrace` | `domains/sop-platform/sop-turn-plan.ts`、`domains/turn-context/pipeline.ts`、`domains/workers/pi-spawn.ts` |
 | pi-adapter | `resource-loader` 支持 `additionalSkillPaths`；`createAgentSessionWithL0` 支持 `curatedSkillPaths` | `resource-loader.ts`、`session.ts` |
 | L0 / system prompt | F091/F093 在 daemon 侧构建 per-session L0 与 turn-context prompt plan，通过 worker `--append-system-prompt` 注入；pi-adapter 的 `compileL0` 不是当前 A2A daemon 主路径 | `domains/system-prompt/builder.ts`、`domains/turn-context/pipeline.ts`、`domains/workers/pi-spawn.ts` |
@@ -83,7 +86,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 | A2A 底座 | thread / invocation / queue / turn / worker / credential / scheduler / hold 已 durable | `0005`、`0019` |
 
 **结论：** SAT 已经具备 thread-first 执行底座、development SOP 机器定义 / 绑定 /
-注入 / 观测和 32-skill catalog。当前主要缺口是 predicate 运行期求值器、v0.9.0
+注入 / 观测和 40-skill catalog（27 base + 13 SOP）。当前主要缺口是 predicate 运行期求值器、v0.10.0
 dogfood / compliance eval、以及 F089 / F093 close 双门，而不是基础执行链。
 
 **历史输入边界：** F007（W4 SOP gates）已 moved 到
@@ -1002,8 +1005,8 @@ HookPipeline 组装；它没有 per-SOP `assets/sop-assets`、SOP role catalog�
 > `docs/features/F089/clowder-sop-isolation-mapping.md`.
 
 > **历史快照说明（2026-12-21）：** 下表记录 F089 cleanup 当时点的 catalog 归属；
-> 当前 shipped catalog 已由 F089.2 / F105 扩为 32 skills（8 base + 24 development
-> SOP），见 §1.1。保留下表仅用于追溯 `rich-messaging` 与已删除占位的来源。
+> 当前 shipped catalog 已由 F089.2 / F105 / F119 扩为 40 skills（27 base + 13
+> development SOP），见 §1.1。保留下表仅用于追溯 `rich-messaging` 与已删除占位的来源。
 
 F089 cleanup 后的 catalog 归属（历史）：
 
@@ -1294,7 +1297,7 @@ interface SopTurnTrace {
 - **文档结构检查**：`npm run check:sop-doc-sync` 校验 `docs/sop/develop-sop.md`
   指向机器定义、覆盖全部 stage、只引用已定义 gate 与 catalog skill；它不替代
   语义 review。
-- **仍缺（诚实边界）**：运行期 predicate evaluator 未实现（§2.3）；v0.9.0 的
+- **仍缺（诚实边界）**：运行期 predicate evaluator 未实现（§2.3）；v0.10.0 的
   dogfood / compliance eval 仍未完成。F111 只补齐观测读出与 022 口径，不宣称
   规则已经机器合规。
 
@@ -1463,6 +1466,10 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 > **status 生命周期：** `draft → active` 是运行时可绑定性翻转，不改变
 > definition 内容语义，因此不升 `version`；内容语义变化仍按上表升 version 并
 > 重算 revision。F089.3 的 active 翻转由 F089.4 dogfood 验收，失败可回退 draft。
+>
+> **升 version 触发条件（F119 明确）：** `roles` / `stages` / `gates` / `rules` 增删 →
+> semver minor；stage `skills[]` 或 base/SOP 注入策略变化 → semver minor；纯文案 /
+> 注释 / revision 重算 → 只更新 revision，不升 version。
 
 ### 7.3 评估
 
@@ -1470,7 +1477,7 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 |---|---|---|
 | 编译期 | schema / 引用 / 分层 / 冲突 / secret / revision | P1 |
 | 运行期 | plan 解析 / base 在场 / 路径安全 / 降级行为 | P3 |
-| SOP compliance | 当前人工 / review；`manual_only` 以外的 predicate 仅编译期校验，运行期 evaluator 未实现 | v0.9.0 dogfood / compliance eval 仍 pending |
+| SOP compliance | 当前人工 / review；`manual_only` 以外的 predicate 仅编译期校验，运行期 evaluator 未实现 | v0.10.0 dogfood / compliance eval 仍 pending |
 | 观测量 | F111 已提供 `SopTurnTrace` 读模型 + `sop.*` 日志事件 + `check:sop-doc-sync`；绑定率 / plan 失败率 / skill 触发率等指标汇总仍未建仪表盘 | P3 已落观测原语；P4 起聚合 |
 
 **SOP compliance eval 的边界：**
@@ -1481,8 +1488,8 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
   证据核对，不得计为自动通过。
 - 不因为“eval 绿”就宣称完成；eval 不是 acceptance。
 - 不把 Clowder 的 predicate 全量搬过来；先实现 SAT 真正需要的子集。
-- `docs/features/F089/compliance-eval.md` 是 v0.1.0 的一次性评估；v0.9.0（50 rules /
-  32 skills / F092 动态选人 / F095–F110 能力）的重跑仍未完成。
+- `docs/features/F089/compliance-eval.md` 是 v0.1.0 的一次性评估；v0.10.0（50 rules /
+  40 skills / F092 动态选人 / F095–F110 能力）的重跑仍未完成。
 
 ### 7.4 回滚
 

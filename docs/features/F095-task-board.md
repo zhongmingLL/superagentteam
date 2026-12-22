@@ -386,3 +386,9 @@ interface TaskItem {
   `f104.2-custody-page`、`f086-scheduled`、`f090-needs-me`）全绿；390px 截图
   `docs/design/F095/f095-mobile-drawer-tasks-390.png`，并同步 F086 移动抽屉截图与
   F090 移动抽屉截图。
+- 合入：PR #602 merged `c1fdfc792be5e729c1f261122e91e118cf4f00a7`（2026-12-22；砚砚
+  review approve 无 P1/P2；2 条非阻塞 P3：parity 仅比 href 不含 label、前缀匹配理论冲突）。
+  PR CI 7/7 run `50978611706` success；post-merge push CI `50979328167` success。
+- Runtime 部署：`c1fdfc792be5e729c1f261122e91e118cf4f00a7`，bootSequence 308，health ready，
+  web 200，`runtime status --check-write` ok；无 migration；部署前备份
+  `f018.db.bak-f095-f104-runtime-20261222T0516Z`，integrity ok。

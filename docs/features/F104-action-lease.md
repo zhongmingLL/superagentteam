@@ -267,3 +267,7 @@ F104 只给了 owner/operator 的 `replace` 改派闭环：holder 接不动或�
   href 顺序 parity；`f104.2-custody-page.spec.ts` 新增 390px Playwright（抽屉横滑 → Custody
   → `/custody`）并留存 `docs/design/F104/f104-mobile-drawer-custody-390.png`；web 73 files /
   430 tests、定向 E2E 4 specs / 11 tests 全绿。
+- 合入：PR #602 merged `c1fdfc792be5e729c1f261122e91e118cf4f00a7`（2026-12-22；砚砚
+  review approve 无 P1/P2）；PR CI 7/7 run `50978611706` success；post-merge push CI
+  `50979328167` success；runtime 部署 `c1fdfc792`（bootSequence 308，health ready，web 200，
+  `--check-write` ok；备份 `f018.db.bak-f095-f104-runtime-20261222T0516Z`，integrity ok）。

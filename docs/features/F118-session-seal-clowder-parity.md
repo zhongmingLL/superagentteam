@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F118]
 related_features: [superagentteam/F054, superagentteam/F116, superagentteam/F018, superagentteam/F109]
 topics: [session, seal, context-health, bootstrap, restore, handoff]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-22
 updated: 2026-12-22
@@ -12,10 +12,11 @@ source_decision: "operator 2026-12-22: 对比 SAT / Clowder session seal 后要�
 
 # F118: Session seal — Clowder 语义对齐
 
-> **Status: in-progress** — operator 在 session seal 对比后要求「向 Clowder 对齐」。
-> 本 feature 对齐 Clowder 的自动上下文封存、封存后 session bootstrap、unseal/restore、
-> agent handoff 频控与 resume circuit breaker；保留 SAT 的单事务原子 full seal，
-> 不照搬 Clowder 的异步 `sealing` 中间态与外部 runtime session reaper。
+> **Status: implemented — PR #600 merged `a0f705624`（reviewed exact HEAD `efd41d147`，砚砚 approve
+> 无 P1/P2；CI 7/7 run `50973730536`）；runtime 已部署 `a0f705624`（bootSequence 306，health ready，
+> web 200，`--check-write` ok；migration 033 applied）。** — operator 在 session seal 对比后要求
+> 「向 Clowder 对齐」；保留 SAT 的单事务原子 full seal，不照搬 Clowder 的异步 `sealing` 中间态与
+> 外部 runtime session reaper。
 
 ## Why
 
@@ -99,17 +100,37 @@ agent 主动 handoff，但 session seal 仍停在「operator 手动 / agent 提�
   open subjectRef 去重仍幂等；返回 typed `session_handoff_cooldown` / `session_handoff_rate_limited`。
 - [x] AC-7：piSessionFile 缺失时 preflight 累加失败并清绑定 + rewind；3 次后 full seal
   `resume_circuit_breaker` 并经 `ensureActive` 建 seq+1。
-- [ ] AC-8：daemon/web 定向测试、迁移测试、`npm run check`、`build:offline` 全绿；非作者 review。
+- [x] AC-8：daemon/web 定向测试、迁移测试、`npm run check`、`build:offline` 全绿；非作者 review。
 
-## 验证记录（提交前）
+## 实施记录
 
-- F118 定向：`f118-session-seal-parity` / `f118-session-api` / `f118-handoff-limits` /
-  `f118-queue-wiring` 4 files / 17 tests 全绿。
-- daemon 全量：174 passed / 4 skipped files，1154 passed / 5 skipped tests。
-- web 全量：73 files / 428 tests 全绿。
-- `npm run check` 全绿（含 biome、doc-index、provider catalog、typecheck、browser smoke）；
-  `NODE_ENV=development npm run build:offline` 全绿。
-- 非作者 review 待完成（砚砚）。
+- 2026-12-22 实现：shared `SessionStrategyConfig` / `ResolvedSessionStrategy` /
+  `SessionContextHealth` / `SessionPolicySnapshot` + `AgentConfig.sessionStrategy`；migration 033
+  `session-signals`（`agent_sessions` 增加 `context_health_json` / `compression_count` /
+  `applied_policy_json`，additive NULL-OR-valid CHECK）；`domains/sessions/strategy.ts`（校验/解析/
+  评估）、`bootstrap.ts`（T13 有界 `[Session Continuity]` block + marker 清洗）、
+  `resume-recovery.ts`（缺失文件计数/清绑定/rewind/3 次 circuit breaker）；`seal-service.ts`
+  增加 `maybeSealAfterTurn` 与 restore/unseal（displace active 原子封存为
+  `manual_session_switch`、再次封存替换 artifact）；`RunAgentTurn` 写 context health + 非 aborted
+  `compaction_end` 计数 + policy snapshot；`QueueProcessor` tracker/claim 释放后自动封存 + preflight
+  resume 恢复；turn-context T13 接线；approval session_handoff 5 分钟 cooldown + 5 次/小时；
+  `POST /api/sessions/:id/unseal` + agents API `sessionStrategy`；Web `SessionChainPanel` context
+  health/压缩展示与恢复确认。
+- 本地验证：F118 定向 4 files / 17 tests；daemon 全量 174 passed / 4 skipped files、1154 passed /
+  5 skipped tests；web 全量 73 files / 428 tests；`npm run check`、`NODE_ENV=development
+  npm run build:offline` 全绿。
+- 非作者 review：PR #600 exact HEAD `efd41d1471e4585b508d097abf703d99b9165b81`，砚砚 approve，
+  无 P1/P2；3 条非阻塞 P3（context health 写入失败时自动封存跳过，手动 seal 仍在；restore
+  displace 后 queue 工作不迁移但按 thread+agent 寻址不丢；bootstrap block 仅有字段级 clip，
+  未加总字节断言）。
+- CI：7/7 run `50973730536`（changes / verify / tests / supply-chain / mcp-conformance /
+  e2e-browser / build-check-test）全绿；base 为 F117 closeout 后 `e361056eb`。
+- 合入：PR #600 merged `a0f70562486cd20ba183399a6955d28a4bb287b3`；post-merge push CI
+  `50974266577` 全绿。
+- Runtime 部署：`a0f70562486cd20ba183399a6955d28a4bb287b3`，bootSequence 306，health ready，
+  web 200，`runtime status --check-write` ok；migration 033 `session-signals` applied（schema 32→33），
+  `agent_sessions` 三列存在，`integrity_check` ok / `foreign_key_check` 空；部署前备份
+  `f018.db.bak-f118-runtime-20261222T0445Z`（schema 32，integrity ok），daemon dist 已含 F118 模块。
 
 ## AC-E2E
 

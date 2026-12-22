@@ -551,7 +551,7 @@ describe("F104.2 migration 029 task-action-lease-return", () => {
 			)
 			.run();
 
-		expect(db.migrateUp()).toBe(4);
+		expect(db.migrateUp()).toBe(5);
 		const cols = (db.db.prepare("PRAGMA table_info(action_leases)").all() as Array<{ name: string }>).map(
 			(row) => row.name,
 		);
@@ -572,6 +572,7 @@ describe("F104.2 migration 029 task-action-lease-return", () => {
 			)
 			.run();
 
+		expect(db.migrateDown()).toBe(true); // 033 session-signals
 		expect(db.migrateDown()).toBe(true); // 032 votes
 		expect(db.migrateDown()).toBe(true); // 031 session-handoff-notes
 		expect(db.migrateDown()).toBe(true); // 030 thread-proposal-parity
@@ -582,7 +583,7 @@ describe("F104.2 migration 029 task-action-lease-return", () => {
 			(row) => row.name,
 		);
 		expect(colsAfter).not.toContain("predecessor_agent_id");
-		expect(db.migrateUp()).toBe(4);
+		expect(db.migrateUp()).toBe(5);
 	});
 });
 

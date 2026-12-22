@@ -418,6 +418,21 @@ export class ApprovalService {
 		try {
 			result = runInTransaction(this.db, () => {
 				if (!normalized.supersedesApprovalId) {
+					if (normalized.proposal?.kind === "session_handoff") {
+						const recent = this.store.listRecentSessionHandoffs(
+							requester.userId,
+							requester.agentId,
+							requester.threadId,
+							now - 60 * 60_000,
+						);
+						if (recent.length >= 5) {
+							fail("session_handoff_rate_limited", "session handoff proposals are limited to 5 per hour");
+						}
+						const latest = recent[0];
+						if (latest && Math.max(0, now - latest.created_at) < 5 * 60_000) {
+							fail("session_handoff_cooldown", "session handoff proposals are limited to one per 5 minutes");
+						}
+					}
 					const openForRequester = this.store.countOpenForRequester(requester.userId, requester.agentId, now);
 					if (openForRequester >= APPROVAL_OPEN_PER_REQUESTER_MAX) {
 						fail("approval_capacity", "too many open approvals for this requester in this thread");

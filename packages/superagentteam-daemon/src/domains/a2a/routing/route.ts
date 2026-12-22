@@ -7,7 +7,10 @@ import type { AttachmentStore } from "../../attachments/store.ts";
 import type { HistoryAssembler, HistoryWindow } from "../../context/assembler.ts";
 import type { PreparedDispatch } from "../../execution/invoke-single-agent.ts";
 import type { MessageStore } from "../../messages/store.ts";
+import type { SessionArtifactStore } from "../../sessions/artifacts.ts";
+import { buildSessionBootstrapBlock } from "../../sessions/bootstrap.ts";
 import { formatSessionHandoffBlock, type SessionHandoffStore } from "../../sessions/handoff.ts";
+import type { AgentSessionStore } from "../../sessions/store.ts";
 import { type SopTurnPlan, SopTurnPlanError, type SopTurnPlanner } from "../../sop-platform/sop-turn-plan.ts";
 import type { SystemPromptBuildResult, SystemPromptOptions } from "../../system-prompt/builder.ts";
 import type { TaskStore } from "../../tasks/store.ts";
@@ -264,6 +267,9 @@ export interface ContextAssemblerDeps {
 	memoryCues?: Pick<MemoryCueService, "forTurn">;
 	/** F116: one-shot session handoff note store (failure-isolated; absent disables). */
 	sessionHandoffs?: SessionHandoffStore;
+	/** F118: sealed session chain/artifacts for first-turn bootstrap. */
+	sessions?: Pick<AgentSessionStore, "get" | "listByThread">;
+	sessionArtifacts?: Pick<SessionArtifactStore, "getByThread">;
 	clock?: () => number;
 	log?: A2ALog;
 }
@@ -410,6 +416,24 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 				});
 			}
 		}
+		let sessionBootstrapBlock: string | undefined;
+		if (deps.sessions && deps.sessionArtifacts) {
+			try {
+				const session = deps.sessions.get(prepared.agentSessionId);
+				if (session) {
+					const chain = deps.sessions.listByThread(prepared.threadId, prepared.agentId);
+					const artifacts = deps.sessionArtifacts.getByThread(prepared.threadId, prepared.agentId);
+					const bootstrap = buildSessionBootstrapBlock({ session, chain, artifacts });
+					if (bootstrap) sessionBootstrapBlock = bootstrap.block;
+				}
+			} catch (error) {
+				deps.log?.("warn", "session_bootstrap_unavailable", {
+					thread_id: prepared.threadId,
+					agent_id: prepared.agentId,
+					error: error instanceof Error ? error.message : String(error),
+				});
+			}
+		}
 		const turnContextPlan = runTurnContextPipeline({
 			thread,
 			agent: prepared.agentConfig,
@@ -421,6 +445,7 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			...(tasks !== undefined ? { tasks } : {}),
 			...(memoryCuesBlock !== undefined ? { memoryCuesBlock } : {}),
 			...(handoffNoteBlock !== undefined ? { handoffNoteBlock } : {}),
+			...(sessionBootstrapBlock !== undefined ? { sessionBootstrapBlock } : {}),
 			...(deps.systemPromptBuilder ? { systemPromptBuilder: deps.systemPromptBuilder } : {}),
 		});
 		if (sopTurnPlan && sopTurnPlan.warnings.length > 0) {

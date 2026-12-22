@@ -22,7 +22,9 @@ import { buildProviderFailureDiagnostics, MAX_PROVIDER_AUTO_RETRIES } from "../.
 import { aggregateParent } from "../../invocation/aggregate/aggregate.ts";
 import type { InvocationAttemptStore, InvocationRecordStore, TurnExecutionStore } from "../../invocation/index.ts";
 import { foldOlderFailedResponses } from "../../messages/fold-failed-responses.ts";
-import type { MessageStore } from "../../messages/store.ts";
+import type { AgentReadStateStore, MessageStore } from "../../messages/store.ts";
+import { recoverMissingPiSession } from "../../sessions/resume-recovery.ts";
+import type { SessionSealService } from "../../sessions/seal-service.ts";
 import type { AgentSessionStore } from "../../sessions/store.ts";
 import { resolveCapabilityTier, resolveRoleCandidates } from "../../sop-platform/sop-role-selection.ts";
 import type { ResponseDraftStore } from "../../streaming/store.ts";
@@ -59,8 +61,11 @@ export interface QueueProcessorDeps {
 	credentials: InvocationCredentialStore;
 	drafts: ResponseDraftStore;
 	messages: MessageStore;
+	readState?: AgentReadStateStore;
 	threads: ThreadStore;
 	tracker: InvocationTracker;
+	/** F118: auto-seal after turn + resume circuit breaker. */
+	sessionSeal?: Pick<SessionSealService, "seal" | "maybeSealAfterTurn">;
 	/** F044 route: context barrier + Phase B/T1 launch + T2 commit. */
 	router: AgentRouter;
 	log?: A2ALog;
@@ -333,6 +338,17 @@ export class QueueProcessor {
 					workingDirectory: this.deps.threads.get(entry.threadId)?.projectPath ?? "",
 					now: this.now(),
 				});
+				session = recoverMissingPiSession({
+					session,
+					threadId: entry.threadId,
+					agentId: target.id,
+					userId,
+					now: this.now(),
+					sessions: this.deps.sessions,
+					messages: this.deps.messages,
+					...(this.deps.readState ? { readState: this.deps.readState } : {}),
+					...(this.deps.sessionSeal ? { sessionSeal: this.deps.sessionSeal } : {}),
+				});
 			} catch (error) {
 				const reason = invalidSessionReason(error);
 				if (!reason) throw error;
@@ -585,13 +601,14 @@ export class QueueProcessor {
 
 		const dispatched: string[] = [];
 		const convergenceFailed: string[] = [];
+		let routedTargets: PreparedDispatch[] = [];
 		try {
 			// Phase B is no longer the processor's transaction (F044b). It runs
 			// inside each route runner via invoke-single-agent.begin(); the route
 			// assembles every context at the batch boundary first, then launches
 			// Phase B + provider per target. A typed PhaseBError already recorded
 			// its prestart failure; route setup failures are recorded here.
-			const routedTargets: PreparedDispatch[] = phaseA.map((prepared) => {
+			routedTargets = phaseA.map((prepared) => {
 				const target = startable.find((t) => t.agentId === prepared.agentId)!;
 				return {
 					threadId: entry.threadId,
@@ -692,6 +709,39 @@ export class QueueProcessor {
 				this.aggregateParent(entry, invocationId, userId);
 			} catch {
 				// T3 失败保留 parent 原状态（§3.9）。
+			}
+		}
+
+		// F118: evaluate each completed turn's context health after the slot and
+		// claim are released. Queued follow-up work is allowed to continue on a
+		// fresh session (the next invocation lazily creates seq+1).
+		if (this.deps.sessionSeal && routedTargets.length > 0) {
+			const dispatchedSet = new Set(dispatched);
+			for (const prepared of routedTargets) {
+				if (!dispatchedSet.has(prepared.agentId)) continue;
+				try {
+					const result = this.deps.sessionSeal.maybeSealAfterTurn(entry.threadId, prepared.agentId, userId);
+					if (result.outcome === "sealed") {
+						this.deps.log?.("info", "session.auto_sealed", {
+							thread_id: entry.threadId,
+							agent_id: prepared.agentId,
+							session_id: result.session.id,
+							seal_reason: result.session.sealReason,
+						});
+					} else if (result.outcome === "rejected") {
+						this.deps.log?.("warn", "session.auto_seal_rejected", {
+							thread_id: entry.threadId,
+							agent_id: prepared.agentId,
+							code: result.code,
+						});
+					}
+				} catch (error) {
+					this.deps.log?.("warn", "session.auto_seal_failed", {
+						thread_id: entry.threadId,
+						agent_id: prepared.agentId,
+						error: error instanceof Error ? error.message : String(error),
+					});
+				}
 			}
 		}
 

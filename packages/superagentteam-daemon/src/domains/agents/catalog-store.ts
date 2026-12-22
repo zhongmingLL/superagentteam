@@ -7,6 +7,7 @@ import type {
 	AgentCatalog,
 	AgentConfig,
 	AgentThinkingLevel,
+	SessionStrategyConfig,
 } from "@superagentteam/shared/types";
 
 import { CatalogError, type CatalogPaths, validateCatalog } from "./registry.ts";
@@ -31,6 +32,7 @@ export interface CreateAgentInput {
 	roleDescription?: string;
 	enabled?: boolean;
 	contextWindow?: number;
+	sessionStrategy?: SessionStrategyConfig;
 	avatar?: string;
 	color?: { primary: string; secondary: string };
 }
@@ -48,6 +50,7 @@ export interface UpdateAgentInput {
 	capabilityTier?: AgentCapabilityTier | null;
 	roleDescription?: string;
 	contextWindow?: number;
+	sessionStrategy?: SessionStrategyConfig | null;
 	enabled?: boolean;
 	avatar?: string | null;
 	color?: { primary: string; secondary: string } | null;
@@ -94,6 +97,7 @@ export function toAgentConfig(input: CreateAgentInput): AgentConfig {
 		defaultModel: input.defaultModel.trim(),
 		...(input.thinkingLevel ? { thinkingLevel: input.thinkingLevel } : {}),
 		sessionChain: true,
+		...(input.sessionStrategy ? { sessionStrategy: input.sessionStrategy } : {}),
 		enabled: input.enabled ?? true,
 		...(input.avatar ? { avatar: input.avatar } : {}),
 		...(input.color ? { color: { ...input.color } } : {}),
@@ -136,6 +140,8 @@ export function updateAgent(catalog: AgentCatalog, id: string, input: UpdateAgen
 	if (input.thinkingLevel === null) delete next.thinkingLevel;
 	if (input.sopDefinitionId === null) delete next.sopDefinitionId;
 	if (input.capabilityTier === null) delete next.capabilityTier;
+	if (input.sessionStrategy === null) delete next.sessionStrategy;
+	else if (input.sessionStrategy !== undefined) next.sessionStrategy = input.sessionStrategy;
 	if (input.avatar === null) delete next.avatar;
 	else if (input.avatar !== undefined) next.avatar = input.avatar.trim();
 	if (input.color === null) delete next.color;

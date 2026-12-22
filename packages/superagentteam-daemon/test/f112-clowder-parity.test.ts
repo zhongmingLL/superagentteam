@@ -185,6 +185,7 @@ describe("F112 Phase 2 migration + tool surface", () => {
 		);
 		expect(approvalColumns).toEqual(expect.arrayContaining(["decision_overrides_json", "revision_request_json"]));
 
+		expect(db.migrateDown()).toBe(true); // session-signals (033)
 		expect(db.migrateDown()).toBe(true); // votes (032)
 		expect(db.migrateDown()).toBe(true); // session-handoff-notes (031)
 		expect(db.migrateDown()).toBe(true); // thread-proposal-parity (030)

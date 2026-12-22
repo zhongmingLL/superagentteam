@@ -443,7 +443,7 @@ describe("F117 votes migration", () => {
 		const dir = mkdtempSync(join(tmpdir(), "f117-migration-"));
 		dirs.push(dir);
 		const db = new F018Database({ path: join(dir, "f018.db"), noMigrate: true });
-		expect(db.migrateUp()).toBe(32);
+		expect(db.migrateUp()).toBe(33);
 		const sql = (
 			db.db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'votes'").get() as {
 				sql: string;
@@ -469,12 +469,13 @@ describe("F117 votes migration", () => {
 		);
 		insert.run("v1", "m1");
 		expect(() => insert.run("v2", "m2")).toThrow(/UNIQUE/i);
-		expect(db.migrateDown()).toBe(true);
+		expect(db.migrateDown()).toBe(true); // session-signals (033)
+		expect(db.migrateDown()).toBe(true); // votes (032)
 		const tables = (
 			db.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>
 		).map((row) => row.name);
 		expect(tables).not.toContain("votes");
-		expect(db.migrateUp()).toBe(1);
+		expect(db.migrateUp()).toBe(2);
 		db.close();
 	});
 });

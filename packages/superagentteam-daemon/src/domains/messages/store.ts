@@ -469,8 +469,12 @@ export class AgentReadStateStore {
 	rewind(threadId: string, agentId: string, seq: number, now: number): void {
 		this.db
 			.prepare(
-				"UPDATE agent_read_state SET delivery_cursor = ?, updated_at = ? WHERE thread_id = ? AND agent_id = ?",
+				`INSERT INTO agent_read_state (thread_id, agent_id, delivery_cursor, updated_at)
+				 VALUES (?, ?, ?, ?)
+				 ON CONFLICT (thread_id, agent_id) DO UPDATE SET
+				 delivery_cursor = excluded.delivery_cursor,
+				 updated_at = excluded.updated_at`,
 			)
-			.run(seq, now, threadId, agentId);
+			.run(threadId, agentId, seq, now);
 	}
 }

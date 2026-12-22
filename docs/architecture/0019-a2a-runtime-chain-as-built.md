@@ -170,7 +170,7 @@ OperatorMessageIngress（domains/a2a/ingress/router.ts）
 - F043：multi-mention 提问追加“回答自动汇总，不需要 post_message”；target 向 initiator
   的重复 post_message 在创建 message/queue 前返回 `multi_mention_auto_delivery`。
 
-### 3.6 Session chain / full seal（F054）
+### 3.6 Session chain / full seal（F054 / F118）
 
 - `AgentSessionStore.listByThread(threadId, agentId?)`：返回完整链（active/sealed，
   按 agent + seq）；`AgentSession` 仍是 lifecycle 唯一真相。
@@ -186,9 +186,26 @@ OperatorMessageIngress（domains/a2a/ingress/router.ts）
   - `GET /api/sessions/:sessionId`（session + artifact）；
   - `GET /api/sessions/:sessionId/transcript`（artifact transcript）；
   - `POST /api/sessions/:sessionId/seal`（CSRF，reason 默认 `manual`）。
-- 限制：v1 只支持手动、同步 finalize；不做 restore/unseal、自动阈值 seal、
-  context health/compression、LLM handoff digest。旧 lightweight sealed 行没有
-  artifact，链上显示无制品。
+- F118 Clowder 语义对齐（保持 SAT 单事务原子 full seal，不引入异步 `sealing` / reaper）：
+  - `AgentConfig.sessionStrategy` 可选 `handoff | compress | hybrid`（默认 handoff，
+    warn 0.75 / action 0.85，turnBudget 12k / safetyMargin 4k，hybrid maxCompressions 2；
+    `sessionChain: false` 解析为 compress）；catalog 校验拒绝非法策略/阈值/预算。
+  - 每轮完成写 `contextHealth`（pi usage totalTokens 或组件和 / `contextWindow`）、
+    `compressionCount`（非 aborted `compaction_end`）与 `appliedPolicy`（migration 033）。
+  - `QueueProcessor` 在 tracker 与 claim 释放后调用 `SessionSealService.maybeSealAfterTurn`：
+    handoff 达阈值/预算、hybrid 超过 maxCompressions 时自动 seal（`threshold` /
+    `budget_exhausted` / `max_compressions`），允许已有排队工作；手动 seal 仍保留 idle 门。
+  - 新 session 首轮（`seq > 0 && messageCount === 0`）由 turn-context T13 注入有界
+    `[Session Continuity]` bootstrap（上一段 digest + 最近 sealed memory + recall pointer）。
+  - `POST /api/sessions/:sessionId/unseal`（CSRF + owner + 可选 `expectedActiveSessionId` 确认）
+    把 sealed session 恢复为 active；当前 active 在同一事务内以 `manual_session_switch`
+    封存并写 artifact（非异步 `sealing`）；再次封存替换该 session 的 artifact。
+  - agent handoff proposal 增加同 (user, agent, thread) 5 分钟 cooldown + 5 次/小时限流。
+  - `QueueProcessor.preflight` 的 resume circuit breaker：`piSessionFile` 缺失累加失败、
+    清绑定、rewind 读游标，3 次后以 `resume_circuit_breaker` full seal 并建 seq+1。
+- 限制：仍不做异步 `sealing`/stuck reaper、external runtime session seal、生成式 handoff
+  digest、native compact 或跨 agent handoff；旧 lightweight sealed 行没有 artifact，链上显示
+  无制品。
 
 ### 3.7 Runtime observability（F055）
 
@@ -483,6 +500,11 @@ OperatorMessageIngress（domains/a2a/ingress/router.ts）
 - **known window 2（check→commit）**：tracker/queue 检查与 artifact+seal 事务在
   同一同步 JS turn 内执行，事务内再次检查；因此不存在可观测的 check→commit
   交错。若未来改为异步 finalize，需要重新引入 guard。
+- **F118 additive extension（ratified）**：operator 2026-12-22「向 Clowder 对齐」；
+  migration 033 增加 session context health / compression / policy 列，新增策略驱动
+  auto-seal、bootstrap T13、unseal/restore、handoff 频控与 resume circuit breaker。
+  保留 F054 的单事务原子 full seal：Clowder 的 `sealing` 中间态与 stuck reaper 不适用，
+  因为 SAT 没有外部 flush 阻塞；restore 的 displace-seal 与 activate 在同一事务完成。
 
 ### R11 · Runtime observability（F055）
 

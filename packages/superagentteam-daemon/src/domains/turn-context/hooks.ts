@@ -213,6 +213,21 @@ export const V1_TURN_CONTEXT_HOOKS: readonly TurnContextHook[] = [
 		},
 	},
 	{
+		id: "T13",
+		name: "Session bootstrap",
+		stage: "turn",
+		order: 780,
+		required: false,
+		enabled: true,
+		kind: "prompt",
+		classification: READONLY_CONTEXT,
+		resolve: (runtime) => {
+			const content = runtime.input.sessionBootstrapBlock?.trim() ?? "";
+			if (content === "") return { status: "skipped", reasonCode: "no_session_bootstrap" };
+			return { status: "fired", content };
+		},
+	},
+	{
 		id: "T8",
 		name: "Thread history",
 		stage: "turn",

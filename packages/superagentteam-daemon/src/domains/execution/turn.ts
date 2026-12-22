@@ -11,6 +11,7 @@ import { TurnExecutionLifecycle } from "../invocation/settlement/index.ts";
 import type { AgentReadStateStore, MessageStore } from "../messages/store.ts";
 import type { SteerRegistry } from "../queue/steer/registry.ts";
 import type { AgentSessionStore } from "../sessions/store.ts";
+import { computeSessionContextHealth, resolveSessionPolicy } from "../sessions/strategy.ts";
 import { ResponseEventSink } from "../streaming/sink.ts";
 import type { ResponseDraftStore } from "../streaming/store.ts";
 import type { ThreadStore } from "../threads/store.ts";
@@ -326,6 +327,24 @@ export class RunAgentTurn implements TurnRunner {
 
 			if (aborted()) throw new TurnCanceledError();
 			const summary = sink.summary();
+			const measuredAt = this.clock();
+			if (summary.usage) {
+				const contextHealth = computeSessionContextHealth({
+					usage: summary.usage,
+					windowTokens: prepared.agentConfig.contextWindow,
+					now: measuredAt,
+				});
+				if (contextHealth) {
+					this.deps.sessions.updateContextHealth(prepared.agentSessionId, {
+						contextHealth,
+						appliedPolicy: resolveSessionPolicy(prepared.agentConfig, measuredAt),
+						now: measuredAt,
+					});
+				}
+			}
+			if (summary.compactionCount > 0) {
+				this.deps.sessions.addCompressionCount(prepared.agentSessionId, summary.compactionCount, measuredAt);
+			}
 			const lifecycle = new TurnExecutionLifecycle(this.settlementDeps());
 
 			if (summary.errorMessage) {

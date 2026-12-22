@@ -352,6 +352,7 @@ describe("004 down rebuilds attempts without session/worker FKs", () => {
 		dirs.push(dir);
 		const db = new F018Database({ path: join(dir, "f018.db"), noMigrate: true });
 		db.migrateUp();
+		db.migrateDown(); // drops 033 (session signals)
 		db.migrateDown(); // drops 032 (votes)
 		db.migrateDown(); // drops 031 (session handoff notes)
 		db.migrateDown(); // drops 030 (thread proposal parity)

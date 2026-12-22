@@ -521,6 +521,7 @@ describe("F104 migration 028 task-action-lease", () => {
 				"INSERT INTO task_events (event_id, task_id, seq, thread_id, at, actor_kind, actor_id, kind, detail_json, revision) VALUES ('ev1', 'task:ok', 1, 't1', 1, 'agent', 'a1', 'lease_acquired', '{}', 1)",
 			)
 			.run();
+		expect(fd.migrateDown()).toBe(true); // 033 session-signals
 		expect(fd.migrateDown()).toBe(true); // 032 votes
 		expect(fd.migrateDown()).toBe(true); // 031 session-handoff-notes
 		expect(fd.migrateDown()).toBe(true); // 030 thread-proposal-parity

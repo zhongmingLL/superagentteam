@@ -15,7 +15,7 @@ import { formatRelative } from "@/lib/time";
 export interface SessionChainPanelProps {
 	threadId: string;
 	agents: AgentView[];
-	api?: Pick<SessionApi, "chain" | "detail" | "transcript" | "seal">;
+	api?: Pick<SessionApi, "chain" | "detail" | "transcript" | "seal" | "unseal">;
 	onClose(): void;
 }
 
@@ -28,6 +28,16 @@ function sealError(error: unknown): string {
 		if (error.code === "session_seal_conflict") return "封存发生竞态，请刷新后重试";
 	}
 	return error instanceof Error ? error.message : "封存失败，请重试";
+}
+
+function restoreError(error: unknown): string {
+	if (error instanceof ApiError) {
+		if (error.code === "active_session_confirmation_required") return "请先确认当前 active session";
+		if (error.code === "active_session_changed") return "当前 active session 已变化，请刷新后重试";
+		if (error.code === "session_switch_busy") return "该 Agent 还有运行中或排队工作，等它处理完再恢复";
+		if (error.code === "session_not_restorable") return "该会话当前不能恢复";
+	}
+	return error instanceof Error ? error.message : "恢复失败，请重试";
 }
 
 function statusLabel(status: AgentSession["status"]): string {
@@ -52,6 +62,8 @@ export function SessionChainPanel({ threadId, agents, api = sessionApi, onClose 
 	const [inspectingId, setInspectingId] = useState<string | null>(null);
 	const [sealingId, setSealingId] = useState<string | null>(null);
 	const [confirmSealId, setConfirmSealId] = useState<string | null>(null);
+	const [restoringId, setRestoringId] = useState<string | null>(null);
+	const [confirmRestoreId, setConfirmRestoreId] = useState<string | null>(null);
 
 	const loadChain = async (): Promise<void> => {
 		try {
@@ -120,6 +132,27 @@ export function SessionChainPanel({ threadId, agents, api = sessionApi, onClose 
 		}
 	};
 
+	const restore = async (sessionId: string, agentId: string): Promise<void> => {
+		if (restoringId) return;
+		setRestoringId(sessionId);
+		setError(undefined);
+		try {
+			const active = sessions.find(
+				(candidate) => candidate.agentId === agentId && candidate.status === "active" && candidate.id !== sessionId,
+			);
+			const result = await api.unseal(sessionId, active?.id ?? null);
+			setDetail(null);
+			setTranscript(null);
+			setConfirmRestoreId(null);
+			setNotice(result.mode === "already_active" ? "该会话已经是当前会话。" : "已恢复为当前 session。");
+			await loadChain();
+		} catch (cause) {
+			setError(restoreError(cause));
+		} finally {
+			setRestoringId(null);
+		}
+	};
+
 	const groups = new Map<string, SessionChainItem[]>();
 	for (const session of sessions) {
 		const list = groups.get(session.agentId) ?? [];
@@ -166,6 +199,17 @@ export function SessionChainPanel({ threadId, agents, api = sessionApi, onClose 
 										<span className="st-session-seq">#{session.seq}</span>
 										<span className={`st-session-status is-${session.status}`}>{statusLabel(session.status)}</span>
 										<span className="st-session-count">{session.messageCount} 条</span>
+										{session.contextHealth ? (
+											<span
+												className="st-session-count"
+												title={`${session.contextHealth.usedTokens} / ${session.contextHealth.windowTokens} tokens`}
+											>
+												上下文 {Math.round(session.contextHealth.fillRatio * 100)}%
+											</span>
+										) : null}
+										{session.compressionCount && session.compressionCount > 0 ? (
+											<span className="st-session-count">压缩 {session.compressionCount} 次</span>
+										) : null}
 										<span className="st-session-time">
 											{formatRelative(sealed && session.sealedAt ? session.sealedAt : session.createdAt)}
 										</span>
@@ -223,9 +267,71 @@ export function SessionChainPanel({ threadId, agents, api = sessionApi, onClose 
 													>
 														Transcript
 													</button>
+													{confirmRestoreId === session.id ? (
+														<>
+															<span className="st-session-confirm">确认恢复？</span>
+															<button
+																type="button"
+																className="st-session-action is-danger"
+																disabled={restoringId !== null}
+																onClick={() => void restore(session.id, session.agentId)}
+															>
+																{restoringId === session.id ? "恢复中…" : "确认"}
+															</button>
+															<button
+																type="button"
+																className="st-session-action"
+																disabled={restoringId !== null}
+																onClick={() => setConfirmRestoreId(null)}
+															>
+																取消
+															</button>
+														</>
+													) : (
+														<button
+															type="button"
+															className="st-session-action"
+															disabled={restoringId !== null}
+															onClick={() => setConfirmRestoreId(session.id)}
+														>
+															恢复
+														</button>
+													)}
 												</>
 											) : (
-												<span className="st-session-no-artifact">无制品</span>
+												<>
+													<span className="st-session-no-artifact">无制品</span>
+													{confirmRestoreId === session.id ? (
+														<>
+															<span className="st-session-confirm">确认恢复？</span>
+															<button
+																type="button"
+																className="st-session-action is-danger"
+																disabled={restoringId !== null}
+																onClick={() => void restore(session.id, session.agentId)}
+															>
+																{restoringId === session.id ? "恢复中…" : "确认"}
+															</button>
+															<button
+																type="button"
+																className="st-session-action"
+																disabled={restoringId !== null}
+																onClick={() => setConfirmRestoreId(null)}
+															>
+																取消
+															</button>
+														</>
+													) : (
+														<button
+															type="button"
+															className="st-session-action"
+															disabled={restoringId !== null}
+															onClick={() => setConfirmRestoreId(session.id)}
+														>
+															恢复
+														</button>
+													)}
+												</>
 											)}
 										</span>
 									</div>

@@ -1,6 +1,6 @@
 ---
 title: "F119 实施计划 — skill migration + base/SOP 重分层"
-status: in-progress
+status: done
 created: 2026-12-22
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 feature: superagentteam/F119

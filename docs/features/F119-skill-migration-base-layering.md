@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F119]
 related_features: [superagentteam/F089, superagentteam/F086, superagentteam/F095, superagentteam/F104, superagentteam/F105, superagentteam/F109, superagentteam/F112, superagentteam/F113]
 topics: [skill, sop, base, catalog, migration, collaboration, memory, schedule]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-22
 updated: 2026-12-22
@@ -12,8 +12,11 @@ source_decision: "operator 2026-12-22：开 F119 迁移 8 个开发相关 skill�
 
 # F119: Skill migration — 8 个开发相关 skill + base/SOP 重分层
 
-> **Status: in-progress** — operator 2026-12-22 审计后拍板：开 follow-up 迁移 8 个
-> Clowder 开发相关 skill，并把与开发 SOP 不相关的 skill 全部归为 `layer: base`。
+> **Status: implemented — PR #604 merged `a959d12ae`（reviewed exact HEAD `6bc491f1a`，砚砚 approve
+> 无 P1/P2；CI 7/7 run `51096731424`）；runtime 已部署 `a959d12ae`（bootSequence 310，health ready，
+> web 200，`--check-write` ok；catalog 40 skills / 27 base / 13 SOP，SOP definition v0.10.0）。**
+> — operator 2026-12-22 审计后拍板：开 follow-up 迁移 8 个 Clowder 开发相关 skill，并把与开发
+> SOP 不相关的 skill 全部归为 `layer: base`。
 
 ## Why
 
@@ -80,18 +83,42 @@ writing-skills / self-evolution）挂在 `layer: sop` / `sops: [development]`，
 
 ## Acceptance Criteria
 
-- [ ] AC-1：8 个新 skill 均在 `packages/superagentteam-skills/skills/` 与 `manifest.yaml` 中，
+- [x] AC-1：8 个新 skill 均在 `packages/superagentteam-skills/skills/` 与 `manifest.yaml` 中，
   `layer: base` / `sops: []`，frontmatter description 含 Use when / Not for / Output；
   catalog 40 skills / 0 diagnostics。
-- [ ] AC-2：11 个跨领域通用 skill 改为 `layer: base` / `sops: []`；13 个开发 SOP 专属
+- [x] AC-2：11 个跨领域通用 skill 改为 `layer: base` / `sops: []`；13 个开发 SOP 专属
   skill 保持 `layer: sop` / `sops: [development]`；`develop-sop.yaml` stage skills 只引用
   sop 层并经 `check:sop-definitions` 校验，generated shared type 同步。
-- [ ] AC-3：`createSopTurnPlanner` 未绑定/generic 线程 baseSkillIds 含 27 个 base；绑定
+- [x] AC-3：`createSopTurnPlanner` 未绑定/generic 线程 baseSkillIds 含 27 个 base；绑定
   development 时 baseSkillIds=27、sopSkillIds=13，无 warning；planHash 正常。
-- [ ] AC-4：新 skill 不引用 Clowder 专有工具/命令（`cat_cafe_*`、`register_pr_tracking`、
+- [x] AC-4：新 skill 不引用 Clowder 专有工具/命令（`cat_cafe_*`、`register_pr_tracking`、
   `pnpm worktree:*` 等），工具名与 SAT `tool-surface` 一致。
-- [ ] AC-5：F089 inventory / base-vs-sop / README / BACKLOG / docs 索引更新；skills 测试、
+- [x] AC-5：F089 inventory / base-vs-sop / README / BACKLOG / docs 索引更新；skills 测试、
   daemon 全量、`npm run check`、`build:offline` 全绿；非作者 review 通过。
+
+## 实施记录
+
+- 2026-12-22 实现：新增 8 个 SAT-native base skill（`receive-handoff-grounding` /
+  `thread-orchestration` / `cross-thread-sync` / `cross-cat-handoff` / `memory-navigation` /
+  `memory-search-best-practices` / `workspace-navigator` / `schedule-tasks`）；11 个跨领域
+  通用 skill 升为 base；13 个开发 SOP 专属保持 `layer: sop`；`develop-sop.yaml` stage
+  `skills[]` 收敛至 SOP 专属 skill，`version` 升至 `0.10.0`，`sop-definition.generated.ts`
+  重生成；022 同步 40/27/13 口径与升 version 触发条件；F089 inventory / base-vs-sop /
+  skills README / BACKLOG / docs 索引更新。
+- 本地验证：skills 2 files / 18 tests；daemon 全量 175 passed | 4 skipped files、1157
+  passed | 5 skipped tests；定向 f119 + f089 + f107 + f111 等 8 files / 46 tests；全部
+  check scripts（sop-definitions、sop-doc-sync 40 skills、doc-index 129/119、ts-imports、
+  `tsc --noEmit`）+ `NODE_ENV=development npm run build:offline` 全绿。
+- 非作者 review：PR #604 round 1 changes_requested @ `6bf991c1ceea0e534319dac6872bed283872900f`
+  （P2：注入语义变化未升 version）；delta fix 升 `0.10.0` + 同步 f089 / f107 / f111 真实
+  断言 + 022 现状引用（保留 2026-12-14 历史快照）；delta approve @
+  `6bc491f1af536a47ae1a217f32fb50fc387dcdd0`（`headChangeCause: review-fix`）。
+- CI：7/7 run `51096731424` 全绿；合入：PR #604 merged
+  `a959d12ae3f1e1b8aa93eee3e84dccbcee5b2a74`；post-merge push CI `51098859881` 全绿。
+- Runtime 部署：`a959d12ae3f1e1b8aa93eee3e84dccbcee5b2a74`，bootSequence 310，health ready，
+  web 200，`/api/threads` 200，`runtime status --check-write` ok；runtime catalog 40 skills
+  （27 base / 13 SOP），SOP definition v0.10.0；无 migration；部署前备份
+  `f018.db.bak-f119-runtime-20261222T1552Z`（integrity ok）。
 
 ## AC-E2E
 

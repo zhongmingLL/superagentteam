@@ -535,6 +535,25 @@ describe("ResponseEventSink (0007 §3.6.1)", () => {
 		});
 		expect(sink.summary().errorMessage).toBe("boom");
 	});
+
+	it("counts non-aborted compaction_end events for F118 compression tracking", () => {
+		const w = makeWorld();
+		seedDrafts(w);
+		const sink = new ResponseEventSink({
+			drafts: w.drafts,
+			attemptId: "att1",
+			turnExecutionId: "te1",
+			parentInvocationId: "inv1",
+			threadId: "t1",
+			agentId: "a1",
+			createdAt: 10,
+			clock: () => 100,
+		});
+		sink.handle({ type: "compaction_end", reason: "threshold", result: { summary: "s" }, aborted: false });
+		sink.handle({ type: "compaction_end", reason: "manual", result: undefined, aborted: true });
+		sink.handle({ type: "compaction_end", reason: "overflow", result: { summary: "s2" }, aborted: false });
+		expect(sink.summary().compactionCount).toBe(2);
+	});
 });
 
 // ------------------------------------------------------------------

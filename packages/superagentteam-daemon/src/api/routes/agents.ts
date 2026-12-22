@@ -8,6 +8,7 @@ import type {
 	AgentCapabilityTier,
 	AgentConfig,
 	AgentThinkingLevel,
+	SessionStrategyConfig,
 } from "@superagentteam/shared/types";
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import { ACCOUNT_PROVIDERS, findAccountProvider } from "../../domains/accounts/providers.ts";
@@ -24,6 +25,7 @@ import {
 } from "../../domains/agents/catalog-store.ts";
 import { type AgentRegistry, CatalogError, type CatalogPaths, reloadRegistry } from "../../domains/agents/registry.ts";
 import type { InvocationTracker } from "../../domains/queue/tracker/index.ts";
+import { validateSessionStrategyConfig } from "../../domains/sessions/strategy.ts";
 import { HttpError, readJsonBody, sendError, sendJson } from "../http.ts";
 import { requireCsrf } from "../session.ts";
 import type { ApiRouteContext } from "./context.ts";
@@ -48,6 +50,7 @@ export interface AgentView {
 	sopDefinitionId?: string;
 	capabilityTier?: AgentCapabilityTier;
 	roleDescription: string;
+	sessionStrategy?: SessionStrategyConfig;
 }
 
 export interface HubCatView extends AgentView {
@@ -93,7 +96,23 @@ function toView(agent: AgentConfig, activeAgents: ReadonlySet<string>): AgentVie
 		...(agent.sopDefinitionId ? { sopDefinitionId: agent.sopDefinitionId } : {}),
 		...(agent.capabilityTier ? { capabilityTier: agent.capabilityTier } : {}),
 		roleDescription: agent.roleDescription,
+		...(agent.sessionStrategy ? { sessionStrategy: agent.sessionStrategy } : {}),
 	};
+}
+
+function parseSessionStrategy(
+	input: unknown,
+	options: { allowNull?: boolean } = {},
+): { ok: true; value: SessionStrategyConfig | null | undefined } | { ok: false; message: string } {
+	if (input === undefined) return { ok: true, value: undefined };
+	if (input === null) {
+		return options.allowNull
+			? { ok: true, value: null }
+			: { ok: false, message: "sessionStrategy must be an object" };
+	}
+	const error = validateSessionStrategyConfig(input);
+	if (error) return { ok: false, message: error };
+	return { ok: true, value: input as SessionStrategyConfig };
 }
 
 interface ParsedUpdate {
@@ -158,6 +177,11 @@ function parseUpdateInput(body: Record<string, unknown>): ParsedUpdate | ParsedC
 			return { ok: false, message: "contextWindow must be a positive integer" };
 		}
 		input.contextWindow = value as number;
+	}
+	if (body.sessionStrategy !== undefined) {
+		const parsedStrategy = parseSessionStrategy(body.sessionStrategy, { allowNull: true });
+		if (!parsedStrategy.ok) return { ok: false, message: parsedStrategy.message };
+		input.sessionStrategy = parsedStrategy.value;
 	}
 	if (body.enabled !== undefined) {
 		if (typeof body.enabled !== "boolean") return { ok: false, message: "enabled must be a boolean" };
@@ -297,6 +321,8 @@ function parseCreateInput(body: Record<string, unknown>): ParsedCreate | ParsedC
 	) {
 		return { ok: false, message: "contextWindow must be a positive integer" };
 	}
+	const sessionStrategyParsed = parseSessionStrategy(body.sessionStrategy);
+	if (!sessionStrategyParsed.ok) return { ok: false, message: sessionStrategyParsed.message };
 
 	return {
 		ok: true,
@@ -313,6 +339,9 @@ function parseCreateInput(body: Record<string, unknown>): ParsedCreate | ParsedC
 			...(roleDescription !== undefined ? { roleDescription } : {}),
 			...(enabledRaw !== undefined ? { enabled: enabledRaw as boolean } : {}),
 			...(contextWindowRaw !== undefined ? { contextWindow: contextWindowRaw as number } : {}),
+			...(sessionStrategyParsed.value !== undefined
+				? { sessionStrategy: sessionStrategyParsed.value as SessionStrategyConfig }
+				: {}),
 			...(avatar !== undefined ? { avatar } : {}),
 			...(color !== undefined ? { color } : {}),
 		},

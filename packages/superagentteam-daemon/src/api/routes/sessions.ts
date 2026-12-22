@@ -11,6 +11,7 @@ const CHAIN_PATH = /^\/api\/threads\/([^/]+)\/sessions$/;
 const DETAIL_PATH = /^\/api\/sessions\/([^/]+)$/;
 const TRANSCRIPT_PATH = /^\/api\/sessions\/([^/]+)\/transcript$/;
 const SEAL_PATH = /^\/api\/sessions\/([^/]+)\/seal$/;
+const UNSEAL_PATH = /^\/api\/sessions\/([^/]+)\/unseal$/;
 
 export interface SessionRoutes {
 	handle(request: IncomingMessage, response: ServerResponse, url: URL, context: ApiRouteContext): Promise<boolean>;
@@ -34,8 +35,12 @@ const STATUS: Record<SessionSealErrorCode, number> = {
 	forbidden: 403,
 	session_not_found: 404,
 	session_not_active: 409,
+	session_not_restorable: 409,
 	session_active_invocation: 409,
 	session_busy: 409,
+	session_switch_busy: 409,
+	active_session_confirmation_required: 409,
+	active_session_changed: 409,
 	session_artifact_exists: 409,
 	session_artifact_not_found: 404,
 	session_seal_conflict: 409,
@@ -90,6 +95,62 @@ export function createSessionRoutes(options: SessionRoutesOptions): SessionRoute
 		sendJson(response, 200, { session: result.session, artifact: result.artifact });
 	}
 
+	async function unseal(
+		request: IncomingMessage,
+		response: ServerResponse,
+		sessionId: string,
+		context: ApiRouteContext,
+	): Promise<void> {
+		const csrf = request.headers["x-csrf-token"];
+		const csrfToken = Array.isArray(csrf) ? csrf[0] : csrf;
+		if (!requireCsrf(context.session, csrfToken)) {
+			sendError(response, 403, "csrf_failed", "invalid CSRF token");
+			return;
+		}
+		let body: unknown;
+		try {
+			body = await readJsonBody(request);
+		} catch (error) {
+			if (error instanceof HttpError) {
+				sendError(response, error.status, error.code, error.message);
+				return;
+			}
+			sendError(response, 400, "invalid_input", "request body is not readable");
+			return;
+		}
+		if (body !== undefined && (typeof body !== "object" || body === null || Array.isArray(body))) {
+			sendError(response, 400, "invalid_input", "body must be an object");
+			return;
+		}
+		const rawExpected = body ? (body as Record<string, unknown>).expectedActiveSessionId : undefined;
+		if (rawExpected !== undefined && rawExpected !== null && typeof rawExpected !== "string") {
+			sendError(response, 400, "invalid_input", "expectedActiveSessionId must be a string or null");
+			return;
+		}
+		const expectedActiveSessionId = rawExpected === undefined ? undefined : (rawExpected as string | null);
+		let result: ReturnType<A2ARuntime["sessionSeal"]["restore"]>;
+		try {
+			result = runtime.sessionSeal.restore(sessionId, context.session.userId, expectedActiveSessionId);
+		} catch {
+			sendError(response, 500, "session_unseal_failed", "session restore failed");
+			return;
+		}
+		if (result.outcome === "rejected") {
+			sendError(response, STATUS[result.code], result.code, result.message);
+			return;
+		}
+		options.changeBus?.publish(result.session.threadId, ["thread", "live"]);
+		if (result.outcome === "already_active") {
+			sendJson(response, 200, { mode: "already_active", session: result.session });
+			return;
+		}
+		sendJson(response, 200, {
+			mode: "restored",
+			session: result.session,
+			displacedSessionId: result.displacedSessionId,
+		});
+	}
+
 	async function handle(
 		request: IncomingMessage,
 		response: ServerResponse,
@@ -97,14 +158,24 @@ export function createSessionRoutes(options: SessionRoutesOptions): SessionRoute
 		context: ApiRouteContext,
 	): Promise<boolean> {
 		if (request.method === "POST") {
-			const match = SEAL_PATH.exec(url.pathname);
-			if (!match) return false;
-			const sessionId = decode(match[1]!);
-			if (!sessionId) {
+			const sealMatch = SEAL_PATH.exec(url.pathname);
+			if (sealMatch) {
+				const sessionId = decode(sealMatch[1]!);
+				if (!sessionId) {
+					sendError(response, 400, "invalid_input", "session id is not valid URL encoding");
+					return true;
+				}
+				await seal(request, response, sessionId, context);
+				return true;
+			}
+			const unsealMatch = UNSEAL_PATH.exec(url.pathname);
+			if (!unsealMatch) return false;
+			const unsealSessionId = decode(unsealMatch[1]!);
+			if (!unsealSessionId) {
 				sendError(response, 400, "invalid_input", "session id is not valid URL encoding");
 				return true;
 			}
-			await seal(request, response, sessionId, context);
+			await unseal(request, response, unsealSessionId, context);
 			return true;
 		}
 		if (request.method !== "GET") return false;

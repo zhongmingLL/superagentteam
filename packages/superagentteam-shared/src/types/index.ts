@@ -22,6 +22,7 @@ export * from "./provider-diagnostics.ts";
 export * from "./review.ts";
 export * from "./schedule.ts";
 export * from "./session.ts";
+export * from "./session-policy.ts";
 export * from "./sop-definition.generated.ts";
 export * from "./sop-gate.ts";
 export * from "./sop-selection.ts";

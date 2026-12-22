@@ -24,7 +24,8 @@ const sessionApi = {
 	detail: vi.fn(),
 	transcript: vi.fn(),
 	seal: vi.fn(),
-} as unknown as Pick<SessionApi, "chain" | "detail" | "transcript" | "seal">;
+	unseal: vi.fn(),
+} as unknown as Pick<SessionApi, "chain" | "detail" | "transcript" | "seal" | "unseal">;
 
 const telemetryApi = {
 	health: vi.fn(async () => ({

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 
-import type { AgentSession } from "@superagentteam/shared/types";
+import type { AgentSession, SessionContextHealth, SessionPolicySnapshot } from "@superagentteam/shared/types";
 
 // F018 R1-c AgentSessionStore (0010 §6) — thread×agent durable identity,
 // single active per pair; fresh implementation, no legacy skeleton.
@@ -18,6 +18,9 @@ interface SessionRow {
 	message_count: number;
 	consecutive_resume_failures: number;
 	seal_reason: string | null;
+	context_health_json: string | null;
+	compression_count: number | null;
+	applied_policy_json: string | null;
 	last_counted_turn_execution_id: string | null;
 	created_at: number;
 	updated_at: number;
@@ -38,6 +41,9 @@ function mapSession(row: SessionRow): AgentSession {
 		messageCount: row.message_count,
 		consecutiveResumeFailures: row.consecutive_resume_failures,
 		sealReason: row.seal_reason,
+		contextHealth: row.context_health_json ? (JSON.parse(row.context_health_json) as SessionContextHealth) : null,
+		compressionCount: row.compression_count,
+		appliedPolicy: row.applied_policy_json ? (JSON.parse(row.applied_policy_json) as SessionPolicySnapshot) : null,
 		lastCountedTurnExecutionId: row.last_counted_turn_execution_id,
 		createdAt: row.created_at,
 		updatedAt: row.updated_at,
@@ -88,8 +94,8 @@ export class AgentSessionStore {
 		const id = `sess:${input.threadId}:${input.agentId}:${seq}`;
 		this.db
 			.prepare(
-				`INSERT INTO agent_sessions (id, thread_id, agent_id, user_id, seq, status, working_directory, created_at, updated_at)
-				 VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+				`INSERT INTO agent_sessions (id, thread_id, agent_id, user_id, seq, status, working_directory, compression_count, created_at, updated_at)
+				 VALUES (?, ?, ?, ?, ?, 'active', ?, 0, ?, ?)`,
 			)
 			.run(id, input.threadId, input.agentId, input.userId, seq, input.workingDirectory, input.now, input.now);
 		return this.getActive(input.threadId, input.agentId)!;
@@ -135,6 +141,52 @@ export class AgentSessionStore {
 			)
 			.run(reason, now, now, sessionId).changes;
 		return changes > 0 ? this.get(sessionId) : this.get(sessionId);
+	}
+
+	/** F118: persist context health and the resolved strategy after a completed turn. */
+	updateContextHealth(
+		sessionId: string,
+		input: {
+			contextHealth: SessionContextHealth;
+			appliedPolicy: SessionPolicySnapshot;
+			now: number;
+		},
+	): AgentSession | null {
+		this.db
+			.prepare(
+				`UPDATE agent_sessions
+				 SET context_health_json = ?, applied_policy_json = ?, updated_at = ?
+				 WHERE id = ? AND status = 'active'`,
+			)
+			.run(JSON.stringify(input.contextHealth), JSON.stringify(input.appliedPolicy), input.now, sessionId);
+		return this.get(sessionId);
+	}
+
+	/** F118: count non-aborted pi compactions observed during this session. */
+	addCompressionCount(sessionId: string, delta: number, now: number): AgentSession | null {
+		if (!Number.isInteger(delta) || delta <= 0) return this.get(sessionId);
+		this.db
+			.prepare(
+				`UPDATE agent_sessions
+				 SET compression_count = COALESCE(compression_count, 0) + ?, updated_at = ?
+				 WHERE id = ? AND status = 'active'`,
+			)
+			.run(delta, now, sessionId);
+		return this.get(sessionId);
+	}
+
+	/** F118: reactivate a sealed session; per-active-lifecycle signals reset. */
+	restoreActive(sessionId: string, now: number): AgentSession | null {
+		this.db
+			.prepare(
+				`UPDATE agent_sessions
+				 SET status = 'active', seal_reason = NULL, sealed_at = NULL,
+				     context_health_json = NULL, applied_policy_json = NULL,
+				     compression_count = 0, updated_at = ?
+				 WHERE id = ? AND status = 'sealed'`,
+			)
+			.run(now, sessionId);
+		return this.get(sessionId);
 	}
 
 	/**
@@ -217,8 +269,8 @@ export class AgentSessionStore {
 		const id = `sess:${input.threadId}:${input.agentId}:${seq}`;
 		this.db
 			.prepare(
-				`INSERT INTO agent_sessions (id, thread_id, agent_id, user_id, seq, status, working_directory, created_at, updated_at)
-				 VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+				`INSERT INTO agent_sessions (id, thread_id, agent_id, user_id, seq, status, working_directory, compression_count, created_at, updated_at)
+				 VALUES (?, ?, ?, ?, ?, 'active', ?, 0, ?, ?)`,
 			)
 			.run(id, input.threadId, input.agentId, input.userId, seq, input.workingDirectory, input.now, input.now);
 		return this.getActive(input.threadId, input.agentId)!;

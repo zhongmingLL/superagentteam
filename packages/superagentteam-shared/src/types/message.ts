@@ -6,6 +6,7 @@ import type { MessageAttachment } from "./attachment.ts";
 import type { HoldMessageExtra } from "./hold.ts";
 import type { ProviderFailureDiagnostics } from "./provider-diagnostics.ts";
 import type { ReviewAckRecord, ReviewRequestRecord, ReviewVerdictRecord } from "./review.ts";
+import type { SessionStrategyConfig } from "./session-policy.ts";
 import type { SopDiscussionRecord, SopGateRecord } from "./sop-gate.ts";
 import type { SopSelectionRecord } from "./sop-selection.ts";
 import type {
@@ -316,6 +317,8 @@ export interface AgentConfig {
 	/** F074: pi thinking level forwarded as `--thinking`; absent = provider default. */
 	thinkingLevel?: AgentThinkingLevel;
 	sessionChain: boolean;
+	/** F118: optional Clowder-style session lifecycle strategy; defaults to handoff. */
+	sessionStrategy?: SessionStrategyConfig;
 	enabled: boolean;
 }
 

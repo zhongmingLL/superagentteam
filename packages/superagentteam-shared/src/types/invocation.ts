@@ -1,4 +1,5 @@
 import type { MessageSender, QueueTarget, RichBlock, StoredToolEvent } from "./message.ts";
+import type { SessionContextHealth, SessionPolicySnapshot } from "./session-policy.ts";
 
 // F018 v1 shared contract types — invocation/queue/turn family
 // (0007 §3.1/§3.2/§3.3/§3.6, 0011). Dual-generation rule applies.
@@ -258,6 +259,12 @@ export interface AgentSession {
 	messageCount: number;
 	consecutiveResumeFailures: number;
 	sealReason: string | null;
+	/** F118: provider context usage measured at the last completed turn. */
+	contextHealth?: SessionContextHealth | null;
+	/** F118: non-aborted provider compactions observed in this session. */
+	compressionCount?: number | null;
+	/** F118: resolved strategy snapshot applied to the last turn. */
+	appliedPolicy?: SessionPolicySnapshot | null;
 	createdAt: number;
 	updatedAt: number;
 	sealedAt: number | null;

@@ -57,7 +57,7 @@ export interface RightRailProps {
 	workspaceApi?: WorkspaceApi;
 	artifactsApi?: ArtifactsApi;
 	trajectoryApi?: TrajectoryApi;
-	sessionApi?: Pick<SessionApi, "chain" | "detail" | "transcript" | "seal">;
+	sessionApi?: Pick<SessionApi, "chain" | "detail" | "transcript" | "seal" | "unseal">;
 	telemetryApi?: Pick<TelemetryApi, "traces" | "metrics" | "logs" | "health">;
 }
 

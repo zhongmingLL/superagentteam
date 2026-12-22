@@ -28,6 +28,7 @@ export interface ResponseSummary {
 	content: string;
 	thinking: string | null;
 	usage: Record<string, unknown> | null;
+	compactionCount: number;
 	toolEvents: StoredToolEvent[];
 	errorMessage: string | null;
 }
@@ -45,6 +46,7 @@ export class ResponseEventSink {
 	private seqCounter = 0;
 	private lateFlushDropped = 0;
 	private usage: Record<string, unknown> | null = null;
+	private compactionCount = 0;
 	private errorMessage: string | null = null;
 	private lastFlushAt = 0;
 	private pendingBytes = 0;
@@ -173,6 +175,9 @@ export class ResponseEventSink {
 			case "message_end":
 				this.handleMessageEnd(event);
 				return;
+			case "compaction_end":
+				if (event.aborted !== true) this.compactionCount += 1;
+				return;
 			case "agent_settled":
 				this.emit({
 					type: "done",
@@ -261,6 +266,7 @@ export class ResponseEventSink {
 			content: this.finalContent ?? this.text,
 			thinking: this.thinking,
 			usage: this.usage,
+			compactionCount: this.compactionCount,
 			toolEvents: this.toolEvents,
 			errorMessage: this.errorMessage,
 		};

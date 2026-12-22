@@ -85,6 +85,12 @@ export class SessionArtifactStore {
 		return this.get(input.sessionId)!;
 	}
 
+	/** F118: a restored active session may be sealed again; replace its prior snapshot. */
+	replace(input: CreateSessionArtifactInput): SessionArtifactView {
+		this.db.prepare("DELETE FROM session_artifacts WHERE session_id = ?").run(input.sessionId);
+		return this.create(input);
+	}
+
 	get(sessionId: string): SessionArtifactView | null {
 		const row = this.db.prepare("SELECT * FROM session_artifacts WHERE session_id = ?").get(sessionId) as
 			| ArtifactRow
@@ -102,10 +108,18 @@ export class SessionArtifactStore {
 	}
 
 	/** Highest captured seq for the agent's chain; null when no artifact exists. */
-	latestToSeq(threadId: string, agentId: string): number | null {
-		const row = this.db
-			.prepare("SELECT MAX(to_seq) AS seq FROM session_artifacts WHERE thread_id = ? AND agent_id = ?")
-			.get(threadId, agentId) as { seq: number | null } | undefined;
+	latestToSeq(threadId: string, agentId: string, excludeSessionId?: string): number | null {
+		const row = (
+			excludeSessionId === undefined
+				? this.db
+						.prepare("SELECT MAX(to_seq) AS seq FROM session_artifacts WHERE thread_id = ? AND agent_id = ?")
+						.get(threadId, agentId)
+				: this.db
+						.prepare(
+							"SELECT MAX(to_seq) AS seq FROM session_artifacts WHERE thread_id = ? AND agent_id = ? AND session_id <> ?",
+						)
+						.get(threadId, agentId, excludeSessionId)
+		) as { seq: number | null } | undefined;
 		return row?.seq ?? null;
 	}
 

@@ -242,6 +242,23 @@ export class ApprovalStore {
 		return row ?? null;
 	}
 
+	/** F118: recent session-handoff proposals for cooldown/hourly-cap checks. */
+	listRecentSessionHandoffs(
+		ownerUserId: string,
+		requesterAgentId: string,
+		sourceThreadId: string,
+		since: number,
+	): ApprovalRow[] {
+		return this.db
+			.prepare(
+				`SELECT * FROM approval_requests
+				 WHERE owner_user_id = ? AND requester_agent_id = ? AND source_thread_id = ?
+				   AND subject_ref LIKE 'session_handoff:%' AND created_at >= ?
+				 ORDER BY created_at DESC, approval_id DESC`,
+			)
+			.all(ownerUserId, requesterAgentId, sourceThreadId, since) as unknown as ApprovalRow[];
+	}
+
 	listOpen(ownerUserId: string, now: number, limit: number, offset: number): ApprovalListRow[] {
 		return this.db
 			.prepare(

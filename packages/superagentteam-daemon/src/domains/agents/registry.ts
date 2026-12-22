@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { AccountConfig, AgentCatalog, AgentConfig } from "@superagentteam/shared/types";
 import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
+import { validateSessionStrategyConfig } from "../sessions/strategy.ts";
 
 // F018 AgentCatalog loading and the pattern→agentId mention index (0008).
 // Provenance: catalog load/validate/atomic-rename conventions follow the
@@ -122,6 +123,10 @@ export function validateCatalog(catalog: AgentCatalog, accounts: readonly Accoun
 		if (!agent.displayName) throw new CatalogError("display_name_empty", `agent ${agent.id} displayName empty`);
 		if (!Number.isInteger(agent.contextWindow) || agent.contextWindow <= 0) {
 			throw new CatalogError("context_window_invalid", `agent ${agent.id} contextWindow must be positive`);
+		}
+		if (agent.sessionStrategy !== undefined) {
+			const error = validateSessionStrategyConfig(agent.sessionStrategy);
+			if (error) throw new CatalogError("catalog_invalid_shape", `agent ${agent.id}: ${error}`);
 		}
 		if (!agent.roleId) throw new CatalogError("role_id_empty", `agent ${agent.id} roleId empty`);
 		if (

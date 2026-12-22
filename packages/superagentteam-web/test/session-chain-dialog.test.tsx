@@ -90,6 +90,7 @@ describe("session chain panel", () => {
 			detail: vi.fn(),
 			transcript: vi.fn(),
 			seal: vi.fn(async () => ({ session: sealed as AgentSession, artifact: artifact() })),
+			unseal: vi.fn(),
 		};
 		render(<SessionChainPanel threadId="t1" agents={agents} api={api} onClose={() => {}} />);
 		expect(await screen.findByText("Agent A1")).toBeInTheDocument();
@@ -114,6 +115,7 @@ describe("session chain panel", () => {
 				transcript: artifact().transcript,
 			})),
 			seal: vi.fn(),
+			unseal: vi.fn(),
 		};
 		render(<SessionChainPanel threadId="t1" agents={agents} api={api} onClose={() => {}} />);
 		await screen.findByText("Agent A1");
@@ -135,6 +137,7 @@ describe("session chain panel", () => {
 			detail: vi.fn(async () => ({ session: sealed as AgentSession, artifact: null })),
 			transcript: vi.fn(),
 			seal: vi.fn(),
+			unseal: vi.fn(),
 		};
 		render(<SessionChainPanel threadId="t1" agents={agents} api={api} onClose={() => {}} />);
 		await screen.findByText("Agent A1");
@@ -146,6 +149,7 @@ describe("session chain panel", () => {
 			chain: vi.fn(async () => ({ threadId: "t1", sessions: [session()] })),
 			detail: vi.fn(),
 			transcript: vi.fn(),
+			unseal: vi.fn(),
 			seal: vi.fn(async () => {
 				throw new ApiError(409, "session_active_invocation", "busy", {});
 			}),
@@ -155,5 +159,57 @@ describe("session chain panel", () => {
 		fireEvent.click(screen.getByRole("button", { name: "封存" }));
 		fireEvent.click(screen.getByRole("button", { name: "确认" }));
 		expect(await screen.findByRole("alert")).toHaveTextContent("请先停止该 Agent");
+	});
+
+	it("shows context health/compression and restores a sealed session after confirmation", async () => {
+		const sealed = session({
+			id: "sess:0",
+			seq: 0,
+			status: "sealed",
+			sealReason: "manual",
+			sealedAt: 2_000,
+			hasArtifact: true,
+			contextHealth: {
+				usedTokens: 115_200,
+				windowTokens: 128_000,
+				fillRatio: 0.9,
+				source: "exact",
+				usedFrom: "context",
+				measuredAt: 1_900,
+			},
+			compressionCount: 2,
+		});
+		const active = session({ id: "sess:1", seq: 1, status: "active", messageCount: 1 });
+		const api = {
+			chain: vi
+				.fn()
+				.mockResolvedValueOnce({ threadId: "t1", sessions: [sealed, active] })
+				.mockResolvedValueOnce({
+					threadId: "t1",
+					sessions: [
+						{ ...sealed, status: "active", sealReason: null, sealedAt: null },
+						{ ...active, status: "sealed", sealReason: "manual_session_switch", sealedAt: 3_000 },
+					],
+				}),
+			detail: vi.fn(),
+			transcript: vi.fn(),
+			seal: vi.fn(),
+			unseal: vi.fn(async () => ({
+				mode: "restored" as const,
+				session: { ...sealed, status: "active", sealReason: null, sealedAt: null } as AgentSession,
+				displacedSessionId: active.id,
+			})),
+		};
+		render(<SessionChainPanel threadId="t1" agents={agents} api={api} onClose={() => {}} />);
+		await screen.findByText("Agent A1");
+		expect(screen.getByText("上下文 90%")).toBeInTheDocument();
+		expect(screen.getByText("压缩 2 次")).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "恢复" }));
+		expect(screen.getByText("确认恢复？")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "确认" }));
+
+		await waitFor(() => expect(api.unseal).toHaveBeenCalledWith("sess:0", "sess:1"));
+		await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("已恢复为当前 session"));
 	});
 });

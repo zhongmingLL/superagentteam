@@ -12,7 +12,9 @@ export type ApprovalErrorCode =
 	| "approval_source_unavailable"
 	| "approval_operation_conflict"
 	| "approval_reason_required"
-	| "approval_wake_unavailable";
+	| "approval_wake_unavailable"
+	| "session_handoff_cooldown"
+	| "session_handoff_rate_limited";
 
 export class ApprovalError extends Error {
 	readonly code: ApprovalErrorCode;
@@ -44,6 +46,8 @@ function statusForCode(code: ApprovalErrorCode): number {
 		case "approval_reason_required":
 			return 422;
 		case "approval_capacity":
+		case "session_handoff_cooldown":
+		case "session_handoff_rate_limited":
 			return 429;
 		case "approval_wake_unavailable":
 			return 503;

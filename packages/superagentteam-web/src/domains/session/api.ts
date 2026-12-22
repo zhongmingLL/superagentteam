@@ -29,11 +29,16 @@ export interface SessionSealResponse {
 	artifact: SessionArtifactView;
 }
 
+export type SessionUnsealResponse =
+	| { mode: "restored"; session: AgentSession; displacedSessionId: string | null }
+	| { mode: "already_active"; session: AgentSession };
+
 export interface SessionApi {
 	chain(threadId: string): Promise<SessionChainResponse>;
 	detail(sessionId: string): Promise<SessionDetailResponse>;
 	transcript(sessionId: string): Promise<SessionTranscriptResponse>;
 	seal(sessionId: string, reason?: string): Promise<SessionSealResponse>;
+	unseal(sessionId: string, expectedActiveSessionId?: string | null): Promise<SessionUnsealResponse>;
 }
 
 export function createSessionApi(client: Pick<ApiClient, "get" | "post">): SessionApi {
@@ -44,6 +49,10 @@ export function createSessionApi(client: Pick<ApiClient, "get" | "post">): Sessi
 			client.get<SessionTranscriptResponse>(`/api/sessions/${encodeURIComponent(sessionId)}/transcript`),
 		seal: (sessionId, reason = "manual") =>
 			client.post<SessionSealResponse>(`/api/sessions/${encodeURIComponent(sessionId)}/seal`, { reason }),
+		unseal: (sessionId, expectedActiveSessionId) =>
+			client.post<SessionUnsealResponse>(`/api/sessions/${encodeURIComponent(sessionId)}/unseal`, {
+				...(expectedActiveSessionId !== undefined ? { expectedActiveSessionId } : {}),
+			}),
 	};
 }
 

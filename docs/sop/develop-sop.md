@@ -381,8 +381,9 @@ consumer census：
   `sop-definitions/<slug>.yaml`、`docs/sop/<slug>.md` 与 `assets/sop-assets/<slug>/`。
 - 同一 thread 只绑定一个 active SOP；跨 SOP 协作新开 thread（`sop.import` 留 v2）。
 - Agent 先绑 SOP（`AgentConfig.sopDefinitionId + roleId`）；generic agent 只拿
-  base 协作层。thread 显式绑定 SOP 后，system prompt 注入 `sop.md`、role prompt
-  与本 SOP 的 skills；role 决定责任 / gate，不按 role 收窄 skill 集。
+  base 跨 SOP 层（F119 后 27 个）。thread 显式绑定 SOP 后，system prompt 注入
+  `sop.md`、role prompt 与本 SOP 专属的 13 个 skills；role 决定责任 / gate，
+  不按 role 收窄 skill 集；与开发 SOP 无关的通用 skill 不再挂在 SOP 层。
 - `roleDescription` 是 role 之上的 agent overlay，不能削弱 role 约束或授予 gate /
   工具权限。
 - base skill 不能被 SOP 覆盖；SOP 不能放宽身份、安全、review、不可逆边界。

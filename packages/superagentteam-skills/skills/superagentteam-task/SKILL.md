@@ -13,7 +13,8 @@ Task 是 thread-scoped 的持久追踪记录（tracking record）：记录谁负
 - 跨 turn / session 的持久工作项 → task；
 - 本 turn 就能做完的一次性动作 → 直接做，不建 task；
 - 要叫醒另一只猫 / 派活 → `post_message` / `cross_post_message`（可带 `dispatch`），不是 `create_task`；
-- 定时 / 周期 → `propose_schedule`；operator 决策 → `request_approval`；
+- 定时 / 周期 → `superagentteam-schedule-tasks`（`propose_schedule` 审批）；
+  operator 决策 → `request_approval`；
 - 新建前先 `list_tasks` 查重；PR / Issue 跟踪同 thread 内按 subject 幂等。
 
 ## 选对任务类型
@@ -42,6 +43,9 @@ Task 是 thread-scoped 的持久追踪记录（tracking record）：记录谁负
 - Action Lease（F104）：`action=implement`（默认）在消息事务内获取唯一 active lease（同 task 同时只有一个 holder）。已有 active → 返回 `{outcome:"safe_wait", lease}`，不建消息、不唤醒；**同 holder 重派也 safe_wait**。改派用 `dispatch.replace:{expectedGeneration}`（owner/operator），旧 lease `completed(replaced)`、新 `generation+1`；generation 不符 → `stale_generation`。
 - active lease 期间：holder（经 `executionRef` 绑定）可更新租约任务并标 `done`；旧 holder → `lease_stale`；非 holder 非 owner → `lease_holder_mismatch`；generic 改 owner / 删除 → `task_lease_active`。`handoff_task` 同事务切 lease（gen+1），任务 done 同事务 `lease_completed`。
 - 接不动时：holder 用 `return_task` 退回（目标顺序：派活者 → task owner → 上一代 holder → 未分配；有目标 gen+1 + `[任务退回]` 唤醒），或用 `release_task` 放手（lease `cancelled`、无消息）；两者都带 `expectedGeneration` CAS。`replace` 只有 owner/operator 能做。
+- 接球前核验 owner / lease / dispatchGate / review claim 见
+  `superagentteam-receive-handoff-grounding`；跨猫交接与 review 路由见
+  `superagentteam-cross-cat-handoff`。
 - `review` / `investigate` dispatch 不建 lease（仅消息）；v1 只 `implement + task_done`。全局视图：Hub `/custody` 或 `list_custody`（默认 active）。
 
 ## 等待与跟踪

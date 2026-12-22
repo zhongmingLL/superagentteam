@@ -183,7 +183,7 @@ Clowder 的“SOP 平台”不是单靠 YAML，而是四层组合：
 | P2 | Merge evidence manifest / 跨源对账 | merge-gate 证据目前靠 PR body + 人工 / CI；无结构化 Evidence Manifest 聚合与跨源证据对账工具 |
 | P2 | 规则级补齐 | Clowder 有而 SAT 语义未覆盖的规则：`impl-main-sync-before-worktree`、`impl-risk-route-before-action`、`impl-user-journey-missing`（机器检查）、`review-original-requirements`、`merge-feature-doc-truth`（部分）、`completion-pr-merged-feature-check`（缺 `check:features`）、`impl-co-creation-docs-lane`（分类器）；同义改写 / N/A / 设计差异见 §3.3 |
 | P3 | Review / eval 子集 | 无 `localReviewVerdict` / `record_request_review_owner_fact` / 通用 skill-consumption 测量；fresh-context 仅 skill，无专用 subagent |
-| P3 | 开发相关 skill 缺口 | SAT 缺 Clowder 的 `receive-handoff-grounding` / `thread-orchestration` / `cross-thread-sync` / `cross-cat-handoff` / `memory-navigation` / `memory-search-best-practices` / `workspace-navigator` / `schedule-tasks`（按 dogfood 摩擦补） |
+| P3 | 开发相关 skill 缺口 | ✅ F119（2026-12-22）已补：`receive-handoff-grounding` / `thread-orchestration` / `cross-thread-sync` / `cross-cat-handoff` / `memory-navigation` / `memory-search-best-practices` / `workspace-navigator` / `schedule-tasks` 迁为 SAT-native base；通用方法论同步升 base（27 base + 13 SOP）。剩余：`convention-graph-discovery` / `context-self-management` / `browser-preview` / `browser-automation` / `expert-panel` |
 
 #### 3.1.1 Agent 主动能力排序（2026-12-22）
 

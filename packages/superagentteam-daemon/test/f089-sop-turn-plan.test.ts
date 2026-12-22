@@ -123,6 +123,12 @@ describe("F089.3 SOP turn plan", () => {
 		expect(plan.trace.actingRole).toBeNull();
 		expect(plan.trace.baseSkillIds).toContain("superagentteam-identity");
 		expect(plan.trace.baseSkillIds).toContain("superagentteam-task");
+		expect(plan.trace.baseSkillIds).toContain("superagentteam-memory-navigation");
+		expect(plan.trace.baseSkillIds).toContain("superagentteam-workspace-navigator");
+		expect(plan.trace.baseSkillIds).toContain("superagentteam-thread-orchestration");
+		expect(plan.trace.baseSkillIds).toContain("superagentteam-source-audit");
+		expect(plan.trace.baseSkillIds).toContain("superagentteam-plain-language");
+		expect(plan.trace.baseSkillIds).toContain("superagentteam-opensource-ops");
 		expect(plan.trace.sopSkillIds).toEqual([]);
 		expect(plan.trace.planHash).toMatch(/^[0-9a-f]{64}$/u);
 	});
@@ -162,28 +168,17 @@ describe("F089.3 SOP turn plan", () => {
 		expect(plan.trace.sopSkillIds).toEqual([
 			"superagentteam-acceptance",
 			"superagentteam-co-creation-docs",
-			"superagentteam-code-as-harness",
-			"superagentteam-collaborative-thinking",
 			"superagentteam-console-dev",
 			"superagentteam-debugging",
-			"superagentteam-eval-design",
 			"superagentteam-feat-lifecycle",
 			"superagentteam-fresh-context-review",
-			"superagentteam-incident-response",
 			"superagentteam-merge-gate",
-			"superagentteam-opensource-ops",
-			"superagentteam-plain-language",
 			"superagentteam-quality-gate",
 			"superagentteam-receive-review",
 			"superagentteam-request-review",
-			"superagentteam-self-evolution",
-			"superagentteam-source-audit",
 			"superagentteam-tdd",
-			"superagentteam-tech-writing",
-			"superagentteam-vision-rescue",
 			"superagentteam-worktree",
 			"superagentteam-writing-plans",
-			"superagentteam-writing-skills",
 		]);
 		expect(plan.warnings.some((warning) => warning.includes("not in the catalog"))).toBe(false);
 	});

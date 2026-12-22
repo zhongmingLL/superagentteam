@@ -6,7 +6,7 @@ doc_kind: spec
 status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2026-12-22
 source_decision: "operator 2026-12-20「按照你的建议调整实施」— F104 任务执行租约（同一主题同时只允许一个执行者；super agent 超级前台的球权账本基础）。"
 ---
 
@@ -255,3 +255,15 @@ F104 只给了 owner/operator 的 `replace` 改派闭环：holder 接不动或�
 4. **`list_custody` 用户域**：同 `/api/global-tasks`（`threads.created_by = user`、未删除）；
    默认只返回 active。
 5. **全局页只读**：操作走 agent 工具；operator 表单按钮留后续。
+
+### Mobile drawer nav entry bugfix（2026-12-22）
+
+- operator 反馈手机端找不到球权（Custody）页面：`/custody` 只加在桌面 NavRail，
+  移动端 `ThreadSidebar` 抽屉导航缺少入口；同一处 Tasks 仍是 F027 的禁用占位（见 F095）。
+- 修复：移动抽屉导航新增 `<Link to="/custody">`（active 由 pathname 派生），与 F095 一起
+  将 7 个入口顺序对齐桌面 NavRail（Threads / Schedule / Needs Me / Tasks / Custody /
+  Memory / Settings）；点击后调用 `onClose` 收起抽屉。
+- 防回归与验证：`thread-sidebar.test.tsx` 覆盖 Custody link/active/onClose + 桌面/移动
+  href 顺序 parity；`f104.2-custody-page.spec.ts` 新增 390px Playwright（抽屉横滑 → Custody
+  → `/custody`）并留存 `docs/design/F104/f104-mobile-drawer-custody-390.png`；web 73 files /
+  430 tests、定向 E2E 4 specs / 11 tests 全绿。

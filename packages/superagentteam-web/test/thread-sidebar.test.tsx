@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { NavRail } from "@/components/layout/NavRail";
 import { ThreadSidebar } from "@/components/threads/ThreadSidebar";
 import { useAgentStore } from "@/domains/agent/store";
 import { useApprovalsStore } from "@/domains/approvals/store";
@@ -102,6 +103,60 @@ describe("thread sidebar", () => {
 		expect(within(needsMe).getByLabelText("3 项待处理")).toHaveTextContent("3");
 		fireEvent.click(needsMe);
 		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
+	it("adds working Tasks and Custody links to the mobile drawer nav", () => {
+		const onClose = vi.fn();
+		const first = render(
+			<MemoryRouter initialEntries={["/tasks"]}>
+				<ThreadSidebar open onClose={onClose} />
+			</MemoryRouter>,
+		);
+
+		const nav = screen.getByRole("navigation", { name: "移动端导航" });
+		const tasks = within(nav).getByRole("link", { name: "Tasks" });
+		expect(tasks).toHaveAttribute("href", "/tasks");
+		expect(tasks).toHaveAttribute("aria-current", "page");
+		expect(tasks).toHaveClass("is-active");
+		const custody = within(nav).getByRole("link", { name: "Custody" });
+		expect(custody).toHaveAttribute("href", "/custody");
+		expect(custody).not.toHaveAttribute("aria-current");
+		fireEvent.click(tasks);
+		expect(onClose).toHaveBeenCalledTimes(1);
+		first.unmount();
+
+		render(
+			<MemoryRouter initialEntries={["/custody"]}>
+				<ThreadSidebar open onClose={onClose} />
+			</MemoryRouter>,
+		);
+		const custodyNav = screen.getByRole("navigation", { name: "移动端导航" });
+		const activeCustody = within(custodyNav).getByRole("link", { name: "Custody" });
+		expect(activeCustody).toHaveAttribute("href", "/custody");
+		expect(activeCustody).toHaveAttribute("aria-current", "page");
+		expect(activeCustody).toHaveClass("is-active");
+		expect(within(custodyNav).getByRole("link", { name: "Tasks" })).not.toHaveAttribute("aria-current");
+		fireEvent.click(activeCustody);
+		expect(onClose).toHaveBeenCalledTimes(2);
+	});
+
+	it("keeps the mobile drawer nav entries aligned with the desktop NavRail", () => {
+		render(
+			<MemoryRouter initialEntries={["/"]}>
+				<NavRail theme="light" onToggleTheme={() => {}} />
+				<ThreadSidebar open onClose={() => {}} />
+			</MemoryRouter>,
+		);
+
+		const rail = screen.getByRole("navigation", { name: "主导航" });
+		const railHrefs = Array.from(rail.querySelectorAll<HTMLAnchorElement>("a.st-nav-item")).map((link) =>
+			link.getAttribute("href"),
+		);
+		const mobile = screen.getByRole("navigation", { name: "移动端导航" });
+		const mobileHrefs = within(mobile)
+			.getAllByRole("link")
+			.map((link) => link.getAttribute("href"));
+		expect(mobileHrefs).toEqual(railHrefs);
 	});
 
 	it("opens thread settings and updates pin and favorite", async () => {

@@ -1,3 +1,6 @@
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { expect, test } from "@playwright/test";
 
 interface MockLease {
@@ -179,4 +182,37 @@ test("F104.2 global Custody page: holder/wait/next rows, filters, and jump back"
 
 	await page.getByLabel("持球人筛选").selectOption("a2a-agent-b");
 	await expect(page.getByTestId("custody-summary")).toContainText("共 1 条");
+});
+
+test("F104.2 mobile drawer nav reaches the global Custody page", async ({ page }) => {
+	const shotDir = resolve(process.cwd(), "../../docs/design/F104");
+	mkdirSync(shotDir, { recursive: true });
+	await page.route(/\/api\/threads(\?.*)?$/, async (route) => {
+		if (route.request().method() !== "GET") return route.fallback();
+		await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ threads: [] }) });
+	});
+	await page.route(/\/api\/agents(?:\?.*)?$/, async (route) => {
+		await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ agents: [] }) });
+	});
+	await page.route(/\/api\/global-custody(?:\?.*)?$/, async (route) => {
+		await route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({ entries: [], total: 0 }),
+		});
+	});
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/");
+	await page.getByRole("button", { name: "打开侧栏" }).click();
+	await page.waitForTimeout(300);
+	const nav = page.getByRole("navigation", { name: "移动端导航" });
+	await nav.evaluate((element) => element.scrollTo({ left: element.scrollWidth }));
+	const custody = nav.getByRole("link", { name: "Custody", exact: true });
+	await expect(custody).toBeVisible();
+	await expect(custody).toHaveAttribute("href", "/custody");
+	await page.screenshot({ path: resolve(shotDir, "f104-mobile-drawer-custody-390.png") });
+	await custody.click();
+	await expect(page).toHaveURL(/\/custody$/u);
+	await expect(page.getByRole("heading", { name: "Custody" })).toBeVisible();
 });

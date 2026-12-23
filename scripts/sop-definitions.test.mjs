@@ -147,7 +147,7 @@ test("canonical development definition audits to 49 manual_only + 1 command_patt
 	}
 	const compiled = compileDefinitions(loadDefinitionFiles(join(repoRoot, "sop-definitions")).entries);
 	const definition = compiled["develop-sop"];
-	assert.equal(definition.version, "0.11.0");
+	assert.equal(definition.version, "0.12.0");
 	assert.equal(definition.rules.length, 50);
 	assert.deepEqual(definition.rules.find((rule) => rule.id === "quality-evidence"), {
 		id: "quality-evidence",

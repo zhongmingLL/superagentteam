@@ -5,7 +5,7 @@ status: active
 created: 2026-12-13
 updated: 2026-12-24
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
-related_features: [F089, F091, F092, F121]
+related_features: [F089, F091, F092, F121, F123]
 ---
 
 # 开发 SOP — SuperAgentTeam
@@ -18,6 +18,13 @@ related_features: [F089, F091, F092, F121]
 > **项目覆盖层。** 项目命令、分支、环境与约束在 `AGENTS.md` 和 `docs/plans/`。
 > 如果本文与项目规则在“项目事实”上冲突，以项目规则为准；安全、身份、review
 > 和不可逆操作边界不因此放宽。
+>
+> **Project overlay（F123）。** 下文 Fxxx / `docs/features` / `BACKLOG.md` /
+> `superagentteam-work` / `npm run worktree:new` 等是 SAT 项目约定。外部项目由只读
+> `superagentteam.project.yaml` + 自动探测的 project overlay 提供项目真相：外部项目
+> 使用自身 issue / doc / 命令 / worktree / PR / review authority；无 SAT feature index
+> 时不要求 Fxxx / BACKLOG / docs/features。Project overlay 是 zero-write，不向外部
+> repo 写治理文件；项目自己的 `AGENTS.md` 与 profile 优先。
 >
 > **运行时事实。** 本机 runtime 与 Alpha 验收栈的入口、端口、数据与恢复步骤见
 > `docs/runbooks/F033-local-runtime.md`。
@@ -53,7 +60,7 @@ SuperAgentTeam 的开发是**愿景驱动**的。和 operator 确认 feature 愿
 | 情况 | 默认动作 |
 |---|---|
 | 纯文档 / 机械改动（可逆、无冲突、单 commit 回滚） | 跑受影响检查，走 docs / 机械 fast lane；治理 / SOP / skill / 契约文档仍需非作者 review。 |
-| 普通 feature / 代码改动 | 隔离 worktree，按风险选验证，自检，**至少一个非作者 review**，合入 `superagentteam-work`。 |
+| 普通 feature / 代码改动 | 隔离 worktree，按风险选验证，自检，**至少一个非作者 review**；SAT 项目合入 `superagentteam-work`，外部项目按 project overlay 的 base / PR 约定。 |
 | 数据 / 安全 / 契约 / 不可逆 | 专门验证 + 对应风险面的独立 reviewer；不可逆操作先拿授权。 |
 | 用户可见 / 愿景变化 feature close | completion 内 acceptance + 独立愿景守护。 |
 | 改 SOP 定义 / skill catalog / gate / harness | 元风险：非作者 reviewer 覆盖最终实质内容。 |
@@ -175,13 +182,13 @@ stage 是告示牌，不是必须串行的状态机。`required` 表示“必须
 
 | 车道 | 适用 | 关键动作 |
 |---|---|---|
-| kickoff / Design Gate | 新 feature、UX / 架构方向未定、价值取舍 | feature doc、BACKLOG 行、Design Gate |
+| kickoff / Design Gate | 新 feature、UX / 架构方向未定、价值取舍 | 项目约定的工作项 / feature doc、BACKLOG 行（SAT 项目）、Design Gate |
 | plan | 跨组件、状态对象、依赖或顺序不清 | `superagentteam-writing-plans` |
 | impl | 代码 / skill / 脚本 / 执行面 | worktree、TDD、debugging |
 | quality_gate | 所有交付 | 命令 + 输出 + 愿景覆盖 |
 | review | 代码改动至少一个非作者 review；来源按风险选 | 独立 verdict、exact HEAD、finding stance |
 | merge | 进入受保护分支 | PR、风险轴、验证、review / fast lane 证据 |
-| completion | feature close / acceptance / 真相同步 | AC 证据、BACKLOG、独立守护 |
+| completion | feature close / acceptance / 真相同步 | AC 证据、项目工作项 / BACKLOG（若有）、独立守护 |
 
 **例外车道：**
 
@@ -222,8 +229,10 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
 
 1. 回读原始诉求、已有设计与约束。
 2. 写清约定的可验证结果、AC、需求 checklist、不在范围内的内容。
-3. 分配下一个 `Fxxx`，创建 `docs/features/Fxxx-*.md`，加 `BACKLOG.md` 行；关联检测可用
-   `superagentteam_feat_index` 按 F 号 / 关键词查已有 feature、plan 与 BACKLOG。
+3. 按 project overlay 登记工作项：SAT 项目分配下一个 `Fxxx`、创建
+   `docs/features/Fxxx-*.md`、加 `BACKLOG.md` 行；外部项目按其原生 issue / doc / 工作项
+   约定。SAT 项目可用 `superagentteam_feat_index` 按 F 号 / 关键词查已有 feature、plan 与
+   BACKLOG；外部项目不强制 Fxxx / BACKLOG。
 4. 涉及行为 / 前端 / API / 集成面的 feature，architect 必须同时产出测试设计：
    测试层级（unit / integration / E2E）、真实入口、前后端 E2E 覆盖、数据与环境、
    失败判据、AC 覆盖映射；不能只写架构。
@@ -241,7 +250,8 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
 
 ### 7.3 Impl
 
-- 非 trivial 改动在隔离 worktree；分支 target `superagentteam-work`。
+- 非 trivial 改动在隔离 worktree；SAT 项目分支 target `superagentteam-work`；外部项目按
+  project overlay 的 worktree 模式（`git-worktree` / `project-native`）与 base 分支。
 - 行为变化按 TDD：先看到可信 RED，再写最少实现，再重构。
 - 未知根因先 debugging：复现 / 证据 / 假设实验 / 修复验证；不用猜测代替根因。
 - 安全、数据、契约、不可逆面不因“已有测试”降级其他门禁。
@@ -301,7 +311,8 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
   改动至少一个非作者 review verdict 覆盖本次变更**（docs / 机械 fast lane 按
   规则并记录理由）；P1/P2 全关闭；feature / backlog 真相不过度声称；验证与影响面
   匹配。
-- Feature 分支 target `superagentteam-work`；合入 `main` 是单独 release PR。
+- SAT 项目 Feature 分支 target `superagentteam-work`，合入 `main` 是单独 release PR；
+  外部项目按 project overlay / 项目自身 PR 与分支策略。
 - routine merge 由 gate 后的 merge owner（当次 coder）执行；operator 只守硬门：
   第三方 PR、不可逆 Git、close feature、生产数据边界、runtime 生命周期、凭证 /
   secret、外部发布。
@@ -318,8 +329,9 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
   operator 签字。
 - 用户可见 / 愿景变化的 feature 需要独立愿景守护；acceptor 唯一 accountable。
 - 区分 `implemented` / `verified locally` / `merged` / `live` / `accepted`。
-- 同步 feature doc、BACKLOG、架构 / 报告真相；不以 PR merged 代替 close。
-  `BACKLOG` 的 done 行保留并更新状态，不删除（本项目 override）。
+- 同步项目工作项 / feature doc / BACKLOG（若有）、架构 / 报告真相；不以 PR merged 代替
+  close。SAT 项目的 `BACKLOG` done 行保留并更新状态，不删除（本项目 override）；外部
+  项目按其原生工作项约定。
 
 ## 8. 命令入口
 

@@ -139,7 +139,7 @@ describe("F089.3 SOP turn plan", () => {
 			thread: thread({ sopBinding: developmentBinding() }),
 			agent: agent({ sopDefinitionId: "development", roleId: "coder" }),
 		});
-		expect(plan.sopPromptPrefix).toContain("## SOP: Development SOP (development@0.11.0)");
+		expect(plan.sopPromptPrefix).toContain("## SOP: Development SOP (development@0.12.0)");
 		expect(plan.sopPromptPrefix).toContain("### Workflow hints");
 		expect(plan.sopPromptPrefix).not.toContain("### SOP role:");
 		expect(plan.sopPromptPrefix).not.toContain("### Agent overlay");
@@ -151,7 +151,7 @@ describe("F089.3 SOP turn plan", () => {
 		]);
 		expect(plan.l0).not.toBeNull();
 		expect(plan.l0!.sopDefinitionId).toBe("development");
-		expect(plan.l0!.sopVersion).toBe("0.11.0");
+		expect(plan.l0!.sopVersion).toBe("0.12.0");
 		expect(plan.l0!.actingRole).toBe("coder");
 		expect(plan.l0!.roleBasePrompt).toContain("开发 SOP 的编码");
 		expect(plan.l0!.roleBasePromptHash).toMatch(/^[0-9a-f]{64}$/u);

@@ -7,6 +7,7 @@ import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
 import type { CuratedSkill, ResolvedCatalog } from "@superagentteam/skills";
 import { parse as parseYaml } from "yaml";
 import type { SystemPromptSopContext } from "../system-prompt/builder.ts";
+import { renderProjectOverlay, resolveProjectProfile } from "./project-profile.ts";
 
 // F089.3/F093: daemon-owned SOP turn-plan resolver. It produces the dynamic
 // SOP turn slice (header / bulletin / narrative / workflow hints), explicit
@@ -58,7 +59,7 @@ export interface SopTurnPlanDrift {
 	readonly revisionDrift: boolean;
 }
 
-export type SopTurnSectionKind = "sop-header" | "sop-bulletin" | "sop-narrative" | "workflow-hints";
+export type SopTurnSectionKind = "sop-header" | "sop-bulletin" | "project-overlay" | "sop-narrative" | "workflow-hints";
 
 export interface SopTurnSection {
 	readonly kind: SopTurnSectionKind;
@@ -375,6 +376,14 @@ export function createSopTurnPlanner(options: SopTurnPlannerOptions): SopTurnPla
 					kind: "sop-bulletin",
 					content: `### SOP stage bulletin\n${lines.join("\n")}`,
 				});
+			}
+			const projectProfile = resolveProjectProfile(thread.projectPath);
+			if (projectProfile.available && projectProfile.profile) {
+				turnSections.push({
+					kind: "project-overlay",
+					content: renderProjectOverlay(projectProfile.profile),
+				});
+				if (projectProfile.profile.warnings.length > 0) warnings.push(...projectProfile.profile.warnings);
 			}
 			const narrativePath = join("docs", "sop", `${definition.slug}.md`);
 			try {

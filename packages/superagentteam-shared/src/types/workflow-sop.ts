@@ -43,6 +43,39 @@ export interface WorkflowRuleEvaluation {
 	rules: SopRuleEvalResult[];
 }
 
+export type ProjectArtifactModel = "sat-feature-index" | "external" | "none";
+export type ProjectWorktreeMode = "superagentteam-cli" | "git-worktree" | "project-native" | "unknown";
+export type ProjectVcsProvider = "github" | "gitlab" | "local" | "unknown";
+export type ProjectReviewMode = "local-peer" | "external-pr" | "cloud-context-blind" | "unknown";
+
+export interface ProjectProfileView {
+	source: "profile" | "auto";
+	artifacts: {
+		model: ProjectArtifactModel;
+		featureDocGlob: string | null;
+		backlogFile: string | null;
+	};
+	commands: {
+		test: string | null;
+		check: string | null;
+		build: string | null;
+	};
+	worktree: {
+		mode: ProjectWorktreeMode;
+		command: string | null;
+	};
+	vcs: {
+		provider: ProjectVcsProvider;
+		repository: string | null;
+		defaultBranch: string | null;
+		protectedBranches: string[];
+	};
+	review: {
+		mode: ProjectReviewMode;
+	};
+	warnings: string[];
+}
+
 export interface WorkflowSopView {
 	threadId: string;
 	sop: WorkflowSopBindingView | null;
@@ -54,6 +87,8 @@ export interface WorkflowSopView {
 	review: WorkflowReviewView;
 	/** F121: advisory command-evidence rule evaluation for the active SOP binding. */
 	ruleEvaluation?: WorkflowRuleEvaluation;
+	/** F123: read-only project overlay for the active SOP binding. */
+	projectProfile?: ProjectProfileView;
 }
 
 export interface ThreadContextWorkflow {

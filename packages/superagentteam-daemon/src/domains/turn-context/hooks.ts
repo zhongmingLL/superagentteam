@@ -97,6 +97,20 @@ export const V1_TURN_CONTEXT_HOOKS: readonly TurnContextHook[] = [
 		},
 	},
 	{
+		id: "T14",
+		name: "Project overlay",
+		stage: "turn",
+		order: 250,
+		required: false,
+		enabled: true,
+		kind: "prompt",
+		classification: READONLY_CONTEXT,
+		resolve: (runtime) => {
+			const content = sopSection(runtime, "project-overlay");
+			return content ? { status: "fired", content } : { status: "skipped", reasonCode: "no_project_overlay" };
+		},
+	},
+	{
 		id: "T6",
 		name: "SOP narrative",
 		stage: "turn",

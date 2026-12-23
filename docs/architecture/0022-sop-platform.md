@@ -5,7 +5,7 @@ status: active
 created: 2026-12-08
 updated: 2026-12-24
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
-related_features: [F089, F018, F019, F091, F093, F111, F121]
+related_features: [F089, F018, F019, F091, F093, F111, F121, F122]
 source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开发 SOP 覆盖代码开发、review、验收，后续 SOP 是其他领域（如小说撰写，未定），不是 review/release/docs 各自成为 SOP"
 ---
 
@@ -28,6 +28,11 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 > thread 消息的 bash/powershell 命令 trace 与窄 evaluator，经 `get_workflow_sop.ruleEvaluation`
 > 作为 **advisory** 读模型返回。完整 10 类 predicate evaluator、changedFiles / gitState / env /
 > handles / diff trace 与 v0.11.0 compliance eval 仍未实现，不得把 advisory 结果当作阻断 gate。
+>
+> **2026-12-24 对齐（F122，PR #611 merged `1c1c191b396a`）：** DP-SOP-3 GitHub Actions
+> context-blind review 已落地为显式触发 workflow + repo script + typed PR comment；merge-gate /
+> request-review 消费 exact HEAD 与封板协议。未配置 Actions secret / variable 时 fail closed，
+> 不产生真实 review；workflow / script 为 repo-level，不改 runtime 代码、无需 runtime deploy。
 >
 > **本文回答什么。** SOP 定义模型、三层 skill 架构、SOP 绑定与隔离、daemon /
 > worker 运行时接入、版本 / 迁移 / 评估。**不回答**某个具体 skill 的正文怎么写；

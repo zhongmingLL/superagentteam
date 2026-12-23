@@ -1,6 +1,6 @@
 ---
 title: "F120 实施计划 — worktree lifecycle CLI + 隔离/回执"
-status: in-progress
+status: done
 created: 2026-12-23
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 feature: superagentteam/F120

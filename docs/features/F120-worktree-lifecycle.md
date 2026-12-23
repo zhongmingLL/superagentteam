@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F120]
 related_features: [superagentteam/F089, superagentteam/F095, superagentteam/F113]
 topics: [worktree, sandbox, isolation, lifecycle, sop, cli]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-23
 updated: 2026-12-23
@@ -12,8 +12,10 @@ source_decision: "operator 2026-12-23：开工补齐 F089 gap P1 Worktree / sand
 
 # F120: Worktree lifecycle — 隔离工位出生、端口/数据隔离、TTL 沙盒与 released 回执
 
-> **Status: in-progress** — operator 2026-12-23 在 F089 gap P1「Worktree / sandbox 工具化」
-> 详细说明后拍板「开工」。
+> **Status: implemented — PR #607 merged `35bf1bb91`（reviewed exact HEAD `af1d2f7a8`，砚砚 approve
+> 无 P1/P2；CI 7/7 run `51327819119`）；runtime 已部署 `35bf1bb91`（bootSequence 312，health ready，
+> web 200，`--check-write` ok；skill 已更新，无 migration）。** — operator 2026-12-23 在 F089 gap P1
+> 「Worktree / sandbox 工具化」详细说明后拍板「开工」。
 
 ## Why
 
@@ -87,20 +89,43 @@ GitHub PR 流程；不照搬 Redis / Next 媒体 / Clowder 专属保护名单。
 
 ## Acceptance Criteria
 
-- [ ] AC-1：`worktree:new` 默认基于 `origin/superagentteam-work` 做 fetch + 本地双向同步校验；
+- [x] AC-1：`worktree:new` 默认基于 `origin/superagentteam-work` 做 fetch + 本地双向同步校验；
   拒绝主仓 / runtime / alpha / 已存在 / 嵌套工位与已存在分支；`--no-fetch` 可离线工作；
   记录 baseRef/baseSha 与出生 metadata；任一步失败回滚干净。
-- [ ] AC-2：`--paths` 传入时通过 `gh` 检查在飞 PR 文件重叠；重叠默认阻断、`--allow-overlap`
+- [x] AC-2：`--paths` 传入时通过 `gh` 检查在飞 PR 文件重叠；重叠默认阻断、`--allow-overlap`
   放行、`gh` 不可用记录 warning 继续；`bind-pr` 校验 PR commits 包含 exact HEAD。
-- [ ] AC-3：新建工位自动获得唯一 `webPort`/`daemonPort`（避开 3003/3004/3005/3007/3011/
+- [x] AC-3：新建工位自动获得唯一 `webPort`/`daemonPort`（避开 3003/3004/3005/3007/3011/
   3014/3016/3103）与独立 data dir；显式端口校验拒绝保留/占用端口；不同工位不重复。
-- [ ] AC-4：`--role review --policy ttl --ttl-days 7` 记录 role/ttl/expiresAt；
+- [x] AC-4：`--role review --policy ttl --ttl-days 7` 记录 role/ttl/expiresAt；
   `inventory` 显示声明状态与 retention/expiry；未登记工位只报告不管理。
-- [ ] AC-5：`finish --check` 与 `finish` 执行 owner / 保护 / dirty / ignored / locked / busy /
+- [x] AC-5：`finish --check` 与 `finish` 执行 owner / 保护 / dirty / ignored / locked / busy /
   merged 检查；只在真实移除后返回 `state: released` 并写 ledger；`--retain` 返回
   `state: retained` 且有界（≤30d）；blocked 不返回成功；`trim` 只删缓存。
-- [ ] AC-6：skill / F089 gap doc / BACKLOG / docs 索引更新；`worktree.test.mjs` 覆盖上述行为；
+- [x] AC-6：skill / F089 gap doc / BACKLOG / docs 索引更新；`worktree.test.mjs` 覆盖上述行为；
   `npm run test:scripts`、`npm run check`、`build:offline` 全绿；非作者 review 通过。
+
+## 实施记录
+
+- 2026-12-23 实现：新增 `scripts/superagentteam/worktree-lib.mjs` / `worktree.mjs` 与
+  `package.json` `worktree:new` / `bind-pr` / `inventory` / `check` / `finish` / `trim`；
+  `new` 做 base 同步、保护路径 / 嵌套 / 分支校验、可选 `gh` 在飞 PR 重叠、3200+ 端口对 +
+  独立 data dir、gitdir metadata + ledger + 失败回滚；`bind-pr` 核 PR 包含 exact HEAD；
+  `inventory` 只读报告 declared / legacy；`finish` 执行 protected / owner / locked / dirty /
+  blocking ignored / busy / merged 检查，确认移除后才写 `released` receipt；`--retain` 有界
+  ≤30 天；`trim` 只回收缓存；`superagentteam-worktree` skill 改为教学新 CLI。
+- 本地验证：`node --test scripts/superagentteam/worktree.test.mjs` 12/12；`npm run test:scripts`
+  116/116；skills 2 files / 18 tests；`NODE_ENV=development npm run build:offline` + 全量
+  `npm run check` 全绿（biome 无关格式化已还原）；`check:doc-index` 130/120、
+  `check:sop-doc-sync` 40 skills。
+- 非作者 review：PR #607 exact HEAD `af1d2f7a8d1f967316a95554bd5b54b126940565`，砚砚 approve
+  无 P1/P2；3 条非阻塞 P3（protected path 字符串段 vs realpath；`/proc` Linux-only；
+  retain 30 天上限无延长路径）。
+- CI：7/7 run `51327819119` 全绿；合入：PR #607 merged
+  `35bf1bb91b5b69dc503f85e6aae9f50aba329dd9`；post-merge push CI `51330019399` 全绿。
+- Runtime 部署：`35bf1bb91b5b69dc503f85e6aae9f50aba329dd9`，bootSequence 312，health ready，
+  web 200，`/api/threads` 200，`runtime status --check-write` ok；runtime worktree skill 已
+  更新、catalog 40 skills（27 base / 13 SOP）；无 migration；部署前备份
+  `f018.db.bak-f120-runtime-20261223T1225Z`（integrity ok）。
 
 ## AC-E2E
 

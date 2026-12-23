@@ -130,6 +130,7 @@ export interface StoredToolEvent {
 	endedAt?: number;
 	args?: unknown;
 	result?: unknown;
+	isError?: boolean;
 }
 
 export type QueueTarget = { kind: "agent"; id: string };

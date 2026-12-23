@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -137,7 +137,515 @@ export const SOP_DEFINITIONS = {
         "superagentteam-request-review"
       ]
     },
-    "revision": "3766b19c5c831aacbaccecacfc9771b20ef71d766af6875af9bb69e256a2690e"
+    "rules": [
+      {
+        "id": "kickoff-f-number",
+        "stage": "kickoff",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "F 编号与 feature 文件路径是动态的；v1 由 architect / reviewer 对照 BACKLOG 与 docs/features 人工核对。"
+        }
+      },
+      {
+        "id": "kickoff-ac-checklist",
+        "stage": "kickoff",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "AC 完整性与 AC-E2E 的分层证据是语义判断；0021 模板提供结构，不自动判断内容是否足够。"
+        }
+      },
+      {
+        "id": "kickoff-design-gate",
+        "stage": "kickoff",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "方向是否已确认是对话 / 设计证据，v1 无可信机器事件。"
+        }
+      },
+      {
+        "id": "kickoff-reuse-card",
+        "stage": "kickoff",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "卡片适用性与 divergence 的语义判断需要 architect / reviewer 阅读上下文。"
+        }
+      },
+      {
+        "id": "kickoff-plan-for-cross-cutting",
+        "stage": "kickoff",
+        "kind": "hard_rule",
+        "severity": "warn",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "“是否足够复杂”是语义判断；不以 diff 行数自动触发。"
+        }
+      },
+      {
+        "id": "kickoff-test-design",
+        "stage": "kickoff",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "测试设计充分性与 E2E / 集成覆盖是语义判断；v1 由 architect / reviewer 人工核对。"
+        }
+      },
+      {
+        "id": "kickoff-unconfirmed-implementation",
+        "stage": "kickoff",
+        "kind": "pitfall",
+        "severity": "warn",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "愿景确认是对话意图，v1 无稳定机器事件。"
+        }
+      },
+      {
+        "id": "kickoff-skip-backlog",
+        "stage": "kickoff",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "补登记时间点无法从文本可靠推断；由 architect / reviewer 核对。"
+        }
+      },
+      {
+        "id": "impl-worktree",
+        "stage": "impl",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "worktree 隔离需要比较 cwd 与 git common dir；v1 由 coder / reviewer 核对，后续可加 git_state_predicate 机器检查。"
+        }
+      },
+      {
+        "id": "impl-branch-target",
+        "stage": "impl",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "分支与受保护分支核对需要可信的 worktree / PR head 事实；v1 由 reviewer / merge-gate 人工核对（F120 worktree metadata 可辅助）。",
+          "future_candidate": "待可复放 trace 带 gitState 与受保护分支规则时，改为 branch_equals / not_protected_branch 机器检查。"
+        }
+      },
+      {
+        "id": "impl-kernel-readonly",
+        "stage": "impl",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "kernel 是 downstream baseline；v1 由 coder / reviewer 核对改 kernel 时是否同时记录 KERNEL_GAPS.md（文件级机器检查需要 gate/PR 的 changedFiles trace）。",
+          "future_candidate": "changedFiles 复放 trace 落地后，改为 changed_files_require_file（include_globs → required_globs [KERNEL_GAPS.md]）。"
+        }
+      },
+      {
+        "id": "impl-upstream-divergence",
+        "stage": "impl",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "upstream 文件变化是 downstream divergence；v1 由 coder / reviewer 核对是否同时记录 UPSTREAM.md（文件级机器检查需要 gate/PR 的 changedFiles trace）。",
+          "future_candidate": "changedFiles 复放 trace 落地后，改为 changed_files_require_file（include_globs → required_globs [UPSTREAM.md]）。"
+        }
+      },
+      {
+        "id": "impl-isolated-data",
+        "stage": "impl",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "数据边界是运行时事实；v1 由 coder / reviewer 核对 env 与数据源。"
+        }
+      },
+      {
+        "id": "impl-behavior-red",
+        "stage": "impl",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "RED 的真实性与覆盖质量是语义判断；命令成功不等于测试有价值。"
+        }
+      },
+      {
+        "id": "impl-production-data",
+        "stage": "impl",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "需要查看实际 env / 数据源；不能从文件名自动判断。"
+        }
+      },
+      {
+        "id": "impl-kernel-patch-without-record",
+        "stage": "impl",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "与 impl-kernel-readonly 同源（由 hard rule 负责）；保留为人工 pitfall 提醒，避免重复机器信号。",
+          "future_candidate": "随 impl-kernel-readonly 的 changed-file 机器检查一起覆盖。"
+        }
+      },
+      {
+        "id": "impl-worktree-pollution",
+        "stage": "impl",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "共享 checkout 上的改动会与并行 session / 主仓状态互相污染；v1 人工核对 cwd 与 git common dir。"
+        }
+      },
+      {
+        "id": "quality-evidence",
+        "stage": "quality_gate",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "command_pattern",
+          "must_match": "npm run build:offline|npm run check|npm test|npm run test|/test\\.sh|node --test",
+          "reason": "证据必须来自本次执行的命令；匹配命令名只是最低机械检查，语义覆盖由 coder / reviewer 判断。"
+        }
+      },
+      {
+        "id": "quality-ladder",
+        "stage": "quality_gate",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "验证深度与风险匹配是语义判断；不以“跑了全套”代替。"
+        }
+      },
+      {
+        "id": "quality-vision-coverage",
+        "stage": "quality_gate",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "愿景覆盖度是语义报告；v1 无可信机器 artifact。"
+        }
+      },
+      {
+        "id": "quality-test-value",
+        "stage": "quality_gate",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "测试刺激、观察与检测力需要 coder / selected reviewer 判断。"
+        }
+      },
+      {
+        "id": "quality-claim-without-evidence",
+        "stage": "quality_gate",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "与 quality-evidence 同源（由 hard rule 负责机器 command check）；保留为人工 pitfall 提醒，避免重复机器信号。"
+        }
+      },
+      {
+        "id": "quality-full-gate-ritual",
+        "stage": "quality_gate",
+        "kind": "pitfall",
+        "severity": "warn",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "是否覆盖真实风险是语义判断。"
+        }
+      },
+      {
+        "id": "review-non-author",
+        "stage": "review",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "个体独立性需要按 AgentConfig / session 核对；v1 无稳定 reviewer receipt。"
+        }
+      },
+      {
+        "id": "review-risk-routing",
+        "stage": "review",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "风险路由选择 review 来源与验证强度；代码改动的非作者 review 下限是 SAT AGENTS 规则（DP-SOP-1 / MS-REVIEW-1）。"
+        }
+      },
+      {
+        "id": "review-exact-head",
+        "stage": "review",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "最终实质内容与 continuity 判断是语义边界；v1 无结构化 Review Provenance Matrix。"
+        }
+      },
+      {
+        "id": "review-finding-stance",
+        "stage": "review",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "finding 内容与修复覆盖是语义判断。"
+        }
+      },
+      {
+        "id": "review-report-carrier",
+        "stage": "review",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "载体纪律需要检查 commit 时机；v1 由 reviewer / coder 核对（MS-REVIEW-3）。"
+        }
+      },
+      {
+        "id": "review-self-approve",
+        "stage": "review",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "独立性是身份判断，不能只看 GitHub login。"
+        }
+      },
+      {
+        "id": "review-retrigger-after-p1",
+        "stage": "review",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "最终 HEAD 覆盖与 continuity 是语义判断。"
+        }
+      },
+      {
+        "id": "review-report-in-branch",
+        "stage": "review",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "需要检查 commit 内容与时机（MS-MERGE-3 / MS-REVIEW-3）。"
+        }
+      },
+      {
+        "id": "fresh-context-not-approval",
+        "stage": "review",
+        "kind": "pitfall",
+        "severity": "warn",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "fresh-context 输出是自由文本 findings，不是结构化 verdict。"
+        }
+      },
+      {
+        "id": "merge-gate-five",
+        "stage": "merge",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "五条 merge gate 条件是语义判断；v1 由 coder 核对（MS-MERGE-6）。"
+        }
+      },
+      {
+        "id": "merge-no-force",
+        "stage": "merge",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "需要检查 git 操作历史；机器门禁应另行实现，v1 人工核对。"
+        }
+      },
+      {
+        "id": "merge-main-vs-live",
+        "stage": "merge",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "runtime 激活状态与授权是外部事实；merged ≠ live。"
+        }
+      },
+      {
+        "id": "merge-canonical",
+        "stage": "merge",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "合入命令可能由 operator / 其他 cat / 终端执行，turn tool trace 不完整；PR merged 终态与 merge-gate 才是权威证据（F096/F101）。",
+          "future_candidate": "若改用 PR merged truth / gh merge 审计而非命令 regex，可再机器化。"
+        }
+      },
+      {
+        "id": "merge-local-squash-close",
+        "stage": "merge",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "需要核对 PR 终态与 merge commit。"
+        }
+      },
+      {
+        "id": "merge-runtime-update",
+        "stage": "merge",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "runtime 生命周期需要 operator 授权。"
+        }
+      },
+      {
+        "id": "merge-old-approval",
+        "stage": "merge",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "exact HEAD / provenance 是语义边界（MS-MERGE-1）。"
+        }
+      },
+      {
+        "id": "completion-ac-evidence",
+        "stage": "completion",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "AC 证据映射是语义判断。"
+        }
+      },
+      {
+        "id": "completion-backlog-row",
+        "stage": "completion",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "项目 override 要求保留 done 行；v1 人工核对。"
+        }
+      },
+      {
+        "id": "completion-vision-guard",
+        "stage": "completion",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "守护身份与签核是 thread / 对话证据；v1 无结构化事件。"
+        }
+      },
+      {
+        "id": "completion-truth-sync",
+        "stage": "completion",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "真相同步是语义核对。"
+        }
+      },
+      {
+        "id": "acceptance-isolated",
+        "stage": "completion",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "环境隔离是运行时事实；v1 由 acceptor / operator 核对。"
+        }
+      },
+      {
+        "id": "acceptance-agreed-result",
+        "stage": "completion",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "结果类型不同，但都必须有 fresh 证据；v1 无自动验收器。"
+        }
+      },
+      {
+        "id": "acceptance-main-live",
+        "stage": "completion",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "状态是证据结论，不是代码状态。"
+        }
+      },
+      {
+        "id": "completion-pr-equals-done",
+        "stage": "completion",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "结果验证与 merge 是不同事实。"
+        }
+      },
+      {
+        "id": "completion-remove-backlog",
+        "stage": "completion",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "项目规则与通用 skill 冲突时以 AGENTS.md 为准。"
+        }
+      },
+      {
+        "id": "acceptance-runtime-as-target",
+        "stage": "completion",
+        "kind": "pitfall",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "需要核对验收环境与用户操作记录。"
+        }
+      },
+      {
+        "id": "acceptance-no-real-entry",
+        "stage": "completion",
+        "kind": "pitfall",
+        "severity": "warn",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "真实入口操作是语义证据。"
+        }
+      }
+    ],
+    "revision": "9d21b195344a4c7ce1503a07e0cc93b5d3c8a19c87b5201470edf2f2c4f9b994"
   }
 } as const;
 

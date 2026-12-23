@@ -24,6 +24,25 @@ export interface WorkflowGateDecisionView {
 	messageId: string;
 }
 
+export type SopRuleEvalStatus = "pass" | "violation" | "unknown";
+
+export interface SopRuleEvalResult {
+	ruleId: string;
+	stage: string;
+	kind: "hard_rule" | "pitfall";
+	severity: "blocker" | "warn" | "info";
+	predicateType: string;
+	status: SopRuleEvalStatus;
+	message?: string;
+	evidence?: string[];
+}
+
+export interface WorkflowRuleEvaluation {
+	evaluatedAt: number;
+	commandCount: number;
+	rules: SopRuleEvalResult[];
+}
+
 export interface WorkflowSopView {
 	threadId: string;
 	sop: WorkflowSopBindingView | null;
@@ -33,6 +52,8 @@ export interface WorkflowSopView {
 	latestGates: WorkflowGateDecisionView[];
 	/** F108: latest review request (with status) and verdict from recent thread messages. */
 	review: WorkflowReviewView;
+	/** F121: advisory command-evidence rule evaluation for the active SOP binding. */
+	ruleEvaluation?: WorkflowRuleEvaluation;
 }
 
 export interface ThreadContextWorkflow {

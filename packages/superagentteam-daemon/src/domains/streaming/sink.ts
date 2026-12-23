@@ -149,6 +149,7 @@ export class ResponseEventSink {
 						record.status = "completed";
 						record.endedAt = now;
 						record.result = event.result;
+						if (typeof event.isError === "boolean") record.isError = event.isError;
 					} else {
 						this.toolEvents.push({
 							toolCallId,
@@ -156,6 +157,7 @@ export class ResponseEventSink {
 							status: "completed",
 							at: now,
 							result: event.result,
+							...(typeof event.isError === "boolean" ? { isError: event.isError } : {}),
 						});
 					}
 					this.emit({

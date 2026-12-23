@@ -1,0 +1,64 @@
+---
+title: "F123 实施计划 — 开发 SOP 外部项目化（ProjectProfile + overlay）"
+status: active
+created: 2026-12-24
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+feature: superagentteam/F123
+related_features: [superagentteam/F123, superagentteam/F089, superagentteam/F093, superagentteam/F107, superagentteam/F121]
+---
+
+# F123 实施计划 — 开发 SOP 外部项目化（ProjectProfile + overlay）
+
+来源：operator 2026-12-23「建两个任务，依次开始实现」；目标与范围见
+`docs/features/F123-external-project-sop-overlay.md`。
+
+Architecture cell: `sop-platform`（project overlay / prompt / workflow read model）
+Map delta: none（无表 / migration / web / 外部 provider；只读项目文件）
+Why: development SOP 的规则和 skill 带 SAT 项目假设；外部项目需要 zero-write overlay，
+让 runtime 带方法、repo 提供项目真相，不向外部 repo 写治理文件。
+
+## 关键契约
+
+- `ProjectProfile`：可选 `superagentteam.project.yaml` + auto 探测；fields：`artifacts` /
+  `commands` / `worktree` / `vcs` / `review` / `source` / `warnings`；只读、path-contained。
+- `artifacts.model`：`sat-feature-index`（有 BACKLOG+docs/features）或 `external`；决定 Fxxx /
+  BACKLOG / docs/features 规则是否适用。
+- Prompt section：`project-overlay`（`SopTurnSectionKind` + hook `T14` order 250）；projectPath
+  不可用时不注入、不阻断；外部项目不假设 SAT worktree / npm 命令。
+- `getWorkflowSop.projectProfile?` additive，active binding + 可用 profile 时才返回。
+- `develop-sop.yaml` v0.12.0：SAT-specific rules 改为 project overlay 条件；规则总数/分布不变
+  （50 = 49 manual_only + 1 command_pattern）。
+- zero-write：fixture 前后文件列表 / mtime 不变。
+
+## 工作单元
+
+### W1 — ProjectProfile resolver
+改动：`packages/superagentteam-daemon/src/domains/sop-platform/project-profile.ts`
+（+ shared type `workflow-sop.ts` 如需）。
+行为：optional `superagentteam.project.yaml` 解析/校验、auto 探测 artifacts/commands/worktree/
+vcs、warning 与 fallback、path containment。
+验证：F123 resolver tests（auto / profile override / invalid profile / denied / zero-write）。
+
+### W2 — SOP prompt + hook + workflow board
+改动：`sop-turn-plan.ts`、`turn-context/hooks.ts`、`tool-service.ts`（`getWorkflowSop`）、
+`workflow-sop.ts`。
+行为：注入 project-overlay section（T14 order 250）；`getWorkflowSop` 返回 additive profile；
+更新 hooks/planner 既有断言。
+验证：F123 integration tests + f093/f107/f089 targeted。
+
+### W3 — SOP definition v0.12.0 规则项目化
+改动：`sop-definitions/develop-sop.yaml`、`scripts/sop-definitions.generated`（实际
+`packages/superagentteam-shared/src/types/sop-definition.generated.ts`）、相关版本断言测试。
+行为：SAT-specific 规则改为 project overlay 条件；分布保持 49/1；generated revision 重算。
+验证：`check:sop-definitions`、`sop-definitions.test.mjs`、F123 / 既有测试。
+
+### W4 — 文档、验证、review、merge、closeout
+改动：`docs/architecture/0022-sop-platform.md`、`docs/sop/develop-sop.md`、
+`docs/features/F089/clowder-dev-sop-action-gap.md`、F123/BACKLOG/README/plan。
+验证：targeted + daemon full + `npm run check` + `build:offline` + `check:sop-doc-sync` +
+`check:doc-index`；请求砚砚 non-author review；CI 全绿后 merge；closeout 与 worktree release。
+
+## 状态
+
+- W1–W3：完成。
+- W4：文档与本地验证完成；待 non-author review、PR CI、merge、runtime deploy、closeout。

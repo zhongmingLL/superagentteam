@@ -55,6 +55,7 @@ import { buildSchedulerProposalApproval, SchedulerProposalError } from "../../sc
 import type { SchedulerStore } from "../../scheduler/store.ts";
 import { buildSessionHandoffApproval, SessionHandoffError } from "../../sessions/handoff.ts";
 import type { AgentSessionStore } from "../../sessions/store.ts";
+import { resolveProjectProfile } from "../../sop-platform/project-profile.ts";
 import {
 	resolveAgentModelIdentity,
 	resolveCapabilityTier,
@@ -1283,6 +1284,14 @@ export class A2AToolService {
 			binding?.status === "active" && definition
 				? buildWorkflowRuleEvaluation(definition, recentMessages, this.clock())
 				: undefined;
+		const projectProfileResolution =
+			binding?.status === "active" && thread.projectPath.trim() !== ""
+				? resolveProjectProfile(thread.projectPath)
+				: null;
+		const projectProfile =
+			projectProfileResolution?.available && projectProfileResolution.profile
+				? projectProfileResolution.profile
+				: undefined;
 		return {
 			threadId: thread.id,
 			sop,
@@ -1292,6 +1301,7 @@ export class A2AToolService {
 			latestGates,
 			review,
 			...(ruleEvaluation ? { ruleEvaluation } : {}),
+			...(projectProfile ? { projectProfile } : {}),
 		};
 	}
 

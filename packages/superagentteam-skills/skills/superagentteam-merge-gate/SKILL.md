@@ -68,7 +68,7 @@ triggers: ["合入", "merge", "准备 merge", "merge gate", "PR 合入"]
 | # | 检查 | 失败动作 |
 |---|---|---|
 | E1 | 当前 HEAD === PR `headRefOid` | 先 push 未推提交 / 重新核对 |
-| E2 | review 覆盖当前 HEAD，或有可证明 continuity | 补 continuity 或回 active reviewer |
+| E2 | review 覆盖当前 HEAD，或有可证明 continuity；cloud review 需 `github-actions[bot]` comment marker 的 head === PR `headRefOid` 且 `coverage` 完整 | 补 continuity / 重新触发 cloud review，或回 active reviewer |
 | E3 | reviewer 非作者；`acceptedSourceRef` / `acceptedRevision` 闭合 | 补 provenance，不猜 |
 | E4 | verdict 为 approve；P1/P2 全关闭；P3 有 disposition | 先修 / 补处置 |
 | E5 | 风险匹配的验证已真实运行，命令、exit code、覆盖 claim 记录在 PR | 先跑受影响检查 |
@@ -88,6 +88,12 @@ re-review → 新 report → SHA 又变。review 请求信在 reviewer 开审前
 外部 review，交本地有状态 reviewer 对最终 SHA 做 final review（核 pushback
 成立性 + 全 diff continuity），放行即 merge。外部 review 是辅助信号，不是
 终局确权者。
+
+当前 cloud source 为 `Cloud context-blind review`（`cloud-review` label /
+`workflow_dispatch`）：消费 PR comment marker
+`<!-- sat-cloud-review:v1 head=<sha> base=<sha> -->` 与 fenced
+`sat-cloud-review@v1` JSON，核对 bot 作者、exact head、coverage；`partial` 不能当
+完整放行；P1/P2 + fix 必须关闭或带证据 pushback。
 
 **MS-MERGE-5：循环驱动指令改写。** 拉闸第一动作是改写持久化指令里的
 “0 P1/P2 → merge”类无不动点条件（PR tracking / hold / 任务说明）；只改修法

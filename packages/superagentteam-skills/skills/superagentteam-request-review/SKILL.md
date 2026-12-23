@@ -13,7 +13,8 @@ SAT 代码 / 第一方执行面改动始终需要风险匹配验证 + 至少一�
 （DP-SOP-1）；docs / 机械改动可走 fast lane，不因此新开 review。先过风险路由：
 行为 / 数据 / 安全 / 契约 / 不可逆哪一轴需要独立验证？治理 / SOP / skill /
 stateful 语义通常选本地有状态 reviewer；安全 / 数据 / 契约的 context-blind 扫描
-可选外部 / 云端 review（未配置前用本地独立 reviewer fallback）。
+可选 GitHub Actions `Cloud context-blind review`（`cloud-review` label /
+`workflow_dispatch`；未配置或失败时用本地独立 reviewer fallback）。
 
 ## 先理解本次交付
 
@@ -30,6 +31,20 @@ Reviewer 要回读原始需求 / 讨论 / 已接受决定，再看计划与实�
 - 只有两个风险面确实需要不同的人时才加第二只，并分别写明理由；不为稀缺
   reviewer 叠加仪式性 review。
 - 迭代修复只请改动所在那一面的 reviewer 复审；稀缺席位不进常规迭代循环。
+
+## Context-blind cloud review（DP-SOP-3）
+
+- 只有风险路由选中 context-blind 时才触发；不默认叠加，也不因“开了 PR”自动跑。
+- 同 repo PR 加 `cloud-review` label，或运行 `Cloud context-blind review`
+  `workflow_dispatch` 并给 `pr_number`；fork PR 用默认分支 dispatch。修复 push 新
+  HEAD 后显式重触发（移除 / 重加 label 或 dispatch），不靠 push 自动循环。
+- 只消费 `github-actions[bot]` 的 PR comment：marker
+  `<!-- sat-cloud-review:v1 head=<full sha> base=<sha> -->` 的 head 必须等于当前
+  `headRefOid`；解析 fenced `sat-cloud-review@v1` JSON。`coverage: partial` 不得当完整
+  放行。
+- 失败 / 缺 secret / 非法输出是 fail closed，不当作通过。cloud review 是 advisory，
+  不是 approval authority；P1/P2 + fix 处理完后按 5 轮 / 假阳性 >50% 封板，最终由
+  本地有状态 reviewer 覆盖 exact HEAD。
 
 ## Packet 内容
 

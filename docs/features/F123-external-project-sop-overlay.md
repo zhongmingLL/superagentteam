@@ -180,4 +180,6 @@ F302 的“默认零写入出征”原则）。不向外部 repo 写治理文件
   health ready，web/threads 200，`--check-write` ok，definition v0.12.0 / 50 rules = 49
   `manual_only` + 1 `command_pattern`，无 migration；备份
   `f018.db.bak-f123-runtime-20261223T1756Z` integrity ok）。
-- **Worktree**：F123 实现工位与 closeout 工位按 F120 CLI 收尾（见 ledger released 回执）。
+- **Worktree**：F123 实现工位已 released（F120 CLI txn
+  `bba97470-ee02-4180-b106-8290f2a1209d`，`dataDisposition: kept`）；closeout 工位
+  `superagentteam-f123-closeout` 在 closeout PR 合入后 released。

@@ -1,6 +1,6 @@
 ---
 title: "F121 实施计划 — SOP 规则体检 + command-evidence 窄求值"
-status: in-progress
+status: implemented
 created: 2026-12-24
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 feature: superagentteam/F121
@@ -68,3 +68,13 @@ CI 全绿后 merge；按需部署 runtime（编译定义 + daemon 变更）；cl
 ## 未决问题
 
 无；完整 replay trace（changedFiles/gitState/env/handles/diff）与 compliance eval 留后续。
+
+## Closeout (2026-12-24)
+
+- PR #609 reviewed exact HEAD `69a222dafc2db73c969803bb8e7c77fbe21d17bf`（砚砚 non-author
+  approve，无 P1/P2，3 条非阻塞 P3）；merged `f4182885215fcec8f8046c8245fffb1a654813f7`。
+- PR CI run `51377773204` 7/7 pass；post-merge push CI run `51379928486` success。
+- Runtime 已部署 `f4182885215f`（bootSequence 314，health ready，web/threads 200，
+  `--check-write` ok，generated definition v0.11.0 / 49+1）；备份
+  `f018.db.bak-f121-runtime-20261223T1630Z` integrity ok。
+- 实现工位已 `worktree:finish` 释放（txn `eded8fe8-71a0-434a-b93b-e7ff4b648482`）。

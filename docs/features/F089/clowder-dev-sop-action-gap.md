@@ -15,7 +15,7 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 > 当前 SAT 还缺哪些动作」；2026-12-24 基于已落地项（F089–F121）更新。
 > 本文把 Clowder 开发 SOP 的动作面逐项列出、对照 SAT 现状，并把缺口整理成待办清单。
 >
-> **2026-12-24 F121 更新（实现分支，待 review / merge）：** 7 条 machine-shaped 规则收敛为
+> **2026-12-24 F121 更新（PR #609 merged `f4182885215f`，runtime bootSequence 314）：** 7 条 machine-shaped 规则收敛为
 > **1 条真实 `command_pattern`（`quality-evidence`）+ 6 条 `manual_only`**，50 条规则 =
 > 49 manual + 1 command；新增 `StoredToolEvent.isError`、最近 200 条 thread 消息的 bash/powershell
 > 命令 trace、窄 evaluator 与 `get_workflow_sop.ruleEvaluation`（advisory，不阻断 gate）。
@@ -116,10 +116,9 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 ## 2. SAT 现状对照（2026-12-24）
 
-> 基准：`superagentteam-work` @ `35bf1bb91`（F120 closeout `c4ba00b68`；产品代码 merge
-> `35bf1bb91`；runtime 运行 `35bf1bb91`，bootSequence 312）；F121 规则体检 + 窄求值在
-> `feat/f121-sop-rule-eval` 实现中，待 review / merge / deploy。
-> 下表按当前代码与文档复核，不沿用旧状态；`F121` 状态只按实现分支事实标注，不提前宣称已部署。
+> 基准：`superagentteam-work` @ `f4182885215f`（F121 merge；`35bf1bb91` 为 F120 产品代码
+> merge，runtime 运行 `f4182885215f`，bootSequence 314）。
+> 下表按当前代码与文档复核，不沿用旧状态；F121 状态按已合入并部署的事实标注。
 
 ### 2.1 Clowder 动作面 → SAT 现状
 
@@ -224,7 +223,7 @@ Clowder 的“SOP 平台”不是单靠 YAML，而是四层组合：
 
 | 级别 | 缺口 | 当前状态 |
 |---|---|---|
-| P1（部分收口） | SOP 规则求值 + 复放 trace | F121 已把 7 条 machine-shaped 收敛为 **1 条真实 `quality-evidence` command_pattern + 6 条 manual_only**；新增 `StoredToolEvent.isError`、最近 200 条消息命令 trace、窄 evaluator 与 advisory `get_workflow_sop.ruleEvaluation`。仍缺 changedFiles / gitState / env / handles / diff trace、完整 10 类 evaluator 与 v0.11.0 compliance eval |
+| P1（部分收口） | SOP 规则求值 + 复放 trace | F121（PR #609 merged `f4182885215f`；runtime boot 314）已把 7 条 machine-shaped 收敛为 **1 条真实 `quality-evidence` command_pattern + 6 条 manual_only**；新增 `StoredToolEvent.isError`、最近 200 条消息命令 trace、窄 evaluator 与 advisory `get_workflow_sop.ruleEvaluation`。仍缺 changedFiles / gitState / env / handles / diff trace、完整 10 类 evaluator 与 v0.11.0 compliance eval |
 | P1 | 车道分类 / feature-truth 门禁 | 8 条 lane 仅声明式（YAML + 文档），无 `classify-gate-route` / `co-creation-docs-lane` / `check-feature-truth` 等价检查；SAT `check:doc-index` 只校验索引 / 链接 / 重复 F 号，不查 `## User Journey` 与 feature doc 真值 |
 | ✅ | Worktree / sandbox 工具化 | ✅ F120 已补（PR #607 merged `35bf1bb91`；runtime boot 312）：`npm run worktree:new` / `bind-pr` / `inventory` / `finish` / `trim`；base 同步、在飞 PR 文件重叠、端口 + dataDir 隔离、review TTL、released/retained 回执；未登记 legacy 工位只报告不清理；auto reaper / archive ignored 文件留后续 |
 | P1 | 约定面预检（F242） | convention graph 按 F089 后置；当前靠 `rg` / LSP + 显式 references |
@@ -278,7 +277,7 @@ Clowder 的“SOP 平台”不是单靠 YAML，而是四层组合：
 
 ## 4. 建议优先级
 
-1. **022 口径对齐 + SOP 可观测（F111）→ propose_thread（F112）→ 主动能力（F113–F117）→ session seal（F118）→ skill migration / base 分层（F119）→ worktree lifecycle（F120）→ 规则体检 + 窄命令求值（F121）**（F111–F120 已部署；F121 实现待 review / merge）：F111 PR #578 `ff7f7ecd1`；F112 Phase 1 #582 `4d6b62d` / Phase 2 #585 `22e62a5a6` + closeout #587 `d9b3dcad8`；F113 #590 `828ff4e16`；F114 #591 `777f573de`；F115 #593 `5aef53368`；F116 #595 `da8d34b8c`；F117 #598 `29e8b0bb2`；F118 #600 `a0f705624`；F119 #604 `a959d12ae` + closeout #605 `dceebb372`；F120 #607 `35bf1bb91` + closeout #608。runtime 当前 `35bf1bb91`（bootSequence 312）；F121 合入后再更新。完整 predicate evaluator / v0.11.0 compliance eval 归入 #2。
+1. **022 口径对齐 + SOP 可观测（F111）→ propose_thread（F112）→ 主动能力（F113–F117）→ session seal（F118）→ skill migration / base 分层（F119）→ worktree lifecycle（F120）→ 规则体检 + 窄命令求值（F121）**（F111–F121 均已部署）：F111 PR #578 `ff7f7ecd1`；F112 Phase 1 #582 `4d6b62d` / Phase 2 #585 `22e62a5a6` + closeout #587 `d9b3dcad8`；F113 #590 `828ff4e16`；F114 #591 `777f573de`；F115 #593 `5aef53368`；F116 #595 `da8d34b8c`；F117 #598 `29e8b0bb2`；F118 #600 `a0f705624`；F119 #604 `a959d12ae` + closeout #605 `dceebb372`；F120 #607 `35bf1bb91` + closeout #608；F121 #609 `f4182885215f`（runtime bootSequence 314）。完整 predicate evaluator / v0.11.0 compliance eval 归入 #2。
 2. **完整 predicate evaluator + 复放 trace + v0.11.0 compliance eval**（P1/P2，中→大）：F121 已完成规则体检和第一条真实规则（`quality-evidence`）的窄命令求值；后续若要机器化更多规则，先补对应复放 trace（changedFiles / gitState / env / handles / diff）并明确 consumer，再重新评估 49 条 `manual_only` 的 `future_candidate`。然后覆盖 50 条规则、40 skills（27 base + 13 SOP）、F092 动态选人、F095–F121（task / review / memory / Hub / observability / propose_thread / workspace / preview / publish_image / session handoff / vote / session seal / skill layering / worktree / SOP command evaluation）。否则 F089 close 的 G6 证据仍停在 v0.1.0。
 3. **F089（及 F093）close 双门需要 operator 拍板**（不可逆）：独立愿景守护（非作者、非 reviewer）+ operator 硬门；P0 动作面已清零，具备以「SOP 平台 + 开发 SOP + v0.11.0 真跑一遍」收口的条件（剩余自动求值拆后续 feature）。不拍板则 F089 保持 in-progress。
 4. **P1 平台 / 门禁面按 dogfood 摩擦再排**：车道分类器 + feature-truth 检查、愿景守护 / feature close 工具化、eval / verdict / friction 闭环（`publish_verdict` / `record_eval_lifecycle` / `capture_paw_feel`）、cloud context-blind review（DP-SOP-3）、convention graph（F242）；Agent 主动能力仅剩 `generate_document`（P3 暂缓）。
@@ -310,5 +309,5 @@ Clowder 的“SOP 平台”不是单靠 YAML，而是四层组合：
 - 2026-12-22 F119 skill migration + base/SOP 重分层收口：8 个 Clowder 开发相关 skill 迁为 SAT-native base；11 个跨领域方法论升 base；catalog 40 = 27 base + 13 SOP；`develop-sop.yaml` v0.10.0（stage skills 收敛 + base 注入语义变化）；PR #604 merged `a959d12ae`（reviewed exact HEAD `6bc491f1a`；round 1 changes_requested P2 → delta 升 0.10.0）；runtime bootSequence 310；closeout PR #605 merged `dceebb372`。
 - 2026-12-23 SOP gap 复核刷新（本文件）：基准 `dceebb372`（产品代码 `a959d12ae`，bootSequence 310）；更新主动能力 5/6 落地、session seal 对齐、skill 40/27/13 与 SOP v0.10.0 口径；剩余 P1 为 predicate evaluator / 复放 trace / lane 分类 / feature-truth / worktree / 愿景守护 / eval-verdict-friction / cloud review，仅 `generate_document` 与若干支撑 skill / 工具为后续 P3。
 - 2026-12-23 F120 worktree lifecycle 收口：`npm run worktree:new` / `bind-pr` / `inventory` / `finish` / `trim` + `superagentteam-worktree` skill 更新；PR #607 merged `35bf1bb91`（reviewed exact HEAD `af1d2f7a8`，砚砚 approve 无 P1/P2；CI 7/7 run `51327819119`）；post-merge push CI `51330019399` success；runtime 已部署 `35bf1bb91`（bootSequence 312，health ready，web 200，`--check-write` ok；无 migration；备份 `f018.db.bak-f120-runtime-20261223T1225Z` integrity ok）。F089 gap P1 worktree 工具化闭环。
-- 2026-12-24 F121 规则体检 + command-evidence 窄求值（实现分支，待 review / merge）：`develop-sop.yaml` v0.11.0（50 = 49 `manual_only` + 1 `quality-evidence` `command_pattern`）；`StoredToolEvent.isError` + 最近 200 条消息命令 trace + `evaluateSopRules` + `get_workflow_sop.ruleEvaluation` advisory；6 条无真实证据规则降级 manual 并写 `future_candidate`。不宣称完整 predicate evaluator / v0.11.0 compliance eval 完成。
+- 2026-12-24 F121 规则体检 + command-evidence 窄求值收口：`develop-sop.yaml` v0.11.0（50 = 49 `manual_only` + 1 `quality-evidence` `command_pattern`）；`StoredToolEvent.isError` + 最近 200 条消息命令 trace + `evaluateSopRules` + `get_workflow_sop.ruleEvaluation` advisory；6 条无真实证据规则降级 manual 并写 `future_candidate`。PR #609 merged `f4182885215f`（reviewed exact HEAD `69a222dafc2`，砚砚 approve 无 P1/P2；3 条非阻塞 P3；CI 7/7 run `51377773204`）；post-merge push CI `51379928486` success；runtime 已部署 `f4182885215f`（bootSequence 314，health ready，web/threads 200，`--check-write` ok；备份 `f018.db.bak-f121-runtime-20261223T1630Z` integrity ok）；不宣称完整 predicate evaluator / v0.11.0 compliance eval 完成。
 - 待 operator 拍板 §4 #3（F089 / F093 close 双门）后，按 §4 #2 → #4 推进，并把结果回写本文件与 `0022`。

@@ -119,6 +119,88 @@ test("unknown stage required role is rejected", () => {
 	assert.match(errorsFor(definition).join("\n"), /unknown role "reviewer"/);
 });
 
+test("canonical development definition audits to 49 manual_only + 1 command_pattern", () => {
+	const data = YAML.parse(readFileSync(join(repoRoot, "sop-definitions", "develop-sop.yaml"), "utf8"));
+	const rules = [];
+	for (const stage of data.stages) {
+		for (const [kind, list] of [
+			["hard_rule", stage.hard_rules ?? []],
+			["pitfall", stage.pitfalls ?? []],
+		]) {
+			for (const rule of list) rules.push({ ...rule, stage: stage.id, kind });
+		}
+	}
+	assert.equal(rules.length, 50);
+	const counts = {};
+	for (const rule of rules) counts[rule.predicate.type] = (counts[rule.predicate.type] ?? 0) + 1;
+	assert.deepEqual(counts, { manual_only: 49, command_pattern: 1 });
+	assert.deepEqual(
+		rules.filter((rule) => rule.predicate.type !== "manual_only").map((rule) => rule.id),
+		["quality-evidence"],
+	);
+	for (const rule of rules.filter((entry) => entry.predicate.type === "manual_only")) {
+		assert.ok(rule.predicate.reason.trim().length > 0, `${rule.id} needs a manual reason`);
+		assert.ok(
+			rule.predicate.future_candidate === undefined || typeof rule.predicate.future_candidate === "string",
+			`${rule.id} future_candidate must stay a string`,
+		);
+	}
+	const compiled = compileDefinitions(loadDefinitionFiles(join(repoRoot, "sop-definitions")).entries);
+	const definition = compiled["develop-sop"];
+	assert.equal(definition.version, "0.11.0");
+	assert.equal(definition.rules.length, 50);
+	assert.deepEqual(definition.rules.find((rule) => rule.id === "quality-evidence"), {
+		id: "quality-evidence",
+		stage: "quality_gate",
+		kind: "hard_rule",
+		severity: "blocker",
+		predicate: {
+			type: "command_pattern",
+			must_match: "npm run build:offline|npm run check|npm test|npm run test|/test\\.sh|node --test",
+			reason: "证据必须来自本次执行的命令；匹配命令名只是最低机械检查，语义覆盖由 coder / reviewer 判断。",
+		},
+	});
+});
+
+test("command_pattern rejects an invalid regular expression", () => {
+	const definition = validDefinition();
+	definition.stages[0].hard_rules = [
+		{
+			id: "bad-pattern",
+			text: "Run a check.",
+			severity: "blocker",
+			predicate: { type: "command_pattern", must_match: "npm run (check", reason: "test" },
+		},
+	];
+	assert.match(errorsFor(definition).join("\n"), /must be a valid regular expression/);
+});
+
+test("git_state_predicate rejects unknown checks", () => {
+	const definition = validDefinition();
+	definition.stages[0].hard_rules = [
+		{
+			id: "bad-git-check",
+			text: "Branch must match.",
+			severity: "blocker",
+			predicate: { type: "git_state_predicate", checks: ["branch_matches"], reason: "test" },
+		},
+	];
+	assert.match(errorsFor(definition).join("\n"), /unknown git_state check "branch_matches"/);
+});
+
+test("manual_only future_candidate must be a non-empty string when present", () => {
+	const definition = validDefinition();
+	definition.stages[0].hard_rules = [
+		{
+			id: "bad-future",
+			text: "Human check.",
+			severity: "blocker",
+			predicate: { type: "manual_only", reason: "manual", future_candidate: "" },
+		},
+	];
+	assert.match(errorsFor(definition).join("\n"), /predicate\.future_candidate must be a non-empty string/);
+});
+
 test("duplicate role id is rejected", () => {
 	const definition = validDefinition();
 	definition.roles.push({ id: "coder", label: "Duplicate", description: "Duplicate role." });

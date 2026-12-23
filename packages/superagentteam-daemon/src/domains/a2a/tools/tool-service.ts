@@ -65,6 +65,7 @@ import {
 	selectLeadArchitect,
 	selectReviewerCandidate,
 } from "../../sop-platform/sop-role-selection.ts";
+import { buildWorkflowRuleEvaluation } from "../../sop-platform/sop-rule-eval.ts";
 import {
 	isSopCheckStatus,
 	materializeWorkflowChecks,
@@ -1210,9 +1211,11 @@ export class A2AToolService {
 		if (thread.createdBy !== ctx.userId) fail("thread_access_denied");
 
 		const binding = thread.sopBinding;
+		const definition = binding
+			? SOP_DEFINITIONS_BY_ID[binding.sopDefinitionId as keyof typeof SOP_DEFINITIONS_BY_ID]
+			: undefined;
 		let sop: WorkflowSopView["sop"] = null;
 		if (binding) {
-			const definition = SOP_DEFINITIONS_BY_ID[binding.sopDefinitionId as keyof typeof SOP_DEFINITIONS_BY_ID];
 			sop = {
 				sopDefinitionId: binding.sopDefinitionId,
 				sopVersion: binding.sopVersion,
@@ -1276,7 +1279,20 @@ export class A2AToolService {
 			latestRequest = { ...request, status };
 		}
 		const review: WorkflowReviewView = { latestRequest, latestVerdict };
-		return { threadId: thread.id, sop, bulletin, checks, feature, latestGates, review };
+		const ruleEvaluation =
+			binding?.status === "active" && definition
+				? buildWorkflowRuleEvaluation(definition, recentMessages, this.clock())
+				: undefined;
+		return {
+			threadId: thread.id,
+			sop,
+			bulletin,
+			checks,
+			feature,
+			latestGates,
+			review,
+			...(ruleEvaluation ? { ruleEvaluation } : {}),
+		};
 	}
 
 	/** F108: create a review packet + wake the reviewer. */

@@ -3,9 +3,9 @@ title: "开发 SOP — SuperAgentTeam"
 doc_kind: sop
 status: active
 created: 2026-12-13
-updated: 2026-12-14
+updated: 2026-12-24
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
-related_features: [F089, F091, F092]
+related_features: [F089, F091, F092, F121]
 ---
 
 # 开发 SOP — SuperAgentTeam
@@ -210,7 +210,11 @@ checks（`qualityGatePassed` / `reviewApproved` / `visionGuardDone` / `branchSyn
 agent 只能写 `attested` / `unknown`，`verified` 保留给 daemon 机器证据）与
 `featureId`（关联 F 号，校验 BACKLOG / feature 文档）；用
 `superagentteam_get_workflow_sop` 读取完整 workflow board（含最近 gate 决策），
-`thread_context` 也会附带 active SOP 的 stage/checks 摘要。
+`thread_context` 也会附带 active SOP 的 stage/checks 摘要。Active binding 时
+`get_workflow_sop` 还返回 advisory `ruleEvaluation`：目前只把 `quality-evidence`
+的命令证据判为 `pass` / `violation` / `unknown`（来自最近 200 条 thread 消息中的
+bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义核对，其余 49 条
+规则保持 `manual_only`。
 
 ## 7. 开发流程
 
@@ -249,6 +253,8 @@ agent 只能写 `attested` / `unknown`，`verified` 保留给 daemon 机器证�
 
 - 完成声明前回读原始需求，逐项对照 AC 与完整旅程。
 - 每条 claim 有本次真实命令、cwd、exit code、输出摘要与 gap。
+- `get_workflow_sop.ruleEvaluation` 可作为 `quality-evidence` 的最低机械信号；
+  `pass` 仍不等于风险匹配，`violation` / `unknown` 需补齐真实 fresh evidence。
 - targeted 能覆盖风险时不机械跑全量；targeted 覆盖不了跨包 / 门禁链时才跑全量。
 - 用户可见交付在真实入口走关键交互；未合入改动用当前工位独立端口，不拿
   runtime 的 `3005/3014` 冒充开发证据。

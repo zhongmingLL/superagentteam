@@ -89,6 +89,7 @@ const PREDICATE_KEYS = new Map([
 	["path_exists", new Set(["type", "path", "paths", "reason"])],
 	["command_sequence", new Set(["type", "commands", "reason"])],
 ]);
+export const RECOGNIZED_GIT_STATE_CHECKS = Object.freeze(["ahead_zero", "behind_zero", "clean_worktree"]);
 
 /** Stable JSON for revision hashing: object keys sorted recursively. */
 function canonicalJson(value) {
@@ -207,14 +208,37 @@ function validateRule(errors, at, rule, seenRuleIds) {
 	}
 	const allowedPredicateKeys = PREDICATE_KEYS.get(type);
 	if (allowedPredicateKeys) rejectUnknownKeys(errors, `${at}.predicate`, rule.predicate, allowedPredicateKeys);
-	if (type === "manual_only") addStringError(errors, at, rule.predicate.reason, "predicate.reason");
-	if (type === "command_pattern") addStringError(errors, at, rule.predicate.must_match, "predicate.must_match");
+	if (type === "manual_only") {
+		addStringError(errors, at, rule.predicate.reason, "predicate.reason");
+		if (rule.predicate.future_candidate !== undefined) {
+			addStringError(errors, at, rule.predicate.future_candidate, "predicate.future_candidate");
+		}
+	}
+	if (type === "command_pattern") {
+		addStringError(errors, at, rule.predicate.must_match, "predicate.must_match");
+		if (isNonEmptyString(rule.predicate.must_match)) {
+			try {
+				new RegExp(rule.predicate.must_match);
+			} catch (error) {
+				errors.push(`${at}: predicate.must_match must be a valid regular expression (${error.message})`);
+			}
+		}
+	}
 	if (type === "changed_files_require_command") {
 		addStringArrayErrors(errors, at, rule.predicate.include_globs, "predicate.include_globs", { min: 1 });
 		addStringError(errors, at, rule.predicate.must_match, "predicate.must_match");
 	}
 	if (type === "git_state_predicate") {
 		addStringArrayErrors(errors, at, rule.predicate.checks, "predicate.checks", { min: 1 });
+		if (Array.isArray(rule.predicate.checks)) {
+			for (const check of rule.predicate.checks) {
+				if (typeof check === "string" && !RECOGNIZED_GIT_STATE_CHECKS.includes(check)) {
+					errors.push(
+						`${at}: predicate.checks contains unknown git_state check "${check}" (recognized: ${RECOGNIZED_GIT_STATE_CHECKS.join(", ")})`,
+					);
+				}
+			}
+		}
 	}
 	if (type === "path_exists") {
 		const hasPath = isNonEmptyString(rule.predicate.path);
@@ -772,6 +796,23 @@ export function compileDefinitions(entries) {
 				for (const skill of stage.skills ?? []) stageSkillsByRole[roleId].add(skill);
 			}
 		}
+		const rules = [];
+		for (const stage of data.stages ?? []) {
+			for (const [kind, list] of [
+				["hard_rule", stage.hard_rules ?? []],
+				["pitfall", stage.pitfalls ?? []],
+			]) {
+				for (const rule of list) {
+					rules.push({
+						id: rule.id,
+						stage: stage.id,
+						kind,
+						severity: rule.severity,
+						predicate: rule.predicate,
+					});
+				}
+			}
+		}
 		definitions[data.slug] = {
 			id: data.id,
 			slug: data.slug,
@@ -819,6 +860,7 @@ export function compileDefinitions(entries) {
 					.sort(([a], [b]) => a.localeCompare(b))
 					.map(([roleId, roleSkills]) => [roleId, [...roleSkills].sort()]),
 			),
+			rules,
 			revision: sopDefinitionRevision(data),
 		};
 	}

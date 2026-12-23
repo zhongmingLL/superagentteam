@@ -1,6 +1,6 @@
 ---
 title: "F123 实施计划 — 开发 SOP 外部项目化（ProjectProfile + overlay）"
-status: active
+status: implemented
 created: 2026-12-24
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 feature: superagentteam/F123
@@ -61,4 +61,14 @@ vcs、warning 与 fallback、path containment。
 ## 状态
 
 - W1–W3：完成。
-- W4：文档与本地验证完成；待 non-author review、PR CI、merge、runtime deploy、closeout。
+- W4：完成（review / merge / deploy / closeout 见下）。
+
+## Closeout (2026-12-24)
+
+- PR #613 reviewed exact HEAD `dd0f48cead18e84c6208538924b81f4a3261dd71`（砚砚 non-author
+  approve，无 P1/P2，3 条非阻塞 P3）；merged `514b015f812bfb6e6aff9fda133352a6a939fc82`。
+- PR CI run `51396457350` 7/7 pass；post-merge push CI run `51398254149` success。
+- runtime 已部署 `514b015f812b`：bootSequence 316，health ready，web/threads 200，
+  `--check-write` ok，definition v0.12.0 / 50 rules（49 `manual_only` + 1 `command_pattern`），
+  无 migration；DB 备份 `f018.db.bak-f123-runtime-20261223T1756Z` integrity ok。
+- F123 实现工位与 closeout 工位均按 F120 CLI released。

@@ -34,7 +34,8 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 > request-review 消费 exact HEAD 与封板协议。未配置 Actions secret / variable 时 fail closed，
 > 不产生真实 review；workflow / script 为 repo-level，不改 runtime 代码、无需 runtime deploy。
 >
-> **2026-12-24 对齐（F123）：** 开发 SOP 外部项目化：新增只读
+> **2026-12-24 对齐（F123，PR #613 merged `514b015f812b`，runtime bootSequence 316）：**
+> 开发 SOP 外部项目化：新增只读
 > `superagentteam.project.yaml`（schema `superagentteam/project-profile@v1`）+ 自动探测的
 > `ProjectProfile` overlay，`develop-sop.yaml` 升 **v0.12.0**（仍 50 规则 = 49 `manual_only` +
 > 1 `command_pattern`）。SAT 专属约定（Fxxx / `docs/features` / `BACKLOG.md` /

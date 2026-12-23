@@ -22,7 +22,8 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 > **2026-12-22 对齐（F119）：** skill catalog 重分层为 40 skills（27 base + 13 development SOP）；
 > `develop-sop.yaml` 因 stage skill 注入语义变化升到 **v0.10.0**（revision 随之重算）。
 >
-> **2026-12-24 对齐（F121）：** `develop-sop.yaml` 升 **v0.11.0**，7 条 machine-shaped 规则
+> **2026-12-24 对齐（F121，PR #609 merged `f4182885215f`，runtime bootSequence 314）：**
+> `develop-sop.yaml` 升 **v0.11.0**，7 条 machine-shaped 规则
 > 收敛为 **1 条 `command_pattern`（`quality-evidence`）+ 49 条 `manual_only`**；新增最近 200 条
 > thread 消息的 bash/powershell 命令 trace 与窄 evaluator，经 `get_workflow_sop.ruleEvaluation`
 > 作为 **advisory** 读模型返回。完整 10 类 predicate evaluator、changedFiles / gitState / env /
@@ -83,7 +84,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 |---|---|---|
 | SOP 文本 | `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP / 迁移源；SAT 人类叙事是 `docs/sop/develop-sop.md`；机器真相是 `sop-definitions/develop-sop.yaml`（v0.11.0：4 roles / 6 stages / 6 gates / 50 rules） | `docs/SOP.md`、`docs/sop/develop-sop.md`、`sop-definitions/develop-sop.yaml` |
 | SOP 机器定义 | `sop-definitions/develop-sop.yaml` 由 `scripts/sop-definitions-lib.mjs` 校验，生成 `packages/superagentteam-shared/src/types/sop-definition.generated.ts`（`SOP_DEFINITIONS_BY_ID`，含每规则 `rules` 投影）；`check:sop-definitions` / `gen:sop-definitions` 纳入 npm；50 条规则分布为 **49 `manual_only` / 1 `command_pattern` / 0 changed_files / 0 git_state / 0 path_exists** | `sop-definitions/develop-sop.yaml`、`scripts/check-sop-definitions.mjs`、`packages/superagentteam-shared/src/types/sop-definition.generated.ts` |
-| SOP 规则求值 | F121 窄求值：`StoredToolEvent.isError` + 最近 200 条 thread 消息的 bash/powershell 命令 trace；`quality-evidence` 在 `get_workflow_sop.ruleEvaluation` 返回 `pass` / `violation` / `unknown`（advisory，不阻断 gate）；其余 49 条保持人工 | `domains/sop-platform/sop-rule-eval.ts`、`domains/a2a/tools/tool-service.ts`、`domains/streaming/sink.ts` |
+| SOP 规则求值 | F121 窄求值（PR #609 merged `f4182885215f`，runtime bootSequence 314）：`StoredToolEvent.isError` + 最近 200 条 thread 消息的 bash/powershell 命令 trace；`quality-evidence` 在 `get_workflow_sop.ruleEvaluation` 返回 `pass` / `violation` / `unknown`（advisory，不阻断 gate）；其余 49 条保持人工 | `domains/sop-platform/sop-rule-eval.ts`、`domains/a2a/tools/tool-service.ts`、`domains/streaming/sink.ts` |
 | skill catalog | `packages/superagentteam-skills` 有 manifest + 校验器；当前 shipped catalog 为 40 skills（27 base + 13 development SOP；F105 新增 `superagentteam-task`，F119 迁移 8 个开发相关 skill 并把通用方法论升 base） | `packages/superagentteam-skills/manifest.yaml`、`src/catalog.ts` |
 | worker skill 注入 | A2A worker 以 `--no-skills` 启动；daemon 的 `sop-turn-plan` 生成显式 `--skill` 路径（base 在前，SOP 在后），由 turn-context pipeline 传给 worker；每轮记录 `SopTurnTrace` | `domains/sop-platform/sop-turn-plan.ts`、`domains/turn-context/pipeline.ts`、`domains/workers/pi-spawn.ts` |
 | pi-adapter | `resource-loader` 支持 `additionalSkillPaths`；`createAgentSessionWithL0` 支持 `curatedSkillPaths` | `resource-loader.ts`、`session.ts` |

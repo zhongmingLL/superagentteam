@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F121]
 related_features: [superagentteam/F089, superagentteam/F107, superagentteam/F111]
 topics: [sop, predicate, evaluator, trace, rule-audit, command-evidence]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-24
 updated: 2026-12-24
@@ -12,9 +12,13 @@ source_decision: "operator 2026-12-23：P1 SOP 规则求值 + 复放 trace —�
 
 # F121: SOP 规则体检 + command evidence 窄求值
 
-> **Status: in-progress** — operator 2026-12-23 在 P1「SOP 规则求值 + 复放 trace」说明后
-> 拍板「可以，开工」：先做 7 条 machine-shaped 规则体检（修语义 / 去重 / 该降级降级），
-> 再只把有稳定证据的 1–2 条机器化；不复刻完整 10 类 evaluator。
+> **Status: implemented — PR #609 merged `f4182885215f`（reviewed exact HEAD `69a222dafc2`，
+> 砚砚 approve 无 P1/P2，3 条非阻塞 P3；PR CI 7/7 run `51377773204`，post-merge push CI
+> `51379928486` success）；runtime 已部署 `f4182885215f`（bootSequence 314，health ready，
+> web/threads 200，`--check-write` ok，generated definition v0.11.0 / 49+1）。** —
+> operator 2026-12-23 在 P1「SOP 规则求值 + 复放 trace」说明后拍板「可以，开工」：先做
+> 7 条 machine-shaped 规则体检（修语义 / 去重 / 该降级降级），再只把有稳定证据的 1–2 条
+> 机器化；不复刻完整 10 类 evaluator。
 
 ## Why
 
@@ -46,8 +50,8 @@ SOP 求值消费。F121 先把这个最小闭环做成，其余规则诚实降�
      `quality-claim-without-evidence`（与 quality-evidence 重复）、`merge-canonical`。
    - 50 条规则 = **49 `manual_only` + 1 `command_pattern`**；changed_files / git_state 规则
      数归零（schema 仍保留词汇供未来 SOP 使用）。
-  - schema 语义收紧：`command_pattern.must_match` 必须能编译为 regex；
-    `git_state_predicate.checks` 只接受已识别集合 `ahead_zero|behind_zero|clean_worktree`（运行期仍未求值）；
+   - schema 语义收紧：`command_pattern.must_match` 必须能编译为 regex；
+     `git_state_predicate.checks` 只接受已识别集合 `ahead_zero|behind_zero|clean_worktree`（运行期仍未求值）；
      `manual_only.future_candidate` 若存在必须是非空字符串。
    - `compileDefinitions` 把每条规则的紧凑投影（id / stage / kind / severity / predicate）
      编进 generated definition，运行期 evaluator 不再读 YAML。
@@ -91,7 +95,7 @@ SOP 求值消费。F121 先把这个最小闭环做成，其余规则诚实降�
   不产生机器结果。
 - [x] AC-4：`get_workflow_sop` 在 active binding 时返回 `ruleEvaluation`（evaluatedAt /
   commandCount / rules），无 binding / 无 definition 时不返回；结果不阻断既有 gate 行为。
-- [ ] AC-5：022 / F089 gap / F121 / BACKLOG / README / tool guideline 更新；daemon 定向
+- [x] AC-5：022 / F089 gap / F121 / BACKLOG / README / tool guideline 更新；daemon 定向
   测试、`test:scripts`、`npm run check`、`build:offline` 全绿；非作者 review 通过。
 
 ## AC-E2E
@@ -110,6 +114,26 @@ SOP 求值消费。F121 先把这个最小闭环做成，其余规则诚实降�
 - 窄求值：`packages/superagentteam-daemon/src/domains/sop-platform/sop-rule-eval.ts`。
 - Consumer：`getWorkflowSop` 返回 advisory `ruleEvaluation`；tool description / guideline 同步。
 - 测试：`scripts/sop-definitions.test.mjs` + `packages/superagentteam-daemon/test/f121-sop-rule-eval.test.ts`。
+
+### Closeout Evidence
+
+- **Implementation / review**：PR #609 opened from `feat/f121-sop-rule-eval`；reviewed exact HEAD
+  `69a222dafc2db73c969803bb8e7c77fbe21d17bf`；砚砚（`cat-5djcf13b`）non-author approve，无
+  P1/P2，3 条非阻塞 P3（200 条窗口截断可能误报、yaml regex ReDoS 面、结果不持久化现算）。
+- **Merge**：`f4182885215fcec8f8046c8245fffb1a654813f7`（merge commit，PR #609），2026-12-23
+  16:19 UTC。
+- **CI**：PR #609 CI run `51377773204` 全绿（7/7）；post-merge push CI run `51379928486`
+  success。
+- **本地验证**：`node --test scripts/sop-definitions.test.mjs` 28/28；targeted vitest 4 files /
+  28 tests；daemon 全量 176 files / 1162 tests（5 skipped）；`npm run test:scripts` 120/120；
+  `npm run check`、`NODE_ENV=development npm run build:offline`、`check-e2e-trigger` pass。
+- **Runtime 部署**：`f4182885215f`，bootSequence 314；`runtime status --check-write` ok，
+  `/health` ready，web 200，`/api/threads` 200；runtime generated definition
+  `0.11.0` / 50 rules = 49 `manual_only` + 1 `command_pattern`；备份
+  `f018.db.bak-f121-runtime-20261223T1630Z`（integrity ok，9.5M）。
+- **Worktree 收尾**：F121 实现工位 `superagentteam-f121-sop-rule-eval` 已用 F120
+  `worktree:finish` 释放（txn `eded8fe8-71a0-434a-b93b-e7ff4b648482`）；closeout 文档工位
+  `superagentteam-f121-closeout` / `docs/f121-closeout`。
 
 ## Dependencies
 

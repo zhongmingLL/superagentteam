@@ -267,8 +267,10 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
   风险选择，不因“开了 PR”自动把 local + cloud + full gate 全拉满。作者不能审自己。
 - 默认只选**一个合适的独立验证源**：
   - 本地 peer：项目 / 治理 / SOP / skill 语义、stateful 实现判断；
-  - context-blind：安全、数据或契约风险的盲扫（DP-SOP-3：GitHub Actions 自建；
-    未配置前用本地独立 reviewer / 外部扫描 fallback）；
+  - context-blind：安全、数据或契约风险的盲扫（DP-SOP-3：GitHub Actions
+    `Cloud context-blind review`，PR 打 `cloud-review` label 或 workflow_dispatch；
+    消费带 exact HEAD 的 `sat-cloud-review@v1` PR comment；未配置 / 失败时回退本地
+    独立 reviewer，不自动通过）；
   - 愿景守护：只在 feature close 触发。
 - 只有两个风险面确实需要不同的人时才加第二只，并分别写明理由。
 - reviewer 选择遵循 §4.1 的模型多样性排序并硬排除本次 author；reviewer 可自行
@@ -276,6 +278,9 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
 - verdict 覆盖 exact HEAD 或可机械证明的 continuity；旧 approval 不批准新实质
   HEAD。P1/P2 修复只回提出 finding 的 active source 覆盖真实 delta；不因
   SHA-only / 机械变化重开 reviewer。
+- Cloud context-blind review 是 advisory：核对 `github-actions[bot]` comment 的
+  marker head 等于当前 PR `headRefOid`、`coverage` 完整、P1/P2 + fix 已关闭；
+  `partial` 不能当完整放行，5 轮 / 假阳性 >50% 按封板协议交本地 reviewer final。
 - 运行时 review 用 `superagentteam_request_review` 开 review packet（非作者
   reviewer + `subjectRef` + 完整 `reviewedHeadSha`）并唤醒 reviewer；reviewer 可
   `superagentteam_ack_review_request` 记 consumption，并用

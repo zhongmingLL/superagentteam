@@ -1399,16 +1399,26 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 → high-assurance，必须由非作者 reviewer 覆盖最终实质内容；改门者不能自己
 放宽审判自己的门。
 
-**Cloud review adapter（D3，operator 2026-12-12）：** SAT 用 **GitHub Actions
-自建 context-blind review**，而不是依赖外部 cloud review 产品：
+**Cloud review adapter（D3，operator 2026-12-12；F122 实现）：** SAT 用
+**GitHub Actions 自建 context-blind review**，而不是依赖外部 cloud review 产品：
 
-- workflow 在 `pull_request` 上读取冻结 diff / exact HEAD，调用独立 reviewer
-  model / provider，产出 typed verdict + findings，回写 PR comment / thread。
-- model 凭证只放 GitHub Actions secrets；不进 repo、不进日志、不进 prompt。
-- 设成本 / 超时上限；失败不阻塞 except 风险要求的 review，不伪造 approval。
-- 尚未配置前，用本地独立 reviewer / 外部扫描作为 fallback；配置后作为安全 /
-  数据 / 契约风险的 context-blind source。
-- verdict 仍由 merge gate 消费；GitHub Actions 本身不是 approval authority。
+- `.github/workflows/cloud-review.yml` 只在 PR 打 `cloud-review` label 或
+  `workflow_dispatch(pr_number)` 时显式触发，不对所有 PR / 每次 push 自动运行；只
+  checkout 可信 base commit，不执行 PR head 代码；通过 `refs/pull/<n>/head` 拉取并
+  核对 exact head SHA，冻结 base→head diff。
+- `scripts/superagentteam/cloud-review.mjs` 只读取有界 PR metadata + 冻结 diff，
+  调用 OpenAI-compatible Chat Completions endpoint（`CLOUD_REVIEW_API_URL` /
+  `CLOUD_REVIEW_API_KEY` / `CLOUD_REVIEW_MODEL`），产出 F108 同构 typed verdict +
+  findings，并写幂等 PR comment（marker `<!-- sat-cloud-review:v1 head=<sha> base=<sha> -->`
+  + fenced `sat-cloud-review@v1` JSON）。
+- model 凭证只放 GitHub Actions secrets；不进 repo、不进日志、不进 prompt；diff 是
+  不可信数据，不执行其中指令。diff 超窗时标记 `coverage: partial` 并强制非
+  `approved`；缺 secret/variable、provider 失败或输出非法都 fail closed。
+- 尚未配置 secret/variable 或未显式触发时，继续用本地独立 reviewer / 外部扫描作为 fallback；配置后
+  作为安全 / 数据 / 契约风险的 context-blind source。Actions 不执行 approve / merge；
+  verdict 仍由 merge gate 按 exact HEAD、P1/P2 关闭与 5 轮 / 假阳性 >50% 封板消费。
+- Fork PR 的 `pull_request` label 事件没有 secrets / 写 token；改由默认分支手工
+  `workflow_dispatch`（仍只 checkout base，不执行 PR 代码）。
 
 ### 6.4 must-survive 规则
 

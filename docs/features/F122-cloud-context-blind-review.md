@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F122]
 related_features: [superagentteam/F089, superagentteam/F108]
 topics: [review, cloud-review, context-blind, github-actions, dp-sop-3, security]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-24
 updated: 2026-12-24
@@ -12,7 +12,10 @@ source_decision: "operator 2026-12-23：建两个任务，依次开始实现（F
 
 # F122: Cloud context-blind review（DP-SOP-3）
 
-> **Status: in-progress** — operator 2026-12-23 要求依次实现两个后续需求；F122 先补
+> **Status: implemented — PR #611 merged `1c1c191b396a`（reviewed exact HEAD `91654eddd5d1`，
+> 砚砚 approve 无 P1/P2，3 条非阻塞 P3；PR CI 7/7 run `51389256569`；post-merge push CI
+> `51391680842` success）；repo-level workflow / script / skill / docs，无 runtime 代码改动、
+> 无需 runtime deploy。** — operator 2026-12-23 要求依次实现两个后续需求；F122 先补
 > F089 gap P1「Cloud context-blind review（DP-SOP-3）」：用 GitHub Actions 自建
 > context-blind review，不依赖外部 cloud review 产品，也不让 Actions 成为 approval authority。
 
@@ -94,7 +97,7 @@ F122 把这块补成一个**显式触发、只读、advisory** 的最小闭环�
   `sat-cloud-review@v1` JSON；同 HEAD 更新、新 HEAD 新建；不执行 approve/merge。
 - [x] AC-4：diff 截断时强制 `coverage: partial` 且不得 `approved`；provider 超时 /
   非 2xx / 非法 JSON / 缺配置失败且不写入假 verdict。
-- [ ] AC-5：`request-review` / `merge-gate` / 0022 / develop-sop / F089 gap / F122 /
+- [x] AC-5：`request-review` / `merge-gate` / 0022 / develop-sop / F089 gap / F122 /
   BACKLOG / README 更新；`scripts/superagentteam/cloud-review.test.mjs`、`test:scripts`、
   `npm run check`、`build:offline` 全绿；非作者 review 通过。
 
@@ -116,6 +119,21 @@ F122 把这块补成一个**显式触发、只读、advisory** 的最小闭环�
 - 尚未 live 触发：workflow 需先合入默认分支；operator 配置 `CLOUD_REVIEW_API_KEY` /
   `CLOUD_REVIEW_MODEL`（及可选 `CLOUD_REVIEW_API_URL`）并创建 `cloud-review` label 后，
   在后续 PR 上显式触发；未配置不会伪造 review。
+
+### Closeout Evidence
+
+- **Review**：reviewed exact HEAD `91654eddd5d19c78c561f09a0190810d4b5d43be`；砚砚
+  （`cat-5djcf13b`）non-author approve，无 P1/P2，3 条非阻塞 P3（repo vars 可被写权限者
+  改动需后续收紧、force-push 后旧 comment 保留历史、`--unified=80` 更快触达 partial）。
+- **Merge / CI**：PR #611 merged `1c1c191b396aff4d5afec0c17b482e912c214e7f`；PR CI run
+  `51389256569` 7/7 pass；post-merge push CI run `51391680842` success。
+- **本地验证**：`cloud-review.test.mjs` 9/9；`test:scripts` 129/129；`npm run check`；
+  `build:offline`；doc-index 132/122；sop-doc-sync 40 skills；mock CLI dry-run。
+- **运行态**：F122 无 daemon / web 改动，未部署 runtime；runtime 仍为
+  `f4182885215f`（F121）。workflow 已合入默认分支，等待 operator 配置 secret / vars
+  与 `cloud-review` label 后进行首次 live dogfood。
+- **Worktree**：F122 实现工位 released（txn `d9469412-aa4e-4146-b58a-0320d0490c5d`）；closeout 工位
+  `superagentteam-f122-closeout`。
 
 ## Dependencies
 

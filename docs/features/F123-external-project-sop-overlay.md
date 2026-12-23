@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F123]
 related_features: [superagentteam/F089, superagentteam/F093, superagentteam/F107, superagentteam/F121]
 topics: [sop, external-project, project-profile, overlay, knowledge-engineering, dogfood]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-24
 updated: 2026-12-24
@@ -12,7 +12,10 @@ source_decision: "operator 2026-12-23：建两个任务，依次开始实现（F
 
 # F123: 开发 SOP 外部项目化 — ProjectProfile + SOP overlay
 
-> **Status: in-progress** — operator 2026-12-23 要求依次实现两个后续需求；F122 收口后启动
+> **Status: implemented — PR #613 merged `514b015f812b`（reviewed exact HEAD
+> `dd0f48cead18e84c6208538924b81f4a3261dd71`，砚砚 approve 无 P1/P2，3 条非阻塞 P3；PR CI
+> 7/7 run `51396457350`；post-merge push CI `51398254149` success；runtime 已部署
+> `514b015f812b`，bootSequence 316）。** — operator 2026-12-23 要求依次实现两个后续需求；F122 收口后启动
 > F123：让 development SOP 能用于外部项目开发，同时不把 SAT 自己的 F 编号 / BACKLOG /
 > docs/features / npm 命令 / worktree 约定硬搬进外部 repo。
 
@@ -96,9 +99,8 @@ F302 的“默认零写入出征”原则）。不向外部 repo 写治理文件
   不返回，旧 caller 兼容。
 - [x] AC-4：`develop-sop.yaml` v0.12.0 规则项目化；50 条规则仍 = 49 manual + 1 command_pattern；
   generated definition 与版本断言同步。
-- [ ] AC-5：0022 / develop-sop / F089 gap / F123 / plan / BACKLOG / README 更新；F123 测试、
+- [x] AC-5：0022 / develop-sop / F089 gap / F123 / plan / BACKLOG / README 更新；F123 测试、
   daemon targeted/full、`npm run check`、`build:offline` 全绿；非作者 review 通过。
-  （文档与本地验证已完成；非作者 review / PR CI / merge / deploy 待收口。）
 
 ## AC-E2E
 
@@ -165,4 +167,17 @@ F302 的“默认零写入出征”原则）。不向外部 repo 写治理文件
 
 ## Closeout Evidence
 
-待完成：非作者 review（exact HEAD）、PR CI、merge、post-merge CI、runtime deploy 与 closeout。
+- **Review**：reviewed exact HEAD `dd0f48cead18e84c6208538924b81f4a3261dd71`；砚砚
+  （`cat-5djcf13b`）non-author approve，无 P1/P2，3 条非阻塞 P3（`BACKLOG.md + docs/features`
+  自动判定可能误判外部项目、`commands` 浅合并需显式 null 清空、lockfile 探测未覆盖 pnpm
+  workspace 子包）。
+- **Merge / CI**：PR #613 merged `514b015f812bfb6e6aff9fda133352a6a939fc82`；PR CI run
+  `51396457350` 7/7 pass；post-merge push CI run `51398254149` success。
+- **本地验证**：targeted 6 files / 45 tests；daemon full 177 files / 1170 tests（4 files / 5
+  tests skipped）；`test:scripts` 129/129；sop-definitions 28/28；`npm run check`；`build:offline`；
+  doc-index 133/123；sop-doc-sync 6 stages / 6 gates / 40 skills。
+- **运行态**：runtime 已部署 `514b015f812bfb6e6aff9fda133352a6a939fc82`（bootSequence 316，
+  health ready，web/threads 200，`--check-write` ok，definition v0.12.0 / 50 rules = 49
+  `manual_only` + 1 `command_pattern`，无 migration；备份
+  `f018.db.bak-f123-runtime-20261223T1756Z` integrity ok）。
+- **Worktree**：F123 实现工位与 closeout 工位按 F120 CLI 收尾（见 ledger released 回执）。

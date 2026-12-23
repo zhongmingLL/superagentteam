@@ -198,7 +198,7 @@ Clowder 的“SOP 平台”不是单靠 YAML，而是四层组合：
 |---|---|---|
 | P1 | SOP 规则求值 + 复放 trace | 7 条 machine-shaped predicate（3 `command_pattern` / 3 `changed_files_require_command` / 1 `git_state_predicate`）只有编译期 schema 校验；`SopTurnTrace` 是 prompt / skill plan trace，缺命令 / 变更文件 / git / env / handles / diff 的复放输入。Clowder 已有 `evaluatePredicate`（10 类）+ `SopTrace`（`eval:sop` 休眠）；SAT 需先决策：做 evaluator + trace 捕获，或把 7 条明确降级为 manual |
 | P1 | 车道分类 / feature-truth 门禁 | 8 条 lane 仅声明式（YAML + 文档），无 `classify-gate-route` / `co-creation-docs-lane` / `check-feature-truth` 等价检查；SAT `check:doc-index` 只校验索引 / 链接 / 重复 F 号，不查 `## User Journey` 与 feature doc 真值 |
-| P1 | Worktree / sandbox 工具化 | 无 `worktree:new` 等价工具（main 同步 / 在飞 PR 文件重叠 / Redis-port 隔离 / review TTL 沙盒 / released 回执均缺） |
+| P1 | Worktree / sandbox 工具化 | 🟡 F120（PR #607，待 review/merge）：新增 `npm run worktree:new` / `bind-pr` / `inventory` / `finish` / `trim`；覆盖 base 同步、在飞 PR 文件重叠、端口 + dataDir 隔离、review TTL 沙盒、released/retained 回执；未登记 legacy 工位只报告不清理 |
 | P1 | 约定面预检（F242） | convention graph 按 F089 后置；当前靠 `rg` / LSP + 显式 references |
 | P1 | 愿景守护 / feature close 工具化 | 目前靠 F090 approval + 人工；无独立愿景守护 verdict 记录 + operator 硬门 receipt |
 | P1 | Eval / verdict / friction 闭环 | 无 `publish_verdict` / `record_eval_lifecycle` / `capture_paw_feel` 等价；F014 eval 已随 F032 退役 |

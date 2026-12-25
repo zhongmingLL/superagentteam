@@ -336,15 +336,16 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
 - [x] AC-8：文档 / skill（request-review / merge-gate / develop-sop 如适用）与 F124/BACKLOG/README
   同步；测试（scripts + daemon + contract）全绿；无 DB migration / 无新 A2A tool / 无破坏 F122 安全边界。
 
-## AC-E2E（0021；planned）
+## AC-E2E（0021；implemented）
 
-- B: planned — `packages/superagentteam-daemon/test/f124-cloud-review-loop.test.ts`（parser 契约、
-  PR tracking cloudReview、wait 基线/exact-head/一次性、封板状态）；`scripts/superagentteam/cloud-review.test.mjs`
-  扩 trigger/comment round/check 契约。
+- B: covered — `packages/superagentteam-daemon/test/f124-cloud-review-loop.test.ts`（10 tests：parser 契约、
+  PR tracking `cloudReview`、wait 基线/exact-head/一次性、封板状态；真实 `cloud-review.mjs`
+  → daemon parser fixture 契约）。
 - U: n/a — 本 feature 不改 Hub UI；交互面是 repo CLI + GitHub Actions check/comment + PR tracking
   task DTO / A2A wait。若后续在 Tasks 卡展示 cloudReview chip，另补 web 测试。
-- P: covered by mock provider / dry-run script tests；真实 provider 需 operator 配置
-  `CLOUD_REVIEW_API_KEY` / `CLOUD_REVIEW_MODEL` + `cloud-review` label 后做首次 live dogfood。
+- P: covered — mock provider / dry-run / trigger CLI 测试（`scripts/superagentteam/cloud-review.test.mjs`
+  10 + `cloud-review-trigger.test.mjs` 6）；真实 provider 需 operator 配置
+  `CLOUD_REVIEW_API_KEY` / `CLOUD_REVIEW_MODEL` 后做首次 live dogfood。
 
 ## 8. Non-goals
 

@@ -418,7 +418,7 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
   `renderCloudReviewComment` → daemon parser 契约 + PR tracking + wait + sealed）；相关既有测试
   `f094/f095/f096/f100/f101/f108` 与 `test:scripts` 通过；无 migration / 无新 A2A tool / 无 F122
   安全边界变化。
-- **PR / CI**：待 PR 合入后回填。
+- **PR / CI**：PR #616（review 中；merged 后回填 merge commit 与 CI run）。
 
 ---
 

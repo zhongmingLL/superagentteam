@@ -320,7 +320,7 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
 - [ ] AC-8：文档 / skill（request-review / merge-gate / develop-sop 如适用）与 F124/BACKLOG/README
   同步；测试（scripts + daemon + contract）全绿；无 DB migration / 无新 A2A tool / 无破坏 F122 安全边界。
 
-## 7. AC-E2E（0021；planned）
+## AC-E2E（0021；planned）
 
 - B: planned — `packages/superagentteam-daemon/test/f124-cloud-review-loop.test.ts`（parser 契约、
   PR tracking cloudReview、wait 基线/exact-head/一次性、封板状态）；`scripts/superagentteam/cloud-review.test.mjs`

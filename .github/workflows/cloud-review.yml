@@ -14,11 +14,17 @@ on:
         required: false
         type: string
         default: ""
+      round:
+        description: Cloud review round number (optional; derived from existing PR comments when empty)
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
   pull-requests: write
   issues: write
+  checks: write
 
 concurrency:
   group: cloud-review-${{ github.event.pull_request.number || inputs.pr_number }}
@@ -71,6 +77,21 @@ jobs:
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "focus=$focus" >> "$GITHUB_OUTPUT"
 
+      - name: Create Cloud Review check
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ steps.resolve.outputs.head }}
+        run: |
+          set -euo pipefail
+          check_id="$(gh api -X POST "repos/${GITHUB_REPOSITORY}/check-runs" \
+            -f name='Cloud Review' \
+            -f head_sha="$PR_HEAD" \
+            -f status='queued' \
+            --jq .id)"
+          echo "id=$check_id" >> "$GITHUB_OUTPUT"
+
       - name: Checkout trusted base
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,7 +123,20 @@ jobs:
         with:
           node-version: 22
 
+      - name: Mark Cloud Review check in_progress
+        if: steps.check.outputs.id != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_ID: ${{ steps.check.outputs.id }}
+        run: |
+          set -euo pipefail
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/check-runs/${CHECK_ID}" \
+            -f status='in_progress' \
+            -f started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /dev/null
+
       - name: Run context-blind review
+        id: review
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -110,6 +144,7 @@ jobs:
           CLOUD_REVIEW_EXPECTED_HEAD: ${{ steps.resolve.outputs.head }}
           CLOUD_REVIEW_BASE_SHA: ${{ steps.resolve.outputs.base }}
           CLOUD_REVIEW_FOCUS: ${{ steps.resolve.outputs.focus }}
+          CLOUD_REVIEW_ROUND: ${{ inputs.round }}
           CLOUD_REVIEW_API_KEY: ${{ secrets.CLOUD_REVIEW_API_KEY }}
           CLOUD_REVIEW_API_URL: ${{ vars.CLOUD_REVIEW_API_URL }}
           CLOUD_REVIEW_MODEL: ${{ vars.CLOUD_REVIEW_MODEL }}
@@ -121,4 +156,38 @@ jobs:
           node scripts/superagentteam/cloud-review.mjs \
             --view "$RUNNER_TEMP/pr-view.json" \
             --files "$RUNNER_TEMP/pr-files.txt" \
-            --diff "$RUNNER_TEMP/pr.diff"
+            --diff "$RUNNER_TEMP/pr.diff" | tee "$RUNNER_TEMP/cloud-review-output.json"
+
+      - name: Complete Cloud Review check
+        if: always() && steps.check.outputs.id != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_ID: ${{ steps.check.outputs.id }}
+          REVIEW_OUTCOME: ${{ steps.review.outcome }}
+          OUTPUT_FILE: ${{ runner.temp }}/cloud-review-output.json
+        run: |
+          set -euo pipefail
+          if [ "$REVIEW_OUTCOME" = "success" ]; then
+            payload="$(node -e '
+              const fs = require("node:fs");
+              let summary = "cloud review completed";
+              try {
+                const result = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+                const coverage = result.coverage && typeof result.coverage === "object"
+                  ? (result.coverage.complete ? "complete" : "partial")
+                  : String(result.coverage);
+                const parts = [`verdict=${result.verdict}`, `coverage=${coverage}`, `round=${result.round}`];
+                if (result.commentUrl) parts.push(`comment=${result.commentUrl}`);
+                summary = parts.join(" ");
+              } catch {}
+              process.stdout.write(JSON.stringify({
+                status: "completed",
+                conclusion: "success",
+                output: { title: "Cloud Review produced a result", summary },
+              }));
+            ' "$OUTPUT_FILE")"
+          else
+            payload='{"status":"completed","conclusion":"failure","output":{"title":"Cloud Review failed","summary":"Cloud review failed closed (missing config, provider failure, head moved, or invalid output). No verdict comment was written."}}'
+          fi
+          printf '%s' "$payload" | gh api -X PATCH "repos/${GITHUB_REPOSITORY}/check-runs/${CHECK_ID}" --input - > /dev/null

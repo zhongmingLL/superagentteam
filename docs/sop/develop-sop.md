@@ -288,9 +288,16 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
 - verdict 覆盖 exact HEAD 或可机械证明的 continuity；旧 approval 不批准新实质
   HEAD。P1/P2 修复只回提出 finding 的 active source 覆盖真实 delta；不因
   SHA-only / 机械变化重开 reviewer。
-- Cloud context-blind review 是 advisory：核对 `github-actions[bot]` comment 的
-  marker head 等于当前 PR `headRefOid`、`coverage` 完整、P1/P2 + fix 已关闭；
-  `partial` 不能当完整放行，5 轮 / 假阳性 >50% 按封板协议交本地 reviewer final。
+- Context-blind cloud review（DP-SOP-3）：显式运行
+  `npm run cloud-review:trigger -- --pr N`（返回 `triggered` / `already_running` /
+  `already_reviewed` / `blocked`；`Cloud Review` check 绿只表示 review 已产出，不是 approve）；
+  PR tracking 解析 `github-actions[bot]` 的 `sat-cloud-review@v1` comment 为 PR task
+  `automationState.cloudReview`（exact head / coverage / verdict / findings / round / sealed），
+  等待用 `github_pr` wait 的 `cloud_review_result`（同 HEAD 新结果，旧 HEAD 不匹配）。
+  D2=B（operator 2026-12-26）：exact HEAD + `coverage: complete` + `verdict: approved`（无
+  blocking P1/P2）+ 未封板（round < 5）时 cloud 结果可满足独立 review 源；`partial` / 非 approved /
+  封板（round ≥ 5）/ 不可用仍回本地有状态 reviewer final；`checks.reviewApproved` 仍只由本地
+  F108 approved verdict 写入。
 - 运行时 review 用 `superagentteam_request_review` 开 review packet（非作者
   reviewer + `subjectRef` + 完整 `reviewedHeadSha`）并唤醒 reviewer；reviewer 可
   `superagentteam_ack_review_request` 记 consumption，并用

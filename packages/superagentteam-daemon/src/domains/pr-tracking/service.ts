@@ -1,11 +1,24 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import type { PrAutomationState, TaskItem } from "@superagentteam/shared/types";
+import type {
+	CloudReviewResultV1,
+	PrAutomationState,
+	PrCloudReviewState,
+	TaskItem,
+} from "@superagentteam/shared/types";
 
 import { runInTransaction } from "../../infrastructure/db/database.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
 import type { AgentRegistry } from "../agents/registry.ts";
+import {
+	CLOUD_REVIEW_SEAL_ROUND,
+	DEFAULT_CLOUD_REVIEW_BOT_LOGIN,
+	isCloudReviewProtocolComment,
+	scanCloudReviewComments,
+	selectLatestCloudReviewResult,
+	toPrCloudReviewState,
+} from "../cloud-review/index.ts";
 import type { MessageStore } from "../messages/store.ts";
 import type { QueueLedgerStore } from "../queue/ledger/store.ts";
 import type { TaskStore } from "../tasks/store.ts";
@@ -33,6 +46,8 @@ export interface PrTrackingServiceDeps {
 	registry: AgentRegistry;
 	fetcher: PrFetcher;
 	changeBus?: ChangeBus;
+	/** F124: bot login allowed to author `sat-cloud-review@v1` comments (default github-actions[bot]). */
+	cloudReviewBotLogin?: string;
 	clock?: () => number;
 	intervalMs?: number;
 }
@@ -86,10 +101,13 @@ function formatUpdate(
 	next: PrAutomationState,
 	statusChanged: boolean,
 	newComments: readonly PrObservedComment[],
+	newCloudReview?: PrCloudReviewState,
 ): string {
-	const lines = [
-		`[PR 跟踪] ${next.repo}#${next.number} ${statusChanged ? "状态更新" : `新评论 ${newComments.length} 条`}`,
-	];
+	const sections: string[] = [];
+	if (statusChanged) sections.push("状态更新");
+	if (newCloudReview) sections.push(`Cloud Review round ${newCloudReview.round}`);
+	if (newComments.length > 0) sections.push(`新评论 ${newComments.length} 条`);
+	const lines = [`[PR 跟踪] ${next.repo}#${next.number} ${sections.join(" · ") || "更新"}`];
 	if (statusChanged) {
 		lines.push(
 			`- state: ${next.state}`,
@@ -97,6 +115,19 @@ function formatUpdate(
 			`- mergeable: ${next.mergeable}`,
 			`- review: ${next.reviewDecision}`,
 		);
+	}
+	if (newCloudReview) {
+		const counts = newCloudReview.findingCounts;
+		lines.push(
+			`- Cloud Review: verdict=${newCloudReview.verdict} coverage=${newCloudReview.coverage} round=${newCloudReview.round}`,
+			`- Cloud Review findings: P1=${counts.p1} P2=${counts.p2} P3=${counts.p3} blocking=${counts.blocking}`,
+			newCloudReview.commentUrl
+				? `- Cloud Review comment: ${newCloudReview.commentUrl}`
+				: `- Cloud Review comment id: ${newCloudReview.commentId}`,
+		);
+		if (newCloudReview.sealed) {
+			lines.push("- Cloud Review 已封板（round ≥ 5）：停止 re-trigger，改本地有状态 reviewer final review");
+		}
 	}
 	if (newComments.length > 0) {
 		lines.push(`- 新评论: ${newComments.length} 条`);
@@ -125,11 +156,14 @@ export class PrTrackingService {
 	private timer: ReturnType<typeof setInterval> | null = null;
 	private started = false;
 	private polling = false;
+	private readonly cloudReviewBotLogin: string;
 
 	constructor(deps: PrTrackingServiceDeps) {
 		this.deps = deps;
 		this.clock = deps.clock ?? Date.now;
 		this.intervalMs = Math.max(deps.intervalMs ?? DEFAULT_PR_POLL_INTERVAL_MS, 1_000);
+		this.cloudReviewBotLogin =
+			deps.cloudReviewBotLogin ?? process.env.CLOUD_REVIEW_BOT_LOGIN ?? DEFAULT_CLOUD_REVIEW_BOT_LOGIN;
 	}
 
 	start(): void {
@@ -163,11 +197,32 @@ export class PrTrackingService {
 					const fingerprint = computePrFingerprint(observed);
 					const firstObservation = tracking.fingerprint === undefined;
 					const observedComments = observed.comments;
+					const cloudReviewScan =
+						observedComments !== undefined && observed.headSha !== undefined
+							? scanCloudReviewComments(observedComments, {
+									botLogin: this.cloudReviewBotLogin,
+									currentHeadSha: observed.headSha,
+									...(observed.baseSha !== undefined ? { currentBaseSha: observed.baseSha } : {}),
+									prNumber: tracking.number,
+								})
+							: undefined;
+					const latestCloudReview = cloudReviewScan
+						? selectLatestCloudReviewResult(cloudReviewScan.results)
+						: undefined;
+					const cloudReviewNew =
+						latestCloudReview !== undefined &&
+						(tracking.cloudReview === undefined ||
+							tracking.cloudReview.commentId !== latestCloudReview.commentId ||
+							tracking.cloudReview.round !== latestCloudReview.round ||
+							tracking.cloudReview.headSha !== latestCloudReview.headSha);
+					const nextCloudReview = this.nextCloudReviewState(latestCloudReview, tracking.cloudReview, now);
 					const newComments =
 						observedComments === undefined || firstObservation
 							? []
-							: observedComments.filter((comment) =>
-									commentIsNewer(comment, tracking.commentCursorAt, tracking.commentCursorId),
+							: observedComments.filter(
+									(comment) =>
+										!isCloudReviewProtocolComment(comment, this.cloudReviewBotLogin) &&
+										commentIsNewer(comment, tracking.commentCursorAt, tracking.commentCursorId),
 								);
 					const newestComment =
 						observedComments !== undefined && observedComments.length > 0
@@ -214,10 +269,12 @@ export class PrTrackingService {
 								: {}),
 						...(lastComment !== undefined ? { lastComment } : {}),
 						...(commentCursorAt !== undefined ? { commentCursorAt, commentCursorId } : {}),
+						...(nextCloudReview !== undefined ? { cloudReview: nextCloudReview } : {}),
 					};
 					const changedSinceLast = !firstObservation && tracking.fingerprint !== fingerprint;
 					const changedComments = newComments.length > 0;
-					if (!changedSinceLast && !changedComments) {
+					const changedCloudReview = !firstObservation && cloudReviewNew;
+					if (!changedSinceLast && !changedComments && !changedCloudReview) {
 						this.deps.tasks.updateTracking(task.id, next, now);
 						continue;
 					}
@@ -230,7 +287,15 @@ export class PrTrackingService {
 					}
 					runInTransaction(this.deps.db, () => {
 						this.deps.tasks.updateTracking(task.id, next, now);
-						this.appendWake(task, ownerAgentId, next, now, changedSinceLast, newComments);
+						this.appendWake(
+							task,
+							ownerAgentId,
+							next,
+							now,
+							changedSinceLast,
+							newComments,
+							changedCloudReview ? nextCloudReview : undefined,
+						);
 					});
 					this.deps.changeBus?.publish(task.threadId, ["tasks", "messages", "queue"]);
 				} catch (error) {
@@ -252,6 +317,28 @@ export class PrTrackingService {
 		const thread = this.deps.threads.get(task.threadId);
 		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) return null;
 		return agent.id;
+	}
+
+	private nextCloudReviewState(
+		latest: CloudReviewResultV1 | undefined,
+		previous: PrCloudReviewState | undefined,
+		now: number,
+	): PrCloudReviewState | undefined {
+		if (latest === undefined) {
+			if (previous === undefined) return undefined;
+			const sealed = previous.sealed || previous.round >= CLOUD_REVIEW_SEAL_ROUND;
+			return sealed === previous.sealed ? previous : { ...previous, sealed };
+		}
+		const unchanged =
+			previous !== undefined &&
+			previous.headSha === latest.headSha &&
+			previous.commentId === latest.commentId &&
+			previous.round === latest.round;
+		if (unchanged) {
+			const sealed = previous.sealed || previous.round >= CLOUD_REVIEW_SEAL_ROUND;
+			return sealed === previous.sealed ? previous : { ...previous, sealed };
+		}
+		return toPrCloudReviewState(latest, previous?.round, now);
 	}
 
 	private async fetchPr(
@@ -281,9 +368,10 @@ export class PrTrackingService {
 		now: number,
 		statusChanged: boolean,
 		newComments: readonly PrObservedComment[],
+		newCloudReview?: PrCloudReviewState,
 	): void {
 		const messageId = `msg:prtrack:${task.id}:${now}:${randomUUID().slice(0, 8)}`;
-		const content = formatUpdate(task, next, statusChanged, newComments);
+		const content = formatUpdate(task, next, statusChanged, newComments, newCloudReview);
 		this.deps.messages.append({
 			id: messageId,
 			threadId: task.threadId,

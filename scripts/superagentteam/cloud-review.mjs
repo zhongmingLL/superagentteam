@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 
 export const CLOUD_REVIEW_SCHEMA = "sat-cloud-review@v1";
 export const CLOUD_REVIEW_MARKER_PREFIX = "<!-- sat-cloud-review:v1";
+export const CLOUD_REVIEW_SEAL_ROUND = 5;
 export const DEFAULT_API_URL = "https://api.openai.com/v1";
 export const DEFAULT_MAX_DIFF_CHARS = 160_000;
 export const DEFAULT_TIMEOUT_MS = 90_000;
@@ -226,15 +227,22 @@ function formatFinding(finding) {
 	return `- **${finding.severity} · ${finding.stance}**${location} — ${finding.summary}`;
 }
 
-export function renderCloudReviewComment({ meta, result, model, coverage }) {
+export function renderCloudReviewComment({ meta, result, model, coverage, round = 1, runId }) {
 	const headSha = requireFullSha(meta.headSha, "meta.headSha");
 	const baseSha = requireFullSha(meta.baseSha, "meta.baseSha");
-	const marker = `${CLOUD_REVIEW_MARKER_PREFIX} head=${headSha} base=${baseSha} -->`;
+	if (!isPositiveInteger(round)) {
+		throw new CloudReviewError("invalid_input", "round must be a positive integer");
+	}
+	const marker = `${CLOUD_REVIEW_MARKER_PREFIX} head=${headSha} base=${baseSha} round=${round} -->`;
+	const normalizedRunId =
+		runId !== undefined && runId !== null && String(runId).trim() !== "" ? String(runId).trim() : undefined;
 	const payload = {
 		schema: CLOUD_REVIEW_SCHEMA,
 		reviewedHeadSha: headSha,
 		baseSha,
 		prNumber: meta.prNumber,
+		round,
+		...(normalizedRunId !== undefined ? { runId: normalizedRunId } : {}),
 		verdict: result.verdict,
 		summary: result.summary,
 		findings: result.findings,
@@ -248,6 +256,7 @@ export function renderCloudReviewComment({ meta, result, model, coverage }) {
 		`## Cloud context-blind review — \`${result.verdict}\``,
 		`- Reviewed HEAD: \`${headSha}\``,
 		`- Base: \`${baseSha}\``,
+		`- Round: ${round}`,
 		`- Model: \`${model}\``,
 		`- Coverage: ${coverage.complete ? "complete" : "partial"}`,
 		"",
@@ -361,22 +370,95 @@ function assertRepoAndPr(repo, prNumber) {
 	}
 }
 
-export async function postOrUpdatePrComment({
-	repo,
-	prNumber,
-	token,
-	body,
-	headSha,
-	fetchImpl = fetch,
-}) {
+export function parseCloudReviewMarker(body) {
+	const match = typeof body === "string" ? body.match(/<!--\s*sat-cloud-review:v1\b([^>]*?)-->/u) : null;
+	if (!match) return null;
+	const attrs = {};
+	for (const part of match[1].trim().split(/\s+/u).filter(Boolean)) {
+		const eq = part.indexOf("=");
+		if (eq <= 0 || eq === part.length - 1) return null;
+		const key = part.slice(0, eq);
+		const value = part.slice(eq + 1);
+		if ((key !== "head" && key !== "base" && key !== "round") || key in attrs) return null;
+		attrs[key] = value;
+	}
+	if (!/^[0-9a-f]{40}$/iu.test(attrs.head ?? "") || !/^[0-9a-f]{40}$/iu.test(attrs.base ?? "")) return null;
+	let round = 1;
+	let explicitRound = false;
+	if (attrs.round !== undefined) {
+		if (!/^[1-9]\d{0,5}$/u.test(attrs.round)) return null;
+		round = Number(attrs.round);
+		explicitRound = true;
+	}
+	return { headSha: attrs.head.toLowerCase(), baseSha: attrs.base.toLowerCase(), round, explicitRound };
+}
+
+function extractCloudReviewPayload(body) {
+	const candidates = [];
+	for (const match of String(body ?? "").matchAll(/```json\s*\n([\s\S]*?)\n```/gu)) {
+		try {
+			const parsed = JSON.parse(match[1]);
+			if (isRecord(parsed) && parsed.schema === CLOUD_REVIEW_SCHEMA) candidates.push(parsed);
+		} catch {
+			// Ignore malformed fenced blocks; another block may carry the payload.
+		}
+	}
+	return candidates[0] ?? null;
+}
+
+function normalizeCoverageStatus(value) {
+	if (value === "complete" || value === "partial") return value;
+	if (isRecord(value) && typeof value.complete === "boolean") return value.complete ? "complete" : "partial";
+	return null;
+}
+
+/** Normalize a `sat-cloud-review@v1` comment body for trigger dedupe / round derivation. Returns null when invalid. */
+export function parseCloudReviewCommentBody(body) {
+	const marker = parseCloudReviewMarker(body);
+	if (!marker) return null;
+	const payload = extractCloudReviewPayload(body);
+	if (!payload) return null;
+	if (!VALID_VERDICTS.has(payload.verdict)) return null;
+	if (typeof payload.summary !== "string" || payload.summary.trim() === "") return null;
+	if (!Array.isArray(payload.findings)) return null;
+	const findings = [];
+	for (const raw of payload.findings) {
+		if (!isRecord(raw)) return null;
+		if (!VALID_SEVERITIES.has(raw.severity) || !VALID_STANCES.has(raw.stance)) return null;
+		if (typeof raw.summary !== "string" || raw.summary.trim() === "") return null;
+		findings.push(raw);
+	}
+	const blocking = findings.filter(
+		(finding) => (finding.severity === "P1" || finding.severity === "P2") && finding.stance === "fix",
+	).length;
+	if (payload.verdict === "changes_requested" && blocking === 0) return null;
+	if (payload.verdict !== "changes_requested" && blocking > 0) return null;
+	const payloadHeadRaw = payload.reviewedHeadSha ?? payload.headSha;
+	const payloadHead = typeof payloadHeadRaw === "string" ? payloadHeadRaw.toLowerCase() : "";
+	const payloadBase = typeof payload.baseSha === "string" ? payload.baseSha.toLowerCase() : "";
+	if (!/^[0-9a-f]{40}$/u.test(payloadHead) || !/^[0-9a-f]{40}$/u.test(payloadBase)) return null;
+	if (payloadHead !== marker.headSha || payloadBase !== marker.baseSha) return null;
+	let payloadRound;
+	if (payload.round !== undefined) {
+		if (!isPositiveInteger(payload.round)) return null;
+		payloadRound = payload.round;
+	}
+	if (marker.explicitRound && payloadRound !== undefined && payloadRound !== marker.round) return null;
+	const round = payloadRound ?? marker.round;
+	const coverage = normalizeCoverageStatus(payload.coverage);
+	if (!coverage) return null;
+	const prNumber = isPositiveInteger(payload.prNumber) ? payload.prNumber : undefined;
+	return { headSha: payloadHead, baseSha: payloadBase, round, verdict: payload.verdict, coverage, blocking, prNumber };
+}
+
+export async function listPrComments({ repo, prNumber, token, fetchImpl = fetch }) {
 	assertRepoAndPr(repo, prNumber);
 	if (typeof token !== "string" || token.trim() === "") {
 		throw new CloudReviewError("config_missing", "GITHUB_TOKEN is required");
 	}
-	const marker = `${CLOUD_REVIEW_MARKER_PREFIX} head=${headSha.toLowerCase()} `;
 	const headers = githubHeaders(token.trim());
-	let existingId = null;
-	for (let page = 1; page <= 20 && existingId === null; page += 1) {
+	const comments = [];
+	for (let page = 1; page <= 20; page += 1) {
 		const listUrl = `https://api.github.com/repos/${repo}/issues/${prNumber}/comments?per_page=100&page=${page}`;
 		let response;
 		try {
@@ -387,21 +469,61 @@ export async function postOrUpdatePrComment({
 		if (!response.ok) {
 			throw new CloudReviewError("github_http", `GitHub comment list returned HTTP ${response.status}`);
 		}
-		const comments = await response.json();
-		if (!Array.isArray(comments)) {
+		const pageComments = await response.json();
+		if (!Array.isArray(pageComments)) {
 			throw new CloudReviewError("github_invalid_response", "GitHub comment list is not an array");
 		}
-		for (const comment of comments) {
-			if (
-				comment?.user?.login === GITHUB_BOT_LOGIN &&
-				typeof comment.body === "string" &&
-				comment.body.includes(marker)
-			) {
-				existingId = comment.id;
-				break;
-			}
+		comments.push(...pageComments);
+		if (pageComments.length < 100) break;
+	}
+	return comments;
+}
+
+/** F124: derive the next PR-wide round from existing bot cloud review markers (round omitted ⇒ 1). */
+export async function deriveNextCloudReviewRound({
+	repo,
+	prNumber,
+	token,
+	fetchImpl = fetch,
+	botLogin = GITHUB_BOT_LOGIN,
+}) {
+	const comments = await listPrComments({ repo, prNumber, token, fetchImpl });
+	let maxRound = 0;
+	for (const comment of comments) {
+		if (comment?.user?.login !== botLogin || typeof comment.body !== "string") continue;
+		const marker = parseCloudReviewMarker(comment.body);
+		if (marker) maxRound = Math.max(maxRound, marker.round);
+	}
+	return maxRound + 1;
+}
+
+export async function postOrUpdatePrComment({
+	repo,
+	prNumber,
+	token,
+	body,
+	headSha,
+	round = 1,
+	fetchImpl = fetch,
+}) {
+	assertRepoAndPr(repo, prNumber);
+	if (typeof token !== "string" || token.trim() === "") {
+		throw new CloudReviewError("config_missing", "GITHUB_TOKEN is required");
+	}
+	if (!isPositiveInteger(round)) {
+		throw new CloudReviewError("invalid_input", "round must be a positive integer");
+	}
+	const targetHead = headSha.toLowerCase();
+	const headers = githubHeaders(token.trim());
+	let existingId = null;
+	const comments = await listPrComments({ repo, prNumber, token, fetchImpl });
+	for (const comment of comments) {
+		if (comment?.user?.login !== GITHUB_BOT_LOGIN || typeof comment.body !== "string") continue;
+		const marker = parseCloudReviewMarker(comment.body);
+		if (marker && marker.headSha === targetHead && marker.round === round) {
+			existingId = comment.id;
+			break;
 		}
-		if (comments.length < 100) break;
 	}
 	const endpoint =
 		existingId !== null
@@ -448,6 +570,8 @@ export async function runCloudReview({
 	timeoutMs = DEFAULT_TIMEOUT_MS,
 	maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS,
 	maxDiffChars = DEFAULT_MAX_DIFF_CHARS,
+	round = 1,
+	runId,
 	repo = process.env.GITHUB_REPOSITORY,
 	token = process.env.GITHUB_TOKEN,
 	dryRun = false,
@@ -455,6 +579,9 @@ export async function runCloudReview({
 }) {
 	const headSha = requireFullSha(expectedHead, "expectedHead");
 	const baseSha = requireFullSha(expectedBase, "expectedBase");
+	if (!isPositiveInteger(round)) {
+		throw new CloudReviewError("invalid_input", "round must be a positive integer");
+	}
 	if (!isRecord(view)) throw new CloudReviewError("invalid_input", "PR view must be an object");
 	if (typeof view.headRefOid !== "string" || view.headRefOid.toLowerCase() !== headSha) {
 		throw new CloudReviewError("head_mismatch", "PR head SHA changed while resolving the review; re-trigger required");
@@ -485,11 +612,19 @@ export async function runCloudReview({
 	const parsed = parseModelOutput(modelText);
 	const normalized = normalizeReviewResult(parsed);
 	const result = applyPartialCoverage(normalized, prompt.coverage);
-	const commentBody = renderCloudReviewComment({ meta, result, model, coverage: prompt.coverage });
+	const commentBody = renderCloudReviewComment({ meta, result, model, coverage: prompt.coverage, round, runId });
 	const comment = dryRun
 		? null
-		: await postOrUpdatePrComment({ repo, prNumber, token, body: commentBody, headSha, fetchImpl });
-	return { meta, result, coverage: prompt.coverage, commentBody, comment };
+		: await postOrUpdatePrComment({ repo, prNumber, token, body: commentBody, headSha, round, fetchImpl });
+	return {
+		meta,
+		result,
+		coverage: prompt.coverage,
+		commentBody,
+		comment,
+		round,
+		...(runId !== undefined && String(runId).trim() !== "" ? { runId: String(runId).trim() } : {}),
+	};
 }
 
 function parseArgs(argv) {
@@ -535,6 +670,8 @@ Optional env:
   CLOUD_REVIEW_TIMEOUT_MS     default: ${DEFAULT_TIMEOUT_MS}
   CLOUD_REVIEW_MAX_OUTPUT_TOKENS default: ${DEFAULT_MAX_OUTPUT_TOKENS}
   CLOUD_REVIEW_FOCUS         optional review focus text
+  CLOUD_REVIEW_ROUND         explicit round (empty/missing derives next round from existing PR comments)
+  GITHUB_RUN_ID              Actions run id recorded in the typed payload
 `;
 
 async function main(argv = process.argv.slice(2)) {
@@ -553,6 +690,25 @@ async function main(argv = process.argv.slice(2)) {
 		.map((file) => file.trim())
 		.filter(Boolean);
 	const diff = readFileSync(flags.diff, "utf8");
+	let round;
+	if (process.env.CLOUD_REVIEW_ROUND !== undefined && process.env.CLOUD_REVIEW_ROUND !== "") {
+		round = parsePositiveEnvInt(process.env.CLOUD_REVIEW_ROUND, 1, "CLOUD_REVIEW_ROUND");
+	} else if (
+		typeof process.env.GITHUB_REPOSITORY === "string" &&
+		process.env.GITHUB_REPOSITORY !== "" &&
+		typeof process.env.GITHUB_TOKEN === "string" &&
+		process.env.GITHUB_TOKEN !== "" &&
+		isPositiveInteger(prNumber)
+	) {
+		round = await deriveNextCloudReviewRound({
+			repo: process.env.GITHUB_REPOSITORY,
+			prNumber,
+			token: process.env.GITHUB_TOKEN,
+		});
+	} else {
+		round = 1;
+	}
+	const runId = process.env.GITHUB_RUN_ID?.trim() || undefined;
 	const result = await runCloudReview({
 		prNumber,
 		expectedHead: process.env.CLOUD_REVIEW_EXPECTED_HEAD,
@@ -575,16 +731,25 @@ async function main(argv = process.argv.slice(2)) {
 			DEFAULT_MAX_DIFF_CHARS,
 			"CLOUD_REVIEW_MAX_DIFF_CHARS",
 		),
+		round,
+		runId,
 		repo: process.env.GITHUB_REPOSITORY,
 		token: process.env.GITHUB_TOKEN,
 		dryRun: flags.dryRun === true,
 	});
+	const commentUrl =
+		result.comment?.commentId !== undefined && process.env.GITHUB_REPOSITORY
+			? `https://github.com/${process.env.GITHUB_REPOSITORY}/pull/${prNumber}#issuecomment-${result.comment.commentId}`
+			: undefined;
 	console.log(
 		JSON.stringify({
 			verdict: result.result.verdict,
 			findings: result.result.findings.length,
 			coverage: result.coverage,
+			round: result.round,
+			...(result.runId !== undefined ? { runId: result.runId } : {}),
 			comment: result.comment,
+			...(commentUrl !== undefined ? { commentUrl } : {}),
 		}),
 	);
 	if (flags.dryRun) process.stdout.write(`${result.commentBody}\n`);

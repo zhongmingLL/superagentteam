@@ -14,7 +14,13 @@ import { TaskError } from "./errors.ts";
 // these helpers so the accepted input shape is defined in exactly one place.
 
 export const MAX_WAIT_PREDICATES = 8;
-const WAIT_EXPECTATIONS: readonly TaskWaitExpectation[] = ["merged", "closed", "ci_success", "review_approved"];
+const WAIT_EXPECTATIONS: readonly TaskWaitExpectation[] = [
+	"merged",
+	"closed",
+	"ci_success",
+	"review_approved",
+	"cloud_review_result",
+];
 const REVISION_PATTERN = /^[0-9a-f]{4,64}$/iu;
 
 export interface ParsedTaskWaitInput {
@@ -28,7 +34,7 @@ function fail(message: string): never {
 
 function readExpectation(value: unknown): TaskWaitExpectation {
 	if (typeof value !== "string" || !(WAIT_EXPECTATIONS as readonly string[]).includes(value)) {
-		fail("wait.expect must be merged, closed, ci_success, or review_approved");
+		fail("wait.expect must be merged, closed, ci_success, review_approved, or cloud_review_result");
 	}
 	return value as TaskWaitExpectation;
 }

@@ -3,17 +3,19 @@ feature_ids: [superagentteam/F124]
 related_features: [superagentteam/F089, superagentteam/F095, superagentteam/F100, superagentteam/F101, superagentteam/F108, superagentteam/F122]
 topics: [cloud-review, review, github-actions, pr-tracking, task-wait, merge-gate, design-gate]
 doc_kind: spec
-status: spec
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-26
 updated: 2026-12-26
-source_decision: "operator 2026-12-25/26：梳理 Clowder 本地发起云端 review → 获取结果 → review 通过链路后，要求整理成 Fxxx 设计草案 / Design Gate 方案，按 G1–G3 给出契约与接口"
+source_decision: "operator 2026-12-25/26：梳理 Clowder 本地发起云端 review → 获取结果 → review 通过链路后，要求整理成 Fxxx 设计草案 / Design Gate 方案，按 G1–G3 给出契约与接口；2026-12-26 operator 确认 D2=B（cloud 在 exact HEAD / complete / approved / round < 5 时可作独立 review 源），D1/D3/D4 按推荐实现"
 ---
 
 # F124: Cloud review loop — 本地发起、typed 结果与合入门禁闭环
 
-> **Status: spec（design gate draft-for-review）。** 本文只做设计、契约与验收定义；
-> Design Gate 确认 D1–D4 后才写产品代码。
+> **Status: implemented（2026-12-26）。** Design Gate 已确认：D2 = **B**（operator 2026-12-26），
+> D1（本地触发 + `Cloud Review` check）、D3（parser + PR tracking `cloudReview` + wait）、
+> D4（round ≥ 5 封板）按技术推荐实现。实现与验证证据见
+> [Implementation Notes](#implementation-notes-2026-12-26)。
 >
 > **Mandatory pre-read**：`docs/architecture/0005-thread-first-runtime.md`、
 > `docs/architecture/0007-a2a-runtime-chain.md`、
@@ -22,7 +24,7 @@ source_decision: "operator 2026-12-25/26：梳理 Clowder 本地发起云端 rev
 > F095/F100/F101/F108/F122 现状。本 feature 不另造 review 账本、不替代 F108
 > 的 local review protocol，也不改变 F122 的只读 / 冻结 diff / 最小权限安全边界。
 >
-> **基线**：SAT `origin/superagentteam-work` @ `7d6277694`；Clowder 只读 checkout @ `e30a5c696`。
+> **基线**：SAT `origin/superagentteam-work` @ `c98c500b8`；Clowder 只读 checkout @ `e30a5c696`。
 
 ## 0. 结论先行
 
@@ -36,6 +38,20 @@ source_decision: "operator 2026-12-25/26：梳理 Clowder 本地发起云端 rev
    F100 wait / TaskEvent 通道；无 DB migration，回滚 = revert 提交。
 4. **D2（cloud 能否作为独立 review 源）是唯一需要 operator 拍板的政策题；**
    D1/D3/D4 都有明确技术推荐，可自决。
+
+## Design Gate Decision（2026-12-26）
+
+operator 在 thread `thread_mxxcugk4m4doyd9d` 确认：
+
+- **D1（本地触发 + `Cloud Review` check 可观测）**：做。
+- **D2（cloud 能否作独立 review 源）**：**B** — 风险路由明确选择 context-blind 时，
+  满足 exact HEAD + `coverage: complete` + `verdict: approved`（无 blocking P1/P2）+
+  未封板（round < 5）的 cloud 结果可满足独立 review 源；封板 / partial / 不可用时仍回
+  F108 本地有状态 reviewer。`checks.reviewApproved` 仍只由 F108 本地 approved verdict 写入。
+- **D3（daemon parser + PR tracking `cloudReview` + `cloud_review_result` wait）**：做。
+- **D4（round ≥ 5 机器封板）**：做；假阳性 >50% v1 仍人判。
+
+实现按上述决定落地，无 DB migration、无新 A2A tool。
 
 ## 1. Why
 
@@ -287,7 +303,7 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
 | # | 决定 | 推荐 | 备选 / 代价 | 可逆性 |
 |---|---|---|---|---|
 | D1 | 触发与可见性：新增本地触发 CLI + `Cloud Review` check-run（success=已产出，不等于 approved） | **推荐：做**。解决“没接单/在跑/失败”不可见；保留 label/dispatch 兼容 | 不做：继续手动 label/dispatch + 人看 Actions，失败易漏 | 高（repo-level workflow/script） |
-| D2 | cloud 能否作为独立 review 源：B 允许 context-blind 选中时 cloud clean exact-HEAD 满足独立源；封板/partial/不可用时回本地 reviewer | **推荐：B**（Clowder 对齐，cloud 才能“review 通过”） | A：保持 F122“cloud 永远 advisory + 本地终审”；更保守但“cloud 通过”仍需本地猫 | 高（策略/门禁规则，可改回 A） |
+| D2 | cloud 能否作为独立 review 源：B 允许 context-blind 选中时 cloud clean exact-HEAD 满足独立源；封板/partial/不可用时回本地 reviewer | **已定：B**（operator 2026-12-26；Clowder 对齐，cloud 才能“review 通过”） | A：保持 F122“cloud 永远 advisory + 本地终审”；更保守但“cloud 通过”仍需本地猫 | 高（策略/门禁规则，可改回 A） |
 | D3 | 结果消费：daemon 解析 typed comment + PR tracking `cloudReview` 状态 + `cloud_review_result` wait | **推荐：做**。让结果可等、可读、可进 merge-gate，不靠人翻评论 | 不做：继续手读 PR comment；等待只能靠通用评论唤醒 | 高（additive JSON + wait predicate） |
 | D4 | 封板：round 计数机器化，round ≥ 5 强制 sealed 并回本地有状态 reviewer；假阳性 >50% v1 仍人判 | **推荐：做 round 阈值** | 全保留 skill 判断：仍可能无限 re-trigger；假阳性机器化留后续 | 高（触发脚本 + 状态派生） |
 
@@ -301,23 +317,23 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
 
 ## 6. Acceptance Criteria（proposed）
 
-- [ ] AC-1（G1）：`cloud-review:trigger` 对同 PR/head 在跑时返回 `already_running`、clean 已有时
+- [x] AC-1（G1）：`cloud-review:trigger` 对同 PR/head 在跑时返回 `already_running`、clean 已有时
   `already_reviewed`（`--force` 可新一轮）；workflow 产出 `Cloud Review` check（queued →
   completed）；缺 secret/provider 失败/输出非法/head 移动 → check failure 且不写 verdict comment。
-- [ ] AC-2（G1/comment）：`sat-cloud-review@v1` 增加 `round`/`runId`；同 `(head, round)` 重试更新
+- [x] AC-2（G1/comment）：`sat-cloud-review@v1` 增加 `round`/`runId`；同 `(head, round)` 重试更新
   同一条 comment，新 round 新建 comment（历史保留）；旧 comment 无 round 仍可按 round 1 读取。
-- [ ] AC-3（G2）：daemon parser 严格校验 bot / marker / exact head / base / schema / verdict-findings
+- [x] AC-3（G2）：daemon parser 严格校验 bot / marker / exact head / base / schema / verdict-findings
   一致性；`partial` 合法但不可放行；非 bot / 坏 JSON / 旧 head 被忽略不崩 poller；脚本输出与
   daemon parser 的 fixture 契约测试通过。
-- [ ] AC-4（G2）：PR tracking `PrAutomationState.cloudReview` additive 更新（无 migration），新结果
+- [x] AC-4（G2）：PR tracking `PrAutomationState.cloudReview` additive 更新（无 migration），新结果
   只唤醒 owner 一次且含 verdict/coverage/round/blocking 数/comment URL；不再走通用截断 comment 唤醒。
-- [ ] AC-5（G2/wait）：`github_pr` wait 支持 `cloud_review_result`；baseline 冻结同 head 的
+- [x] AC-5（G2/wait）：`github_pr` wait 支持 `cloud_review_result`；baseline 冻结同 head 的
   commentId/round；旧 head 结果不匹配；观测失败 fail closed；一次性 outcome + TaskEvent 语义。
-- [ ] AC-6（G3）：merge-gate 读取 `cloudReview` 并核 exact head / coverage / verdict / provenance；
-  D2 选择（A 或 B）按决定生效；`checks.reviewApproved` 仍只由 F108 本地 verdict 写入。
-- [ ] AC-7（G3/封板）：round ≥ 5 派生 `sealed`；正常 trigger 返回 `blocked`（显式 override 除外）；
+- [x] AC-6（G3）：merge-gate 读取 `cloudReview` 并核 exact head / coverage / verdict / provenance；
+  D2=B 生效（满足条件时 cloud 可满足独立 review 源）；`checks.reviewApproved` 仍只由 F108 本地 verdict 写入。
+- [x] AC-7（G3/封板）：round ≥ 5 派生 `sealed`；正常 trigger 返回 `blocked`（显式 override 除外）；
   merge-gate 看到 sealed 强制本地有状态 reviewer exact-HEAD final review，不再 re-trigger cloud。
-- [ ] AC-8：文档 / skill（request-review / merge-gate / develop-sop 如适用）与 F124/BACKLOG/README
+- [x] AC-8：文档 / skill（request-review / merge-gate / develop-sop 如适用）与 F124/BACKLOG/README
   同步；测试（scripts + daemon + contract）全绿；无 DB migration / 无新 A2A tool / 无破坏 F122 安全边界。
 
 ## AC-E2E（0021；planned）
@@ -367,12 +383,42 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
 
 ## 11. Open Questions
 
-- D2 最终选 A 还是 B（建议 B）。
+- ~~D2 最终选 A 还是 B~~ → **已定 B（operator 2026-12-26）**。
 - `cloud-review:trigger` 是否同时保留 label 触发作为便捷入口（建议保留兼容，但 canonical
   入口为 CLI + workflow_dispatch；round 由 workflow/脚本统一）。
 - 首次 live dogfood 的 provider/model 与成本上限由 operator 配置，代码不预设模型名。
 - 是否后续把 cloudReview chip 显示到 Hub Tasks 卡 / PR 卡（当前 non-goal，task DTO 已有数据）。
 - 假阳性率 >50% 是否后续用结构化 disposition 工具机器化（当前 v1 只机器化 round 阈值）。
+
+---
+
+## Implementation Notes (2026-12-26)
+
+- **G1 触发与可观测**：`scripts/superagentteam/cloud-review-trigger.mjs`（`package.json`
+  `cloud-review:trigger`；`--pr` / `--repo` / `--focus` / `--force` / `--dry-run` /
+  `--override-seal`；同 PR+HEAD 在跑 → `already_running`，同 HEAD clean →
+  `already_reviewed`，round ≥ 5 → `blocked`）；`.github/workflows/cloud-review.yml` 增
+  `checks: write` 与 `Cloud Review` check（queued → in_progress → completed；success 只表示
+  产出，failure fail closed 且不写 verdict comment）。
+- **G1 评论轮次**：`scripts/superagentteam/cloud-review.mjs` 增 `round` / `runId` 与
+  marker `<!-- sat-cloud-review:v1 head=<sha> base=<sha> round=<n> -->`；同 `(head, round)`
+  更新原 comment，新 round 追加新 comment；缺 `CLOUD_REVIEW_ROUND` 时从已有 bot marker 推导。
+- **G2 解析与状态**：shared `CloudReviewResultV1` / `PrCloudReviewState`（`packages/superagentteam-shared/src/types/cloud-review.ts`）；
+  daemon parser `packages/superagentteam-daemon/src/domains/cloud-review/parse.ts` 严格校验
+  bot / marker / exact head / base / schema / verdict-findings / round；PR tracking 写
+  `PrAutomationState.cloudReview` 并只在该结果新出现时结构化唤醒 owner 一次（协议评论不再走通用截断
+  评论唤醒）；`github_pr` wait 增 `cloud_review_result`（baseline 冻结同 HEAD 的
+  `commentId`/`round`；旧 HEAD / 旧结果不匹配；状态-only wait 不抓评论；观测失败 fail closed）。
+- **G3 门禁**：`superagentteam-merge-gate` / `superagentteam-request-review` / `sop/develop-sop.md` /
+  `0022` §6.3 同步 D2=B 与 `cloudReview` 消费规则；round ≥ 5 派生 `sealed`；`checks.reviewApproved`
+  写入路径未改（仍仅 F108 本地 verdict）。
+- **测试**：`scripts/superagentteam/cloud-review.test.mjs`（10）、
+  `scripts/superagentteam/cloud-review-trigger.test.mjs`（6）、
+  `packages/superagentteam-daemon/test/f124-cloud-review-loop.test.ts`（10：真实脚本
+  `renderCloudReviewComment` → daemon parser 契约 + PR tracking + wait + sealed）；相关既有测试
+  `f094/f095/f096/f100/f101/f108` 与 `test:scripts` 通过；无 migration / 无新 A2A tool / 无 F122
+  安全边界变化。
+- **PR / CI**：待 PR 合入后回填。
 
 ---
 

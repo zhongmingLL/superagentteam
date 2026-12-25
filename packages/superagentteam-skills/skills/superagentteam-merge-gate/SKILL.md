@@ -9,7 +9,8 @@ triggers: ["合入", "merge", "准备 merge", "merge gate", "PR 合入"]
 合入不是“PR 开了就合”，也不是“review 说了 approve 就合”。先确认五条同时成立：
 
 1. PR / 变更说明写清五轴风险（行为 / 数据 / 安全 / 契约 / 不可逆），以及所选的验证和 review 来源。
-2. 代码 / 第一方执行面改动至少有一个非作者独立 review verdict 覆盖本次变更；docs / 机械 fast lane 按规则并记录理由。
+2. 代码 / 第一方执行面改动至少有一个非作者独立 review verdict 覆盖本次变更（本地 F108 verdict，或
+   D2=B 下满足条件的 context-blind cloud review，见下文）；docs / 机械 fast lane 按规则并记录理由。
 3. 所有 P1 / P2 已修复，并由提出 finding 的 active source 覆盖。
 4. Feature / BACKLOG 真相不过度声称；变更集与实际文件、声明的结果一致。
 5. 验证与影响面匹配。纯文档做文档检查；窄改跑受影响检查；targeted 覆盖不了跨包 / 门禁链风险时才跑全量。
@@ -68,7 +69,7 @@ triggers: ["合入", "merge", "准备 merge", "merge gate", "PR 合入"]
 | # | 检查 | 失败动作 |
 |---|---|---|
 | E1 | 当前 HEAD === PR `headRefOid` | 先 push 未推提交 / 重新核对 |
-| E2 | review 覆盖当前 HEAD，或有可证明 continuity；cloud review 需 `github-actions[bot]` comment marker 的 head === PR `headRefOid` 且 `coverage` 完整 | 补 continuity / 重新触发 cloud review，或回 active reviewer |
+| E2 | review 覆盖当前 HEAD，或有可证明 continuity。cloud review：读 PR tracking task 的 `automationState.cloudReview`（或同口径解析 `github-actions[bot]` comment），核对 `headSha === headRefOid`、`coverage === "complete"`、`verdict === "approved"`、`findingCounts.blocking === 0`、`sealed === false`（round < 5），并核对 `commentId` / `commentUrl` / `runId` provenance | 补 continuity / 重新触发 cloud review（`npm run cloud-review:trigger -- --pr N`），或回 active local reviewer |
 | E3 | reviewer 非作者；`acceptedSourceRef` / `acceptedRevision` 闭合 | 补 provenance，不猜 |
 | E4 | verdict 为 approve；P1/P2 全关闭；P3 有 disposition | 先修 / 补处置 |
 | E5 | 风险匹配的验证已真实运行，命令、exit code、覆盖 claim 记录在 PR | 先跑受影响检查 |
@@ -86,14 +87,31 @@ re-review → 新 report → SHA 又变。review 请求信在 reviewer 开审前
 “0 P1/P2”当成不动点。同一 PR 外部 review 达到 5 轮，或单轮假阳性（stale
 重放 / 已修重报）>50% → 处理完当前轮全部 finding 后强制封板：不再 re-trigger
 外部 review，交本地有状态 reviewer 对最终 SHA 做 final review（核 pushback
-成立性 + 全 diff continuity），放行即 merge。外部 review 是辅助信号，不是
-终局确权者。
+成立性 + 全 diff continuity），放行即 merge。未封板且满足 D2=B 条件时 cloud 结果可作
+独立源；命中封板后它不再是终局确权者，必须交本地有状态 reviewer。
 
-当前 cloud source 为 `Cloud context-blind review`（`cloud-review` label /
-`workflow_dispatch`）：消费 PR comment marker
-`<!-- sat-cloud-review:v1 head=<sha> base=<sha> -->` 与 fenced
-`sat-cloud-review@v1` JSON，核对 bot 作者、exact head、coverage；`partial` 不能当
-完整放行；P1/P2 + fix 必须关闭或带证据 pushback。
+当前 cloud source 为 `Cloud context-blind review`：canonical 触发是
+`npm run cloud-review:trigger -- --pr <owner/repo#N|url|number>`（返回 `triggered` /
+`already_running` / `already_reviewed` / `blocked`；`--force` 才开新一轮 round；round ≥ 5
+封板后默认 `blocked`，仅 operator 可 `--override-seal`）；`cloud-review` label /
+`workflow_dispatch` 保留兼容。PR 上的 `Cloud Review` check 绿只表示 review 已产出，**不是
+approve / 可合入**。
+
+消费 PR comment marker `<!-- sat-cloud-review:v1 head=<sha> base=<sha> round=<n> -->`
+（`round` 可缺省，旧结果按 1 读）与 fenced `sat-cloud-review@v1` JSON；PR tracking 已将其
+解析为 PR task `automationState.cloudReview`（verdict / coverage / round / `findingCounts` /
+comment URL / `sealed`），merge-gate 直接读该投影并核对 exact head、coverage、verdict、
+provenance；`partial` 不能当完整放行；P1/P2 + fix 必须关闭或带证据 pushback。
+
+**Design Gate D2=B（operator 2026-12-26）：** 风险路由明确选择 context-blind 时，满足
+exact HEAD + `coverage: complete` + `verdict: approved`（无 blocking P1/P2）+ 未封板
+（round < 5）的 cloud 结果可以满足“独立 review 源”要求；否则仍要求本地有状态 reviewer 的
+F108 exact-HEAD 终审。`checks.reviewApproved` 仍只由 F108 本地 approved verdict 写
+`verified`，cloud 结果不写入该字段。
+
+证据 Manifest / PR body 增记 `cloudReviewSha` / `cloudReviewRound` / `cloudReviewCoverage`
+与 `cloudReviewCommentId`；封板（`cloudReview.sealed === true` 或 round ≥ 5）后停止
+re-trigger，强制转本地有状态 reviewer final exact-HEAD review。
 
 **MS-MERGE-5：循环驱动指令改写。** 拉闸第一动作是改写持久化指令里的
 “0 P1/P2 → merge”类无不动点条件（PR tracking / hold / 任务说明）；只改修法

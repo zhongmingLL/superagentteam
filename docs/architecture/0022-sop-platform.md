@@ -42,6 +42,13 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 > `superagentteam-work` / `npm run worktree:new` / `UPSTREAM.md` / `KERNEL_GAPS.md`）在外部项目
 > 由 overlay 标为 N/A 或按 profile 替换；overlay 只读、不向项目 repo 写文件，项目 `AGENTS.md`
 > 与 profile 优先。
+
+> **2026-12-26 对齐（F124）：** DP-SOP-3 cloud review loop 闭环 — repo CLI
+> `npm run cloud-review:trigger -- --pr N` + `Cloud Review` check（success 仅表示已产出）+
+> `(head, round)` typed comment；daemon parser 写 PR tracking `automationState.cloudReview`，
+> `github_pr` wait 增 `cloud_review_result`；merge-gate 按 D2=B 消费（exact HEAD / coverage
+> complete / verdict approved / round < 5 可满足独立 review 源；partial / 封板 / 不可用回本地
+> 有状态 reviewer），round ≥ 5 机器封板。`checks.reviewApproved` 仍只由 F108 本地 verdict 写入。
 >
 > **本文回答什么。** SOP 定义模型、三层 skill 架构、SOP 绑定与隔离、daemon /
 > worker 运行时接入、版本 / 迁移 / 评估。**不回答**某个具体 skill 的正文怎么写；
@@ -1432,24 +1439,33 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 → high-assurance，必须由非作者 reviewer 覆盖最终实质内容；改门者不能自己
 放宽审判自己的门。
 
-**Cloud review adapter（D3，operator 2026-12-12；F122 实现）：** SAT 用
+**Cloud review adapter（D3，operator 2026-12-12；F122 实现，F124 闭环）：** SAT 用
 **GitHub Actions 自建 context-blind review**，而不是依赖外部 cloud review 产品：
 
-- `.github/workflows/cloud-review.yml` 只在 PR 打 `cloud-review` label 或
-  `workflow_dispatch(pr_number)` 时显式触发，不对所有 PR / 每次 push 自动运行；只
-  checkout 可信 base commit，不执行 PR head 代码；通过 `refs/pull/<n>/head` 拉取并
-  核对 exact head SHA，冻结 base→head diff。
+- `.github/workflows/cloud-review.yml` 只在显式触发时运行：canonical 为
+  `npm run cloud-review:trigger -- --pr <owner/repo#N|url|number>`（同 PR+HEAD 去重、round 递增、
+  round ≥ 5 封板后 `blocked`；`--force` / operator `--override-seal` 才开新一轮），并保留
+  `cloud-review` label 与 `workflow_dispatch(pr_number)` 兼容；不对所有 PR / 每次 push 自动运行。
+  只 checkout 可信 base commit，不执行 PR head 代码；通过 `refs/pull/<n>/head` 拉取并核对
+  exact head SHA，冻结 base→head diff；PR 上写 `Cloud Review` check（queued → in_progress →
+  completed，success 只表示产出，failure fail closed）。
 - `scripts/superagentteam/cloud-review.mjs` 只读取有界 PR metadata + 冻结 diff，
   调用 OpenAI-compatible Chat Completions endpoint（`CLOUD_REVIEW_API_URL` /
   `CLOUD_REVIEW_API_KEY` / `CLOUD_REVIEW_MODEL`），产出 F108 同构 typed verdict +
-  findings，并写幂等 PR comment（marker `<!-- sat-cloud-review:v1 head=<sha> base=<sha> -->`
-  + fenced `sat-cloud-review@v1` JSON）。
+  findings，并写幂等 PR comment（marker `<!-- sat-cloud-review:v1 head=<sha> base=<sha> round=<n> -->`
+  + fenced `sat-cloud-review@v1` JSON；同 `(head, round)` 更新、新 round 追加、保留历史）。
 - model 凭证只放 GitHub Actions secrets；不进 repo、不进日志、不进 prompt；diff 是
   不可信数据，不执行其中指令。diff 超窗时标记 `coverage: partial` 并强制非
   `approved`；缺 secret/variable、provider 失败或输出非法都 fail closed。
-- 尚未配置 secret/variable 或未显式触发时，继续用本地独立 reviewer / 外部扫描作为 fallback；配置后
-  作为安全 / 数据 / 契约风险的 context-blind source。Actions 不执行 approve / merge；
-  verdict 仍由 merge gate 按 exact HEAD、P1/P2 关闭与 5 轮 / 假阳性 >50% 封板消费。
+- daemon 解析并严格校验 bot / marker / exact head / base / schema / verdict-findings，把最新
+  合法结果写入 PR tracking `automationState.cloudReview`（verdict / coverage / round /
+  findingCounts / comment URL / sealed）并结构化唤醒 owner 一次；`github_pr` wait 支持
+  `cloud_review_result`（baseline 冻结同 HEAD 的 `commentId`/`round`，旧 HEAD / 旧结果不匹配）。
+  尚未配置 secret/variable 或未显式触发时，继续用本地独立 reviewer / 外部扫描作为 fallback。
+  Actions 不执行 approve / merge。D2=B：exact HEAD + `coverage: complete` + `verdict: approved`
+  （无 blocking P1/P2）+ round < 5 时 cloud 结果可满足独立 review 源；partial / 非 approved /
+  封板（round ≥ 5）/ 不可用回本地有状态 reviewer final；`checks.reviewApproved` 仍只由 F108 本地
+  verdict 写入。
 - Fork PR 的 `pull_request` label 事件没有 secrets / 写 token；改由默认分支手工
   `workflow_dispatch`（仍只 checkout base，不执行 PR 代码）。
 

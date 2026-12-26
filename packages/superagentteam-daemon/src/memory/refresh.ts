@@ -14,6 +14,7 @@ const execFileAsync = promisify(execFile);
 export interface MemoryRefreshRunInput {
 	readonly root: string;
 	readonly projectPath?: string;
+	readonly installationRoot?: string;
 	readonly dataDir?: string;
 	readonly memoryDbPath: string;
 	readonly sources: readonly MemoryIndexSource[];
@@ -31,6 +32,7 @@ export interface MemoryRefreshRunInfo {
 export interface MemoryRefreshOptions {
 	readonly root: string;
 	readonly projectPath?: string;
+	readonly installationRoot?: string;
 	readonly dataDir?: string;
 	readonly memoryDbPath?: string;
 	readonly debounceMs?: number;
@@ -69,6 +71,7 @@ async function defaultRunner(input: MemoryRefreshRunInput): Promise<void> {
 			"memory",
 			"index",
 			...(input.projectPath ? ["--project-path", input.projectPath] : ["--repo", input.root]),
+			...(input.installationRoot ? ["--installation-root", input.installationRoot] : []),
 			"--memory-db",
 			input.memoryDbPath,
 			"--scope",
@@ -134,6 +137,7 @@ export class MemoryRefreshService {
 				await this.runner({
 					root: this.options.root,
 					...(this.options.projectPath ? { projectPath: this.options.projectPath } : {}),
+					...(this.options.installationRoot ? { installationRoot: this.options.installationRoot } : {}),
 					...(this.options.dataDir ? { dataDir: this.options.dataDir } : {}),
 					memoryDbPath,
 					sources: this.sources,
@@ -200,6 +204,7 @@ export class ProjectMemoryRefreshManager {
 		const service = new MemoryRefreshService({
 			root: target.root,
 			projectPath: target.root,
+			...(this.options.installationRoot ? { installationRoot: this.options.installationRoot } : {}),
 			dataDir: this.options.dataDir,
 			memoryDbPath: target.dbPath,
 			...(this.options.debounceMs !== undefined ? { debounceMs: this.options.debounceMs } : {}),

@@ -291,6 +291,7 @@ describe("F123 project identity + memory isolation", () => {
 		expect(calls[0]).toMatchObject({
 			root: identity.root,
 			projectPath: identity.root,
+			installationRoot,
 			memoryDbPath: resolveProjectMemoryDbPath(dataDir, identity.projectId),
 		});
 		const homeRan = await manager.runNow(installationRoot, "manual");
@@ -299,6 +300,7 @@ describe("F123 project identity + memory isolation", () => {
 		expect(calls[1]).toMatchObject({
 			root: resolveProjectIdentity(installationRoot).root,
 			projectPath: resolveProjectIdentity(installationRoot).root,
+			installationRoot,
 			memoryDbPath: join(dataDir, "memory.db"),
 		});
 		manager.schedule(project, "session_seal");

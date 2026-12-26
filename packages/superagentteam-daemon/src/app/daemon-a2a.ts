@@ -15,7 +15,7 @@ import {
 import type { WorkerSpawnPort } from "../domains/workers/pool.ts";
 import { F018Database } from "../infrastructure/db/database.ts";
 import type { ChangeBus } from "../infrastructure/events/bus.ts";
-import { MemoryRefreshService } from "../memory/refresh.ts";
+import { ProjectMemoryRefreshManager } from "../memory/refresh.ts";
 import type { RuntimeTelemetry } from "../observability/runtime-telemetry.ts";
 import type { A2ALog } from "../shared/a2a-log.ts";
 import { envValue } from "../shared/env.ts";
@@ -88,7 +88,7 @@ export class A2ADaemonControlPlane {
 	readonly registry: AgentRegistry;
 	readonly runtime: A2ARuntime;
 	readonly controlSocket: string;
-	readonly memoryRefresh: MemoryRefreshService;
+	readonly memoryRefresh: ProjectMemoryRefreshManager;
 	private readonly ownsDatabase: boolean;
 	private readonly clock: () => number;
 	private readonly changeBus?: ChangeBus;
@@ -136,9 +136,10 @@ export class A2ADaemonControlPlane {
 			);
 		}
 		this.controlSocket = options.controlSocketPath ?? defaultA2AControlSocketPath(options.dataDir);
-		this.memoryRefresh = new MemoryRefreshService({
-			root: options.installationRoot ?? options.dataDir,
+		const installationRoot = options.installationRoot ?? options.dataDir;
+		this.memoryRefresh = new ProjectMemoryRefreshManager({
 			dataDir: options.dataDir,
+			installationRoot,
 			onError: (error) => this.recordLoopError(error),
 		});
 		const accountStore = new AccountStore({
@@ -166,6 +167,7 @@ export class A2ADaemonControlPlane {
 				registry: this.registry,
 				spawn,
 				dataDir: options.dataDir,
+				installationRoot,
 				controlSocketPath: this.controlSocket,
 				clock: this.clock,
 				processStartedAt: options.processStartedAt ?? this.clock(),
@@ -175,7 +177,13 @@ export class A2ADaemonControlPlane {
 				onQueueAdmitted: () => {
 					void this.requestDrain();
 				},
-				onSessionSealed: () => this.memoryRefresh.schedule("session_seal"),
+				onSessionSealed: (session) => {
+					const projectPath = this.threadProjectPath(session.threadId);
+					if (projectPath) this.memoryRefresh.schedule(projectPath, "session_seal");
+				},
+				onProjectGovernanceChanged: (projectPath) => {
+					this.memoryRefresh.schedule(projectPath, "project_governance");
+				},
 				changeBus: options.changeBus,
 				telemetry: options.telemetry,
 				...(options.log ? { log: options.log } : {}),
@@ -188,6 +196,19 @@ export class A2ADaemonControlPlane {
 			);
 		}
 		this.runtime = runtime;
+	}
+
+	private threadProjectPath(threadId: string): string | null {
+		try {
+			const row = this.database.db
+				.prepare("SELECT project_path FROM threads WHERE id = ? AND deleted_at IS NULL")
+				.get(threadId) as { project_path?: string } | undefined;
+			const projectPath = row?.project_path?.trim();
+			if (!projectPath || projectPath === "default") return null;
+			return projectPath;
+		} catch {
+			return null;
+		}
 	}
 
 	async start(): Promise<void> {
@@ -215,7 +236,7 @@ export class A2ADaemonControlPlane {
 			this.runtime.taskWatcher.start();
 			this.runtime.taskNudge.start();
 			this.started = true;
-			this.memoryRefresh.schedule("boot");
+			this.memoryRefresh.scheduleKnownProjects(this.database.db, "boot");
 			this.sweepWorkerDirs();
 			this.drainTimer = setInterval(() => {
 				void this.tick().catch((error) => this.recordLoopError(error));

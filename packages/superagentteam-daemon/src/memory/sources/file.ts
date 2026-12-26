@@ -13,6 +13,7 @@ import { evaluateMemoryPath, isAllowedEvidenceFile } from "../redaction.ts";
 
 const ROOT_EVIDENCE_FILES = [
 	"AGENTS.md",
+	"BACKLOG.md",
 	"SUPERAGENTTEAM.md",
 	"CODETEAM.md",
 	"README.md",

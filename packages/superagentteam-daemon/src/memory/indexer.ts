@@ -41,6 +41,8 @@ export interface MemoryIndexOptions {
 	readonly sources?: readonly MemoryIndexSource[];
 	/** F109: optional owner filter for message/session sources (threads.created_by). */
 	readonly userId?: string;
+	/** F123: optional project thread filter; undefined = all threads, [] = no message/session sources. */
+	readonly threadIds?: readonly string[];
 }
 
 export interface IndexErrorSummary {
@@ -355,7 +357,10 @@ export class MemoryIndexer {
 
 			if (sources.includes("message")) {
 				const controlDb = this.options.controlDb!;
-				const threads = listVisibleThreads(controlDb, this.options.userId);
+				const allowedThreadIds = this.options.threadIds ? new Set(this.options.threadIds) : null;
+				const threads = listVisibleThreads(controlDb, this.options.userId).filter(
+					(thread) => allowedThreadIds === null || allowedThreadIds.has(thread.id),
+				);
 				const visibleThreadIds = new Set(threads.map((thread) => thread.id));
 				const existingByThread = new Map<string, string[]>();
 				for (const anchor of existingAnchors("message")) {
@@ -405,7 +410,10 @@ export class MemoryIndexer {
 
 			if (sources.includes("session")) {
 				const controlDb = this.options.controlDb!;
-				const artifacts = listVisibleSessionArtifacts(controlDb, this.options.userId);
+				const allowedThreadIds = this.options.threadIds ? new Set(this.options.threadIds) : null;
+				const artifacts = listVisibleSessionArtifacts(controlDb, this.options.userId).filter(
+					(row) => allowedThreadIds === null || allowedThreadIds.has(row.thread_id),
+				);
 				const seenSession = new Set<string>();
 				const skippedAnchors: string[] = [];
 				let lastSealedAt = 0;

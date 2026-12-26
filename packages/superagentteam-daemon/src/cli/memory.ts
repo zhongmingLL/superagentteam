@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { type ProjectIdentity, resolveProjectIdentity } from "../domains/workspace/project-identity.ts";
 import type {
 	Coverage,
 	EvidenceKind,
@@ -11,6 +12,7 @@ import type {
 import { type MemoryDatabase, openMemoryDatabase, resolveMemoryDatabasePath } from "../memory/database.ts";
 import { MemoryError } from "../memory/errors.ts";
 import { MemoryIndexer } from "../memory/indexer.ts";
+import { listProjectThreadIds, resolveProjectMemoryScope } from "../memory/project-scope.ts";
 import { MemoryService } from "../memory/service.ts";
 import { envValue, resolveDataDir } from "../shared/env.ts";
 import { flag, option, options, type ParsedArgs, parseArgs } from "./args.ts";
@@ -43,7 +45,20 @@ function dataDir(args: ParsedArgs): string {
 }
 
 function memoryPath(args: ParsedArgs): string {
-	return resolveMemoryDatabasePath({ path: option(args, "memory-db"), dataDir: dataDir(args) });
+	const data = dataDir(args);
+	const explicit = option(args, "memory-db");
+	if (explicit) return resolveMemoryDatabasePath({ path: explicit, dataDir: data });
+	const projectPath = option(args, "project-path");
+	if (projectPath) {
+		const installationRoot =
+			option(args, "installation-root") ?? envValue(process.env, "INSTALLATION_ROOT") ?? process.cwd();
+		const scope = resolveProjectMemoryScope(projectPath, { dataDir: data, installationRoot });
+		if (!scope) {
+			throw new MemoryError("invalid_input", `invalid --project-path: ${projectPath}`);
+		}
+		return scope.dbPath;
+	}
+	return resolveMemoryDatabasePath({ dataDir: data });
 }
 
 function syntheticCoverage(reason: string): Coverage {
@@ -154,7 +169,13 @@ export function runMemoryCommand(argv: readonly string[]): number {
 	const [subcommand] = args.positionals;
 	if (!subcommand || subcommand === "help") {
 		writeLine("usage: superagentteam memory <index|status|recall|read|trigger> [options]");
-		writeLine("  index options: --repo <dir> --scope file|message|session|all --full --redact-secrets");
+		writeLine(
+			"  index options: --repo <dir> | --project-path <dir> --scope file|message|session|all --full --redact-secrets",
+		);
+		writeLine(
+			"  project-scoped commands accept --project-path <dir> (isolated per-project memory.db; installation project uses home memory.db)",
+		);
+		writeLine("  use --installation-root <dir> or SUPERAGENTTEAM_INSTALLATION_ROOT to identify the home project");
 		return 0;
 	}
 	if (subcommand === "index") return runIndex(args, json);
@@ -167,7 +188,20 @@ export function runMemoryCommand(argv: readonly string[]): number {
 
 function runIndex(args: ParsedArgs, json: boolean): number {
 	const data = dataDir(args);
-	const root = option(args, "repo") ?? process.cwd();
+	const projectPath = option(args, "project-path");
+	let projectIdentityValue: ProjectIdentity | null = null;
+	let root = option(args, "repo") ?? process.cwd();
+	if (projectPath) {
+		try {
+			projectIdentityValue = resolveProjectIdentity(projectPath);
+			root = projectIdentityValue.logicalRoot;
+		} catch (error) {
+			throw new MemoryError(
+				"invalid_input",
+				`invalid --project-path: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+	}
 	const path = memoryPath(args);
 	const scope = parseScope(args);
 	const controlPath = join(data, "f018.db");
@@ -195,6 +229,10 @@ function runIndex(args: ParsedArgs, json: boolean): number {
 	try {
 		controlDb = hasControl && sources.some((source) => source !== "file") ? new DatabaseSync(controlPath) : null;
 		if (controlDb) controlDb.exec("PRAGMA busy_timeout = 5000");
+		const threadIds =
+			projectIdentityValue && controlDb && sources.some((source) => source === "message" || source === "session")
+				? listProjectThreadIds(controlDb, projectIdentityValue.projectId)
+				: undefined;
 		const summary = new MemoryIndexer(memory, {
 			root,
 			dataDir: data,
@@ -202,6 +240,7 @@ function runIndex(args: ParsedArgs, json: boolean): number {
 			secretMode: flag(args, "redact-secrets") ? "redact" : "skip",
 			sources,
 			...(controlDb ? { controlDb } : {}),
+			...(threadIds !== undefined ? { threadIds } : {}),
 		}).run();
 		if (json) writeJson({ memoryDb: path, ...summary });
 		else {

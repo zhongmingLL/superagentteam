@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.12.0",
+    "version": "0.13.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -145,7 +145,7 @@ export const SOP_DEFINITIONS = {
         "severity": "blocker",
         "predicate": {
           "type": "manual_only",
-          "reason": "F 编号 / feature 路径是 SAT 项目 overlay 约定；v1 由 architect / reviewer 对照项目 profile / AGENTS.md 与 BACKLOG / docs/features 人工核对。"
+          "reason": "F 编号按项目局部编号（不同项目可各自 F001）；v1 由 architect / reviewer 对照当前项目 profile / AGENTS.md 与 BACKLOG / docs/features 人工核对。"
         }
       },
       {
@@ -175,7 +175,7 @@ export const SOP_DEFINITIONS = {
         "severity": "blocker",
         "predicate": {
           "type": "manual_only",
-          "reason": "复用适用性与 divergence 是语义判断；SAT 项目按 REUSE-MATRIX，外部项目按项目 AGENTS.md / profile。"
+          "reason": "复用适用性与 divergence 是语义判断；SAT / pi downstream 按 REUSE-MATRIX，其他项目按项目 AGENTS.md / profile。"
         }
       },
       {
@@ -215,7 +215,7 @@ export const SOP_DEFINITIONS = {
         "severity": "blocker",
         "predicate": {
           "type": "manual_only",
-          "reason": "补登记时间点无法从文本可靠推断；由 architect / reviewer 按项目 overlay 核对。"
+          "reason": "补登记时间点无法从文本可靠推断；由 architect / reviewer 按当前项目 profile 核对。"
         }
       },
       {
@@ -225,7 +225,7 @@ export const SOP_DEFINITIONS = {
         "severity": "blocker",
         "predicate": {
           "type": "manual_only",
-          "reason": "worktree 模式来自项目 profile / AGENTS.md；SAT 用 repo CLI，外部项目不假设 SAT 命令；v1 由 coder / reviewer 核对。"
+          "reason": "worktree 模式来自项目 profile / AGENTS.md；有 SAT CLI 用 repo CLI，否则不假设 SAT 命令；v1 由 coder / reviewer 核对。"
         }
       },
       {
@@ -235,7 +235,7 @@ export const SOP_DEFINITIONS = {
         "severity": "blocker",
         "predicate": {
           "type": "manual_only",
-          "reason": "分支与受保护分支核对需要可信的 worktree / PR head 事实；外部项目按项目 profile / AGENTS.md，v1 由 reviewer / merge-gate 人工核对（F120 metadata 对 SAT 可辅助）。",
+          "reason": "分支与受保护分支核对需要可信的 worktree / PR head 事实；按项目 profile / AGENTS.md，v1 由 reviewer / merge-gate 人工核对（F120 metadata 可辅助）。",
           "future_candidate": "待可复放 trace 带 gitState 与受保护分支规则时，改为 branch_equals / not_protected_branch 机器检查。"
         }
       },
@@ -246,7 +246,7 @@ export const SOP_DEFINITIONS = {
         "severity": "blocker",
         "predicate": {
           "type": "manual_only",
-          "reason": "仅 SAT/pi downstream 项目适用；外部项目按其 AGENTS.md / profile 决定。kernel 是 downstream baseline；v1 由 coder / reviewer 核对改 kernel 时是否同时记录 KERNEL_GAPS.md（文件级机器检查需要 gate/PR 的 changedFiles trace）。",
+          "reason": "仅 project.kind=pi-downstream 项目适用（SAT 自身也是 pi downstream）；普通外部项目不适用。kernel 是 downstream baseline；v1 由 coder / reviewer 核对改 kernel 时是否同时记录 KERNEL_GAPS.md（文件级机器检查需要 gate/PR 的 changedFiles trace）。",
           "future_candidate": "changedFiles 复放 trace 落地后，改为 changed_files_require_file（include_globs → required_globs [KERNEL_GAPS.md]）。"
         }
       },
@@ -257,7 +257,7 @@ export const SOP_DEFINITIONS = {
         "severity": "blocker",
         "predicate": {
           "type": "manual_only",
-          "reason": "仅 SAT/pi downstream 项目适用；外部项目按其 AGENTS.md / profile 决定。upstream 文件变化是 downstream divergence；v1 由 coder / reviewer 核对是否同时记录 UPSTREAM.md（文件级机器检查需要 gate/PR 的 changedFiles trace）。",
+          "reason": "仅 project.kind=pi-downstream 项目适用（SAT 自身也是 pi downstream）；普通外部项目不适用。upstream 文件变化是 downstream divergence；v1 由 coder / reviewer 核对是否同时记录 UPSTREAM.md（文件级机器检查需要 gate/PR 的 changedFiles trace）。",
           "future_candidate": "changedFiles 复放 trace 落地后，改为 changed_files_require_file（include_globs → required_globs [UPSTREAM.md]）。"
         }
       },
@@ -298,7 +298,7 @@ export const SOP_DEFINITIONS = {
         "severity": "blocker",
         "predicate": {
           "type": "manual_only",
-          "reason": "仅 SAT/pi downstream 项目适用；与 impl-kernel-readonly 同源（由 hard rule 负责）；保留为人工 pitfall 提醒，避免重复机器信号。",
+          "reason": "仅 project.kind=pi-downstream 项目适用；与 impl-kernel-readonly 同源（由 hard rule 负责）；保留为人工 pitfall 提醒，避免重复机器信号。",
           "future_candidate": "随 impl-kernel-readonly 的 changed-file 机器检查一起覆盖。"
         }
       },
@@ -390,7 +390,7 @@ export const SOP_DEFINITIONS = {
         "severity": "blocker",
         "predicate": {
           "type": "manual_only",
-          "reason": "风险路由选择 review 来源与验证强度；代码改动的非作者 review 下限是 SAT AGENTS 规则（DP-SOP-1 / MS-REVIEW-1）。"
+          "reason": "风险路由选择 review 来源与验证强度；代码改动的非作者 review 下限是项目 AGENTS 规则（DP-SOP-1 / MS-REVIEW-1）。"
         }
       },
       {
@@ -551,7 +551,7 @@ export const SOP_DEFINITIONS = {
         "severity": "blocker",
         "predicate": {
           "type": "manual_only",
-          "reason": "项目 override 要求保留 done 行；external 项目无 BACKLOG 时 N/A；v1 人工核对。"
+          "reason": "项目 BACKLOG 为默认结构；显式 artifacts.model=external/none 时按项目约定；v1 人工核对。"
         }
       },
       {
@@ -621,7 +621,7 @@ export const SOP_DEFINITIONS = {
         "severity": "blocker",
         "predicate": {
           "type": "manual_only",
-          "reason": "项目规则与通用 skill 冲突时以 AGENTS.md / project overlay 为准；无 BACKLOG 的项目 N/A。"
+          "reason": "项目规则与通用 skill 冲突时以 AGENTS.md / project profile 为准；显式 opt-out 项目 N/A。"
         }
       },
       {
@@ -645,7 +645,7 @@ export const SOP_DEFINITIONS = {
         }
       }
     ],
-    "revision": "326a03f6e8dd17eba4b6f3dc0036f1ce965988460a01fc9eec1909c5a981c92e"
+    "revision": "72c5be7c5a0c614ffed2ca5e09201ddb81b3cb7f1e2c3daefc198d6f947daf27"
   }
 } as const;
 

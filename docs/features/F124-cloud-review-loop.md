@@ -430,13 +430,15 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
   skipped；上一轮 push run `51894187748` 被文档合并 concurrency 取代）。runtime 代码已 landed 到
   `superagentteam-work`；live 待
   operator 授权后走 runbook 部署（F124 无 migration，runtime bootSequence 不变）。
-- **Review follow-ups（P3，不阻塞合入，后续 delta 处理）**：
-  - P3-1（hardening）：`renderCloudReviewComment` 的 canonical payload fence 位于评论末尾，
-    `result.summary` / `formatFinding` 的模型自由文本未转义排在前面，而 `extractFencedPayload`
-    取第一个 schema 匹配块 → prompt-inject 回显同 schema fence 时可能消费 shadow 块，破坏审计一致性。
-    修法：parser 取最后一个匹配块 / 渲染转义或拒收含 ``` 的 summary/findings / payload fence 移到 marker 后首行区。
-  - P3-2（nit）：评论 footer「Advisory context-blind source — not approval authority」是 D2=B 前口径，
-    应改为条件式（满足 D2=B 条件可作独立源，否则回本地 reviewer）。
+- **Review follow-ups（P3，不阻塞合入）**：
+  - P3-1（hardening，已修于 follow-up PR）：`renderCloudReviewComment` 的 canonical payload fence 位于
+    评论末尾，`result.summary` / `formatFinding` 的模型自由文本此前未转义排在前面，而
+    `extractFencedPayload` 取第一个 schema 匹配块 → prompt-inject 回显同 schema fence 时可能消费
+    shadow 块，破坏审计一致性。修法：渲染层转义自由文本中的 backtick 与 `<!--` 开头；脚本与 daemon
+    parser 均改为取**最后一个** `sat-cloud-review@v1` fenced block（canonical 始终在评论末尾）；
+    脚本 + daemon 契约测试覆盖 shadow fence 注入。
+  - P3-2（nit，已修于 follow-up PR）：评论 footer 改为 D2=B 条件式口径（exact HEAD / coverage
+    complete / approved / 无 blocking P1/P2 / round < 5 才可作独立源，否则回本地 reviewer）。
   - P3-3（记录）：`--override-seal` 的 operator-only 是约定；CLI 无技术区分，dispatch 权限由 GitHub
     权限兜底。
   - **Live dogfood**：真实 provider（`CLOUD_REVIEW_API_KEY` / `CLOUD_REVIEW_MODEL`）尚未配置；建议

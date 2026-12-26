@@ -12,9 +12,12 @@ source_decision: "operator 2026-12-25/26：梳理 Clowder 本地发起云端 rev
 
 # F124: Cloud review loop — 本地发起、typed 结果与合入门禁闭环
 
-> **Status: implemented（2026-12-26）。** Design Gate 已确认：D2 = **B**（operator 2026-12-26），
-> D1（本地触发 + `Cloud Review` check）、D3（parser + PR tracking `cloudReview` + wait）、
-> D4（round ≥ 5 封板）按技术推荐实现。实现与验证证据见
+> **Status: implemented — PR #616 merged `a9b69f7209dd8e4bee64b9f545fd24e9d203d3fa`（reviewed
+> exact HEAD `d015dc94e`，砚砚 approve 无 P1/P2，1 P3 hardening + 2 P3 nit；PR CI run
+> `51820152151` 全绿；post-merge push CI `51894187748`）。** Design Gate 已确认：D2 = **B**
+> （operator 2026-12-26），D1（本地触发 + `Cloud Review` check）、D3（parser + PR tracking
+> `cloudReview` + wait）、D4（round ≥ 5 封板）按技术推荐实现；runtime 代码已 landed 到
+> `superagentteam-work`，live 待 operator 授权部署。实现与验证证据见
 > [Implementation Notes](#implementation-notes-2026-12-26)。
 >
 > **Mandatory pre-read**：`docs/architecture/0005-thread-first-runtime.md`、
@@ -419,7 +422,22 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
   `renderCloudReviewComment` → daemon parser 契约 + PR tracking + wait + sealed）；相关既有测试
   `f094/f095/f096/f100/f101/f108` 与 `test:scripts` 通过；无 migration / 无新 A2A tool / 无 F122
   安全边界变化。
-- **PR / CI**：PR #616（review 中；merged 后回填 merge commit 与 CI run）。
+- **PR / CI**：PR #616 merged `a9b69f7209dd8e4bee64b9f545fd24e9d203d3fa`（reviewed exact HEAD
+  `d015dc94e`，砚砚 approve 无 P1/P2，1 P3 hardening + 2 P3 nit；PR CI run `51820152151` 全绿；
+  post-merge push CI `51894187748`）。runtime 代码已 landed 到 `superagentteam-work`；live 待
+  operator 授权后走 runbook 部署（F124 无 migration，runtime bootSequence 不变）。
+- **Review follow-ups（P3，不阻塞合入，后续 delta 处理）**：
+  - P3-1（hardening）：`renderCloudReviewComment` 的 canonical payload fence 位于评论末尾，
+    `result.summary` / `formatFinding` 的模型自由文本未转义排在前面，而 `extractFencedPayload`
+    取第一个 schema 匹配块 → prompt-inject 回显同 schema fence 时可能消费 shadow 块，破坏审计一致性。
+    修法：parser 取最后一个匹配块 / 渲染转义或拒收含 ``` 的 summary/findings / payload fence 移到 marker 后首行区。
+  - P3-2（nit）：评论 footer「Advisory context-blind source — not approval authority」是 D2=B 前口径，
+    应改为条件式（满足 D2=B 条件可作独立源，否则回本地 reviewer）。
+  - P3-3（记录）：`--override-seal` 的 operator-only 是约定；CLI 无技术区分，dispatch 权限由 GitHub
+    权限兜底。
+  - **Live dogfood**：真实 provider（`CLOUD_REVIEW_API_KEY` / `CLOUD_REVIEW_MODEL`）尚未配置；建议
+    operator 配置后先真实触发一轮，验证 trigger→check→comment→parser→wait→merge-gate 消费，再让
+    第一个 PR 实际使用 D2=B 豁免本地 reviewer。
 
 ---
 

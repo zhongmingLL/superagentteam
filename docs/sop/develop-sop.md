@@ -351,7 +351,9 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
   monorepo 子目录各自独立；非 git 目录按 canonical path）。
 - 每个项目使用独立记忆库：安装自身项目沿用 `dataDir/memory.db`（保留既有 F109 数据与
   Hub 记忆页连续性），外部项目使用 `dataDir/projects/<projectId>/memory.db`；索引当前
-  项目 docs、归属该项目的 thread messages 与 sealed sessions。
+  项目 docs、归属该项目的 thread messages 与 sealed sessions。索引根：安装自身项目取
+  `installationRoot` 当前 checkout；外部项目取项目主 checkout，避免 linked worktree 产生
+  重复 workspace。
 - `search_evidence` / `memory_read` / `list_recent` 默认只读当前 thread 所属项目；
   跨项目 anchor 不可读；没有「全局混搜」默认路径。Durable knowledge 写 `docs/lessons/`
   或 feature doc，由索引回读。

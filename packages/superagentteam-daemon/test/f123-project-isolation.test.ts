@@ -88,6 +88,10 @@ describe("F123 project identity + memory isolation", () => {
 		expect(wtIdentity.projectId).toBe(mainIdentity.projectId);
 		expect(wtIdentity.root).not.toBe(mainIdentity.root);
 		expect(wtIdentity.logicalRoot).toBe(mainIdentity.logicalRoot);
+		const dataDir = tempDir("f123-wt-data-");
+		const homeTarget = resolveProjectMemoryIndexTarget(repo, { dataDir, installationRoot: worktree });
+		expect(homeTarget?.root).toBe(wtIdentity.root);
+		expect(homeTarget?.dbPath).toBe(join(dataDir, "memory.db"));
 		const bootstrap = ensureProjectGovernance(worktree);
 		expect(bootstrap.root).toBe(wtIdentity.root);
 		expect(existsSync(join(worktree, "superagentteam.project.yaml"))).toBe(true);
@@ -126,6 +130,12 @@ describe("F123 project identity + memory isolation", () => {
 		expect(scoped?.isHomeProject).toBe(false);
 		const compat = resolveProjectMemoryScope(repoB, { dataDir });
 		expect(compat?.dbPath).toBe(join(dataDir, "memory.db"));
+
+		const wtB = join(basis, "same-name-b-wt");
+		git(repoB, ["worktree", "add", "-b", "wt-b", wtB]);
+		const externalTarget = resolveProjectMemoryIndexTarget(wtB, { dataDir, installationRoot: repoA });
+		expect(externalTarget?.root).toBe(resolveProjectIdentity(repoB).root);
+		expect(externalTarget?.dbPath).toBe(resolveProjectMemoryDbPath(dataDir, idB));
 	});
 
 	it("isolates docs, messages, anchors, recent items, and F-numbers by project", () => {
@@ -279,16 +289,16 @@ describe("F123 project identity + memory isolation", () => {
 		expect(calls).toHaveLength(1);
 		const identity = resolveProjectIdentity(project);
 		expect(calls[0]).toMatchObject({
-			root: identity.logicalRoot,
-			projectPath: identity.logicalRoot,
+			root: identity.root,
+			projectPath: identity.root,
 			memoryDbPath: resolveProjectMemoryDbPath(dataDir, identity.projectId),
 		});
 		const homeRan = await manager.runNow(installationRoot, "manual");
 		expect(homeRan).toBe(true);
 		expect(calls).toHaveLength(2);
 		expect(calls[1]).toMatchObject({
-			root: resolveProjectIdentity(installationRoot).logicalRoot,
-			projectPath: resolveProjectIdentity(installationRoot).logicalRoot,
+			root: resolveProjectIdentity(installationRoot).root,
+			projectPath: resolveProjectIdentity(installationRoot).root,
 			memoryDbPath: join(dataDir, "memory.db"),
 		});
 		manager.schedule(project, "session_seal");

@@ -50,14 +50,14 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 > complete / verdict approved / round < 5 可满足独立 review 源；partial / 封板 / 不可用回本地
 > 有状态 reviewer），round ≥ 5 机器封板。`checks.reviewApproved` 仍只由 F108 本地 verdict 写入。
 >
-> **2026-12-27 对齐（F123.2 重开，待 merge/deploy）：** operator 2026-12-26 重新定调：外部项目与 SAT
+> **2026-12-27 对齐（F123.2 已合入并部署，PR #620/#621/#622，runtime `b8f196f1a` bootSequence 320）：** operator 2026-12-26 重新定调：外部项目与 SAT
 > 对等，默认写入治理与文档。ProjectProfile 默认 `artifacts.model=sat-feature-index`（`external/none`
 > 仅显式 opt-out）；active SOP 绑定 / 首次 dispatch 自动幂等 bootstrap（`superagentteam.project.yaml`、
 > `AGENTS.md` managed block、`BACKLOG.md`、`docs/features/TEMPLATE.md`、`docs/plans/README.md`、
 > `docs/lessons/README.md`、`docs/sop/develop-sop.md`）；项目身份来自 git 逻辑 repo + 子路径
 > （worktree 共享 / monorepo 子目录分离）；记忆按项目隔离：安装自身项目沿用 `dataDir/memory.db`，
-> 外部项目使用 `dataDir/projects/<projectId>/memory.db`；`develop-sop.yaml` 升 **v0.13.0**（规则分布不变）。
-> F123.2 合入并部署前，runtime 仍运行 F123.1 的只读 overlay / v0.12.0。
+> 外部项目使用 `dataDir/projects/<projectId>/memory.db`；记忆索引根 home=installationRoot 当前
+> checkout、外部=主 checkout（`logicalRoot`）；`develop-sop.yaml` 升 **v0.13.0**（规则分布不变）。
 >
 > **本文回答什么。** SOP 定义模型、三层 skill 架构、SOP 绑定与隔离、daemon /
 > worker 运行时接入、版本 / 迁移 / 评估。**不回答**某个具体 skill 的正文怎么写；
@@ -116,7 +116,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 | SOP 机器定义 | `sop-definitions/develop-sop.yaml` 由 `scripts/sop-definitions-lib.mjs` 校验，生成 `packages/superagentteam-shared/src/types/sop-definition.generated.ts`（`SOP_DEFINITIONS_BY_ID`，含每规则 `rules` 投影）；`check:sop-definitions` / `gen:sop-definitions` 纳入 npm；50 条规则分布为 **49 `manual_only` / 1 `command_pattern` / 0 changed_files / 0 git_state / 0 path_exists** | `sop-definitions/develop-sop.yaml`、`scripts/check-sop-definitions.mjs`、`packages/superagentteam-shared/src/types/sop-definition.generated.ts` |
 | SOP 规则求值 | F121 窄求值（PR #609 merged `f4182885215f`，runtime bootSequence 314）：`StoredToolEvent.isError` + 最近 200 条 thread 消息的 bash/powershell 命令 trace；`quality-evidence` 在 `get_workflow_sop.ruleEvaluation` 返回 `pass` / `violation` / `unknown`（advisory，不阻断 gate）；其余 49 条保持人工 | `domains/sop-platform/sop-rule-eval.ts`、`domains/a2a/tools/tool-service.ts`、`domains/streaming/sink.ts` |
 | 项目 overlay / 默认治理 | F123.2：解析项目根 `superagentteam.project.yaml`（schema `superagentteam/project-profile@v1`）+ 自动探测 artifacts / commands / worktree / vcs / review；active SOP 绑定 / 首次 dispatch 时默认幂等 bootstrap 治理与 docs（`AGENTS.md` managed block、`BACKLOG.md`、docs 模板）；active SOP 时作为 `project-overlay` 段注入 turn prompt（T14），并随 `get_workflow_sop.projectProfile` 返回；`bootstrap.mode off|manual` / `artifacts.model external|none` 为显式退出 | `domains/sop-platform/project-profile.ts`、`domains/sop-platform/project-bootstrap.ts`、`domains/sop-platform/sop-turn-plan.ts`、`domains/turn-context/hooks.ts`、`domains/a2a/tools/tool-service.ts` |
-| 项目记忆 / 隔离 | F123.2：稳定 projectId（git 逻辑身份 + 子路径；linked worktree 共享、monorepo 子目录分离、同路径换 repo 不复用）；安装自身项目沿用 `dataDir/memory.db`，外部项目 `dataDir/projects/<projectId>/memory.db`；A2A memory 工具 / T11 cues / API `?projectPath=` / CLI `--project-path` 按项目解析；message / session 索引按项目 thread 过滤 | `domains/workspace/project-identity.ts`、`memory/project-scope.ts`、`memory/tools.ts`、`memory/indexer.ts`、`memory/refresh.ts`、`cli/memory.ts`、`api/routes/memory.ts` |
+| 项目记忆 / 隔离 | F123.2：稳定 projectId（git 逻辑身份 + 子路径；linked worktree 共享、monorepo 子目录分离、同路径换 repo 不复用）；安装自身项目沿用 `dataDir/memory.db`，外部项目 `dataDir/projects/<projectId>/memory.db`；记忆索引根 home=installationRoot checkout、外部=主 checkout（`logicalRoot`）；A2A memory 工具 / T11 cues / API `?projectPath=` / CLI `--project-path` 按项目解析；message / session 索引按项目 thread 过滤 | `domains/workspace/project-identity.ts`、`memory/project-scope.ts`、`memory/tools.ts`、`memory/indexer.ts`、`memory/refresh.ts`、`cli/memory.ts`、`api/routes/memory.ts` |
 | skill catalog | `packages/superagentteam-skills` 有 manifest + 校验器；当前 shipped catalog 为 40 skills（27 base + 13 development SOP；F105 新增 `superagentteam-task`，F119 迁移 8 个开发相关 skill 并把通用方法论升 base） | `packages/superagentteam-skills/manifest.yaml`、`src/catalog.ts` |
 | worker skill 注入 | A2A worker 以 `--no-skills` 启动；daemon 的 `sop-turn-plan` 生成显式 `--skill` 路径（base 在前，SOP 在后），由 turn-context pipeline 传给 worker；每轮记录 `SopTurnTrace` | `domains/sop-platform/sop-turn-plan.ts`、`domains/turn-context/pipeline.ts`、`domains/workers/pi-spawn.ts` |
 | pi-adapter | `resource-loader` 支持 `additionalSkillPaths`；`createAgentSessionWithL0` 支持 `curatedSkillPaths` | `resource-loader.ts`、`session.ts` |
@@ -384,7 +384,7 @@ compliance 报告里计为自动通过。
 - `AGENTS.md` 仍是项目事实的最高优先级；但安全 / 身份 / review / 不可逆边界
   不允许因项目规则放宽。
 
-**F123.2 项目对等 + 默认治理 + 项目记忆（`superagentteam-work` 已实现，待 merge/deploy）：**
+**F123.2 项目对等 + 默认治理 + 项目记忆（已合入并部署：PR #620/#621/#622，runtime `b8f196f1a` boot 320）：**
 `resolveProjectProfile(projectPath)` 在每次 turn plan / `get_workflow_sop` 请求时读取项目根：
 
 - 自动探测：默认 `artifacts.model=sat-feature-index`（项目局部 Fxxx / `BACKLOG.md` /

@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F123]
 related_features: [superagentteam/F089, superagentteam/F093, superagentteam/F107, superagentteam/F121]
 topics: [sop, external-project, project-profile, overlay, knowledge-engineering, dogfood]
 doc_kind: spec
-status: in-progress
+status: done
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-24
 updated: 2026-12-27
@@ -12,10 +12,14 @@ source_decision: "operator 2026-12-23：建两个任务，依次开始实现（F
 
 # F123: 开发 SOP 外部项目化 — ProjectProfile + SOP overlay
 
-> **Status: in-progress（F123.2 重开，2026-12-27）** — operator 2026-12-26 重新定调：
+> **Status: done（F123.2 重开，2026-12-27；已合入并部署）** — operator 2026-12-26 重新定调：
 > SAT 是个人项目，不需要 Clowder 的多用户/社区安全复杂度；**外部项目与 SAT 项目对等，
 > 默认写入、装治理、生成文档**，并补齐**外部项目记忆**与**项目隔离**。F123.1 的 zero-write
 > 默认与「external 默认 N/A」被本节取代；只读 profile/overlay 继续作为项目真相解析与读模型保留。
+> F123.2 实现 PR #620 merged `be7c142ac211`（reviewed `deb18c706`，砚砚 approve 无 P1/P2），
+> 部署验证后补两个记忆索引根修复：PR #621 merged `2d4494610626`（reviewed `877df2ebf`）与
+> PR #622 merged `b8f196f1afa7`（reviewed `c61e0dcd5`）；最终 runtime 部署
+> `b8f196f1afa76529494571a0d72c19f41094ff4a`（bootSequence 320）。
 >
 > **Status: implemented — PR #613 merged `514b015f812b`（reviewed exact HEAD
 > `dd0f48cead18e84c6208538924b81f4a3261dd71`，砚砚 approve 无 P1/P2，3 条非阻塞 P3；PR CI
@@ -152,17 +156,16 @@ Clowder F302 的“默认零写入出征”原则）。不向外部 repo 写治�
 - [x] AC-9：项目记忆——per-project memory DB；docs + 项目 thread messages + sessions 过滤索引；
   memory A2A 工具 / cues / API `projectPath` / CLI `--project-path` 作用域；跨项目 anchor 读不到；
   相同 F001 在不同项目互不冲突；增量 refresh 按项目独立。
-- [ ] AC-10：F089 / 0022 / develop-sop / F123 / plan / BACKLOG / README 更新；F123.2 测试、daemon
+- [x] AC-10：F089 / 0022 / develop-sop / F123 / plan / BACKLOG / README 更新；F123.2 测试、daemon
   targeted/full、`npm run check`、`build:offline` 全绿；非作者 review / merge / runtime deploy。
 
 ## AC-E2E
 
-- B: covered — `packages/superagentteam-daemon/test/f123-external-project-profile.test.ts`、
-  `packages/superagentteam-daemon/test/f123-project-isolation.test.ts`、
-  `packages/superagentteam-daemon/test/f123-default-write-api.test.ts`（profile auto/override、
-  default bootstrap、planner prompt、workflow board、projectId / per-project memory / API binding）。
+- B: covered — `packages/superagentteam-daemon/test/f123-external-project-profile.test.ts`
+  （同组证据：`f123-project-isolation.test.ts`、`f123-default-write-api.test.ts`、
+  `f123-project-bootstrap-cli.test.ts`、`f123-memory-api-isolation.test.ts`）。
 - U: n/a — 不改 Hub Web；overlay 通过已有 prompt / A2A tool JSON 暴露。
-- P: n/a — 只读本地项目文件，不新增外部 provider / 网络调用。
+- P: n/a — 仅本地项目文件与独立 SQLite 文件，不新增外部 provider / 网络调用。
 
 ## Dependencies
 
@@ -282,7 +285,29 @@ Clowder F302 的“默认零写入出征”原则）。不向外部 repo 写治�
   `check:daemon-layout` 通过。
 - 全量门禁：`npm run check` 通过（含 biome、tsc、web typecheck、browser smoke 与全部 repo checks）；
   `NODE_ENV=development npm run build:offline` 通过；`git diff --check` 干净。
+- Follow-up fix #621/#622：F123 回归 8 files / 37 tests、daemon full 182 files / 1194 tests、
+  `test:scripts` 136/136、`npm run check`、`build:offline` 全部通过；PR #621 CI `51990645187`
+  7/7、post-merge CI `51991168490` 7/7；PR #622 CI `51991843347` 7/7、post-merge CI `51992362895`
+  7/7。
 
 ## F123.2 Closeout Evidence
 
-- pending：review / merge / post-merge CI / runtime deploy。
+- **Review**：PR #620 reviewed exact HEAD `deb18c706729aca582839d0ff50f7832b9b97b57`（砚砚
+  `cat-5djcf13b` non-author approve，无 P1/P2，3 条非阻塞 P3：best-effort rollback / non-greedy
+  managed block regex / identity git spawn 开销）；PR #621 reviewed `877df2ebfce6dab4a467b5cb99837c0473c857bf`
+  approve；PR #622 reviewed `c61e0dcd574dcd78568c17af19b2bee356d068ce` approve。
+- **Merge / CI**：PR #620 merged `be7c142ac2117e0c844a723a561afa9b051ad919`（PR CI `51987058008`
+  7/7、post-merge CI `51989089313` 7/7）；PR #621 merged `2d449461062689e3b800b01fa2108af4bbb322cd`
+  （PR CI `51990645187` 7/7、post-merge CI `51991168490` 7/7）；PR #622 merged
+  `b8f196f1afa76529494571a0d72c19f41094ff4a`（PR CI `51991843347` 7/7、post-merge CI
+  `51992362895` 7/7）。
+- **运行态**：runtime 已部署 `b8f196f1afa76529494571a0d72c19f41094ff4a`（bootSequence 320，
+  health ready，web/threads 200，`--check-write` ok，definition v0.13.0 / 50 rules = 49
+  `manual_only` + 1 `command_pattern`）；记忆库重建为单 workspace（collection root
+  `/home/ming/agent/superagentteam-runtime`，890 evidence = 463 file + 426 message + 1 session；
+  `index_degraded` 仅因 11 个既有高熵文档 `secret_redacted` 跳过，无索引失败）。
+- **备份**：`f018.db.bak-f1232-runtime-20261226T1830Z`（integrity ok）；
+  `memory.db.bak-f1232-workspace-mix-20261226T1843Z` 与
+  `memory.db.bak-f1232-pre-rebuild-20261226T1852Z`（派生索引备份）。
+- **Worktree**：实现工位 `superagentteam-f123-external-equal` 在 closeout PR 合入后按 F120 CLI
+  released。

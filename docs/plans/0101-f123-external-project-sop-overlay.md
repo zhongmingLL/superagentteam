@@ -1,6 +1,6 @@
 ---
 title: "F123 实施计划 — 开发 SOP 外部项目化（ProjectProfile + overlay）"
-status: in-progress
+status: done
 created: 2026-12-24
 updated: 2026-12-27
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -103,6 +103,8 @@ vcs、warning 与 fallback、path containment。
 - `MemoryToolService` / `MemoryCueService` / `MemoryStatusService` / API / CLI `--project-path` /
   `--installation-root` / `ProjectMemoryRefreshManager` 全部项目化；无项目上下文保留
   `dataDir/memory.db` 兼容。
+- 记忆索引根：home 项目取 `installationRoot` 当前 checkout（refresh runner 透传
+  `--installation-root`）；外部项目取主 checkout（`logicalRoot`），保证每项目 DB 单 workspace。
 - 验证：三项目（SAT + A + B）F001 同号不冲突、docs/messages/anchors/recent 不串、跨项目 read
   不命中、CLI 项目隔离、refresh manager 每项目 DB。
 
@@ -110,3 +112,16 @@ vcs、warning 与 fallback、path containment。
 - 更新 F123 / plan / 0022 / develop-sop / F089 gap / BACKLOG / README。
 - 验证：F123.2 targeted、daemon full、`test:scripts`、`npm run check`、`build:offline`；
   请求砚砚 non-author review；CI 全绿后 merge；runtime 部署与 closeout。
+
+## Closeout (2026-12-27)
+
+- **Review**：PR #620 exact HEAD `deb18c706` 砚砚 approve（无 P1/P2，3 条非阻塞 P3）；PR #621
+  `877df2ebf` approve；PR #622 `c61e0dcd5` approve。
+- **Merge / CI**：PR #620 merged `be7c142ac211`（PR CI `51987058008` 7/7、post-merge `51989089313`
+  7/7）；PR #621 merged `2d4494610626`（PR CI `51990645187` 7/7、post-merge `51991168490` 7/7）；
+  PR #622 merged `b8f196f1afa7`（PR CI `51991843347` 7/7、post-merge `51992362895` 7/7）。
+- **运行态**：runtime 部署 `b8f196f1afa76529494571a0d72c19f41094ff4a`（bootSequence 320，health
+  ready，web/threads 200，`--check-write` ok，definition v0.13.0 / 50 rules，memory.db 单 workspace
+  root `/home/ming/agent/superagentteam-runtime`，890 evidence）。
+- **备份**：`f018.db.bak-f1232-runtime-20261226T1830Z`（integrity ok）；
+  `memory.db.bak-f1232-workspace-mix-20261226T1843Z`、`memory.db.bak-f1232-pre-rebuild-20261226T1852Z`。

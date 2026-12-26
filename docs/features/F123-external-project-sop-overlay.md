@@ -157,12 +157,12 @@ Clowder F302 的“默认零写入出征”原则）。不向外部 repo 写治�
 
 ## AC-E2E
 
-- B: covered — `packages/superagentteam-daemon/test/f123-external-project-profile.test.ts`（profile
-  auto/override、default bootstrap、planner prompt、workflow board；同组证据：
-  `f123-project-isolation.test.ts`、`f123-default-write-api.test.ts`、
-  `f123-project-bootstrap-cli.test.ts`、`f123-memory-api-isolation.test.ts`）。
+- B: covered — `packages/superagentteam-daemon/test/f123-external-project-profile.test.ts`、
+  `packages/superagentteam-daemon/test/f123-project-isolation.test.ts`、
+  `packages/superagentteam-daemon/test/f123-default-write-api.test.ts`（profile auto/override、
+  default bootstrap、planner prompt、workflow board、projectId / per-project memory / API binding）。
 - U: n/a — 不改 Hub Web；overlay 通过已有 prompt / A2A tool JSON 暴露。
-- P: n/a — 仅本地项目文件与独立 SQLite 文件，不新增外部 provider / 网络调用。
+- P: n/a — 只读本地项目文件，不新增外部 provider / 网络调用。
 
 ## Dependencies
 
@@ -279,9 +279,6 @@ Clowder F302 的“默认零写入出征”原则）。不向外部 repo 写治�
   `check:daemon-layout` 通过。
 - 全量门禁：`npm run check` 通过（含 biome、tsc、web typecheck、browser smoke 与全部 repo checks）；
   `NODE_ENV=development npm run build:offline` 通过；`git diff --check` 干净。
-- CI E2E attestation：`E2E-B` 主证据为 `packages/superagentteam-daemon/test/f123-external-project-profile.test.ts`
-  （同组：`f123-project-isolation` / `f123-default-write-api` / `f123-project-bootstrap-cli` /
-  `f123-memory-api-isolation`）；`E2E-U` / `E2E-P` 为 n/a（无 Hub Web / 无外部网络）。
 
 ## F123.2 Closeout Evidence
 

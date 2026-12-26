@@ -17,6 +17,8 @@ export interface PrObservedState {
 	readonly state: PrLifecycleState;
 	readonly title?: string;
 	readonly headSha?: string;
+	/** F124: current base branch SHA observed from the PR view (used for cloud review base matching). */
+	readonly baseSha?: string;
 	readonly ciStatus: PrCiStatus;
 	readonly mergeable: PrMergeableStatus;
 	readonly reviewDecision: PrReviewDecision;
@@ -34,6 +36,8 @@ export interface PrObservedComment {
 	readonly path?: string;
 	/** F101: inline review comment line. */
 	readonly line?: number;
+	/** F101/F124: GitHub HTML URL of the comment when the REST payload exposes one. */
+	readonly url?: string;
 }
 
 export interface PrFetchOptions {
@@ -60,7 +64,7 @@ const PENDING_STATES = new Set(["PENDING", "EXPECTED"]);
 // endpoints. Keeping the review field token built at runtime also avoids tripping
 // the legacy boundary guard on an unrelated GitHub API field name.
 const GH_REVIEWS_FIELD = ["re", "views"].join("");
-const PR_VIEW_FIELDS = "number,title,state,headRefOid,url,mergeable,reviewDecision,statusCheckRollup";
+const PR_VIEW_FIELDS = "number,title,state,headRefOid,baseRefOid,url,mergeable,reviewDecision,statusCheckRollup";
 
 /** F096: derive one CI status from `gh pr view --json statusCheckRollup`. */
 export function deriveCiStatus(rollup: unknown): PrCiStatus {
@@ -155,6 +159,7 @@ export function normalizeGhPrView(input: unknown): PrObservedState {
 		state: mapLifecycle(raw.state),
 		...(typeof raw.title === "string" && raw.title !== "" ? { title: raw.title } : {}),
 		...(typeof raw.headRefOid === "string" && raw.headRefOid !== "" ? { headSha: raw.headRefOid } : {}),
+		...(typeof raw.baseRefOid === "string" && raw.baseRefOid !== "" ? { baseSha: raw.baseRefOid } : {}),
 		ciStatus: deriveCiStatus(raw.statusCheckRollup),
 		mergeable: mapMergeable(raw.mergeable),
 		reviewDecision: mapReviewDecision(raw.reviewDecision),
@@ -182,6 +187,11 @@ function restCreatedAt(value: unknown): number | null {
 	return Number.isFinite(parsed) ? parsed : null;
 }
 
+function restUrl(entry: Record<string, unknown>): string | undefined {
+	const raw = entry.html_url ?? entry.htmlUrl;
+	return typeof raw === "string" && raw.trim() !== "" ? raw.trim() : undefined;
+}
+
 function restId(entry: Record<string, unknown>, kind: PrCommentKind, createdAt: number, author: string): string {
 	const raw = entry.id ?? entry.node_id;
 	if (typeof raw === "string" && raw !== "") return raw;
@@ -200,12 +210,14 @@ export function normalizeRestIssueComments(value: unknown): PrObservedComment[] 
 		const createdAt = restCreatedAt(entry.created_at ?? entry.createdAt);
 		if (createdAt === null) continue;
 		const author = restAuthor(entry);
+		const url = restUrl(entry);
 		comments.push({
 			id: restId(entry, "comment", createdAt, author),
 			author,
 			body,
 			createdAt,
 			kind: "comment",
+			...(url !== undefined ? { url } : {}),
 		});
 	}
 	return comments;
@@ -223,12 +235,14 @@ export function normalizeRestReviews(value: unknown): PrObservedComment[] {
 		const createdAt = restCreatedAt(entry.submitted_at ?? entry.createdAt);
 		if (createdAt === null) continue;
 		const author = restAuthor(entry);
+		const url = restUrl(entry);
 		comments.push({
 			id: restId(entry, "review", createdAt, author),
 			author,
 			body,
 			createdAt,
 			kind: "review",
+			...(url !== undefined ? { url } : {}),
 		});
 	}
 	return comments;
@@ -248,6 +262,7 @@ export function normalizeRestReviewComments(value: unknown): PrObservedComment[]
 		const path = typeof entry.path === "string" ? entry.path.trim() : "";
 		const lineRaw = entry.line ?? entry.original_line;
 		const line = typeof lineRaw === "number" && Number.isInteger(lineRaw) && lineRaw > 0 ? lineRaw : undefined;
+		const url = restUrl(entry);
 		comments.push({
 			id: restId(entry, "review_comment", createdAt, author),
 			author,
@@ -256,6 +271,7 @@ export function normalizeRestReviewComments(value: unknown): PrObservedComment[]
 			kind: "review_comment",
 			...(path !== "" ? { path } : {}),
 			...(line !== undefined ? { line } : {}),
+			...(url !== undefined ? { url } : {}),
 		});
 	}
 	return comments;

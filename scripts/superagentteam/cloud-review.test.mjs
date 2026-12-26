@@ -6,8 +6,11 @@ import {
 	buildCloudReviewPrompt,
 	callReviewProvider,
 	CLOUD_REVIEW_SCHEMA,
+	CLOUD_REVIEW_SEAL_ROUND,
 	CloudReviewError,
+	deriveNextCloudReviewRound,
 	normalizeReviewResult,
+	parseCloudReviewCommentBody,
 	parseModelOutput,
 	postOrUpdatePrComment,
 	renderCloudReviewComment,
@@ -210,8 +213,9 @@ describe("F122 cloud context-blind review", () => {
 			model: "reviewer-model",
 			coverage: { complete: true, diffChars: 100, maxDiffChars: 1000, filesCount: 1, filesTruncated: false },
 		});
-		assert.match(body, new RegExp(`<!-- sat-cloud-review:v1 head=${HEAD} base=${BASE} -->`, "u"));
+		assert.match(body, new RegExp(`<!-- sat-cloud-review:v1 head=${HEAD} base=${BASE} round=1 -->`, "u"));
 		assert.match(body, /Cloud context-blind review — `changes_requested`/);
+		assert.match(body, /- Round: 1/u);
 		assert.match(body, /`src\/a\.ts:7`/);
 		const json = body.match(/```json\n([\s\S]*?)\n```/u)?.[1];
 		assert.ok(json);
@@ -219,8 +223,23 @@ describe("F122 cloud context-blind review", () => {
 		assert.equal(parsed.schema, CLOUD_REVIEW_SCHEMA);
 		assert.equal(parsed.reviewedHeadSha, HEAD);
 		assert.equal(parsed.baseSha, BASE);
+		assert.equal(parsed.round, 1);
 		assert.equal(parsed.verdict, "changes_requested");
 		assert.match(body, /not approval authority/);
+
+		const round3 = renderCloudReviewComment({
+			meta: { prNumber: 122, baseSha: BASE, headSha: HEAD },
+			result: { verdict: "approved", summary: "Clean", findings: [] },
+			model: "reviewer-model",
+			coverage: { complete: true },
+			round: 3,
+			runId: "98765",
+		});
+		assert.match(round3, new RegExp(`<!-- sat-cloud-review:v1 head=${HEAD} base=${BASE} round=3 -->`, "u"));
+		const round3Json = JSON.parse(round3.match(/```json\n([\s\S]*?)\n```/u)[1]);
+		assert.equal(round3Json.round, 3);
+		assert.equal(round3Json.runId, "98765");
+		assert.match(round3, /- Round: 3/u);
 	});
 
 	it("creates, updates, and ignores spoofed comments by exact HEAD marker", async () => {
@@ -259,6 +278,83 @@ describe("F122 cloud context-blind review", () => {
 		assert.deepEqual(updated, { action: "updated", commentId: 3 });
 		assert.equal(calls.at(-1).method, "PATCH");
 		assert.match(calls.at(-1).url, /\/issues\/comments\/3$/u);
+
+		comments.length = 0;
+		comments.push({
+			id: 4,
+			user: { login: "github-actions[bot]" },
+			body: `<!-- sat-cloud-review:v1 head=${HEAD} base=${BASE} round=1 --> round one`,
+		});
+		calls.length = 0;
+		const nextRound = await postOrUpdatePrComment({
+			repo: "owner/repo",
+			prNumber: 122,
+			token: "gh-token",
+			body: `<!-- sat-cloud-review:v1 head=${HEAD} base=${BASE} round=2 --> round two`,
+			headSha: HEAD,
+			round: 2,
+			fetchImpl,
+		});
+		assert.deepEqual(nextRound, { action: "created", commentId: 99 });
+		assert.equal(calls.at(-1).method, "POST");
+	});
+
+	it("parses cloud review comment bodies and derives the next PR-wide round", async () => {
+		const approvedBody = renderCloudReviewComment({
+			meta: { prNumber: 122, baseSha: BASE, headSha: HEAD },
+			result: { verdict: "approved", summary: "Clean", findings: [] },
+			model: "reviewer-model",
+			coverage: { complete: true },
+			round: 2,
+			runId: "42",
+		});
+		const parsed = parseCloudReviewCommentBody(approvedBody);
+		assert.equal(parsed.round, 2);
+		assert.equal(parsed.verdict, "approved");
+		assert.equal(parsed.coverage, "complete");
+		assert.equal(parsed.blocking, 0);
+		assert.equal(parsed.prNumber, 122);
+
+		const legacyBody = `<!-- sat-cloud-review:v1 head=${HEAD} base=${BASE} -->\n\`\`\`json\n${JSON.stringify({
+			schema: CLOUD_REVIEW_SCHEMA,
+			reviewedHeadSha: HEAD,
+			baseSha: BASE,
+			prNumber: 122,
+			verdict: "commented",
+			summary: "partial",
+			findings: [],
+			coverage: { complete: false },
+		})}\n\`\`\``;
+		const legacy = parseCloudReviewCommentBody(legacyBody);
+		assert.equal(legacy.round, 1);
+		assert.equal(legacy.coverage, "partial");
+		assert.equal(parseCloudReviewCommentBody("not a cloud review comment"), null);
+		assert.equal(
+			parseCloudReviewCommentBody(
+				`<!-- sat-cloud-review:v1 head=${HEAD} base=${BASE} round=1 -->\n\`\`\`json\n${JSON.stringify({
+					schema: CLOUD_REVIEW_SCHEMA,
+					reviewedHeadSha: HEAD,
+					baseSha: BASE,
+					verdict: "approved",
+					summary: "bad consistency",
+					findings: [{ severity: "P1", stance: "fix", summary: "blocking" }],
+					coverage: "complete",
+				})}\n\`\`\``,
+			),
+			null,
+		);
+
+		const fetchImpl = async () =>
+			jsonResponse([
+				{ id: 1, user: { login: "github-actions[bot]" }, body: `<!-- sat-cloud-review:v1 head=${HEAD} base=${BASE} round=1 -->` },
+				{ id: 2, user: { login: "github-actions[bot]" }, body: approvedBody },
+				{ id: 3, user: { login: "spoof-user" }, body: `<!-- sat-cloud-review:v1 head=${HEAD} base=${BASE} round=99 -->` },
+			]);
+		assert.equal(
+			await deriveNextCloudReviewRound({ repo: "owner/repo", prNumber: 122, token: "t", fetchImpl }),
+			3,
+		);
+		assert.equal(CLOUD_REVIEW_SEAL_ROUND, 5);
 	});
 
 	it("runs end-to-end with mock provider and refuses HEAD mismatch", async () => {
@@ -288,15 +384,20 @@ describe("F122 cloud context-blind review", () => {
 			model: "reviewer-model",
 			repo: "owner/repo",
 			token: "gh-token",
+			round: 2,
+			runId: "run-77",
 			fetchImpl,
 		});
 		assert.equal(result.result.verdict, "approved");
 		assert.equal(result.coverage.complete, true);
+		assert.equal(result.round, 2);
 		assert.deepEqual(result.comment, { action: "created", commentId: 55 });
 		assert.match(result.commentBody, new RegExp(HEAD, "u"));
 		const githubPost = calls.find((call) => call.method === "POST" && call.url.includes("/issues/122/comments"));
 		assert.ok(githubPost);
 		assert.ok(JSON.parse(githubPost.body).body.includes(`head=${HEAD}`));
+		assert.ok(JSON.parse(githubPost.body).body.includes("round=2"));
+		assert.ok(JSON.parse(githubPost.body).body.includes('"runId": "run-77"'));
 
 		calls.length = 0;
 		await expectCode(
@@ -386,6 +487,15 @@ describe("F122 cloud context-blind review", () => {
 		assert.match(workflow, /contents: read/u);
 		assert.match(workflow, /pull-requests: write/u);
 		assert.match(workflow, /issues: write/u);
+		assert.match(workflow, /checks: write/u);
+		assert.match(workflow, /round:/u);
+		assert.match(workflow, /CLOUD_REVIEW_ROUND: \$\{\{ inputs\.round \}\}/u);
+		assert.match(workflow, /name='Cloud Review'/u);
+		assert.match(workflow, /check-runs/u);
+		assert.match(workflow, /status='queued'/u);
+		assert.match(workflow, /status='in_progress'/u);
+		assert.match(workflow, /conclusion["']?\s*:\s*["']?success/u);
+		assert.match(workflow, /conclusion["']?\s*:\s*["']?failure/u);
 		assert.match(workflow, /ref: \$\{\{ steps\.resolve\.outputs\.base \}\}/u);
 		assert.match(workflow, /git fetch --no-tags origin "refs\/pull\/\$\{PR_NUMBER\}\/head/u);
 		assert.match(workflow, /actual_head.*!=.*EXPECTED_HEAD/su);

@@ -14,6 +14,12 @@ import type {
 import { runInTransaction } from "../../infrastructure/db/database.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
 import type { AgentRegistry } from "../agents/registry.ts";
+import {
+	countCloudReviewFindings,
+	DEFAULT_CLOUD_REVIEW_BOT_LOGIN,
+	scanCloudReviewComments,
+	selectLatestCloudReviewResult,
+} from "../cloud-review/index.ts";
 import type { MessageStore } from "../messages/store.ts";
 import type { PrFetchCache, PrFetcher, PrObservedState } from "../pr-tracking/github.ts";
 import { parsePrReference } from "../pr-tracking/ref.ts";
@@ -57,6 +63,8 @@ export interface TaskWaitServiceDeps {
 	prFetcher: PrFetcher;
 	deploymentSource: DeploymentRevisionSource;
 	changeBus?: ChangeBus;
+	/** F124: bot login allowed to author `sat-cloud-review@v1` comments (default github-actions[bot]). */
+	cloudReviewBotLogin?: string;
 	clock?: () => number;
 	intervalMs?: number;
 }
@@ -131,11 +139,14 @@ export class TaskWaitService implements TaskWaitBaselineProvider {
 	private timer: ReturnType<typeof setInterval> | null = null;
 	private started = false;
 	private polling = false;
+	private readonly cloudReviewBotLogin: string;
 
 	constructor(deps: TaskWaitServiceDeps) {
 		this.deps = deps;
 		this.clock = deps.clock ?? Date.now;
 		this.intervalMs = Math.max(deps.intervalMs ?? DEFAULT_TASK_WAIT_INTERVAL_MS, 1_000);
+		this.cloudReviewBotLogin =
+			deps.cloudReviewBotLogin ?? process.env.CLOUD_REVIEW_BOT_LOGIN ?? DEFAULT_CLOUD_REVIEW_BOT_LOGIN;
 	}
 
 	start(): void {
@@ -162,14 +173,25 @@ export class TaskWaitService implements TaskWaitBaselineProvider {
 		const parsed = parseTaskWaitInput(waitInput, now);
 		const baseline: TaskAwaitBaseline = { capturedAt: now };
 		const prs: Record<string, TaskAwaitPrBaseline> = {};
+		const cloudReviewPrs = new Set(
+			parsed.predicates
+				.filter(
+					(predicate): predicate is Extract<TaskAwaitPredicate, { kind: "github_pr" }> =>
+						predicate.kind === "github_pr" && predicate.expect === "cloud_review_result",
+				)
+				.map((predicate) => predicate.pr),
+		);
 		for (const predicate of parsed.predicates) {
 			if (predicate.kind !== "github_pr") continue;
 			if (prs[predicate.pr]) continue;
 			const ref = parsePrReference(predicate.pr);
 			if (!ref) throw new TaskError("invalid_input", "wait.pr must be a GitHub PR URL or owner/repo#123", 400);
+			const wantsComments = cloudReviewPrs.has(predicate.pr);
 			let observed: PrObservedState;
 			try {
-				observed = await this.deps.prFetcher.fetchPr(ref.url);
+				observed = wantsComments
+					? await this.deps.prFetcher.fetchPr(ref.url, { comments: true })
+					: await this.deps.prFetcher.fetchPr(ref.url);
 			} catch (error) {
 				throw new TaskError(
 					"wait_baseline_failed",
@@ -177,12 +199,27 @@ export class TaskWaitService implements TaskWaitBaselineProvider {
 					502,
 				);
 			}
-			prs[predicate.pr] = {
+			const prBaseline: TaskAwaitPrBaseline = {
 				...(observed.headSha !== undefined ? { headSha: observed.headSha } : {}),
 				ciStatus: observed.ciStatus,
 				mergeable: observed.mergeable,
 				reviewDecision: observed.reviewDecision,
 			};
+			if (wantsComments) {
+				const latest = selectLatestCloudReviewResult(
+					scanCloudReviewComments(observed.comments ?? [], {
+						botLogin: this.cloudReviewBotLogin,
+						currentHeadSha: observed.headSha,
+						...(observed.baseSha !== undefined ? { currentBaseSha: observed.baseSha } : {}),
+						prNumber: ref.number,
+					}).results,
+				);
+				if (latest) {
+					prBaseline.cloudReviewCommentId = latest.commentId;
+					prBaseline.cloudReviewRound = latest.round;
+				}
+			}
+			prs[predicate.pr] = prBaseline;
 		}
 		const prBaselines = Object.entries(prs);
 		if (prBaselines.length > 0) {
@@ -267,8 +304,49 @@ export class TaskWaitService implements TaskWaitBaselineProvider {
 		if (condition.kind === "github_pr") {
 			const parsed = parsePrReference(condition.pr);
 			if (!parsed) throw new Error("wait condition has an invalid PR reference");
-			const observed = await this.fetchPr(parsed.url, fetchCache);
 			const expect = condition.expect;
+			const wantsComments = expect === "cloud_review_result";
+			const observed = await this.fetchPr(parsed.url, fetchCache, wantsComments);
+			const prior = prBaselineOf(baseline, condition.pr);
+			if (expect === "cloud_review_result") {
+				const latest = selectLatestCloudReviewResult(
+					scanCloudReviewComments(observed.comments ?? [], {
+						botLogin: this.cloudReviewBotLogin,
+						currentHeadSha: observed.headSha,
+						...(observed.baseSha !== undefined ? { currentBaseSha: observed.baseSha } : {}),
+						prNumber: parsed.number,
+					}).results,
+				);
+				const sameHead =
+					prior.headSha !== undefined &&
+					observed.headSha !== undefined &&
+					prior.headSha.toLowerCase() === observed.headSha.toLowerCase();
+				const headMoved = prior.headSha !== undefined && observed.headSha !== undefined && !sameHead;
+				const newerThanBaseline =
+					latest !== undefined &&
+					(prior.cloudReviewCommentId === undefined ||
+						latest.commentId !== prior.cloudReviewCommentId ||
+						latest.round > (prior.cloudReviewRound ?? 0));
+				const counts = latest ? countCloudReviewFindings(latest.findings) : undefined;
+				const detailParts = [
+					`${parsed.repoFullName}#${parsed.number} cloudReview`,
+					latest
+						? `round=${latest.round} verdict=${latest.verdict} coverage=${latest.coverage} P1=${counts?.p1} P2=${counts?.p2} P3=${counts?.p3} blocking=${counts?.blocking}`
+						: "no valid result",
+					latest
+						? latest.commentUrl
+							? `comment=${latest.commentUrl}`
+							: `comment=${latest.commentId}`
+						: undefined,
+					`head=${observed.headSha ? observed.headSha.slice(0, 8) : "unknown"}`,
+					prior.headSha ? `baseline head=${prior.headSha.slice(0, 8)}` : "baseline head=unknown",
+					prior.cloudReviewCommentId
+						? `baseline comment=${prior.cloudReviewCommentId} round=${prior.cloudReviewRound ?? 1}`
+						: undefined,
+					headMoved ? "head moved since baseline" : undefined,
+				].filter((part): part is string => part !== undefined);
+				return { matched: sameHead && newerThanBaseline, detail: detailParts.join(" ") };
+			}
 			const matched =
 				expect === "merged"
 					? observed.state === "merged"
@@ -277,7 +355,6 @@ export class TaskWaitService implements TaskWaitBaselineProvider {
 						: expect === "ci_success"
 							? observed.ciStatus === "success"
 							: observed.reviewDecision === "approved";
-			const prior = prBaselineOf(baseline, condition.pr);
 			const priorParts = [
 				prior.headSha ? `head=${prior.headSha.slice(0, 8)}` : undefined,
 				prior.ciStatus ? `ci=${prior.ciStatus}` : undefined,
@@ -307,11 +384,23 @@ export class TaskWaitService implements TaskWaitBaselineProvider {
 		};
 	}
 
-	private fetchPr(url: string, cache?: PrFetchCache): Promise<PrObservedState> {
-		if (!cache) return this.deps.prFetcher.fetchPr(url);
+	private fetchPr(url: string, cache?: PrFetchCache, wantComments = false): Promise<PrObservedState> {
+		if (!cache) {
+			return wantComments ? this.deps.prFetcher.fetchPr(url, { comments: true }) : this.deps.prFetcher.fetchPr(url);
+		}
 		const hit = cache.get(url);
-		if (hit) return hit;
-		const pending = this.deps.prFetcher.fetchPr(url);
+		if (hit) {
+			if (!wantComments) return hit;
+			return hit.then((resolved) => {
+				if (resolved.comments !== undefined) return resolved;
+				const pendingWithComments = this.deps.prFetcher.fetchPr(url, { comments: true });
+				cache.set(url, pendingWithComments);
+				return pendingWithComments;
+			});
+		}
+		const pending = wantComments
+			? this.deps.prFetcher.fetchPr(url, { comments: true })
+			: this.deps.prFetcher.fetchPr(url);
 		cache.set(url, pending);
 		return pending;
 	}

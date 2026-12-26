@@ -60,9 +60,11 @@
 ## Wait / tracking / events
 
 - `wait`（work 任务，单槽）：
-  `{when: [{kind:"github_pr", pr, expect:"merged"|"closed"|"ci_success"|"review_approved"} | {kind:"deployment_revision", revision}], expiresAt?}`，
+  `{when: [{kind:"github_pr", pr, expect:"merged"|"closed"|"ci_success"|"review_approved"|"cloud_review_result"} | {kind:"deployment_revision", revision}], expiresAt?}`，
   any-of（1..8，去重）；注册冻结 baseline（失败 `wait_baseline_failed`）、`generation+1` 替换旧 wait；
   一次性 `outcome`（`matched` / `expired` / `cancelled`）并只唤醒 owner 一次；不改 status / revision。
+  `cloud_review_result` 注册时额外抓评论并冻结同 HEAD 的 `commentId`/`round`；只在同 HEAD 出现
+  新合法 `sat-cloud-review@v1` 结果时满足，旧 HEAD / 旧结果不回放。
   `wait:null` 取消；任务 done 也取消。legacy 单条件仍接受但 deprecated。
 - PR / Issue 跟踪（`automationState`）：PR 轮询 `gh pr view` + 3 路评论分页（`(createdAt,id)`
   游标、inline `path:line`）；Issue 轮询 `gh issue view` + 采集 / 投递双游标；首次静默、

@@ -50,7 +50,7 @@ Task 是 thread-scoped 的持久追踪记录（tracking record）：记录谁负
 
 ## 等待与跟踪
 
-- work 任务等待：`update_task wait:{when:[...], expiresAt?}`（any-of：`github_pr` merged/closed/ci_success/review_approved、`deployment_revision`）。注册时冻结 baseline、换代旧 wait；满足/超时一次性 outcome 并只唤醒 owner 一次，不改 status/revision。`wait:null` 取消；done 也取消。
+- work 任务等待：`update_task wait:{when:[...], expiresAt?}`（any-of：`github_pr` merged/closed/ci_success/review_approved/cloud_review_result、`deployment_revision`）。注册时冻结 baseline、换代旧 wait；满足/超时一次性 outcome 并只唤醒 owner 一次，不改 status/revision。`cloud_review_result` 只匹配同一 baseline HEAD 上新出现的合法 `sat-cloud-review@v1` 结果（不会回放注册前已有结果；HEAD 变了不匹配）。`wait:null` 取消；done 也取消。
 - 等 operator 或另一只猫**不是** task wait：对方消息本就会唤醒你。`hold_ball` 只用于 harness 看不见的外部条件（≤1h）。
 - PR / Issue 跟踪是持续观察：变化 / 新评论唤醒 owner；终态自动停止轮询；可 stop / resume。
 - `list_tasks` 看 thread 快照；全局 `/tasks` 看跨 thread，`/custody` + `list_custody` 看球权；`task_events` 记录 create / claim / edit / status / done / wait / nudge / tracking / archive / handoff / dispatch_gate / lease_*。

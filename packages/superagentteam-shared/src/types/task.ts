@@ -2,6 +2,8 @@
 // This is NOT the retired task-first runtime: a Task is a tracking record only.
 // It never scopes authorization, binds a worker, creates queue entries, or wakes agents.
 
+import type { PrCloudReviewState } from "./cloud-review.ts";
+
 export type TaskStatus = "todo" | "doing" | "blocked" | "done";
 
 /**
@@ -43,6 +45,8 @@ export interface PrAutomationState {
 	/** F096 follow-up: cursor tuple — newest processed comment (createdAt + id). */
 	commentCursorAt?: number;
 	commentCursorId?: string;
+	/** F124: latest valid `sat-cloud-review@v1` result observed for the current head. */
+	cloudReview?: PrCloudReviewState;
 	closedAt?: number;
 }
 
@@ -191,7 +195,7 @@ export interface EntrustedWorkV1 {
 
 /** F095.12: one-shot wait input (set/replace via update_task). */
 export type TaskWaitSource = "github_pr" | "deployment_revision";
-export type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved";
+export type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved" | "cloud_review_result";
 
 /** F095.12: set/replace a wait condition via update_task. */
 export interface TaskWaitInput {
@@ -221,6 +225,9 @@ export interface TaskAwaitPrBaseline {
 	ciStatus?: PrCiStatus;
 	mergeable?: PrMergeableStatus;
 	reviewDecision?: PrReviewDecision;
+	/** F124: latest valid cloud review on `headSha` when the wait was registered. */
+	cloudReviewCommentId?: string;
+	cloudReviewRound?: number;
 }
 
 export interface TaskAwaitBaseline {

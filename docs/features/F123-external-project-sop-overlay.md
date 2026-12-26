@@ -279,6 +279,9 @@ Clowder F302 的“默认零写入出征”原则）。不向外部 repo 写治�
   `check:daemon-layout` 通过。
 - 全量门禁：`npm run check` 通过（含 biome、tsc、web typecheck、browser smoke 与全部 repo checks）；
   `NODE_ENV=development npm run build:offline` 通过；`git diff --check` 干净。
+- CI E2E attestation：`E2E-B` 主证据为 `packages/superagentteam-daemon/test/f123-external-project-profile.test.ts`
+  （同组：`f123-project-isolation` / `f123-default-write-api` / `f123-project-bootstrap-cli` /
+  `f123-memory-api-isolation`）；`E2E-U` / `E2E-P` 为 n/a（无 Hub Web / 无外部网络）。
 
 ## F123.2 Closeout Evidence
 

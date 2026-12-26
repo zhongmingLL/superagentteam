@@ -157,12 +157,12 @@ Clowder F302 的“默认零写入出征”原则）。不向外部 repo 写治�
 
 ## AC-E2E
 
-- B: covered — `packages/superagentteam-daemon/test/f123-external-project-profile.test.ts`、
-  `packages/superagentteam-daemon/test/f123-project-isolation.test.ts`、
-  `packages/superagentteam-daemon/test/f123-default-write-api.test.ts`（profile auto/override、
-  default bootstrap、planner prompt、workflow board、projectId / per-project memory / API binding）。
+- B: covered — `packages/superagentteam-daemon/test/f123-external-project-profile.test.ts`（profile
+  auto/override、default bootstrap、planner prompt、workflow board；同组证据：
+  `f123-project-isolation.test.ts`、`f123-default-write-api.test.ts`、
+  `f123-project-bootstrap-cli.test.ts`、`f123-memory-api-isolation.test.ts`）。
 - U: n/a — 不改 Hub Web；overlay 通过已有 prompt / A2A tool JSON 暴露。
-- P: n/a — 只读本地项目文件，不新增外部 provider / 网络调用。
+- P: n/a — 仅本地项目文件与独立 SQLite 文件，不新增外部 provider / 网络调用。
 
 ## Dependencies
 

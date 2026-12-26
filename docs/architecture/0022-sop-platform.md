@@ -43,7 +43,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 > 由 overlay 标为 N/A 或按 profile 替换；overlay 只读、不向项目 repo 写文件，项目 `AGENTS.md`
 > 与 profile 优先。
 
-> **2026-12-26 对齐（F124，PR #616）：** DP-SOP-3 cloud review loop 闭环 — repo CLI
+> **2026-12-26 对齐（F124，PR #616 merged `a9b69f720`）：** DP-SOP-3 cloud review loop 闭环 — repo CLI
 > `npm run cloud-review:trigger -- --pr N` + `Cloud Review` check（success 仅表示已产出）+
 > `(head, round)` typed comment；daemon parser 写 PR tracking `automationState.cloudReview`，
 > `github_pr` wait 增 `cloud_review_result`；merge-gate 按 D2=B 消费（exact HEAD / coverage

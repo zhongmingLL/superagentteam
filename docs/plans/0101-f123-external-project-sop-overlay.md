@@ -1,7 +1,8 @@
 ---
 title: "F123 实施计划 — 开发 SOP 外部项目化（ProjectProfile + overlay）"
-status: implemented
+status: in-progress
 created: 2026-12-24
+updated: 2026-12-27
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 feature: superagentteam/F123
 related_features: [superagentteam/F123, superagentteam/F089, superagentteam/F093, superagentteam/F107, superagentteam/F121]
@@ -11,6 +12,9 @@ related_features: [superagentteam/F123, superagentteam/F089, superagentteam/F093
 
 来源：operator 2026-12-23「建两个任务，依次开始实现」；目标与范围见
 `docs/features/F123-external-project-sop-overlay.md`。
+
+> F123.1（2026-12-24）已合入 PR #613 并部署；本文件上半部分（契约 / W1–W4 / Closeout）为
+> F123.1 历史计划；2026-12-26 operator 重开 F123.2，当前执行计划见文末「F123.2 重开计划」。
 
 Architecture cell: `sop-platform`（project overlay / prompt / workflow read model）
 Map delta: none（无表 / migration / web / 外部 provider；只读项目文件）
@@ -72,3 +76,37 @@ vcs、warning 与 fallback、path containment。
   `--check-write` ok，definition v0.12.0 / 50 rules（49 `manual_only` + 1 `command_pattern`），
   无 migration；DB 备份 `f018.db.bak-f123-runtime-20261223T1756Z` integrity ok。
 - F123 实现工位与 closeout 工位均按 F120 CLI released。
+
+## F123.2 重开计划 (2026-12-27)
+
+来源：operator 2026-12-26「外部项目和 SAT 项目对等，默认写入，装治理、生成文档；外部项目记忆
+要考虑下怎么搞；充分考虑项目隔离」。
+
+### W1 — Project identity & isolation foundation
+- `domains/workspace/project-identity.ts`：git 逻辑 projectId（worktree 共享 / monorepo 子目录分离 /
+  同路径换 repo 不复用）、logicalRoot、git 分支事实、`resolveProjectMemoryDbPath`。
+- 验证：identity / worktree / monorepo / 同 basename 不同 repo 测试。
+
+### W2 — Default governance & docs bootstrap
+- `domains/sop-platform/project-bootstrap.ts`：active SOP 绑定/首次 dispatch 时自动幂等写入
+  `superagentteam.project.yaml`、`AGENTS.md`（managed block）、`BACKLOG.md`、docs 模板；
+  `bootstrap.mode auto|manual|off`、dry-run、已有文件 skip、失败回滚；`manual` 经
+  `superagentteam project bootstrap <path>` CLI 触发；SAT 自身跳过。
+- `project-profile.ts`：默认 `artifacts.model=sat-feature-index`；新增 `project` / `bootstrap` /
+  `memory` 字段；external/none 仅显式 opt-out；overlay 改为 SAT-equal。
+- `threads.ts` / `route.ts` / `a2a-runtime.ts`：bootstrap 接线；`develop-sop.yaml` v0.13.0。
+
+### W3 — Per-project memory
+- `memory/project-scope.ts`：当前 thread / projectPath 解析项目 memory.db（安装自身项目沿用
+  `dataDir/memory.db`，外部项目 `dataDir/projects/<projectId>/memory.db`）；`listProjectThreadIds`。
+- `MemoryIndexer.threadIds` 过滤 message/session；文件 source 增加 BACKLOG.md。
+- `MemoryToolService` / `MemoryCueService` / `MemoryStatusService` / API / CLI `--project-path` /
+  `--installation-root` / `ProjectMemoryRefreshManager` 全部项目化；无项目上下文保留
+  `dataDir/memory.db` 兼容。
+- 验证：三项目（SAT + A + B）F001 同号不冲突、docs/messages/anchors/recent 不串、跨项目 read
+  不命中、CLI 项目隔离、refresh manager 每项目 DB。
+
+### W4 — 文档、验证、review、merge、deploy、closeout
+- 更新 F123 / plan / 0022 / develop-sop / F089 gap / BACKLOG / README。
+- 验证：F123.2 targeted、daemon full、`test:scripts`、`npm run check`、`build:offline`；
+  请求砚砚 non-author review；CI 全绿后 merge；runtime 部署与 closeout。

@@ -1,4 +1,15 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AccountConfig, AgentCatalog, AgentConfig, Thread, ThreadSopBinding } from "@superagentteam/shared/types";
@@ -14,6 +25,7 @@ import { InvocationCredentialStore } from "../src/domains/credentials/store.ts";
 import { TurnExecutionStore } from "../src/domains/invocation/index.ts";
 import { MessageStore } from "../src/domains/messages/store.ts";
 import { QueueLedgerStore } from "../src/domains/queue/ledger/store.ts";
+import { ensureProjectGovernance } from "../src/domains/sop-platform/project-bootstrap.ts";
 import { renderProjectOverlay, resolveProjectProfile } from "../src/domains/sop-platform/project-profile.ts";
 import { createSopTurnPlanner, resolveSkillsCatalogRoot } from "../src/domains/sop-platform/sop-turn-plan.ts";
 import { ResponseDraftStore } from "../src/domains/streaming/store.ts";
@@ -46,36 +58,76 @@ function fileList(root: string): string[] {
 	return (readdirSync(root, { recursive: true }) as string[]).map(String).sort();
 }
 
-function externalProject(): string {
-	const root = tempDir("f123-external-");
+function snapshotFiles(root: string): Record<string, string> {
+	return Object.fromEntries(
+		fileList(root)
+			.filter((file) => !file.startsWith(".git"))
+			.filter((file) => statSync(join(root, file)).isFile())
+			.map((file) => [file, readFileSync(join(root, file), "utf8")]),
+	);
+}
+
+function runGit(root: string, args: readonly string[]): void {
+	execFileSync("git", ["-C", root, ...args], { stdio: "ignore" });
+}
+
+interface GitProjectOptions {
+	name: string;
+	packageManager?: string;
+	scripts: Record<string, string>;
+	repository: string;
+	defaultBranch: string;
+	branches: string[];
+	extraFiles?: Record<string, string>;
+}
+
+function initGitProject(prefix: string, options: GitProjectOptions): string {
+	const root = tempDir(prefix);
 	write(
 		join(root, "package.json"),
 		JSON.stringify({
-			name: "external-app",
-			packageManager: "pnpm@9.0.0",
-			scripts: { test: "vitest run", check: "tsc --noEmit", build: "vite build" },
-			repository: "github:acme/external-app",
+			name: options.name,
+			...(options.packageManager ? { packageManager: options.packageManager } : {}),
+			scripts: options.scripts,
+			repository: `github:${options.repository}`,
 		}),
 	);
-	write(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
-	mkdirSync(join(root, ".git"), { recursive: true });
+	write(join(root, "README.md"), `# ${options.name}\n`);
+	for (const [file, content] of Object.entries(options.extraFiles ?? {})) write(join(root, file), content);
+	runGit(root, ["init", "-b", "main"]);
+	runGit(root, ["config", "user.email", "test@example.com"]);
+	runGit(root, ["config", "user.name", "Test"]);
+	runGit(root, ["add", "-A"]);
+	runGit(root, ["commit", "-m", "init"]);
+	runGit(root, ["remote", "add", "origin", `https://github.com/${options.repository}.git`]);
+	for (const branch of options.branches) {
+		if (branch !== "main") runGit(root, ["branch", branch]);
+	}
+	runGit(root, ["update-ref", `refs/remotes/origin/${options.defaultBranch}`, "HEAD"]);
+	runGit(root, ["symbolic-ref", "refs/remotes/origin/HEAD", `refs/remotes/origin/${options.defaultBranch}`]);
 	return root;
 }
 
+function externalProject(): string {
+	return initGitProject("f123-external-", {
+		name: "external-app",
+		packageManager: "pnpm@9.0.0",
+		scripts: { test: "vitest run", check: "tsc --noEmit", build: "vite build" },
+		repository: "acme/external-app",
+		defaultBranch: "main",
+		branches: ["main"],
+	});
+}
+
 function satProject(): string {
-	const root = tempDir("f123-sat-");
-	write(join(root, "BACKLOG.md"), "| ID | Name |\n|---|---|\n");
-	mkdirSync(join(root, "docs", "features"), { recursive: true });
-	write(
-		join(root, "package.json"),
-		JSON.stringify({
-			name: "sat-like",
-			scripts: { test: "node --test", "worktree:new": "node scripts/superagentteam/worktree.mjs new" },
-		}),
-	);
-	write(join(root, "scripts", "superagentteam", "worktree.mjs"), "// worktree cli\n");
-	mkdirSync(join(root, ".git"), { recursive: true });
-	return root;
+	return initGitProject("f123-sat-", {
+		name: "pi-monorepo",
+		scripts: { test: "node --test", "worktree:new": "node scripts/superagentteam/worktree.mjs new" },
+		repository: "acme/sat-like",
+		defaultBranch: "superagentteam-work",
+		branches: ["main", "superagentteam-work"],
+		extraFiles: { "scripts/superagentteam/worktree.mjs": "// worktree cli\n" },
+	});
 }
 
 function developmentBinding(): ThreadSopBinding {
@@ -168,8 +220,8 @@ function ctx(overrides: Partial<A2AToolContext> = {}): A2AToolContext {
 	};
 }
 
-describe("F123 external project SOP overlay", () => {
-	it("auto-detects an external project read-only without writing files", () => {
+describe("F123 external project equality + default governance", () => {
+	it("auto-detects an external project as SAT-equal without writing files", () => {
 		const root = externalProject();
 		const before = fileList(root);
 		const result = resolveProjectProfile(root);
@@ -177,27 +229,42 @@ describe("F123 external project SOP overlay", () => {
 		expect(result.available).toBe(true);
 		expect(result.profile).toMatchObject({
 			source: "auto",
-			artifacts: { model: "external", featureDocGlob: null, backlogFile: null },
+			project: { kind: "general", name: "external-app" },
+			artifacts: {
+				model: "sat-feature-index",
+				featureDocGlob: "docs/features/F*-*.md",
+				backlogFile: "BACKLOG.md",
+			},
 			commands: { test: "pnpm run test", check: "pnpm run check", build: "pnpm run build" },
 			worktree: { mode: "git-worktree", command: "git worktree" },
-			vcs: { provider: "github", repository: "acme/external-app", defaultBranch: null, protectedBranches: [] },
-			review: { mode: "unknown" },
+			vcs: {
+				provider: "github",
+				repository: "acme/external-app",
+				defaultBranch: "main",
+				protectedBranches: ["main"],
+			},
+			review: { mode: "local-peer" },
+			bootstrap: { mode: "auto", version: 1 },
+			memory: { scope: "project" },
 		});
+		expect(result.profile?.project.id).toMatch(/^project-[0-9a-f]{16}$/u);
 		expect(result.profile?.warnings).toEqual([]);
 		expect(after).toEqual(before);
 		const overlay = renderProjectOverlay(result.profile!);
-		expect(overlay).toContain("### Project overlay");
-		expect(overlay).toContain("artifacts: external");
+		expect(overlay).toContain("### Project overlay (project-scoped)");
+		expect(overlay).toContain("sat-feature-index (project-local Fxxx");
 		expect(overlay).toContain("pnpm run test");
 		expect(overlay).toContain("git-worktree");
-		expect(overlay).toContain("do NOT assume SAT `npm run worktree:new`");
-		expect(overlay).toContain("SAT Fxxx / docs/features / BACKLOG.md rules are N/A");
+		expect(overlay).toContain("project.kind=general");
+		expect(overlay).toContain("memory: scope=project");
+		expect(overlay).not.toContain("rules are N/A");
 	});
 
-	it("auto-detects SAT feature-index conventions", () => {
+	it("auto-detects SAT project kind and conventions", () => {
 		const profile = resolveProjectProfile(satProject()).profile!;
 		expect(profile).toMatchObject({
 			source: "auto",
+			project: { kind: "sat", name: "pi-monorepo" },
 			artifacts: {
 				model: "sat-feature-index",
 				featureDocGlob: "docs/features/F*-*.md",
@@ -206,22 +273,25 @@ describe("F123 external project SOP overlay", () => {
 			commands: { test: "npm run test", check: null, build: null },
 			worktree: { mode: "superagentteam-cli", command: "npm run worktree:new" },
 			vcs: {
-				provider: "local",
 				defaultBranch: "superagentteam-work",
 				protectedBranches: ["main", "superagentteam-work"],
 			},
 			review: { mode: "local-peer" },
 		});
-		expect(renderProjectOverlay(profile)).toContain("artifacts: sat-feature-index");
-		expect(renderProjectOverlay(profile)).toContain("superagentteam-work");
+		const overlay = renderProjectOverlay(profile);
+		expect(overlay).toContain("project.kind=sat");
+		expect(overlay).toContain("superagentteam-work");
+		expect(overlay).toContain("pi downstream rules (UPSTREAM.md / KERNEL_GAPS.md) apply");
 	});
 
-	it("merges a partial superagentteam.project.yaml override and falls back on invalid/escaping profiles", () => {
+	it("merges partial profile overrides and falls back on invalid or escaping profiles", () => {
 		const root = externalProject();
 		write(
 			join(root, "superagentteam.project.yaml"),
 			[
 				"schema: superagentteam/project-profile@v1",
+				"project:",
+				"  kind: pi-downstream",
 				"commands:",
 				"  check: custom-check",
 				"worktree:",
@@ -234,16 +304,23 @@ describe("F123 external project SOP overlay", () => {
 				"  protected_branches: [main]",
 				"review:",
 				"  mode: external-pr",
+				"bootstrap:",
+				"  mode: off",
+				"memory:",
+				"  scope: project",
 				"",
 			].join("\n"),
 		);
 		const profile = resolveProjectProfile(root).profile!;
 		expect(profile).toMatchObject({
 			source: "profile",
+			project: { kind: "pi-downstream" },
 			commands: { test: "pnpm run test", check: "custom-check", build: "pnpm run build" },
 			worktree: { mode: "project-native", command: "make worktree" },
 			vcs: { provider: "github", repository: "acme/ext", defaultBranch: "main", protectedBranches: ["main"] },
 			review: { mode: "external-pr" },
+			bootstrap: { mode: "off" },
+			memory: { scope: "project" },
 		});
 
 		const invalidRoot = externalProject();
@@ -261,18 +338,10 @@ describe("F123 external project SOP overlay", () => {
 		expect(escaped.warnings.some((warning) => warning.includes("superagentteam.project.yaml"))).toBe(true);
 	});
 
-	it("returns unavailable for a missing project path", () => {
-		const root = tempDir("f123-missing-");
-		const result = resolveProjectProfile(join(root, "nope"));
-		expect(result.available).toBe(false);
-		expect(result.profile).toBeNull();
-		expect(result.warnings.length).toBeGreaterThan(0);
-	});
-
-	it("clears auto-detected SAT fields when a partial profile changes the artifact or worktree mode", () => {
-		const sat = satProject();
+	it("keeps external/none as explicit opt-out without clearing project git facts", () => {
+		const root = externalProject();
 		write(
-			join(sat, "superagentteam.project.yaml"),
+			join(root, "superagentteam.project.yaml"),
 			[
 				"schema: superagentteam/project-profile@v1",
 				"artifacts:",
@@ -282,40 +351,133 @@ describe("F123 external project SOP overlay", () => {
 				"",
 			].join("\n"),
 		);
-		const externalized = resolveProjectProfile(sat).profile!;
-		expect(externalized).toMatchObject({
+		const profile = resolveProjectProfile(root).profile!;
+		expect(profile).toMatchObject({
 			source: "profile",
 			artifacts: { model: "external", featureDocGlob: null, backlogFile: null },
 			worktree: { mode: "git-worktree", command: "git worktree" },
-			vcs: { defaultBranch: null, protectedBranches: [] },
-			review: { mode: "unknown" },
-		});
-
-		const external = externalProject();
-		write(
-			join(external, "superagentteam.project.yaml"),
-			[
-				"schema: superagentteam/project-profile@v1",
-				"artifacts:",
-				"  model: sat-feature-index",
-				"  feature_doc_glob: docs/features/F*.md",
-				"",
-			].join("\n"),
-		);
-		const satInExternal = resolveProjectProfile(external).profile!;
-		expect(satInExternal).toMatchObject({
-			artifacts: {
-				model: "sat-feature-index",
-				featureDocGlob: "docs/features/F*.md",
-				backlogFile: "BACKLOG.md",
-			},
-			vcs: { defaultBranch: "superagentteam-work", protectedBranches: ["main", "superagentteam-work"] },
+			vcs: { defaultBranch: "main", protectedBranches: ["main"] },
 			review: { mode: "local-peer" },
 		});
+		expect(renderProjectOverlay(profile)).toContain("explicit opt-out");
 	});
 
-	it("injects project-overlay into the SOP prompt and T14 hook without changing SAT defaults", () => {
+	it("defaults missing project paths to unavailable", () => {
+		const root = tempDir("f123-missing-");
+		const result = resolveProjectProfile(join(root, "nope"));
+		expect(result.available).toBe(false);
+		expect(result.profile).toBeNull();
+		expect(result.warnings.length).toBeGreaterThan(0);
+	});
+
+	it("default-writes governance and docs idempotently, preserving existing files", () => {
 		const root = externalProject();
+		write(join(root, "AGENTS.md"), "# Existing rules\n\nKeep custom guidance.\n");
+		write(join(root, "BACKLOG.md"), "# Existing backlog\n\nCustom table.\n");
+
+		const first = ensureProjectGovernance(root);
+		expect(first.status).toBe("created");
+		expect(first.projectId).toMatch(/^project-/u);
+		for (const file of [
+			"superagentteam.project.yaml",
+			"AGENTS.md",
+			"BACKLOG.md",
+			"docs/features/TEMPLATE.md",
+			"docs/plans/README.md",
+			"docs/lessons/README.md",
+			"docs/sop/develop-sop.md",
+		]) {
+			expect(existsSync(join(root, file))).toBe(true);
+		}
+		const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
+		expect(agents).toContain("Keep custom guidance.");
+		expect(agents).toContain("superagentteam:governance:begin v1");
+		expect(agents).toContain("Fxxx numbers are local to this project");
+		expect(agents).toContain("pnpm run test");
+		expect(readFileSync(join(root, "BACKLOG.md"), "utf8")).toContain("Custom table.");
+
+		const profile = resolveProjectProfile(root).profile!;
+		expect(profile).toMatchObject({
+			source: "profile",
+			project: { kind: "general", name: "external-app" },
+			artifacts: { model: "sat-feature-index", backlogFile: "BACKLOG.md" },
+			bootstrap: { mode: "auto" },
+			memory: { scope: "project" },
+		});
+		const snapshot = snapshotFiles(root);
+		const second = ensureProjectGovernance(root);
+		expect(second.status).toBe("unchanged");
+		expect(snapshotFiles(root)).toEqual(snapshot);
+	});
+
+	it("respects bootstrap.mode=off, artifacts opt-out, and dry-run", () => {
+		const offRoot = externalProject();
+		write(
+			join(offRoot, "superagentteam.project.yaml"),
+			"schema: superagentteam/project-profile@v1\nbootstrap:\n  mode: off\n",
+		);
+		const off = ensureProjectGovernance(offRoot);
+		expect(off.status).toBe("skipped");
+		expect(existsSync(join(offRoot, "AGENTS.md"))).toBe(false);
+		expect(existsSync(join(offRoot, "BACKLOG.md"))).toBe(false);
+
+		const optOutRoot = externalProject();
+		write(
+			join(optOutRoot, "superagentteam.project.yaml"),
+			"schema: superagentteam/project-profile@v1\nartifacts:\n  model: external\n",
+		);
+		const optOut = ensureProjectGovernance(optOutRoot);
+		expect(optOut.status).toBe("created");
+		expect(existsSync(join(optOutRoot, "AGENTS.md"))).toBe(true);
+		expect(existsSync(join(optOutRoot, "BACKLOG.md"))).toBe(false);
+		expect(existsSync(join(optOutRoot, "docs/features/TEMPLATE.md"))).toBe(false);
+		expect(readFileSync(join(optOutRoot, "AGENTS.md"), "utf8")).toContain("feature index opted out");
+
+		const dryRoot = externalProject();
+		const before = fileList(dryRoot);
+		const dry = ensureProjectGovernance(dryRoot, { dryRun: true });
+		expect(dry.status).toBe("created");
+		expect(dry.actions.some((action) => action.reason === "dry-run")).toBe(true);
+		expect(fileList(dryRoot)).toEqual(before);
+	});
+
+	it("refuses to write governance files through symlinked targets or directories", () => {
+		const root = externalProject();
+		const outsideDocs = tempDir("f123-outside-docs-");
+		const outsideAgents = join(tempDir("f123-outside-agents-"), "AGENTS.md");
+		write(outsideAgents, "outside original\n");
+		symlinkSync(outsideDocs, join(root, "docs"));
+		symlinkSync(outsideAgents, join(root, "AGENTS.md"));
+
+		const result = ensureProjectGovernance(root);
+		expect(existsSync(join(outsideDocs, "features/TEMPLATE.md"))).toBe(false);
+		expect(existsSync(join(outsideDocs, "plans/README.md"))).toBe(false);
+		expect(readFileSync(outsideAgents, "utf8")).toBe("outside original\n");
+		expect(result.actions.some((action) => action.file === "AGENTS.md")).toBe(false);
+		expect(result.actions.some((action) => action.file.startsWith("docs/"))).toBe(false);
+		expect(result.warnings.some((warning) => warning.includes("escapes project root"))).toBe(true);
+	});
+
+	it("requires an explicit manual trigger when bootstrap.mode=manual", () => {
+		const root = externalProject();
+		write(
+			join(root, "superagentteam.project.yaml"),
+			"schema: superagentteam/project-profile@v1\nbootstrap:\n  mode: manual\n",
+		);
+		const auto = ensureProjectGovernance(root);
+		expect(auto.status).toBe("skipped");
+		expect(existsSync(join(root, "AGENTS.md"))).toBe(false);
+		expect(existsSync(join(root, "BACKLOG.md"))).toBe(false);
+
+		const manual = ensureProjectGovernance(root, { trigger: "manual" });
+		expect(manual.status).toBe("created");
+		expect(existsSync(join(root, "AGENTS.md"))).toBe(true);
+		expect(existsSync(join(root, "BACKLOG.md"))).toBe(true);
+	});
+
+	it("injects SAT-governed project overlay + T14 after bootstrap", () => {
+		const root = externalProject();
+		ensureProjectGovernance(root);
 		const planner = createSopTurnPlanner({ catalog });
 		const thread = {
 			id: "thread:f123",
@@ -336,9 +498,10 @@ describe("F123 external project SOP overlay", () => {
 			"workflow-hints",
 		]);
 		const overlay = plan.turnSections.find((section) => section.kind === "project-overlay")?.content ?? "";
-		expect(overlay).toContain("artifacts: external");
+		expect(overlay).toContain("sat-feature-index (project-local Fxxx");
 		expect(overlay).toContain("pnpm run check");
-		expect(overlay).toContain("SAT-only kernel/upstream/reuse rules are N/A");
+		expect(overlay).toContain("project.kind=general");
+		expect(overlay).not.toContain("SAT-only kernel/upstream/reuse rules are N/A");
 		expect(plan.sopPromptPrefix.indexOf("### Project overlay")).toBeLessThan(
 			plan.sopPromptPrefix.indexOf("### SOP narrative"),
 		);
@@ -361,19 +524,23 @@ describe("F123 external project SOP overlay", () => {
 
 	it("adds projectProfile to active get_workflow_sop and omits it for unbound threads", () => {
 		const root = externalProject();
-		const before = fileList(root);
+		ensureProjectGovernance(root);
+		const before = fileList(root).filter((file) => !file.startsWith(".git"));
 		const w = makeWorld(root);
 		const view = w.service.getWorkflowSop(ctx(), {});
 		expect(view.projectProfile).toMatchObject({
-			source: "auto",
-			artifacts: { model: "external" },
+			source: "profile",
+			project: { kind: "general", name: "external-app" },
+			artifacts: { model: "sat-feature-index" },
 			commands: { test: "pnpm run test" },
 			worktree: { mode: "git-worktree" },
+			bootstrap: { mode: "auto" },
+			memory: { scope: "project" },
 		});
 		expect(view.ruleEvaluation).toBeDefined();
 		const unbound = w.service.getWorkflowSop(ctx(), { threadId: "t2" });
 		expect(unbound.projectProfile).toBeUndefined();
-		expect(fileList(root)).toEqual(before);
+		expect(fileList(root).filter((file) => !file.startsWith(".git"))).toEqual(before);
 	});
 
 	it("skips the overlay without blocking planning when projectPath is unavailable", () => {

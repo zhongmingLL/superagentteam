@@ -39,6 +39,7 @@ import { SessionArtifactStore } from "../domains/sessions/artifacts.ts";
 import { SessionHandoffStore } from "../domains/sessions/handoff.ts";
 import { SessionSealService } from "../domains/sessions/seal-service.ts";
 import { AgentSessionStore } from "../domains/sessions/store.ts";
+import { ensureProjectGovernance } from "../domains/sop-platform/project-bootstrap.ts";
 import {
 	createSopTurnPlanner,
 	resolveSkillsCatalogRoot,
@@ -75,6 +76,8 @@ export interface A2ARuntimeDeps {
 	spawn: WorkerSpawnPort;
 	/** F079: root for message image attachment storage; absent disables attachments. */
 	dataDir?: string;
+	/** F123: installation root used to resolve project-scoped memory and governance. */
+	installationRoot?: string;
 	onStreamEvent?: (event: AgentStreamEvent, threadId: string) => void;
 	/** F075: immediate queue kick after a targeted A2A tool admission. */
 	onQueueAdmitted?: (threadId: string) => void;
@@ -90,6 +93,8 @@ export interface A2ARuntimeDeps {
 	telemetry?: RuntimeTelemetry;
 	/** F109: notified after a full session seal so the daemon can schedule a memory refresh. */
 	onSessionSealed?: (session: AgentSession, artifact: SessionArtifactView) => void;
+	/** F123: notified after default project governance was created/updated. */
+	onProjectGovernanceChanged?: (projectPath: string) => void;
 	/** F089.3: test seam for the daemon-owned SOP turn-plan resolver. */
 	sopTurnPlanner?: SopTurnPlanner;
 	/** F096: test seam for the PR/CI poller fetcher and interval. */
@@ -374,11 +379,13 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		controlDb: db,
 		threads,
 		...(deps.dataDir ? { dataDir: deps.dataDir } : {}),
+		...(deps.installationRoot ? { installationRoot: deps.installationRoot } : {}),
 		clock,
 	});
 	const memoryCues = new MemoryCueService({
 		controlDb: db,
 		...(deps.dataDir ? { dataDir: deps.dataDir } : {}),
+		...(deps.installationRoot ? { installationRoot: deps.installationRoot } : {}),
 		clock,
 	});
 	const votes = new VoteService({
@@ -505,6 +512,12 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 			sessionHandoffs,
 			sessions,
 			sessionArtifacts,
+			ensureProjectGovernance: (projectPath) => {
+				const result = ensureProjectGovernance(projectPath, { trigger: "auto" });
+				if (result.status === "created" || result.status === "updated") {
+					deps.onProjectGovernanceChanged?.(result.root);
+				}
+			},
 			clock,
 			...(deps.log ? { log: deps.log } : {}),
 		}),

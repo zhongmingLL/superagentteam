@@ -66,6 +66,8 @@ export const RELOGIN_HINT = "run `superagentteam auth console-link` and open the
 
 export interface BrowserApiOptions {
 	dataDir: string;
+	/** F123: installation root for project-scoped memory resolution. */
+	installationRoot?: string;
 	hubOrigin: string;
 	/** Additional browser origins allowed beside hubOrigin; exact matches only. */
 	allowedOrigins?: readonly string[];
@@ -152,7 +154,12 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 		: null;
 	const taskRoutes: TaskRoutes | null = options.a2a ? createTaskRoutes({ runtime: options.a2a.runtime }) : null;
 	const memoryRoutes: MemoryRoutes | null = options.a2a
-		? createMemoryRoutes({ runtime: options.a2a.runtime, dataDir: options.dataDir, clock })
+		? createMemoryRoutes({
+				runtime: options.a2a.runtime,
+				dataDir: options.dataDir,
+				...(options.installationRoot ? { installationRoot: options.installationRoot } : {}),
+				clock,
+			})
 		: null;
 	const telemetryRoutes: TelemetryRoutes | null = options.telemetry
 		? createTelemetryRoutes({

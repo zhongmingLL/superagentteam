@@ -265,6 +265,8 @@ export interface ContextAssemblerDeps {
 	systemPromptBuilder?: (agent: AgentConfig, options?: SystemPromptOptions) => SystemPromptBuildResult;
 	/** F109.3: bounded turn-context memory cues (failure-isolated; absent disables cues). */
 	memoryCues?: Pick<MemoryCueService, "forTurn">;
+	/** F123: default-write project governance before planning a turn on an active SOP binding. */
+	ensureProjectGovernance?: (projectPath: string) => void;
 	/** F116: one-shot session handoff note store (failure-isolated; absent disables). */
 	sessionHandoffs?: SessionHandoffStore;
 	/** F118: sealed session chain/artifacts for first-turn bootstrap. */
@@ -292,6 +294,21 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 		});
 		const thread = deps.threads.get(prepared.threadId);
 		if (!thread) throw new Error(`route_thread_missing: ${prepared.threadId}`);
+		if (
+			deps.ensureProjectGovernance &&
+			thread.sopBinding?.status === "active" &&
+			thread.projectPath.trim() !== "" &&
+			thread.projectPath.trim() !== "default"
+		) {
+			try {
+				deps.ensureProjectGovernance(thread.projectPath);
+			} catch (error) {
+				deps.log?.("warn", "project.bootstrap_failed", {
+					thread_id: thread.id,
+					error: error instanceof Error ? error.message : String(error),
+				});
+			}
+		}
 		let tasks: TurnContextInput["tasks"];
 		if (deps.tasks) {
 			try {

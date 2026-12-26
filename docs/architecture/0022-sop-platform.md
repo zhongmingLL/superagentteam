@@ -50,6 +50,15 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 > complete / verdict approved / round < 5 可满足独立 review 源；partial / 封板 / 不可用回本地
 > 有状态 reviewer），round ≥ 5 机器封板。`checks.reviewApproved` 仍只由 F108 本地 verdict 写入。
 >
+> **2026-12-27 对齐（F123.2 重开，待 merge/deploy）：** operator 2026-12-26 重新定调：外部项目与 SAT
+> 对等，默认写入治理与文档。ProjectProfile 默认 `artifacts.model=sat-feature-index`（`external/none`
+> 仅显式 opt-out）；active SOP 绑定 / 首次 dispatch 自动幂等 bootstrap（`superagentteam.project.yaml`、
+> `AGENTS.md` managed block、`BACKLOG.md`、`docs/features/TEMPLATE.md`、`docs/plans/README.md`、
+> `docs/lessons/README.md`、`docs/sop/develop-sop.md`）；项目身份来自 git 逻辑 repo + 子路径
+> （worktree 共享 / monorepo 子目录分离）；记忆按项目隔离：安装自身项目沿用 `dataDir/memory.db`，
+> 外部项目使用 `dataDir/projects/<projectId>/memory.db`；`develop-sop.yaml` 升 **v0.13.0**（规则分布不变）。
+> F123.2 合入并部署前，runtime 仍运行 F123.1 的只读 overlay / v0.12.0。
+>
 > **本文回答什么。** SOP 定义模型、三层 skill 架构、SOP 绑定与隔离、daemon /
 > worker 运行时接入、版本 / 迁移 / 评估。**不回答**某个具体 skill 的正文怎么写；
 > 那属于后续 skill 迁移与内容 review。
@@ -103,10 +112,11 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 
 | 面 | 当前状态 | 证据 |
 |---|---|---|
-| SOP 文本 | `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP / 迁移源；SAT 人类叙事是 `docs/sop/develop-sop.md`；机器真相是 `sop-definitions/develop-sop.yaml`（v0.12.0：4 roles / 6 stages / 6 gates / 50 rules；F123 增加 project overlay 口径） | `docs/SOP.md`、`docs/sop/develop-sop.md`、`sop-definitions/develop-sop.yaml` |
+| SOP 文本 | `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP / 迁移源；SAT 人类叙事是 `docs/sop/develop-sop.md`；机器真相是 `sop-definitions/develop-sop.yaml`（v0.13.0：4 roles / 6 stages / 6 gates / 50 rules；F123.2 默认项目局部 Fxxx / BACKLOG / docs，pi-downstream 才套 kernel/upstream 规则） | `docs/SOP.md`、`docs/sop/develop-sop.md`、`sop-definitions/develop-sop.yaml` |
 | SOP 机器定义 | `sop-definitions/develop-sop.yaml` 由 `scripts/sop-definitions-lib.mjs` 校验，生成 `packages/superagentteam-shared/src/types/sop-definition.generated.ts`（`SOP_DEFINITIONS_BY_ID`，含每规则 `rules` 投影）；`check:sop-definitions` / `gen:sop-definitions` 纳入 npm；50 条规则分布为 **49 `manual_only` / 1 `command_pattern` / 0 changed_files / 0 git_state / 0 path_exists** | `sop-definitions/develop-sop.yaml`、`scripts/check-sop-definitions.mjs`、`packages/superagentteam-shared/src/types/sop-definition.generated.ts` |
 | SOP 规则求值 | F121 窄求值（PR #609 merged `f4182885215f`，runtime bootSequence 314）：`StoredToolEvent.isError` + 最近 200 条 thread 消息的 bash/powershell 命令 trace；`quality-evidence` 在 `get_workflow_sop.ruleEvaluation` 返回 `pass` / `violation` / `unknown`（advisory，不阻断 gate）；其余 49 条保持人工 | `domains/sop-platform/sop-rule-eval.ts`、`domains/a2a/tools/tool-service.ts`、`domains/streaming/sink.ts` |
-| 项目 overlay | F123：只读解析项目根 `superagentteam.project.yaml`（schema `superagentteam/project-profile@v1`）+ 自动探测 artifacts / commands / worktree / vcs / review；active SOP 时作为 `project-overlay` 段注入 turn prompt（T14），并随 `get_workflow_sop.projectProfile` 返回；不落库、不写项目文件 | `domains/sop-platform/project-profile.ts`、`domains/sop-platform/sop-turn-plan.ts`、`domains/turn-context/hooks.ts`、`domains/a2a/tools/tool-service.ts` |
+| 项目 overlay / 默认治理 | F123.2：解析项目根 `superagentteam.project.yaml`（schema `superagentteam/project-profile@v1`）+ 自动探测 artifacts / commands / worktree / vcs / review；active SOP 绑定 / 首次 dispatch 时默认幂等 bootstrap 治理与 docs（`AGENTS.md` managed block、`BACKLOG.md`、docs 模板）；active SOP 时作为 `project-overlay` 段注入 turn prompt（T14），并随 `get_workflow_sop.projectProfile` 返回；`bootstrap.mode off|manual` / `artifacts.model external|none` 为显式退出 | `domains/sop-platform/project-profile.ts`、`domains/sop-platform/project-bootstrap.ts`、`domains/sop-platform/sop-turn-plan.ts`、`domains/turn-context/hooks.ts`、`domains/a2a/tools/tool-service.ts` |
+| 项目记忆 / 隔离 | F123.2：稳定 projectId（git 逻辑身份 + 子路径；linked worktree 共享、monorepo 子目录分离、同路径换 repo 不复用）；安装自身项目沿用 `dataDir/memory.db`，外部项目 `dataDir/projects/<projectId>/memory.db`；A2A memory 工具 / T11 cues / API `?projectPath=` / CLI `--project-path` 按项目解析；message / session 索引按项目 thread 过滤 | `domains/workspace/project-identity.ts`、`memory/project-scope.ts`、`memory/tools.ts`、`memory/indexer.ts`、`memory/refresh.ts`、`cli/memory.ts`、`api/routes/memory.ts` |
 | skill catalog | `packages/superagentteam-skills` 有 manifest + 校验器；当前 shipped catalog 为 40 skills（27 base + 13 development SOP；F105 新增 `superagentteam-task`，F119 迁移 8 个开发相关 skill 并把通用方法论升 base） | `packages/superagentteam-skills/manifest.yaml`、`src/catalog.ts` |
 | worker skill 注入 | A2A worker 以 `--no-skills` 启动；daemon 的 `sop-turn-plan` 生成显式 `--skill` 路径（base 在前，SOP 在后），由 turn-context pipeline 传给 worker；每轮记录 `SopTurnTrace` | `domains/sop-platform/sop-turn-plan.ts`、`domains/turn-context/pipeline.ts`、`domains/workers/pi-spawn.ts` |
 | pi-adapter | `resource-loader` 支持 `additionalSkillPaths`；`createAgentSessionWithL0` 支持 `curatedSkillPaths` | `resource-loader.ts`、`session.ts` |
@@ -116,9 +126,9 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 | A2A 底座 | thread / invocation / queue / turn / worker / credential / scheduler / hold 已 durable | `0005`、`0019` |
 
 **结论：** SAT 已经具备 thread-first 执行底座、development SOP 机器定义 / 绑定 /
-注入 / 观测、1 条 command-evidence advisory 求值、project overlay 和 40-skill catalog
-（27 base + 13 SOP）。当前主要缺口是完整 predicate evaluator / 复放 trace、
-v0.12.0 dogfood / compliance eval、
+注入 / 观测、1 条 command-evidence advisory 求值、project overlay、默认项目治理写入、
+项目级记忆隔离和 40-skill catalog（27 base + 13 SOP）。当前主要缺口是完整 predicate
+evaluator / 复放 trace、v0.13.0 dogfood / compliance eval、
 以及 F089 / F093 close 双门，而不是基础执行链。
 
 **历史输入边界：** F007（W4 SOP gates）已 moved 到
@@ -349,7 +359,7 @@ stages:
 **诚实原则：** 机器没实现的规则必须按人工规则执行；YAML 里出现 predicate
 不等于已有机器 gate。当前只有 `quality-evidence` 有 advisory 命令证据求值；
 完整 10 类 predicate evaluator、changedFiles / gitState / env / handles / diff trace
-与 v0.12.0 compliance eval 仍未实现；未实现 predicate 不得静默当 pass，也不得在
+与 v0.13.0 compliance eval 仍未实现；未实现 predicate 不得静默当 pass，也不得在
 compliance 报告里计为自动通过。
 
 ### 2.4 机器真相 vs 人类叙事
@@ -359,7 +369,7 @@ compliance 报告里计为自动通过。
 | 机器定义 | `sop-definitions/*.yaml` | stage / skill / gate / rule 的单一机器真相 | 手写 + `check:sop-definitions` |
 | 生成类型 | `packages/superagentteam-shared/src/types/sop-definition.generated.ts` | 从机器定义生成，不手改 | `gen:sop-definitions`；`check:sop-definitions` 拒绝漂移 |
 | 人类叙事 | `docs/sop/develop-sop.md`（SAT 目标；迁移源 `docs/SOP.md`） | 解释“为什么 / 怎么判断”，不定义 id 集合 | 与机器定义同步；`check:sop-doc-sync` 做结构性 drift 检查 |
-| 项目事实 | `AGENTS.md` / `docs/plans/` / `superagentteam.project.yaml` | 项目命令、分支、环境、约束；SAT vs 外部项目的 artifact / worktree / review 约定 | 项目维护；只覆盖项目事实；`superagentteam.project.yaml`（F123）由 runtime 只读解析 |
+| 项目事实 | `AGENTS.md` / `docs/plans/` / `superagentteam.project.yaml` | 项目命令、分支、环境、约束；SAT-governed 项目的 artifact / worktree / review 约定 | 项目维护；只覆盖项目事实；`superagentteam.project.yaml`（F123.2）由 runtime 在 active SOP 绑定时默认幂等生成，读取时作为 profile 覆盖；`AGENTS.md` 用户正文不被覆盖，managed block 由 bootstrap 维护 |
 
 **迁移后的规则：**
 
@@ -374,22 +384,35 @@ compliance 报告里计为自动通过。
 - `AGENTS.md` 仍是项目事实的最高优先级；但安全 / 身份 / review / 不可逆边界
   不允许因项目规则放宽。
 
-**F123 项目 overlay（只读、zero-write）：** `resolveProjectProfile(projectPath)` 在每次
-turn plan / `get_workflow_sop` 请求时读取项目根：
+**F123.2 项目对等 + 默认治理 + 项目记忆（`superagentteam-work` 已实现，待 merge/deploy）：**
+`resolveProjectProfile(projectPath)` 在每次 turn plan / `get_workflow_sop` 请求时读取项目根：
 
-- 自动探测：`BACKLOG.md` + `docs/features` → `sat-feature-index`；否则 `external`；从
-  `package.json` / lockfile 探测 `packageManager` 与 `test` / `check` / `build` 命令；从
-  `scripts/superagentteam/worktree.mjs` + `worktree:new` 探测 SAT worktree CLI，其次
-  `.git` → `git-worktree`；从 `package.json.repository` + `.git` 推测 VCS。
+- 自动探测：默认 `artifacts.model=sat-feature-index`（项目局部 Fxxx / `BACKLOG.md` /
+  `docs/features` / `docs/plans`）；`external` / `none` 仅由 profile 显式 opt-out。`project.kind`
+  探测：`pi-monorepo` / `SUPERAGENTTEAM.md` → `sat`，`UPSTREAM.md` + `KERNEL_GAPS.md` →
+  `pi-downstream`，其他 → `general`；从 `package.json` / lockfile 探测 `packageManager` 与
+  `test` / `check` / `build` 命令；从 `scripts/superagentteam/worktree.mjs` + `worktree:new`
+  探测 SAT worktree CLI，其次 `.git` → `git-worktree`；从 `package.json.repository` + git 推测
+  VCS / default branch / protected branches。
 - 显式覆盖：`superagentteam.project.yaml`（schema `superagentteam/project-profile@v1`）
-  可部分覆盖 `artifacts` / `commands` / `worktree` / `vcs` / `review`。非法 schema / 字段或
-  越界路径（symlink 逃逸）回退 auto 并把原因写入 `warnings`，不执行其中内容。
-- 语义一致性：只改 `artifacts.model` 或 `worktree.mode` 时，清掉另一模式下自动探测的
-  `featureDocGlob` / `backlogFile` / SAT 分支与 review 默认值，不残留 SAT 约定。
+  可部分覆盖 `project` / `artifacts` / `commands` / `worktree` / `vcs` / `review` / `bootstrap` /
+  `memory`。非法 schema / 字段或越界路径（symlink 逃逸）回退 auto 并把原因写入 `warnings`，
+  不执行其中内容。`worktree.mode` 切换且无显式 command 时按新模式重置 command；`external` /
+  `none` 清空 `featureDocGlob` / `backlogFile`，但不清 git 分支事实。
+- 默认写入：active SOP 绑定 / 首次 dispatch 时 `ensureProjectGovernance` 幂等生成
+  `superagentteam.project.yaml`、`AGENTS.md`（managed block，不覆盖用户正文）、`BACKLOG.md`、
+  `docs/features/TEMPLATE.md`、`docs/plans/README.md`、`docs/lessons/README.md`、
+  `docs/sop/develop-sop.md`。已有文件 skip-only；`bootstrap.mode: auto|manual|off`、dry-run、
+  写入失败回滚；symlink 目标 / 目录越界拒绝写入；SAT 自身（`project.kind=sat`）跳过。
+- 项目身份与记忆隔离：`resolveProjectIdentity` 以 git 逻辑 repo（remote / root commit / common dir）
+  + 子路径生成 `projectId`；linked worktree 共享、monorepo 子目录独立、同路径换 repo 不复用。
+  安装自身项目沿用 `dataDir/memory.db`（保留既有 F109 数据与 Hub 记忆页连续性），外部项目使用
+  `dataDir/projects/<projectId>/memory.db`；message / session source 按项目 thread 过滤；A2A
+  memory 工具 / T11 cues / API `?projectPath=` / CLI `--project-path` 均按当前项目解析；跨项目
+  anchor 读不到；`ProjectMemoryRefreshManager` 按项目独立 refresh。
 - 消费面：active SOP 时 `sop-turn-plan` 注入 `project-overlay` 段（T14，位于 bulletin 与
   narrative 之间）；`get_workflow_sop` 返回 additive `projectProfile`；不改 gate / checks /
-  权限 / DB schema。外部项目不要求 Fxxx / `docs/features` / `BACKLOG.md` / SAT worktree，
-  但项目 `AGENTS.md` 与安全 / 身份 / review / 不可逆边界仍优先且不放宽。
+  权限 / DB schema。项目 `AGENTS.md` 与安全 / 身份 / review / 不可逆边界仍优先且不放宽。
 
 ### 2.5 编译期校验规则
 
@@ -1350,7 +1373,7 @@ interface SopTurnTrace {
   指向机器定义、覆盖全部 stage、只引用已定义 gate 与 catalog skill；它不替代
   语义 review。
 - **仍缺（诚实边界）**：F121 只实现 `quality-evidence` 的 command-evidence advisory
-  求值（§2.3）；完整 predicate evaluator 与 v0.12.0 的 dogfood / compliance eval 仍未完成。
+  求值（§2.3）；完整 predicate evaluator 与 v0.13.0 的 dogfood / compliance eval 仍未完成。
   不得把 `ruleEvaluation` 当作 gate 通过或机器合规。
 
 ### 5.6 失败模式
@@ -1484,21 +1507,22 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 
 ### 6.5 与 F 编号 / BACKLOG / AGENTS 的映射
 
-> F123：下列 SAT 约定在外部项目中由 project overlay 判定是否适用；`external` 项目不要求
-> Fxxx / `docs/features` / `BACKLOG.md` / `superagentteam-work` / `UPSTREAM.md` /
-> `KERNEL_GAPS.md`，改用项目自身 issue / doc / 命令 / worktree / PR / review 约定。
+> F123.2：下列 SAT 约定默认适用于所有 SAT-governed 项目（含外部项目），F 编号 / BACKLOG /
+> docs 均为项目局部真相，互不复用。`artifacts.model=external|none` 是显式 opt-out，改走项目
+> 原生 issue / doc / 命令 / worktree / PR / review 约定；kernel / upstream 规则只在
+> `project.kind=pi-downstream`（含 SAT 自身）适用。
 
 | 对象 | 开发 SOP 中的位置 | 规则 |
 |---|---|---|
-| F 编号 | `kickoff` | 实现前分配下一个 Fxxx；创建 `docs/features/Fxxx-*.md` |
-| BACKLOG | `kickoff` + `completion` | 实现前加行；close 保留 done 行并更新状态（项目 override，不删除） |
+| F 编号 | `kickoff` | 默认（F123.2）：实现前分配项目内下一个 Fxxx；创建 `docs/features/Fxxx-*.md`；`external` / `none` opt-out 项目按其原生约定 |
+| BACKLOG | `kickoff` + `completion` | 默认：实现前加行；close 保留 done 行并更新状态（项目 override，不删除）；opt-out 项目不要求 |
 | `AGENTS.md` | 全局项目事实 | 项目命令 / 分支 / 环境 / 约束；与迁移源 `docs/SOP.md` 的流程规则冲突时以 SAT `AGENTS.md` 为准；SAT 叙事按此适配；安全 / 身份 / review / 不可逆边界不放宽 |
 | `docs/SOP.md` | Clowder 猫猫开发 SAT 的工作 SOP / 迁移源 | 保持现状；流程适配到 `docs/sop/develop-sop.md`，不作为 SAT 运行真相 |
 | `docs/sop/develop-sop.md` | SAT 人类叙事基线 | 从 `docs/SOP.md` 迁移适配；与机器定义同步；drift 检查 |
 | `docs/plans/` | `plan` | 跨组件 / 状态 / 依赖时写计划 |
-| `UPSTREAM.md` | `impl` | 任何 upstream 文件变化记录 divergence |
-| `KERNEL_GAPS.md` | `impl` | kernel patch 必须记录可复现失败 |
-| `BACKLOG.md` | `kickoff` / `completion` | 全量 feature index；done 行保留 |
+| `UPSTREAM.md` | `impl` | 仅 `project.kind=pi-downstream`（含 SAT）：任何 upstream 文件变化记录 divergence |
+| `KERNEL_GAPS.md` | `impl` | 仅 `project.kind=pi-downstream`（含 SAT）：kernel patch 必须记录可复现失败 |
+| `BACKLOG.md` | `kickoff` / `completion` | 项目局部 feature index；done 行保留（opt-out 项目不要求） |
 
 ## 7. 迁移、版本与评估
 
@@ -1552,7 +1576,7 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
 |---|---|---|
 | 编译期 | schema / 引用 / 分层 / 冲突 / secret / revision | P1 |
 | 运行期 | plan 解析 / base 在场 / 路径安全 / 降级行为 | P3 |
-| SOP compliance | 当前人工 / review；F121 只对 `quality-evidence` 提供 advisory command 求值，其余 49 条为 `manual_only`；完整 predicate evaluator / 复放 trace 未实现 | v0.12.0 dogfood / compliance eval 仍 pending |
+| SOP compliance | 当前人工 / review；F121 只对 `quality-evidence` 提供 advisory command 求值，其余 49 条为 `manual_only`；完整 predicate evaluator / 复放 trace 未实现 | v0.13.0 dogfood / compliance eval 仍 pending |
 | 观测量 | F111 已提供 `SopTurnTrace` 读模型 + `sop.*` 日志事件 + `check:sop-doc-sync`；绑定率 / plan 失败率 / skill 触发率等指标汇总仍未建仪表盘 | P3 已落观测原语；P4 起聚合 |
 
 **SOP compliance eval 的边界：**
@@ -1563,7 +1587,7 @@ completion = acceptor 负责（coder / reviewer 提供 acceptance 证据）；te
   人工证据核对，不得计为自动通过。advisory `pass` 也不是 gate / acceptance 证据。
 - 不因为“eval 绿”就宣称完成；eval 不是 acceptance。
 - 不把 Clowder 的 predicate 全量搬过来；先实现 SAT 真正需要的子集。
-- `docs/features/F089/compliance-eval.md` 是 v0.1.0 的一次性评估；v0.11.0 / v0.12.0（50 rules /
+- `docs/features/F089/compliance-eval.md` 是 v0.1.0 的一次性评估；v0.11.0–v0.13.0（50 rules /
   40 skills / F092 动态选人 / F095–F123 能力）的重跑仍未完成。
 
 ### 7.4 回滚

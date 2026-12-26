@@ -1,16 +1,20 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
+import { tryResolveProjectIdentity } from "../domains/workspace/project-identity.ts";
 import type { MemoryIndexSource } from "./contract.ts";
 import { resolveMemoryDatabasePath } from "./database.ts";
 import { MemoryError } from "./errors.ts";
+import { resolveProjectMemoryScope } from "./project-scope.ts";
 
 const execFileAsync = promisify(execFile);
 
 /** F109: bounded daemon refresh (boot + session seal, debounced). Default runner is a child CLI process. */
 export interface MemoryRefreshRunInput {
 	readonly root: string;
+	readonly projectPath?: string;
 	readonly dataDir?: string;
 	readonly memoryDbPath: string;
 	readonly sources: readonly MemoryIndexSource[];
@@ -27,6 +31,7 @@ export interface MemoryRefreshRunInfo {
 
 export interface MemoryRefreshOptions {
 	readonly root: string;
+	readonly projectPath?: string;
 	readonly dataDir?: string;
 	readonly memoryDbPath?: string;
 	readonly debounceMs?: number;
@@ -64,8 +69,7 @@ async function defaultRunner(input: MemoryRefreshRunInput): Promise<void> {
 			...(input.dataDir ? ["--data-dir", input.dataDir] : []),
 			"memory",
 			"index",
-			"--repo",
-			input.root,
+			...(input.projectPath ? ["--project-path", input.projectPath] : ["--repo", input.root]),
 			"--memory-db",
 			input.memoryDbPath,
 			"--scope",
@@ -130,6 +134,7 @@ export class MemoryRefreshService {
 			try {
 				await this.runner({
 					root: this.options.root,
+					...(this.options.projectPath ? { projectPath: this.options.projectPath } : {}),
 					...(this.options.dataDir ? { dataDir: this.options.dataDir } : {}),
 					memoryDbPath,
 					sources: this.sources,
@@ -160,5 +165,78 @@ export class MemoryRefreshService {
 		this.timer = null;
 		this.pending = false;
 		if (this.currentRun) await this.currentRun.catch(() => false);
+	}
+}
+
+export interface ProjectMemoryRefreshManagerOptions {
+	readonly dataDir?: string;
+	readonly installationRoot?: string;
+	readonly debounceMs?: number;
+	readonly sources?: readonly MemoryIndexSource[];
+	readonly mode?: "incremental" | "full";
+	readonly runner?: MemoryRefreshRunner;
+	readonly onError?: (error: unknown, reason: string) => void;
+	readonly onRun?: (info: MemoryRefreshRunInfo) => void;
+	readonly clock?: () => number;
+}
+
+/** F123: debounced per-project memory refresh. Each project writes its own memory.db. */
+export class ProjectMemoryRefreshManager {
+	private readonly services = new Map<string, MemoryRefreshService>();
+	private readonly options: ProjectMemoryRefreshManagerOptions;
+
+	constructor(options: ProjectMemoryRefreshManagerOptions) {
+		this.options = options;
+	}
+
+	private serviceFor(projectPath: string): MemoryRefreshService | null {
+		const identity = tryResolveProjectIdentity(projectPath);
+		if (!identity || !this.options.dataDir) return null;
+		const existing = this.services.get(identity.projectId);
+		if (existing) return existing;
+		const scope = resolveProjectMemoryScope(identity.logicalRoot, {
+			dataDir: this.options.dataDir,
+			...(this.options.installationRoot ? { installationRoot: this.options.installationRoot } : {}),
+		});
+		if (!scope) return null;
+		const service = new MemoryRefreshService({
+			root: identity.logicalRoot,
+			projectPath: identity.logicalRoot,
+			dataDir: this.options.dataDir,
+			memoryDbPath: scope.dbPath,
+			...(this.options.debounceMs !== undefined ? { debounceMs: this.options.debounceMs } : {}),
+			...(this.options.sources ? { sources: this.options.sources } : {}),
+			...(this.options.mode ? { mode: this.options.mode } : {}),
+			...(this.options.runner ? { runner: this.options.runner } : {}),
+			...(this.options.onError ? { onError: this.options.onError } : {}),
+			...(this.options.onRun ? { onRun: this.options.onRun } : {}),
+			...(this.options.clock ? { clock: this.options.clock } : {}),
+		});
+		this.services.set(identity.projectId, service);
+		return service;
+	}
+
+	schedule(projectPath: string, reason: string): void {
+		this.serviceFor(projectPath)?.schedule(reason);
+	}
+
+	async runNow(projectPath: string, reason = "manual"): Promise<boolean> {
+		return (await this.serviceFor(projectPath)?.runNow(reason)) ?? false;
+	}
+
+	scheduleKnownProjects(controlDb: DatabaseSync, reason: string): void {
+		const rows = controlDb
+			.prepare(
+				`SELECT DISTINCT project_path FROM threads
+				 WHERE deleted_at IS NULL AND project_path IS NOT NULL AND project_path <> '' AND project_path <> 'default'`,
+			)
+			.all() as unknown as Array<{ project_path: string }>;
+		for (const row of rows) this.schedule(row.project_path, reason);
+		if (this.options.installationRoot) this.schedule(this.options.installationRoot, reason);
+	}
+
+	async close(): Promise<void> {
+		await Promise.all([...this.services.values()].map((service) => service.close()));
+		this.services.clear();
 	}
 }

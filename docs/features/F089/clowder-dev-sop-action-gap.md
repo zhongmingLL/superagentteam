@@ -3,7 +3,7 @@ title: "Clowder 开发 SOP 动作清单 → SAT 现状与待办"
 doc_kind: note
 status: active
 created: 2026-12-15
-updated: 2026-12-24
+updated: 2026-12-27
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 related_features: [superagentteam/F089, superagentteam/F095, superagentteam/F111, superagentteam/F113, superagentteam/F118, superagentteam/F119, superagentteam/F121, superagentteam/F122, superagentteam/F123]
 topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
@@ -14,6 +14,16 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 > 用途：operator 2026-12-15 要求「调研 Clowder 整个开发 SOP 会做什么事情（例如创建任务），
 > 当前 SAT 还缺哪些动作」；2026-12-24 基于已落地项（F089–F123）更新。
 > 本文把 Clowder 开发 SOP 的动作面逐项列出、对照 SAT 现状，并把缺口整理成待办清单。
+>
+> **2026-12-27 F123.2 重开（实现中，待 review / merge / runtime deploy）：** operator 2026-12-26
+> 重新定调：**外部项目与 SAT 对等，默认写入治理与文档，外部项目需要自己的记忆并做好项目隔离**。
+> F123.2 改默认 `artifacts.model=sat-feature-index`（`external/none` 仅显式 opt-out），active SOP
+> 绑定 / 首次 dispatch 自动幂等 bootstrap `superagentteam.project.yaml` + `AGENTS.md` managed block +
+> `BACKLOG.md` + docs 模板；项目身份由 git 逻辑 repo + 子路径推导（worktree 共享、monorepo 子目录
+> 分离）；记忆按项目隔离（安装自身项目沿用 `dataDir/memory.db`，外部项目
+> `dataDir/projects/<projectId>/memory.db`）；`develop-sop.yaml` 升 **v0.13.0**（50 规则 = 49
+> `manual_only` + 1 `command_pattern` 不变）。合入部署前，runtime 仍运行 F123.1 的只读 overlay /
+> v0.12.0。
 >
 > **2026-12-24 F123 更新（PR #613 merged `514b015f812b`）：** 开发 SOP 外部项目化：
 > 新增只读 `superagentteam.project.yaml`（`superagentteam/project-profile@v1`）+ 自动探测的
@@ -132,8 +142,8 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 ## 2. SAT 现状对照（2026-12-24）
 
-> 基准：`superagentteam-work` @ `514b015f812b`（F123 merge；runtime 运行
-> `514b015f812b`，bootSequence 316）。
+> 基准：`superagentteam-work` @ `5c278f131`（F123.2 分支已从 F124 closeout 后基线重开；实现中，
+> 待 review / merge / deploy）。runtime 仍运行 `514b015f812b`（F123.1，bootSequence 316）。
 > 下表按当前代码与文档复核，不沿用旧状态。
 
 ### 2.1 Clowder 动作面 → SAT 现状
@@ -142,8 +152,9 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 |---|---|---|
 | A2A 消息 / 唤醒 / 多猫 | ✅ | `post_message` / `cross_post_message` / `multi_mention` + 回执 F088 |
 | Thread 上下文 / 花名册 | ✅ | `thread_context` + `list_agents`（F093.3）+ 精简 T2 roster |
-| SOP 定义 / 角色 / 选人 | ✅ | `develop-sop.yaml` v0.12.0（4 roles / 6 stages / 6 gates / 50 rules = 49 `manual_only` + 1 `command_pattern`；F123 project overlay）+ F089 + F092 动态选人 + 多架构师讨论 |
-| 外部项目 overlay | ✅ | F123 已补（PR #613 merged `514b015f812b`，reviewed exact HEAD `dd0f48cead18`，砚砚 approve 无 P1/P2；CI 7/7 run `51396457350`；runtime 已部署，bootSequence 316）：只读 `superagentteam.project.yaml` + 自动探测 artifacts / commands / worktree / vcs / review；外部项目不要求 Fxxx / `docs/features` / `BACKLOG.md` / SAT worktree；turn plan 注入 `project-overlay`（T14），`get_workflow_sop.projectProfile` 返回读模型；zero-write、无 DB migration / Hub Web 改动 |
+| SOP 定义 / 角色 / 选人 | ✅ | `develop-sop.yaml` v0.13.0（4 roles / 6 stages / 6 gates / 50 rules = 49 `manual_only` + 1 `command_pattern`；F123.2 默认项目局部 Fxxx/BACKLOG/docs + pi-downstream 条件）+ F089 + F092 动态选人 + 多架构师讨论 |
+| 外部项目对等 / 默认治理 | ✅（F123.2 待 merge/deploy） | F123.2：默认 `artifacts.model=sat-feature-index`（`external/none` 仅 opt-out）；active SOP 绑定 / 首次 dispatch 自动幂等 bootstrap `superagentteam.project.yaml`、`AGENTS.md` managed block、`BACKLOG.md`、docs 模板（`bootstrap.mode off|manual`、dry-run、失败回滚、symlink 拒绝）；`project-overlay`（T14）+ `get_workflow_sop.projectProfile` 保留；无 Hub Web 改动。F123.1 历史：PR #613 merged `514b015f812b`（runtime bootSequence 316）只读 overlay / v0.12.0 |
+| 项目记忆 / 隔离 | ✅（F123.2 待 merge/deploy） | 稳定 projectId（git 逻辑 repo + 子路径；worktree 共享、monorepo 子目录分离、同路径换 repo 不复用）；安装自身项目沿用 `dataDir/memory.db`，外部项目 `dataDir/projects/<projectId>/memory.db`；`search_evidence` / `memory_read` / `list_recent` / cues / API `?projectPath=` / CLI `--project-path` 按项目解析，跨项目 anchor 不可读；message/session source 按项目 thread 过滤；按项目独立 refresh |
 | Skill catalog / 分层注入 | ✅ | F119：40 skills（27 base + 13 development SOP）；base 由 `createSopTurnPlanner` 始终注入，开发 SOP stage `skills[]` 只引用 13 个 SOP 专属 skill；8 个 Clowder 开发相关 skill 迁为 SAT-native base，11 个跨领域方法论升 base |
 | SOP 阶段告示牌 | ✅ | F107：`update_workflow_stage`（stage / baton / nextSkill / resumeCapsule / 4 项 checks / featureId）+ 只读 `get_workflow_sop`（binding + stages/gates + bulletin + materialized checks + feature/BACKLOG join + latestGates）；`thread_context` 附 `workflow` 摘要 |
 | Gate 记录 | 🟡 | `record_sop_gate`（单点签 + evidenceRefs + exactRevision）+ F108 `record_review_verdict`（exact HEAD + severity/stance + immutable）；`get_workflow_sop` 读 latestGates。仍无 merge Evidence Manifest 聚合 / 跨源证据对账工具，merge 前仍靠 PR body + 人工 / CI |
@@ -167,18 +178,18 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 | 预览 / 工作区打开 | ✅ | F113 `superagentteam_workspace_navigate`（open/reveal + path containment + SSE 四态 ack）；F114 `superagentteam_preview_open`（Hub preview panel + localhost/loopback 白名单 + blocked 服务端口 + iframe 无 top-navigation）；Hub Workspace/预览面板（F057/F065/F070/F071）已有 |
 | Session handoff | ✅ | F116 `superagentteam_propose_session_handoff`（F090 审批 + `cat_initiated_handoff` + migration 031 + 五件套 T12 注入下一段 session）+ F118 session seal 对齐（strategy/context health migration 033、auto-seal、T13 bootstrap、unseal/restore、handoff 5 分钟 cooldown + 5/h 限流、resume circuit breaker） |
 | Thread 提议 / 投票 | ✅ | F112 Phase 1 + Phase 2 `propose_thread`（审批卡、approval-time edit / revision request、parentThreadId / reportingMode / declaredWorkMode / pinned、`#ideate` 并行 wake）+ F117 `start_vote` / `cast_vote`（每 thread 一个 active、question/options/voters 校验、匿名隐藏 ballots、全员/超时收口、migration 032、timeout sweep） |
-| SOP 观测 / 评测 | 🟡 观测已补（F111）+ 窄求值已补（F121），完整评测仍缺 | F111：`SopTurnTrace` 已由 `/api/thread-trajectory` / `/api/invocation-trajectory` 暴露并在 Hub `TrajectoryPane` 展示；`sop.binding_resolved` / `sop.plan_resolved` / `sop.plan_invalid` / `sop.drift_detected` / `sop.rebound` 经既有 `A2ALog` 写本地 JSONL 日志；`check:sop-doc-sync` 已纳入 `npm run check`。F121 补 `quality-evidence` advisory 命令求值；完整 predicate evaluator 与 v0.12.0 compliance eval 未重跑（现有记录仅 v0.1.0） |
+| SOP 观测 / 评测 | 🟡 观测已补（F111）+ 窄求值已补（F121），完整评测仍缺 | F111：`SopTurnTrace` 已由 `/api/thread-trajectory` / `/api/invocation-trajectory` 暴露并在 Hub `TrajectoryPane` 展示；`sop.binding_resolved` / `sop.plan_resolved` / `sop.plan_invalid` / `sop.drift_detected` / `sop.rebound` 经既有 `A2ALog` 写本地 JSONL 日志；`check:sop-doc-sync` 已纳入 `npm run check`。F121 补 `quality-evidence` advisory 命令求值；完整 predicate evaluator 与 v0.13.0 compliance eval 未重跑（现有记录仅 v0.1.0） |
 
 ### 2.2 022 原缺口清单（G1–G8）复核
 
 | 022 缺口 | 2026-12-24 状态 | 证据 |
 |---|---|---|
-| G1 机器可读 SOP 定义 | ✅ 已补 | `sop-definitions/develop-sop.yaml`（v0.12.0：4 role / 6 stage / 6 gate / 50 rule = 49 `manual_only` + 1 `command_pattern`）+ `check:sop-definitions` + `gen:sop-definitions` + `sop-definition.generated.ts`（含 `rules` 投影） |
+| G1 机器可读 SOP 定义 | ✅ 已补 | `sop-definitions/develop-sop.yaml`（v0.13.0：4 role / 6 stage / 6 gate / 50 rule = 49 `manual_only` + 1 `command_pattern`）+ `check:sop-definitions` + `gen:sop-definitions` + `sop-definition.generated.ts`（含 `rules` 投影） |
 | G2 base vs SOP 分层 | ✅ 已补 | `packages/superagentteam-skills` 40 skills（27 base + 13 dev SOP；`layer/sops/load`）；F119 迁移 8 个开发相关 skill + 11 个跨领域方法论升 base；F105 补了 `superagentteam-task` |
 | G3 thread 级 SOP 绑定 | ✅ 已补 | `ThreadSopBinding`（`POST /api/threads` + 重绑/版本 pin + session seal）；`NewThreadDialog` 主架构师下拉（F089.3/F092.4） |
 | G4 skill plan 解析 + worker 注入 | ✅ 已补 | `sop-turn-plan.ts` → 显式 `--skill` 路径 + `SopTurnTrace`（planHash / skillContentHashes / degraded） |
 | G5 隔离矩阵 | ✅ 主体已落；部分 v2 | session seal/rebind（F118 auto-seal + T13 bootstrap + unseal/restore + handoff 限流 + resume breaker）、role binding、artifacts、schedule 已落；memory 命名空间与 `tool_policy.deny` 仍是 v2 |
-| G6 SOP 观测与评测 | 🟡 观测面已补（F111）+ 窄命令求值已补（F121）；完整评测未补 | F111 补齐 trajectory API + Hub 读模型、`sop.*` 本地 JSONL 日志事件、`check:sop-doc-sync`；F121 补 `quality-evidence` 的 command-evidence advisory 求值与 `get_workflow_sop.ruleEvaluation`。仍缺完整 predicate evaluator / 复放 trace 与覆盖 v0.12.0 的 compliance eval（现有一次性文档仅 v0.1.0） |
+| G6 SOP 观测与评测 | 🟡 观测面已补（F111）+ 窄命令求值已补（F121）；完整评测未补 | F111 补齐 trajectory API + Hub 读模型、`sop.*` 本地 JSONL 日志事件、`check:sop-doc-sync`；F121 补 `quality-evidence` 的 command-evidence advisory 求值与 `get_workflow_sop.ruleEvaluation`。仍缺完整 predicate evaluator / 复放 trace 与覆盖 v0.13.0 的 compliance eval（现有一次性文档仅 v0.1.0） |
 | G7 role 定义 / role prompt 运行点 | ✅ 已补 | `develop-sop.yaml` roles + `workflow-triggers.yaml` + F091 prompt builder + F092 动态选人 |
 | G8 SOP assets 加载 | ✅ 已补 | `assets/sop-assets/develop-sop/` + F094 `check:prompt-assets` |
 
@@ -240,14 +251,14 @@ Clowder 的“SOP 平台”不是单靠 YAML，而是四层组合：
 
 | 级别 | 缺口 | 当前状态 |
 |---|---|---|
-| P1（部分收口） | SOP 规则求值 + 复放 trace | F121（PR #609 merged `f4182885215f`；runtime boot 314）已把 7 条 machine-shaped 收敛为 **1 条真实 `quality-evidence` command_pattern + 6 条 manual_only**；新增 `StoredToolEvent.isError`、最近 200 条消息命令 trace、窄 evaluator 与 advisory `get_workflow_sop.ruleEvaluation`。仍缺 changedFiles / gitState / env / handles / diff trace、完整 10 类 evaluator 与 v0.12.0 compliance eval |
+| P1（部分收口） | SOP 规则求值 + 复放 trace | F121（PR #609 merged `f4182885215f`；runtime boot 314）已把 7 条 machine-shaped 收敛为 **1 条真实 `quality-evidence` command_pattern + 6 条 manual_only**；新增 `StoredToolEvent.isError`、最近 200 条消息命令 trace、窄 evaluator 与 advisory `get_workflow_sop.ruleEvaluation`。仍缺 changedFiles / gitState / env / handles / diff trace、完整 10 类 evaluator 与 v0.13.0 compliance eval |
 | P1 | 车道分类 / feature-truth 门禁 | 8 条 lane 仅声明式（YAML + 文档），无 `classify-gate-route` / `co-creation-docs-lane` / `check-feature-truth` 等价检查；SAT `check:doc-index` 只校验索引 / 链接 / 重复 F 号，不查 `## User Journey` 与 feature doc 真值 |
 | ✅ | Worktree / sandbox 工具化 | ✅ F120 已补（PR #607 merged `35bf1bb91`；runtime boot 312）：`npm run worktree:new` / `bind-pr` / `inventory` / `finish` / `trim`；base 同步、在飞 PR 文件重叠、端口 + dataDir 隔离、review TTL、released/retained 回执；未登记 legacy 工位只报告不清理；auto reaper / archive ignored 文件留后续 |
 | P1 | 约定面预检（F242） | convention graph 按 F089 后置；当前靠 `rg` / LSP + 显式 references |
 | P1 | 愿景守护 / feature close 工具化 | 目前靠 F090 approval + 人工；无独立愿景守护 verdict 记录 + operator 硬门 receipt |
 | P1 | Eval / verdict / friction 闭环 | 无 `publish_verdict` / `record_eval_lifecycle` / `capture_paw_feel` 等价；F014 eval 已随 F032 退役 |
 | ✅ | Cloud context-blind review（DP-SOP-3） | ✅ F122 已补（PR #611 merged `1c1c191b396a`，reviewed exact HEAD `91654eddd5d1`，砚砚 approve 无 P1/P2；CI 7/7 run `51389256569`）；GitHub Actions `cloud-review` 显式触发 + 只读冻结 diff + OpenAI-compatible provider typed verdict + 幂等 bot PR comment + merge-gate 封板协议；repo-level，无 runtime deploy；未配置 secret/vars / 失败仍回退本地 reviewer |
-| ✅ | 开发 SOP 外部项目化（F123） | ✅ F123 已补（PR #613 merged `514b015f812b`，reviewed exact HEAD `dd0f48cead18`，砚砚 approve 无 P1/P2；CI 7/7 run `51396457350`；runtime 已部署，bootSequence 316）：只读 `superagentteam.project.yaml` + 自动探测 `ProjectProfile`；外部项目不要求 Fxxx / `docs/features` / `BACKLOG.md` / `superagentteam-work` / SAT worktree / `UPSTREAM.md` / `KERNEL_GAPS.md`；`develop-sop.yaml` v0.12.0；turn plan `project-overlay`（T14）+ `get_workflow_sop.projectProfile`；zero-write、无 DB migration / Hub Web 改动 |
+| ✅ | 开发 SOP 外部项目对等（F123.2） | F123.1（PR #613 merged `514b015f812b`，runtime bootSequence 316）完成只读 `ProjectProfile` + `project-overlay`（T14）+ `get_workflow_sop.projectProfile`（v0.12.0）。F123.2（实现中，待 review/merge/deploy）改为**默认对等**：默认 `sat-feature-index`（`external/none` 仅 opt-out）+ 默认幂等写入治理/docs（`superagentteam.project.yaml` / `AGENTS.md` managed block / `BACKLOG.md` / docs 模板）+ 项目身份与记忆隔离（home `dataDir/memory.db` / 外部 `projects/<projectId>/memory.db`）；`develop-sop.yaml` v0.13.0；无关系表 migration / Hub Web 改动 |
 | P2 | Merge evidence manifest / 跨源对账 | merge-gate 证据目前靠 PR body + 人工 / CI；无结构化 Evidence Manifest 聚合与跨源证据对账工具 |
 | P2 | 规则级补齐 | Clowder 有而 SAT 语义未覆盖的规则：`impl-main-sync-before-worktree`、`impl-risk-route-before-action`、`impl-user-journey-missing`（机器检查）、`review-original-requirements`、`merge-feature-doc-truth`（部分）、`completion-pr-merged-feature-check`（缺 `check:features`）、`impl-co-creation-docs-lane`（分类器）；同义改写 / N/A / 设计差异见 §3.3 |
 | P3 | Review / eval 子集 | 无 `localReviewVerdict` / `record_request_review_owner_fact` / 通用 skill-consumption 测量；fresh-context 仅 skill，无专用 subagent |
@@ -273,12 +284,12 @@ Clowder 的“SOP 平台”不是单靠 YAML，而是四层组合：
 
 ### 3.2 收口与验证
 
-- **SOP 平台验证（P1/P2）**：F121 只实现 `quality-evidence` 的 command-evidence advisory 求值；49 条规则保持 `manual_only`，changedFiles / gitState / path 规则全部降级 manual；完整 predicate evaluator 与 v0.12.0 compliance eval 未完成，F092 动态选人 / F095–F123 能力未进评测。
-- **外部项目 overlay（F123，已合入并部署）**：zero-write `ProjectProfile` + `develop-sop.yaml` v0.12.0 项目条件化措辞；验证覆盖 auto 探测（SAT / external）、部分 profile 覆盖与模型切换清理、非法 / 越界 profile 回退、turn plan `project-overlay` + T14、`get_workflow_sop.projectProfile` 与未绑定 thread 省略。无 DB / Hub UI 改动；runtime 已部署 `514b015f812b`（bootSequence 316）。
+- **SOP 平台验证（P1/P2）**：F121 只实现 `quality-evidence` 的 command-evidence advisory 求值；49 条规则保持 `manual_only`，changedFiles / gitState / path 规则全部降级 manual；完整 predicate evaluator 与 v0.13.0 compliance eval 未完成，F092 动态选人 / F095–F123 能力未进评测。
+- **外部项目对等（F123.2，实现中）**：默认 `sat-feature-index` + 自动幂等 governance/docs bootstrap + 项目身份 / 项目级记忆隔离；验证覆盖默认写入幂等、opt-out、bootstrap.mode、symlink 拒绝、worktree/monorepo projectId、三项目同 F001 隔离、跨项目 anchor 不可读、CLI `--project-path` / refresh manager。无关系表 / Hub UI 改动；待 review / merge / runtime deploy。F123.1 历史：PR #613 merged `514b015f812b`（runtime bootSequence 316），只读 overlay / v0.12.0。
 - **Cloud context-blind review（DP-SOP-3）**：F122 已补 GitHub Actions 显式触发 workflow + repo script + typed PR comment + merge-gate 消费协议；repo-level 无 runtime deploy；operator 配置 secret/vars + `cloud-review` label 后首次 live dogfood（未配置 / 失败 fail closed）。
 - **evaluator 决策（P1，已拍板窄路线）**：Clowder 的 `eval:sop` 已休眠，SAT 不做无语义 consumer 的定时 eval；F121 先修规则语义 + 保留 1 条有稳定命令证据的 `command_pattern`，其余 6 条诚实降级 `manual_only` 并写 `future_candidate`。后续只有在补出 changedFiles / gitState / env / handles / diff trace 后，才逐条重新机器化。
 - **F089 close 双门未过**（独立愿景守护需非作者非 reviewer + operator 硬门）；**F093 close 同样 pending**。
-- **Dogfood / compliance eval 过期**：只覆盖 v0.1.0 一个 docs-only thread；之后 v0.2.0–v0.12.0 的 50 条规则、40 skills（27 base + 13 SOP）、F092 动态选人、F095–F123（task / review / memory / Hub / observability / propose_thread / workspace / preview / publish_image / session handoff / vote / session seal / skill layering / worktree / SOP command evaluation / external project overlay）能力都没进过评测。
+- **Dogfood / compliance eval 过期**：只覆盖 v0.1.0 一个 docs-only thread；之后 v0.2.0–v0.13.0 的 50 条规则、40 skills（27 base + 13 SOP）、F092 动态选人、F095–F123（task / review / memory / Hub / observability / propose_thread / workspace / preview / publish_image / session handoff / vote / session seal / skill layering / worktree / SOP command evaluation / external project equality + project memory）能力都没进过评测。
 - **平台只验证了 1 个 SOP**（`development`）；第二份 SOP 未实测。
 - **动作面已基本齐**：F113–F117 补齐 5 项主动能力，F118/F119 对齐 session seal 与 skill 分层；当前主要缺口是上列机器化 / 门禁 / eval 面。
 
@@ -297,9 +308,9 @@ Clowder 的“SOP 平台”不是单靠 YAML，而是四层组合：
 
 ## 4. 建议优先级
 
-1. **022 口径对齐 + SOP 可观测（F111）→ propose_thread（F112）→ 主动能力（F113–F117）→ session seal（F118）→ skill migration / base 分层（F119）→ worktree lifecycle（F120）→ 规则体检 + 窄命令求值（F121）→ Cloud context-blind review（F122）→ 开发 SOP 外部项目化（F123）**（F111–F121 / F123 已部署；F122 repo-level 合入、无需 runtime deploy）：F111 PR #578 `ff7f7ecd1`；F112 Phase 1 #582 `4d6b62d` / Phase 2 #585 `22e62a5a6` + closeout #587 `d9b3dcad8`；F113 #590 `828ff4e16`；F114 #591 `777f573de`；F115 #593 `5aef53368`；F116 #595 `da8d34b8c`；F117 #598 `29e8b0bb2`；F118 #600 `a0f705624`；F119 #604 `a959d12ae` + closeout #605 `dceebb372`；F120 #607 `35bf1bb91` + closeout #608；F121 #609 `f4182885215f`（runtime bootSequence 314）；F122 #611 `1c1c191b396a`；F123 #613 `514b015f812b`（runtime bootSequence 316）。完整 predicate evaluator / v0.12.0 compliance eval 归入 #2。
-2. **完整 predicate evaluator + 复放 trace + v0.12.0 compliance eval**（P1/P2，中→大）：F121 已完成规则体检和第一条真实规则（`quality-evidence`）的窄命令求值；后续若要机器化更多规则，先补对应复放 trace（changedFiles / gitState / env / handles / diff）并明确 consumer，再重新评估 49 条 `manual_only` 的 `future_candidate`。然后覆盖 50 条规则、40 skills（27 base + 13 SOP）、F092 动态选人、F095–F123（task / review / memory / Hub / observability / propose_thread / workspace / preview / publish_image / session handoff / vote / session seal / skill layering / worktree / SOP command evaluation / external project overlay）。否则 F089 close 的 G6 证据仍停在 v0.1.0。
-3. **F089（及 F093）close 双门需要 operator 拍板**（不可逆）：独立愿景守护（非作者、非 reviewer）+ operator 硬门；P0 动作面已清零，具备以「SOP 平台 + 开发 SOP + v0.12.0 真跑一遍」收口的条件（剩余自动求值拆后续 feature）。不拍板则 F089 保持 in-progress。
+1. **022 口径对齐 + SOP 可观测（F111）→ propose_thread（F112）→ 主动能力（F113–F117）→ session seal（F118）→ skill migration / base 分层（F119）→ worktree lifecycle（F120）→ 规则体检 + 窄命令求值（F121）→ Cloud context-blind review（F122）→ 开发 SOP 外部项目化（F123.1）→ 外部项目对等 + 默认治理 + 项目记忆（F123.2）**（F111–F121 / F123.1 已部署；F122 repo-level 合入、无需 runtime deploy；F123.2 实现中待 merge/deploy）：F111 PR #578 `ff7f7ecd1`；F112 Phase 1 #582 `4d6b62d` / Phase 2 #585 `22e62a5a6` + closeout #587 `d9b3dcad8`；F113 #590 `828ff4e16`；F114 #591 `777f573de`；F115 #593 `5aef53368`；F116 #595 `da8d34b8c`；F117 #598 `29e8b0bb2`；F118 #600 `a0f705624`；F119 #604 `a959d12ae` + closeout #605 `dceebb372`；F120 #607 `35bf1bb91` + closeout #608；F121 #609 `f4182885215f`（runtime bootSequence 314）；F122 #611 `1c1c191b396a`；F123 #613 `514b015f812b`（runtime bootSequence 316）；F123.2 PR pending。完整 predicate evaluator / v0.13.0 compliance eval 归入 #2。
+2. **完整 predicate evaluator + 复放 trace + v0.13.0 compliance eval**（P1/P2，中→大）：F121 已完成规则体检和第一条真实规则（`quality-evidence`）的窄命令求值；后续若要机器化更多规则，先补对应复放 trace（changedFiles / gitState / env / handles / diff）并明确 consumer，再重新评估 49 条 `manual_only` 的 `future_candidate`。然后覆盖 50 条规则、40 skills（27 base + 13 SOP）、F092 动态选人、F095–F123（task / review / memory / Hub / observability / propose_thread / workspace / preview / publish_image / session handoff / vote / session seal / skill layering / worktree / SOP command evaluation / external project equality + project memory）。否则 F089 close 的 G6 证据仍停在 v0.1.0。
+3. **F089（及 F093）close 双门需要 operator 拍板**（不可逆）：独立愿景守护（非作者、非 reviewer）+ operator 硬门；P0 动作面已清零，具备以「SOP 平台 + 开发 SOP + v0.13.0 真跑一遍」收口的条件（剩余自动求值拆后续 feature）。不拍板则 F089 保持 in-progress。
 4. **P1 平台 / 门禁面按 dogfood 摩擦再排**：车道分类器 + feature-truth 检查、愿景守护 / feature close 工具化、eval / verdict / friction 闭环（`publish_verdict` / `record_eval_lifecycle` / `capture_paw_feel`）、convention graph（F242）；Agent 主动能力仅剩 `generate_document`（P3 暂缓）。
 5. **P2/P3 子集与规则级补齐**：merge evidence manifest；`localReviewVerdict` / `record_request_review_owner_fact` / 通用 skill-consumption / fresh-context 专用触发；main-sync-before-worktree、五轴风险路由、User Journey 检查、原始需求摘录等规则缺口；支撑 skill `convention-graph-discovery` / `context-self-management` / `browser-preview` / `browser-automation`（后两者工具已落）；`list_threads` / `get_thread_cats` 工具（dogfood 出现摩擦再补）；`expert-panel` / `custody-recognition` 需 re-scope。
 6. v2 项按需立项（F109.4 memory graph/embeddings、stage-scoped / task skills / `sop.import` / `tool_policy.deny`）。
@@ -332,4 +343,5 @@ Clowder 的“SOP 平台”不是单靠 YAML，而是四层组合：
 - 2026-12-24 F121 规则体检 + command-evidence 窄求值收口：`develop-sop.yaml` v0.11.0（50 = 49 `manual_only` + 1 `quality-evidence` `command_pattern`）；`StoredToolEvent.isError` + 最近 200 条消息命令 trace + `evaluateSopRules` + `get_workflow_sop.ruleEvaluation` advisory；6 条无真实证据规则降级 manual 并写 `future_candidate`。PR #609 merged `f4182885215f`（reviewed exact HEAD `69a222dafc2`，砚砚 approve 无 P1/P2；3 条非阻塞 P3；CI 7/7 run `51377773204`）；post-merge push CI `51379928486` success；runtime 已部署 `f4182885215f`（bootSequence 314，health ready，web/threads 200，`--check-write` ok；备份 `f018.db.bak-f121-runtime-20261223T1630Z` integrity ok）；不宣称完整 predicate evaluator / v0.11.0 compliance eval 完成。
 - 2026-12-24 F122 Cloud context-blind review（DP-SOP-3）收口：PR #611 merged `1c1c191b396a`（reviewed exact HEAD `91654eddd5d1`，砚砚 approve 无 P1/P2；3 条非阻塞 P3；CI 7/7 run `51389256569`）；post-merge push CI `51391680842` success；`.github/workflows/cloud-review.yml` + `scripts/superagentteam/cloud-review.mjs` + request-review / merge-gate 消费协议；repo-level 无 runtime deploy；未配置 operator secret/vars 前不 live。
 - 2026-12-24 F123 开发 SOP 外部项目化收口：PR #613 merged `514b015f812b`（reviewed exact HEAD `dd0f48cead18`，砚砚 approve 无 P1/P2；3 条非阻塞 P3；CI 7/7 run `51396457350`）；post-merge push CI `51398254149` success；runtime 已部署 `514b015f812b`（bootSequence 316，health ready，web/threads 200，`--check-write` ok，definition v0.12.0 / 50 rules = 49 manual + 1 command；无 migration；备份 `f018.db.bak-f123-runtime-20261223T1756Z` integrity ok）；`superagentteam.project.yaml` 只读 `ProjectProfile` + `project-overlay`（T14）+ `get_workflow_sop.projectProfile`；外部项目不要求 SAT Fxxx / BACKLOG / docs/features / worktree CLI；zero-write、无 DB migration / Hub Web 改动；不宣称真实外部 repo dogfood 或 v0.12.0 compliance eval 完成。
+- 2026-12-27 F123.2 重开（实现完成，待 review / merge / deploy）：operator 重定调外部项目与 SAT 对等；默认 `sat-feature-index` + active SOP 绑定 / 首次 dispatch 幂等 bootstrap（profile / AGENTS managed block / BACKLOG / docs 模板，`bootstrap.mode auto|manual|off`，`superagentteam project bootstrap` CLI，symlink 拒绝，SAT 自身跳过）；git 逻辑 projectId + 记忆隔离（安装自身项目 `dataDir/memory.db`，外部项目 `dataDir/projects/<projectId>/memory.db`；A2A 工具 / cues / API `?projectPath=` / CLI `--project-path`、message/session 按项目 thread 过滤、按项目 refresh）；`develop-sop.yaml` v0.13.0（50 规则分布不变）；无关系表 migration / Hub Web 改动；不宣称真实外部 repo dogfood 或 v0.13.0 compliance eval 完成。
 - 待 operator 拍板 §4 #3（F089 / F093 close 双门）后，按 §4 #2 → #4 推进，并把结果回写本文件与 `0022`。

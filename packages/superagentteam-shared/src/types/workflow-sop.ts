@@ -44,12 +44,20 @@ export interface WorkflowRuleEvaluation {
 }
 
 export type ProjectArtifactModel = "sat-feature-index" | "external" | "none";
+export type ProjectKind = "sat" | "pi-downstream" | "general";
+export type ProjectBootstrapMode = "auto" | "manual" | "off";
+export type ProjectMemoryScope = "project";
 export type ProjectWorktreeMode = "superagentteam-cli" | "git-worktree" | "project-native" | "unknown";
 export type ProjectVcsProvider = "github" | "gitlab" | "local" | "unknown";
 export type ProjectReviewMode = "local-peer" | "external-pr" | "cloud-context-blind" | "unknown";
 
 export interface ProjectProfileView {
 	source: "profile" | "auto";
+	project: {
+		id: string;
+		name: string;
+		kind: ProjectKind;
+	};
 	artifacts: {
 		model: ProjectArtifactModel;
 		featureDocGlob: string | null;
@@ -72,6 +80,13 @@ export interface ProjectProfileView {
 	};
 	review: {
 		mode: ProjectReviewMode;
+	};
+	bootstrap: {
+		mode: ProjectBootstrapMode;
+		version: number;
+	};
+	memory: {
+		scope: ProjectMemoryScope;
 	};
 	warnings: string[];
 }

@@ -142,4 +142,95 @@ describe("memory CLI", () => {
 		expect(invalid.status).toBe(1);
 		expect(invalid.stderr).toContain('"code":"invalid_input"');
 	});
+
+	it("isolates memory by --project-path with per-project memory.db", () => {
+		const other = mkdtempSync(join(tmpdir(), "codeteam-cli-memory-other-"));
+		dirs.push(other);
+		mkdirSync(join(other, "docs", "features"), { recursive: true });
+		writeFileSync(
+			join(other, "docs", "features", "F001-other.md"),
+			"---\ntitle: Other project\n---\n\n# Other project\n\nmembershiptoken other project docs.\n",
+		);
+		const control = new F018Database({ path: join(dataDir, "f018.db") });
+		try {
+			const threads = new ThreadStore(control.db);
+			const messages = new MessageStore(control.db);
+			threads.create({ id: "t1", projectPath: repo, title: "Repo thread", createdBy: "u1", now: 1000 });
+			threads.create({ id: "t2", projectPath: other, title: "Other thread", createdBy: "u1", now: 1000 });
+			messages.append({
+				id: "m1",
+				threadId: "t1",
+				from: { kind: "user", userId: "u1" },
+				content: "membershiptoken repo thread message",
+				now: 1100,
+			});
+			messages.append({
+				id: "m2",
+				threadId: "t2",
+				from: { kind: "user", userId: "u1" },
+				content: "membershiptoken other thread message",
+				now: 1100,
+			});
+		} finally {
+			control.close();
+		}
+		const indexedRepo = cliJson<{ memoryDb: string; counts: { file: number; message: number } }>([
+			"memory",
+			"index",
+			"--project-path",
+			repo,
+			"--scope",
+			"all",
+		]);
+		expect(indexedRepo.memoryDb).toContain(join("projects", "project-"));
+		expect(indexedRepo.counts).toMatchObject({ file: 1, message: 1 });
+		const indexedOther = cliJson<{ memoryDb: string; counts: { file: number; message: number } }>([
+			"memory",
+			"index",
+			"--project-path",
+			other,
+			"--scope",
+			"all",
+		]);
+		expect(indexedOther.memoryDb).not.toBe(indexedRepo.memoryDb);
+		expect(indexedOther.counts).toMatchObject({ file: 1, message: 1 });
+
+		const repoRecall = cliJson<{ items: { anchor: string }[] }>([
+			"memory",
+			"recall",
+			"membershiptoken",
+			"--project-path",
+			repo,
+		]);
+		expect(repoRecall.items.some((item) => item.anchor === "message:t1#m1")).toBe(true);
+		expect(repoRecall.items.some((item) => item.anchor === "message:t2#m2")).toBe(false);
+		expect(repoRecall.items.some((item) => item.anchor.includes("F001-other"))).toBe(false);
+
+		const otherRecall = cliJson<{ items: { anchor: string }[] }>([
+			"memory",
+			"recall",
+			"membershiptoken",
+			"--project-path",
+			other,
+		]);
+		expect(otherRecall.items.some((item) => item.anchor === "message:t2#m2")).toBe(true);
+		expect(otherRecall.items.some((item) => item.anchor === "message:t1#m1")).toBe(false);
+	});
+
+	it("keeps the installation project on the home memory.db for continuity", () => {
+		const indexed = cliJson<{ memoryDb: string; counts: { file: number } }>([
+			"memory",
+			"index",
+			"--project-path",
+			repo,
+			"--installation-root",
+			repo,
+		]);
+		expect(indexed.memoryDb).not.toContain(join("projects", "project-"));
+		expect(indexed.counts.file).toBe(1);
+		const recall = cliJson<{ items: { anchor: string }[] }>(["memory", "recall", "memory"]);
+		expect(recall.items.some((item) => item.anchor === "file:docs/features/F001.md")).toBe(true);
+		const status = cliJson<{ exists: boolean }>(["memory", "status"]);
+		expect(status.exists).toBe(true);
+	});
 });

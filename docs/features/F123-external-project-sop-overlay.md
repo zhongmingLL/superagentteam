@@ -194,8 +194,8 @@ Clowder F302 的“默认零写入出征”原则）。不向外部 repo 写治�
 
 - `packages/superagentteam-daemon/src/domains/workspace/project-identity.ts`：F123.2 新增。基于 git
   common dir / root commit / remote + 子路径生成稳定 `projectId`；linked worktree 共享逻辑项目，
-  monorepo 子目录分离；非 git 目录按 realpath hash；`logicalRoot` 供项目级文件记忆索引稳定锚点，
-  治理 bootstrap 写入当前线程 checkout 的 `root`（不写回 linked worktree 的主 checkout）。
+  monorepo 子目录分离；非 git 目录按 realpath hash；治理 bootstrap 写入当前线程 checkout 的
+  `root`（不写回 linked worktree 的主 checkout）；`logicalRoot` 作为外部项目的稳定记忆根。
 - `packages/superagentteam-daemon/src/domains/sop-platform/project-bootstrap.ts`：F123.2 新增。
   默认写入 `superagentteam.project.yaml`、`AGENTS.md`（managed block）、`BACKLOG.md`、
   `docs/features/TEMPLATE.md`、`docs/plans/README.md`、`docs/lessons/README.md`、
@@ -208,13 +208,16 @@ Clowder F302 的“默认零写入出征”原则）。不向外部 repo 写治�
   kernel/upstream）。
 - `packages/superagentteam-daemon/src/memory/project-scope.ts`：F123.2 新增。项目记忆作用域解析；
   安装自身项目沿用 `dataDir/memory.db`（保留既有 F109 记忆与 Hub 记忆页连续性），外部项目使用
-  `dataDir/projects/<projectId>/memory.db`；`listProjectThreadIds` 供索引/CLI 过滤。
+  `dataDir/projects/<projectId>/memory.db`；记忆索引根：home 项目取 `installationRoot` 当前
+  checkout（避免 runtime linked worktree 索引到陈旧主 checkout），外部项目取主 checkout
+  （`logicalRoot`），保证每个项目 DB 单 workspace、anchor 不冲突；`listProjectThreadIds` 供
+  索引/CLI 过滤。
 - `memory/indexer.ts`：支持 `threadIds` 过滤（message/session source 按项目 thread 集合）；文件
   source 增加 `BACKLOG.md`。
 - `memory/tools.ts` / `turn-cues.ts` / `memory/status.ts` / `api/routes/memory.ts` / `cli/memory.ts`：
   thread / `projectPath` / `--project-path` 解析到项目 DB；无项目上下文仍用 `dataDir/memory.db`
-  兼容旧 API；CLI 支持 `--installation-root`（默认 cwd）识别 home 项目；每个项目独立 refresh
-  （`ProjectMemoryRefreshManager`）。
+  兼容旧 API；CLI `--project-path` 未指定 `--installation-root` 时始终走独立项目 DB，显式
+  `--installation-root` 匹配才落 home DB；每个项目独立 refresh（`ProjectMemoryRefreshManager`）。
 - `api/routes/threads.ts` / `domains/a2a/routing/route.ts`：SOP binding（创建 / 绑定 / dispatch）
   时自动执行默认 governance bootstrap；失败记录 warning，不阻断对话。
 - `cli/project.ts`：`superagentteam project bootstrap <project-path> [--dry-run] [--json]`

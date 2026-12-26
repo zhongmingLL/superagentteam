@@ -3,11 +3,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
-import { tryResolveProjectIdentity } from "../domains/workspace/project-identity.ts";
 import type { MemoryIndexSource } from "./contract.ts";
 import { resolveMemoryDatabasePath } from "./database.ts";
 import { MemoryError } from "./errors.ts";
-import { resolveProjectMemoryScope } from "./project-scope.ts";
+import { resolveProjectMemoryIndexTarget } from "./project-scope.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -190,20 +189,19 @@ export class ProjectMemoryRefreshManager {
 	}
 
 	private serviceFor(projectPath: string): MemoryRefreshService | null {
-		const identity = tryResolveProjectIdentity(projectPath);
-		if (!identity || !this.options.dataDir) return null;
-		const existing = this.services.get(identity.projectId);
-		if (existing) return existing;
-		const scope = resolveProjectMemoryScope(identity.logicalRoot, {
+		if (!this.options.dataDir) return null;
+		const target = resolveProjectMemoryIndexTarget(projectPath, {
 			dataDir: this.options.dataDir,
 			...(this.options.installationRoot ? { installationRoot: this.options.installationRoot } : {}),
 		});
-		if (!scope) return null;
+		if (!target) return null;
+		const existing = this.services.get(target.projectId);
+		if (existing) return existing;
 		const service = new MemoryRefreshService({
-			root: identity.logicalRoot,
-			projectPath: identity.logicalRoot,
+			root: target.root,
+			projectPath: target.root,
 			dataDir: this.options.dataDir,
-			memoryDbPath: scope.dbPath,
+			memoryDbPath: target.dbPath,
 			...(this.options.debounceMs !== undefined ? { debounceMs: this.options.debounceMs } : {}),
 			...(this.options.sources ? { sources: this.options.sources } : {}),
 			...(this.options.mode ? { mode: this.options.mode } : {}),
@@ -212,7 +210,7 @@ export class ProjectMemoryRefreshManager {
 			...(this.options.onRun ? { onRun: this.options.onRun } : {}),
 			...(this.options.clock ? { clock: this.options.clock } : {}),
 		});
-		this.services.set(identity.projectId, service);
+		this.services.set(target.projectId, service);
 		return service;
 	}
 

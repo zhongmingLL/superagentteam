@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { type ProjectIdentity, resolveProjectIdentity } from "../domains/workspace/project-identity.ts";
+import type { ProjectIdentity } from "../domains/workspace/project-identity.ts";
 import type {
 	Coverage,
 	EvidenceKind,
@@ -12,7 +12,11 @@ import type {
 import { type MemoryDatabase, openMemoryDatabase, resolveMemoryDatabasePath } from "../memory/database.ts";
 import { MemoryError } from "../memory/errors.ts";
 import { MemoryIndexer } from "../memory/indexer.ts";
-import { listProjectThreadIds, resolveProjectMemoryScope } from "../memory/project-scope.ts";
+import {
+	listProjectThreadIds,
+	resolveProjectMemoryIndexTarget,
+	resolveProjectMemoryScope,
+} from "../memory/project-scope.ts";
 import { MemoryService } from "../memory/service.ts";
 import { envValue, resolveDataDir } from "../shared/env.ts";
 import { flag, option, options, type ParsedArgs, parseArgs } from "./args.ts";
@@ -44,15 +48,22 @@ function dataDir(args: ParsedArgs): string {
 	return value;
 }
 
+function installationRoot(args: ParsedArgs): string | undefined {
+	const value = option(args, "installation-root") ?? envValue(process.env, "INSTALLATION_ROOT");
+	return value && value.trim() !== "" ? value : undefined;
+}
+
 function memoryPath(args: ParsedArgs): string {
 	const data = dataDir(args);
 	const explicit = option(args, "memory-db");
 	if (explicit) return resolveMemoryDatabasePath({ path: explicit, dataDir: data });
 	const projectPath = option(args, "project-path");
 	if (projectPath) {
-		const installationRoot =
-			option(args, "installation-root") ?? envValue(process.env, "INSTALLATION_ROOT") ?? process.cwd();
-		const scope = resolveProjectMemoryScope(projectPath, { dataDir: data, installationRoot });
+		const scope = resolveProjectMemoryScope(projectPath, {
+			dataDir: data,
+			installationRoot: installationRoot(args),
+			requireProjectScope: true,
+		});
 		if (!scope) {
 			throw new MemoryError("invalid_input", `invalid --project-path: ${projectPath}`);
 		}
@@ -192,15 +203,14 @@ function runIndex(args: ParsedArgs, json: boolean): number {
 	let projectIdentityValue: ProjectIdentity | null = null;
 	let root = option(args, "repo") ?? process.cwd();
 	if (projectPath) {
-		try {
-			projectIdentityValue = resolveProjectIdentity(projectPath);
-			root = projectIdentityValue.logicalRoot;
-		} catch (error) {
-			throw new MemoryError(
-				"invalid_input",
-				`invalid --project-path: ${error instanceof Error ? error.message : String(error)}`,
-			);
-		}
+		const target = resolveProjectMemoryIndexTarget(projectPath, {
+			dataDir: data,
+			installationRoot: installationRoot(args),
+			requireProjectScope: true,
+		});
+		if (!target) throw new MemoryError("invalid_input", `invalid --project-path: ${projectPath}`);
+		projectIdentityValue = target.identity;
+		root = target.root;
 	}
 	const path = memoryPath(args);
 	const scope = parseScope(args);

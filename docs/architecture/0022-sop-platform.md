@@ -407,7 +407,10 @@ compliance 报告里计为自动通过。
 - 项目身份与记忆隔离：`resolveProjectIdentity` 以 git 逻辑 repo（remote / root commit / common dir）
   + 子路径生成 `projectId`；linked worktree 共享、monorepo 子目录独立、同路径换 repo 不复用。
   安装自身项目沿用 `dataDir/memory.db`（保留既有 F109 数据与 Hub 记忆页连续性），外部项目使用
-  `dataDir/projects/<projectId>/memory.db`；message / session source 按项目 thread 过滤；A2A
+  `dataDir/projects/<projectId>/memory.db`；记忆索引根：home 项目取 `installationRoot` 当前
+  checkout（避免 runtime linked worktree 索引到陈旧主 checkout），外部项目取主 checkout
+  （`logicalRoot`），保证每个项目 DB 单 workspace、anchor 不冲突；message / session source 按项目
+  thread 过滤；A2A
   memory 工具 / T11 cues / API `?projectPath=` / CLI `--project-path` 均按当前项目解析；跨项目
   anchor 读不到；`ProjectMemoryRefreshManager` 按项目独立 refresh。
 - 消费面：active SOP 时 `sop-turn-plan` 注入 `project-overlay` 段（T14，位于 bulletin 与

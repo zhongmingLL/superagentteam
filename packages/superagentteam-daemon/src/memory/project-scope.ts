@@ -10,6 +10,8 @@ export interface ProjectMemoryScopeOptions {
 	readonly dataDir?: string;
 	readonly memoryDbPath?: string;
 	readonly installationRoot?: string;
+	/** CLI --project-path: never fall back to the home DB without an installationRoot match. */
+	readonly requireProjectScope?: boolean;
 }
 
 export interface ProjectMemoryScope {
@@ -53,7 +55,10 @@ export function resolveProjectMemoryScope(
 	}
 
 	const homePath = () => resolveMemoryDatabasePath({ dataDir: options.dataDir });
-	if (isUnscopedProjectPath(projectPath) || !options.installationRoot) {
+	if (isUnscopedProjectPath(projectPath)) {
+		return { dbPath: homePath(), projectId: null, isHomeProject: true, projectPath: null };
+	}
+	if (!options.installationRoot && !options.requireProjectScope) {
 		return { dbPath: homePath(), projectId: null, isHomeProject: true, projectPath: null };
 	}
 
@@ -62,7 +67,9 @@ export function resolveProjectMemoryScope(
 	if (!options.dataDir || options.dataDir.trim() === "") {
 		return null;
 	}
-	const homeProjectId = tryResolveProjectIdentity(options.installationRoot)?.projectId ?? null;
+	const homeProjectId = options.installationRoot
+		? (tryResolveProjectIdentity(options.installationRoot)?.projectId ?? null)
+		: null;
 	const isHomeProject = project.projectId === homeProjectId;
 	return {
 		dbPath: isHomeProject ? homePath() : resolveProjectMemoryDbPath(options.dataDir, project.projectId),
@@ -88,10 +95,15 @@ export function resolveProjectMemoryIndexTarget(
 	if (!identity) return null;
 	const scope = resolveProjectMemoryScope(projectPath, options);
 	if (!scope) return null;
+	// Home project indexes the running installation checkout, so a runtime worktree
+	// never indexes a stale primary checkout. External projects index their primary
+	// checkout (logicalRoot) so every linked worktree shares one workspace/anchors.
+	const homeIdentity =
+		scope.isHomeProject && options.installationRoot ? tryResolveProjectIdentity(options.installationRoot) : null;
 	return {
 		identity,
 		dbPath: scope.dbPath,
-		root: identity.logicalRoot,
+		root: homeIdentity ? homeIdentity.root : identity.logicalRoot,
 		projectId: identity.projectId,
 		isHomeProject: scope.isHomeProject,
 	};

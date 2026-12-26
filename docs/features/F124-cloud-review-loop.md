@@ -14,7 +14,9 @@ source_decision: "operator 2026-12-25/26：梳理 Clowder 本地发起云端 rev
 
 > **Status: implemented — PR #616 merged `a9b69f7209dd8e4bee64b9f545fd24e9d203d3fa`（reviewed
 > exact HEAD `d015dc94e`，砚砚 approve 无 P1/P2，1 P3 hardening + 2 P3 nit；PR CI run
-> `51820152151` 全绿；post-merge push CI `51894187748`）。** Design Gate 已确认：D2 = **B**
+> `51820152151` 全绿（含 tests/e2e-browser；合入前覆盖全量）；post-merge push CI run
+> `51894404076` 绿（docs-mode，`tests`/`e2e-browser` skipped；上一轮 push run `51894187748`
+> 被文档合并 concurrency 取代）。** Design Gate 已确认：D2 = **B**
 > （operator 2026-12-26），D1（本地触发 + `Cloud Review` check）、D3（parser + PR tracking
 > `cloudReview` + wait）、D4（round ≥ 5 封板）按技术推荐实现；runtime 代码已 landed 到
 > `superagentteam-work`，live 待 operator 授权部署。实现与验证证据见
@@ -423,8 +425,10 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
   `f094/f095/f096/f100/f101/f108` 与 `test:scripts` 通过；无 migration / 无新 A2A tool / 无 F122
   安全边界变化。
 - **PR / CI**：PR #616 merged `a9b69f7209dd8e4bee64b9f545fd24e9d203d3fa`（reviewed exact HEAD
-  `d015dc94e`，砚砚 approve 无 P1/P2，1 P3 hardening + 2 P3 nit；PR CI run `51820152151` 全绿；
-  post-merge push CI `51894187748`）。runtime 代码已 landed 到 `superagentteam-work`；live 待
+  `d015dc94e`，砚砚 approve 无 P1/P2，1 P3 hardening + 2 P3 nit；PR CI run `51820152151` 全绿，
+  含 tests/e2e-browser；post-merge push CI run `51894404076` 绿，docs-mode，`tests`/`e2e-browser`
+  skipped；上一轮 push run `51894187748` 被文档合并 concurrency 取代）。runtime 代码已 landed 到
+  `superagentteam-work`；live 待
   operator 授权后走 runbook 部署（F124 无 migration，runtime bootSequence 不变）。
 - **Review follow-ups（P3，不阻塞合入，后续 delta 处理）**：
   - P3-1（hardening）：`renderCloudReviewComment` 的 canonical payload fence 位于评论末尾，

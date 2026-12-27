@@ -222,9 +222,25 @@ function applyPartialCoverage(result, coverage) {
 	};
 }
 
+// F124 hardening: model-controlled free text is rendered into Markdown before the
+// canonical JSON fence. Escape backticks and HTML comment openers so a
+// prompt-injected summary/finding cannot create a shadow fence or fake marker.
+function sanitizeMarkdownFreeText(value) {
+	return String(value ?? "")
+		.replace(/`/gu, "\\`")
+		.replace(/<!--/gu, "&lt;!--");
+}
+
+function sanitizeInlineCode(value) {
+	return String(value ?? "")
+		.replace(/`/gu, "'")
+		.replace(/\r?\n/gu, " ");
+}
+
 function formatFinding(finding) {
-	const location = finding.file ? ` \`${finding.file}${finding.line ? `:${finding.line}` : ""}\`` : "";
-	return `- **${finding.severity} · ${finding.stance}**${location} — ${finding.summary}`;
+	const file = finding.file ? sanitizeInlineCode(finding.file) : "";
+	const location = file ? ` \`${file}${finding.line ? `:${finding.line}` : ""}\`` : "";
+	return `- **${finding.severity} · ${finding.stance}**${location} — ${sanitizeMarkdownFreeText(finding.summary)}`;
 }
 
 export function renderCloudReviewComment({ meta, result, model, coverage, round = 1, runId }) {
@@ -261,7 +277,7 @@ export function renderCloudReviewComment({ meta, result, model, coverage, round 
 		`- Coverage: ${coverage.complete ? "complete" : "partial"}`,
 		"",
 		"### Summary",
-		result.summary,
+		sanitizeMarkdownFreeText(result.summary),
 		"",
 		"### Findings",
 		findingsMarkdown,
@@ -270,7 +286,7 @@ export function renderCloudReviewComment({ meta, result, model, coverage, round 
 		JSON.stringify(payload, null, 2),
 		"```",
 		"",
-		"> Advisory context-blind source — not approval authority. Merge gate must match exact HEAD, close P1/P2, and apply the 5-round / 50% false-positive seal protocol.",
+		"> Context-blind review source — not an automatic approval. Under Design Gate D2=B, merge gate may treat it as the independent review source only when the HEAD is exact, coverage is complete, the verdict is approved with no blocking P1/P2, and the round is below the 5-round seal; otherwise a local stateful reviewer must do the final review. Apply the 5-round / 50% false-positive seal protocol.",
 	].join("\n");
 }
 
@@ -403,7 +419,9 @@ function extractCloudReviewPayload(body) {
 			// Ignore malformed fenced blocks; another block may carry the payload.
 		}
 	}
-	return candidates[0] ?? null;
+	// F124 hardening: the canonical payload fence is rendered last; an earlier
+	// shadow fence from model free text must never be consumed as canonical.
+	return candidates.at(-1) ?? null;
 }
 
 function normalizeCoverageStatus(value) {

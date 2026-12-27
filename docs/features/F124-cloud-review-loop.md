@@ -409,9 +409,11 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
 - **G1 评论轮次**：`scripts/superagentteam/cloud-review.mjs` 增 `round` / `runId` 与
   marker `<!-- sat-cloud-review:v1 head=<sha> base=<sha> round=<n> -->`；同 `(head, round)`
   更新原 comment，新 round 追加新 comment；缺 `CLOUD_REVIEW_ROUND` 时从已有 bot marker 推导。
-- **Provider 配置**：workflow 把 `vars.CLOUD_REVIEW_TEMPERATURE` 传给 `cloud-review.mjs`
-  （0–2，默认 0；不设即保持 F122 的 temperature 0）。用于兼容只接受固定 temperature 的模型
-  （如 Kimi `k3.2-flash` 需 1），不写死模型名。
+- **Provider 配置（2026-12-27，live dogfood）**：repo Actions 已配置 Secret `CLOUD_REVIEW_API_KEY`；
+  Variables `CLOUD_REVIEW_API_URL=https://api.kimi.com/coding/v1`、`CLOUD_REVIEW_MODEL=k3.2-flash`、
+  `CLOUD_REVIEW_TEMPERATURE=1`（该模型只接受 temperature 1）。workflow 把
+  `vars.CLOUD_REVIEW_TEMPERATURE` 传给 `cloud-review.mjs`（0–2，默认 0；不设即保持 F122 的
+  temperature 0），不写死模型名。
 - **G2 解析与状态**：shared `CloudReviewResultV1` / `PrCloudReviewState`（`packages/superagentteam-shared/src/types/cloud-review.ts`）；
   daemon parser `packages/superagentteam-daemon/src/domains/cloud-review/parse.ts` 严格校验
   bot / marker / exact head / base / schema / verdict-findings / round；PR tracking 写

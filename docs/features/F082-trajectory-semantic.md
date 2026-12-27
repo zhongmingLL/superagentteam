@@ -73,17 +73,17 @@ operator 2026-12-27 追问：`tools` 系统提示段只有 pi 内置 4 个（rea
 
 #### 验收标准
 
-- [ ] AC-1：`GET /api/invocation-trajectory` 的 `agents[]` 返回 `tools?: TrajectoryToolDeclaration[]`
+- [x] AC-1：`GET /api/invocation-trajectory` 的 `agents[]` 返回 `tools?: TrajectoryToolDeclaration[]`
       （`name` / `description?` / `parameters?` / `truncated?`）与 `toolsTruncated?`；从 pi session JSONL
       system 消息的 `toolsAdded` / `toolsRemoved` 按 pi `getCurrentTools` 语义重放（先 removed 后 added；
       同名更新保持首次声明位置），只取 turn 结束前生效的状态。
-- [ ] AC-2：有界：单工具 description ≤4k、parameters JSON ≤8k（超出转 `{truncated:true,preview}` 并标
+- [x] AC-2：有界：单工具 description ≤4k、parameters JSON ≤8k（超出转 `{truncated:true,preview}` 并标
       `truncated=true`）、总量 ≤128k（超出截停并置 `toolsTruncated=true`）；5000 行读截断同样传导
       `toolsTruncated=true`；未知形状忽略。
-- [ ] AC-3：Hub `TrajectoryPane` 新增「工具声明」折叠块（数量、来源 label、逐工具展开描述与参数 schema、
+- [x] AC-3：Hub `TrajectoryPane` 新增「工具声明」折叠块（数量、来源 label、逐工具展开描述与参数 schema、
       截断 chip）；真实 post-F091 会话可看到 4 内置 + 39 SAT。
-- [ ] AC-4：无工具声明时不渲染块；list API 不变；不写日志/telemetry。
-- [ ] AC-5：daemon unit + real-worker fullstack + web unit + E2E + build/check 绿；独立 review 覆盖最终 HEAD。
+- [x] AC-4：无工具声明时不渲染块；list API 不变；不写日志/telemetry。
+- [x] AC-5：daemon unit + real-worker fullstack + web unit + E2E + build/check 绿；独立 review 覆盖最终 HEAD。
 
 #### 范围
 
@@ -102,6 +102,26 @@ operator 2026-12-27 追问：`tools` 系统提示段只有 pi 内置 4 个（rea
 - real-worker fullstack（f059-trajectory-api）：详情 `tools` 含 `read`/`bash` 与 `superagentteam_*`。
 - web unit + E2E：工具声明块展开、描述/参数 schema、无 tools 省略、截断标记。
 - 门禁：`build:offline`、`npm run check`、daemon/web 全量测试。
+
+#### 实现记录（2026-12-27）
+
+- 工位：`/home/ming/agent/codeteam-f082-tools`（base `221b008c4`，web 3200 / daemon 3201）。
+- 代码：shared `TrajectoryToolDeclaration` + `TrajectoryAgent.tools?/toolsTruncated?`；daemon
+  `pi-session.ts` 重放 `toolsAdded`/`toolsRemoved`（removed→added、同名保序、`at <= promptTo`）+
+  desc 4k / params 8k / 总量 128k 有界；`semantic.ts` 透传；web `TrajectoryPane` `ToolsBlock` + 样式。
+- 验证：build:offline 0；npm run check 0；daemon 全量 185 files / 1213 tests（4/5 skipped）；
+  web 全量 74 files / 442 tests；F082 E2E 1/1（隔离栈 3200/3201/3205）；f059 real-worker 断言
+  `tools` 含 read/bash + `superagentteam_*`。
+- Review：砚砚 approve @ `87f63217`（1 P3：`boundTools` 未接 `readTruncated`）→ 修复后 delta
+  approve @ `e270c1f3`；base advance `3712003c2` 按 continuity merge（authored diff 不变，11 files 565+）。
+- 合入：PR **#638** merged `7e2b996c2`（PR CI run `52129759534` 7/7 绿）。
+- **Runtime 部署**：ff-only `52938f12` → `7e2b996c2`；build:offline + production web；DB 备份
+  `f018.db.bak-f082.1b-tools-20261227T152944Z`（integrity ok）；`runtime end`/`start` 干净
+  （**bootSequence 330**，health daemon/web true，check-write ok，web 200）。
+- **Live 验证**：同一 invocation 详情 `tools` = **43 个**（4 内置 `read/bash/edit/write` + 39 SAT，
+  `toolsTruncated=false`；`superagentteam_post_message` desc 1,049 字、params keys
+  `targets/bodyMd/replyTo/dispatch`）；3005 UI 显示「工具声明 43 个」并可展开描述/参数 schema；
+  截图 `docs/design/F082/f082-live-3005-tools-1440.png`。
 
 ### AC-E2E（F082.1）
 

@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F127]
 related_features: [superagentteam/F089, superagentteam/F123, superagentteam/F125, superagentteam/F126]
 topics: [sop, external-project, onboarding, project-profile, memory, dogfood]
 doc_kind: spec
-status: in-progress
+status: done
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-27
 updated: 2026-12-27
@@ -12,9 +12,10 @@ source_decision: "operator 2026-12-27 选 A：先补 SuperFinaceTeam onboarding 
 
 # F127: 外部项目 onboarding 缺口修复 — git remote 探测 + 空仓初始 commit 引导 + 首次项目记忆刷新
 
-> **Status: in-progress** — 来源：F126 之后对真实外部 repo（`SuperFinaceTeam`，空 git 仓）
-> 的隔离 onboarding dogfood（2026-12-27）暴露 3 个真实缺口。operator 选 **A**：先补
-> findings 1/2/4，再把这套 bootstrap 落到真实 repo。
+> **Status: done** — 来源：F126 之后对真实外部 repo（`SuperFinaceTeam`，空 git 仓）的隔离
+> onboarding dogfood（2026-12-27）暴露 3 个真实缺口；operator 选 **A**：先补 findings 1/2/4，
+> 再把这套 bootstrap 落到真实 repo。PR #628 merged `da2ba8bec39a`（reviewed exact HEAD
+> `19e403d88e46`，砚砚 approve 无 P1/P2）并部署 runtime（bootSequence 324）。
 
 ## Why
 
@@ -78,7 +79,7 @@ source_decision: "operator 2026-12-27 选 A：先补 SuperFinaceTeam onboarding 
 - [x] AC-3：通过 HTTP `POST /api/threads`（带 active SOP binding）或 `PUT /sop-binding`
   绑定项目后，daemon 触发该项目的 `ProjectMemoryRefreshManager` 刷新（fake runner 收到
   `projectPath=<realpath(project)>`）；无 SOP binding 的 thread 创建不触发。
-- [ ] AC-4：F127 测试（RED→GREEN）、相关 F123 回归、daemon full、`npm run check`、
+- [x] AC-4：F127 测试（RED→GREEN）、相关 F123 回归、daemon full、`npm run check`、
   `build:offline`、`test:scripts` / `check:doc-index` 全绿；非作者 exact-HEAD review；
   PR CI + post-merge CI；隔离 dogfood 复验（空仓 onboarding 无手动 memory index）。
 
@@ -168,4 +169,21 @@ source_decision: "operator 2026-12-27 选 A：先补 SuperFinaceTeam onboarding 
 
 ## Closeout Evidence
 
-（合入/部署后回填）
+- **Review**：砚砚 (`cat-5djcf13b`) 非作者 exact-HEAD review **approve** @
+  `19e403d88e46fbdee5685725d7d73ce3d61ec182`（typed fact
+  `local-review:0001798365477102-005724-a9ecceb3:approved`；P1/P2 无；3 条非阻塞 P3：
+  `parseRepository` host 边界、unborn 引导移除依赖下次 bootstrap、identity 目录防御；第一条已
+  实测锚定 + 分隔符要求使 `github.com.evil.com` / `evil.github.com` / `evil.com/github.com`
+  均不匹配）。
+- **CI**：首轮 run `52091161446` 中 changes / tests / e2e-browser / supply-chain /
+  mcp-conformance 全绿，仅 `verify` 的 E2E trigger guard 因 PR body `E2E-B` 写成叙述而非路径
+  失败（非代码问题）；修正 PR body 后 close/reopen 以同一 HEAD `19e403d88e46` 触发 run
+  `52091572436` → **7/7 全绿**；post-merge push CI `52092091244` 全绿。
+- **合入**：PR #628 merged `da2ba8bec39ad20f8b7fa35ee3bd125815a70aa3`（2026-12-27）。
+- **live**：runtime worktree ff 到 `da2ba8bec` + `build:offline` + `runtime` 进程切到新版本 →
+  `bootSequence 324`、`head da2ba8bec`、health daemon/web true、`--check-write` ok、
+  web 200 / daemon `/health` 200 / `/api/mission-hub` 200。
+- **工位**：`/home/ming/agent/superagentteam-f127-onboarding` released（txn
+  `9088c6ac-decc-41e0-82ab-d153d12e4cd5`）；closeout 工位 released（txn 见 closeout PR）。
+- **诚实边界**：finding 3（无 `package.json` 时 commands 未知）与 finding 5（`sop-stage` 不接收
+  `featureId`）不在本 feature；真实 repo bootstrap 落地与首个 F001 任务待 operator 定。

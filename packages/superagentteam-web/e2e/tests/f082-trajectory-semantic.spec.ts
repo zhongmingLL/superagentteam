@@ -28,6 +28,16 @@ test("F082 shows session/token context and an interleaved model/tool timeline", 
 	await expect(promptBlock.getByText("SAT L0 — F082 E2E 系统提示词")).toBeVisible();
 	await promptBlock.getByText("规则", { exact: true }).click();
 	await expect(promptBlock.getByText("F082 PI_RULES_V2")).toBeVisible();
+
+	const toolsBlock = rail.getByTestId("trajectory-tools");
+	await expect(toolsBlock).toBeVisible();
+	await expect(toolsBlock).toContainText("3 个");
+	await toolsBlock.locator("summary").first().click();
+	await expect(toolsBlock.getByText("superagentteam_hold_ball")).toBeVisible();
+	const listAgents = toolsBlock.locator(".st-trajectory-tool-decl", { hasText: "superagentteam_list_agents" });
+	await listAgents.locator("summary").click();
+	await expect(listAgents.getByText("List enabled agents in the workspace (v2).")).toBeVisible();
+	await expect(listAgents.getByText(/"query"/)).toBeVisible();
 	await expect(rail.getByText("工具调用 2 条")).toBeVisible();
 
 	await rail.getByRole("button", { name: /工具调用 2 条/ }).click();

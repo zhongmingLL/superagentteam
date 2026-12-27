@@ -199,6 +199,7 @@ describe("F059 trajectory API", () => {
 					contentHash: string;
 					satL0Hash?: string;
 				};
+				tools?: Array<{ name: string; description?: string; parameters?: unknown }>;
 				steps: Array<{ kind: string; content?: string; toolOutcome?: string }>;
 			}>;
 		};
@@ -217,6 +218,12 @@ describe("F059 trajectory API", () => {
 		const injectedRevision = detail.agents[0]?.sopTrace?.systemPromptRevision;
 		expect(injectedRevision).toBeDefined();
 		expect(systemPrompt!.satL0Hash).toBe(injectedRevision);
+		const toolNames = detail.agents[0]?.tools?.map((tool) => tool.name) ?? [];
+		expect(toolNames).toEqual(expect.arrayContaining(["read", "bash"]));
+		expect(toolNames.some((name) => name.startsWith("superagentteam_"))).toBe(true);
+		const readTool = detail.agents[0]?.tools?.find((tool) => tool.name === "read");
+		expect(readTool?.description).toBeTruthy();
+		expect(readTool?.parameters).toMatchObject({ type: "object" });
 		const missingDetail = await fetch(`${base}/api/invocation-trajectory?threadId=${encodeURIComponent(thread.id)}`, {
 			headers,
 		});

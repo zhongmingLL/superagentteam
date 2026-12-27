@@ -487,6 +487,7 @@ describe("F082 semantic trajectory", () => {
 					timestamp: T0 + 100,
 					content: "",
 					sections: { preamble: "PI_PREAMBLE", addendum: "<addendum>\nSAT L0 v1\n</addendum>" },
+					toolsAdded: [{ name: "read", description: "Read file contents" }],
 				},
 			}),
 			...filler,
@@ -514,6 +515,169 @@ describe("F082 semantic trajectory", () => {
 		const prompt = detail.agents[0]!.systemPrompt!;
 		expect(prompt.truncated).toBe(true);
 		expect(prompt.sections.find((section) => section.id === "addendum")?.text).toContain("SAT L0 v1");
+		expect(detail.agents[0]!.tools?.[0]?.name).toBe("read");
+		expect(detail.agents[0]!.toolsTruncated).toBe(true);
+	});
+
+	it("replays effective tool declarations from the system transcript up to the turn end", () => {
+		const root = mkdtempSync(join(tmpdir(), "f082-tools-"));
+		const f = fixture({ piFile: null });
+		const dir = join(root, "pi-sessions");
+		mkdirSync(dir, { recursive: true });
+		const file = join(dir, "session.jsonl");
+		const readTool = {
+			name: "read",
+			description: "Read file contents",
+			parameters: { type: "object", properties: { path: { type: "string" } } },
+		};
+		const postV1 = {
+			name: "superagentteam_post_message",
+			description: "post v1",
+			parameters: { type: "object", properties: { bodyMd: { type: "string" } } },
+		};
+		const postV2 = {
+			name: "superagentteam_post_message",
+			description: "post v2",
+			parameters: { type: "object", properties: { bodyMd: { type: "string" }, targets: { type: "array" } } },
+		};
+		const listAgents = {
+			name: "superagentteam_list_agents",
+			description: "list agents",
+			parameters: { type: "object", properties: {} },
+		};
+		const lateTool = { name: "late_tool", description: "added after turn end" };
+		const lines = [
+			{
+				type: "message",
+				timestamp: new Date(T0 - 60_000).toISOString(),
+				message: {
+					role: "system",
+					timestamp: T0 - 60_000,
+					content: "",
+					sections: { preamble: "PI" },
+					toolsAdded: [readTool, postV1],
+				},
+			},
+			{
+				type: "message",
+				timestamp: new Date(T0 + 200).toISOString(),
+				message: {
+					role: "system",
+					timestamp: T0 + 200,
+					content: "",
+					toolsRemoved: [{ name: "superagentteam_post_message" }],
+					toolsAdded: [postV2, listAgents],
+				},
+			},
+			{
+				type: "message",
+				timestamp: new Date(T0 + 5_500).toISOString(),
+				message: {
+					role: "system",
+					timestamp: T0 + 5_500,
+					content: "",
+					toolsAdded: [lateTool],
+				},
+			},
+		];
+		writeFileSync(file, `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`, "utf8");
+		f.session.piSessionFile = file;
+		const detail = projectInvocationDetail({
+			dataDir: root,
+			record: f.record,
+			turns: [f.turn],
+			attempts: [f.attempt],
+			messagesById: f.messages,
+			sessionsById: new Map([[f.session.id, f.session]]),
+		});
+		const tools = detail.agents[0]!.tools;
+		expect(tools?.map((tool) => tool.name)).toEqual([
+			"read",
+			"superagentteam_post_message",
+			"superagentteam_list_agents",
+		]);
+		expect(tools?.[1]?.description).toBe("post v2");
+		expect(tools?.[1]?.parameters).toMatchObject({ properties: { targets: { type: "array" } } });
+		expect(tools?.some((tool) => tool.name === "late_tool")).toBe(false);
+		expect(detail.agents[0]!.toolsTruncated).toBeUndefined();
+	});
+
+	it("bounds oversized tool declarations and marks them truncated", () => {
+		const root = mkdtempSync(join(tmpdir(), "f082-tools-cap-"));
+		const f = fixture({ piFile: null });
+		const dir = join(root, "pi-sessions");
+		mkdirSync(dir, { recursive: true });
+		const file = join(dir, "session.jsonl");
+		const hugeDesc = { name: "huge_desc", description: "d".repeat(10_000) };
+		const hugeParams = {
+			name: "huge_params",
+			description: "p",
+			parameters: {
+				type: "object",
+				properties: Object.fromEntries(Array.from({ length: 400 }, (_, i) => [`k${i}`, { type: "string" }])),
+			},
+		};
+		const lines = [
+			{
+				type: "message",
+				timestamp: new Date(T0 + 100).toISOString(),
+				message: {
+					role: "system",
+					timestamp: T0 + 100,
+					content: "",
+					toolsAdded: [hugeDesc, hugeParams],
+				},
+			},
+		];
+		writeFileSync(file, `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`, "utf8");
+		f.session.piSessionFile = file;
+		const detail = projectInvocationDetail({
+			dataDir: root,
+			record: f.record,
+			turns: [f.turn],
+			attempts: [f.attempt],
+			messagesById: f.messages,
+			sessionsById: new Map([[f.session.id, f.session]]),
+		});
+		const tools = detail.agents[0]!.tools!;
+		const descTool = tools.find((tool) => tool.name === "huge_desc")!;
+		expect(descTool.truncated).toBe(true);
+		expect(descTool.description!.length).toBeLessThan(5_000);
+		const paramsTool = tools.find((tool) => tool.name === "huge_params")!;
+		expect(paramsTool.truncated).toBe(true);
+		expect(paramsTool.parameters).toMatchObject({ truncated: true });
+		expect(detail.agents[0]!.toolsTruncated).toBe(true);
+	});
+
+	it("caps the total size of replayed tool declarations", () => {
+		const root = mkdtempSync(join(tmpdir(), "f082-tools-total-"));
+		const f = fixture({ piFile: null });
+		const dir = join(root, "pi-sessions");
+		mkdirSync(dir, { recursive: true });
+		const file = join(dir, "session.jsonl");
+		const bigTools = Array.from({ length: 40 }, (_, index) => ({
+			name: `tool_${index}`,
+			description: "x".repeat(4_000),
+		}));
+		const lines = [
+			{
+				type: "message",
+				timestamp: new Date(T0 + 100).toISOString(),
+				message: { role: "system", timestamp: T0 + 100, content: "", toolsAdded: bigTools },
+			},
+		];
+		writeFileSync(file, `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`, "utf8");
+		f.session.piSessionFile = file;
+		const detail = projectInvocationDetail({
+			dataDir: root,
+			record: f.record,
+			turns: [f.turn],
+			attempts: [f.attempt],
+			messagesById: f.messages,
+			sessionsById: new Map([[f.session.id, f.session]]),
+		});
+		expect(detail.agents[0]!.toolsTruncated).toBe(true);
+		expect(detail.agents[0]!.tools!.length).toBeLessThan(40);
 	});
 
 	it("keeps a realistic post-F091 prompt whole and hashes the SAT L0", () => {

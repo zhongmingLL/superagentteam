@@ -287,6 +287,46 @@ function SystemPromptBlock({ agent }: { agent: TrajectoryAgent }) {
 	);
 }
 
+/** F082.1b: effective tool declarations the model saw (replayed from the transcript). */
+function toolDeclarationSource(name: string): string {
+	if (name.startsWith("superagentteam_")) return "SAT";
+	if (["read", "bash", "edit", "write", "grep", "find", "ls", "powershell"].includes(name)) return "pi 内置";
+	if (name.startsWith("mcp__") || name.startsWith("mcp:")) return "MCP";
+	return "其他";
+}
+
+function ToolsBlock({ agent }: { agent: TrajectoryAgent }) {
+	const tools = agent.tools;
+	if (!tools || tools.length === 0) return null;
+	return (
+		<details className="st-trajectory-tools" data-testid="trajectory-tools">
+			<summary className="st-trajectory-tools-head">
+				<span className="st-trajectory-role">工具声明</span>
+				<span className="st-trajectory-tools-meta">{tools.length} 个</span>
+				{agent.toolsTruncated ? <span className="st-trajectory-sop-chip is-warn">已截断</span> : null}
+			</summary>
+			<div className="st-trajectory-tools-body">
+				{tools.map((tool) => (
+					<details key={tool.name} className="st-trajectory-tool-decl">
+						<summary>
+							<strong>{tool.name}</strong>
+							<span className="st-trajectory-tool-decl-source">{toolDeclarationSource(tool.name)}</span>
+							{tool.truncated ? <span className="st-trajectory-sop-chip is-warn">已截断</span> : null}
+						</summary>
+						{tool.description ? <p className="st-trajectory-tool-decl-desc">{tool.description}</p> : null}
+						{tool.parameters !== undefined ? (
+							<div className="st-trajectory-tool-decl-params">
+								<small>参数 schema</small>
+								<pre>{formatValue(tool.parameters)}</pre>
+							</div>
+						) : null}
+					</details>
+				))}
+			</div>
+		</details>
+	);
+}
+
 function agentsLabel(agents: readonly TrajectoryAgentSummary[], fallback: readonly string[], label: (id: string) => string): string {
 	const ids = agents.length > 0 ? agents.map((agent) => agent.agentId) : [...fallback];
 	return ids.map(label).join("、") || "未记录 Agent";
@@ -863,6 +903,7 @@ function AgentTimeline({
 			)}
 			{agent.sopTrace ? <SopTraceBlock trace={agent.sopTrace} /> : null}
 			<SystemPromptBlock agent={agent} />
+			<ToolsBlock agent={agent} />
 			{hideHeader && agent.transcript !== "pi_session" ? (
 				<p className="st-trajectory-fallback-note">
 					{agent.transcript === "unavailable"

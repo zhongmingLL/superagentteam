@@ -3,16 +3,18 @@ feature_ids: [superagentteam/F128]
 related_features: [superagentteam/F091, superagentteam/F093, superagentteam/F119, superagentteam/F089, superagentteam/F082]
 topics: [system-prompt, l0, skills, tools, sop, token-budget, prompt-assembly]
 doc_kind: spec
-status: spec
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 source_decision: "operator 2026-12-27：当前 System prompt 三个问题——1) skills 里有些属于开发 SOP skill 要拿出去；2) SAT tools 按 base / SOP 特有分类，不要全部都加载；3) SAT L0 和 rules 大量重复。可以开个新 feature。"
 ---
 
 # F128: System prompt 精简 — skills 重分层 / SAT tools base✕SOP 按需加载 / L0 与 rules 去重
 
-> **Status: implementing** — 2026-12-27 立项；Design Gate 决议见文末（2026-12-27 16:46 UTC）。
+> **Status: implemented — PR #643 merged `c86ec39bc`（reviewed exact HEAD `7e5c6bfc` +
+> delta `7a6ec0e1`，砚砚 approve；CI run `52143236155` 7/7 绿）；runtime 部署 `c86ec39bc`
+> （bootSequence 332，health 双绿，check-write ok）。** 2026-12-27 立项；Design Gate 决议见文末。
 > 基线 = live 轨迹实测（`hold ball测试` / Agent A / invocation `msg:0014a2d1…` /
 > `kimi-for-coding` / 2026-12-27 21:44 CST）；token 用同一 Kimi API `prompt_tokens`
 > 减基线 99 实测（非 chars/4 估算）。
@@ -157,19 +159,24 @@ development SOP thread 加载 19 base + 21 SOP。
   L0 不含任何 per-tool guideline 原文；`f094` 中文 golden 锁定 L0 字节与 revision。
 - 结果：addendum 10,116 字符 / 2,311 tokens → **1,337 字符 / 559 tokens**（−1,752）。
 
-### 目标与实测
+### 目标与实测（2026-12-28 live，`hold ball测试` / Agent A / kimi-for-coding）
 
-| 指标 | 当前（unbound） | 目标（unbound） |
+| 指标 | 改前（unbound） | 改后（unbound live） |
 |---|---:|---:|
-| system prompt tokens | 8,554 | ~5,400（−37%） |
-| `<skills>` 数量 / tokens | 27 / 3,268 | 19 / 2,484 |
-| SAT tools 数量 / 声明 tokens | 39 / 12,496（含 4 内置共 43） | 31 / 10,461（含 4 内置共 35） |
-| L0 addendum tokens | 2,311 | 559 |
-| system 侧合计 tokens | 21,050 | ~15,900（−24%） |
+| system prompt 字符 / tokens | 34,901 / 8,554 | **20,358 / 5,380（−37.1%）** |
+| `<skills>` 数量 / tokens | 27 / 3,268 | 19 / 2,484（−784） |
+| rules tokens | 2,550 | 1,886（−664） |
+| L0 addendum 字符 / tokens | 10,116 / 2,311 | 1,411（含 `<addendum>`）/ 585（−1,726） |
+| SAT tools 数量 / 声明 tokens | 39 / 12,496（含 4 内置共 43） | 31 / 10,461（含 4 内置共 35；−2,035） |
+| system 侧合计 tokens（有效） | 21,050 | **15,841（−24.7%）** |
 | L0 × rules 重复 | ~1,957 tokens | 0 |
 
-（L0 / skills / tools 分项为同一 Kimi API `prompt_tokens` 实测；整段 system prompt 在部署后
-live 复测。）
+（改后整段 = 部署后 live 轨迹 detail 的 `systemPrompt.text` 用同一 Kimi API `prompt_tokens` 实测；
+tools = live detail `tools` 35 个声明实测。**注意**：这是既有 session 续聊；pi 会把每一版
+system 更新作为 mid-conversation system 消息保留在 transcript 里，所以该轮 wire 仍含旧版
+system 更新（6 条 system 消息 / 62,813 字符 / 15,569 tokens，该轮 usage input 67,258 +
+cacheRead 512 = 67,770）。新 session / seal 后的 session 才会只带当前版本。旧版 F082.1
+已存在同款行为，不是 F128 引入的回归。）
 
 ### 明确不做（Non-goals）
 
@@ -182,21 +189,21 @@ live 复测。）
 
 ## Acceptance Criteria
 
-- [ ] AC-1（skills）：8 个 skill 移 `layer: sop`（`writing-skills` 保留 base）并完成
+- [x] AC-1（skills）：8 个 skill 移 `layer: sop`（`writing-skills` 保留 base）并完成
   `develop-sop.yaml` stage `skills[]` 接线；unbound thread `<skills>` 只含 19 个 base；
   development SOP thread 含 19 base + 21 SOP；`check:sop-definitions` / `check:sop-doc-sync` /
   F119 分层测试同步更新并绿。
-- [ ] AC-2（tools 分类）：`tool-surface.ts` 为 39 个 SAT tool 标注 `layer`（+ `sops`）；
+- [x] AC-2（tools 分类）：`tool-surface.ts` 为 39 个 SAT tool 标注 `layer`（+ `sops`）；
   base 31 / development SOP 8；unbound worker 请求的 `tools` 只剩 4 pi + 31 base；
   SOP-bound worker 恢复 39；credential `allowedTools` 与 loadout 一致；调用未加载 tool 返回
   `tool_not_allowed`；loadout 变化（绑定 / 解绑 SOP）后不残留旧 worker 工具面。
-- [ ] AC-3（rules 跟随 loadout）：`A2A_PROMPT_GUIDELINES` 按工具拆分；unbound thread
+- [x] AC-3（rules 跟随 loadout）：`A2A_PROMPT_GUIDELINES` 按工具拆分；unbound thread
   `<rules>` 不含 8 个 SOP tool 的 guideline；loaded tool 的 guideline 与全局不变量完整；
   pi 去重后无重复。
-- [ ] AC-4（L0 去重 + 中文化）：`assets/l0/*.md` 与 builder 文案全中文；`## A2A 协作` 只留
+- [x] AC-4（L0 去重 + 中文化）：`assets/l0/*.md` 与 builder 文案全中文；`## A2A 协作` 只留
   A2A 工具直接相关条目，其他收敛到 base tool guideline；L0 无与 guidelines 重复的 bullet；
   addendum ≤ 2,400 字符（实测 1,337 字符 / 559 tokens）。
-- [ ] AC-5（测量与回归）：同一 live 场景重新测量并记录前后对比（system prompt / skills /
+- [x] AC-5（测量与回归）：同一 live 场景重新测量并记录前后对比（system prompt / skills /
   tools / addendum tokens）；unbound / development SOP / 各角色 real-worker 请求断言；
   daemon + skills 定向测试、`npm run check`、`build:offline` 全绿；非作者 review 通过。
 
@@ -235,3 +242,33 @@ live 复测。）
 4. **L0**：tool 用法归 guidelines；L0 只留身份 / profile / governance / role boundary；
    `## A2A collaboration` 保留 A2A 工具直接相关的内容，其他收敛到 base tool guideline；
    L0 改中文。
+
+## Implementation record（2026-12-27/28）
+
+- **PR #643**（`feat/f128-system-prompt-slimming`）merged `c86ec39bce28bd1a1ea172d022060c8f6c72756d`；
+  reviewed exact HEAD `7e5c6bfce683ce5fdd3df4713b6d85d88f021800`（砚砚 approve；唯一 P2 = PR
+  body 的 `E2E-B` 路径前缀，已修）+ test-only delta `7a6ec0e1c68727c073ec6ffc999dd69a1818ebac`
+  复审 approve；CI run `52143236155` 7/7 绿（changes / verify / tests / supply-chain /
+  mcp-conformance / e2e-browser / build-check-test）。
+- 代码面：`tool-surface.ts`（`A2A_TOOL_POLICY` 30 base + 8 dev SOP、per-tool guidelines、
+  `resolveA2AToolLoadout`）；`workers/tool-loadout.ts`（`resolveWorkerToolLoadout` /
+  `resolveThreadToolLoadout` / `credentialToolNamesFromWorkerNames`）；`pi-spawn` `--tools`；
+  `pool` toolLoadout 复用门 + 回收；`turn-context` plan 记录 toolLoadout 并入 planHash；
+  `turn.ts` 以 loadout 派生 credential `allowedTools`；`a2a-extension` 按 tool 注册
+  guidelines；`assets/l0/*.md` + `builder.ts` 中文化；`manifest.yaml` 8 skill 移 sop +
+  `develop-sop.yaml` stage skills 接线 + `v0.14.0` 重生成。
+- 验证：daemon 186 files / 1220 passed（5 skipped）；skills 18；scripts 143；pi-adapter 15；
+  web 442；`npm run check` 全绿；`build:offline` 全绿。
+- 新增测试：`f128-system-prompt-loadout.test.ts`（策略 / loadout / `--tools` / guidelines
+  scoping / L0 中文去重 / credential 推导 lockstep）；`f018-r2b` pool loadout 回收；
+  `f037` unbound real-worker 请求断言 tools=35 + 无 SOP guideline；`f089-sop-runtime`
+  SOP-bound real-worker 请求断言 tools=43。
+- **Runtime 部署**：`c86ec39bc`，bootSequence **332**，health daemon/web true，check-write ok，
+  web 200 / `/api/threads` 200；备份 `f018.db.bak-f128-runtime-20261227T1725Z`（integrity ok）。
+- **Live 复测**（`hold ball测试` / Agent A / invocation `msg:…1798392361577:iovhvu` /
+  kimi-for-coding）：tools **35**（无 SOP tool）；skills 8,160 字符 / 2,484 tokens；rules
+  8,904 字符 / 1,886 tokens；addendum 1,411 字符 / 585 tokens；system prompt 20,358 字符 /
+  **5,380 tokens**（改前 34,901 / 8,554）；system 侧合计 15,841 tokens（改前 21,050）。
+  既有 session 的 wire 仍保留旧版 system 更新（见「目标与实测」注）。
+- **未做 / follow-up**：fresh session 的 wire 全量复测（需 seal 或新 session）；role/stage
+  级 tool 过滤；`docs` section 精简；轨迹页显示 token 数；pi-adapter 未接线的 `compileL0`。

@@ -294,7 +294,7 @@ describe("F107 workflow board checks + feature link", () => {
 		expect(view.threadId).toBe("t1");
 		expect(view.sop).toMatchObject({
 			sopDefinitionId: "development",
-			sopVersion: "0.13.0",
+			sopVersion: "0.14.0",
 			status: "active",
 		});
 		expect(view.sop?.stages).toEqual(expect.arrayContaining(["kickoff", "impl", "review", "merge", "completion"]));
@@ -347,7 +347,7 @@ describe("F107 workflow board checks + feature link", () => {
 		const result = w.threadContext.read({ threadId: "t1", userId: "u1", callerAgentId: "coder-1" }, {});
 		expect(result.workflow).toEqual({
 			sopDefinitionId: "development",
-			sopVersion: "0.13.0",
+			sopVersion: "0.14.0",
 			stage: "impl",
 			checks: {
 				qualityGatePassed: "attested",
@@ -416,8 +416,8 @@ describe("F107 workflow board checks + feature link", () => {
 		expect(properties.featureId).toBeDefined();
 		expect(A2A_PROMPT_GUIDELINES.some((line) => line.includes("superagentteam_get_workflow_sop"))).toBe(true);
 		const l0 = readFileSync(new URL("../../../assets/l0/a2a.md", import.meta.url), "utf8");
-		expect(l0).toContain("superagentteam_get_workflow_sop");
-		expect(l0).toContain("checks");
+		expect(l0).not.toContain("superagentteam_get_workflow_sop");
+		expect(l0).not.toContain("checks");
 	});
 
 	it("drops persisted bulletins with invalid checks or featureId", () => {

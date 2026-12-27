@@ -422,7 +422,7 @@ describe("F108 review tooling", () => {
 		}
 		expect(A2A_PROMPT_GUIDELINES.some((line) => line.includes("superagentteam_request_review"))).toBe(true);
 		const l0 = readFileSync(new URL("../../../assets/l0/a2a.md", import.meta.url), "utf8");
-		expect(l0).toContain("superagentteam_request_review");
-		expect(l0).toContain("superagentteam_record_review_verdict");
+		expect(l0).not.toContain("superagentteam_request_review");
+		expect(l0).not.toContain("superagentteam_record_review_verdict");
 	});
 });

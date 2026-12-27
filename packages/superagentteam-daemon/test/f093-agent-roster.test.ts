@@ -13,6 +13,7 @@ import {
 } from "../src/domains/a2a/tools/tool-service.ts";
 import { A2A_PROMPT_GUIDELINES, A2A_V1_TOOL_NAMES, A2A_V1_TOOL_SPECS } from "../src/domains/a2a/tools/tool-surface.ts";
 import { buildRegistry } from "../src/domains/agents/registry.ts";
+import { buildSystemPrompt } from "../src/domains/system-prompt/builder.ts";
 import type { WorkerRpcConnection, WorkerSpawnPort } from "../src/domains/workers/pool.ts";
 import { F018Database } from "../src/infrastructure/db/database.ts";
 
@@ -69,7 +70,9 @@ describe("F093.3 read-only agent roster tool", () => {
 		const spec = A2A_V1_TOOL_SPECS.find((item) => item.name === "superagentteam_list_agents");
 		expect(spec).toBeDefined();
 		expect(spec!.description).toContain("Read-only");
-		expect(A2A_PROMPT_GUIDELINES.some((line) => line.includes("superagentteam_list_agents"))).toBe(true);
+		expect(A2A_PROMPT_GUIDELINES.some((line) => line.includes("superagentteam_list_agents"))).toBe(false);
+		const l0 = buildSystemPrompt({ id: "a1", displayName: "Agent A", roleId: "worker" }).text;
+		expect(l0).toContain("superagentteam_list_agents");
 		const schema = spec!.inputSchema as { properties: Record<string, { type?: string }> };
 		expect(schema.properties.capabilityTier.type).toBe("string");
 		expect(schema.properties.limit.type).toBe("integer");

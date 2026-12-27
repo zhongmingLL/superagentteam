@@ -19,8 +19,9 @@ related_features: [F089]
 
 > **2026-12-22 F119 update：** 8 个此前缺/re-scope 的开发相关 skill 已迁移为 SAT-native
 > base skill；11 个跨领域通用方法论已升 base；开发 SOP 专属 13 个保持 `layer: sop`。
-> 当前 catalog 40（27 base + 13 dev SOP）；下表 SAT 现状保留 F089 当轮快照，最新状态见
-> `docs/features/F119-skill-migration-base-layering.md`。
+> **2026-12-27 F128 update：** 8 个开发/方法论 skill 移回 development SOP（`writing-skills`
+> 保留 base）；当前 catalog 40（**19 base + 21 dev SOP**）。下表 SAT 现状保留 F089 当轮快照，
+> 最新状态见 `docs/features/F128-system-prompt-slimming.md`。
 
 ## 1. 规模
 
@@ -30,7 +31,7 @@ related_features: [F089]
 | Clowder `refs/` 文件 | 40 |
 | 开发 SOP 核心链 skill | 12 |
 | 开发 SOP 支撑 skill | 约 18 |
-| SAT 当前 skill | 40（27 base + 13 dev SOP；F119） |
+| SAT 当前 skill | 40（19 base + 21 dev SOP；F128） |
 
 > 计数口径：59 = YAML 解析后 `manifest.yaml` 的 `skills` 对象顶层 key 数；
 > 目录 60 = 59 个 skill 目录 + `refs/`。`rg '^  [a-z0-9-]+:'` 得到 70，是因为

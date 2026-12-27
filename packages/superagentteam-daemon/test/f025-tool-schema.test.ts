@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { A2A_PROMPT_GUIDELINES, A2A_V1_TOOL_SPECS } from "../src/domains/a2a/tools/tool-surface.ts";
+import { buildSystemPrompt } from "../src/domains/system-prompt/builder.ts";
 
 type JSONSchemaNode = Record<string, unknown>;
 
@@ -40,10 +41,10 @@ describe("F025 A2A v1 tool schema provider compatibility", () => {
 		const post = A2A_V1_TOOL_SPECS.find((spec) => spec.name === "superagentteam_post_message")!;
 		expect(post.description).toContain("ordinary final response is already committed");
 		expect(post.description).toContain("do NOT call this just to publish your final answer");
-		expect(
-			A2A_PROMPT_GUIDELINES.some(
-				(line) => line.includes("ordinary final answer") && line.includes("committed to this thread automatically"),
-			),
-		).toBe(true);
+		// F128: A2A tool facts belong to the A2A collaboration L0 section (Chinese) and the
+		// tool description, not to duplicated <rules> guidelines.
+		expect(A2A_PROMPT_GUIDELINES.some((line) => line.includes("committed to this thread automatically"))).toBe(false);
+		const l0 = buildSystemPrompt({ id: "a1", displayName: "Agent A", roleId: "worker" }).text;
+		expect(l0).toContain("你的普通最终回复会自动提交为本 thread 的消息");
 	});
 });

@@ -46,6 +46,8 @@ export interface WorkerSpawnPort {
 		skillPaths?: readonly string[];
 		/** F091: SAT-level system prompt appended to pi's default prompt. */
 		systemPrompt?: string;
+		/** F128: exact tool allowlist for this turn. */
+		toolLoadout?: readonly string[];
 	}): Promise<SpawnedWorker>;
 	/** F018 post-close: best-effort removal of the per-spawn transient agent dir. */
 	dispose?(workerId: string): void;
@@ -93,6 +95,8 @@ export class WorkerPool {
 	private readonly credentialTokens = new Map<string, string>();
 	/** F091: spawn-time system prompt revision per live worker. */
 	private readonly systemPromptRevisions = new Map<string, string | null>();
+	/** F128: spawn-time tool loadout key per live worker. */
+	private readonly toolLoadoutKeys = new Map<string, string | null>();
 	private metrics: WorkerPoolMetrics = {
 		spawnCount: 0,
 		spawnMsTotal: 0,
@@ -154,10 +158,18 @@ export class WorkerPool {
 		poolKey: WorkerPoolKey,
 		session: AgentSession,
 		credentialToken: string,
-		options?: { skillPaths?: readonly string[]; systemPrompt?: string; systemPromptRevision?: string },
+		options?: {
+			skillPaths?: readonly string[];
+			systemPrompt?: string;
+			systemPromptRevision?: string;
+			toolLoadout?: readonly string[];
+		},
 	): Promise<WorkerHandle> {
 		const now = this.now();
 		const existing = this.bindings.getBySession(session.id);
+		// F128: pi reads --tools only at spawn; a changed loadout (SOP bind/unbind)
+		// must recycle the worker so the declared tool set matches this turn.
+		const requestedToolLoadoutKey = options?.toolLoadout ? options.toolLoadout.join(",") : undefined;
 		if (existing && existing.state === "attached") {
 			const worker = this.workers.get(existing.workerId);
 			const sameKey =
@@ -174,9 +186,17 @@ export class WorkerPool {
 			const samePromptRevision =
 				options?.systemPromptRevision === undefined ||
 				this.systemPromptRevisions.get(existing.workerId) === options.systemPromptRevision;
+			const sameToolLoadout =
+				requestedToolLoadoutKey === undefined ||
+				this.toolLoadoutKeys.get(existing.workerId) === requestedToolLoadoutKey;
 			if (worker && sameKey) {
 				const connection = this.liveConnections.get(existing.workerId);
-				if (connection && samePromptRevision && this.credentialTokens.get(existing.workerId) === credentialToken) {
+				if (
+					connection &&
+					samePromptRevision &&
+					sameToolLoadout &&
+					this.credentialTokens.get(existing.workerId) === credentialToken
+				) {
 					// Renew the lease ONLY on an actual reuse return — a zombie
 					// row without a live connection must not get its lease
 					// extended before we fall through to a fresh spawn (review).
@@ -204,7 +224,13 @@ export class WorkerPool {
 					this.credentialTokens.delete(existing.workerId);
 					this.liveConnections.delete(existing.workerId);
 					this.systemPromptRevisions.delete(existing.workerId);
-					await connection.finish(samePromptRevision ? "token-rotation" : "prompt-revision").catch(() => {});
+					this.toolLoadoutKeys.delete(existing.workerId);
+					const finishReason = !samePromptRevision
+						? "prompt-revision"
+						: !sameToolLoadout
+							? "tool-loadout"
+							: "token-rotation";
+					await connection.finish(finishReason).catch(() => {});
 					this.workers.release(existing.workerId, now);
 					this.bindings.unbind(session.id, existing.generation);
 					this.spawnPort.dispose?.(existing.workerId);
@@ -223,6 +249,7 @@ export class WorkerPool {
 			credentialToken,
 			...(options?.skillPaths ? { skillPaths: options.skillPaths } : {}),
 			...(options?.systemPrompt ? { systemPrompt: options.systemPrompt } : {}),
+			...(options?.toolLoadout ? { toolLoadout: options.toolLoadout } : {}),
 		});
 		this.workers.ensure({ workerId, poolKey, now, leaseTtlMs: this.leaseTtlMs });
 		this.workers.markOnline(workerId, spawned.pid ?? -1, now);
@@ -230,6 +257,7 @@ export class WorkerPool {
 		this.liveConnections.set(workerId, spawned.connection);
 		this.credentialTokens.set(workerId, credentialToken);
 		this.systemPromptRevisions.set(workerId, options?.systemPromptRevision ?? null);
+		this.toolLoadoutKeys.set(workerId, requestedToolLoadoutKey ?? null);
 		this.metrics.spawnCount += 1;
 		this.metrics.spawnMsTotal += spawned.spawnMs;
 		this.metrics.spawnMsMax = Math.max(this.metrics.spawnMsMax, spawned.spawnMs);
@@ -263,6 +291,7 @@ export class WorkerPool {
 		this.liveConnections.delete(handle.workerId);
 		this.credentialTokens.delete(handle.workerId);
 		this.systemPromptRevisions.delete(handle.workerId);
+		this.toolLoadoutKeys.delete(handle.workerId);
 		await handle.connection.finish("turn-complete").catch(() => {});
 		this.workers.release(handle.workerId, now);
 		this.bindings.unbind(handle.agentSessionId, handle.generation);
@@ -279,6 +308,7 @@ export class WorkerPool {
 		for (const [workerId, connection] of this.liveConnections) {
 			this.credentialTokens.delete(workerId);
 			this.systemPromptRevisions.delete(workerId);
+			this.toolLoadoutKeys.delete(workerId);
 			await connection.finish(reason).catch(() => {});
 			this.workers.release(workerId, now);
 			this.spawnPort.dispose?.(workerId);

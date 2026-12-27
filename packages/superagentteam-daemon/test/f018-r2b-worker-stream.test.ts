@@ -99,12 +99,13 @@ class MockSpawnPort implements WorkerSpawnPort {
 	spawns = 0;
 	disposed: string[] = [];
 	lastConnection: ScriptedConnection | null = null;
+	lastInput: Parameters<WorkerSpawnPort["spawn"]>[0] | null = null;
 	/** Pre-programmed event script handed to every spawned connection. */
 	scriptFor: RpcEvent[] = [];
 	promptError: string | null = null;
 	waitForAbort = false;
 
-	async spawn(): Promise<{
+	async spawn(input: Parameters<WorkerSpawnPort["spawn"]>[0]): Promise<{
 		connection: WorkerRpcConnection;
 		pid: number | null;
 		piSessionId: string | null;
@@ -112,6 +113,7 @@ class MockSpawnPort implements WorkerSpawnPort {
 		spawnMs: number;
 	}> {
 		this.spawns += 1;
+		this.lastInput = input;
 		this.lastConnection = new ScriptedConnection();
 		this.lastConnection.script = this.scriptFor;
 		this.lastConnection.promptError = this.promptError;
@@ -338,6 +340,36 @@ describe("WorkerPool (0007 §3.5.2)", () => {
 		expect(w.workerStore.get(first.workerId)?.state).toBe("retired");
 		expect(w.bindingStore.getBySession(session.id)?.workerId).toBe(second.workerId);
 		expect(w.spawnPort.disposed).toContain(first.workerId);
+		await w.pool.release(second, "turn-complete");
+	});
+
+	it("does not reuse a live worker across tool loadouts", async () => {
+		const w = makeWorld();
+		const session = w.sessions.ensureActive({
+			threadId: "t1",
+			agentId: "a1",
+			userId: "u1",
+			workingDirectory: "/p",
+			now: 10,
+		});
+		const key = { projectPath: "/p", accountRef: "main", provider: "pi", model: "m1" };
+		const baseLoadout = ["read", "superagentteam_post_message"];
+		const first = await w.pool.ensure(key, session, "test-token", { toolLoadout: baseLoadout });
+		expect(w.spawnPort.spawns).toBe(1);
+		expect(w.spawnPort.lastInput?.toolLoadout).toEqual(baseLoadout);
+
+		const reused = await w.pool.ensure(key, session, "test-token", { toolLoadout: baseLoadout });
+		expect(w.spawnPort.spawns).toBe(1);
+		expect(reused.workerId).toBe(first.workerId);
+
+		// pi reads --tools only at spawn: an SOP bind/unbind changes the loadout and
+		// must retire the warm worker instead of exposing a stale tool set.
+		const sopLoadout = [...baseLoadout, "superagentteam_track_pr"];
+		const second = await w.pool.ensure(key, session, "test-token", { toolLoadout: sopLoadout });
+		expect(w.spawnPort.spawns).toBe(2);
+		expect(second.workerId).not.toBe(first.workerId);
+		expect(w.spawnPort.lastInput?.toolLoadout).toEqual(sopLoadout);
+		expect(w.workerStore.get(first.workerId)?.state).toBe("retired");
 		await w.pool.release(second, "turn-complete");
 	});
 

@@ -23,15 +23,23 @@ const MIGRATED_BASE_SKILLS = [
 const DEV_SOP_SKILLS = [
 	"superagentteam-acceptance",
 	"superagentteam-co-creation-docs",
+	"superagentteam-code-as-harness",
 	"superagentteam-console-dev",
 	"superagentteam-debugging",
+	"superagentteam-eval-design",
 	"superagentteam-feat-lifecycle",
 	"superagentteam-fresh-context-review",
+	"superagentteam-incident-response",
 	"superagentteam-merge-gate",
+	"superagentteam-opensource-ops",
 	"superagentteam-quality-gate",
 	"superagentteam-receive-review",
 	"superagentteam-request-review",
+	"superagentteam-self-evolution",
+	"superagentteam-source-audit",
 	"superagentteam-tdd",
+	"superagentteam-tech-writing",
+	"superagentteam-vision-rescue",
 	"superagentteam-worktree",
 	"superagentteam-writing-plans",
 ] as const;
@@ -86,13 +94,13 @@ function developmentBinding(): NonNullable<Thread["sopBinding"]> {
 }
 
 describe("F119 skill catalog layering", () => {
-	it("ships 27 base + 13 development-SOP skills with no diagnostics", () => {
+	it("ships 19 base + 21 development-SOP skills with no diagnostics", () => {
 		const resolved = catalog();
 		expect(resolved.diagnostics).toEqual([]);
 		expect(resolved.skills).toHaveLength(40);
 		const base = resolved.skills.filter((skill) => skill.layer === "base");
 		const sop = resolved.skills.filter((skill) => skill.layer === "sop");
-		expect(base).toHaveLength(27);
+		expect(base).toHaveLength(19);
 		expect(sop.map((skill) => skill.skillId).sort()).toEqual([...DEV_SOP_SKILLS]);
 		for (const skill of base) expect(skill.sops).toEqual([]);
 		for (const skill of sop) expect(skill.sops).toEqual(["development"]);
@@ -126,9 +134,10 @@ describe("F119 skill catalog layering", () => {
 	it("injects all base skills into unbound threads and only dev-specific sop skills when bound", () => {
 		const planner = createSopTurnPlanner({ catalog: catalog() });
 		const unbound = planner({ thread: thread(), agent: agent() });
-		expect(unbound.trace.baseSkillIds).toHaveLength(27);
+		expect(unbound.trace.baseSkillIds).toHaveLength(19);
 		for (const skillId of MIGRATED_BASE_SKILLS) expect(unbound.trace.baseSkillIds).toContain(skillId);
-		expect(unbound.trace.baseSkillIds).toContain("superagentteam-source-audit");
+		expect(unbound.trace.baseSkillIds).toContain("superagentteam-writing-skills");
+		expect(unbound.trace.baseSkillIds).not.toContain("superagentteam-source-audit");
 		expect(unbound.trace.baseSkillIds).toContain("superagentteam-collaborative-thinking");
 		expect(unbound.trace.sopSkillIds).toEqual([]);
 
@@ -136,7 +145,7 @@ describe("F119 skill catalog layering", () => {
 			thread: thread({ sopBinding: developmentBinding() }),
 			agent: agent({ sopDefinitionId: "development", roleId: "coder" }),
 		});
-		expect(bound.trace.baseSkillIds).toHaveLength(27);
+		expect(bound.trace.baseSkillIds).toHaveLength(19);
 		expect(bound.trace.sopSkillIds).toEqual([...DEV_SOP_SKILLS]);
 		expect(bound.warnings.some((warning) => warning.includes("not declared for development"))).toBe(false);
 		expect(bound.warnings.some((warning) => warning.includes("not in the catalog"))).toBe(false);

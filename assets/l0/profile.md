@@ -1,5 +1,5 @@
-- Catalog SOP binding: {{?CATALOG_SOP_BINDING}}
-- Capability tier: {{?CAPABILITY_TIER}}
-- Role description (agent overlay): {{?ROLE_DESCRIPTION}}
-- Strengths: {{?STRENGTHS}}
-- Restrictions: {{?RESTRICTIONS}}
+- 目录 SOP 绑定：{{?CATALOG_SOP_BINDING}}
+- 能力档位：{{?CAPABILITY_TIER}}
+- 角色描述（agent overlay）：{{?ROLE_DESCRIPTION}}
+- 优势：{{?STRENGTHS}}
+- 限制：{{?RESTRICTIONS}}

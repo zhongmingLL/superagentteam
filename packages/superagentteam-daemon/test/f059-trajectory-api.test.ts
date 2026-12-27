@@ -212,7 +212,7 @@ describe("F059 trajectory API", () => {
 		);
 		const addendum = systemPrompt!.sections.find((section) => section.id === "addendum")!;
 		expect(addendum.text).toContain("SAT L0");
-		expect(addendum.text).toContain("You are Agent a1");
+		expect(addendum.text).toContain("你是 Agent a1（agent id a1）");
 		expect(systemPrompt!.text).toContain(addendum.text);
 		expect(systemPrompt!.satL0Hash).toMatch(/^sha256-[0-9a-f]{64}$/);
 		const injectedRevision = detail.agents[0]?.sopTrace?.systemPromptRevision;

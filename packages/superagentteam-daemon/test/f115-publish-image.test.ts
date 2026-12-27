@@ -117,7 +117,7 @@ describe("F115 publish_image tool surface", () => {
 		expect(schema.properties.alt.type).toBe("string");
 		expect(schema.properties.title.type).toBe("string");
 		const l0 = readFileSync(new URL("../../../assets/l0/a2a.md", import.meta.url), "utf8");
-		expect(l0).toContain("superagentteam_publish_image");
+		expect(l0).not.toContain("superagentteam_publish_image");
 	});
 });
 

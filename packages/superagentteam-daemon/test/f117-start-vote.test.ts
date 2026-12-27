@@ -179,8 +179,8 @@ describe("F117 start_vote / cast_vote tool surface", () => {
 		expect(castSchema.required).toEqual(["voteId", "option"]);
 		expect(A2A_PROMPT_GUIDELINES.some((line) => line.includes("superagentteam_start_vote"))).toBe(true);
 		const l0 = readFileSync(new URL("../../../assets/l0/a2a.md", import.meta.url), "utf8");
-		expect(l0).toContain("superagentteam_start_vote");
-		expect(l0).toContain("superagentteam_cast_vote");
+		expect(l0).not.toContain("superagentteam_start_vote");
+		expect(l0).not.toContain("superagentteam_cast_vote");
 	});
 });
 

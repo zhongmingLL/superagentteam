@@ -99,7 +99,7 @@ describe("F114 preview_open tool surface", () => {
 		expect(schema.properties.port.minimum).toBe(1024);
 		expect(schema.properties.host.enum).toEqual(["localhost", "127.0.0.1"]);
 		const l0 = readFileSync(new URL("../../../assets/l0/a2a.md", import.meta.url), "utf8");
-		expect(l0).toContain("superagentteam_preview_open");
+		expect(l0).not.toContain("superagentteam_preview_open");
 	});
 });
 

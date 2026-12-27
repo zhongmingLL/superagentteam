@@ -17,6 +17,7 @@ import type { ResponseDraftStore } from "../streaming/store.ts";
 import type { ThreadStore } from "../threads/store.ts";
 import type { WorkerPool } from "../workers/pool.ts";
 import type { WorkerPoolKey } from "../workers/store.ts";
+import { credentialToolNamesFromWorkerNames } from "../workers/tool-loadout.ts";
 import type { InvokeSingleAgent } from "./invoke-single-agent.ts";
 import { buildProviderFailureDiagnostics, MAX_PROVIDER_AUTO_RETRIES } from "./provider-diagnostics.ts";
 
@@ -146,7 +147,8 @@ export class RunAgentTurn implements TurnRunner {
 		const { prepared, context } = input;
 		// Phase B comes first: if it fails, invoke-single-agent already recorded
 		// the typed prestart failure and this runner must not touch the provider.
-		const phaseB = this.deps.invokeSingleAgent.begin(prepared);
+		const allowedTools = context.toolLoadout ? credentialToolNamesFromWorkerNames(context.toolLoadout) : undefined;
+		const phaseB = this.deps.invokeSingleAgent.begin(prepared, allowedTools ? { allowedTools } : undefined);
 		span?.addEvent("phase_b");
 		if (context.sopTrace) {
 			this.deps.turns.setSopTrace(
@@ -215,11 +217,12 @@ export class RunAgentTurn implements TurnRunner {
 				poolKey,
 				session,
 				phaseB.credentialToken,
-				context.skillPaths || context.systemPrompt
+				context.skillPaths || context.systemPrompt || context.toolLoadout
 					? {
 							...(context.skillPaths ? { skillPaths: context.skillPaths } : {}),
 							...(context.systemPrompt ? { systemPrompt: context.systemPrompt } : {}),
 							...(context.systemPromptRevision ? { systemPromptRevision: context.systemPromptRevision } : {}),
+							...(context.toolLoadout ? { toolLoadout: context.toolLoadout } : {}),
 						}
 					: undefined,
 			);

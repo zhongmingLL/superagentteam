@@ -35,6 +35,8 @@ export interface TurnContext {
 	images?: Array<{ data: string; mimeType: string }>;
 	/** F089.3: explicit curated skill dirs for this turn (base first, SOP role after). */
 	skillPaths?: string[];
+	/** F128: exact worker tool allowlist for this turn (pi builtins + base/SOP SAT tools). */
+	toolLoadout?: string[];
 	/** F089.3: resolved SOP / prompt / skill plan audit for the turn. */
 	sopTrace?: SopTurnTrace;
 	/** F091: SAT-level system prompt appended to pi's default prompt. */
@@ -520,6 +522,7 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			systemPromptRevision: turnContextPlan.systemPromptRevision,
 			...(images.length > 0 ? { images } : {}),
 			...(turnContextPlan.skillPaths.length > 0 ? { skillPaths: [...turnContextPlan.skillPaths] } : {}),
+			...(turnContextPlan.toolLoadout.length > 0 ? { toolLoadout: [...turnContextPlan.toolLoadout] } : {}),
 			...(turnContextPlan.sopTrace ? { sopTrace: turnContextPlan.sopTrace } : {}),
 			turnContextTrace: turnContextPlan.trace,
 		};

@@ -90,6 +90,8 @@ export interface TurnContextPlan {
 	readonly systemPromptRevision: string;
 	readonly prompt: string;
 	readonly skillPaths: readonly string[];
+	/** F128: exact worker tool allowlist for this turn (pi builtins + base/SOP SAT tools). */
+	readonly toolLoadout: readonly string[];
 	readonly sections: readonly TurnContextSection[];
 	readonly trace: TurnContextTrace;
 	readonly warnings: readonly string[];

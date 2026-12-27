@@ -1,1 +1,1 @@
-Current SOP stage: {{STAGE}}. This is a signboard; role and gate obligations remain in the SOP turn context.
+当前 SOP 阶段：{{STAGE}}。这只是告示牌；角色与 gate 义务仍以 SOP turn context 为准。

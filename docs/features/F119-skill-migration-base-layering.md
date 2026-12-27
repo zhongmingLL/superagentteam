@@ -17,6 +17,10 @@ source_decision: "operator 2026-12-22：开 F119 迁移 8 个开发相关 skill�
 > web 200，`--check-write` ok；catalog 40 skills / 27 base / 13 SOP，SOP definition v0.10.0）。**
 > — operator 2026-12-22 审计后拍板：开 follow-up 迁移 8 个 Clowder 开发相关 skill，并把与开发
 > SOP 不相关的 skill 全部归为 `layer: base`。
+>
+> **F128 follow-up（2026-12-27）：** operator 复审后把 8 个开发/方法论 skill 移回
+> development SOP（`writing-skills` 保留 base）；现 40 = 19 base + 21 SOP。见
+> `docs/features/F128-system-prompt-slimming.md`。
 
 ## Why
 

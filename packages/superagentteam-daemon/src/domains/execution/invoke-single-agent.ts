@@ -201,7 +201,7 @@ export class InvokeSingleAgent {
 	 * provider phase. Throws PhaseBError when Phase B (or its precondition)
 	 * fails; no provider work may start in that case.
 	 */
-	begin(prepared: PreparedDispatch): PhaseBCommit {
+	begin(prepared: PreparedDispatch, options?: { allowedTools?: readonly string[] }): PhaseBCommit {
 		const attempt = this.deps.attempts.get(prepared.attemptId);
 		if (!attempt) {
 			throw new PhaseBError({
@@ -300,7 +300,7 @@ export class InvokeSingleAgent {
 						agentId: prepared.agentId,
 						agentSessionId: prepared.agentSessionId,
 						userId: prepared.userId,
-						allowedTools: [...WORKER_CREDENTIAL_TOOL_NAMES],
+						allowedTools: options?.allowedTools ? [...options.allowedTools] : [...WORKER_CREDENTIAL_TOOL_NAMES],
 						now,
 					}),
 				);

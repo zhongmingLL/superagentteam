@@ -129,20 +129,36 @@ function detectCommand(
 	return null;
 }
 
+function normalizeRepositoryPath(value: string): string | null {
+	const path = value
+		.trim()
+		.replace(/^\/+|\/+$/g, "")
+		.replace(/\.git$/iu, "")
+		.replace(/\/+$/g, "");
+	return path === "" ? null : path;
+}
+
 function parseRepository(value: string): { provider: ProjectVcsProvider; repository: string } | null {
 	const trimmed = value.trim();
-	const shorthand = trimmed.match(/^(github|gitlab):([^\s/]+\/[^\s/]+?)(?:\.git)?$/iu);
+	if (trimmed === "") return null;
+	const shorthand = trimmed.match(/^(github|gitlab):([^\s]+?)(?:\.git)?$/iu);
 	if (shorthand) {
+		const repository = normalizeRepositoryPath(shorthand[2]);
+		if (repository === null) return null;
 		return {
 			provider: shorthand[1].toLowerCase() === "github" ? "github" : "gitlab",
-			repository: shorthand[2],
+			repository,
 		};
 	}
-	const urlLike = trimmed.match(/(?:github\.com|gitlab\.com)[/:]([^\s/]+\/[^\s/]+?)(?:\.git)?$/iu);
+	const urlLike = trimmed.match(
+		/^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^@/\s]+@)?(github\.com|gitlab\.com)(?::\d+)?(?:[:/])(.+?)(?:\.git)?\/?$/iu,
+	);
 	if (urlLike) {
+		const repository = normalizeRepositoryPath(urlLike[2]);
+		if (repository === null) return null;
 		return {
-			provider: /gitlab\.com/iu.test(trimmed) ? "gitlab" : "github",
-			repository: urlLike[1],
+			provider: urlLike[1].toLowerCase() === "github.com" ? "github" : "gitlab",
+			repository,
 		};
 	}
 	return null;
@@ -167,7 +183,7 @@ function defaultProfile(identity: ProjectIdentity): ProjectProfileView {
 		},
 		commands: { test: null, check: null, build: null },
 		worktree: { mode: "unknown", command: null },
-		vcs: { provider: "unknown", repository: null, defaultBranch: null, protectedBranches: [] },
+		vcs: { provider: "unknown", repository: null, defaultBranch: null, protectedBranches: [], hasCommits: null },
 		review: { mode: "local-peer" },
 		bootstrap: { mode: "auto", version: PROJECT_BOOTSTRAP_VERSION },
 		memory: { scope: "project" },
@@ -200,14 +216,24 @@ function detectAutoProfile(root: string, identity: ProjectIdentity, warnings: st
 	} else {
 		profile.worktree = { mode: "unknown", command: null };
 	}
-	const repository = facts.repository ? parseRepository(facts.repository) : null;
-	const branchFacts = hasGit ? detectGitBranchFacts(root, identity) : { defaultBranch: null, protectedBranches: [] };
+	const packageRepository = facts.repository ? parseRepository(facts.repository) : null;
+	const remoteRepository = identity.remoteUrl ? parseRepository(identity.remoteUrl) : null;
+	const repository = packageRepository ?? remoteRepository;
+	const branchFacts = hasGit
+		? detectGitBranchFacts(root, identity)
+		: { defaultBranch: null, protectedBranches: [], hasCommits: null };
 	profile.vcs = {
 		provider: repository?.provider ?? (hasGit ? "local" : "unknown"),
 		repository: repository?.repository ?? null,
 		defaultBranch: branchFacts.defaultBranch,
 		protectedBranches: branchFacts.protectedBranches,
+		hasCommits: branchFacts.hasCommits,
 	};
+	if (hasGit && branchFacts.hasCommits === false) {
+		warnings.push(
+			"git repository has no commits yet (unborn HEAD); make an initial commit before creating a worktree",
+		);
+	}
 	return profile;
 }
 
@@ -378,6 +404,7 @@ function mergeProfile(auto: ProjectProfileView, override: ProfileOverride): Proj
 			override.vcs?.protectedBranches !== undefined
 				? override.vcs.protectedBranches
 				: [...auto.vcs.protectedBranches],
+		hasCommits: auto.vcs.hasCommits,
 	};
 	const reviewMode = override.review?.mode ?? auto.review.mode;
 	return {
@@ -467,6 +494,10 @@ export function renderProjectOverlay(profile: ProjectProfileView): string {
 		profile.artifacts.model === "sat-feature-index"
 			? `- scope: SAT-governed project (project.kind=${profile.project.kind}) — Fxxx numbers, BACKLOG.md, docs/features and docs/plans are project-local; never reuse another project's features or memory.${profile.project.kind === "pi-downstream" || profile.project.kind === "sat" ? " pi downstream rules (UPSTREAM.md / KERNEL_GAPS.md) apply." : ""}`
 			: `- scope: project opted out of SAT feature index (artifacts.model=${profile.artifacts.model}) — use project-native conventions; project AGENTS.md and profile override runtime defaults.`;
+	const onboardingLine =
+		profile.vcs.hasCommits === false
+			? "- onboarding: git repository has no commits yet (unborn HEAD) — make an initial commit before creating a worktree; bootstrap does not auto-commit."
+			: null;
 	return [
 		"### Project overlay (project-scoped)",
 		`- source: ${profile.source === "profile" ? PROJECT_PROFILE_FILE : "auto-detected (profile absent)"}`,
@@ -475,6 +506,7 @@ export function renderProjectOverlay(profile: ProjectProfileView): string {
 		`- commands: ${commands}`,
 		`- worktree: ${worktree}`,
 		`- vcs: ${vcsParts}`,
+		...(onboardingLine ? [onboardingLine] : []),
 		`- review: ${profile.review.mode}; project AGENTS.md / native PR / CI / reviewers remain authoritative; SAT local review is workflow support`,
 		`- memory: scope=${profile.memory.scope}; memory is isolated to this project`,
 		scopeLine,

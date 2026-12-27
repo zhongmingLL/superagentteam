@@ -15,7 +15,7 @@ import {
 import type { WorkerSpawnPort } from "../domains/workers/pool.ts";
 import { F018Database } from "../infrastructure/db/database.ts";
 import type { ChangeBus } from "../infrastructure/events/bus.ts";
-import { ProjectMemoryRefreshManager } from "../memory/refresh.ts";
+import { ProjectMemoryRefreshManager, type ProjectMemoryRefreshManagerOptions } from "../memory/refresh.ts";
 import type { RuntimeTelemetry } from "../observability/runtime-telemetry.ts";
 import type { A2ALog } from "../shared/a2a-log.ts";
 import { envValue } from "../shared/env.ts";
@@ -61,6 +61,8 @@ export interface A2ADaemonControlPlaneOptions {
 	readonly log?: A2ALog;
 	/** F055: shared thread-first telemetry facade. */
 	readonly telemetry?: RuntimeTelemetry;
+	/** F127: test/composition injection for the per-project memory refresh manager. */
+	readonly memoryRefresh?: Omit<ProjectMemoryRefreshManagerOptions, "dataDir" | "installationRoot">;
 }
 
 export interface A2ADaemonControlPlaneReady {
@@ -141,6 +143,7 @@ export class A2ADaemonControlPlane {
 			dataDir: options.dataDir,
 			installationRoot,
 			onError: (error) => this.recordLoopError(error),
+			...(options.memoryRefresh ?? {}),
 		});
 		const accountStore = new AccountStore({
 			accountsPath: this.accountsPath,

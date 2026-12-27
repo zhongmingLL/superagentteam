@@ -342,6 +342,9 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
 		daemonHealth: health,
 		eventHeartbeatMs: options.eventHeartbeatMs,
 		devAutoLogin,
+		onProjectGovernanceEnsured: a2aControlPlane
+			? (projectPath) => a2aControlPlane.memoryRefresh.schedule(projectPath, "project_governance")
+			: undefined,
 		a2a: a2aControlPlane
 			? {
 					runtime: a2aControlPlane.runtime,

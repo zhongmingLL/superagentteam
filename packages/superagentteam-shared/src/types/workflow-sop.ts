@@ -77,6 +77,8 @@ export interface ProjectProfileView {
 		repository: string | null;
 		defaultBranch: string | null;
 		protectedBranches: string[];
+		/** F127: false for an unborn git HEAD (no commits yet); null when not a git repo. */
+		hasCommits: boolean | null;
 	};
 	review: {
 		mode: ProjectReviewMode;

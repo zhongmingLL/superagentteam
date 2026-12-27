@@ -255,10 +255,14 @@ function SystemPromptBlock({ agent }: { agent: TrajectoryAgent }) {
 			<div className="st-trajectory-system-prompt-body">
 				<button type="button" className="st-link-button" onClick={() => void copyPrompt()}>
 					{copyState === "copied"
-						? "已复制完整提示词"
+						? prompt.truncated
+							? "已复制截断提示词"
+							: "已复制完整提示词"
 						: copyState === "failed"
 							? "复制失败，请手动选择"
-							: "复制完整提示词"}
+							: prompt.truncated
+								? "复制已截断提示词"
+								: "复制完整提示词"}
 				</button>
 				{prompt.sections.map((section) => (
 					<details

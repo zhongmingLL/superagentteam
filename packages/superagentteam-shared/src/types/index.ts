@@ -18,6 +18,7 @@ export * from "./hold.ts";
 export * from "./invocation.ts";
 export * from "./memory.ts";
 export * from "./message.ts";
+export * from "./mission-hub.ts";
 export * from "./multi-mention.ts";
 export * from "./provider-diagnostics.ts";
 export * from "./review.ts";

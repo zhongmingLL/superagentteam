@@ -41,7 +41,9 @@ SAT 已冻结，因此按 thread-first 真相做只读投影。
   `MissionHubWorkflowThread` / `MissionHubThreadSummary` / `MissionHubApprovalItem` /
   `MissionHubTaskItem`。
 - 新增 `packages/superagentteam-daemon/src/domains/mission-hub/overview.ts`：
-  `buildMissionHubView({ userId, threads, tasks, approvals, mentions, registry, clock, limits })`。
+  `buildMissionHubView(deps, userId)`（deps = threads / tasks / approvals / mentions / clock / limits）。
+- 新增 `packages/superagentteam-daemon/src/domains/mission-hub/features.ts`：
+  `readProjectFeatures`（feature index 读取、linked feature 回填、状态分桶、featureError 降级）。
 - 新增 `packages/superagentteam-daemon/src/api/routes/mission-hub.ts`：
   `GET /api/mission-hub` → owner session → `buildMissionHubView`；注册到 `api/browser.ts`。
 - 验证：`packages/superagentteam-daemon/test/f125-mission-hub.test.ts`（RED → GREEN）：
@@ -68,4 +70,6 @@ SAT 已冻结，因此按 thread-first 真相做只读投影。
 
 ## 状态
 
-- W1 / W2 / W3：待实施。
+- W1 / W2：完成（daemon 5 tests、web 5 tests、web 全量 435、daemon 全量 1199、`npm run check`、
+  `build:offline`、隔离 demo 栈真机 1440/390/深色）。
+- W3：实现文档已更新；待非作者 review / merge / post-merge CI / runtime deploy / closeout。

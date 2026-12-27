@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F125]
 related_features: [superagentteam/F089, superagentteam/F095, superagentteam/F106, superagentteam/F107, superagentteam/F110, superagentteam/F123]
 topics: [mission-hub, project-overview, workflow, sop, read-only, hub-ui]
 doc_kind: spec
-status: spec
+status: in-progress
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-27
 updated: 2026-12-27
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-26：记个任务 把mission hub也实现下�
 
 # F125: Mission Hub — 项目/工作流总览看板（只读投影）
 
-> **Status: spec** — 依赖 F089（SOP platform / stage bulletin）、F095（任务板）、
+> **Status: in-progress（实现完成，待 review / merge / deploy）** — 依赖 F089（SOP platform / stage bulletin）、F095（任务板）、
 > F106（feature index）、F107（workflow board 读模型）、F110（Memory Hub 页面范式）、
 > F123（项目身份 / 默认治理 / 项目记忆隔离）。
 > 实施计划：`docs/plans/0102-f125-mission-hub.md`。
@@ -98,21 +98,23 @@ backlog / workflow 表，不复制 Clowder 的 claim / lease / dispatch 写面�
 
 ## Acceptance Criteria
 
-- [ ] AC-1：`GET /api/mission-hub` 只读、owner-scoped、有界；返回 `summary` / `attention` /
+- [x] AC-1：`GET /api/mission-hub` 只读、owner-scoped、有界；返回 `summary` / `attention` /
   `projects`（features / unlinkedWorkflowThreads / recentThreads / featureError）/ `truncated`；
   metadata 不含消息正文、secret 或其他用户数据。
-- [ ] AC-2：项目按 `thread.projectPath` 分组（最多 20，按最近活跃）；feature 来自
+- [x] AC-2：项目按 `thread.projectPath` 分组（最多 20，按最近活跃）；feature 来自
   `readFeatureIndex`（最多 50，active/linked 优先），linked threads 按 `bulletin.featureId`
-  精确关联，不按标题猜测；feature index 不可用时 `featureError` 降级而非 500。
-- [ ] AC-3：workflow thread 读模型来自 `sopBinding.bulletin`（stage / batonHolder / nextSkill /
+  精确关联，不按标题猜测；feature index 不可用时 `featureError` 降级而非 500，且关联该
+  feature 的活跃工作流回退到 `unlinkedWorkflowThreads`，不从总览丢失。
+- [x] AC-3：workflow thread 读模型来自 `sopBinding.bulletin`（stage / batonHolder / nextSkill /
   checks / featureId）与 thread 元数据；checks 缺席时 materialize 为全 `unknown`；
-  unlinked workflow threads 与 feature-linked threads 均可见。
-- [ ] AC-4：`summary.attention` 复用 F090 审批 / F095 任务源：approvals 取 open Top 10、
+  `unlinkedWorkflowThreads` 承载未关联 feature 或 feature 未能在本次响应展示（索引不可用 /
+  未命中）的活跃工作流，feature-linked threads 在 feature 行展开可见。
+- [x] AC-4：`summary.attention` 复用 F090 审批 / F095 任务源：approvals 取 open Top 10、
   blocked tasks 取 Top 10；summary 计数与对应 store 一致；无待办时不返回伪造条目。
-- [ ] AC-5：Web `/mission-hub` 独立页 + NavRail / 移动端入口 + 路由；展示 summary、attention、
+- [x] AC-5：Web `/mission-hub` 独立页 + NavRail / 移动端入口 + 路由；展示 summary、attention、
   项目 tabs、feature 行展开、活跃工作流；loading / empty / partial / error 状态齐全；
   1440 与 390 无横向溢出；浅色 / 深色可读。
-- [ ] AC-6：Web 组件测试（页面渲染 / 项目切换 / feature 展开 / 空态 / 降级）与 daemon API
+- [x] AC-6：Web 组件测试（页面渲染 / 项目切换 / feature 展开 / 空态 / 降级）与 daemon API
   测试（owner 隔离 / 分组 / feature join / attention / bounds / 空数据）通过；`npm run check`、
   `build:offline`、web typecheck 通过。
 - [ ] AC-7：F125 feature doc / plan / BACKLOG / docs README / reuse card 更新；非作者 review /
@@ -147,11 +149,42 @@ backlog / workflow 表，不复制 Clowder 的 claim / lease / dispatch 写面�
 
 ## Implementation Notes
 
-（实现完成后补齐）
+- **Shared**：`packages/superagentteam-shared/src/types/mission-hub.ts`（`MissionHubView` /
+  `MissionHubSummary` / `MissionHubProject` / `MissionHubFeature` / `MissionHubWorkflowThread` /
+  `MissionHubThreadSummary` / `MissionHubApprovalItem` / `MissionHubTaskItem` / counts）；
+  `types/index.ts` 导出。
+- **Daemon**：`domains/mission-hub/overview.ts` `buildMissionHubView(deps, userId)`：
+  threads → 项目分组（最多 20）；workflow thread 直接投影 `sopBinding.bulletin` +
+  `materializeWorkflowChecks`；feature 读取与状态分桶拆在
+  `domains/mission-hub/features.ts`（`readProjectFeatures`：`readFeatureIndex` limit 50 +
+  linked feature 按 `featureId` 精确回填，索引异常写 `featureError`）；未在 feature 列表
+  展示的活跃工作流回退到 `unlinkedWorkflowThreads`；
+  `approvals.listNeedsMe` / `summary` + `mentions.summary` + `tasks.listGlobal`（open/blocked）；
+  所有上限可注入，任一截断置 `truncated`。`api/routes/mission-hub.ts` `GET /api/mission-hub`
+  注册到 `api/browser.ts`。
+- **Web**：`domains/mission-hub/{api,store,labels}.ts`；`components/mission-hub/{MissionHubSummaryStrip,MissionHubAttention,MissionHubProjectSection,MissionHubFeatureRow,MissionHubWorkflowList}.tsx`；
+  `app/MissionHubPage.tsx`；`App.tsx` `/mission-hub`；`AppShell` standalone；`NavRail`
+  （`mission` 图标 + `aria-label="Mission Hub"`）与移动端 `ThreadSidebar` 入口；`global.css`
+  `st-mission-*`（1440 / 390 / 浅色 / 深色）。
+- **无表 / migration / 写路由 / 缓存**；所有数据请求时从现有 store 与 repo docs 读取。
+- **截图**：`docs/design/F125/mission-hub-{1440,1440-expanded,390,dark-1440,dark-390}.png`。
 
 ## Verification Evidence
 
-（实现完成后补齐）
+- **Daemon targeted**：`npx vitest run test/f125-mission-hub.test.ts` → 5 tests pass（owner 隔离 /
+  项目分组 / feature join + linked 回填 / featureError 降级 / attention + summary / bounds +
+  `truncated` / 空视图 / 401）；`features.ts` 拆分后复跑 5 tests pass + daemon build typecheck pass。
+- **Web**：`npx vitest run test/mission-hub-page.test.tsx` → 5 tests pass；web 全量 74 files /
+  435 tests pass；`npm run typecheck --workspace @superagentteam/web` pass。
+- **Daemon full**：`NODE_ENV=development npm --prefix packages/superagentteam-daemon test` →
+  183 files passed / 4 skipped；1199 tests passed / 5 skipped。
+- **Repo 门禁**：`npm run check` pass（Biome 触及的 7 个无关基线文件已还原）；`build:offline` pass。
+- **真机（隔离 demo 栈 web 3202 / daemon 3203，2 项目 / 3 threads / 2 工作流 / 1 blocked）**：
+  `GET /api/mission-hub` 200（summary projects=2, threads=3, workflowThreads=2, features
+  total=3/shown=3/active=2/done=1, tasks open=2/blocked=1）；浏览器打开
+  `http://localhost:3202/mission-hub`：summary / attention / 项目 tabs / feature 展开（docPath +
+  linked thread + 4 checks）/ recent threads / thread 跳转 `/thread/...` 均正常；1440 与 390
+  无横向溢出（`scrollWidth=390`）；浅色 / 深色截图见 `docs/design/F125/`。
 
 ## Closeout Evidence
 

@@ -135,6 +135,7 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 
 	const { pathname } = useLocation();
 	const threadsActive = pathname === "/" || pathname.startsWith("/thread/");
+	const missionActive = pathname.startsWith("/mission-hub");
 	const scheduleActive = pathname.startsWith("/scheduled");
 	const tasksActive = pathname.startsWith("/tasks");
 	const custodyActive = pathname.startsWith("/custody");
@@ -160,6 +161,15 @@ export function ThreadSidebar({ open, onClose }: ThreadSidebarProps) {
 				<Link to="/" className={threadsActive ? "is-active" : ""} aria-current={threadsActive ? "page" : undefined} onClick={onClose}>
 					<Icon name="threads" size={16} />
 					<span>Threads</span>
+				</Link>
+				<Link
+					to="/mission-hub"
+					className={missionActive ? "is-active" : ""}
+					aria-current={missionActive ? "page" : undefined}
+					onClick={onClose}
+				>
+					<Icon name="mission" size={16} />
+					<span>Mission Hub</span>
 				</Link>
 				<Link
 					to="/scheduled"

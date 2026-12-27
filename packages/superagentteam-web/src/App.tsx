@@ -6,6 +6,7 @@ import { useSessionStore } from "@/domains/session/store";
 import { consumeReturnTo, rememberReturnTo } from "@/lib/return-to";
 import { HomePage } from "./app/HomePage";
 import { MemoryPage } from "./app/MemoryPage";
+import { MissionHubPage } from "./app/MissionHubPage";
 import { NeedsMePage } from "./app/NeedsMePage";
 import { ReloginPage } from "./app/ReloginPage";
 import { ScheduledPage } from "./app/ScheduledPage";
@@ -61,6 +62,7 @@ export function App() {
 				<Route path="tasks" element={<TasksPage />} />
 				<Route path="custody" element={<CustodyPage />} />
 				<Route path="memory" element={<MemoryPage />} />
+				<Route path="mission-hub" element={<MissionHubPage />} />
 				<Route path="needs-me" element={<NeedsMePage />} />
 				<Route path="settings" element={<SettingsPage />} />
 			</Route>

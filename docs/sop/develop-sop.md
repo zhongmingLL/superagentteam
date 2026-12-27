@@ -283,9 +283,10 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
 - 默认只选**一个合适的独立验证源**：
   - 本地 peer：项目 / 治理 / SOP / skill 语义、stateful 实现判断；
   - context-blind：安全、数据或契约风险的盲扫（DP-SOP-3：GitHub Actions
-    `Cloud context-blind review`，PR 打 `cloud-review` label 或 workflow_dispatch；
-    消费带 exact HEAD 的 `sat-cloud-review@v1` PR comment；未配置 / 失败时回退本地
-    独立 reviewer，不自动通过）；
+    `Cloud context-blind review`，canonical 触发 `npm run cloud-review:trigger -- --pr N`
+    + `Cloud Review` check；消费带 exact HEAD 的 `sat-cloud-review@v1` PR comment /
+    `automationState.cloudReview`；D2=B 条件满足时可作独立源，见下；未配置 / 失败时回退
+    本地独立 reviewer，不自动通过）；
   - 愿景守护：只在 feature close 触发。
 - 只有两个风险面确实需要不同的人时才加第二只，并分别写明理由。
 - reviewer 选择遵循 §4.1 的模型多样性排序并硬排除本次 author；reviewer 可自行

@@ -1,7 +1,7 @@
 ---
 name: superagentteam-request-review
-description: Use when risk routing selects an independent local reviewer for implementation, governance, or semantic context. Output is a risk-matched review packet in the current thread or PR, pinned to the exact head and accepted source.
-triggers: ["请求 review", "request review", "找人 review", "review packet"]
+description: Use when risk routing selects an independent review source — local peer (implementation, governance, semantic context) or context-blind cloud review. Output is a risk-matched review packet in the current thread or PR, pinned to the exact head and accepted source.
+triggers: ["请求 review", "request review", "找人 review", "review packet", "cloud review", "云端 review", "context-blind review"]
 ---
 
 # Request Review：把风险交给独立验证源
@@ -39,17 +39,19 @@ Reviewer 要回读原始需求 / 讨论 / 已接受决定，再看计划与实�
 - 显式触发（canonical）：同 repo 运行
   `npm run cloud-review:trigger -- --pr <owner/repo#N|url|number> [--focus "..."] [--force]`
   并读取 JSON 结果：`triggered` / `already_running` / `already_reviewed` / `blocked`。同 PR+HEAD
-  在跑时不重复触发；同 HEAD 已有 complete + clean 结果返回 `already_reviewed`，`--force`
-  才是显式新一轮（round+1）；round ≥ 5 封板后默认 `blocked`，仅 operator 可
-  `--override-seal`。旧入口（`cloud-review` label / `workflow_dispatch`）保留兼容，缺
-  `round` 时从已有 cloud review comments 推导；fork PR 用默认分支 dispatch。
+  有 `Cloud Review` check 在跑时不重复触发；同 HEAD 已有 `coverage=complete` + `verdict=approved`
+  （无 blocking P1/P2）结果返回 `already_reviewed`（`commented` / `changes_requested` 不算），
+  `--force` 才是显式新一轮（round+1）；round ≥ 5 封板后默认 `blocked`，`--force` 不能绕过，
+  仅 operator 可 `--override-seal`。旧入口（`cloud-review` label / `workflow_dispatch`）
+  保留兼容，缺 `round` 时从已有 cloud review comments 推导；fork PR 用默认分支 dispatch。
 - PR 上出现 `Cloud Review` check（queued → in_progress → completed）；**绿色只表示 review
   已产出，不是 approve / 可合入**。失败 / 缺 secret / 非法输出 / head 移动 = failure，且
   不写 verdict comment。
-- 只消费 `github-actions[bot]` 的 PR comment：marker
-  `<!-- sat-cloud-review:v1 head=<full sha> base=<sha> round=<n> -->`（`round` 可缺省，旧结果
-  按 1 读）的 head 必须等于当前 `headRefOid`；解析 fenced `sat-cloud-review@v1` JSON。
-  `coverage: partial` 合法但不得当完整放行。
+- 只消费 `github-actions[bot]`（默认；可由 `CLOUD_REVIEW_BOT_LOGIN` 覆盖）的 PR issue comment：
+  marker `<!-- sat-cloud-review:v1 head=<full sha> base=<sha> round=<n> -->`（`round` 可缺省，
+  旧结果按 1 读）的 head 必须等于当前 `headRefOid`，base 与当前 PR base 不一致（或 PR 号不符）
+  视为过期、fail closed；解析 fenced `sat-cloud-review@v1` JSON。`coverage: partial` 合法但不得当
+  完整放行。
 - PR tracking 会解析评论并更新 PR task `automationState.cloudReview`（verdict / coverage /
   round / findings 计数 / comment URL / sealed），新结果只唤醒 owner 一次。等待用
   `update_task wait:{when:[{kind:"github_pr", pr:"owner/repo#N", expect:"cloud_review_result"}]}`：
@@ -58,8 +60,10 @@ Reviewer 要回读原始需求 / 讨论 / 已接受决定，再看计划与实�
   `coverage: complete` + `verdict: approved`（无 blocking P1/P2）+ 未封板（round < 5）的
   cloud 结果可满足独立 review 源；封板 / partial / 非 approved / 不可用时仍回本地有状态
   reviewer 做 exact-HEAD final review。
-- 失败 / 缺 secret / 非法输出是 fail closed，不当作通过。P1/P2 + fix 处理完后按 5 轮 /
-  假阳性 >50% 封板；cloud finding 修复回 cloud，local finding 修复回 local，不串线。
+- SAT 与 Clowder 的差异：**5 轮由机器封板**（round ≥ 5 派生 `sealed`，trigger 默认 `blocked`，
+  `--force` 不绕过，仅 operator `--override-seal` 可开新轮）；假阳性 >50% 在 v1 仍由
+  author / reviewer 在 PR evidence 人判记录（无机器计算）。封板后回本地有状态 reviewer；
+  cloud finding 修复回 cloud（push 新 HEAD 后重触发，新 round），local finding 修复回 local，不串线。
 
 ## Packet 内容
 

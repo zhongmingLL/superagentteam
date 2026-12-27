@@ -1,6 +1,6 @@
 ---
 title: "F125 实施计划 — SAT Mission Hub（项目/工作流总览看板）"
-status: in-progress
+status: done
 created: 2026-12-27
 updated: 2026-12-27
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -72,4 +72,8 @@ SAT 已冻结，因此按 thread-first 真相做只读投影。
 
 - W1 / W2：完成（daemon 5 tests、web 5 tests、web 全量 435、daemon 全量 1199、`npm run check`、
   `build:offline`、隔离 demo 栈真机 1440/390/深色）。
-- W3：实现文档已更新；待非作者 review / merge / post-merge CI / runtime deploy / closeout。
+- W3：完成 — 砚砚 exact-HEAD approve（`b3c87a395e22d`），PR #624 merged
+  `95c470226c8c`；PR CI `52050773048` + post-merge CI `52051199035` 7/7 绿；runtime 部署
+  `95c470226c`（bootSequence 322，health / check-write / live `/api/mission-hub` 200 + live
+  `/mission-hub` DOM 验证）；F125 feature doc / plan / BACKLOG / docs README / reuse card /
+  closeout 已更新；F125 工位已释放。

@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F125]
 related_features: [superagentteam/F089, superagentteam/F095, superagentteam/F106, superagentteam/F107, superagentteam/F110, superagentteam/F123]
 topics: [mission-hub, project-overview, workflow, sop, read-only, hub-ui]
 doc_kind: spec
-status: in-progress
+status: done
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-27
 updated: 2026-12-27
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-26：记个任务 把mission hub也实现下�
 
 # F125: Mission Hub — 项目/工作流总览看板（只读投影）
 
-> **Status: in-progress（实现完成，待 review / merge / deploy）** — 依赖 F089（SOP platform / stage bulletin）、F095（任务板）、
+> **Status: done（PR #624 merged `95c470226c8c`，runtime deployed `95c470226c` boot 322）** — 依赖 F089（SOP platform / stage bulletin）、F095（任务板）、
 > F106（feature index）、F107（workflow board 读模型）、F110（Memory Hub 页面范式）、
 > F123（项目身份 / 默认治理 / 项目记忆隔离）。
 > 实施计划：`docs/plans/0102-f125-mission-hub.md`。
@@ -61,8 +61,8 @@ backlog / workflow 表，不复制 Clowder 的 claim / lease / dispatch 写面�
      - `features`：项目 feature index（最多 50，active/linked 优先，含 status / backlogStatus /
        owner / docPath / relatedFeatures + 关联的 workflow threads）；
      - `featureCounts`（total / active / done / unknown）与 `featureError`（索引不可用时诚实降级）；
-     - `unlinkedWorkflowThreads`：有 active SOP binding 但未关联 featureId 的 thread（含 stage /
-       baton / checks / nextSkill）；
+     - `unlinkedWorkflowThreads`：未关联 feature 或 linked feature 未在本次响应展示的活跃 SOP
+       thread（含 stage / baton / checks / nextSkill），feature 索引不可用时也不丢；
      - `recentThreads`：最近活跃 thread 摘要（最多 5，含 stage / baton / unread）。
    - `truncated`：任一分页/上限触发时为 true，不把「没显示」演成「没有」。
 2. **Hub 页面** `/mission-hub`（standalone，NavRail 新增 Mission Hub 入口，移动端
@@ -117,7 +117,7 @@ backlog / workflow 表，不复制 Clowder 的 claim / lease / dispatch 写面�
 - [x] AC-6：Web 组件测试（页面渲染 / 项目切换 / feature 展开 / 空态 / 降级）与 daemon API
   测试（owner 隔离 / 分组 / feature join / attention / bounds / 空数据）通过；`npm run check`、
   `build:offline`、web typecheck 通过。
-- [ ] AC-7：F125 feature doc / plan / BACKLOG / docs README / reuse card 更新；非作者 review /
+- [x] AC-7：F125 feature doc / plan / BACKLOG / docs README / reuse card 更新；非作者 review /
   merge / post-merge CI / runtime deploy 与真机 200 + DOM 验证；closeout 更新。
 
 ## AC-E2E
@@ -185,7 +185,29 @@ backlog / workflow 表，不复制 Clowder 的 claim / lease / dispatch 写面�
   `http://localhost:3202/mission-hub`：summary / attention / 项目 tabs / feature 展开（docPath +
   linked thread + 4 checks）/ recent threads / thread 跳转 `/thread/...` 均正常；1440 与 390
   无横向溢出（`scrollWidth=390`）；浅色 / 深色截图见 `docs/design/F125/`。
+- **PR / CI**：PR #624（reviewed exact HEAD `b3c87a395e22df6c0b18a0aa73b5e1d3739735f2`）7/7
+  checks pass（run `52050773048`：changes / verify / supply-chain / mcp-conformance /
+  e2e-browser / tests / build-check-test）；merge commit `95c470226c8c806ff512b02c0bab66395d8056ad`；
+  post-merge CI run `52051199035` 7/7 pass。
+- **Runtime 部署（2026-12-27）**：`f018.db` 备份 `f018.db.bak-f125-runtime-20261227T0333Z`
+  （integrity ok）→ runtime ff-merge 到 `95c470226c` → `build:offline` → 拉起新版本，bootSequence 322
+  （bootId `ef4e2079-224b-41cc-83b1-f4447c91a290`），health ready，`runtime status --check-write`
+  writePath ok；live `GET /api/mission-hub` 200（真实数据：projects=2 / threads=7 /
+  workflowThreads=0 / features shown 79 of 124 / active=4 / done=75 / truncated=true）；live
+  `/mission-hub` 页面 200 + DOM 验证（H1 Mission Hub、项目 tabs codeteam / codeteam-f037、
+  summary cards、truncated 提示、无 error、1280 宽无横向溢出）。
 
 ## Closeout Evidence
 
-（实现完成后补齐）
+- **Review**：砚砚 (`cat-5djcf13b`) 非作者 exact-HEAD review **approve** @
+  `b3c87a395e22df6c0b18a0aa73b5e1d3739735f2`（typed fact
+  `local-review:0001798342271595-005660-5d95bd97:approved`，reviewed 34 files / +2615；无 P1/P2；
+  3 条非阻塞 P3：threads 100 上限的总览定位、featureError 全有或全无降级、mentions 经 deps 注入）。
+- **合入**：PR #624 merged `95c470226c8c806ff512b02c0bab66395d8056ad`（2026-12-27T03:33:06Z）；
+  PR CI `52050773048` 与 post-merge CI `52051199035` 均 7/7 绿。
+- **部署**：runtime `/home/ming/agent/superagentteam-runtime` @ `95c470226c`，bootSequence 322；
+  备份、构建、写路径、live API 与 live DOM 验证全部通过（见 Verification Evidence）。
+- **工位**：`/home/ming/agent/superagentteam-f125-mission-hub` released（txn
+  `d6023752-f056-4c08-a108-24428f4c4465`，data kept）。
+- **v1 边界**：只读总览；无 BacklogItem / WorkflowSop 写面、无 claim / lease / dispatch、无新表 /
+  migration / 缓存；后续如需写面另立 feature。

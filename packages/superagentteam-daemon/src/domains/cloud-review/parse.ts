@@ -123,7 +123,10 @@ function extractFencedPayload(body: string): Record<string, unknown> | null {
 			// Ignore malformed fenced blocks; another block may carry the payload.
 		}
 	}
-	return candidates.find((candidate) => candidate.schema === CLOUD_REVIEW_SCHEMA) ?? null;
+	const matching = candidates.filter((candidate) => candidate.schema === CLOUD_REVIEW_SCHEMA);
+	// F124 hardening: the canonical payload fence is rendered last; an earlier
+	// shadow fence from model free text must never be consumed as canonical.
+	return matching.at(-1) ?? null;
 }
 
 function normalizeCoverage(value: unknown): CloudReviewCoverage | null {

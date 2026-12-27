@@ -103,6 +103,11 @@ function renderManagedBlock(profile: ProjectProfileView): string {
 			"- pi downstream rules: record upstream changes in `UPSTREAM.md` and kernel patches in `KERNEL_GAPS.md`.",
 		);
 	}
+	if (profile.vcs.hasCommits === false) {
+		lines.push(
+			"- Onboarding: this git repository has no commits yet (unborn HEAD); commit the bootstrap files to create the initial commit before creating a worktree.",
+		);
+	}
 	lines.push(GOVERNANCE_END_MARKER);
 	return lines.join("\n");
 }

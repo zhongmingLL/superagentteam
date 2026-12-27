@@ -59,6 +59,8 @@ export interface ThreadRoutesOptions {
 	clock?: () => number;
 	/** F111: structured lifecycle log for SOP binding events (`sop.rebound`). */
 	log?: A2ALog;
+	/** F127: called after governance bootstrap for a SOP-bound project (e.g. schedule project memory refresh). */
+	onProjectGovernanceEnsured?: (projectPath: string) => void;
 }
 
 function toView(thread: Thread, unreadCount = 0): ThreadView {
@@ -120,7 +122,8 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		if (thread.sopBinding?.status !== "active") return;
 		if (!thread.projectPath || thread.projectPath.trim() === "" || thread.projectPath.trim() === "default") return;
 		try {
-			ensureProjectGovernance(thread.projectPath, { trigger: "auto" });
+			const result = ensureProjectGovernance(thread.projectPath, { trigger: "auto" });
+			options.onProjectGovernanceEnsured?.(result.root || thread.projectPath);
 		} catch (error) {
 			options.log?.("warn", "project.bootstrap_failed", {
 				thread_id: thread.id,

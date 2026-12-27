@@ -80,7 +80,7 @@ triggers: ["合入", "merge", "准备 merge", "merge gate", "PR 合入"]
 | # | 检查 | 失败动作 |
 |---|---|---|
 | E1 | 当前 HEAD === PR `headRefOid`（local-only 时 === 目标分支 HEAD） | 先 push 未推提交 / 重新核对 |
-| E2 | review 覆盖当前 HEAD，或有可证明 continuity。cloud review（SAT 项目且安装了 cloud-review workflow 时）：读 PR tracking task 的 `automationState.cloudReview`（或同口径解析 `github-actions[bot]` comment），核对 `headSha === headRefOid`、`coverage === "complete"`、`verdict === "approved"`、`findingCounts.blocking === 0`、`sealed === false`（round < 5），并核对 `commentId` / `commentUrl` / `runId` provenance | 补 continuity / 重新触发 cloud review（`npm run cloud-review:trigger -- --pr N`），或回 active local reviewer |
+| E2 | review 覆盖当前 HEAD，或有可证明 continuity。cloud review（SAT 项目且安装了 cloud-review workflow 时）：读 PR tracking task 的 `automationState.cloudReview`（或同口径解析 `github-actions[bot]` comment），核对 `headSha === headRefOid`、`coverage === "complete"`、`verdict === "approved"`、`findingCounts.blocking === 0`、`sealed === false`（round < 5），并核对 `commentId` / `commentUrl`（有 `runId` 时一并核对）provenance | 补 continuity / 重新触发 cloud review（`npm run cloud-review:trigger -- --pr N`），或回 active local reviewer |
 | E3 | reviewer 非作者；`acceptedSourceRef` / `acceptedRevision` 闭合 | 补 provenance，不猜 |
 | E4 | verdict 为 approve；P1/P2 全关闭；P3 有 disposition | 先修 / 补处置 |
 | E5 | 风险匹配的验证已真实运行，命令、exit code、覆盖 claim 记录在 PR / thread 消息 / 本地 evidence | 先跑受影响检查 |
@@ -99,7 +99,9 @@ re-review → 新 report → SHA 又变。review 请求信在 reviewer 开审前
 重放 / 已修重报）>50% → 处理完当前轮全部 finding 后强制封板：不再 re-trigger
 外部 review，交本地有状态 reviewer 对最终 SHA 做 final review（核 pushback
 成立性 + 全 diff continuity），放行即 merge。未封板且满足 D2=B 条件时 cloud 结果可作
-独立源；命中封板后它不再是终局确权者，必须交本地有状态 reviewer。
+独立源；命中封板后它不再是终局确权者，必须交本地有状态 reviewer。SAT 差异：round ≥ 5
+由机器派生 `sealed`（trigger 自动 `blocked`，仅 operator `--override-seal` 可开新轮）；
+假阳性 >50% 在 v1 仍由 author / reviewer 人判记录，无机器计算。
 
 以下 cloud review workflow / CLI 为 SAT 仓库能力；外部项目若未安装同 workflow，按其 native CI / review 执行。
 

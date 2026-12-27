@@ -21,6 +21,7 @@ import { createLiveRoutes, type LiveRoutes } from "./routes/live.ts";
 import { createMemoryRoutes, type MemoryRoutes } from "./routes/memory.ts";
 import { createMessageActionRoutes, type MessageActionRoutes } from "./routes/message-actions.ts";
 import { createMessageRoutes, type MessageRoutes } from "./routes/messages.ts";
+import { createMissionHubRoutes, type MissionHubRoutes } from "./routes/mission-hub.ts";
 import { createNeedsMeRoutes, type NeedsMeRoutes } from "./routes/needs-me.ts";
 import { createPreviewRoutes, type PreviewRoutes } from "./routes/preview.ts";
 import { createProjectRoutes, type ProjectRoutes } from "./routes/projects.ts";
@@ -66,6 +67,8 @@ export const RELOGIN_HINT = "run `superagentteam auth console-link` and open the
 
 export interface BrowserApiOptions {
 	dataDir: string;
+	/** F123: installation root for project-scoped memory resolution. */
+	installationRoot?: string;
 	hubOrigin: string;
 	/** Additional browser origins allowed beside hubOrigin; exact matches only. */
 	allowedOrigins?: readonly string[];
@@ -152,7 +155,15 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 		: null;
 	const taskRoutes: TaskRoutes | null = options.a2a ? createTaskRoutes({ runtime: options.a2a.runtime }) : null;
 	const memoryRoutes: MemoryRoutes | null = options.a2a
-		? createMemoryRoutes({ runtime: options.a2a.runtime, dataDir: options.dataDir, clock })
+		? createMemoryRoutes({
+				runtime: options.a2a.runtime,
+				dataDir: options.dataDir,
+				...(options.installationRoot ? { installationRoot: options.installationRoot } : {}),
+				clock,
+			})
+		: null;
+	const missionHubRoutes: MissionHubRoutes | null = options.a2a
+		? createMissionHubRoutes({ runtime: options.a2a.runtime, clock })
 		: null;
 	const telemetryRoutes: TelemetryRoutes | null = options.telemetry
 		? createTelemetryRoutes({
@@ -311,6 +322,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (threadRoutes && (await threadRoutes.handle(request, response, url, context))) return true;
 			if (taskRoutes && (await taskRoutes.handle(request, response, url, context))) return true;
 			if (memoryRoutes && (await memoryRoutes.handle(request, response, url, context))) return true;
+			if (missionHubRoutes && (await missionHubRoutes.handle(request, response, url, context))) return true;
 			if (labelRoutes && (await labelRoutes.handle(request, response, url, context))) return true;
 			if (queueRoutes && (await queueRoutes.handle(request, response, url, context))) return true;
 			if (schedulerRoutes && (await schedulerRoutes.handle(request, response, url, context))) return true;

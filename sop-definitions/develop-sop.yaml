@@ -22,7 +22,7 @@ description: >
   风险车道驱动的开发工作流。覆盖需求 / 设计门、计划、代码开发、自检、代码
   review、合入、需求验收与 feature close。Stage 是告示牌车道，不是必须串行
   经过的状态机；按行为、数据、安全、契约、不可逆五轴选择真实需要的车道。
-version: 0.12.0
+version: 0.13.0
 status: active
 extends: base-collaboration
 
@@ -69,9 +69,9 @@ platform_authorities:
 
 artifacts:
   - id: feature_doc
-    description: 项目 overlay 指定的 feature / 需求文档（SAT project：docs/features/Fxxx-*.md；external：项目原生 issue/doc）。
+    description: 项目 feature / 需求文档；默认项目内 docs/features/Fxxx-*.md（SAT 与外部项目对等；仅 profile 显式设置 artifacts.model=external/none 时改用项目原生约定）。
   - id: backlog_row
-    description: 项目 overlay 指定的 backlog / 工作项索引（SAT：BACKLOG.md；external：项目原生 tracker/文档；不存在时 N/A）。
+    description: 项目内 BACKLOG.md 索引行（默认对所有 SAT-governed 项目生效；显式 opt-out 时按项目原生 tracker/文档）。
   - id: plan_doc
     description: docs/plans/ 下的实施计划；跨组件 / 状态 / 依赖时使用。
   - id: worktree
@@ -168,13 +168,13 @@ stages:
     gates: [design_gate]
     hard_rules:
       - id: kickoff-f-number
-        text: 按项目 overlay 登记工作项：SAT 项目分配下一个 F 编号 + docs/features/Fxxx-*.md + BACKLOG 行；外部项目使用其原生 issue / feature doc 约定
+        text: 默认登记项目内工作项：分配下一个项目局部 F 编号 + docs/features/Fxxx-*.md + BACKLOG 行（SAT 与外部项目对等；仅显式 artifacts.model=external/none 时改用项目原生约定）
         severity: blocker
         predicate:
           type: manual_only
-          reason: F 编号 / feature 路径是 SAT 项目 overlay 约定；v1 由 architect / reviewer 对照项目 profile / AGENTS.md 与 BACKLOG / docs/features 人工核对。
+          reason: F 编号按项目局部编号（不同项目可各自 F001）；v1 由 architect / reviewer 对照当前项目 profile / AGENTS.md 与 BACKLOG / docs/features 人工核对。
       - id: kickoff-ac-checklist
-        text: 项目约定的 feature / 需求文档必须有 AC、需求点 checklist 与 AC-E2E 段（SAT 项目为 feature doc）
+        text: 项目 feature / 需求文档必须有 AC、需求点 checklist 与 AC-E2E 段
         severity: blocker
         predicate:
           type: manual_only
@@ -186,11 +186,11 @@ stages:
           type: manual_only
           reason: 方向是否已确认是对话 / 设计证据，v1 无可信机器事件。
       - id: kickoff-reuse-card
-        text: 复用外部参考实现前按项目 overlay 记录 reuse / intentional divergence；SAT 项目先读 REUSE-MATRIX 与对应 reuse card
+        text: 复用参考实现前按项目 profile 记录 reuse / intentional divergence；SAT / pi downstream 项目先读 REUSE-MATRIX 与对应 reuse card
         severity: blocker
         predicate:
           type: manual_only
-          reason: 复用适用性与 divergence 是语义判断；SAT 项目按 REUSE-MATRIX，外部项目按项目 AGENTS.md / profile。
+          reason: 复用适用性与 divergence 是语义判断；SAT / pi downstream 按 REUSE-MATRIX，其他项目按项目 AGENTS.md / profile。
       - id: kickoff-plan-for-cross-cutting
         text: 跨组件 / 状态对象 / 依赖或实施顺序不清时，先写计划再写代码
         severity: warn
@@ -211,11 +211,11 @@ stages:
           type: manual_only
           reason: 愿景确认是对话意图，v1 无稳定机器事件。
       - id: kickoff-skip-backlog
-        text: 先写代码，后补项目 overlay 要求的工作项 / feature doc / BACKLOG（如有）
+        text: 先写代码，后补项目要求的 F 编号 / feature doc / BACKLOG
         severity: blocker
         predicate:
           type: manual_only
-          reason: 补登记时间点无法从文本可靠推断；由 architect / reviewer 按项目 overlay 核对。
+          reason: 补登记时间点无法从文本可靠推断；由 architect / reviewer 按当前项目 profile 核对。
 
   - id: impl
     label: 实现隔离
@@ -226,31 +226,31 @@ stages:
     artifacts: [worktree]
     hard_rules:
       - id: impl-worktree
-        text: 按项目 overlay 的 worktree 模式隔离代码 / skill / 脚本或第一方执行面改动（SAT：superagentteam-cli；external：git-worktree / project-native），不在共享 checkout 直接改
+        text: 按项目 profile 的 worktree 模式隔离代码 / skill / 脚本或第一方执行面改动（可用 SAT CLI 时用 superagentteam-cli，否则 git-worktree / project-native；默认所有项目含外部项目适用），不在共享 checkout 直接改
         severity: blocker
         predicate:
           type: manual_only
-          reason: worktree 模式来自项目 profile / AGENTS.md；SAT 用 repo CLI，外部项目不假设 SAT 命令；v1 由 coder / reviewer 核对。
+          reason: worktree 模式来自项目 profile / AGENTS.md；有 SAT CLI 用 repo CLI，否则不假设 SAT 命令；v1 由 coder / reviewer 核对。
       - id: impl-branch-target
-        text: 开发分支目标是项目 overlay 指定的 base / feature 分支，不是受保护分支（SAT 项目为 superagentteam-work）
+        text: 开发分支目标是项目 profile 指定的 base / feature 分支，不是受保护分支
         severity: blocker
         predicate:
           type: manual_only
-          reason: 分支与受保护分支核对需要可信的 worktree / PR head 事实；外部项目按项目 profile / AGENTS.md，v1 由 reviewer / merge-gate 人工核对（F120 metadata 对 SAT 可辅助）。
+          reason: 分支与受保护分支核对需要可信的 worktree / PR head 事实；按项目 profile / AGENTS.md，v1 由 reviewer / merge-gate 人工核对（F120 metadata 可辅助）。
           future_candidate: 待可复放 trace 带 gitState 与受保护分支规则时，改为 branch_equals / not_protected_branch 机器检查。
       - id: impl-kernel-readonly
-        text: '[SAT/pi downstream only] 不改 pi kernel；除非 KERNEL_GAPS.md 记录了可复现失败与最小补丁理由'
+        text: '[pi downstream / SAT only] 不改 pi kernel；除非 KERNEL_GAPS.md 记录了可复现失败与最小补丁理由'
         severity: blocker
         predicate:
           type: manual_only
-          reason: 仅 SAT/pi downstream 项目适用；外部项目按其 AGENTS.md / profile 决定。kernel 是 downstream baseline；v1 由 coder / reviewer 核对改 kernel 时是否同时记录 KERNEL_GAPS.md（文件级机器检查需要 gate/PR 的 changedFiles trace）。
+          reason: 仅 project.kind=pi-downstream 项目适用（SAT 自身也是 pi downstream）；普通外部项目不适用。kernel 是 downstream baseline；v1 由 coder / reviewer 核对改 kernel 时是否同时记录 KERNEL_GAPS.md（文件级机器检查需要 gate/PR 的 changedFiles trace）。
           future_candidate: changedFiles 复放 trace 落地后，改为 changed_files_require_file（include_globs → required_globs [KERNEL_GAPS.md]）。
       - id: impl-upstream-divergence
-        text: '[SAT/pi downstream only] 改任何 upstream 文件时在 UPSTREAM.md 记录 downstream divergence'
+        text: '[pi downstream / SAT only] 改任何 upstream 文件时在 UPSTREAM.md 记录 downstream divergence'
         severity: blocker
         predicate:
           type: manual_only
-          reason: 仅 SAT/pi downstream 项目适用；外部项目按其 AGENTS.md / profile 决定。upstream 文件变化是 downstream divergence；v1 由 coder / reviewer 核对是否同时记录 UPSTREAM.md（文件级机器检查需要 gate/PR 的 changedFiles trace）。
+          reason: 仅 project.kind=pi-downstream 项目适用（SAT 自身也是 pi downstream）；普通外部项目不适用。upstream 文件变化是 downstream divergence；v1 由 coder / reviewer 核对是否同时记录 UPSTREAM.md（文件级机器检查需要 gate/PR 的 changedFiles trace）。
           future_candidate: changedFiles 复放 trace 落地后，改为 changed_files_require_file（include_globs → required_globs [UPSTREAM.md]）。
       - id: impl-isolated-data
         text: 只用隔离开发 / 测试数据；不把实验指向生产用户数据
@@ -272,11 +272,11 @@ stages:
           type: manual_only
           reason: 需要查看实际 env / 数据源；不能从文件名自动判断。
       - id: impl-kernel-patch-without-record
-        text: '[SAT/pi downstream only] 未记录 KERNEL_GAPS 就改 kernel'
+        text: '[pi downstream / SAT only] 未记录 KERNEL_GAPS 就改 kernel'
         severity: blocker
         predicate:
           type: manual_only
-          reason: 仅 SAT/pi downstream 项目适用；与 impl-kernel-readonly 同源（由 hard rule 负责）；保留为人工 pitfall 提醒，避免重复机器信号。
+          reason: 仅 project.kind=pi-downstream 项目适用；与 impl-kernel-readonly 同源（由 hard rule 负责）；保留为人工 pitfall 提醒，避免重复机器信号。
           future_candidate: 随 impl-kernel-readonly 的 changed-file 机器检查一起覆盖。
       - id: impl-worktree-pollution
         text: 在共享 checkout / 主分支上做未隔离改动
@@ -349,11 +349,11 @@ stages:
           type: manual_only
           reason: 个体独立性需要按 AgentConfig / session 核对；v1 无稳定 reviewer receipt。
       - id: review-risk-routing
-        text: review 来源与强度由风险选择，不因“开了 PR”自动叠加全套；但 SAT 代码 / 第一方执行面改动至少一个非作者 review（DP-SOP-1）
+        text: review 来源与强度由风险选择，不因“开了 PR”自动叠加全套；但代码 / 第一方执行面改动至少一个非作者 review（DP-SOP-1）
         severity: blocker
         predicate:
           type: manual_only
-          reason: 风险路由选择 review 来源与验证强度；代码改动的非作者 review 下限是 SAT AGENTS 规则（DP-SOP-1 / MS-REVIEW-1）。
+          reason: 风险路由选择 review 来源与验证强度；代码改动的非作者 review 下限是项目 AGENTS 规则（DP-SOP-1 / MS-REVIEW-1）。
       - id: review-exact-head
         text: verdict 必须覆盖最终实质 HEAD；SHA-only / 可证明机械变化用 continuityProof，不重开 reviewer
         severity: blocker
@@ -468,11 +468,11 @@ stages:
           type: manual_only
           reason: AC 证据映射是语义判断。
       - id: completion-backlog-row
-        text: close 时按项目 overlay 更新工作项状态；若存在项目 BACKLOG（SAT profile），保留 done 行并更新状态，不按通用 feat-lifecycle 删除 done 行
+        text: close 时更新项目 BACKLOG 工作项状态，保留 done 行并更新状态，不按通用 feat-lifecycle 删除 done 行
         severity: blocker
         predicate:
           type: manual_only
-          reason: 项目 override 要求保留 done 行；external 项目无 BACKLOG 时 N/A；v1 人工核对。
+          reason: 项目 BACKLOG 为默认结构；显式 artifacts.model=external/none 时按项目约定；v1 人工核对。
       - id: completion-vision-guard
         text: 用户可见或愿景变化的 feature close 前必须有独立愿景守护
         severity: blocker
@@ -480,7 +480,7 @@ stages:
           type: manual_only
           reason: 守护身份与签核是 thread / 对话证据；v1 无结构化事件。
       - id: completion-truth-sync
-        text: 项目工作项 / feature doc / BACKLOG（若有）真相与代码现实一致；不过度声称
+        text: 项目工作项 / feature doc / BACKLOG 真相与代码现实一致；不过度声称
         severity: blocker
         predicate:
           type: manual_only
@@ -511,11 +511,11 @@ stages:
           type: manual_only
           reason: 结果验证与 merge 是不同事实。
       - id: completion-remove-backlog
-        text: 按通用 skill 删除项目声明的 BACKLOG done 行，违反项目 override
+        text: 按通用 skill 删除项目 BACKLOG done 行，违反项目 override
         severity: blocker
         predicate:
           type: manual_only
-          reason: 项目规则与通用 skill 冲突时以 AGENTS.md / project overlay 为准；无 BACKLOG 的项目 N/A。
+          reason: 项目规则与通用 skill 冲突时以 AGENTS.md / project profile 为准；显式 opt-out 项目 N/A。
       - id: acceptance-runtime-as-target
         text: 用 runtime 当验收靶子，或让用户承担首轮 QA
         severity: blocker

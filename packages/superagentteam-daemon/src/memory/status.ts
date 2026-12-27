@@ -63,11 +63,14 @@ export class MemoryStatusService {
 		this.clock = options.clock ?? Date.now;
 	}
 
-	status(): MemoryStatusResult {
+	status(override?: { readonly memoryDbPath?: string }): MemoryStatusResult {
 		const refreshedAt = this.clock();
 		let path: string;
 		try {
-			path = this.options.memoryDbPath ?? resolveMemoryDatabasePath({ dataDir: this.options.dataDir });
+			path =
+				override?.memoryDbPath ??
+				this.options.memoryDbPath ??
+				resolveMemoryDatabasePath({ dataDir: this.options.dataDir });
 		} catch {
 			return this.absent(refreshedAt);
 		}

@@ -14,6 +14,7 @@ import type {
 import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
+import { ensureProjectGovernance } from "../../domains/sop-platform/project-bootstrap.ts";
 import type { UpdateSopStageBulletinInput } from "../../domains/threads/store.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
 import type { A2ALog } from "../../shared/a2a-log.ts";
@@ -115,6 +116,18 @@ function parseTitle(body: Record<string, unknown>): { title: string | null; titl
 export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 	const clock = options.clock ?? Date.now;
 	const threads = options.runtime.threads;
+	const bootstrapProjectGovernance = (thread: Thread): void => {
+		if (thread.sopBinding?.status !== "active") return;
+		if (!thread.projectPath || thread.projectPath.trim() === "" || thread.projectPath.trim() === "default") return;
+		try {
+			ensureProjectGovernance(thread.projectPath, { trigger: "auto" });
+		} catch (error) {
+			options.log?.("warn", "project.bootstrap_failed", {
+				thread_id: thread.id,
+				error: error instanceof Error ? error.message : String(error),
+			});
+		}
+	};
 
 	async function createThread(
 		request: IncomingMessage,
@@ -272,6 +285,7 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 				}
 			}
 			options.changeBus?.publish(thread.id, ["thread"]);
+			bootstrapProjectGovernance(createdThread);
 			sendJson(response, 201, toView(createdThread));
 		} catch (error) {
 			const raced = threads.get(id);
@@ -782,6 +796,7 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		};
 		const updated = threads.setSopBinding(resolved.threadId, binding, clock());
 		if (!updated) return fail(response, 404, "thread_not_found", `thread ${resolved.threadId} not found`);
+		bootstrapProjectGovernance(updated);
 		options.log?.("info", "sop.rebound", {
 			thread_id: resolved.threadId,
 			action: resolved.thread.sopBinding?.status === "active" ? "rebind" : "bind",

@@ -331,6 +331,7 @@ export async function startDaemon(options: StartDaemonOptions): Promise<DaemonHa
 	persist();
 	browserApi = createBrowserApi({
 		dataDir: paths.dataDir,
+		installationRoot: installation.realRoot,
 		hubOrigin,
 		allowedOrigins,
 		consoleRedirect: serveStatic ? "/" : undefined,

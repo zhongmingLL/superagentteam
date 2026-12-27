@@ -43,6 +43,7 @@ export function NavRail({ theme, onToggleTheme }: NavRailProps) {
 	const { pathname } = useLocation();
 	const settingsActive = pathname.startsWith("/settings");
 	const threadsActive = pathname === "/" || pathname.startsWith("/thread/");
+	const missionActive = pathname.startsWith("/mission-hub");
 	const scheduledActive = pathname.startsWith("/scheduled");
 	const tasksActive = pathname.startsWith("/tasks");
 	const custodyActive = pathname.startsWith("/custody");
@@ -60,6 +61,16 @@ export function NavRail({ theme, onToggleTheme }: NavRailProps) {
 			>
 				<Icon name="threads" size={18} />
 				<span className="st-nav-item-label">Threads</span>
+			</Link>
+			<Link
+				className={`st-nav-item${missionActive ? " is-active" : ""}`}
+				to="/mission-hub"
+				aria-label="Mission Hub"
+				aria-current={missionActive ? "page" : undefined}
+				title="Mission Hub"
+			>
+				<Icon name="mission" size={18} />
+				<span className="st-nav-item-label">Mission</span>
 			</Link>
 			<Link
 				className={`st-nav-item${scheduledActive ? " is-active" : ""}`}

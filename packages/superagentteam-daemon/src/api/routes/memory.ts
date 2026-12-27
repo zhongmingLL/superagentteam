@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import { MemoryError } from "../../memory/errors.ts";
+import { resolveProjectMemoryScope } from "../../memory/project-scope.ts";
 import { MemoryStatusService } from "../../memory/status.ts";
 import { MemoryToolError } from "../../memory/tools.ts";
 import { sendError, sendJson } from "../http.ts";
@@ -20,6 +21,7 @@ export interface MemoryRoutesOptions {
 	runtime: A2ARuntime;
 	dataDir?: string;
 	memoryDbPath?: string;
+	installationRoot?: string;
 	clock?: () => number;
 }
 
@@ -79,8 +81,20 @@ export function createMemoryRoutes(options: MemoryRoutesOptions): MemoryRoutes {
 		async handle(request, response, url, context) {
 			if (request.method !== "GET" || !url.pathname.startsWith("/api/memory/")) return false;
 			try {
+				const projectPath = url.searchParams.get("projectPath")?.trim() || undefined;
+				const scope = projectPath
+					? resolveProjectMemoryScope(projectPath, {
+							dataDir: options.dataDir,
+							memoryDbPath: options.memoryDbPath,
+							installationRoot: options.installationRoot,
+						})
+					: null;
+				if (projectPath && !scope) {
+					sendError(response, 400, "invalid_input", "projectPath is not a valid project directory");
+					return true;
+				}
 				if (url.pathname === STATUS_PATH) {
-					sendJson(response, 200, statusService.status());
+					sendJson(response, 200, statusService.status(scope ? { memoryDbPath: scope.dbPath } : undefined));
 					return true;
 				}
 				if (url.pathname === SEARCH_PATH) {
@@ -88,7 +102,11 @@ export function createMemoryRoutes(options: MemoryRoutesOptions): MemoryRoutes {
 					const kinds = kindsOf(url);
 					const limit = parseLimit(url);
 					const result = runtime.memoryTools.searchEvidence(
-						{ userId: context.session.userId, threadId: "" },
+						{
+							userId: context.session.userId,
+							threadId: "",
+							...(projectPath ? { projectPath } : {}),
+						},
 						{
 							query: url.searchParams.get("q") ?? "",
 							...(scope !== null ? { scope } : {}),
@@ -105,7 +123,11 @@ export function createMemoryRoutes(options: MemoryRoutesOptions): MemoryRoutes {
 					const kinds = kindsOf(url);
 					const limit = parseLimit(url);
 					const result = runtime.memoryTools.listRecent(
-						{ userId: context.session.userId, threadId: "" },
+						{
+							userId: context.session.userId,
+							threadId: "",
+							...(projectPath ? { projectPath } : {}),
+						},
 						{
 							...(scope !== null ? { scope } : {}),
 							...(since !== null ? { since } : {}),
@@ -119,7 +141,11 @@ export function createMemoryRoutes(options: MemoryRoutesOptions): MemoryRoutes {
 				if (url.pathname === ITEMS_PATH) {
 					const anchor = url.searchParams.get("anchor") ?? "";
 					const result = runtime.memoryTools.memoryRead(
-						{ userId: context.session.userId, threadId: "" },
+						{
+							userId: context.session.userId,
+							threadId: "",
+							...(projectPath ? { projectPath } : {}),
+						},
 						{ anchor },
 					);
 					sendJson(response, 200, result);

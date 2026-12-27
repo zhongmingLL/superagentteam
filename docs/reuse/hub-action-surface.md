@@ -50,6 +50,11 @@ updated: 2026-11-28
   `/api/thread-trajectory` 从 invocation/turn/attempt/messages canonical 账本
   投影 input→dispatch→turn→tool→terminal→response 人形时间线；只读、无第二存储。
   raw trace replay/prompt X-Ray/控制面/全局轨迹仍 deferred（F055 raw 保留）。
+- **F125 Mission Hub（2026-12-27）**：新增只读 `GET /api/mission-hub` 与 `/mission-hub`
+  standalone 页，把 thread-first 的项目 / feature / SOP stage bulletin / 待审批 /
+  阻塞任务投影为跨项目总览（summary + attention + 项目 tabs + feature 行 + 活跃工作流）。
+  只读、无第二套 backlog / workflow 表；Clowder Mission Hub 的 BacklogItem claim/lease/
+  dispatch 写面与依赖 DAG 不进入 v1。
 
 ## 代码面
 

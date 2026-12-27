@@ -10,8 +10,9 @@ import type {
 	MemorySearchScope,
 	ProvenanceTier,
 } from "./contract.ts";
-import { type MemoryDatabase, openMemoryDatabase, resolveMemoryDatabasePath } from "./database.ts";
+import { type MemoryDatabase, openMemoryDatabase } from "./database.ts";
 import { MemoryError } from "./errors.ts";
+import { type ProjectMemoryScope, resolveProjectMemoryScope } from "./project-scope.ts";
 import { MemoryRecall } from "./recall.ts";
 
 const SEARCH_DEFAULT_LIMIT = 8;
@@ -71,7 +72,15 @@ export interface MemoryToolServiceDeps {
 	readonly threads: ThreadStore;
 	readonly dataDir?: string;
 	readonly memoryDbPath?: string;
+	/** F123: enables per-project memory isolation in daemon/runtime composition. */
+	readonly installationRoot?: string;
 	readonly clock?: () => number;
+}
+
+export interface MemoryToolContext {
+	readonly userId: string;
+	readonly threadId?: string;
+	readonly projectPath?: string;
 }
 
 export interface MemorySearchHit {
@@ -239,7 +248,7 @@ export class MemoryToolService {
 		this.clock = deps.clock ?? Date.now;
 	}
 
-	searchEvidence(ctx: { userId: string; threadId: string }, input: Record<string, unknown>): MemorySearchResult {
+	searchEvidence(ctx: MemoryToolContext, input: Record<string, unknown>): MemorySearchResult {
 		if (typeof input.query !== "string") throw new MemoryToolError("invalid_input", "query is required");
 		const query = input.query.trim();
 		if (query === "" || query.length > MAX_QUERY_CHARS) {
@@ -262,6 +271,7 @@ export class MemoryToolService {
 		}
 
 		return this.withMemory<MemorySearchResult>(
+			ctx,
 			(coverage) => ({
 				query,
 				scope,
@@ -315,7 +325,7 @@ export class MemoryToolService {
 		);
 	}
 
-	memoryRead(ctx: { userId: string; threadId: string }, input: Record<string, unknown>): MemoryReadResult {
+	memoryRead(ctx: MemoryToolContext, input: Record<string, unknown>): MemoryReadResult {
 		if (typeof input.anchor !== "string") throw new MemoryToolError("invalid_input", "anchor is required");
 		const anchor = input.anchor.trim();
 		if (anchor === "" || anchor.length > MAX_ANCHOR_CHARS || !/^(file|message|session):/.test(anchor)) {
@@ -325,6 +335,7 @@ export class MemoryToolService {
 			);
 		}
 		return this.withMemory<MemoryReadResult>(
+			ctx,
 			(coverage) => ({ found: false as const, anchor, reason: "not_indexed" as const, coverage }),
 			(memory) => {
 				const recall = new MemoryRecall(memory, { controlDb: this.deps.controlDb, now: this.clock });
@@ -362,7 +373,7 @@ export class MemoryToolService {
 		);
 	}
 
-	listRecent(ctx: { userId: string; threadId: string }, input: Record<string, unknown>): MemoryRecentResult {
+	listRecent(ctx: MemoryToolContext, input: Record<string, unknown>): MemoryRecentResult {
 		const scope = parseScope(input.scope);
 		const kinds = parseKinds(input.kinds);
 		const limit = parseLimit(input.limit, RECENT_DEFAULT_LIMIT, RECENT_MAX_LIMIT);
@@ -373,6 +384,7 @@ export class MemoryToolService {
 		const since = typeof input.since === "string" ? input.since.trim() : null;
 
 		return this.withMemory<MemoryRecentResult>(
+			ctx,
 			(coverage) => ({ scope, since, items: [], coverage }),
 			(memory) => {
 				const recall = new MemoryRecall(memory, { controlDb: this.deps.controlDb, now: this.clock });
@@ -441,13 +453,38 @@ export class MemoryToolService {
 		return info;
 	}
 
-	private withMemory<T>(absent: (coverage: Coverage) => T, fn: (memory: MemoryDatabase) => T): T {
-		let path: string;
+	private resolveScope(ctx: MemoryToolContext): ProjectMemoryScope | null {
+		let projectPath = ctx.projectPath;
+		if (ctx.threadId !== undefined && ctx.threadId !== "") {
+			const thread = this.deps.threads.get(ctx.threadId);
+			if (!thread) throw new MemoryToolError("thread_not_found", `thread ${ctx.threadId} not found`);
+			if (thread.deletedAt !== null && thread.deletedAt !== undefined) {
+				throw new MemoryToolError("thread_deleted", `thread ${ctx.threadId} is deleted`);
+			}
+			if (thread.createdBy !== ctx.userId) {
+				throw new MemoryToolError("thread_access_denied", `thread ${ctx.threadId} belongs to another user`);
+			}
+			projectPath = thread.projectPath;
+		}
 		try {
-			path = this.deps.memoryDbPath ?? resolveMemoryDatabasePath({ dataDir: this.deps.dataDir });
+			return resolveProjectMemoryScope(projectPath, {
+				dataDir: this.deps.dataDir,
+				memoryDbPath: this.deps.memoryDbPath,
+				installationRoot: this.deps.installationRoot,
+			});
 		} catch {
 			throw new MemoryToolError("memory_unavailable", "memory database path is not configured");
 		}
+	}
+
+	private withMemory<T>(
+		ctx: MemoryToolContext,
+		absent: (coverage: Coverage) => T,
+		fn: (memory: MemoryDatabase) => T,
+	): T {
+		const scope = this.resolveScope(ctx);
+		if (!scope) return absent(emptyCoverage("project_unavailable"));
+		const path = scope.dbPath;
 		if (!existsSync(path)) return absent(emptyCoverage("memory_db_absent"));
 		let memory: MemoryDatabase;
 		try {

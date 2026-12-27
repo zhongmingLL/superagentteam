@@ -35,6 +35,8 @@ export {
 	type MemoryRefreshRunInput,
 	type MemoryRefreshRunner,
 	MemoryRefreshService,
+	ProjectMemoryRefreshManager,
+	type ProjectMemoryRefreshManagerOptions,
 } from "./memory/refresh.ts";
 export { MemoryService } from "./memory/service.ts";
 export {

@@ -19,12 +19,13 @@ related_features: [F089, F091, F092, F121, F123]
 > 如果本文与项目规则在“项目事实”上冲突，以项目规则为准；安全、身份、review
 > 和不可逆操作边界不因此放宽。
 >
-> **Project overlay（F123）。** 下文 Fxxx / `docs/features` / `BACKLOG.md` /
-> `superagentteam-work` / `npm run worktree:new` 等是 SAT 项目约定。外部项目由只读
-> `superagentteam.project.yaml` + 自动探测的 project overlay 提供项目真相：外部项目
-> 使用自身 issue / doc / 命令 / worktree / PR / review authority；无 SAT feature index
-> 时不要求 Fxxx / BACKLOG / docs/features。Project overlay 是 zero-write，不向外部
-> repo 写治理文件；项目自己的 `AGENTS.md` 与 profile 优先。
+> **Project overlay（F123）。** 外部项目与 SAT 项目对等：默认使用项目内 `Fxxx` /
+> `BACKLOG.md` / `docs/features` / `docs/plans`，并在 active SOP 绑定或首次 dispatch
+> 时默认写入 governance 与文档（`superagentteam.project.yaml`、`AGENTS.md` managed
+> block、`BACKLOG.md`、docs 模板）。已有用户文件不覆盖；`bootstrap.mode: off|manual`
+> 可关闭；`artifacts.model: external|none` 是显式 opt-out。项目自己的 `AGENTS.md` 与
+> profile 优先于 runtime 默认。每个项目有稳定 projectId：F 编号、docs、thread 记忆
+> 均项目局部，不跨项目混用。
 >
 > **运行时事实。** 本机 runtime 与 Alpha 验收栈的入口、端口、数据与恢复步骤见
 > `docs/runbooks/F033-local-runtime.md`。
@@ -60,7 +61,7 @@ SuperAgentTeam 的开发是**愿景驱动**的。和 operator 确认 feature 愿
 | 情况 | 默认动作 |
 |---|---|
 | 纯文档 / 机械改动（可逆、无冲突、单 commit 回滚） | 跑受影响检查，走 docs / 机械 fast lane；治理 / SOP / skill / 契约文档仍需非作者 review。 |
-| 普通 feature / 代码改动 | 隔离 worktree，按风险选验证，自检，**至少一个非作者 review**；SAT 项目合入 `superagentteam-work`，外部项目按 project overlay 的 base / PR 约定。 |
+| 普通 feature / 代码改动 | 隔离 worktree，按风险选验证，自检，**至少一个非作者 review**；SAT 项目合入 `superagentteam-work`，外部项目按 `superagentteam.project.yaml` 的 base / PR 约定。 |
 | 数据 / 安全 / 契约 / 不可逆 | 专门验证 + 对应风险面的独立 reviewer；不可逆操作先拿授权。 |
 | 用户可见 / 愿景变化 feature close | completion 内 acceptance + 独立愿景守护。 |
 | 改 SOP 定义 / skill catalog / gate / harness | 元风险：非作者 reviewer 覆盖最终实质内容。 |
@@ -182,13 +183,13 @@ stage 是告示牌，不是必须串行的状态机。`required` 表示“必须
 
 | 车道 | 适用 | 关键动作 |
 |---|---|---|
-| kickoff / Design Gate | 新 feature、UX / 架构方向未定、价值取舍 | 项目约定的工作项 / feature doc、BACKLOG 行（SAT 项目）、Design Gate |
+| kickoff / Design Gate | 新 feature、UX / 架构方向未定、价值取舍 | 项目内工作项 / feature doc、BACKLOG 行、Design Gate |
 | plan | 跨组件、状态对象、依赖或顺序不清 | `superagentteam-writing-plans` |
 | impl | 代码 / skill / 脚本 / 执行面 | worktree、TDD、debugging |
 | quality_gate | 所有交付 | 命令 + 输出 + 愿景覆盖 |
 | review | 代码改动至少一个非作者 review；来源按风险选 | 独立 verdict、exact HEAD、finding stance |
 | merge | 进入受保护分支 | PR、风险轴、验证、review / fast lane 证据 |
-| completion | feature close / acceptance / 真相同步 | AC 证据、项目工作项 / BACKLOG（若有）、独立守护 |
+| completion | feature close / acceptance / 真相同步 | AC 证据、项目工作项 / BACKLOG、独立守护 |
 
 **例外车道：**
 
@@ -229,10 +230,13 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
 
 1. 回读原始诉求、已有设计与约束。
 2. 写清约定的可验证结果、AC、需求 checklist、不在范围内的内容。
-3. 按 project overlay 登记工作项：SAT 项目分配下一个 `Fxxx`、创建
-   `docs/features/Fxxx-*.md`、加 `BACKLOG.md` 行；外部项目按其原生 issue / doc / 工作项
-   约定。SAT 项目可用 `superagentteam_feat_index` 按 F 号 / 关键词查已有 feature、plan 与
-   BACKLOG；外部项目不强制 Fxxx / BACKLOG。
+3. 默认登记项目内工作项：分配下一个项目局部 `Fxxx`、创建 `docs/features/Fxxx-*.md`、
+   加 `BACKLOG.md` 行（SAT 与外部项目对等）。可用 `superagentteam_feat_index` 按 F 号 /
+   关键词查当前项目的 feature、plan 与 BACKLOG；只有 profile 显式
+   `artifacts.model: external|none` 时才改用项目原生约定。F 编号是项目内编号，不同项目
+   可各自有 `F001`，不得跨项目复用。
+   外部项目如设置 `bootstrap.mode: manual`，operator 可先运行
+   `superagentteam project bootstrap <project-path>` 安装治理与文档模板。
 4. 涉及行为 / 前端 / API / 集成面的 feature，architect 必须同时产出测试设计：
    测试层级（unit / integration / E2E）、真实入口、前后端 E2E 覆盖、数据与环境、
    失败判据、AC 覆盖映射；不能只写架构。
@@ -251,7 +255,8 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
 ### 7.3 Impl
 
 - 非 trivial 改动在隔离 worktree；SAT 项目分支 target `superagentteam-work`；外部项目按
-  project overlay 的 worktree 模式（`git-worktree` / `project-native`）与 base 分支。
+  `superagentteam.project.yaml` 的 worktree 模式（SAT worktree CLI / `git-worktree` /
+  `project-native`）与 base 分支；默认不假设 SAT CLI 存在。
 - 行为变化按 TDD：先看到可信 RED，再写最少实现，再重构。
 - 未知根因先 debugging：复现 / 证据 / 假设实验 / 修复验证；不用猜测代替根因。
 - 安全、数据、契约、不可逆面不因“已有测试”降级其他门禁。
@@ -336,9 +341,24 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
   operator 签字。
 - 用户可见 / 愿景变化的 feature 需要独立愿景守护；acceptor 唯一 accountable。
 - 区分 `implemented` / `verified locally` / `merged` / `live` / `accepted`。
-- 同步项目工作项 / feature doc / BACKLOG（若有）、架构 / 报告真相；不以 PR merged 代替
-  close。SAT 项目的 `BACKLOG` done 行保留并更新状态，不删除（本项目 override）；外部
-  项目按其原生工作项约定。
+- 同步项目工作项 / feature doc / BACKLOG、架构 / 报告真相；不以 PR merged 代替 close。
+  项目 BACKLOG 的 done 行保留并更新状态，不删除（默认项目结构）；显式 opt-out 项目按
+  其原生工作项约定。
+
+### 7.8 项目隔离与记忆
+
+- 每个项目有稳定 projectId（git 逻辑身份 + 子路径；同一 repo 的 worktree 共享项目身份，
+  monorepo 子目录各自独立；非 git 目录按 canonical path）。
+- 每个项目使用独立记忆库：安装自身项目沿用 `dataDir/memory.db`（保留既有 F109 数据与
+  Hub 记忆页连续性），外部项目使用 `dataDir/projects/<projectId>/memory.db`；索引当前
+  项目 docs、归属该项目的 thread messages 与 sealed sessions。索引根：安装自身项目取
+  `installationRoot` 当前 checkout；外部项目取项目主 checkout，避免 linked worktree 产生
+  重复 workspace。
+- `search_evidence` / `memory_read` / `list_recent` 默认只读当前 thread 所属项目；
+  跨项目 anchor 不可读；没有「全局混搜」默认路径。Durable knowledge 写 `docs/lessons/`
+  或 feature doc，由索引回读。
+- 项目 F 编号、docs、记忆与 runtime 状态都按项目隔离；不得把项目 A 的文档、F 编号、
+  thread 记忆或凭证带入项目 B。
 
 ## 8. 命令入口
 

@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import type { StoredMessage, TaskItem, Thread } from "@superagentteam/shared/types";
 import type { Coverage, EvidenceHit, EvidenceKind, RetrievalTrigger } from "./contract.ts";
-import { type MemoryDatabase, openMemoryDatabase, resolveMemoryDatabasePath } from "./database.ts";
+import { type MemoryDatabase, openMemoryDatabase } from "./database.ts";
+import { resolveProjectMemoryScope } from "./project-scope.ts";
 import { MemoryRecall } from "./recall.ts";
 import { buildTriggerRequest } from "./triggers.ts";
 
@@ -47,6 +48,7 @@ export interface MemoryCueServiceDeps {
 	readonly controlDb: DatabaseSync;
 	readonly dataDir?: string;
 	readonly memoryDbPath?: string;
+	readonly installationRoot?: string;
 	readonly clock?: () => number;
 }
 
@@ -199,7 +201,13 @@ export class MemoryCueService {
 			if (!cueInput) return null;
 			let path: string;
 			try {
-				path = this.deps.memoryDbPath ?? resolveMemoryDatabasePath({ dataDir: this.deps.dataDir });
+				const scope = resolveProjectMemoryScope(input.thread.projectPath, {
+					dataDir: this.deps.dataDir,
+					memoryDbPath: this.deps.memoryDbPath,
+					installationRoot: this.deps.installationRoot,
+				});
+				if (!scope) return null;
+				path = scope.dbPath;
 			} catch {
 				return null;
 			}

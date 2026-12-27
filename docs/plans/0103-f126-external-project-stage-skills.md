@@ -1,6 +1,6 @@
 ---
 title: "F126 实施计划 — 外部项目 SOP stage skills 项目化"
-status: in-progress
+status: done
 created: 2026-12-27
 updated: 2026-12-27
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -64,4 +64,8 @@ dogfood 前必须消除这层冲突。
 - W1 / W2：完成（feature doc / plan / BACKLOG / README、守卫测试 RED→GREEN、13 个 skill/ref 文件
   项目化；`check:sop-doc-sync` / `check:sop-definitions` / `check:doc-index` / `test:scripts` 142 /
   skills 18 / `build:offline` 全绿）。
-- W3：待非作者 review / merge / post-merge CI / 隔离 dogfood 栈构建验证 / closeout。
+- W3：完成 — 砚砚 exact-HEAD approve（`c863e1052ebd`）；base 前进 PR #619 后按 merge-gate
+  continuity 合并 base（`0ef03e65a444`，authored patch 同 hash、base delta 零交集、targeted 复验
+  143/143），author 留痕 PR comment `#issuecomment-8116423118`；PR #626 merged
+  `6fa2336cbe28`；PR CI `52083833047` / `52084854731` + post-merge CI `52085903704` 均 7/7 绿；
+  隔离栈 3210/3211 health / web / mission-hub 200 并停止；F126 工位已释放；closeout 文档已同步。

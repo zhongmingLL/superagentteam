@@ -487,6 +487,7 @@ describe("F082 semantic trajectory", () => {
 					timestamp: T0 + 100,
 					content: "",
 					sections: { preamble: "PI_PREAMBLE", addendum: "<addendum>\nSAT L0 v1\n</addendum>" },
+					toolsAdded: [{ name: "read", description: "Read file contents" }],
 				},
 			}),
 			...filler,
@@ -514,6 +515,8 @@ describe("F082 semantic trajectory", () => {
 		const prompt = detail.agents[0]!.systemPrompt!;
 		expect(prompt.truncated).toBe(true);
 		expect(prompt.sections.find((section) => section.id === "addendum")?.text).toContain("SAT L0 v1");
+		expect(detail.agents[0]!.tools?.[0]?.name).toBe("read");
+		expect(detail.agents[0]!.toolsTruncated).toBe(true);
 	});
 
 	it("replays effective tool declarations from the system transcript up to the turn end", () => {

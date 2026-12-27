@@ -328,9 +328,9 @@ function boundSystemPrompt(
 	return { capturedAt: accumulator.capturedAt, content, sections, truncated };
 }
 
-function boundTools(accumulator: SystemPromptAccumulator): PiToolReplay | undefined {
+function boundTools(accumulator: SystemPromptAccumulator, readTruncated: boolean): PiToolReplay | undefined {
 	if (accumulator.tools.size === 0) return undefined;
-	let truncated = false;
+	let truncated = readTruncated;
 	let budget = MAX_TOOLS_TOTAL_CHARS;
 	const tools: PiToolDeclaration[] = [];
 	for (const [name, raw] of accumulator.tools) {
@@ -447,7 +447,7 @@ export function readPiTranscript(
 		events.sort((a, b) => a.at - b.at);
 		const readTruncated = lines.length > MAX_LINES;
 		const systemPrompt = boundSystemPrompt(systemPromptAccumulator, readTruncated);
-		const tools = boundTools(systemPromptAccumulator);
+		const tools = boundTools(systemPromptAccumulator, readTruncated);
 		return {
 			status: "ok",
 			events,

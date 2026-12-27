@@ -78,7 +78,8 @@ operator 2026-12-27 追问：`tools` 系统提示段只有 pi 内置 4 个（rea
       system 消息的 `toolsAdded` / `toolsRemoved` 按 pi `getCurrentTools` 语义重放（先 removed 后 added；
       同名更新保持首次声明位置），只取 turn 结束前生效的状态。
 - [ ] AC-2：有界：单工具 description ≤4k、parameters JSON ≤8k（超出转 `{truncated:true,preview}` 并标
-      `truncated=true`）、总量 ≤128k（超出截停并置 `toolsTruncated=true`）；未知形状忽略。
+      `truncated=true`）、总量 ≤128k（超出截停并置 `toolsTruncated=true`）；5000 行读截断同样传导
+      `toolsTruncated=true`；未知形状忽略。
 - [ ] AC-3：Hub `TrajectoryPane` 新增「工具声明」折叠块（数量、来源 label、逐工具展开描述与参数 schema、
       截断 chip）；真实 post-F091 会话可看到 4 内置 + 39 SAT。
 - [ ] AC-4：无工具声明时不渲染块；list API 不变；不写日志/telemetry。

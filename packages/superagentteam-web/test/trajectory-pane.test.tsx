@@ -62,12 +62,24 @@ const DETAIL_INVOCATION: InvocationTrajectory = {
 	usage: { input: 30, output: 10, reasoning: 4, totalTokens: 44, costTotal: 0.0004 },
 };
 
+const SYSTEM_PROMPT = {
+	text: "PI_PREAMBLE\n\nSAT L0 身份：宪宪",
+	sections: [
+		{ id: "preamble", text: "PI_PREAMBLE" },
+		{ id: "addendum", text: "SAT L0 身份：宪宪" },
+	],
+	capturedAt: 1150,
+	contentHash: "sha256-full-prompt",
+	satL0Hash: "sha256-satl0",
+};
+
 const DETAIL: InvocationTrajectoryDetail = {
 	invocation: DETAIL_INVOCATION,
 	agents: [
 		{
 			...SUMMARY.agents[0]!,
 			usage: { input: 30, output: 10, reasoning: 4, totalTokens: 44, costTotal: 0.0004 },
+			systemPrompt: SYSTEM_PROMPT,
 			steps: [
 				{
 					kind: "model",
@@ -234,6 +246,8 @@ describe("F082 TrajectoryPane", () => {
 				"superagentteam-tdd": "2".repeat(64),
 			},
 			stageHint: "impl",
+			systemPromptRevision: "sha256-satl0",
+			builtSystemPromptRevision: "sha256-satl0",
 		};
 		const detail: InvocationTrajectoryDetail = {
 			...DETAIL,
@@ -258,11 +272,138 @@ describe("F082 TrajectoryPane", () => {
 		expect(block).toHaveTextContent("role · coder");
 		expect(block).toHaveTextContent("stage · impl");
 		expect(block).toHaveTextContent("role overlay");
+		expect(block).toHaveTextContent("system prompt");
 		expect(block).toHaveTextContent("base 2");
 		expect(block).toHaveTextContent("sop 1");
 		expect(block).toHaveTextContent("task 0");
 		expect(block).toHaveTextContent("技能与哈希（2）");
 		expect(block).toHaveTextContent("superagentteam-tdd");
+	});
+
+	it("shows the effective system prompt sections and compares the SAT L0 hash with the injected revision", async () => {
+		const revision = "sha256-satl0";
+		const detail: InvocationTrajectoryDetail = {
+			...DETAIL,
+			agents: [
+				{
+					...DETAIL.agents[0]!,
+					sopTrace: {
+						sopDefinitionId: "development",
+						sopVersion: "0.13.0",
+						sopRevision: "d".repeat(64),
+						actingRole: "coder",
+						agentSopDefinitionId: "development",
+						agentSopRoleId: "coder",
+						promptPlanHash: "a".repeat(64),
+						roleBasePromptHash: null,
+						roleOverlayHash: null,
+						planHash: "e".repeat(64),
+						baseSkillIds: [],
+						sopSkillIds: [],
+						taskSkillIds: [],
+						skillContentHashes: {},
+						systemPromptRevision: revision,
+						builtSystemPromptRevision: revision,
+					},
+				},
+			],
+		};
+		render(
+			<TrajectoryPane
+				threadId="thread:1"
+				api={fakeApi({ invocations: [SUMMARY], scannedInvocations: 1, truncated: false }, detail)}
+				agentLabel={(id) => labels[id] ?? id}
+			/>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /Agent a1/ }));
+		const block = await screen.findByTestId("trajectory-system-prompt");
+		expect(block).toHaveTextContent("系统提示词");
+		expect(block).toHaveTextContent("2 段");
+		expect(block).toHaveTextContent("SAT L0 与注入 revision 一致");
+		expect(block).toHaveTextContent("SAT L0（追加）");
+		expect(block).toHaveTextContent("PI_PREAMBLE");
+		expect(block).toHaveTextContent("SAT L0 身份：宪宪");
+		expect(block).toHaveTextContent("复制完整提示词");
+	});
+
+	it("flags a mismatch between the transcript SAT L0 and the injected revision", async () => {
+		const detail: InvocationTrajectoryDetail = {
+			...DETAIL,
+			agents: [
+				{
+					...DETAIL.agents[0]!,
+					sopTrace: {
+						sopDefinitionId: "development",
+						sopVersion: "0.13.0",
+						sopRevision: "d".repeat(64),
+						actingRole: "coder",
+						agentSopDefinitionId: "development",
+						agentSopRoleId: "coder",
+						promptPlanHash: "a".repeat(64),
+						roleBasePromptHash: null,
+						roleOverlayHash: null,
+						planHash: "e".repeat(64),
+						baseSkillIds: [],
+						sopSkillIds: [],
+						taskSkillIds: [],
+						skillContentHashes: {},
+						systemPromptRevision: "sha256-other",
+					},
+				},
+			],
+		};
+		render(
+			<TrajectoryPane
+				threadId="thread:1"
+				api={fakeApi({ invocations: [SUMMARY], scannedInvocations: 1, truncated: false }, detail)}
+				agentLabel={(id) => labels[id] ?? id}
+			/>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /Agent a1/ }));
+		expect(await screen.findByTestId("trajectory-system-prompt")).toHaveTextContent(
+			"SAT L0 与注入 revision 不一致",
+		);
+	});
+
+	it("notes the missing system prompt body when only a revision was recorded", async () => {
+		const revision = `sha256-${"f".repeat(64)}`;
+		const detail: InvocationTrajectoryDetail = {
+			...DETAIL,
+			agents: [
+				{
+					...DETAIL.agents[0]!,
+					systemPrompt: undefined,
+					sopTrace: {
+						sopDefinitionId: "development",
+						sopVersion: "0.13.0",
+						sopRevision: "d".repeat(64),
+						actingRole: "coder",
+						agentSopDefinitionId: "development",
+						agentSopRoleId: "coder",
+						promptPlanHash: "a".repeat(64),
+						roleBasePromptHash: null,
+						roleOverlayHash: null,
+						planHash: "e".repeat(64),
+						baseSkillIds: [],
+						sopSkillIds: [],
+						taskSkillIds: [],
+						skillContentHashes: {},
+						systemPromptRevision: revision,
+					},
+				},
+			],
+		};
+		render(
+			<TrajectoryPane
+				threadId="thread:1"
+				api={fakeApi({ invocations: [SUMMARY], scannedInvocations: 1, truncated: false }, detail)}
+				agentLabel={(id) => labels[id] ?? id}
+			/>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /Agent a1/ }));
+		const note = await screen.findByTestId("trajectory-system-prompt-missing");
+		expect(note).toHaveTextContent("系统提示词正文未记录");
+		expect(note.querySelector("code")).toHaveAttribute("title", revision);
 	});
 
 	it("shows empty and error states", async () => {

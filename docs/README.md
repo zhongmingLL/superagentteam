@@ -140,7 +140,7 @@ updated: 2026-12-14
 | [`features/F079-composer-mentions-images.md`](features/F079-composer-mentions-images.md) | F079：Composer @ mention picker + image attachments |
 | [`features/F080-message-actions.md`](features/F080-message-actions.md) | F080：Message actions — select / reply / branch / delete / more |
 | [`features/F081-trajectory-ux.md`](features/F081-trajectory-ux.md) | F081：Trajectory UX v2 — 独立 Workspace 入口 + 消息气泡轨迹 + 可读调用 |
-| [`features/F082-trajectory-semantic.md`](features/F082-trajectory-semantic.md) | F082：Trajectory v3 — session/token context + semantic model/tool timeline |
+| [`features/F082-trajectory-semantic.md`](features/F082-trajectory-semantic.md) | F082：Trajectory v3 — session/token context + semantic model/tool timeline；F082.1（in_progress）轨迹详情 agent system prompt 观察 |
 | [`features/F083-workspace-artifacts-center.md`](features/F083-workspace-artifacts-center.md) | F083：Workspace 产物中心（当前会话/全局、下载、跳源、在文件系统打开） |
 | [`features/F084-thread-sidebar-clowder-parity.md`](features/F084-thread-sidebar-clowder-parity.md) | F084：Thread sidebar & new conversation Clowder parity（项目分组/折叠、新建对话项目选择/置顶/默认 Agent、去 tab 蓝条；follow-up #3：两行 thread 行/统一顶栏/PROJECTS 工具条） |
 | [`features/F085-thread-ui-follow-up.md`](features/F085-thread-ui-follow-up.md) | F085：F084 follow-up #1（文件夹浏览选择项目、会话行去路径、tab 细蓝边框、上滚自动加载历史） |

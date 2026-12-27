@@ -104,6 +104,21 @@ function shortHash(value: string): string {
 	return value.length > 10 ? `${value.slice(0, 10)}…` : value;
 }
 
+const SYSTEM_PROMPT_SECTION_LABEL: Record<string, string> = {
+	preamble: "基础提示词（pi）",
+	tools: "工具",
+	rules: "规则",
+	docs: "pi 文档",
+	skills: "技能",
+	cwd: "工作目录",
+	project_context: "项目上下文",
+	addendum: "SAT L0（追加）",
+};
+
+function systemPromptSectionLabel(id: string): string {
+	return SYSTEM_PROMPT_SECTION_LABEL[id] ?? id;
+}
+
 /** F111: per-turn SOP / skill / hash audit block (ids and hashes only). */
 function SopTraceBlock({ trace }: { trace: SopTurnTrace }) {
 	const skillHashes = Object.entries(trace.skillContentHashes);
@@ -143,6 +158,16 @@ function SopTraceBlock({ trace }: { trace: SopTurnTrace }) {
 						role overlay <code>{shortHash(trace.roleOverlayHash)}</code>
 					</span>
 				) : null}
+				{trace.systemPromptRevision ? (
+					<span title={trace.systemPromptRevision}>
+						system prompt <code>{shortHash(trace.systemPromptRevision)}</code>
+					</span>
+				) : null}
+				{trace.builtSystemPromptRevision && trace.builtSystemPromptRevision !== trace.systemPromptRevision ? (
+					<span title={trace.builtSystemPromptRevision}>
+						built prompt <code>{shortHash(trace.builtSystemPromptRevision)}</code>
+					</span>
+				) : null}
 			</div>
 			<div className="st-trajectory-sop-skills">
 				<span>base {trace.baseSkillIds.length}</span>
@@ -163,6 +188,98 @@ function SopTraceBlock({ trace }: { trace: SopTurnTrace }) {
 				) : null}
 			</div>
 		</div>
+	);
+}
+
+/** F082.1: system prompt the agent/model actually saw, replayed from the pi session transcript. */
+function SystemPromptBlock({ agent }: { agent: TrajectoryAgent }) {
+	const prompt = agent.systemPrompt;
+	const injectedRevision = agent.sopTrace?.systemPromptRevision;
+	const builtRevision = agent.sopTrace?.builtSystemPromptRevision;
+	const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+	const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (timerRef.current) clearTimeout(timerRef.current);
+		};
+	}, []);
+
+	if (!prompt) {
+		if (!injectedRevision && !builtRevision) return null;
+		return (
+			<p className="st-trajectory-system-prompt-note" data-testid="trajectory-system-prompt-missing">
+				系统提示词正文未记录（pi 会话转录不可用或无 system 消息）
+				{injectedRevision ? (
+					<>
+						{" · 注入 revision "}
+						<code title={injectedRevision}>{shortHash(injectedRevision)}</code>
+					</>
+				) : null}
+			</p>
+		);
+	}
+
+	const revisionMatch =
+		injectedRevision && prompt.satL0Hash
+			? prompt.satL0Hash === injectedRevision
+				? "match"
+				: "mismatch"
+			: undefined;
+	const copyPrompt = async (): Promise<void> => {
+		const ok = await copyText(prompt.text);
+		setCopyState(ok ? "copied" : "failed");
+		if (timerRef.current) clearTimeout(timerRef.current);
+		timerRef.current = setTimeout(() => setCopyState("idle"), 1600);
+	};
+
+	return (
+		<details className="st-trajectory-system-prompt" data-testid="trajectory-system-prompt">
+			<summary className="st-trajectory-system-prompt-head">
+				<span className="st-trajectory-role">系统提示词</span>
+				<span className="st-trajectory-system-prompt-meta">
+					{prompt.sections.length} 段 · {prompt.text.length} 字
+				</span>
+				{injectedRevision ? (
+					<code className="st-trajectory-system-prompt-rev" title={injectedRevision}>
+						rev {shortHash(injectedRevision)}
+					</code>
+				) : null}
+				{revisionMatch ? (
+					<span className={`st-trajectory-system-prompt-match is-${revisionMatch}`}>
+						{revisionMatch === "match" ? "SAT L0 与注入 revision 一致" : "SAT L0 与注入 revision 不一致"}
+					</span>
+				) : null}
+				{prompt.truncated ? <span className="st-trajectory-sop-chip is-warn">已截断</span> : null}
+			</summary>
+			<div className="st-trajectory-system-prompt-body">
+				<button type="button" className="st-link-button" onClick={() => void copyPrompt()}>
+					{copyState === "copied"
+						? "已复制完整提示词"
+						: copyState === "failed"
+							? "复制失败，请手动选择"
+							: "复制完整提示词"}
+				</button>
+				{prompt.sections.map((section) => (
+					<details
+						key={section.id}
+						className="st-trajectory-system-prompt-section"
+						open={section.id === "addendum"}
+					>
+						<summary>
+							<span className="st-trajectory-system-prompt-section-title">
+								{systemPromptSectionLabel(section.id)}
+							</span>
+							<code>{section.id}</code>
+							<span className="st-trajectory-system-prompt-section-meta">
+								{section.text.length} 字{section.truncated ? " · 已截断" : ""}
+							</span>
+						</summary>
+						<pre>{section.text}</pre>
+					</details>
+				))}
+			</div>
+		</details>
 	);
 }
 
@@ -741,6 +858,7 @@ function AgentTimeline({
 			</header>
 			)}
 			{agent.sopTrace ? <SopTraceBlock trace={agent.sopTrace} /> : null}
+			<SystemPromptBlock agent={agent} />
 			{hideHeader && agent.transcript !== "pi_session" ? (
 				<p className="st-trajectory-fallback-note">
 					{agent.transcript === "unavailable"

@@ -2,17 +2,119 @@
 feature_ids: [superagentteam/F082]
 related_features: [superagentteam/F059, superagentteam/F081, superagentteam/F054, superagentteam/F055]
 title: "F082: Trajectory v3 — session/token context + semantic model/tool timeline"
-status: implemented
+status: in_progress
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: ["砚砚 (Maine Coon/GLM 5.3 Flash)"]
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-27
 architecture_cell: "observability"
 map_delta: "update required"
 source_decision: "operator 2026-12-05: 轨迹每一项信息太简略；要 session chain 编号/ID/消息数；单 agent 轨迹缺 tokens；轨迹应是 user → 模型输出 → 工具调用（含输入/结果/来源/耗时，可折叠）→ 模型输出 → 结束。参考 Clowder。"
 ---
 
 # F082: Trajectory v3
+
+> **Reopened 2026-12-27（F082.1）** — operator：不同 agent 现在有不同 system prompt（F091/F093 per-agent L0），
+> 轨迹详情需要能看到每个 agent 实际拿到的 system prompt。状态回到 `in_progress`；范围见下方
+> 「F082.1 follow-up」。
+
+## F082.1 follow-up（2026-12-27 重开）：Agent system prompt 观察
+
+### Why
+
+F082 的语义轨迹能看工具/模型输出/token 与 F111 的 `sopTrace`（hash/role/stage），但 operator 看不到
+**模型实际收到的 system prompt**。F091/F093 之后每个 agent 的 system prompt 因身份 / profile / SOP role /
+stage / 技能不同而不同，operator 需要直接观察它们，而不是只看 revision hash。
+
+一手数据已经存在：pi 会把 `role:"system"` 消息（带结构化 `sections` 补丁）持久化进 session JSONL，
+其中 `addendum` 就是 SAT L0（F091 `--append-system-prompt` 的注入文本，被 pi 包成
+`<addendum>…</addendum>`）。本 follow-up 只做只读重放，不新增存储，不重建历史 prompt。
+
+### 用户结果
+
+- 轨迹详情每个 agent 多一个「系统提示词」折叠块：展开看到模型实际看到的完整 system prompt，
+  按 pi 的 section 展示（基础提示词 / 工具 / 规则 / pi 文档 / 技能 / 工作目录 / SAT L0）；SAT L0 默认展开，
+  支持复制完整提示词。
+- 头部显示注入 revision（`sopTrace.systemPromptRevision`），并把 SAT L0 解包后的 sha256 与它对比
+  （一致 / 不一致）；`SopTraceBlock` 同时显示 system prompt revision（有 built / actual 差异时都显示）。
+- 无会话转录时只显示「系统提示词正文未记录」+ 已知 revision；不伪造、不按当前配置重建历史 prompt。
+- 列表 API 不加负（system prompt 只在 `GET /api/invocation-trajectory` 详情返回）。
+
+### 验收标准
+
+- [x] AC-1：`GET /api/invocation-trajectory` 的 `agents[]` 返回 `systemPrompt`
+      （`sections` / `text` / `capturedAt` / `contentHash` / `satL0Hash`）：从 pi session JSONL 的
+      `role:"system"` 消息按 pi `getCurrentSystemMessage` 语义重放（content 追加、sections 按名 patch、
+      null 删除），只取 turn 结束前生效的状态；早于事件窗口的 system 消息也参与重放。
+- [x] AC-2：重放有界（单 section ≤12k、总 prompt ≤32k），截断时 `truncated=true` 且不输出 `satL0Hash`；
+      未知形状忽略；路径约束沿用 F082。
+- [x] AC-3：Hub `TrajectoryPane` 每个 agent 显示「系统提示词」块（默认折叠、SAT L0 section 默认展开）；
+      显示注入 revision 与 SAT L0 hash 对比；`SopTraceBlock` 显示 system prompt revision。
+- [x] AC-4：transcript 不可用 / 无 system 消息时诚实降级（只显示 revision 或省略），不重建 prompt；
+      list API 负载不变（`systemPrompt` 仅在 detail 的 `TrajectoryAgent`）。
+- [ ] AC-5：daemon unit + real-worker fullstack + web unit + E2E + build/check 全绿；独立 review 覆盖最终 HEAD。
+
+### AC-E2E（F082.1）
+
+- B: `packages/superagentteam-daemon/test/f059-trajectory-api.test.ts` — real pi worker + mock provider：
+  session JSONL 的 `<addendum>` 解包后 sha256 == `sopTrace.systemPromptRevision`；`f082-trajectory-semantic.test.ts`
+  覆盖重放 / null 删除 / turn 后 patch 排除 / 截断。
+- U: `packages/superagentteam-web/test/trajectory-pane.test.tsx`（系统提示词块、SAT L0 hash 一致/不一致、
+  缺正文降级、SOP hash 行）+ `e2e/tests/f082-trajectory-semantic.spec.ts`（隔离栈 fixture system message + patch）。
+- P: `docs/design/F082/f082-system-prompt-1440.png`、`docs/design/F082/f082-system-prompt-390.png`
+  （隔离 E2E 栈 3202/3203 实机截图，1440/390，无溢出）。
+
+### 范围
+
+- shared：`TrajectorySystemPrompt` / `TrajectorySystemPromptSection`；`TrajectoryAgent.systemPrompt?`。
+- daemon：`domains/trajectory/pi-session.ts` 重放 system message sections；`semantic.ts` 组装 DTO、
+  计算 `contentHash` / 解包 `satL0Hash`；不改 API 路由签名、不改 list 投影。
+- web：`TrajectoryPane` 新增 `SystemPromptBlock`；`SopTraceBlock` 补 system prompt revision。
+- E2E：F059 Trajectory fixture 增加 system 消息 + patch；F082 E2E 断言系统提示词块。
+
+### 非目标
+
+- 不按当前 builder / 配置重建历史 prompt（会与当时实际注入不一致）。
+- 不做 user prompt / 工具结果 / raw JSONL 全文 X-Ray；不做跨 thread 全局轨迹。
+- 不写第二存储、不加 DB migration；不改 system prompt 组装（F091/F093）。
+- 不把 prompt 正文写进日志 / telemetry（strict allowlist 不变）。
+
+### 风险
+
+- **隐私**：prompt 正文只在 owner-scoped 的 invocation detail 返回；不进日志/telemetry。
+- **hash 对比误报**：pi 给 section 加 XML wrapper；`satL0Hash` 必须对解包后的文本求值。
+- **大 payload**：历史 prompt 可能超长；按 section/总量截断并显式标记 `truncated`。
+- **旧会话**：F091 之前的 session 没有 `addendum`；系统提示词块只展示当时的基础 prompt，不声称存在 SAT L0。
+
+### 验证
+
+- daemon：`f082-trajectory-semantic`（重放 / null 删除 / 事后 patch 排除 / 截断）、`f059-trajectory-api`
+  （真实 worker + mock provider：session JSONL 的 `addendum` 解包 hash == `sopTrace.systemPromptRevision`）。
+- web：`test/trajectory-pane.test.tsx`（系统提示词块、SAT L0 hash 一致/不一致、缺正文降级、SOP hash 行）。
+- E2E：`e2e/tests/f082-trajectory-semantic.spec.ts`（fixture system 消息 + patch 渲染）。
+- 门禁：`npm run build:offline`、`npm run check`、daemon / web 相关测试。
+
+### 实现记录（2026-12-27）
+
+- 工位：`/home/ming/agent/codeteam-f082-system-prompt`，分支 `feat/f082.1-trajectory-system-prompt`，
+  base `origin/superagentteam-work` @ `079b39334`（F120 worktree，web 3202 / daemon 3203）。
+- 代码：
+  - shared `packages/superagentteam-shared/src/types/trajectory.ts`：`TrajectorySystemPrompt` /
+    `TrajectorySystemPromptSection` / `TrajectoryAgent.systemPrompt?`。
+  - daemon `domains/trajectory/pi-session.ts`：系统消息重放（content 追加、sections patch/null 删除，
+    仅取 turn 结束前状态；section ≤12k / 总 prompt ≤32k 截断保护）。
+  - daemon `domains/trajectory/semantic.ts`：`systemPrompt` DTO + `contentHash` + `satL0Hash`
+    （pi XML `<addendum>…</addendum>` 解包后再对账 `SopTurnTrace.systemPromptRevision`）。
+  - web `TrajectoryPane`：`SystemPromptBlock`（默认折叠、SAT L0 默认展开、复制全文、revision 对比）+
+    `SopTraceBlock` system prompt revision；`global.css` 样式。
+- 验证（本工位 fresh run）：
+  - `NODE_ENV=development npm run build:offline`：exit 0。
+  - `NODE_ENV=development npm run check`：exit 0（biome / doc-index / sop / ts-imports / tsc / web / browser-smoke）。
+  - daemon 全量：**183 files passed / 4 skipped（187）**，**1202 tests passed / 5 skipped**。
+  - web 全量：**74 files / 438 tests passed**。
+  - F082 E2E（`e2e/tests/f082-trajectory-semantic.spec.ts`）：1/1 passed（隔离栈 3202/3203/3205）。
+  - 隔离栈 1440/390 实机截图：`docs/design/F082/f082-system-prompt-*.png`。
+- 独立 review / PR / 合并：待填。
 
 ## Why
 
@@ -73,7 +175,8 @@ SAT 的 canonical 数据已经足够：
 ## 非目标
 
 - 不持久化新的 stream segment 表；pi transcript 已是 canonical provider transcript。
-- 不做 raw JSONL 全文查看器、prompt X-Ray、跨 thread 全局轨迹。
+- 不做 raw JSONL 全文查看器、user prompt / 工具结果全文 X-Ray、跨 thread 全局轨迹。
+  （2026-12-27 F082.1 起：agent system prompt 观察纳入范围，见上方 follow-up。）
 - 不做控制面（重试/取消/接管）。
 - 不改变工具执行语义；来源是按工具名的展示映射。
 

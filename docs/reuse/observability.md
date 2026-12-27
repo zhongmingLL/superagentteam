@@ -76,6 +76,10 @@ updated: 2026-10-29
   invocation/turn/attempt/messages canonical 账本投影 input→dispatch→turn→
   tool→terminal→response；Workspace「轨迹」tab；不复制 raw events、不内联
   tool args/result；F055 raw traces/metrics/logs 继续是 raw 面。
+- **F082 / F082.1 轨迹语义与 system prompt（2026-12-05 / 2026-12-27）**：
+  `/api/invocation-trajectory` 从 pi session JSONL 投影模型/工具交错与 token（F082）；
+  F082.1 重放 `role:"system"` sections 展示 agent 实际 system prompt（SAT L0 解包 hash
+  对账 `sopTrace.systemPromptRevision`）；仍只读、无第二 store。
 
 ## 风险与回滚
 

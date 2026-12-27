@@ -20,6 +20,14 @@ test("F082 shows session/token context and an interleaved model/tool timeline", 
 	await expect(rail.getByText(/输入 30 · 输出 10/).first()).toBeVisible();
 	await expect(rail.getByText("我先看下目录。")).toBeVisible();
 	await expect(rail.getByText("思考过程")).toBeVisible();
+
+	const promptBlock = rail.getByTestId("trajectory-system-prompt");
+	await expect(promptBlock).toBeVisible();
+	await promptBlock.locator("summary").first().click();
+	await expect(promptBlock.getByText("SAT L0（追加）")).toBeVisible();
+	await expect(promptBlock.getByText("SAT L0 — F082 E2E 系统提示词")).toBeVisible();
+	await promptBlock.getByText("规则", { exact: true }).click();
+	await expect(promptBlock.getByText("F082 PI_RULES_V2")).toBeVisible();
 	await expect(rail.getByText("工具调用 2 条")).toBeVisible();
 
 	await rail.getByRole("button", { name: /工具调用 2 条/ }).click();

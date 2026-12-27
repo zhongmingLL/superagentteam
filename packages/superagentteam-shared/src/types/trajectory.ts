@@ -76,8 +76,32 @@ export interface TrajectoryAgentSummary {
 	sopTrace?: SopTurnTrace | null;
 }
 
+/** F082.1: one section of the effective system prompt recorded in the pi session transcript. */
+export interface TrajectorySystemPromptSection {
+	/** pi system message section name (preamble, tools, rules, docs, skills, cwd, addendum, ...). */
+	id: string;
+	text: string;
+	truncated?: boolean;
+}
+
+/** F082.1: effective system prompt replayed from the pi session transcript for one agent turn. */
+export interface TrajectorySystemPrompt {
+	/** Rendered prompt text in pi's replay order (content first, then sections joined by blank lines). */
+	text: string;
+	sections: TrajectorySystemPromptSection[];
+	/** Timestamp of the latest system message that established this prompt state. */
+	capturedAt: number;
+	/** sha256 of the rendered prompt text. */
+	contentHash: string;
+	/** sha256 of the SAT L0 addendum section; comparable with SopTurnTrace.systemPromptRevision. */
+	satL0Hash?: string;
+	truncated?: boolean;
+}
+
 export interface TrajectoryAgent extends TrajectoryAgentSummary {
 	steps: TrajectoryStep[];
+	/** F082.1: effective system prompt observed in the pi session transcript; absent when unavailable. */
+	systemPrompt?: TrajectorySystemPrompt;
 }
 
 export interface InvocationTrajectory {

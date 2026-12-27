@@ -409,9 +409,11 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
 - **G1 评论轮次**：`scripts/superagentteam/cloud-review.mjs` 增 `round` / `runId` 与
   marker `<!-- sat-cloud-review:v1 head=<sha> base=<sha> round=<n> -->`；同 `(head, round)`
   更新原 comment，新 round 追加新 comment；缺 `CLOUD_REVIEW_ROUND` 时从已有 bot marker 推导。
-- **Provider 配置**：workflow 把 `vars.CLOUD_REVIEW_TEMPERATURE` 传给 `cloud-review.mjs`
-  （0–2，默认 0；不设即保持 F122 的 temperature 0）。用于兼容只接受固定 temperature 的模型
-  （如 Kimi `k3.2-flash` 需 1），不写死模型名。
+- **Provider 配置（2026-12-27，live dogfood）**：repo Actions 已配置 Secret `CLOUD_REVIEW_API_KEY`；
+  Variables `CLOUD_REVIEW_API_URL=https://api.kimi.com/coding/v1`、`CLOUD_REVIEW_MODEL=k3.2-flash`、
+  `CLOUD_REVIEW_TEMPERATURE=1`（该模型只接受 temperature 1）。workflow 把
+  `vars.CLOUD_REVIEW_TEMPERATURE` 传给 `cloud-review.mjs`（0–2，默认 0；不设即保持 F122 的
+  temperature 0），不写死模型名。
 - **G2 解析与状态**：shared `CloudReviewResultV1` / `PrCloudReviewState`（`packages/superagentteam-shared/src/types/cloud-review.ts`）；
   daemon parser `packages/superagentteam-daemon/src/domains/cloud-review/parse.ts` 严格校验
   bot / marker / exact head / base / schema / verdict-findings / round；PR tracking 写
@@ -444,9 +446,10 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
     complete / approved / 无 blocking P1/P2 / round < 5 才可作独立源，否则回本地 reviewer）。
   - P3-3（记录）：`--override-seal` 的 operator-only 是约定；CLI 无技术区分，dispatch 权限由 GitHub
     权限兜底。
-  - **Live dogfood**：真实 provider（`CLOUD_REVIEW_API_KEY` / `CLOUD_REVIEW_MODEL`）尚未配置；建议
-    operator 配置后先真实触发一轮，验证 trigger→check→comment→parser→wait→merge-gate 消费，再让
-    第一个 PR 实际使用 D2=B 豁免本地 reviewer。
+  - **Live dogfood（2026-12-27）**：Actions 已配置 provider（见上）；首轮真实触发（PR #635 round 1）
+    走通 trigger → `Cloud Review` check（success）→ `github-actions[bot]` typed 评论（marker + JSON）
+    → 脚本 + daemon parser。PR tracking 自动投影 / wait 唤醒待 runtime 部署后再验（当前 live runtime
+    尚未包含 F124）；首个实际使用 D2=B 豁免本地 reviewer 的 PR 仍待确认。
 
 ---
 

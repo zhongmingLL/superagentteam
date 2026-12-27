@@ -84,8 +84,8 @@ triggers: ["收到 review", "review 反馈", "处理 finding", "receive review"]
 3. 按待判断的风险选截图 / 录屏 / DOM assertion；外观需要看画面时采图；
 4. 与设计稿有出入就标注差异。
 
-浏览器暂不可用时写清真实缺口，不假报操作通过。未合入改动的验证使用当前工位
-独立端口，不能拿 runtime `3005/3014` 冒充。
+浏览器暂不可用时写清真实缺口，不假报操作通过。未合入改动的验证使用当前工位 / 项目约定的隔离实例；
+SAT 项目不能拿 runtime `3005/3014` 冒充，外部项目按其 profile / runbook 的 dev / preview 实例。
 
 ## TAKEOVER 降级（同线程）
 

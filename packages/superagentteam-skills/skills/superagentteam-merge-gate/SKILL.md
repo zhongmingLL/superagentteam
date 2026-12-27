@@ -6,6 +6,15 @@ triggers: ["合入", "merge", "准备 merge", "merge gate", "PR 合入"]
 
 # Merge Gate：合入前的证据与授权
 
+## 项目边界（先做）
+
+先读项目根的 `superagentteam.project.yaml`（若有）与 `AGENTS.md`：
+
+- 分支 / base / protected / checks / merge command / review authority 以项目 profile 与项目原生规则为准。
+- `superagentteam-work` base、SAT 7 项 checks、`gh pr merge --merge`、`cloud-review` workflow、runtime 3005/3014 是 **SAT 仓库默认值**，只在目标项目是 SAT 仓库或 profile / AGENTS 明确指定时使用。
+- 外部项目：用 profile `vcs.defaultBranch` / `protectedBranches`、项目原生 CI / PR / review / canonical merge；不要把 SAT 的 base / checks / 分支保护套到外部项目。
+- local-only 任务（无 PR / 无远程）：允许本地分支 + local review verdict 覆盖 exact HEAD + 本地 merge，不强制 `gh pr`。
+
 合入不是“PR 开了就合”，也不是“review 说了 approve 就合”。先确认五条同时成立：
 
 1. PR / 变更说明写清五轴风险（行为 / 数据 / 安全 / 契约 / 不可逆），以及所选的验证和 review 来源。
@@ -20,13 +29,15 @@ triggers: ["合入", "merge", "准备 merge", "merge gate", "PR 合入"]
 
 ## 分支与检查
 
-- Feature 分支 target `superagentteam-work`；合入 `main` 是单独 release PR。
-- 受保护分支的必过检查以仓库真相源为准（当前 `changes` / `tests` / `verify` /
-  `e2e-browser` / `mcp-conformance` / `supply-chain` / `build-check-test`）；
-  `gh pr checks <n>` 必须全绿。
-- 不 force push、不改写 `main` / `superagentteam-work`、不绕过 hooks。
-- docs 变更可在可逆且保护规则允许时走短 PR / direct docs lane；不因此放宽
+- Feature 分支 target 项目 profile 的 `vcs.defaultBranch`（SAT 仓库是 `superagentteam-work`；外部项目用其默认分支）；合入 `main` / release 分支按项目规则。
+- 受保护分支的必过检查以项目 CI / 分支保护为准。SAT 仓库当前 checks 为 `changes` / `tests` /
+  `verify` / `e2e-browser` / `mcp-conformance` / `supply-chain` / `build-check-test`，
+  `gh pr checks <n>` 必须全绿；外部项目用其原生 checks。
+- 不 force push、不改写受保护分支 / 项目默认分支、不绕过 hooks。
+- docs 变更可在可逆且项目保护规则允许时走短 PR / direct docs lane；不因此放宽
   安全、身份、review、不可逆边界。
+- 外部项目如果存在原生 PR / CI / review authority（profile `review.mode=external-pr` 或 AGENTS 指定），
+  以项目为准；SAT 的 cloud-review workflow 仅当项目确实安装了同 workflow 时使用。
 
 ## Review provenance（exact HEAD，MS-MERGE-1/2）
 
@@ -37,7 +48,7 @@ triggers: ["合入", "merge", "准备 merge", "merge gate", "PR 合入"]
 - **MS-MERGE-2：** continuityProof。作者 delta / base 相关性 / targeted gate
   三者可证明时，机械派生物可桥接；语义 delta 回 active source。
 
-在 PR body 或 thread 消息里保留这份轻量记录（不新增运行时字段）：
+在 PR body 或 thread 消息 / 本地 evidence（local-only）里保留这份轻量记录（不新增运行时字段）：
 
 | 字段 | 内容 |
 |---|---|
@@ -68,11 +79,11 @@ triggers: ["合入", "merge", "准备 merge", "merge gate", "PR 合入"]
 
 | # | 检查 | 失败动作 |
 |---|---|---|
-| E1 | 当前 HEAD === PR `headRefOid` | 先 push 未推提交 / 重新核对 |
-| E2 | review 覆盖当前 HEAD，或有可证明 continuity。cloud review：读 PR tracking task 的 `automationState.cloudReview`（或同口径解析 `github-actions[bot]` comment），核对 `headSha === headRefOid`、`coverage === "complete"`、`verdict === "approved"`、`findingCounts.blocking === 0`、`sealed === false`（round < 5），并核对 `commentId` / `commentUrl` / `runId` provenance | 补 continuity / 重新触发 cloud review（`npm run cloud-review:trigger -- --pr N`），或回 active local reviewer |
+| E1 | 当前 HEAD === PR `headRefOid`（local-only 时 === 目标分支 HEAD） | 先 push 未推提交 / 重新核对 |
+| E2 | review 覆盖当前 HEAD，或有可证明 continuity。cloud review（SAT 项目且安装了 cloud-review workflow 时）：读 PR tracking task 的 `automationState.cloudReview`（或同口径解析 `github-actions[bot]` comment），核对 `headSha === headRefOid`、`coverage === "complete"`、`verdict === "approved"`、`findingCounts.blocking === 0`、`sealed === false`（round < 5），并核对 `commentId` / `commentUrl` / `runId` provenance | 补 continuity / 重新触发 cloud review（`npm run cloud-review:trigger -- --pr N`），或回 active local reviewer |
 | E3 | reviewer 非作者；`acceptedSourceRef` / `acceptedRevision` 闭合 | 补 provenance，不猜 |
 | E4 | verdict 为 approve；P1/P2 全关闭；P3 有 disposition | 先修 / 补处置 |
-| E5 | 风险匹配的验证已真实运行，命令、exit code、覆盖 claim 记录在 PR | 先跑受影响检查 |
+| E5 | 风险匹配的验证已真实运行，命令、exit code、覆盖 claim 记录在 PR / thread 消息 / 本地 evidence | 先跑受影响检查 |
 
 ## Review 循环纪律（MS-MERGE-3/4/5）
 
@@ -89,6 +100,8 @@ re-review → 新 report → SHA 又变。review 请求信在 reviewer 开审前
 外部 review，交本地有状态 reviewer 对最终 SHA 做 final review（核 pushback
 成立性 + 全 diff continuity），放行即 merge。未封板且满足 D2=B 条件时 cloud 结果可作
 独立源；命中封板后它不再是终局确权者，必须交本地有状态 reviewer。
+
+以下 cloud review workflow / CLI 为 SAT 仓库能力；外部项目若未安装同 workflow，按其 native CI / review 执行。
 
 当前 cloud source 为 `Cloud context-blind review`：canonical 触发是
 `npm run cloud-review:trigger -- --pr <owner/repo#N|url|number>`（返回 `triggered` /
@@ -146,13 +159,17 @@ git diff --check
 
 ```bash
 git status --short | rg '^.. [^/]+\.(png|jpe?g|webp|gif|webm|mp4|mov|wav|pdf|pen)$'
-git diff --name-only origin/superagentteam-work...HEAD | \
+# base 取项目 profile 的 vcs.defaultBranch（SAT 仓库 = superagentteam-work；外部项目 = 其默认分支）
+git diff --name-only "origin/<default-branch>...HEAD" | \
   rg '^[^/]+\.(png|jpe?g|webp|gif|webm|mp4|mov|wav|pdf|pen)$'
 ```
 
 有输出 → 先移到临时证据目录或正式归档目录，再继续。
 
 ## Feature / BACKLOG truth
+
+以下 SAT feature doc / BACKLOG / `check:doc-index` 规则仅适用于 `artifacts.model=sat-feature-index`
+项目（F123.2 默认）；`external|none` opt-out 项目按项目原生文档约定。
 
 合入前：
 
@@ -167,7 +184,9 @@ git diff --name-only origin/superagentteam-work...HEAD | \
   “发生了一次 merge”本身不是 truth delta，不制造空文档 commit。
 - 同步后复跑 `npm run check:doc-index`。
 
-## 合入方式（SAT canonical）
+## 合入方式（按项目 profile）
+
+**SAT 仓库 / `superagentteam-cli` 项目（GitHub PR）**：
 
 ```bash
 gh pr merge <n> --merge
@@ -180,6 +199,16 @@ gh pr view <n> --json state,mergeCommit,baseRefName,headRefOid
 - 合入后核对 merge commit、目标分支与 CI；`main` ≠ live。
 - 触及 runtime 加载面时，分开声明 `main=landed:<sha>` 与 `live=dormant|activated`；
   runtime 重启 / 激活是 operator hard gate，另走授权与 runbook。
+
+**外部项目 / 项目原生流程**：
+
+- 按项目 profile / AGENTS 的 canonical merge（GitHub PR、项目 CLI、受保护分支流程等）；不强制 SAT checks / `gh pr merge --merge`。
+- 外部项目 native PR / CI / review authority 优先；SAT local review 只作 workflow support。
+
+**local-only（无 PR / 无远程）**：
+
+- local review verdict 覆盖 exact HEAD 后，在目标分支用项目 / 本地约定 merge（如 `git merge --no-ff`），记录 base / branch / head / review verdict / merge commit。
+- 不得把 local-only merge 声称为 remote PR / CI 已验证；`main` / live 仍分开声明。
 
 ## Hotfix
 
@@ -204,8 +233,8 @@ gh pr view <n> --json state,mergeCommit,baseRefName,headRefOid
 
 ## 用户可见改动
 
-- 用户可见行为 / 布局 / 交互变化：作者在隔离工位或 alpha 的真实入口走关键
-  路径；不能拿 runtime `3005/3014` 冒充未合入改动的证据。
+- 用户可见行为 / 布局 / 交互变化：作者在隔离工位或 alpha / 项目约定的真实入口走关键
+  路径；SAT 仓库不能拿 runtime `3005/3014` 冒充未合入改动的证据，外部项目用其 dev / preview 实例。
 - 报告同时写清 `worktree/cwd` 与目标 URL；两者对不上 = 证据无效。
 - 视觉 / 可交互 claim 的 review 证据按风险选择截图、DOM assertion 或
   Playwright 输出，不把“缺截图”转成 operator 的劳动。
@@ -224,9 +253,13 @@ gh pr view <n> --json state,mergeCommit,baseRefName,headRefOid
 | 作者自己 merge 高风险 / hotfix | 非作者 review；merge 与 review 分离 |
 | 把 main 合入宣称 live | main / live 分开声明，激活另走授权 |
 | 用生产数据做第一次验收 | 隔离验收环境 |
-| 本地 squash + push + close | 用 `gh pr merge --merge` |
+| 本地 squash + push + close | SAT 仓库用 `gh pr merge --merge`；外部项目按项目 canonical merge / local-only 本地 merge |
 | 隐藏相关红灯 | 先修相关失败；已证实无关的失败交原 owner 并保留 |
 | 把 targeted 分类成功当验证通过 | targeted 只完成分类；按 Still owed 实跑检查 |
+| 把 SAT 的 `superagentteam-work` / 7 项 checks / cloud-review 套到外部项目 | 先读 profile / AGENTS，按项目原生 CI / review / merge |
+| local-only 也强制走远程 PR 检查 | local review 覆盖 exact HEAD 后本地 merge，并如实标注未走远程 |
+| 外部项目拿 SAT runtime 3005/3014 当验收 | 用项目自己的 dev / preview 实例 |
+| 外部项目强制 SAT feature doc / BACKLOG | 按 profile `artifacts.model`；opt-out 项目用项目原生文档 |
 
 ## Must-survive 对照（MS-MERGE-1..8）
 

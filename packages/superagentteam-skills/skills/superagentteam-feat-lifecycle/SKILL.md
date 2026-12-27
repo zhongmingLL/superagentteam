@@ -6,6 +6,13 @@ triggers: ["立项", "新 feature", "design gate", "feature 完成", "验收", "
 
 # Feature Lifecycle：从诉求到可验证的真相同步
 
+## 项目边界（先做）
+
+先读项目根的 `superagentteam.project.yaml`（若有）与 `AGENTS.md`。默认（`artifacts.model=sat-feature-index`）
+本 skill 的 Fxxx / `BACKLOG.md` / `docs/features` / `docs/plans` 是**项目局部**真相，编号不跨项目复用；
+若项目显式 opt-out（`artifacts.model=external` 或 `none`），按项目原生 issue / doc 约定，不强制创建
+SAT feature doc / BACKLOG。
+
 **MS-LIFE-1：** 生命周期分段与真相对照：诉求 → 设计 → 实现 → 验收 → 真相同步；
 Feature vs TD 以 operator 可感知的切分。
 
@@ -16,7 +23,8 @@ Feature 只有在约定的可验证结果达成时才算完成。代码写完、
 
 ### 1.1 关联检测（分配 F 号前）
 
-先扫 `BACKLOG.md` 与 `docs/features/`，判断这是不是一个新 Feature：
+先按项目 profile 的 `artifacts.model` 选择真相源：默认（`sat-feature-index`）扫项目局部 `BACKLOG.md`
+与 `docs/features/`；`external` / `none` opt-out 项目按其原生 issue / doc 约定。判断这是不是一个新 Feature：
 
 | 判定 | 处置 |
 |---|---|
@@ -37,8 +45,9 @@ Feature 只有在约定的可验证结果达成时才算完成。代码写完、
 2. 写清用户结果、验收标准（AC）、需求 checklist、不在范围内的内容。模板见
    [`refs/feature-doc-template.md`](refs/feature-doc-template.md)；需求 checklist
    见 [`refs/requirements-checklist-template.md`](refs/requirements-checklist-template.md)。
-3. 在 `BACKLOG.md` 分配下一个 `Fxxx`，创建 `docs/features/Fxxx-*.md`；本项目的
-   done 行保留，不按通用 skill 的“删除 done 行”处理。
+3. 默认（`sat-feature-index`）在 `BACKLOG.md` 分配下一个 `Fxxx`，创建 `docs/features/Fxxx-*.md`；
+   本项目的 done 行保留，不按通用 skill 的“删除 done 行”处理；`external|none` opt-out 项目按
+   项目原生 issue / doc 建档。
 4. Feature doc 至少包含：frontmatter（`feature_ids` / `related_features` /
    `status` / `owner` / `source_decision`）、Why、What、范围、AC、AC-E2E、
    Phases、交付物。
@@ -197,12 +206,12 @@ close 前一次性核对三类真相：
 
 同步要求：
 
-- feature doc Status / Phase / AC / Timeline 与代码现实一致；
-- `BACKLOG.md` 保留 done 行并更新状态（项目 override，不删除）；
+- feature doc Status / Phase / AC / Timeline 与代码现实一致（opt-out 项目按项目原生文档）；
+- `BACKLOG.md` 保留 done 行并更新状态（项目 override，不删除；opt-out 项目按原生约定）；
 - 相关架构 / 设计文档 / 交付物索引同步；
 - feature 对应任务状态收口（`superagentteam_update_task` → `done`）；未完成项留在
   任务板，不伪装成已完成；
-- 跑 `npm run check:doc-index`；
+- 跑 `npm run check:doc-index`（SAT feature index 项目；opt-out 项目跑项目自己的 docs 检查）；
 - 区分 `implemented` / `verified locally` / `merged` / `live` / `accepted`，
   没有完成的层级要如实说明。
 
@@ -219,6 +228,7 @@ close 前一次性核对三类真相：
 | 把 deferred / follow-up 当 close 路径 | 实做、删除误列项，或 operator 显式 signoff |
 | 守护者 P1 被作者自己关掉 | 实做，或守护者 + operator 联合签字降级 |
 | 只改代码不同步 feature / BACKLOG 真相 | close 前同步并跑 doc index |
+| 把 SAT Fxxx / BACKLOG 套到 `artifacts.model=external` 项目 | 按项目原生文档约定；不强制 SAT feature doc / BACKLOG |
 | 小 feature 也拉全员 / 多轮仪式 | 按风险选择 review，小改直接自检 |
 | 只看 spec checkbox 就声称完成 / 未完成 | 核实 git log + PR 状态 + 实际 commit |
 

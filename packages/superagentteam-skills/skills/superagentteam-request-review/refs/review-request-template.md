@@ -60,5 +60,5 @@ reviewer 的 verdict 至少带：
 - reviewer 必须非作者；先回读原始需求 / 实物，再看作者摘要。
 - verdict 覆盖 exact HEAD 或可机械证明的 continuity；旧 approval 不批准新实质 HEAD。
 - review report 不进被审分支（MS-REVIEW-3）；用 PR comment / thread 消息承载。
-- 前端 / 用户可见改动请 reviewer 打开正确环境走关键路径；未合入用 feature
-  worktree 独立端口，不拿 runtime `3005/3014` 冒充。
+- 前端 / 用户可见改动请 reviewer 打开正确环境走关键路径；未合入用当前工位 / 项目约定的隔离实例，
+  SAT 项目不拿 runtime `3005/3014` 冒充，外部项目按其 profile / runbook 的 dev / preview 环境。

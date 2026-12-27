@@ -6,6 +6,12 @@ triggers: ["共创文档", "改 MD", "架构文档", "docs-only", "co-creation d
 
 # Co-Creation Docs Lane
 
+## 项目边界（先做）
+
+先读项目根的 `superagentteam.project.yaml`（若有）与 `AGENTS.md`。`origin superagentteam-work` 是
+SAT 仓库默认；外部项目按 profile `vcs.defaultBranch` / 分支保护 / 项目原生 PR 规则执行，不把 SAT
+分支套到外部项目。
+
 ## 先判意图
 
 | 意图 | 动作 |
@@ -36,7 +42,7 @@ untracked），核目标分支方向，再按风险选择载体。
 2. 判断 `contentReview=required|reuse|skip`：出现新观点、架构取舍或事实判断才
    required；已共创 / 机械登记 / 拼写 / 已有 verdict 覆盖时 reuse/skip。
 3. 只暂存本次文档，检查 staged diff。
-4. commit body 写 Why + 自己的模型签名；push `origin superagentteam-work`。
+4. commit body 写 Why + 自己的模型签名；push 到项目 profile 的 `vcs.defaultBranch`（SAT 仓库 = `origin superagentteam-work`）；外部项目若目标分支受保护 / 无直接 push 权限，转 `pull_request` lane。
 5. 回报 changed files、validation、review decision、commit SHA、push 结果。
 
 不建 worktree、不建 PR、不跑 full gate。
@@ -58,8 +64,8 @@ untracked），核目标分支方向，再按风险选择载体。
 ## 验证
 
 - 普通 docs-only：`npm run check:doc-index` + `git diff --check`。
-- 命中 `docs/features/*.md`：同时核对 BACKLOG 行、feature doc Status / Phase /
-  AC 与现实一致；本项目 done 行保留，不删除。
+- 命中 `docs/features/*.md`（`sat-feature-index` 项目）：同时核对 BACKLOG 行、feature doc Status /
+  Phase / AC 与现实一致；本项目 done 行保留，不删除。`external|none` opt-out 项目按其原生文档约定。
 - 修改本 skill / catalog / manifest：按 regular development 处理，跑
   `npm test --workspace @superagentteam/skills` 与 `check:sop-definitions`。
 
@@ -74,6 +80,7 @@ untracked），核目标分支方向，再按风险选择载体。
 | 任何 Markdown diff 都召 reviewer | 只有新实质判断才 required |
 | 内容 review 变成测试报告 | 真需要 review 时只对内容给 verdict |
 | 只查 tracked diff | 同时看 untracked 文档 / 工件 |
+| 任何项目都 push `origin superagentteam-work` | 先读 profile `vcs.defaultBranch`；受保护 / 外部项目走 PR lane |
 
 ## 和其他 skill 的区别
 

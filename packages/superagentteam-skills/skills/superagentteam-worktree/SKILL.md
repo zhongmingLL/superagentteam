@@ -6,16 +6,32 @@ triggers: ["开始开发", "新 worktree", "开 worktree", "worktree 收尾", "i
 
 # Worktree：隔离工作与可追溯收尾
 
+## 项目边界（先做）
+
+先读项目根的 `superagentteam.project.yaml`（若有）与 `AGENTS.md`，按 profile 的 `worktree.mode`
+选择隔离方式；项目 profile / AGENTS 的分支、目录、命令与隔离约定优先于本 skill 的 SAT 仓库默认值：
+
+| `worktree.mode` | 做法 |
+|---|---|
+| `superagentteam-cli` | SAT 仓库：使用下面的 `worktree:new` / `worktree:finish` / `inventory` / `bind-pr` / `trim` CLI 与 SAT 端口 / ledger |
+| `git-worktree` | 用 `git worktree` 创建隔离工位；base 用 profile `vcs.defaultBranch` / 项目约定；不假设 SAT CLI、`origin/superagentteam-work` 或 SAT 端口 |
+| `project-native` | 使用 profile `worktree.command` 或项目 AGENTS 指定的 worktree 命令 |
+| `unknown` | 先查项目 AGENTS / 问用户，不猜、不套用 SAT 默认 |
+
+外部项目（`git-worktree` / `project-native`）不创建 SAT 的 `superagentteam-worktree.json` /
+ledger，也不用 SAT 端口；按项目自己的 dev / test 命令与隔离方式执行。
+
 非 trivial 的代码 / 脚本 / 第一方执行面改动必须在隔离 worktree 里做，不直接改
-`superagentteam-work` 或 `main`。Skill / MCP 描述改到 API route、localhost、
+项目默认 / 受保护分支（SAT 仓库是 `superagentteam-work` / `main`）。Skill / MCP 描述改到 API route、localhost、
 脚本、CLI command 或第一方执行面时，即使只有几行，也不按“纯文档免验证”处理。
 
-**MS-WT-1：** 创建 / 销毁走 repo 工位 CLI（`npm run worktree:new` / `worktree:finish` /
-`worktree:inventory` / `worktree:bind-pr` / `worktree:trim`）。本 skill 教工作纪律，不手写
-危险清理。若当前环境没有这些脚本（旧 checkout），agent 按项目规则用 Git 显式创建并记录来源；
-永远不手工删除 runtime、alpha 或不属于自己的工位。
+**MS-WT-1：** 创建 / 销毁隔离工位按项目 profile 的 `worktree.mode` 执行。`superagentteam-cli`
+项目走 repo 工位 CLI（`npm run worktree:new` / `worktree:finish` / `worktree:inventory` /
+`worktree:bind-pr` / `worktree:trim`）；`git-worktree` / `project-native` 项目按 Git 或项目命令
+显式创建并记录来源，不假设 SAT CLI。本 skill 教工作纪律，不手写危险清理；永远不手工删除 runtime、
+alpha 或不属于自己的工位。
 
-## 开工：`worktree:new` 做四件事
+## 开工：`worktree:new` 做四件事（SAT 仓库 / `superagentteam-cli`）
 
 1. **base 同步**：默认 base 是 `origin/superagentteam-work`；工具会 `git fetch origin
    superagentteam-work` 并检查本地 `superagentteam-work` 与远端双向同步（ahead/behind 必须
@@ -43,7 +59,7 @@ npm run worktree:new -- ../superagentteam-<feature> \
 
 - 拿 receipt 中的 `webPort` / `daemonPort` / `dataDir` 启动开发 / 测试；不要用 runtime 或
   Alpha 的端口与 data dir。
-- 未绑定线程 / 旧环境没有 CLI 时，才按下面手动 fallback：
+- SAT 仓库未绑定线程 / 旧环境没有 CLI 时，才按下面手动 fallback：
 
 ```bash
 git fetch origin superagentteam-work
@@ -52,7 +68,17 @@ cd ../superagentteam-<feature>
 NODE_ENV=development npm install --ignore-scripts
 ```
 
-## Review 沙盒（TTL）
+### 外部项目（`git-worktree` / `project-native`）
+
+- base 取 profile `vcs.defaultBranch` / 项目约定；有 origin 时先 `git fetch`，无远程时用本地 base。
+- 用 `git worktree add <path> -b <branch> <base>`（或 profile `worktree.command`）；路径遵循项目
+  AGENTS / profile，不覆盖已有 worktree，不直接改共享 checkout。
+- 不假设 SAT 端口、`dataDir`、`superagentteam-worktree.json` 或 ledger；使用项目自己的 dev / test
+  隔离方式。
+- 收尾：确认 worktree clean、分支已合入目标分支或保留理由后再移除 / 保留；不碰 SAT runtime / alpha
+  或别人的工位。
+
+## Review 沙盒（TTL，SAT 仓库 / `superagentteam-cli`）
 
 独立 review 不碰作者工作区，用临时工位并绑定 exact HEAD：
 
@@ -70,9 +96,12 @@ npm run worktree:bind-pr -- ../superagentteam-review-<pr> \
 
 `worktree:bind-pr` 会核 PR commits 包含当前 exact HEAD；不匹配 / 已绑其他 PR 时拒绝。
 TTL 工位到期后由 owner 显式 `finish`（自动 reaper 尚未实现，`inventory` 会显示 expiresAt）。
+外部项目用项目原生 / 只读 checkout 或 PR checkout 做 exact-HEAD review；不要求 SAT TTL 工位。
 
-## 端口与运行态边界
+## 端口与运行态边界（SAT 仓库）
 
+- 以下 SAT runtime / Alpha 端口与 data dir 仅适用于 SAT 仓库；外部项目使用项目 profile / runbook
+  的开发与预览实例，不碰 SAT runtime / Alpha。
 - 正式 runtime：`3005/3014`，data `~/.superagentteam-runtime/data`；Alpha：`3007/3016`，
   data `~/.superagentteam-alpha/data`；均为保护区，不是开发靶子。
 - 未合入改动的验证只用当前工位 receipt 分配的端口与 data dir；报告证据时同时写清
@@ -84,7 +113,7 @@ TTL 工位到期后由 owner 显式 `finish`（自动 reaper 尚未实现，`inv
 - 只在当前工位分支上改代码；不把未跟踪产物、截图、临时数据写进仓库根目录。
 - Stage 明确路径；项目规则禁止 `git add -A` / `git add .`。
 - 不提交除非任务授权；不绕过 hooks；不 force push，不改写受保护分支。
-- 共享状态文件只在 main / work 上改，改完立即 commit + push；不把工位私有状态写回主仓。
+- 共享状态文件只在项目默认 / 受保护分支（SAT 仓库是 `main` / `superagentteam-work`）上改，改完立即 commit + push；不把工位私有状态写回主仓。
 - 跨 thread / feature 的 commit，可在 body 末尾记录可追溯坐标：
 
 ```text
@@ -130,10 +159,11 @@ npm run worktree:finish -- ../superagentteam-<feature> --owner <catId> \
 
 创建前：
 
-- [ ] 目标分支基于最新 `origin/superagentteam-work`（CLI 已核双向同步）；
+- [ ] 目标分支基于项目 profile 默认分支（SAT 仓库 = 最新 `origin/superagentteam-work`；外部项目 = 其 `vcs.defaultBranch` / 项目约定）；
 - [ ] 工位在仓库外，不是 `*-runtime` / `*-alpha`；
 - [ ] 计划文件已过在飞 PR 重叠检查（`--paths`）或确认无冲突；
-- [ ] 知道 receipt 分配的端口 / data dir；不会打 runtime 3005/3014 或 Alpha 3007/3016；
+- [ ] SAT 仓库知道 receipt 分配的端口 / data dir，不打 3005/3014 或 3007/3016；外部项目按项目约定，不碰 SAT runtime；
+- [ ] 没有把 SAT CLI / 端口 / 分支套到外部项目（按 `worktree.mode` 执行）；
 - [ ] 风险匹配的 baseline 通过（targeted 默认）。
 
 清理前：
@@ -146,10 +176,12 @@ npm run worktree:finish -- ../superagentteam-<feature> --owner <catId> \
 
 | 错误 | 修正 |
 |---|---|
-| 在 `superagentteam-work` / runtime checkout 直接改代码 | 用 `npm run worktree:new` 开隔离工位 |
-| 基于过期 work 开工 | 让 CLI 做 fetch + 双向同步校验，别跳过 |
+| 在项目默认 / 受保护分支或 runtime checkout 直接改代码 | 按 profile 用 SAT CLI / `git worktree` / 项目命令开隔离工位 |
+| 基于过期 base 开工 | SAT CLI 做 fetch + 双向同步；外部项目按 profile base fetch / 项目约定，别跳过 |
 | 不查在飞 PR 就改共享文件 | `--paths` 查 changed files；命中先协调 |
-| 用 runtime / Alpha 端口验证未合入改动 | 用 receipt 的 `webPort` / `daemonPort` / `dataDir` |
+| 用 runtime / Alpha 端口验证未合入改动 | SAT 用 receipt 端口；外部项目用其 dev / preview 约定 |
+| 把 SAT 的 `npm run worktree:new` / `superagentteam-work` / 3005/3014 套到外部项目 | 先读 profile `worktree.mode`，用 `git worktree` / 项目命令 |
+| 在外部项目硬写 `superagentteam-worktree.json` / ledger | 只有 `superagentteam-cli` 项目使用 SAT 工位元数据 |
 | 用 `git add -A` 混入无关产物 | Stage 明确路径 |
 | 未合入就释放工位 | `--retain` 并交接，或等合入后 `finish` |
 | 只在终端说“删了”没有回执 | 以 `state: released` / `state: retained` receipt 为准 |

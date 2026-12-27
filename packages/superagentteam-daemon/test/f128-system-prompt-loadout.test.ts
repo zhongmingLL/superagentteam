@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 import { A2A_TOOL_POLICY, A2A_V1_TOOL_NAMES } from "../src/domains/a2a/tools/tool-surface.ts";
 import { buildSystemPrompt } from "../src/domains/system-prompt/builder.ts";
 import { buildPiWorkerArgs } from "../src/domains/workers/pi-spawn.ts";
-import { resolveThreadToolLoadout, resolveWorkerToolLoadout } from "../src/domains/workers/tool-loadout.ts";
+import {
+	credentialToolNamesFromWorkerNames,
+	resolveThreadToolLoadout,
+	resolveWorkerToolLoadout,
+} from "../src/domains/workers/tool-loadout.ts";
 
 const DEVELOPMENT_SOP_TOOLS = [
 	"superagentteam_ack_review_request",
@@ -58,6 +62,13 @@ describe("F128 system prompt slimming — tool loadout & L0 dedupe", () => {
 		expect(bound.workerToolNames).toContain("superagentteam_record_sop_gate");
 		expect(bound.credentialToolNames).toContain("track_pr");
 		expect(bound.key).not.toBe(unbound.key);
+	});
+
+	it("keeps both credential-name derivations in lockstep", () => {
+		for (const sopDefinitionId of [null, "development"] as const) {
+			const loadout = resolveWorkerToolLoadout(sopDefinitionId);
+			expect(credentialToolNamesFromWorkerNames(loadout.workerToolNames)).toEqual(loadout.credentialToolNames);
+		}
 	});
 
 	it("loads SOP tools only when the thread binding and acting agent both match", () => {

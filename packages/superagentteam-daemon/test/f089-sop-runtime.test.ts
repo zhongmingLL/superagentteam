@@ -101,9 +101,12 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		let providerRequests = 0;
 		const providerSystemPrompts: string[] = [];
 		const providerUserMessages: string[] = [];
+		const providerToolNames: string[][] = [];
 		provider = await startMockAnthropic((request) => {
 			providerSystemPrompts.push(JSON.stringify(request.body.system ?? ""));
 			providerUserMessages.push(JSON.stringify(request.body.messages ?? []));
+			const tools = (request.body as { tools?: Array<{ name?: string }> }).tools ?? [];
+			providerToolNames.push(tools.map((tool) => tool.name ?? ""));
 			if (lastMessageHasToolResult(request.body)) return textResponse("STAGE_DONE");
 			providerRequests += 1;
 			if (providerRequests === 1) return textResponse("SOP_DONE");
@@ -255,6 +258,17 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("开发 SOP 的编码"))).toBe(true);
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("Lead architect：arch"))).toBe(true);
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("Operator hard gates"))).toBe(true);
+		// F128: a development-SOP-bound thread receives the full loadout (4 pi builtins
+		// + 38 A2A tools + rich block = 43) including the SOP tools.
+		expect(providerToolNames.every((names) => names.length === 43)).toBe(true);
+		expect(
+			providerToolNames.every(
+				(names) =>
+					names.includes("superagentteam_update_workflow_stage") &&
+					names.includes("superagentteam_record_sop_gate") &&
+					names.includes("superagentteam_track_pr"),
+			),
+		).toBe(true);
 		expect(providerUserMessages.every((prompt) => !prompt.includes("### SOP role:"))).toBe(true);
 		expect(providerUserMessages.every((prompt) => !prompt.includes("### Agent overlay"))).toBe(true);
 		expect(providerUserMessages.some((prompt) => prompt.includes("Thread roster (participants + lead/pins):"))).toBe(

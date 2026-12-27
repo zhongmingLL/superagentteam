@@ -182,8 +182,8 @@ describe("F093.2 turn-context hook pipeline", () => {
 		]);
 		expect(turn.hooks.find((hook) => hook.hookId === "X1")!.tokenEstimate).toBe(0);
 		expect(plan.trace.planHash).toMatch(/^[0-9a-f]{64}$/u);
-		expect(plan.prompt).not.toContain("## Governance");
-		expect(plan.systemPrompt).toContain("## Governance");
+		expect(plan.prompt).not.toContain("## 治理");
+		expect(plan.systemPrompt).toContain("## 治理");
 	});
 
 	it("keeps an unbound/generic prompt byte-identical and marks absent optional hooks skipped", () => {

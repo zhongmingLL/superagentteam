@@ -38,6 +38,12 @@ related_features: [F089]
 > （27 base + 13 development SOP），权威归属见 `packages/superagentteam-skills/manifest.yaml`
 > 与 `docs/features/F119-skill-migration-base-layering.md`。下面 F089 当轮的分层表
 > 保留为历史依据，最新分层以 F119 为准。
+>
+> **F128 update（2026-12-27）：** operator 对着 live system prompt 复审后，把 8 个开发/方法论
+> skill 移回 `layer: sop`（`code-as-harness` / `self-evolution` / `eval-design` /
+> `vision-rescue` / `incident-response` / `source-audit` / `tech-writing` /
+> `opensource-ops`），`writing-skills` 按 operator 决议保留 base。当前 catalog 40 skills
+> （**19 base + 21 development SOP**），见 `docs/features/F128-system-prompt-slimming.md`。
 
 > **D12 命名口径（2026-12-13）：** 本表正文中的短名（如 `quality-gate`、
 > `merge-gate`）是 Clowder 源 skill 的对照名；SAT 的 SOP 定义、catalog 与
@@ -74,6 +80,11 @@ workspace-navigator / schedule-tasks）+ 11 个通用方法论（collaborative-t
 source-audit / plain-language / tech-writing / code-as-harness / writing-skills /
 self-evolution / incident-response / vision-rescue / eval-design / opensource-ops）。
 开发 SOP 专属 13 个保持 `layer: sop` / `sops: [development]`。
+
+**F128 status:** base 收敛为 19 个（上述 27 个去掉 8 个移回 SOP 的开发/方法论 skill：
+code-as-harness / self-evolution / eval-design / vision-rescue / incident-response /
+source-audit / tech-writing / opensource-ops；`writing-skills` 保留 base）；development
+SOP 专属扩为 21 个（原 13 + 8）。
 
 **base core 的准入标准：**
 

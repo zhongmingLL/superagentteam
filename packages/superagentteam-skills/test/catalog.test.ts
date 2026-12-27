@@ -98,8 +98,8 @@ describe("curated skill catalog", () => {
 
 		const baseIds = catalog.skills.filter((skill) => skill.layer === "base").map((skill) => skill.skillId);
 		const sopIds = catalog.skills.filter((skill) => skill.layer === "sop").map((skill) => skill.skillId);
-		expect(baseIds).toHaveLength(27);
-		expect(sopIds).toHaveLength(13);
+		expect(baseIds).toHaveLength(19);
+		expect(sopIds).toHaveLength(21);
 		for (const skillId of [
 			"superagentteam-memory-navigation",
 			"superagentteam-memory-search-best-practices",
@@ -110,16 +110,8 @@ describe("curated skill catalog", () => {
 			"superagentteam-receive-handoff-grounding",
 			"superagentteam-thread-orchestration",
 			"superagentteam-collaborative-thinking",
-			"superagentteam-source-audit",
 			"superagentteam-plain-language",
-			"superagentteam-tech-writing",
-			"superagentteam-code-as-harness",
 			"superagentteam-writing-skills",
-			"superagentteam-self-evolution",
-			"superagentteam-incident-response",
-			"superagentteam-vision-rescue",
-			"superagentteam-eval-design",
-			"superagentteam-opensource-ops",
 		]) {
 			const skill = catalog.skills.find((entry) => entry.skillId === skillId);
 			expect(skill?.layer, skillId).toBe("base");

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { canonicalJson } from "../../infrastructure/canonical-json.ts";
 import { buildThreadPromptSections } from "../context/assembler.ts";
 import { buildSystemPrompt } from "../system-prompt/builder.ts";
+import { resolveThreadToolLoadout } from "../workers/tool-loadout.ts";
 import { V1_REQUIRED_TURN_CONTEXT_HOOK_IDS, V1_TURN_CONTEXT_HOOKS } from "./hooks.ts";
 import type {
 	TurnContextHook,
@@ -181,6 +182,7 @@ export function runTurnContextPipeline(
 	const turn = runHooks(hooks, "turn", runtime);
 	const prompt = turn.promptBlocks.length > 0 ? `${turn.promptBlocks.join("\n\n")}\n` : "";
 	const skillPaths = input.sopTurnPlan?.skillPaths ?? [];
+	const toolLoadout = resolveThreadToolLoadout({ thread: input.thread, agent: input.agent }).workerToolNames;
 	const stages: TurnContextStageTrace[] = [
 		{ stage: "session", hooks: session.traces },
 		{ stage: "turn", hooks: turn.traces },
@@ -190,6 +192,7 @@ export function runTurnContextPipeline(
 			systemPromptRevision: systemPromptPlan.revision,
 			prompt,
 			skillPaths,
+			toolLoadout,
 			skillContentHashes: input.sopTurnPlan?.trace.skillContentHashes ?? {},
 		}),
 	);
@@ -198,6 +201,7 @@ export function runTurnContextPipeline(
 		systemPromptRevision: systemPromptPlan.revision,
 		prompt,
 		skillPaths,
+		toolLoadout,
 		sections: turn.sections,
 		trace: { planHash, stages },
 		warnings: [...(input.sopTurnPlan?.warnings ?? []), ...session.warnings, ...turn.warnings],

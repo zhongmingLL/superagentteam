@@ -175,6 +175,8 @@ export interface PiWorkerArgsInput {
 	skillPaths?: readonly string[];
 	/** F091: compiled SAT system prompt file, appended to pi's default prompt. */
 	systemPromptPath?: string;
+	/** F128: exact tool allowlist for this turn (pi builtins + base/SOP SAT tools). */
+	toolLoadout?: readonly string[];
 	offline?: boolean;
 }
 
@@ -191,6 +193,7 @@ export function buildPiWorkerArgs(input: PiWorkerArgsInput): string[] {
 		"--no-context-files",
 		"--no-skills",
 		...skillPaths.flatMap((path) => ["--skill", path]),
+		...(input.toolLoadout && input.toolLoadout.length > 0 ? ["--tools", input.toolLoadout.join(",")] : []),
 		...(input.systemPromptPath ? ["--append-system-prompt", input.systemPromptPath] : []),
 		"--no-prompt-templates",
 		"--no-themes",
@@ -254,6 +257,8 @@ export class PiWorkerSpawnPort implements WorkerSpawnPort {
 		skillPaths?: readonly string[];
 		/** F091: compiled SAT system prompt appended to pi's default prompt. */
 		systemPrompt?: string;
+		/** F128: exact tool allowlist for this turn. */
+		toolLoadout?: readonly string[];
 	}): Promise<SpawnedWorker> {
 		const startedAt = this.options.clock?.() ?? Date.now();
 		const sessionFile =
@@ -278,6 +283,7 @@ export class PiWorkerSpawnPort implements WorkerSpawnPort {
 			richMessagingSkillPath: this.options.richMessagingSkillPath,
 			...(input.skillPaths ? { skillPaths: input.skillPaths } : {}),
 			...(systemPromptPath ? { systemPromptPath } : {}),
+			...(input.toolLoadout ? { toolLoadout: input.toolLoadout } : {}),
 			offline: this.options.offline,
 		});
 		const connection = new RpcConnection({

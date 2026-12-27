@@ -167,9 +167,7 @@ function buildIdentitySection(agent: SystemPromptAgent, templateRoot: string): s
 		AGENT_ID: inlineMetadata(agent.id, 200),
 		DISPLAY_NAME: inlineMetadata(agent.displayName, 200),
 		ROLE_ID: inlineMetadata(agent.roleId, 100),
-		HANDLES_LINE: handles
-			? `Your @-mention handles: ${handles}. A leading @ is addressing syntax, not part of your name.\n\n`
-			: "",
+		HANDLES_LINE: handles ? `你的 @-mention 句柄：${handles}。行首 @ 是称呼语法，不是名字的一部分。\n\n` : "",
 	});
 }
 
@@ -235,18 +233,16 @@ function buildRoleSection(
 	if (sop?.actingRole && sop.roleBasePrompt) {
 		const invariants: string[] = [];
 		const gateAuthorities = formatGateAuthorities(sop.gateAuthorities);
-		if (gateAuthorities) invariants.push(`- Gate authorities: ${gateAuthorities}`);
+		if (gateAuthorities) invariants.push(`- Gate 权限：${gateAuthorities}`);
 		const humanOnly = [
 			...new Set(sop.humanOnlyAuthorities.map((value) => inlineMetadata(value, 100)).filter(Boolean)),
 		]
 			.sort()
 			.join(", ");
-		if (humanOnly) invariants.push(`- Human-only authorities: ${humanOnly}`);
+		if (humanOnly) invariants.push(`- 仅人类可决定：${humanOnly}`);
 		const operatorHardGates = formatOperatorHardGates(sop.operatorHardGates);
-		if (operatorHardGates) invariants.push(`- Operator hard gates: ${operatorHardGates}`);
-		invariants.push(
-			"- Gate authority is not a tool grant; a role may sign only gates authorized to it, and each gate has one actual signer.",
-		);
+		if (operatorHardGates) invariants.push(`- Operator hard gates：${operatorHardGates}`);
+		invariants.push("- Gate 权限不是工具授权；角色只能签署授权给自己的 gate，且每个 gate 只有一个实际签署人。");
 		return render(loadTemplate(templateRoot, "sop-role.md"), {
 			ACTING_ROLE: inlineMetadata(sop.actingRole, 100),
 			SOP_REF: sopRef,
@@ -261,7 +257,7 @@ function buildRoleSection(
 	return render(loadTemplate(templateRoot, "role.md"), {
 		ROLE_ID: roleId,
 		CATALOG_BINDING_NOTICE: catalogSop
-			? `Your catalog SOP binding is ${inlineMetadata(catalogSop, 100)} / ${roleId}, but this thread has no active SOP binding; it does not grant SOP authority in this thread.`
+			? `你的目录 SOP 绑定是 ${inlineMetadata(catalogSop, 100)} / ${roleId}，但当前 thread 没有 active SOP 绑定；它在本 thread 不授予 SOP 权限。`
 			: undefined,
 	}).trim();
 }
@@ -278,19 +274,19 @@ function buildSopThreadSection(sop: SystemPromptSopContext, templateRoot: string
 function sectionTitle(id: string): string {
 	switch (id) {
 		case "identity":
-			return "Identity";
+			return "身份";
 		case "profile":
-			return "Agent profile";
+			return "Agent 档案";
 		case "a2a":
-			return "A2A collaboration";
+			return "A2A 协作";
 		case "governance":
-			return "Governance";
+			return "治理";
 		case "role":
-			return "Role boundary";
+			return "角色边界";
 		case "sop-thread":
-			return "Thread SOP";
+			return "线程 SOP";
 		case "sop-stage":
-			return "SOP stage";
+			return "SOP 阶段";
 		default:
 			return id;
 	}
@@ -326,9 +322,7 @@ export function buildSystemPrompt(
 		title: sectionTitle(section.id),
 	}));
 	const text = normalize(
-		["# SAT L0 — System Prompt", ...sections.map((section) => `## ${section.title}\n\n${section.content}`)].join(
-			"\n\n",
-		),
+		["# SAT L0 — 系统提示词", ...sections.map((section) => `## ${section.title}\n\n${section.content}`)].join("\n\n"),
 	);
 	const revision = `sha256-${createHash("sha256").update(text).digest("hex")}`;
 	return { text, revision, sections };

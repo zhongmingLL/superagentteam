@@ -174,7 +174,7 @@ describe("F109.2 memory A2A tools", () => {
 		}
 		expect(A2A_PROMPT_GUIDELINES.some((line) => line.includes("superagentteam_search_evidence"))).toBe(true);
 		const l0 = readFileSync(new URL("../../../assets/l0/a2a.md", import.meta.url), "utf8");
-		for (const name of names) expect(l0).toContain(name);
+		for (const name of names) expect(l0).not.toContain(name);
 		const search = A2A_V1_TOOL_SPECS.find((spec) => spec.name === "superagentteam_search_evidence")!;
 		const schema = search.inputSchema as {
 			properties: {

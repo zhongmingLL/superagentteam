@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.13.0",
+    "version": "0.14.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -101,40 +101,58 @@ export const SOP_DEFINITIONS = {
     "skills": [
       "superagentteam-acceptance",
       "superagentteam-co-creation-docs",
+      "superagentteam-code-as-harness",
       "superagentteam-console-dev",
       "superagentteam-debugging",
+      "superagentteam-eval-design",
       "superagentteam-feat-lifecycle",
       "superagentteam-fresh-context-review",
+      "superagentteam-incident-response",
       "superagentteam-merge-gate",
+      "superagentteam-opensource-ops",
       "superagentteam-quality-gate",
       "superagentteam-receive-review",
       "superagentteam-request-review",
+      "superagentteam-self-evolution",
+      "superagentteam-source-audit",
       "superagentteam-tdd",
+      "superagentteam-tech-writing",
+      "superagentteam-vision-rescue",
       "superagentteam-worktree",
       "superagentteam-writing-plans"
     ],
     "stageSkillsByRole": {
       "acceptor": [
         "superagentteam-acceptance",
-        "superagentteam-feat-lifecycle"
+        "superagentteam-feat-lifecycle",
+        "superagentteam-self-evolution",
+        "superagentteam-tech-writing"
       ],
       "architect": [
         "superagentteam-co-creation-docs",
         "superagentteam-feat-lifecycle",
+        "superagentteam-source-audit",
         "superagentteam-writing-plans"
       ],
       "coder": [
+        "superagentteam-code-as-harness",
         "superagentteam-console-dev",
         "superagentteam-debugging",
+        "superagentteam-eval-design",
+        "superagentteam-incident-response",
         "superagentteam-merge-gate",
+        "superagentteam-opensource-ops",
         "superagentteam-quality-gate",
         "superagentteam-tdd",
+        "superagentteam-vision-rescue",
         "superagentteam-worktree"
       ],
       "reviewer": [
         "superagentteam-fresh-context-review",
+        "superagentteam-opensource-ops",
         "superagentteam-receive-review",
-        "superagentteam-request-review"
+        "superagentteam-request-review",
+        "superagentteam-source-audit"
       ]
     },
     "rules": [
@@ -645,7 +663,7 @@ export const SOP_DEFINITIONS = {
         }
       }
     ],
-    "revision": "72c5be7c5a0c614ffed2ca5e09201ddb81b3cb7f1e2c3daefc198d6f947daf27"
+    "revision": "5868d6ebb80e73db37d6f80c7c98ebaebf3c6bd6fe1c006af5c8dbb768e6f844"
   }
 } as const;
 

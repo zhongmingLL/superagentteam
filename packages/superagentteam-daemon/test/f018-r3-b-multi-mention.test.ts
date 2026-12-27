@@ -10,6 +10,7 @@ import { type A2AToolContext, A2AToolError } from "../src/domains/a2a/tools/tool
 import { buildRegistry } from "../src/domains/agents/registry.ts";
 import { QUEUE_CAP_PER_KIND } from "../src/domains/queue/ledger/store.ts";
 import type { WorkerRpcConnection, WorkerSpawnPort } from "../src/domains/workers/pool.ts";
+import { resolveWorkerToolLoadout } from "../src/domains/workers/tool-loadout.ts";
 import { F018Database } from "../src/infrastructure/db/database.ts";
 import type { RpcEvent } from "../src/pi-worker/rpc-client.ts";
 
@@ -383,47 +384,7 @@ describe("F018 R3-b multi_mention create", () => {
 			expect(child.causal.multiMentionRequestId).toBe(created.requestId);
 			expect(child.causal.multiMentionCallbackDepth).toBeUndefined();
 			expect(w.runtime.credentials.getByTurn(child.turnExecutionId)?.allowedTools.sort()).toEqual(
-				[
-					"close_contract_task",
-					"cross_post_message",
-					"create_rich_block",
-					"create_task",
-					"feat_index",
-					"get_approval",
-					"get_hold_status",
-					"get_workflow_sop",
-					"handoff_task",
-					"hold_ball",
-					"list_agents",
-					"list_custody",
-					"list_recent",
-					"list_tasks",
-					"memory_read",
-					"multi_mention",
-					"post_message",
-					"preview_open",
-					"publish_image",
-					"start_vote",
-					"cast_vote",
-					"propose_schedule",
-					"propose_session_handoff",
-					"propose_thread",
-					"ack_review_request",
-					"record_sop_gate",
-					"record_review_verdict",
-					"release_task",
-					"request_approval",
-					"request_review",
-					"return_task",
-					"search_evidence",
-					"thread_context",
-					"track_issue",
-					"track_pr",
-					"update_task",
-					"update_workflow_stage",
-					"withdraw_approval",
-					"workspace_navigate",
-				].sort(),
+				[...resolveWorkerToolLoadout(null).credentialToolNames].sort(),
 			);
 		}
 		expect(w.runtime.threads.listParticipants("t1")).toEqual(expect.arrayContaining(["a2", "a3"]));

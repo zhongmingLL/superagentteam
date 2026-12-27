@@ -1,6 +1,6 @@
 import { connect, type Socket } from "node:net";
 import { Type } from "typebox";
-import { A2A_PROMPT_GUIDELINES, A2A_V1_TOOL_SPECS } from "../domains/a2a/tools/tool-surface.ts";
+import { A2A_TOOL_POLICY, A2A_V1_TOOL_SPECS } from "../domains/a2a/tools/tool-surface.ts";
 import { RICH_BLOCK_TOOL_NAME, RICH_BLOCK_TOOL_SPEC } from "../domains/rich-blocks/tool-surface.ts";
 import { envValue } from "../shared/env.ts";
 
@@ -209,7 +209,7 @@ export default function superagentteamA2AExtension(pi: ExtensionAPI): void {
 			name: spec.name,
 			label: `A2A ${spec.name}`,
 			description: spec.description,
-			promptGuidelines: [...A2A_PROMPT_GUIDELINES],
+			promptGuidelines: [...A2A_TOOL_POLICY[spec.name].guidelines],
 			parameters: Type.Unsafe(spec.inputSchema),
 			async execute(toolCallId, params) {
 				const piExtToolCallId = `${spec.name}:${toolCallId}`;

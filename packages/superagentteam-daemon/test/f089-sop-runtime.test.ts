@@ -248,18 +248,18 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		});
 		expect(providerSystemPrompts.length).toBeGreaterThan(1);
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("SAT L0"))).toBe(true);
-		expect(providerSystemPrompts.every((prompt) => prompt.includes("A2A collaboration"))).toBe(true);
-		expect(providerSystemPrompts.every((prompt) => prompt.includes("Current SOP stage: impl"))).toBe(true);
-		expect(providerSystemPrompts.every((prompt) => prompt.includes("Agent profile"))).toBe(true);
+		expect(providerSystemPrompts.every((prompt) => prompt.includes("A2A 协作"))).toBe(true);
+		expect(providerSystemPrompts.every((prompt) => prompt.includes("当前 SOP 阶段：impl"))).toBe(true);
+		expect(providerSystemPrompts.every((prompt) => prompt.includes("Agent 档案"))).toBe(true);
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("F089.3 runtime agent"))).toBe(true);
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("开发 SOP 的编码"))).toBe(true);
-		expect(providerSystemPrompts.every((prompt) => prompt.includes("Lead architect: arch"))).toBe(true);
+		expect(providerSystemPrompts.every((prompt) => prompt.includes("Lead architect：arch"))).toBe(true);
 		expect(providerSystemPrompts.every((prompt) => prompt.includes("Operator hard gates"))).toBe(true);
 		expect(providerUserMessages.every((prompt) => !prompt.includes("### SOP role:"))).toBe(true);
 		expect(providerUserMessages.every((prompt) => !prompt.includes("### Agent overlay"))).toBe(true);
-		expect(
-			providerUserMessages.some((prompt) => prompt.includes("Thread roster (participants + lead/pins):")),
-		).toBe(true);
+		expect(providerUserMessages.some((prompt) => prompt.includes("Thread roster (participants + lead/pins):"))).toBe(
+			true,
+		);
 		expect(providerUserMessages.some((prompt) => prompt.includes("id=arch"))).toBe(true);
 		expect(providerUserMessages.some((prompt) => prompt.includes("id=coder"))).toBe(true);
 		expect(providerUserMessages.every((prompt) => !prompt.includes("outsider"))).toBe(true);
@@ -299,7 +299,7 @@ describe("F089.3 SOP-bound runtime turn", () => {
 		expect(
 			providerSystemPrompts
 				.slice(promptsBeforeReviewTurn)
-				.some((prompt) => prompt.includes("Current SOP stage: review")),
+				.some((prompt) => prompt.includes("当前 SOP 阶段：review")),
 		).toBe(true);
 		const reviewInvocation = runtime.records.listByThread(thread.id)[0]!;
 		const reviewTurn = runtime.turns.listByInvocation(reviewInvocation.invocationId)[0]!;

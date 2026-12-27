@@ -46,39 +46,248 @@ export const A2A_V1_TOOL_NAMES = [
 
 export type A2A_V1ToolName = (typeof A2A_V1_TOOL_NAMES)[number];
 
-/** Shared model guidance for the A2A tool surface. */
-export const A2A_PROMPT_GUIDELINES = [
-	"A2A targets are typed {kind:'agent', id} (or {kind:'role', id} where the tool allows role targets); text @ does not route.",
-	"On SOP-bound threads, superagentteam_post_message role targets resolve daemon-side: coder by requiredCapability, reviewer/acceptor by model diversity. The lead architect starts a design discussion with superagentteam_multi_mention targeting {kind:'role', id:'architect'} plus sopDiscussion.trigger; record gate decisions with superagentteam_record_sop_gate (one signer + evidence + consulted).",
-	"Your ordinary final answer is committed to this thread automatically. Do NOT call superagentteam_post_message just to publish your final answer; use it only for a separate mid-turn update or to wake another agent.",
-	"Use superagentteam_thread_context to read a bounded window before replying.",
-	"Use superagentteam_list_agents to find enabled agents outside the current thread roster by sopDefinitionId, roleId, or capabilityTier; it returns ids, names, mentions, SOP, role, and tier only (no credentials or model details).",
-	"Use superagentteam_feat_index to look up F-numbered features from the thread project's BACKLOG.md, docs/features, and docs/plans (read-only; filter by featureId, query, or status; returns title, short status, owner, doc path, related features, topics, plans, and notes).",
-	"Use superagentteam_workspace_navigate to open or reveal a file/directory in the current thread's Hub Workspace panel (action=open for a file at an optional line; action=reveal expands the tree to a file or directory without opening a tab). It returns deliveryStatus applied/blocked/queued/unconfirmed from the Hub client ack; only claim the operator saw it when deliveryStatus=applied.",
-	"Use superagentteam_preview_open to show a running localhost dev server in the current thread's Hub preview panel (port 1024-65535, host localhost or 127.0.0.1, optional absolute path; loopback only and SuperAgentTeam/Clowder service ports are blocked). It returns deliveryStatus applied/blocked/queued/unconfirmed from the Hub client ack; only claim the operator saw the page when deliveryStatus=applied.",
-	"Use superagentteam_publish_image to publish an existing PNG/JPEG/WebP/GIF inside the thread workspace as a durable image message (AttachmentStore + media_gallery; max 8MB). It returns messageId, attachment metadata, and attachment URL; replaying the same tool call is idempotent.",
-	"Use superagentteam_start_vote to run a bounded multi-agent poll in this thread (question, 2-20 unique options, 1-20 enabled agent voters, optional anonymous, timeoutSec 10-600). It posts a prompt card and wakes all voters; only one vote may be active per thread. Voters call superagentteam_cast_vote with the voteId and an option; the vote closes when every voter has voted or at the deadline, posts a result card, and wakes the initiator.",
-	"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done; kinds work/pr_tracking/issue_tracking). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing (the caller's turn binds as executionRef until it ends). Hand off an owned work task to another agent with superagentteam_handoff_task (expectedOwnerRevision CAS): it advances ownerRevision/ownerChangedAt, records the handoff message on the task, and wakes the target. Set wait on a work task with {when:[...]} (any-of github_pr merged/closed/ci_success/review_approved/cloud_review_result or deployment_revision), optionally expiresAt; the daemon freezes the baseline at registration, replaces prior waits with a new generation, and wakes the owner once without changing status. Marking done records who/when and the daemon verifies observable evidence; tasks remain tracking records, not execution leases. With an active action lease, only the lease holder or the owner/operator may update the task.",
-	"Use superagentteam_track_pr to track a GitHub PR's CI/conflict/review state as a pr_tracking task. The daemon polls `gh pr view` read-only and wakes the owner when the observed state changes; it never performs a merge or changes task status.",
-	"Use superagentteam_track_issue to track a GitHub issue's state/comments as an issue_tracking task. The daemon polls `gh issue view` read-only and wakes the owner when the issue state changes or new comments appear; it never writes to GitHub and never changes task status.",
-	"Use superagentteam_create_task with entrustedWork for a contract task (admission sourceRefs must cite same-thread user messages; developmentScope pins feature/phase/revision; intendedOutcome + closure.condition/expectedSignal). Update progress/time/artifactRefs via superagentteam_update_task (expectedRevision required; developmentScope is immutable). Close a contract task with superagentteam_close_contract_task: state=satisfied needs evidenceRefs; cancelled/abandoned need disposition. Open contract tasks cannot be marked done via update_task.",
-	"F103 dispatch gate: work tasks auto-detect F-IDs from title + why. Pass currentFeatureId to exclude your current feature; if external F-IDs remain and dispatchGate is omitted, the task persists dispatchGate.status='missing' with a dispatchGateWarning. Resolve it by cross-posting with superagentteam_cross_post_message + dispatch:{taskId} (resolves the gate in the same transaction), or call superagentteam_update_task with dispatchGate {status:'dispatched', dispatchedThreadId, dispatchedMessageId} (server-verified against a real cross-post from this thread) or {status:'not_dispatched', reason}.",
-	"F104 action lease: dispatch:{taskId, action:'implement'} acquires an exclusive lease for the task (one active holder per task). If another active lease exists the tool returns {outcome:'safe_wait', lease} without sending a message or waking anyone; use dispatch.replace:{expectedGeneration} (owner/operator) to reassign with generation+1. The active lease holder may update the leased task and close it with status=done; a replaced/completed old holder gets lease_stale. review/investigate dispatches remain message-only (no lease).",
-	"F104.2 lease return/release + custody: the active lease holder (or operator) can return the ball to its predecessor with superagentteam_return_task (expectedGeneration CAS; new generation+1 + [任务退回] wake when a target exists) or release the lease without a successor with superagentteam_release_task (lease cancelled). Use superagentteam_list_custody to read leases across the user's live threads (default active; each entry carries {lease, task} with wait/dispatchGate/custody).",
-	"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody. Optional checks ({qualityGatePassed,reviewApproved,visionGuardDone,branchSynced}) accept only attested or unknown from agents (verified is daemon-evidence only); optional featureId links an existing F-number from the project's BACKLOG/docs.",
-	"Use superagentteam_get_workflow_sop to read the thread's workflow board (read-only): SOP binding, stages/gates, stage bulletin, four checks, linked feature/BACKLOG status, latest gate decision per gate, and (when an active SOP binding exists) advisory ruleEvaluation for machine-evaluated rules such as quality-evidence from recent bash/powershell tool events.",
-	"Use superagentteam_search_evidence to recall prior decisions, discussions, or sealed-session evidence from the indexed scope (docs / threads / sessions); it returns bounded snippets with anchor, drillDown, stale flags, and honest coverage (empty is not proof the source is absent). Open an anchor with superagentteam_memory_read, and browse without a query with superagentteam_list_recent (since accepts ISO dates or 24h / 7d). A `### Memory cues` block in turn context is a bounded indexed-scope pointer list (current-thread window excluded) — drill before relying on it. Memory is read-only: write durable knowledge to docs/lessons, feature docs, or a thread message.",
-	"Use superagentteam_request_review to open a typed review packet (non-author reviewerAgentId, subjectRef, exact full reviewedHeadSha, summary; optional acceptedSourceRef/acceptedRevision + evidenceRefs); it wakes the reviewer and resets checks.reviewApproved to unknown. The reviewer may superagentteam_ack_review_request (consumption) and records one immutable superagentteam_record_review_verdict per request (verdict + severity/stance findings, exact head); approved writes checks.reviewApproved=verified, changes_requested writes unknown.",
-	"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
-	"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
-	"After a hold wake, re-evaluate nextStep against the current thread and user instructions; do not blindly execute a stale instruction.",
-	"Use superagentteam_request_approval when a concrete action or plan needs an operator decision. Never fabricate approval cards with rich blocks or plain text; text asking for approval is not a durable request.",
-	"Use superagentteam_propose_thread when work needs its own thread; it only creates an operator approval card and never creates the thread directly. The operator can edit fields or request revision before approving; approval materializes the thread with a requester-authored seed message, preferredAgents, parentThreadId, reportingMode, declaredWorkMode, and a `## 主 Thread` reporting header. preferredAgents is the sole assignment source (omit for none; do not repeat their @mentions at the start of initialMessage); an explicit `#ideate` tag in initialMessage wakes all preferredAgents in parallel, otherwise only the first routable one is woken. A GitHub target repo is not a local projectPath; pass projectPath explicitly when the source thread is in another project.",
-	"Use superagentteam_propose_session_handoff at a clean breakpoint to propose sealing the current session and carrying a five-piece handoff note (done, nextSteps, optional worktreeBranch/commits/gotchas) into the next session of the same agent. It only creates an operator approval; approval runs cat_initiated_handoff seal + note, rejected while busy can be retried from Needs Me.",
-	"To get the operator's attention, put @operator at the start of a line in your ordinary final response; it appears in Needs Me. This is an attention marker, not A2A routing, and no tool call is needed. An @ mention inside ordinary prose does not create an attention item.",
-	"An approval is a decision request, not a Task, custody, or action lease. Acceptance is not execution: verify the decision receipt and execute the action yourself.",
-	"Do not request approval for status updates, ordinary questions, or permissions you already have.",
-] as const;
+/** F128: loadout layer for one SAT A2A tool. */
+export type A2AToolLayer = "base" | "sop";
+
+export interface A2AToolPolicy {
+	/** base = every worker; sop = only when the thread is bound to one of `sops`. */
+	readonly layer: A2AToolLayer;
+	readonly sops: readonly string[];
+	/** Tool-local usage guidance rendered into pi's <rules> only while this tool is active. */
+	readonly guidelines: readonly string[];
+}
+
+const BASE_TOOL_POLICY: Pick<A2AToolPolicy, "layer" | "sops"> = { layer: "base", sops: [] };
+const DEVELOPMENT_SOP_TOOL_POLICY: Pick<A2AToolPolicy, "layer" | "sops"> = {
+	layer: "sop",
+	sops: ["development"],
+};
+
+/**
+ * F128: single source of truth for tool layering and per-tool guidance. The pi worker
+ * receives only base (plus active-SOP) tools; each tool's guidelines render into <rules>
+ * only while that tool is in the turn loadout.
+ */
+export const A2A_TOOL_POLICY: Readonly<Record<A2A_V1ToolName, A2AToolPolicy>> = {
+	superagentteam_post_message: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"F104 action lease: dispatch:{taskId, action:'implement'} acquires an exclusive lease for the task (one active holder per task). If another active lease exists the tool returns {outcome:'safe_wait', lease} without sending a message or waking anyone; use dispatch.replace:{expectedGeneration} (owner/operator) to reassign with generation+1. The active lease holder may update the leased task and close it with status=done; a replaced/completed old holder gets lease_stale. review/investigate dispatches remain message-only (no lease).",
+		],
+	},
+	superagentteam_cross_post_message: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"F103 dispatch gate: work tasks auto-detect F-IDs from title + why. Pass currentFeatureId to exclude your current feature; if external F-IDs remain and dispatchGate is omitted, the task persists dispatchGate.status='missing' with a dispatchGateWarning. Resolve it by cross-posting with superagentteam_cross_post_message + dispatch:{taskId} (resolves the gate in the same transaction), or call superagentteam_update_task with dispatchGate {status:'dispatched', dispatchedThreadId, dispatchedMessageId} (server-verified against a real cross-post from this thread) or {status:'not_dispatched', reason}.",
+		],
+	},
+	superagentteam_multi_mention: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_thread_context: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_list_agents: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_feat_index: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_feat_index to look up F-numbered features from the thread project's BACKLOG.md, docs/features, and docs/plans (read-only; filter by featureId, query, or status; returns title, short status, owner, doc path, related features, topics, plans, and notes).",
+		],
+	},
+	superagentteam_workspace_navigate: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_workspace_navigate to open or reveal a file/directory in the current thread's Hub Workspace panel (action=open for a file at an optional line; action=reveal expands the tree to a file or directory without opening a tab). It returns deliveryStatus applied/blocked/queued/unconfirmed from the Hub client ack; only claim the operator saw it when deliveryStatus=applied.",
+		],
+	},
+	superagentteam_preview_open: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_preview_open to show a running localhost dev server in the current thread's Hub preview panel (port 1024-65535, host localhost or 127.0.0.1, optional absolute path; loopback only and SuperAgentTeam/Clowder service ports are blocked). It returns deliveryStatus applied/blocked/queued/unconfirmed from the Hub client ack; only claim the operator saw the page when deliveryStatus=applied.",
+		],
+	},
+	superagentteam_publish_image: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_publish_image to publish an existing PNG/JPEG/WebP/GIF inside the thread workspace as a durable image message (AttachmentStore + media_gallery; max 8MB). It returns messageId, attachment metadata, and attachment URL; replaying the same tool call is idempotent.",
+		],
+	},
+	superagentteam_start_vote: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_start_vote to run a bounded multi-agent poll in this thread (question, 2-20 unique options, 1-20 enabled agent voters, optional anonymous, timeoutSec 10-600). It posts a prompt card and wakes all voters; only one vote may be active per thread. Voters call superagentteam_cast_vote with the voteId and an option; the vote closes when every voter has voted or at the deadline, posts a result card, and wakes the initiator.",
+		],
+	},
+	superagentteam_cast_vote: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_create_task: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_create_task / superagentteam_update_task / superagentteam_list_tasks to track persistent thread work items (todo/doing/blocked/done; kinds work/pr_tracking/issue_tracking). Only the task owner or the operator may update an assigned task; claim an unassigned task by setting status=doing (the caller's turn binds as executionRef until it ends). Hand off an owned work task to another agent with superagentteam_handoff_task (expectedOwnerRevision CAS): it advances ownerRevision/ownerChangedAt, records the handoff message on the task, and wakes the target. Set wait on a work task with {when:[...]} (any-of github_pr merged/closed/ci_success/review_approved/cloud_review_result or deployment_revision), optionally expiresAt; the daemon freezes the baseline at registration, replaces prior waits with a new generation, and wakes the owner once without changing status. Marking done records who/when and the daemon verifies observable evidence; tasks remain tracking records, not execution leases. With an active action lease, only the lease holder or the owner/operator may update the task.",
+			"Use superagentteam_create_task with entrustedWork for a contract task (admission sourceRefs must cite same-thread user messages; developmentScope pins feature/phase/revision; intendedOutcome + closure.condition/expectedSignal). Update progress/time/artifactRefs via superagentteam_update_task (expectedRevision required; developmentScope is immutable). Close a contract task with superagentteam_close_contract_task: state=satisfied needs evidenceRefs; cancelled/abandoned need disposition. Open contract tasks cannot be marked done via update_task.",
+		],
+	},
+	superagentteam_update_task: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_list_tasks: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_handoff_task: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_return_task: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"F104.2 lease return/release + custody: the active lease holder (or operator) can return the ball to its predecessor with superagentteam_return_task (expectedGeneration CAS; new generation+1 + [任务退回] wake when a target exists) or release the lease without a successor with superagentteam_release_task (lease cancelled). Use superagentteam_list_custody to read leases across the user's live threads (default active; each entry carries {lease, task} with wait/dispatchGate/custody).",
+		],
+	},
+	superagentteam_release_task: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_list_custody: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_track_pr: {
+		...DEVELOPMENT_SOP_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_track_pr to track a GitHub PR's CI/conflict/review state as a pr_tracking task. The daemon polls `gh pr view` read-only and wakes the owner when the observed state changes; it never performs a merge or changes task status.",
+		],
+	},
+	superagentteam_track_issue: {
+		...DEVELOPMENT_SOP_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_track_issue to track a GitHub issue's state/comments as an issue_tracking task. The daemon polls `gh issue view` read-only and wakes the owner when the issue state changes or new comments appear; it never writes to GitHub and never changes task status.",
+		],
+	},
+	superagentteam_close_contract_task: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_update_workflow_stage: {
+		...DEVELOPMENT_SOP_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_update_workflow_stage at SOP stage transitions; the stage bulletin is information sharing, not flow control or ball custody. Optional checks ({qualityGatePassed,reviewApproved,visionGuardDone,branchSynced}) accept only attested or unknown from agents (verified is daemon-evidence only); optional featureId links an existing F-number from the project's BACKLOG/docs.",
+		],
+	},
+	superagentteam_get_workflow_sop: {
+		...DEVELOPMENT_SOP_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_get_workflow_sop to read the thread's workflow board (read-only): SOP binding, stages/gates, stage bulletin, four checks, linked feature/BACKLOG status, latest gate decision per gate, and (when an active SOP binding exists) advisory ruleEvaluation for machine-evaluated rules such as quality-evidence from recent bash/powershell tool events.",
+		],
+	},
+	superagentteam_search_evidence: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_search_evidence to recall prior decisions, discussions, or sealed-session evidence from the indexed scope (docs / threads / sessions); it returns bounded snippets with anchor, drillDown, stale flags, and honest coverage (empty is not proof the source is absent). Open an anchor with superagentteam_memory_read, and browse without a query with superagentteam_list_recent (since accepts ISO dates or 24h / 7d). A `### Memory cues` block in turn context is a bounded indexed-scope pointer list (current-thread window excluded) — drill before relying on it. Memory is read-only: write durable knowledge to docs/lessons, feature docs, or a thread message.",
+		],
+	},
+	superagentteam_memory_read: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_list_recent: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_hold_ball: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"hold is an exception, not a default close. Most turns should end by @-routing, asking a question, or finishing; do not hold just to hesitate.",
+			"Waiting for the operator or another cat is NOT a hold: their next message already creates a queue entry and wakes you.",
+			"After a hold wake, re-evaluate nextStep against the current thread and user instructions; do not blindly execute a stale instruction.",
+		],
+	},
+	superagentteam_get_hold_status: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_request_approval: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_request_approval when a concrete action or plan needs an operator decision. Never fabricate approval cards with rich blocks or plain text; text asking for approval is not a durable request.",
+			"An approval is a decision request, not a Task, custody, or action lease. Acceptance is not execution: verify the decision receipt and execute the action yourself.",
+			"Do not request approval for status updates, ordinary questions, or permissions you already have.",
+		],
+	},
+	superagentteam_get_approval: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_withdraw_approval: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_propose_schedule: {
+		...BASE_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_propose_thread: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_propose_thread when work needs its own thread; it only creates an operator approval card and never creates the thread directly. The operator can edit fields or request revision before approving; approval materializes the thread with a requester-authored seed message, preferredAgents, parentThreadId, reportingMode, declaredWorkMode, and a `## 主 Thread` reporting header. preferredAgents is the sole assignment source (omit for none; do not repeat their @mentions at the start of initialMessage); an explicit `#ideate` tag in initialMessage wakes all preferredAgents in parallel, otherwise only the first routable one is woken. A GitHub target repo is not a local projectPath; pass projectPath explicitly when the source thread is in another project.",
+		],
+	},
+	superagentteam_propose_session_handoff: {
+		...BASE_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_propose_session_handoff at a clean breakpoint to propose sealing the current session and carrying a five-piece handoff note (done, nextSteps, optional worktreeBranch/commits/gotchas) into the next session of the same agent. It only creates an operator approval; approval runs cat_initiated_handoff seal + note, rejected while busy can be retried from Needs Me.",
+		],
+	},
+	superagentteam_record_sop_gate: {
+		...DEVELOPMENT_SOP_TOOL_POLICY,
+		guidelines: ["Use superagentteam_record_sop_gate to record gate decisions (one signer + evidence + consulted)."],
+	},
+	superagentteam_request_review: {
+		...DEVELOPMENT_SOP_TOOL_POLICY,
+		guidelines: [
+			"Use superagentteam_request_review to open a typed review packet (non-author reviewerAgentId, subjectRef, exact full reviewedHeadSha, summary; optional acceptedSourceRef/acceptedRevision + evidenceRefs); it wakes the reviewer and resets checks.reviewApproved to unknown. The reviewer may superagentteam_ack_review_request (consumption) and records one immutable superagentteam_record_review_verdict per request (verdict + severity/stance findings, exact head); approved writes checks.reviewApproved=verified, changes_requested writes unknown.",
+		],
+	},
+	superagentteam_ack_review_request: {
+		...DEVELOPMENT_SOP_TOOL_POLICY,
+		guidelines: [],
+	},
+	superagentteam_record_review_verdict: {
+		...DEVELOPMENT_SOP_TOOL_POLICY,
+		guidelines: [],
+	},
+};
+
+/** Shared model guidance across the A2A tool surface (aggregate audit view; rules render per active tool). */
+export const A2A_PROMPT_GUIDELINES: readonly string[] = [
+	...new Set(Object.values(A2A_TOOL_POLICY).flatMap((policy) => policy.guidelines)),
+];
+
+/** F128: A2A tools active for a thread bound (or not) to `sopDefinitionId`. */
+export function resolveA2AToolLoadout(sopDefinitionId: string | null | undefined): {
+	readonly toolNames: readonly string[];
+	readonly credentialNames: readonly string[];
+} {
+	const active = A2A_V1_TOOL_NAMES.filter((name) => {
+		const policy = A2A_TOOL_POLICY[name];
+		return (
+			policy.layer === "base" ||
+			(sopDefinitionId !== null && sopDefinitionId !== undefined && policy.sops.includes(sopDefinitionId))
+		);
+	});
+	return {
+		toolNames: active,
+		credentialNames: active.map((name) => name.slice("superagentteam_".length)),
+	};
+}
 
 export interface A2A_V1ToolSpec {
 	readonly name: A2A_V1ToolName;

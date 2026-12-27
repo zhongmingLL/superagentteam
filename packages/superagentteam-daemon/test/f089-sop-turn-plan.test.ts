@@ -126,9 +126,10 @@ describe("F089.3 SOP turn plan", () => {
 		expect(plan.trace.baseSkillIds).toContain("superagentteam-memory-navigation");
 		expect(plan.trace.baseSkillIds).toContain("superagentteam-workspace-navigator");
 		expect(plan.trace.baseSkillIds).toContain("superagentteam-thread-orchestration");
-		expect(plan.trace.baseSkillIds).toContain("superagentteam-source-audit");
+		expect(plan.trace.baseSkillIds).toContain("superagentteam-writing-skills");
 		expect(plan.trace.baseSkillIds).toContain("superagentteam-plain-language");
-		expect(plan.trace.baseSkillIds).toContain("superagentteam-opensource-ops");
+		expect(plan.trace.baseSkillIds).not.toContain("superagentteam-source-audit");
+		expect(plan.trace.baseSkillIds).not.toContain("superagentteam-opensource-ops");
 		expect(plan.trace.sopSkillIds).toEqual([]);
 		expect(plan.trace.planHash).toMatch(/^[0-9a-f]{64}$/u);
 	});
@@ -139,7 +140,7 @@ describe("F089.3 SOP turn plan", () => {
 			thread: thread({ sopBinding: developmentBinding() }),
 			agent: agent({ sopDefinitionId: "development", roleId: "coder" }),
 		});
-		expect(plan.sopPromptPrefix).toContain("## SOP: Development SOP (development@0.13.0)");
+		expect(plan.sopPromptPrefix).toContain("## SOP: Development SOP (development@0.14.0)");
 		expect(plan.sopPromptPrefix).toContain("### Workflow hints");
 		expect(plan.sopPromptPrefix).not.toContain("### SOP role:");
 		expect(plan.sopPromptPrefix).not.toContain("### Agent overlay");
@@ -151,7 +152,7 @@ describe("F089.3 SOP turn plan", () => {
 		]);
 		expect(plan.l0).not.toBeNull();
 		expect(plan.l0!.sopDefinitionId).toBe("development");
-		expect(plan.l0!.sopVersion).toBe("0.13.0");
+		expect(plan.l0!.sopVersion).toBe("0.14.0");
 		expect(plan.l0!.actingRole).toBe("coder");
 		expect(plan.l0!.roleBasePrompt).toContain("开发 SOP 的编码");
 		expect(plan.l0!.roleBasePromptHash).toMatch(/^[0-9a-f]{64}$/u);
@@ -168,15 +169,23 @@ describe("F089.3 SOP turn plan", () => {
 		expect(plan.trace.sopSkillIds).toEqual([
 			"superagentteam-acceptance",
 			"superagentteam-co-creation-docs",
+			"superagentteam-code-as-harness",
 			"superagentteam-console-dev",
 			"superagentteam-debugging",
+			"superagentteam-eval-design",
 			"superagentteam-feat-lifecycle",
 			"superagentteam-fresh-context-review",
+			"superagentteam-incident-response",
 			"superagentteam-merge-gate",
+			"superagentteam-opensource-ops",
 			"superagentteam-quality-gate",
 			"superagentteam-receive-review",
 			"superagentteam-request-review",
+			"superagentteam-self-evolution",
+			"superagentteam-source-audit",
 			"superagentteam-tdd",
+			"superagentteam-tech-writing",
+			"superagentteam-vision-rescue",
 			"superagentteam-worktree",
 			"superagentteam-writing-plans",
 		]);

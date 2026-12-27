@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-27：当前 System prompt 三个问题——1
 
 # F128: System prompt 精简 — skills 重分层 / SAT tools base✕SOP 按需加载 / L0 与 rules 去重
 
-> **Status: spec（Design Gate pending）** — 2026-12-27 立项。
+> **Status: implementing** — 2026-12-27 立项；Design Gate 决议见文末（2026-12-27 16:46 UTC）。
 > 基线 = live 轨迹实测（`hold ball测试` / Agent A / invocation `msg:0014a2d1…` /
 > `kimi-for-coding` / 2026-12-27 21:44 CST）；token 用同一 Kimi API `prompt_tokens`
 > 减基线 99 实测（非 chars/4 估算）。
@@ -88,12 +88,12 @@ operator 2026-12-27 对着 live 轨迹的「系统提示词」看到三个问题
 
 ### 1. Skills 重分层（把开发 SOP skill 拿出去）
 
-从 27 base 移出到 `layer: sop` / `sops: [development]` 的**建议清单（9 个）**：
+从 27 base 移出到 `layer: sop` / `sops: [development]` 的**Design Gate 确定清单（8 个）**
+（`superagentteam-writing-skills` 按 operator 决议保留 base）：
 
 | skill | 为什么不是常驻 base |
 |---|---|
 | `superagentteam-code-as-harness` | 证据确认重复摩擦后修 harness —— SAT 工程流程 |
-| `superagentteam-writing-skills` | 写 SAT skill / MCP description 的元技能 |
 | `superagentteam-self-evolution` | 复盘沉淀 Evolution Proposal / Method/Skill |
 | `superagentteam-eval-design` | eval 设计 / 校准 / 干预证 |
 | `superagentteam-vision-rescue` | 任务反复失败的绝境反转方法论 |
@@ -102,19 +102,19 @@ operator 2026-12-27 对着 live 轨迹的「系统提示词」看到三个问题
 | `superagentteam-tech-writing` | 对外技术文章写作 *边界：不是开发 SOP，但也不是每轮协作必需* |
 | `superagentteam-opensource-ops` | 外部 PR/issue 运营 |
 
-**保留 base（18）**：`rich-messaging`、`identity`、`a2a`、`task`、`decision`、`evidence`、
+**保留 base（19）**：`rich-messaging`、`identity`、`a2a`、`task`、`decision`、`evidence`、
 `safety`、`context`、`memory-navigation`、`memory-search-best-practices`、
 `workspace-navigator`、`schedule-tasks`、`cross-thread-sync`、`cross-cat-handoff`、
 `receive-handoff-grounding`、`thread-orchestration`、`collaborative-thinking`、
-`plain-language`。
+`plain-language`、`writing-skills`。
 
-实施：`manifest.yaml` 改 `layer`/`sops`；把 9 个 ID 加进 `develop-sop.yaml` 对应 stage 的
+实施：`manifest.yaml` 改 `layer`/`sops`；把 8 个 ID 加进 `develop-sop.yaml` 对应 stage 的
 `skills[]`（`sopSkills()` 只加载 `definition.skills`，不引用就不会注入）；重生成
 `sop-definition.generated.ts`，`version` 升 minor（0.13.0 → 0.14.0）；同步 F089 inventory /
-base-vs-sop 与 0022 口径（catalog 40 = 18 base + 22 dev SOP）。
+base-vs-sop 与 0022 口径（catalog 40 = 19 base + 21 dev SOP）。
 
-结果：unbound thread `<skills>` 27 → 18（3,268 → 2,389 tokens，−879）；development SOP
-thread 加载 18 base + 22 SOP。
+结果：unbound thread `<skills>` 27 → 19（10,868 → 8,160 字符 / 3,268 → 2,484 tokens，−784）；
+development SOP thread 加载 19 base + 21 SOP。
 
 ### 2. SAT tools base × SOP 分类 + 按需 loadout
 
@@ -127,9 +127,9 @@ thread 加载 18 base + 22 SOP。
     `close_contract_task`）；approvals 3；holds 2；`propose_thread` /
     `propose_session_handoff`；`propose_schedule`；`start_vote` / `cast_vote`；
     `workspace_navigate` / `preview_open` / `publish_image`；`feat_index`。
-  - **development SOP（8）**：`get_workflow_sop`、`update_workflow_stage`、
+  - **development SOP（8，Design Gate 确认）**：`get_workflow_sop`、`update_workflow_stage`、
     `record_sop_gate`、`request_review`、`ack_review_request`、`record_review_verdict`、
-    `track_pr`、`track_issue`（后两个为边界项）。
+    `track_pr`、`track_issue`（operator 确认 `track_pr` / `track_issue` 归 SOP）。
 - **loadout 规则**：turn loadout = base ∪ active SOP 绑定的 SOP tools；worker 只注册/激活
   loadout 内工具；credential 的 `allowedTools` 按同一 loadout mint（未加载 tool 调用 →
   `tool_not_allowed`）。
@@ -141,30 +141,35 @@ thread 加载 18 base + 22 SOP。
   guideline 自动从 `<rules>` 消失。
 - 结果（unbound）：tools 43 → 35（4 pi + 31 base），12,496 → 10,461 tokens（−2,072）。
 
-### 3. L0 ↔ rules 去重（单一来源）
+### 3. L0 ↔ rules 去重（单一来源 + 中文 L0）
 
-- 原则：**tool 用法归 tool `guidelines`（`<rules>`，随 loadout 渲染）；L0 只保留身份 /
-  profile / governance / role boundary 与少量不依赖工具的协作不变量**。
-- 删 `assets/l0/a2a.md` 的 `## A2A collaboration` 大段（8,477 字符 / 25 bullets），逐条对账：
-  - 与 guidelines 等价的 → 以 guidelines 为准，不丢事实（对账表放 plan / 测试）；
-  - 仅 L0 有的非工具不变量（typed targets、final answer 自动提交、text `@` 不路由、
-    `@operator` attention 等）→ L0 保留 ≤5 条短句，或收敛进 base tool guideline，仅留一份。
-- identity 里 `@operator` attention 句与 rules 重复 → 合并到一处。
-- 守卫：新增测试断言 L0 与 active guidelines 无重复 bullet（normalize 后比较），关键事实
-  在组合后的 prompt 里恰好出现一次。
-- 结果：addendum 10,116 字符 / 2,311 tokens → ~1,600–2,400 字符 / ~400–550 tokens
-  （−~1,800–1,900 tokens）。
+- 原则（Design Gate）：**tool 用法归 per-tool guidelines（`<rules>`，随 loadout 渲染）；
+  L0 只保留身份 / profile / governance / role boundary；`## A2A 协作` 只保留 A2A 工具直接
+  相关的条目，其他全部收敛到 base tool guideline；L0 全部改中文。**
+- `assets/l0/*.md`（9 个模板）+ builder 标题/变量文案全部中文化；`## A2A 协作` 收敛为 4 条
+  （typed targets / text `@` 不路由；SOP role target + `multi_mention` 设计讨论；普通最终
+  回复自动提交 + `post_message` 用途；`thread_context` / `list_agents`）。
+- 其余 21 条工具用法（tasks / dispatch gate / action lease / hold / approval / review /
+  workflow / PR tracking / memory / vote / media / schedule / thread / handoff / feat_index）
+  移入 `A2A_TOOL_POLICY` 的 per-tool `guidelines`；`@operator` attention 只在 L0 identity
+  保留一份，rules 不再重复。
+- 守卫：`f128-system-prompt-loadout.test.ts` 断言 L0 为中文、A2A 段只含 4 类 A2A 事实、
+  L0 不含任何 per-tool guideline 原文；`f094` 中文 golden 锁定 L0 字节与 revision。
+- 结果：addendum 10,116 字符 / 2,311 tokens → **1,337 字符 / 559 tokens**（−1,752）。
 
-### 目标（Design Gate 确认）
+### 目标与实测
 
 | 指标 | 当前（unbound） | 目标（unbound） |
 |---|---:|---:|
-| system prompt tokens | 8,554 | ~5,500（−36%） |
-| `<skills>` 数量 / tokens | 27 / 3,268 | 18 / 2,389 |
+| system prompt tokens | 8,554 | ~5,400（−37%） |
+| `<skills>` 数量 / tokens | 27 / 3,268 | 19 / 2,484 |
 | SAT tools 数量 / 声明 tokens | 39 / 12,496（含 4 内置共 43） | 31 / 10,461（含 4 内置共 35） |
-| L0 addendum tokens | 2,311 | ~400–550 |
+| L0 addendum tokens | 2,311 | 559 |
 | system 侧合计 tokens | 21,050 | ~15,900（−24%） |
 | L0 × rules 重复 | ~1,957 tokens | 0 |
+
+（L0 / skills / tools 分项为同一 Kimi API `prompt_tokens` 实测；整段 system prompt 在部署后
+live 复测。）
 
 ### 明确不做（Non-goals）
 
@@ -173,12 +178,13 @@ thread 加载 18 base + 22 SOP。
 - 不改 `docs` section / pi 默认 preamble / 4 个内置工具（另立 follow-up）。
 - 不删 skill 正文；不改 SOP 的 stage/gate/role 模型；不放宽 L0 身份 / 安全 / 治理铁律。
 - 不做 Hub UI 改动（轨迹页展示 token 数如需要另立 follow-up）。
+- 不翻译 pi-adapter 未接线的 `compileL0`（非 A2A daemon 主路径）。
 
 ## Acceptance Criteria
 
-- [ ] AC-1（skills）：按 Design Gate 确认的清单完成 `manifest.yaml` 重分层与
-  `develop-sop.yaml` stage `skills[]` 接线；unbound thread `<skills>` 只含 18 个 base；
-  development SOP thread 含 18 base + 22 SOP；`check:sop-definitions` / `check:sop-doc-sync` /
+- [ ] AC-1（skills）：8 个 skill 移 `layer: sop`（`writing-skills` 保留 base）并完成
+  `develop-sop.yaml` stage `skills[]` 接线；unbound thread `<skills>` 只含 19 个 base；
+  development SOP thread 含 19 base + 21 SOP；`check:sop-definitions` / `check:sop-doc-sync` /
   F119 分层测试同步更新并绿。
 - [ ] AC-2（tools 分类）：`tool-surface.ts` 为 39 个 SAT tool 标注 `layer`（+ `sops`）；
   base 31 / development SOP 8；unbound worker 请求的 `tools` 只剩 4 pi + 31 base；
@@ -187,16 +193,16 @@ thread 加载 18 base + 22 SOP。
 - [ ] AC-3（rules 跟随 loadout）：`A2A_PROMPT_GUIDELINES` 按工具拆分；unbound thread
   `<rules>` 不含 8 个 SOP tool 的 guideline；loaded tool 的 guideline 与全局不变量完整；
   pi 去重后无重复。
-- [ ] AC-4（L0 去重）：`assets/l0/a2a.md` 与 guidelines 逐条对账完成，L0 无与 guidelines
-  重复的 bullet；关键协作事实在组合 prompt 里只出现一次；addendum ≤ 2,400 字符（目标
-  ~1,600–2,400）。
+- [ ] AC-4（L0 去重 + 中文化）：`assets/l0/*.md` 与 builder 文案全中文；`## A2A 协作` 只留
+  A2A 工具直接相关条目，其他收敛到 base tool guideline；L0 无与 guidelines 重复的 bullet；
+  addendum ≤ 2,400 字符（实测 1,337 字符 / 559 tokens）。
 - [ ] AC-5（测量与回归）：同一 live 场景重新测量并记录前后对比（system prompt / skills /
   tools / addendum tokens）；unbound / development SOP / 各角色 real-worker 请求断言；
   daemon + skills 定向测试、`npm run check`、`build:offline` 全绿；非作者 review 通过。
 
 ## AC-E2E
 
-- B: planned — `packages/superagentteam-daemon/test/f128-system-prompt-loadout.test.ts`
+- B: covered — `packages/superagentteam-daemon/test/f128-system-prompt-loadout.test.ts`
   （skills 分层 / tool loadout / L0-rules 去重 / real-worker 请求断言）
 - U: n/a — 不改 Hub Web 源码；轨迹详情沿用 F082 的 tools / systemPrompt 投影
 - P: n/a — 纯本地 prompt 组装与测试；不改外部 provider 行为（token 复测只读 usage）
@@ -221,11 +227,11 @@ thread 加载 18 base + 22 SOP。
 | 工具过滤后 agent 忘记规则 | guidelines 仍随 loaded tool 渲染；不删关键守卫 |
 | 目标 token 不达预期 | AC 用前后实测对比，数字作为目标而非硬承诺 |
 
-## Open Questions（Design Gate）
+## Design Gate 决议（operator 2026-12-27 16:46 UTC）
 
-1. skills 移出清单：上表 9 个是否就是 operator 要拿出去的？其中 `source-audit` /
-   `tech-writing` / `incident-response` 是否保留 base（或 `tech-writing` 归内容类而非开发 SOP）？
-2. `track_pr` / `track_issue` 归 SOP 还是 base？（其余 6 个 SOP tool 均只对 SOP 流程有意义）
-3. v1 是否只做 base × SOP 两级（不做 role / stage 级过滤）？
-4. L0 去重后保留的「不变量」条目：≤5 条短句留 L0，还是全部收敛到 base tool guideline？
-5. 是否要把「system prompt token 数」显示在轨迹详情 UI（可另立 follow-up，不阻塞本 feature）？
+1. **`writing-skills` 保留为 base** —— 其余 8 个按建议清单移 `layer: sop`。
+2. **`track_pr` / `track_issue` 归 SOP** —— 与 workflow / gate / review 五件套共 8 个 SOP tool。
+3. **v1 采用推荐默认：只做 base × SOP 两级**（不做 role / stage 级过滤）。
+4. **L0**：tool 用法归 guidelines；L0 只留身份 / profile / governance / role boundary；
+   `## A2A collaboration` 保留 A2A 工具直接相关的内容，其他收敛到 base tool guideline；
+   L0 改中文。

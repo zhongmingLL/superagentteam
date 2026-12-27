@@ -112,7 +112,7 @@ describe("F113 workspace_navigate tool surface", () => {
 		expect(schema.properties.action.enum).toEqual(["open", "reveal"]);
 		expect(schema.properties.line.type).toBe("integer");
 		const l0 = readFileSync(new URL("../../../assets/l0/a2a.md", import.meta.url), "utf8");
-		expect(l0).toContain("superagentteam_workspace_navigate");
+		expect(l0).not.toContain("superagentteam_workspace_navigate");
 	});
 });
 

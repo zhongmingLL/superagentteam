@@ -17,6 +17,9 @@ source_decision: "operator 2026-12-13：SAT 没有明确的 SystemPromptBuilder�
 > capabilityTier）、active SOP role base prompt、精简 SOP invariants、lead
 > architect / 显式 pins；role prompt / overlay 不再在 turn prompt 重复。本文下方
 > 保留 F091 初始切片的边界描述，当前 as-built 以 F093 与 `0022`/`0023` 为准。
+>
+> **F128 follow-up（2026-12-27）：** L0 改为中文；tool 用法归 per-tool guidelines，
+> `## A2A 协作` 只保留 A2A 工具直接相关条目，其余收敛到 base tool guideline。见 F128。
 
 ## Why
 

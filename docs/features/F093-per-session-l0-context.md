@@ -19,6 +19,9 @@ source_decision: "operator 2026-12-15: SAT 向 Clowder 的 L0 / D-hooks 分层�
 > 非作者 review 确认。SOP narrative 按 stage 切片与 feature close（独立愿景
 > 守护 + operator 硬门）仍留后续。
 >
+> **F128 follow-up（2026-12-27）：** L0 中文化并与 `<rules>` 去重（tool 用法归 per-tool
+> guidelines）；per-session L0 结构与注入通道不变。见 F128。
+>
 > **Runtime/A2A mandatory pre-read：** 先读 `docs/architecture/0007-a2a-runtime-chain.md`、
 > `0019-a2a-runtime-chain-as-built.md`、`0022-sop-platform.md`、
 > `0023-turn-context-assembly.md`、`F091-system-prompt-builder.md`、

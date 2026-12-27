@@ -315,7 +315,7 @@ describe("F106 feat_index tool surface", () => {
 		expect(schema.properties.status.type).toBe("string");
 		expect(schema.properties.limit.type).toBe("integer");
 		const l0 = readFileSync(new URL("../../../assets/l0/a2a.md", import.meta.url), "utf8");
-		expect(l0).toContain("superagentteam_feat_index");
+		expect(l0).not.toContain("superagentteam_feat_index");
 	});
 
 	it("validates tool input and maps missing projectPath to typed errors", () => {

@@ -8,10 +8,12 @@ import {
 	CLOUD_REVIEW_SCHEMA,
 	CLOUD_REVIEW_SEAL_ROUND,
 	CloudReviewError,
+	DEFAULT_TEMPERATURE,
 	deriveNextCloudReviewRound,
 	normalizeReviewResult,
 	parseCloudReviewCommentBody,
 	parseModelOutput,
+	parseTemperatureEnv,
 	postOrUpdatePrComment,
 	renderCloudReviewComment,
 	resolveChatCompletionsUrl,
@@ -168,9 +170,43 @@ describe("F122 cloud context-blind review", () => {
 		const body = JSON.parse(captured.init.body);
 		assert.equal(body.model, "reviewer-model");
 		assert.equal(body.max_tokens, 700);
+		assert.equal(body.temperature, DEFAULT_TEMPERATURE);
 		assert.equal(body.messages[0].role, "system");
 		assert.equal(body.messages[1].role, "user");
 		assert.match(text, /"verdict":"approved"/);
+
+		await callReviewProvider({
+			apiUrl: "https://api.test/v1",
+			apiKey: "secret-test-key",
+			model: "reviewer-model",
+			systemPrompt: "system",
+			userPrompt: "user",
+			temperature: 1,
+			fetchImpl: async (url, init) => {
+				captured = { url, init };
+				return modelResponse({ verdict: "approved", summary: "fine", findings: [] });
+			},
+		});
+		assert.equal(JSON.parse(captured.init.body).temperature, 1);
+		assert.equal(DEFAULT_TEMPERATURE, 0);
+		assert.equal(parseTemperatureEnv(undefined), 0);
+		assert.equal(parseTemperatureEnv(""), 0);
+		assert.equal(parseTemperatureEnv("1"), 1);
+		assert.equal(parseTemperatureEnv("0.5"), 0.5);
+		assert.throws(() => parseTemperatureEnv("3"), (error) => error.code === "config_invalid");
+		assert.throws(() => parseTemperatureEnv("-1"), (error) => error.code === "config_invalid");
+		assert.throws(() => parseTemperatureEnv("hot"), (error) => error.code === "config_invalid");
+		await expectCode(
+			() =>
+				callReviewProvider({
+					apiKey: "k",
+					model: "m",
+					systemPrompt: "s",
+					userPrompt: "u",
+					temperature: 3,
+				}),
+			"config_invalid",
+		);
 
 		await expectCode(() => callReviewProvider({ apiKey: "", model: "m", systemPrompt: "s", userPrompt: "u" }), "config_missing");
 		await expectCode(() => callReviewProvider({ apiKey: "k", model: "", systemPrompt: "s", userPrompt: "u" }), "config_missing");
@@ -428,6 +464,7 @@ describe("F122 cloud context-blind review", () => {
 			token: "gh-token",
 			round: 2,
 			runId: "run-77",
+			temperature: 1,
 			fetchImpl,
 		});
 		assert.equal(result.result.verdict, "approved");
@@ -440,6 +477,9 @@ describe("F122 cloud context-blind review", () => {
 		assert.ok(JSON.parse(githubPost.body).body.includes(`head=${HEAD}`));
 		assert.ok(JSON.parse(githubPost.body).body.includes("round=2"));
 		assert.ok(JSON.parse(githubPost.body).body.includes('"runId": "run-77"'));
+		const chatPost = calls.find((call) => call.url.includes("/chat/completions"));
+		assert.ok(chatPost);
+		assert.equal(JSON.parse(chatPost.body).temperature, 1);
 
 		calls.length = 0;
 		await expectCode(
@@ -532,6 +572,7 @@ describe("F122 cloud context-blind review", () => {
 		assert.match(workflow, /checks: write/u);
 		assert.match(workflow, /round:/u);
 		assert.match(workflow, /CLOUD_REVIEW_ROUND: \$\{\{ inputs\.round \}\}/u);
+		assert.match(workflow, /CLOUD_REVIEW_TEMPERATURE: \$\{\{ vars\.CLOUD_REVIEW_TEMPERATURE \}\}/u);
 		assert.match(workflow, /name='Cloud Review'/u);
 		assert.match(workflow, /check-runs/u);
 		assert.match(workflow, /status='queued'/u);

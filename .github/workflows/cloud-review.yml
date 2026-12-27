@@ -151,6 +151,7 @@ jobs:
           CLOUD_REVIEW_MAX_DIFF_CHARS: ${{ vars.CLOUD_REVIEW_MAX_DIFF_CHARS }}
           CLOUD_REVIEW_TIMEOUT_MS: ${{ vars.CLOUD_REVIEW_TIMEOUT_MS }}
           CLOUD_REVIEW_MAX_OUTPUT_TOKENS: ${{ vars.CLOUD_REVIEW_MAX_OUTPUT_TOKENS }}
+          CLOUD_REVIEW_TEMPERATURE: ${{ vars.CLOUD_REVIEW_TEMPERATURE }}
         run: |
           set -euo pipefail
           node scripts/superagentteam/cloud-review.mjs \

@@ -471,6 +471,51 @@ describe("F082 semantic trajectory", () => {
 		expect(prompt!.truncated).toBeUndefined();
 	});
 
+	it("marks the system prompt truncated when the session file hits the line cap", () => {
+		const root = mkdtempSync(join(tmpdir(), "f082-system-prompt-lines-"));
+		const f = fixture({ piFile: null });
+		const dir = join(root, "pi-sessions");
+		mkdirSync(dir, { recursive: true });
+		const file = join(dir, "session.jsonl");
+		const filler = Array.from({ length: 5000 }, () => JSON.stringify({ type: "noop" }));
+		const lines = [
+			JSON.stringify({
+				type: "message",
+				timestamp: new Date(T0 + 100).toISOString(),
+				message: {
+					role: "system",
+					timestamp: T0 + 100,
+					content: "",
+					sections: { preamble: "PI_PREAMBLE", addendum: "<addendum>\nSAT L0 v1\n</addendum>" },
+				},
+			}),
+			...filler,
+			JSON.stringify({
+				type: "message",
+				timestamp: new Date(T0 + 300).toISOString(),
+				message: {
+					role: "system",
+					timestamp: T0 + 300,
+					content: "",
+					sections: { addendum: "<addendum>\nSAT L0 LATE\n</addendum>" },
+				},
+			}),
+		];
+		writeFileSync(file, `${lines.join("\n")}\n`, "utf8");
+		f.session.piSessionFile = file;
+		const detail = projectInvocationDetail({
+			dataDir: root,
+			record: f.record,
+			turns: [f.turn],
+			attempts: [f.attempt],
+			messagesById: f.messages,
+			sessionsById: new Map([[f.session.id, f.session]]),
+		});
+		const prompt = detail.agents[0]!.systemPrompt!;
+		expect(prompt.truncated).toBe(true);
+		expect(prompt.sections.find((section) => section.id === "addendum")?.text).toContain("SAT L0 v1");
+	});
+
 	it("bounds oversized system prompt sections and marks them truncated", () => {
 		const root = mkdtempSync(join(tmpdir(), "f082-system-prompt-cap-"));
 		const f = fixture({ piFile: null });

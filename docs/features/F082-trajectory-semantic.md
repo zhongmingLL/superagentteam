@@ -47,7 +47,7 @@ stage / 技能不同而不同，operator 需要直接观察它们，而不是只
       `role:"system"` 消息按 pi `getCurrentSystemMessage` 语义重放（content 追加、sections 按名 patch、
       null 删除），只取 turn 结束前生效的状态；早于事件窗口的 system 消息也参与重放。
 - [x] AC-2：重放有界（单 section ≤12k、总 prompt ≤32k），截断时 `truncated=true` 且不输出 `satL0Hash`；
-      未知形状忽略；路径约束沿用 F082。
+      会话文件超过 5000 行读截断同样传导进 `systemPrompt.truncated`；未知形状忽略；路径约束沿用 F082。
 - [x] AC-3：Hub `TrajectoryPane` 每个 agent 显示「系统提示词」块（默认折叠、SAT L0 section 默认展开）；
       显示注入 revision 与 SAT L0 hash 对比；`SopTraceBlock` 显示 system prompt revision。
 - [x] AC-4：transcript 不可用 / 无 system 消息时诚实降级（只显示 revision 或省略），不重建 prompt；
@@ -102,7 +102,8 @@ stage / 技能不同而不同，operator 需要直接观察它们，而不是只
   - shared `packages/superagentteam-shared/src/types/trajectory.ts`：`TrajectorySystemPrompt` /
     `TrajectorySystemPromptSection` / `TrajectoryAgent.systemPrompt?`。
   - daemon `domains/trajectory/pi-session.ts`：系统消息重放（content 追加、sections patch/null 删除，
-    仅取 turn 结束前状态；section ≤12k / 总 prompt ≤32k 截断保护）。
+    仅取 turn 结束前状态；section ≤12k / 总 prompt ≤32k 截断保护；5000 行读截断传导到
+    `systemPrompt.truncated`）。
   - daemon `domains/trajectory/semantic.ts`：`systemPrompt` DTO + `contentHash` + `satL0Hash`
     （pi XML `<addendum>…</addendum>` 解包后再对账 `SopTurnTrace.systemPromptRevision`）。
   - web `TrajectoryPane`：`SystemPromptBlock`（默认折叠、SAT L0 默认展开、复制全文、revision 对比）+
@@ -114,7 +115,10 @@ stage / 技能不同而不同，operator 需要直接观察它们，而不是只
   - web 全量：**74 files / 438 tests passed**。
   - F082 E2E（`e2e/tests/f082-trajectory-semantic.spec.ts`）：1/1 passed（隔离栈 3202/3203/3205）。
   - 隔离栈 1440/390 实机截图：`docs/design/F082/f082-system-prompt-*.png`。
-- 独立 review / PR / 合并：待填。
+- 独立 review（砚砚，exact HEAD `2b99b7fff9a962a787874ee4b7e3d3648c0c8e97`）：**approved**；
+  P2（PR body 缺 `E2E-B` / `E2E-U` 证据行）已在 PR body 修复并重触发 CI；P3（`MAX_LINES` 读截断未传导）
+  已在本分支修复（`systemPrompt.truncated` + `f082-system-prompt-lines` 测试），回请 delta 复审。
+- PR：#629；CI / 合并：待填。
 
 ## Why
 

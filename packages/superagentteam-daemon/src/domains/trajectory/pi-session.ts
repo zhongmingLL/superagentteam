@@ -252,9 +252,12 @@ function applySystemMessage(message: Record<string, unknown>, at: number, accumu
 	accumulator.seen = true;
 }
 
-function boundSystemPrompt(accumulator: SystemPromptAccumulator): PiSystemPromptState | undefined {
+function boundSystemPrompt(
+	accumulator: SystemPromptAccumulator,
+	readTruncated: boolean,
+): PiSystemPromptState | undefined {
 	if (!accumulator.seen) return undefined;
-	let truncated = false;
+	let truncated = readTruncated;
 	const contentParts = accumulator.contentParts.map((part) => {
 		if (part.length <= MAX_SYSTEM_SECTION_CHARS) return part;
 		truncated = true;
@@ -348,13 +351,14 @@ export function readPiTranscript(
 			else if (role === "toolResult") parseToolResult(typedMessage, at, events);
 		}
 		events.sort((a, b) => a.at - b.at);
-		const systemPrompt = boundSystemPrompt(systemPromptAccumulator);
+		const readTruncated = lines.length > MAX_LINES;
+		const systemPrompt = boundSystemPrompt(systemPromptAccumulator, readTruncated);
 		return {
 			status: "ok",
 			events,
 			...(systemPrompt ? { systemPrompt } : {}),
 			lineCount,
-			truncated: lines.length > MAX_LINES,
+			truncated: readTruncated,
 		};
 	} catch {
 		return { status: "unavailable", reason: "unreadable" };

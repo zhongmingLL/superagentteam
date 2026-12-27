@@ -578,6 +578,30 @@ function seedTrajectoryThread(thread) {
 	const piLines = [
 		{
 			type: "message",
+			timestamp: new Date(t0 + 100).toISOString(),
+			message: {
+				role: "system",
+				timestamp: t0 + 100,
+				content: "",
+				sections: {
+					preamble: "F082 PI_PREAMBLE",
+					rules: "F082 PI_RULES",
+					addendum: "SAT L0 — F082 E2E 系统提示词",
+				},
+			},
+		},
+		{
+			type: "message",
+			timestamp: new Date(t0 + 500).toISOString(),
+			message: {
+				role: "system",
+				timestamp: t0 + 500,
+				content: "",
+				sections: { rules: "F082 PI_RULES_V2" },
+			},
+		},
+		{
+			type: "message",
 			timestamp: new Date(t0 + 400).toISOString(),
 			message: {
 				role: "assistant",

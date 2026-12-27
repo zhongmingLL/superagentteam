@@ -10,6 +10,9 @@ const MAX_SESSION_BYTES = 8 * 1024 * 1024;
 const MAX_LINES = 5000;
 const MAX_TEXT_CHARS = 12_000;
 const MAX_JSON_CHARS = 6_000;
+// F082.1: bounded system prompt snapshot read back from the pi transcript.
+const MAX_SYSTEM_PROMPT_CHARS = 32_000;
+const MAX_SYSTEM_SECTION_CHARS = 12_000;
 
 const SENSITIVE_KEY = /token|secret|password|passwd|api[_-]?key|authorization|cookie|credential|private[_-]?key/i;
 
@@ -44,8 +47,28 @@ export type PiTranscriptEvent =
 			durationMs?: number;
 	  };
 
+export interface PiSystemPromptSection {
+	id: string;
+	text: string;
+	truncated?: boolean;
+}
+
+/** F082.1: effective system prompt state replayed from the transcript's role=system messages. */
+export interface PiSystemPromptState {
+	capturedAt: number;
+	content: string;
+	sections: PiSystemPromptSection[];
+	truncated: boolean;
+}
+
 export type PiTranscriptRead =
-	| { status: "ok"; events: PiTranscriptEvent[]; lineCount: number; truncated: boolean }
+	| {
+			status: "ok";
+			events: PiTranscriptEvent[];
+			systemPrompt?: PiSystemPromptState;
+			lineCount: number;
+			truncated: boolean;
+	  }
 	| { status: "unavailable"; reason: "missing_file" | "outside_pi_sessions" | "too_large" | "unreadable" };
 
 function clip(value: string, max = MAX_TEXT_CHARS): string {
@@ -192,10 +215,88 @@ function parseToolResult(message: Record<string, unknown>, at: number, events: P
 	});
 }
 
+interface SystemPromptAccumulator {
+	capturedAt: number;
+	contentParts: string[];
+	sections: Map<string, string>;
+	seen: boolean;
+}
+
+/** Mirror pi-ai's contentText(): string content as-is, array content joined text blocks. */
+function systemContentText(content: unknown): string {
+	if (typeof content === "string") return content;
+	if (!Array.isArray(content)) return "";
+	const parts: string[] = [];
+	for (const part of content) {
+		if (typeof part === "string") parts.push(part);
+		else if (typeof part === "object" && part !== null) {
+			const typed = part as { type?: unknown; text?: unknown };
+			if (typed.type === "text" && typeof typed.text === "string") parts.push(typed.text);
+		}
+	}
+	return parts.join("\n");
+}
+
+/** Mirror pi-ai's getCurrentSystemMessage() replay: later content appends, sections patch by name (null deletes). */
+function applySystemMessage(message: Record<string, unknown>, at: number, accumulator: SystemPromptAccumulator): void {
+	const content = systemContentText(message.content);
+	if (content.length > 0) accumulator.contentParts.push(content);
+	const rawSections = message.sections;
+	if (typeof rawSections === "object" && rawSections !== null && !Array.isArray(rawSections)) {
+		for (const [name, value] of Object.entries(rawSections as Record<string, unknown>)) {
+			if (value === null) accumulator.sections.delete(name);
+			else if (typeof value === "string") accumulator.sections.set(name, value);
+		}
+	}
+	accumulator.capturedAt = at;
+	accumulator.seen = true;
+}
+
+function boundSystemPrompt(
+	accumulator: SystemPromptAccumulator,
+	readTruncated: boolean,
+): PiSystemPromptState | undefined {
+	if (!accumulator.seen) return undefined;
+	let truncated = readTruncated;
+	const contentParts = accumulator.contentParts.map((part) => {
+		if (part.length <= MAX_SYSTEM_SECTION_CHARS) return part;
+		truncated = true;
+		return `${part.slice(0, MAX_SYSTEM_SECTION_CHARS)}…`;
+	});
+	let content = contentParts.join("\n\n");
+	if (content.length > MAX_SYSTEM_PROMPT_CHARS) {
+		content = `${content.slice(0, MAX_SYSTEM_PROMPT_CHARS)}…`;
+		truncated = true;
+	}
+	let budget = Math.max(0, MAX_SYSTEM_PROMPT_CHARS - content.length);
+	const sections: PiSystemPromptSection[] = [];
+	for (const [id, raw] of accumulator.sections) {
+		if (budget <= 0) {
+			truncated = true;
+			sections.push({ id, text: "", truncated: true });
+			continue;
+		}
+		let text = raw;
+		let sectionTruncated = false;
+		if (text.length > MAX_SYSTEM_SECTION_CHARS) {
+			text = `${text.slice(0, MAX_SYSTEM_SECTION_CHARS)}…`;
+			sectionTruncated = true;
+		}
+		if (text.length > budget) {
+			text = `${text.slice(0, budget)}…`;
+			sectionTruncated = true;
+		}
+		if (sectionTruncated) truncated = true;
+		budget -= Math.min(text.length, budget);
+		sections.push({ id, text, ...(sectionTruncated ? { truncated: true } : {}) });
+	}
+	return { capturedAt: accumulator.capturedAt, content, sections, truncated };
+}
+
 export function readPiTranscript(
 	dataDir: string,
 	filePath: string | null | undefined,
-	window: { from: number; to: number },
+	window: { from: number; to: number; promptTo?: number },
 ): PiTranscriptRead {
 	if (!filePath) return { status: "unavailable", reason: "missing_file" };
 	let realFile: string;
@@ -214,6 +315,13 @@ export function readPiTranscript(
 		const raw = readFileSync(realFile, "utf8");
 		const lines = raw.split("\n");
 		const events: PiTranscriptEvent[] = [];
+		const systemPromptAccumulator: SystemPromptAccumulator = {
+			capturedAt: 0,
+			contentParts: [],
+			sections: new Map(),
+			seen: false,
+		};
+		const promptTo = window.promptTo ?? window.to;
 		let lineCount = 0;
 		for (const line of lines) {
 			if (lineCount >= MAX_LINES) break;
@@ -231,13 +339,27 @@ export function readPiTranscript(
 			if (typeof message !== "object" || message === null) continue;
 			const typedMessage = message as Record<string, unknown>;
 			const at = eventTime(entry, typedMessage);
-			if (at === undefined || at < window.from || at > window.to) continue;
 			const role = typedMessage.role;
+			if (role === "system") {
+				// F082.1: system messages are patches against earlier turns; replay up to the
+				// turn end regardless of the event window start.
+				if (at !== undefined && at <= promptTo) applySystemMessage(typedMessage, at, systemPromptAccumulator);
+				continue;
+			}
+			if (at === undefined || at < window.from || at > window.to) continue;
 			if (role === "assistant") parseAssistant(typedMessage, at, events);
 			else if (role === "toolResult") parseToolResult(typedMessage, at, events);
 		}
 		events.sort((a, b) => a.at - b.at);
-		return { status: "ok", events, lineCount, truncated: lines.length > MAX_LINES };
+		const readTruncated = lines.length > MAX_LINES;
+		const systemPrompt = boundSystemPrompt(systemPromptAccumulator, readTruncated);
+		return {
+			status: "ok",
+			events,
+			...(systemPrompt ? { systemPrompt } : {}),
+			lineCount,
+			truncated: readTruncated,
+		};
 	} catch {
 		return { status: "unavailable", reason: "unreadable" };
 	}

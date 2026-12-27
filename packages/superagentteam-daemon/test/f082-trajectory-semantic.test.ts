@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -347,6 +348,7 @@ describe("F082 semantic trajectory", () => {
 		});
 		const agent = detail.agents[0]!;
 		expect(agent.transcript).toBe("unavailable");
+		expect(agent.systemPrompt).toBeUndefined();
 		expect(agent.steps.some((step) => step.content === "LEAKED TRANSCRIPT")).toBe(false);
 		expect(agent.steps.some((step) => step.content === "最终回复")).toBe(true);
 	});
@@ -366,5 +368,188 @@ describe("F082 semantic trajectory", () => {
 		});
 		expect(detail.agents[0]!.usage).toMatchObject({ input: 30, output: 10, totalTokens: 44 });
 		expect(detail.invocation.usage).toMatchObject({ input: 30, output: 10, totalTokens: 44 });
+	});
+
+	it("replays the effective system prompt from pi session system messages up to the turn end", () => {
+		const root = mkdtempSync(join(tmpdir(), "f082-system-prompt-"));
+		const f = fixture({ piFile: null });
+		const satL0 = "SAT L0 v1";
+		const satL0Section = `<addendum>\n${satL0}\n</addendum>`;
+		const satL0Revision = `sha256-${createHash("sha256").update(satL0).digest("hex")}`;
+		f.turn.sopTrace = {
+			sopDefinitionId: "development",
+			sopVersion: "0.13.0",
+			sopRevision: "d".repeat(64),
+			actingRole: "coder",
+			agentSopDefinitionId: "development",
+			agentSopRoleId: "coder",
+			promptPlanHash: "a".repeat(64),
+			roleBasePromptHash: null,
+			roleOverlayHash: null,
+			planHash: "e".repeat(64),
+			baseSkillIds: [],
+			sopSkillIds: [],
+			taskSkillIds: [],
+			skillContentHashes: {},
+			systemPromptRevision: satL0Revision,
+			builtSystemPromptRevision: satL0Revision,
+		};
+		const dir = join(root, "pi-sessions");
+		mkdirSync(dir, { recursive: true });
+		const file = join(dir, "session.jsonl");
+		const lines = [
+			{
+				type: "message",
+				timestamp: new Date(T0 - 60_000).toISOString(),
+				message: {
+					role: "system",
+					timestamp: T0 - 60_000,
+					content: "",
+					sections: {
+						preamble: "PI_PREAMBLE",
+						tools: "TOOLS",
+						rules: "rules-v1",
+						docs: "DOCS",
+						skills: "SKILLS",
+						cwd: "/work",
+						addendum: satL0Section,
+					},
+				},
+			},
+			{
+				type: "message",
+				timestamp: new Date(T0 + 200).toISOString(),
+				message: {
+					role: "system",
+					timestamp: T0 + 200,
+					content: "",
+					sections: { rules: "rules-v2", skills: null },
+				},
+			},
+			{
+				type: "message",
+				timestamp: new Date(T0 + 300).toISOString(),
+				message: { role: "assistant", timestamp: T0 + 300, content: [{ type: "text", text: "看完了" }] },
+			},
+			{
+				type: "message",
+				timestamp: new Date(T0 + 5_500).toISOString(),
+				message: {
+					role: "system",
+					timestamp: T0 + 5_500,
+					content: "",
+					sections: { rules: "rules-v3", addendum: "<addendum>\nSAT L0 v2\n</addendum>" },
+				},
+			},
+		];
+		writeFileSync(file, `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`, "utf8");
+		f.session.piSessionFile = file;
+		const detail = projectInvocationDetail({
+			dataDir: root,
+			record: f.record,
+			turns: [f.turn],
+			attempts: [f.attempt],
+			messagesById: f.messages,
+			sessionsById: new Map([[f.session.id, f.session]]),
+		});
+		const prompt = detail.agents[0]!.systemPrompt;
+		expect(prompt).toBeDefined();
+		expect(prompt!.sections.map((section) => section.id)).toEqual([
+			"preamble",
+			"tools",
+			"rules",
+			"docs",
+			"cwd",
+			"addendum",
+		]);
+		expect(prompt!.sections.find((section) => section.id === "rules")?.text).toBe("rules-v2");
+		expect(prompt!.sections.find((section) => section.id === "addendum")?.text).toBe(satL0Section);
+		expect(prompt!.capturedAt).toBe(T0 + 200);
+		expect(prompt!.text).toBe(`PI_PREAMBLE\n\nTOOLS\n\nrules-v2\n\nDOCS\n\n/work\n\n${satL0Section}`);
+		expect(prompt!.contentHash).toBe(`sha256-${createHash("sha256").update(prompt!.text).digest("hex")}`);
+		expect(prompt!.satL0Hash).toBe(satL0Revision);
+		expect(prompt!.truncated).toBeUndefined();
+	});
+
+	it("marks the system prompt truncated when the session file hits the line cap", () => {
+		const root = mkdtempSync(join(tmpdir(), "f082-system-prompt-lines-"));
+		const f = fixture({ piFile: null });
+		const dir = join(root, "pi-sessions");
+		mkdirSync(dir, { recursive: true });
+		const file = join(dir, "session.jsonl");
+		const filler = Array.from({ length: 5000 }, () => JSON.stringify({ type: "noop" }));
+		const lines = [
+			JSON.stringify({
+				type: "message",
+				timestamp: new Date(T0 + 100).toISOString(),
+				message: {
+					role: "system",
+					timestamp: T0 + 100,
+					content: "",
+					sections: { preamble: "PI_PREAMBLE", addendum: "<addendum>\nSAT L0 v1\n</addendum>" },
+				},
+			}),
+			...filler,
+			JSON.stringify({
+				type: "message",
+				timestamp: new Date(T0 + 300).toISOString(),
+				message: {
+					role: "system",
+					timestamp: T0 + 300,
+					content: "",
+					sections: { addendum: "<addendum>\nSAT L0 LATE\n</addendum>" },
+				},
+			}),
+		];
+		writeFileSync(file, `${lines.join("\n")}\n`, "utf8");
+		f.session.piSessionFile = file;
+		const detail = projectInvocationDetail({
+			dataDir: root,
+			record: f.record,
+			turns: [f.turn],
+			attempts: [f.attempt],
+			messagesById: f.messages,
+			sessionsById: new Map([[f.session.id, f.session]]),
+		});
+		const prompt = detail.agents[0]!.systemPrompt!;
+		expect(prompt.truncated).toBe(true);
+		expect(prompt.sections.find((section) => section.id === "addendum")?.text).toContain("SAT L0 v1");
+	});
+
+	it("bounds oversized system prompt sections and marks them truncated", () => {
+		const root = mkdtempSync(join(tmpdir(), "f082-system-prompt-cap-"));
+		const f = fixture({ piFile: null });
+		const dir = join(root, "pi-sessions");
+		mkdirSync(dir, { recursive: true });
+		const file = join(dir, "session.jsonl");
+		const lines = [
+			{
+				type: "message",
+				timestamp: new Date(T0 + 100).toISOString(),
+				message: {
+					role: "system",
+					timestamp: T0 + 100,
+					content: "",
+					sections: { preamble: "PI_PREAMBLE", addendum: "x".repeat(50_000) },
+				},
+			},
+		];
+		writeFileSync(file, `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`, "utf8");
+		f.session.piSessionFile = file;
+		const detail = projectInvocationDetail({
+			dataDir: root,
+			record: f.record,
+			turns: [f.turn],
+			attempts: [f.attempt],
+			messagesById: f.messages,
+			sessionsById: new Map([[f.session.id, f.session]]),
+		});
+		const prompt = detail.agents[0]!.systemPrompt!;
+		const addendum = prompt.sections.find((section) => section.id === "addendum")!;
+		expect(prompt.truncated).toBe(true);
+		expect(addendum.truncated).toBe(true);
+		expect(addendum.text.length).toBeLessThan(20_000);
+		expect(prompt.text.length).toBeLessThanOrEqual(33_000);
+		expect(prompt.satL0Hash).toBeUndefined();
 	});
 });

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
 	AgentSession,
 	InvocationAttempt,
@@ -7,11 +8,12 @@ import type {
 	StoredToolEvent,
 	TrajectoryAgent,
 	TrajectoryStep,
+	TrajectorySystemPrompt,
 	TrajectoryUsage,
 	TurnExecution,
 } from "@superagentteam/shared/types";
 
-import { boundedJson, type PiTranscriptEvent, readPiTranscript } from "./pi-session.ts";
+import { boundedJson, type PiSystemPromptState, type PiTranscriptEvent, readPiTranscript } from "./pi-session.ts";
 import {
 	attemptForAgent,
 	latestTurnForAgent,
@@ -155,6 +157,39 @@ function ledgerSteps(
 	return steps;
 }
 
+function sha256Revision(text: string): string {
+	return `sha256-${createHash("sha256").update(text).digest("hex")}`;
+}
+
+/** pi wraps every non-preamble section as `<id>\n...\n</id>`; SAT L0's revision hashes the inner text. */
+function unwrapSection(id: string, text: string): string {
+	const open = `<${id}>\n`;
+	const close = `\n</${id}>`;
+	if (text.length >= open.length + close.length && text.startsWith(open) && text.endsWith(close)) {
+		return text.slice(open.length, text.length - close.length);
+	}
+	return text;
+}
+
+/** F082.1: shape the replayed transcript prompt as the public trajectory DTO. */
+function systemPromptView(source: PiSystemPromptState | undefined): TrajectorySystemPrompt | undefined {
+	if (!source) return undefined;
+	const text = [source.content, ...source.sections.map((section) => section.text)]
+		.filter((part) => part.length > 0)
+		.join("\n\n");
+	const addendum = source.sections.find((section) => section.id === "addendum");
+	return {
+		text,
+		sections: source.sections,
+		capturedAt: source.capturedAt,
+		contentHash: sha256Revision(text),
+		...(addendum && !addendum.truncated
+			? { satL0Hash: sha256Revision(unwrapSection(addendum.id, addendum.text)) }
+			: {}),
+		...(source.truncated ? { truncated: true } : {}),
+	};
+}
+
 function transcriptUsage(events: readonly PiTranscriptEvent[]): TrajectoryUsage | undefined {
 	let usage: TrajectoryUsage | undefined;
 	for (const event of events) {
@@ -193,6 +228,8 @@ export function projectInvocationDetail(input: SemanticProjectionInput): Invocat
 		const transcript = readPiTranscript(input.dataDir, session?.piSessionFile, {
 			from: startedAt - 5_000,
 			to: endedAt + 5_000,
+			// F082.1: the prompt effective for this turn is the last system message at or before turn end.
+			promptTo: endedAt,
 		});
 		const usableTranscript = transcript.status === "ok" && transcript.events.length > 0;
 		const steps = usableTranscript
@@ -201,9 +238,11 @@ export function projectInvocationDetail(input: SemanticProjectionInput): Invocat
 		const terminal = terminalStep(turn, attempt?.responseMessageId ?? undefined, endedAt);
 		if (terminal) steps.push(terminal);
 		const usage = (transcript.status === "ok" ? transcriptUsage(transcript.events) : undefined) ?? summary.usage;
+		const systemPrompt = transcript.status === "ok" ? systemPromptView(transcript.systemPrompt) : undefined;
 		return {
 			...summary,
 			...(usage ? { usage } : {}),
+			...(systemPrompt ? { systemPrompt } : {}),
 			transcript: usableTranscript ? "pi_session" : session?.piSessionFile ? "unavailable" : "ledger",
 			steps,
 		};

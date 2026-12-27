@@ -13751,6 +13751,111 @@ button.st-task-triggers:hover {
 	padding: 2px 0;
 }
 
+/* F082.1 — effective system prompt (pi transcript replay) */
+.st-trajectory-system-prompt {
+	margin-top: 10px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-1);
+	font-size: var(--st-text-caption);
+	color: var(--st-body);
+}
+
+.st-trajectory-system-prompt-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	padding: 8px 11px;
+	cursor: pointer;
+}
+
+.st-trajectory-system-prompt-meta,
+.st-trajectory-system-prompt-section-meta {
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+}
+
+.st-trajectory-system-prompt-rev {
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+	color: var(--st-body);
+}
+
+.st-trajectory-system-prompt-match {
+	font-size: var(--st-text-caption);
+}
+
+.st-trajectory-system-prompt-match.is-match {
+	color: var(--st-success);
+}
+
+.st-trajectory-system-prompt-match.is-mismatch {
+	color: var(--st-warning);
+}
+
+.st-trajectory-system-prompt-body {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 0 11px 10px;
+}
+
+.st-trajectory-system-prompt-section {
+	padding: 6px 8px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-2);
+}
+
+.st-trajectory-system-prompt-section > summary {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+}
+
+.st-trajectory-system-prompt-section-title {
+	font-weight: 600;
+	color: var(--st-ink);
+}
+
+.st-trajectory-system-prompt-section code {
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+	color: var(--st-muted);
+}
+
+.st-trajectory-system-prompt-section pre {
+	max-height: 260px;
+	margin: 6px 0 0;
+	padding: 8px;
+	overflow: auto;
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-1);
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+	line-height: 1.5;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.st-trajectory-system-prompt-note {
+	margin: 10px 0 0;
+	padding: 6px 9px;
+	border: 1px dashed var(--st-hairline);
+	border-radius: var(--st-radius-sm);
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+	line-height: 1.4;
+}
+
+.st-trajectory-system-prompt-note code {
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+	color: var(--st-body);
+}
+
 /* F125 — Mission Hub read-only project/workflow overview */
 .st-mission-actions {
 	display: flex;

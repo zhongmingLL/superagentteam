@@ -191,11 +191,32 @@ describe("F059 trajectory API", () => {
 			agents: Array<{
 				agentId: string;
 				transcript: string;
+				sopTrace?: { systemPromptRevision?: string } | null;
+				systemPrompt?: {
+					text: string;
+					sections: Array<{ id: string; text: string }>;
+					capturedAt: number;
+					contentHash: string;
+					satL0Hash?: string;
+				};
 				steps: Array<{ kind: string; content?: string; toolOutcome?: string }>;
 			}>;
 		};
 		expect(detail.agents[0]?.agentId).toBe("a1");
 		expect(detail.agents[0]?.steps.some((step) => step.kind === "model" && step.content === "TRAJ_DONE")).toBe(true);
+		const systemPrompt = detail.agents[0]?.systemPrompt;
+		expect(systemPrompt).toBeDefined();
+		expect(systemPrompt!.sections.map((section) => section.id)).toEqual(
+			expect.arrayContaining(["preamble", "rules", "addendum"]),
+		);
+		const addendum = systemPrompt!.sections.find((section) => section.id === "addendum")!;
+		expect(addendum.text).toContain("SAT L0");
+		expect(addendum.text).toContain("You are Agent a1");
+		expect(systemPrompt!.text).toContain(addendum.text);
+		expect(systemPrompt!.satL0Hash).toMatch(/^sha256-[0-9a-f]{64}$/);
+		const injectedRevision = detail.agents[0]?.sopTrace?.systemPromptRevision;
+		expect(injectedRevision).toBeDefined();
+		expect(systemPrompt!.satL0Hash).toBe(injectedRevision);
 		const missingDetail = await fetch(`${base}/api/invocation-trajectory?threadId=${encodeURIComponent(thread.id)}`, {
 			headers,
 		});

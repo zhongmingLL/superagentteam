@@ -516,6 +516,58 @@ describe("F082 semantic trajectory", () => {
 		expect(prompt.sections.find((section) => section.id === "addendum")?.text).toContain("SAT L0 v1");
 	});
 
+	it("keeps a realistic post-F091 prompt whole and hashes the SAT L0", () => {
+		const root = mkdtempSync(join(tmpdir(), "f082-system-prompt-real-"));
+		const f = fixture({ piFile: null });
+		const dir = join(root, "pi-sessions");
+		mkdirSync(dir, { recursive: true });
+		const file = join(dir, "session.jsonl");
+		const satL0 = `SAT L0 ${"y".repeat(10_093 - 7)}`;
+		const satL0Section = `<addendum>\n${satL0}\n</addendum>`;
+		const sections = {
+			preamble: "p".repeat(169),
+			tools: "t".repeat(339),
+			rules: "r".repeat(12_034),
+			docs: "d".repeat(1_325),
+			skills: "s".repeat(10_868),
+			cwd: "/home/ming/agent/codeteam",
+			addendum: satL0Section,
+		};
+		const lines = [
+			{
+				type: "message",
+				timestamp: new Date(T0 + 100).toISOString(),
+				message: { role: "system", timestamp: T0 + 100, content: "", sections },
+			},
+		];
+		writeFileSync(file, `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`, "utf8");
+		f.session.piSessionFile = file;
+		const detail = projectInvocationDetail({
+			dataDir: root,
+			record: f.record,
+			turns: [f.turn],
+			attempts: [f.attempt],
+			messagesById: f.messages,
+			sessionsById: new Map([[f.session.id, f.session]]),
+		});
+		const prompt = detail.agents[0]!.systemPrompt!;
+		expect(prompt.truncated).toBeUndefined();
+		expect(prompt.sections.every((section) => section.truncated === undefined)).toBe(true);
+		expect(prompt.sections.find((section) => section.id === "addendum")?.text).toBe(satL0Section);
+		expect(prompt.satL0Hash).toBe(`sha256-${createHash("sha256").update(satL0).digest("hex")}`);
+		expect(prompt.text).toBe(
+			[
+				sections.preamble,
+				sections.tools,
+				sections.rules,
+				sections.docs,
+				sections.skills,
+				sections.cwd,
+				satL0Section,
+			].join("\n\n"),
+		);
+	});
+
 	it("bounds oversized system prompt sections and marks them truncated", () => {
 		const root = mkdtempSync(join(tmpdir(), "f082-system-prompt-cap-"));
 		const f = fixture({ piFile: null });
@@ -548,8 +600,8 @@ describe("F082 semantic trajectory", () => {
 		const addendum = prompt.sections.find((section) => section.id === "addendum")!;
 		expect(prompt.truncated).toBe(true);
 		expect(addendum.truncated).toBe(true);
-		expect(addendum.text.length).toBeLessThan(20_000);
-		expect(prompt.text.length).toBeLessThanOrEqual(33_000);
+		expect(addendum.text.length).toBeLessThan(25_000);
+		expect(prompt.text.length).toBeLessThanOrEqual(65_000);
 		expect(prompt.satL0Hash).toBeUndefined();
 	});
 });

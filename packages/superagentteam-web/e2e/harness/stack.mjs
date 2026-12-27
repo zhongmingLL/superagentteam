@@ -588,6 +588,18 @@ function seedTrajectoryThread(thread) {
 					rules: "F082 PI_RULES",
 					addendum: "SAT L0 — F082 E2E 系统提示词",
 				},
+				toolsAdded: [
+					{
+						name: "read",
+						description: "Read file contents.",
+						parameters: { type: "object", properties: { path: { type: "string" } } },
+					},
+					{
+						name: "superagentteam_list_agents",
+						description: "List enabled agents (v1).",
+						parameters: { type: "object", properties: {} },
+					},
+				],
 			},
 		},
 		{
@@ -598,6 +610,19 @@ function seedTrajectoryThread(thread) {
 				timestamp: t0 + 500,
 				content: "",
 				sections: { rules: "F082 PI_RULES_V2" },
+				toolsRemoved: [{ name: "superagentteam_list_agents" }],
+				toolsAdded: [
+					{
+						name: "superagentteam_list_agents",
+						description: "List enabled agents in the workspace (v2).",
+						parameters: { type: "object", properties: { query: { type: "string" } } },
+					},
+					{
+						name: "superagentteam_hold_ball",
+						description: "Hold the ball with a bounded wait.",
+						parameters: { type: "object", properties: { reason: { type: "string" } } },
+					},
+				],
 			},
 		},
 		{

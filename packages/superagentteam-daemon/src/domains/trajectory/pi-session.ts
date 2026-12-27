@@ -13,6 +13,10 @@ const MAX_JSON_CHARS = 6_000;
 // F082.1: bounded system prompt snapshot read back from the pi transcript.
 const MAX_SYSTEM_PROMPT_CHARS = 64_000;
 const MAX_SYSTEM_SECTION_CHARS = 24_000;
+// F082.1b: bounded tool declarations replayed from the transcript's system messages.
+const MAX_TOOL_DESCRIPTION_CHARS = 4_000;
+const MAX_TOOL_PARAMETERS_CHARS = 8_000;
+const MAX_TOOLS_TOTAL_CHARS = 128_000;
 
 const SENSITIVE_KEY = /token|secret|password|passwd|api[_-]?key|authorization|cookie|credential|private[_-]?key/i;
 
@@ -61,11 +65,25 @@ export interface PiSystemPromptState {
 	truncated: boolean;
 }
 
+/** F082.1b: one tool declaration replayed from the transcript (name/description/JSON-schema params). */
+export interface PiToolDeclaration {
+	name: string;
+	description?: string;
+	parameters?: unknown;
+	truncated?: boolean;
+}
+
+export interface PiToolReplay {
+	tools: PiToolDeclaration[];
+	truncated: boolean;
+}
+
 export type PiTranscriptRead =
 	| {
 			status: "ok";
 			events: PiTranscriptEvent[];
 			systemPrompt?: PiSystemPromptState;
+			tools?: PiToolReplay;
 			lineCount: number;
 			truncated: boolean;
 	  }
@@ -219,6 +237,7 @@ interface SystemPromptAccumulator {
 	capturedAt: number;
 	contentParts: string[];
 	sections: Map<string, string>;
+	tools: Map<string, Record<string, unknown>>;
 	seen: boolean;
 }
 
@@ -246,6 +265,22 @@ function applySystemMessage(message: Record<string, unknown>, at: number, accumu
 		for (const [name, value] of Object.entries(rawSections as Record<string, unknown>)) {
 			if (value === null) accumulator.sections.delete(name);
 			else if (typeof value === "string") accumulator.sections.set(name, value);
+		}
+	}
+	// F082.1b: mirror pi-ai's getCurrentTools(): removals first, then additions (Map keeps
+	// first-declaration order; updating an existing name keeps its position).
+	if (Array.isArray(message.toolsRemoved)) {
+		for (const entry of message.toolsRemoved) {
+			if (typeof entry === "object" && entry !== null && typeof (entry as { name?: unknown }).name === "string") {
+				accumulator.tools.delete((entry as { name: string }).name);
+			}
+		}
+	}
+	if (Array.isArray(message.toolsAdded)) {
+		for (const entry of message.toolsAdded) {
+			if (typeof entry === "object" && entry !== null && typeof (entry as { name?: unknown }).name === "string") {
+				accumulator.tools.set((entry as { name: string }).name, entry as Record<string, unknown>);
+			}
 		}
 	}
 	accumulator.capturedAt = at;
@@ -293,6 +328,64 @@ function boundSystemPrompt(
 	return { capturedAt: accumulator.capturedAt, content, sections, truncated };
 }
 
+function boundTools(accumulator: SystemPromptAccumulator): PiToolReplay | undefined {
+	if (accumulator.tools.size === 0) return undefined;
+	let truncated = false;
+	let budget = MAX_TOOLS_TOTAL_CHARS;
+	const tools: PiToolDeclaration[] = [];
+	for (const [name, raw] of accumulator.tools) {
+		if (budget <= 0) {
+			truncated = true;
+			break;
+		}
+		let toolTruncated = false;
+		let description: string | undefined;
+		if (typeof raw.description === "string") {
+			description = raw.description;
+			if (description.length > MAX_TOOL_DESCRIPTION_CHARS) {
+				description = `${description.slice(0, MAX_TOOL_DESCRIPTION_CHARS)}…`;
+				toolTruncated = true;
+			}
+		}
+		let parameters: unknown;
+		if (raw.parameters !== undefined) {
+			let serialized: string | undefined;
+			try {
+				serialized = JSON.stringify(raw.parameters);
+			} catch {
+				serialized = undefined;
+			}
+			if (serialized !== undefined && serialized.length > MAX_TOOL_PARAMETERS_CHARS) {
+				parameters = { truncated: true, preview: `${serialized.slice(0, MAX_TOOL_PARAMETERS_CHARS)}…` };
+				toolTruncated = true;
+			} else {
+				parameters = raw.parameters;
+			}
+		}
+		let size = description?.length ?? 0;
+		if (parameters !== undefined) {
+			try {
+				size += JSON.stringify(parameters)?.length ?? 0;
+			} catch {
+				size += 1;
+			}
+		}
+		if (size > budget) {
+			truncated = true;
+			break;
+		}
+		budget -= size;
+		if (toolTruncated) truncated = true;
+		tools.push({
+			name,
+			...(description !== undefined ? { description } : {}),
+			...(parameters !== undefined ? { parameters } : {}),
+			...(toolTruncated ? { truncated: true } : {}),
+		});
+	}
+	return { tools, truncated };
+}
+
 export function readPiTranscript(
 	dataDir: string,
 	filePath: string | null | undefined,
@@ -319,6 +412,7 @@ export function readPiTranscript(
 			capturedAt: 0,
 			contentParts: [],
 			sections: new Map(),
+			tools: new Map(),
 			seen: false,
 		};
 		const promptTo = window.promptTo ?? window.to;
@@ -353,10 +447,12 @@ export function readPiTranscript(
 		events.sort((a, b) => a.at - b.at);
 		const readTruncated = lines.length > MAX_LINES;
 		const systemPrompt = boundSystemPrompt(systemPromptAccumulator, readTruncated);
+		const tools = boundTools(systemPromptAccumulator);
 		return {
 			status: "ok",
 			events,
 			...(systemPrompt ? { systemPrompt } : {}),
+			...(tools ? { tools } : {}),
 			lineCount,
 			truncated: readTruncated,
 		};

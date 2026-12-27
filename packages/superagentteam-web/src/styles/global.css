@@ -13856,6 +13856,102 @@ button.st-task-triggers:hover {
 	color: var(--st-body);
 }
 
+/* F082.1b — declared tools (replayed from the pi transcript) */
+.st-trajectory-tools {
+	margin-top: 10px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-1);
+	font-size: var(--st-text-caption);
+	color: var(--st-body);
+}
+
+.st-trajectory-tools-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	padding: 8px 11px;
+	cursor: pointer;
+}
+
+.st-trajectory-tools-meta {
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+}
+
+.st-trajectory-tools-body {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 0 11px 10px;
+}
+
+.st-trajectory-tool-decl {
+	padding: 6px 8px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-2);
+}
+
+.st-trajectory-tool-decl > summary {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+	cursor: pointer;
+}
+
+.st-trajectory-tool-decl > summary strong {
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+	color: var(--st-ink);
+}
+
+.st-trajectory-tool-decl-source {
+	display: inline-flex;
+	align-items: center;
+	height: 16px;
+	padding: 0 5px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 999px;
+	background: var(--st-surface-1);
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+}
+
+.st-trajectory-tool-decl-desc {
+	margin: 6px 0 0;
+	color: var(--st-body);
+	font-size: var(--st-text-caption);
+	line-height: 1.5;
+	white-space: pre-wrap;
+}
+
+.st-trajectory-tool-decl-params {
+	margin-top: 6px;
+}
+
+.st-trajectory-tool-decl-params small {
+	color: var(--st-muted);
+	font-size: 10.5px;
+	font-weight: 600;
+}
+
+.st-trajectory-tool-decl-params pre {
+	max-height: 220px;
+	margin: 3px 0 0;
+	padding: 8px;
+	overflow: auto;
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-1);
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+	line-height: 1.5;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
 /* F125 — Mission Hub read-only project/workflow overview */
 .st-mission-actions {
 	display: flex;

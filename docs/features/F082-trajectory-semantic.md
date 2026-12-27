@@ -54,6 +54,54 @@ stage / 技能不同而不同，operator 需要直接观察它们，而不是只
       list API 负载不变（`systemPrompt` 仅在 detail 的 `TrajectoryAgent`）。
 - [x] AC-5：daemon unit + real-worker fullstack + web unit + E2E + build/check 全绿；独立 review 覆盖最终 HEAD（`2b99b7fff` → delta `ebf832e2e`）。
 
+### F082.1b — 工具声明（tools）观察（2026-12-27）
+
+#### Why
+
+operator 2026-12-27 追问：`tools` 系统提示段只有 pi 内置 4 个（read/bash/edit/write），SAT 的 39 个
+`superagentteam_*` 工具没有出现在「系统提示词」块里。实际情况：SAT 工具作为 **tool definitions**
+（name/description/JSON-schema parameters）随请求发给 provider，并持久化在 pi session JSONL 的 system 消息
+`toolsAdded` / `toolsRemoved`（不在 `sections`）—— 轨迹的「系统提示词」块只重放了 `content` + `sections`，
+没有重放 tools，所以看不到。
+
+#### 用户结果
+
+- 轨迹详情每个 agent 新增「工具声明」折叠块：显示该 turn 生效的工具数量（如 43 个 = 4 内置 + 39 SAT）；
+  每个工具可展开看 **名称 / 来源（pi 内置 / SAT / MCP / 其他）/ 描述 / 参数 schema（JSON，可滚动）**；
+  截断有「已截断」标记。
+- 无工具声明（老/异常会话）时不显示该块；列表 API 不变。
+
+#### 验收标准
+
+- [ ] AC-1：`GET /api/invocation-trajectory` 的 `agents[]` 返回 `tools?: TrajectoryToolDeclaration[]`
+      （`name` / `description?` / `parameters?` / `truncated?`）与 `toolsTruncated?`；从 pi session JSONL
+      system 消息的 `toolsAdded` / `toolsRemoved` 按 pi `getCurrentTools` 语义重放（先 removed 后 added；
+      同名更新保持首次声明位置），只取 turn 结束前生效的状态。
+- [ ] AC-2：有界：单工具 description ≤4k、parameters JSON ≤8k（超出转 `{truncated:true,preview}` 并标
+      `truncated=true`）、总量 ≤128k（超出截停并置 `toolsTruncated=true`）；未知形状忽略。
+- [ ] AC-3：Hub `TrajectoryPane` 新增「工具声明」折叠块（数量、来源 label、逐工具展开描述与参数 schema、
+      截断 chip）；真实 post-F091 会话可看到 4 内置 + 39 SAT。
+- [ ] AC-4：无工具声明时不渲染块；list API 不变；不写日志/telemetry。
+- [ ] AC-5：daemon unit + real-worker fullstack + web unit + E2E + build/check 绿；独立 review 覆盖最终 HEAD。
+
+#### 范围
+
+- shared：`TrajectoryToolDeclaration`；`TrajectoryAgent.tools?` / `toolsTruncated?`。
+- daemon：`domains/trajectory/pi-session.ts` 重放 toolsAdded/toolsRemoved + 有界；`semantic.ts` 透传。
+- web：`TrajectoryPane` 新增 `ToolsBlock` + 样式；E2E fixture/spec 补 tools 重放断言。
+
+#### 非目标
+
+- 不展示运行时真实 tool 调用结果（那在 steps/tool 卡里）；不重建/修改工具声明。
+- 不把 tool 声明写入日志/telemetry；不改 API 路由签名。
+
+#### 验证
+
+- daemon unit：重放（removed→added、同名更新、turn 后 patch 排除）+ description/params/总量截断。
+- real-worker fullstack（f059-trajectory-api）：详情 `tools` 含 `read`/`bash` 与 `superagentteam_*`。
+- web unit + E2E：工具声明块展开、描述/参数 schema、无 tools 省略、截断标记。
+- 门禁：`build:offline`、`npm run check`、daemon/web 全量测试。
+
 ### AC-E2E（F082.1）
 
 - B: `packages/superagentteam-daemon/test/f059-trajectory-api.test.ts` — real pi worker + mock provider：

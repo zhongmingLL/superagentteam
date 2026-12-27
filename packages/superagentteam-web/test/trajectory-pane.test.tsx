@@ -73,6 +73,19 @@ const SYSTEM_PROMPT = {
 	satL0Hash: "sha256-satl0",
 };
 
+const TOOLS = [
+	{
+		name: "read",
+		description: "Read the contents of a file.",
+		parameters: { type: "object", properties: { path: { type: "string" } } },
+	},
+	{
+		name: "superagentteam_list_agents",
+		description: "List enabled agents in the workspace.",
+		parameters: { type: "object", properties: { query: { type: "string" } } },
+	},
+];
+
 const DETAIL: InvocationTrajectoryDetail = {
 	invocation: DETAIL_INVOCATION,
 	agents: [
@@ -80,6 +93,7 @@ const DETAIL: InvocationTrajectoryDetail = {
 			...SUMMARY.agents[0]!,
 			usage: { input: 30, output: 10, reasoning: 4, totalTokens: 44, costTotal: 0.0004 },
 			systemPrompt: SYSTEM_PROMPT,
+			tools: TOOLS,
 			steps: [
 				{
 					kind: "model",
@@ -427,6 +441,53 @@ describe("F082 TrajectoryPane", () => {
 		const note = await screen.findByTestId("trajectory-system-prompt-missing");
 		expect(note).toHaveTextContent("系统提示词正文未记录");
 		expect(note.querySelector("code")).toHaveAttribute("title", revision);
+	});
+
+	it("shows declared tools with description and parameter schema", async () => {
+		render(<TrajectoryPane threadId="thread:1" api={fakeApi()} agentLabel={(id) => labels[id] ?? id} />);
+		fireEvent.click(await screen.findByRole("button", { name: /Agent a1/ }));
+		const block = await screen.findByTestId("trajectory-tools");
+		expect(block).toHaveTextContent("工具声明");
+		expect(block).toHaveTextContent("2 个");
+		expect(block).toHaveTextContent("read");
+		expect(block).toHaveTextContent("superagentteam_list_agents");
+		expect(block).toHaveTextContent("Read the contents of a file.");
+		expect(block).toHaveTextContent(/"type": "object"/);
+		expect(block).toHaveTextContent(/"path"/);
+	});
+
+	it("omits the tools block when the transcript has no tool declarations", async () => {
+		const detail: InvocationTrajectoryDetail = {
+			...DETAIL,
+			agents: [{ ...DETAIL.agents[0]!, tools: undefined }],
+		};
+		render(
+			<TrajectoryPane
+				threadId="thread:1"
+				api={fakeApi({ invocations: [SUMMARY], scannedInvocations: 1, truncated: false }, detail)}
+				agentLabel={(id) => labels[id] ?? id}
+			/>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /Agent a1/ }));
+		await screen.findAllByText("模型输出");
+		expect(screen.queryByTestId("trajectory-tools")).not.toBeInTheDocument();
+	});
+
+	it("marks the tools block truncated when the replay hit the budget", async () => {
+		const detail: InvocationTrajectoryDetail = {
+			...DETAIL,
+			agents: [{ ...DETAIL.agents[0]!, toolsTruncated: true }],
+		};
+		render(
+			<TrajectoryPane
+				threadId="thread:1"
+				api={fakeApi({ invocations: [SUMMARY], scannedInvocations: 1, truncated: false }, detail)}
+				agentLabel={(id) => labels[id] ?? id}
+			/>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /Agent a1/ }));
+		const block = await screen.findByTestId("trajectory-tools");
+		expect(block).toHaveTextContent("已截断");
 	});
 
 	it("shows empty and error states", async () => {

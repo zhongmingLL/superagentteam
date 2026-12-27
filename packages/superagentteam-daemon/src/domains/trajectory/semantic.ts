@@ -239,10 +239,13 @@ export function projectInvocationDetail(input: SemanticProjectionInput): Invocat
 		if (terminal) steps.push(terminal);
 		const usage = (transcript.status === "ok" ? transcriptUsage(transcript.events) : undefined) ?? summary.usage;
 		const systemPrompt = transcript.status === "ok" ? systemPromptView(transcript.systemPrompt) : undefined;
+		const tools = transcript.status === "ok" ? transcript.tools : undefined;
 		return {
 			...summary,
 			...(usage ? { usage } : {}),
 			...(systemPrompt ? { systemPrompt } : {}),
+			...(tools && tools.tools.length > 0 ? { tools: tools.tools } : {}),
+			...(tools?.truncated ? { toolsTruncated: true } : {}),
 			transcript: usableTranscript ? "pi_session" : session?.piSessionFile ? "unavailable" : "ledger",
 			steps,
 		};

@@ -98,10 +98,23 @@ export interface TrajectorySystemPrompt {
 	truncated?: boolean;
 }
 
+/** F082.1b: one tool declaration the model saw in a turn, replayed from the transcript. */
+export interface TrajectoryToolDeclaration {
+	name: string;
+	description?: string;
+	/** JSON-schema parameters as declared to the provider; bounded. */
+	parameters?: unknown;
+	truncated?: boolean;
+}
+
 export interface TrajectoryAgent extends TrajectoryAgentSummary {
 	steps: TrajectoryStep[];
 	/** F082.1: effective system prompt observed in the pi session transcript; absent when unavailable. */
 	systemPrompt?: TrajectorySystemPrompt;
+	/** F082.1b: effective tool declarations for this agent turn; absent when the transcript has none. */
+	tools?: TrajectoryToolDeclaration[];
+	/** F082.1b: true when the tool replay was clipped by the display budget. */
+	toolsTruncated?: boolean;
 }
 
 export interface InvocationTrajectory {

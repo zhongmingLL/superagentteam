@@ -70,6 +70,9 @@ triggers: ["收到 review", "review 反馈", "处理 finding", "receive review"]
 - **Iterative**：同一 reviewer 只覆盖 delta；作者修复后用新 head 请求抽查，不重过整轮。
 - **One-shot**：reviewer 给一次性 verdict；作者负责后续修复与自检，merge-gate
   消费最终证据，不默认再拉一轮。
+- **Cloud findings**：cloud reviewer 没有本地猫可 @——修复 push 新 HEAD 后用
+  `npm run cloud-review:trigger -- --pr N` 重触发（新 HEAD 新 round，同 HEAD 已有干净结果
+  不重复）；命中 5 轮封板后不再 re-trigger，改回本地有状态 reviewer 做 exact-HEAD final review。
 - 两种模式都要求 exact HEAD 或可机械证明的 continuity；旧 approval 不批准语义 delta。
 - 修复完成 ≠ 自动可以合入；只有 P1/P2 关闭、P3 有 disposition、验证证据齐备，
   才进入 merge-gate。

@@ -446,9 +446,10 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
     complete / approved / 无 blocking P1/P2 / round < 5 才可作独立源，否则回本地 reviewer）。
   - P3-3（记录）：`--override-seal` 的 operator-only 是约定；CLI 无技术区分，dispatch 权限由 GitHub
     权限兜底。
-  - **Live dogfood**：真实 provider（`CLOUD_REVIEW_API_KEY` / `CLOUD_REVIEW_MODEL`）尚未配置；建议
-    operator 配置后先真实触发一轮，验证 trigger→check→comment→parser→wait→merge-gate 消费，再让
-    第一个 PR 实际使用 D2=B 豁免本地 reviewer。
+  - **Live dogfood（2026-12-27）**：Actions 已配置 provider（见上）；首轮真实触发（PR #635 round 1）
+    走通 trigger → `Cloud Review` check（success）→ `github-actions[bot]` typed 评论（marker + JSON）
+    → 脚本 + daemon parser。PR tracking 自动投影 / wait 唤醒待 runtime 部署后再验（当前 live runtime
+    尚未包含 F124）；首个实际使用 D2=B 豁免本地 reviewer 的 PR 仍待确认。
 
 ---
 

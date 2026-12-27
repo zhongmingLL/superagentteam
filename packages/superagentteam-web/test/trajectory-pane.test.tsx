@@ -365,6 +365,29 @@ describe("F082 TrajectoryPane", () => {
 		);
 	});
 
+	it("labels the copy action as truncated when the prompt hit the bound", async () => {
+		const detail: InvocationTrajectoryDetail = {
+			...DETAIL,
+			agents: [
+				{
+					...DETAIL.agents[0]!,
+					systemPrompt: { ...SYSTEM_PROMPT, truncated: true },
+				},
+			],
+		};
+		render(
+			<TrajectoryPane
+				threadId="thread:1"
+				api={fakeApi({ invocations: [SUMMARY], scannedInvocations: 1, truncated: false }, detail)}
+				agentLabel={(id) => labels[id] ?? id}
+			/>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /Agent a1/ }));
+		const block = await screen.findByTestId("trajectory-system-prompt");
+		expect(block).toHaveTextContent("已截断");
+		expect(within(block).getByText("复制已截断提示词")).toBeInTheDocument();
+	});
+
 	it("notes the missing system prompt body when only a revision was recorded", async () => {
 		const revision = `sha256-${"f".repeat(64)}`;
 		const detail: InvocationTrajectoryDetail = {

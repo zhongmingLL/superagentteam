@@ -46,7 +46,7 @@ stage / 技能不同而不同，operator 需要直接观察它们，而不是只
       （`sections` / `text` / `capturedAt` / `contentHash` / `satL0Hash`）：从 pi session JSONL 的
       `role:"system"` 消息按 pi `getCurrentSystemMessage` 语义重放（content 追加、sections 按名 patch、
       null 删除），只取 turn 结束前生效的状态；早于事件窗口的 system 消息也参与重放。
-- [x] AC-2：重放有界（单 section ≤12k、总 prompt ≤32k），截断时 `truncated=true` 且不输出 `satL0Hash`；
+- [x] AC-2：重放有界（单 section ≤24k、总 prompt ≤64k），截断时 `truncated=true` 且不输出 `satL0Hash`；
       会话文件超过 5000 行读截断同样传导进 `systemPrompt.truncated`；未知形状忽略；路径约束沿用 F082。
 - [x] AC-3：Hub `TrajectoryPane` 每个 agent 显示「系统提示词」块（默认折叠、SAT L0 section 默认展开）；
       显示注入 revision 与 SAT L0 hash 对比；`SopTraceBlock` 显示 system prompt revision。
@@ -102,7 +102,7 @@ stage / 技能不同而不同，operator 需要直接观察它们，而不是只
   - shared `packages/superagentteam-shared/src/types/trajectory.ts`：`TrajectorySystemPrompt` /
     `TrajectorySystemPromptSection` / `TrajectoryAgent.systemPrompt?`。
   - daemon `domains/trajectory/pi-session.ts`：系统消息重放（content 追加、sections patch/null 删除，
-    仅取 turn 结束前状态；section ≤12k / 总 prompt ≤32k 截断保护；5000 行读截断传导到
+    仅取 turn 结束前状态；section ≤24k / 总 prompt ≤64k 截断保护；5000 行读截断传导到
     `systemPrompt.truncated`）。
   - daemon `domains/trajectory/semantic.ts`：`systemPrompt` DTO + `contentHash` + `satL0Hash`
     （pi XML `<addendum>…</addendum>` 解包后再对账 `SopTurnTrace.systemPromptRevision`）。
@@ -139,6 +139,13 @@ stage / 技能不同而不同，operator 需要直接观察它们，而不是只
   （preamble 169 / tools 339 / rules 2641 / docs 1325 / skills 723 / cwd 38）。该会话为 F091 前，
   无 `addendum` / `satL0Hash`（`sopTrace` 空），按设计诚实降级；F091+ 新会话会带 SAT L0 与 hash 对账。
   live 3005 UI 实机截图：`docs/design/F082/f082-live-3005-system-prompt-1440.png`。
+- **Live 触发后的发现与修复（2026-12-27）**：operator 重新触发 `hold ball测试` 对话后，真实 post-F091
+  system prompt 为 **7 段 / 34,889 字**（preamble 169 / tools 339 / rules 12,034 / docs 1,325 /
+  skills 10,868 / cwd 38 / addendum 10,116），超过首版 12k/section + 32k 总量上限 →
+  `rules` / `addendum` 被截断、`satL0Hash` 被省略（UI 无「一致」徽章）。修复：上限提升为
+  **24k/section / 64k 总量**；新增真实尺寸回归测试（7 段完整保留 + `satL0Hash` 命中）；截断时复制按钮
+  文案改为「复制已截断提示词」。真实 session 未截断 `addendum` 解包 sha256 ==
+  `sopTrace.systemPromptRevision` == `sha256-a14c922eee7083e4a0dd1f9e95c5c40fdd482f51fb03a837d2ab8e9c54970053`。
 
 ## Why
 

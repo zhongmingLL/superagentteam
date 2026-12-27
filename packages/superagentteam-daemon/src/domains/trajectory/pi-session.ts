@@ -11,8 +11,8 @@ const MAX_LINES = 5000;
 const MAX_TEXT_CHARS = 12_000;
 const MAX_JSON_CHARS = 6_000;
 // F082.1: bounded system prompt snapshot read back from the pi transcript.
-const MAX_SYSTEM_PROMPT_CHARS = 32_000;
-const MAX_SYSTEM_SECTION_CHARS = 12_000;
+const MAX_SYSTEM_PROMPT_CHARS = 64_000;
+const MAX_SYSTEM_SECTION_CHARS = 24_000;
 
 const SENSITIVE_KEY = /token|secret|password|passwd|api[_-]?key|authorization|cookie|credential|private[_-]?key/i;
 

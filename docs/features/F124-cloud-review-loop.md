@@ -446,10 +446,15 @@ type TaskWaitExpectation = "merged" | "closed" | "ci_success" | "review_approved
     complete / approved / 无 blocking P1/P2 / round < 5 才可作独立源，否则回本地 reviewer）。
   - P3-3（记录）：`--override-seal` 的 operator-only 是约定；CLI 无技术区分，dispatch 权限由 GitHub
     权限兜底。
-  - **Live dogfood（2026-12-27）**：Actions 已配置 provider（见上）；首轮真实触发（PR #635 round 1）
-    走通 trigger → `Cloud Review` check（success）→ `github-actions[bot]` typed 评论（marker + JSON）
-    → 脚本 + daemon parser。PR tracking 自动投影 / wait 唤醒待 runtime 部署后再验（当前 live runtime
-    尚未包含 F124）；首个实际使用 D2=B 豁免本地 reviewer 的 PR 仍待确认。
+  - **Live dogfood（2026-12-27，PR #635）**：Actions provider 配置（Kimi `k3.2-flash`，
+    `CLOUD_REVIEW_TEMPERATURE=1`）生效。round 1（head `fc44561cd`）→ `Cloud Review` check success →
+    bot 评论 `commented`（真实 P3：旧 dogfood note 与配置记录矛盾）；按 finding 修文档 → 新 head
+    `253b72039` round 2 → `approved`（round 1 评论保留）；干净 head 重触发 → `already_reviewed`。
+    脚本 + daemon parser 均解析真实评论。
+  - **Runtime**：3005 live runtime `runningRevision=52938f121`（bootSequence 329，2026-12-27 14:14 UTC）
+    已包含 #619 F124 daemon 代码（`dist/domains/cloud-review/` + PR tracking/wait 代码），无需再次部署；
+    PR tracking 自动投影与 `cloud_review_result` wait 的实测结果记在 thread（隔离 DB + 真实 GitHub）。
+    首个实际使用 D2=B 豁免本地 reviewer 的 PR 仍待人工确认。
 
 ---
 

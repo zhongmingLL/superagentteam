@@ -83,6 +83,8 @@ export interface BrowserApiOptions {
 	sessionStore?: SessionStore;
 	/** Dev-only: create a loopback operator session when no cookie is present. */
 	devAutoLogin?: boolean;
+	/** F127: schedule project memory refresh after thread SOP binding bootstraps governance. */
+	onProjectGovernanceEnsured?: (projectPath: string) => void;
 	a2a?: {
 		runtime: A2ARuntime;
 		registry: AgentRegistry;
@@ -107,7 +109,15 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 	const allowedOrigins = options.allowedOrigins ?? [options.hubOrigin];
 	const nonces = new Map<string, number>();
 	const threadRoutes = options.a2a
-		? createThreadRoutes({ runtime: options.a2a.runtime, clock, changeBus: options.changeBus, log: options.log })
+		? createThreadRoutes({
+				runtime: options.a2a.runtime,
+				clock,
+				changeBus: options.changeBus,
+				log: options.log,
+				...(options.onProjectGovernanceEnsured
+					? { onProjectGovernanceEnsured: options.onProjectGovernanceEnsured }
+					: {}),
+			})
 		: null;
 	const labelRoutes: LabelRoutes | null = options.a2a
 		? createLabelRoutes({ runtime: options.a2a.runtime, clock, changeBus: options.changeBus })

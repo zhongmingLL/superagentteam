@@ -18,12 +18,16 @@ export interface ProjectIdentity {
 	readonly primaryRoot: string;
 	readonly logicalRoot: string;
 	readonly subpath: string;
+	/** F127: normalized `origin` remote URL, if the repository has one. */
+	readonly remoteUrl: string | null;
 	readonly source: "git" | "path";
 }
 
 export interface GitBranchFacts {
 	readonly defaultBranch: string | null;
 	readonly protectedBranches: string[];
+	/** F127: true when HEAD exists; false for an unborn HEAD; null when not a git repo. */
+	readonly hasCommits: boolean | null;
 }
 
 class ProjectIdentityError extends Error {
@@ -86,6 +90,7 @@ export function resolveProjectIdentity(projectPath: string): ProjectIdentity {
 			primaryRoot: root,
 			logicalRoot: root,
 			subpath: "",
+			remoteUrl: null,
 			source: "path",
 		};
 	}
@@ -124,6 +129,7 @@ export function resolveProjectIdentity(projectPath: string): ProjectIdentity {
 		primaryRoot,
 		logicalRoot,
 		subpath,
+		remoteUrl: remote,
 		source: "git",
 	};
 }
@@ -140,7 +146,7 @@ export function detectGitBranchFacts(projectPath: string, knownIdentity?: Projec
 	const identity = knownIdentity === undefined ? tryResolveProjectIdentity(projectPath) : knownIdentity;
 	const root = identity?.root ?? null;
 	if (!root || !identity?.repoRoot) {
-		return { defaultBranch: null, protectedBranches: [] };
+		return { defaultBranch: null, protectedBranches: [], hasCommits: null };
 	}
 	const originHead = gitOutput(root, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
 	const currentBranch = gitOutput(root, ["symbolic-ref", "--quiet", "--short", "HEAD"]);
@@ -165,7 +171,8 @@ export function detectGitBranchFacts(projectPath: string, knownIdentity?: Projec
 	const protectedBranches = ["main", "superagentteam-work"].filter((branch) => branches.has(branch));
 	if (protectedBranches.length === 0 && defaultBranch) protectedBranches.push(defaultBranch);
 	if (protectedBranches.length === 0 && branches.has("master")) protectedBranches.push("master");
-	return { defaultBranch, protectedBranches };
+	const hasCommits = gitOutput(root, ["rev-parse", "--verify", "--quiet", "HEAD"]) !== null;
+	return { defaultBranch, protectedBranches, hasCommits };
 }
 
 export function resolveProjectMemoryDbPath(dataDir: string, projectId: string): string {

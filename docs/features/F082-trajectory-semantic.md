@@ -127,6 +127,18 @@ stage / 技能不同而不同，operator 需要直接观察它们，而不是只
   已审 `ebf832e2e` 完全相同（16 files 908+/10-，`packages/` diff 字节一致）。PR CI run `52094125878`
   **7/7 绿**（changes / verify / tests / build-check-test / e2e-browser / mcp-conformance / supply-chain）。
 - 未部署 runtime（3005/3014 仍按 operator 硬门）；本 follow-up 只改读面，无 migration。
+- **Runtime 部署（operator 2026-12-27「部署」）**：`superagentteam-runtime` ff-only
+  `da2ba8bec` → `97706d6e`；`NODE_ENV=development npm run build:offline` +
+  `env -u NODE_ENV npm run build --workspace @superagentteam/web`（production preview bundle）；
+  `runtime end` → DB 备份 `f018.db.bak-f082.1-runtime-20261227T104208Z`（integrity ok）→
+  `runtime start`（**bootSequence 326**，bootId `f87a8b0c-34d0-47d1-8668-35589fccd6a0`，
+  runningRevision `97706d6ea6180be4604c5b533ad3ab07b12d2727`）；`runtime status --check-write`
+  通过（health daemon=true web=true，write path ok），web 200。
+- **Live 验证（真实 runtime data，隔离之外）**：`GET /api/thread-trajectory` 200（3 invocations）；
+  `GET /api/invocation-trajectory` 200 → `systemPrompt` 返回 **6 段 / 5245 字**
+  （preamble 169 / tools 339 / rules 2641 / docs 1325 / skills 723 / cwd 38）。该会话为 F091 前，
+  无 `addendum` / `satL0Hash`（`sopTrace` 空），按设计诚实降级；F091+ 新会话会带 SAT L0 与 hash 对账。
+  live 3005 UI 实机截图：`docs/design/F082/f082-live-3005-system-prompt-1440.png`。
 
 ## Why
 

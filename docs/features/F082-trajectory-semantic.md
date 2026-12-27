@@ -146,6 +146,16 @@ stage / 技能不同而不同，operator 需要直接观察它们，而不是只
   **24k/section / 64k 总量**；新增真实尺寸回归测试（7 段完整保留 + `satL0Hash` 命中）；截断时复制按钮
   文案改为「复制已截断提示词」。真实 session 未截断 `addendum` 解包 sha256 ==
   `sopTrace.systemPromptRevision` == `sha256-a14c922eee7083e4a0dd1f9e95c5c40fdd482f51fb03a837d2ab8e9c54970053`。
+- **Runtime 再部署（F082.1 修复，2026-12-27）**：runtime checkout ff-only `97706d6e` → `52938f12`；
+  `build:offline` + production web bundle；DB 备份 `f018.db.bak-f082.1-bounds-20261227T140335Z`（integrity ok）。
+  `runtime end` 命中活跃 SuperFinaceTeam dogfood drain：327 于 14:03:27Z `stopping`，drain 收尾后
+  14:13:17Z exited（期间 dogfood 继续走完 architect→coder→reviewer→coder→acceptor completion_gate）；
+  之后 328（14:13:24Z）/ 329（14:14:01Z）均在新版本 `52938f12`，当前 **bootSequence 329**，
+  health daemon=true web=true，check-write ok，web 200。
+- **Live 复验（修复后）**：同一 invocation → `systemPrompt` **7 段 / 34,901 字**、`truncated=false`、
+  `satL0Hash == systemPromptRevision == sha256-a14c922e…`（一致）；live 3005 UI 显示
+  「系统提示词 7 段 · 34901 字 rev sha256-a14… SAT L0 与注入 revision 一致」；截图
+  `docs/design/F082/f082-live-3005-sat-l0-1440.png`。
 
 ## Why
 

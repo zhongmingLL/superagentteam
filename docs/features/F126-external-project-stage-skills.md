@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F126]
 related_features: [superagentteam/F089, superagentteam/F123, superagentteam/F125]
 topics: [sop, external-project, skills, project-profile, dogfood]
 doc_kind: spec
-status: in-progress
+status: done
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-27
 updated: 2026-12-27
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-27：可以跑 repo dogfood，但在跑之前
 
 # F126: 外部项目 SOP stage skills 项目化（去 SAT 硬编码）
 
-> **Status: in-progress（实现完成，待 review / merge / dogfood 栈构建验证）** — 依赖 F123.2 的
+> **Status: done（PR #626 merged `6fa2336cbe28`，post-merge CI `52085903704` 7/7 绿）** — 依赖 F123.2 的
 > `ProjectProfile` / T14 `project-overlay` 与 `develop-sop.yaml` v0.13.0；F125 Mission Hub 已在位。
 > 实施计划：`docs/plans/0103-f126-external-project-stage-skills.md`。
 
@@ -117,7 +117,7 @@ target `superagentteam-work`」）的冲突指令，dogfood 会把已知硬编�
   opt-out 时按项目原生文档约定。
 - [x] AC-6：`scripts/external-project-skills.test.mjs` 通过；`check:sop-doc-sync`、`check:sop-definitions`、
   `npm run test:scripts`、`NODE_ENV=development npm run build:offline` 通过。
-- [ ] AC-7：非作者 review / merge / post-merge CI / 隔离 dogfood 栈构建验证通过；closeout 文档同步。
+- [x] AC-7：非作者 review / merge / post-merge CI / 隔离 dogfood 栈构建验证通过；closeout 文档同步。
 
 ## AC-E2E
 
@@ -165,7 +165,30 @@ target `superagentteam-work`」）的冲突指令，dogfood 会把已知硬编�
   复制 pinned model data；生成物未纳入 git）。
 - **范围**：无 daemon / shared / web 运行时代码改动；无 DB / migration / API / SOP definition 变更；
   `superagentteam-worktree` / `merge-gate` 等 SAT 仓库默认路径保留并明确条件化。
+- **PR / CI**：PR #626 首轮 CI run `52083833047`（reviewed HEAD `c863e1052ebd`）7/7 pass；base
+  前进 PR #619 后同步到 `0ef03e65a444`，CI run `52084854731` 7/7 pass；merge commit
+  `6fa2336cbe2898187ac59fe1c1c905530dbc0bda`，post-merge CI run `52085903704` 7/7 pass。
+- **隔离 dogfood 栈验证**：在 F126 HEAD `0ef03e65a`（与 merged `6fa2336c` 同树）用临时 dataDir /
+  临时 env 启动隔离栈（web 3210 / daemon 3211，独立 `installationId`）— health ready 200、web 200、
+  `/mission-hub` 200；构建后的 `dist/skills/superagentteam-worktree/SKILL.md` 含「项目边界 /
+  worktree.mode / git-worktree / vcs.defaultBranch」；验证后已停止，未触碰生产 runtime/dataDir。
 
 ## Closeout Evidence
 
-（review / merge / dogfood 栈验证后补齐）
+- **Review**：砚砚 (`cat-5djcf13b`) 非作者 exact-HEAD review **approve** @
+  `c863e1052ebdca831c6ed0a6f77ba8737f32e490`（typed fact
+  `local-review:0001798361529761-005687-d4823d00:approved`；无 P1/P2；2 条非阻塞 P3：worktree
+  `unknown` 可加探测建议、merge-gate local-only 记录载体格式待 dogfood 暴露）。
+- **合入**：review 后 base 前进 PR #619（F124 cloud-review hardening，与本 PR 文件零交集）；按
+  merge-gate continuity 将 base merge 到分支（`0ef03e65a444`），authored diff sha256 前后完全相同
+  `3472ac0cde193444cc31abf33bd1f61ee303f87cd91e9f8e707075d351543c52`，C1/C2/C3 满足，author 留痕
+  PR comment `#issuecomment-8116423118`；PR #626 merged
+  `6fa2336cbe2898187ac59fe1c1c905530dbc0bda`（2026-12-27T09:08:36Z）。
+- **CI**：PR CI `52083833047` + 同步后 CI `52084854731` + post-merge CI `52085903704` 均 7/7 绿。
+- **隔离栈**：`0ef03e65a` 隔离栈（3210/3211）health ready / web 200 / `/mission-hub` 200，验证后停止
+  （见 Verification Evidence）。
+- **工位**：`/home/ming/agent/superagentteam-f126-stage-skills` released（txn
+  `3c4b1861-b987-4bd4-9bd5-6d02c328ceec`）。
+- **诚实边界**：真实外部 repo dogfood（目标 repo clone + SOP binding 实操）尚未执行——本 feature
+  闭环的是 dogfood 前置 #1；#2（目标 repo / 隔离 clone / local-only 执行边界）与 #3（原地真仓 /
+  真 PR / 项目级 MCP 等条件项）按 operator 选择推进。

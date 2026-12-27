@@ -146,7 +146,8 @@ F122 把这块补成一个**显式触发、只读、advisory** 的最小闭环�
 - Actions secret：`CLOUD_REVIEW_API_KEY`（必填；只放 repo/org secrets）。
 - Actions variable：`CLOUD_REVIEW_MODEL`（必填）；`CLOUD_REVIEW_API_URL`（可选，默认
   `https://api.openai.com/v1`，可填任意 OpenAI-compatible base URL）；可选
-  `CLOUD_REVIEW_MAX_DIFF_CHARS` / `CLOUD_REVIEW_TIMEOUT_MS`。
+  `CLOUD_REVIEW_MAX_DIFF_CHARS` / `CLOUD_REVIEW_TIMEOUT_MS` / `CLOUD_REVIEW_TEMPERATURE`
+  （0–2，默认 0；部分模型只接受固定 temperature 时用它覆盖，如 Kimi `k3.2-flash` 需设 1）。
 - PR label：`cloud-review`；或手动 `workflow_dispatch` 输入 `pr_number`。
 - 未配置 secret/variable 时，显式触发会 fail closed；普通 PR CI 不受影响。
 

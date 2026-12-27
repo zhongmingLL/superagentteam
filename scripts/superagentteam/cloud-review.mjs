@@ -9,6 +9,7 @@ export const DEFAULT_API_URL = "https://api.openai.com/v1";
 export const DEFAULT_MAX_DIFF_CHARS = 160_000;
 export const DEFAULT_TIMEOUT_MS = 90_000;
 export const DEFAULT_MAX_OUTPUT_TOKENS = 4096;
+export const DEFAULT_TEMPERATURE = 0;
 
 const MAX_TITLE_CHARS = 500;
 const MAX_BODY_CHARS = 8_000;
@@ -309,6 +310,7 @@ export async function callReviewProvider({
 	userPrompt,
 	timeoutMs = DEFAULT_TIMEOUT_MS,
 	maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS,
+	temperature = DEFAULT_TEMPERATURE,
 	fetchImpl = fetch,
 }) {
 	if (typeof apiKey !== "string" || apiKey.trim() === "") {
@@ -322,6 +324,9 @@ export async function callReviewProvider({
 	}
 	if (!isPositiveInteger(maxOutputTokens)) {
 		throw new CloudReviewError("config_invalid", "maxOutputTokens must be a positive integer");
+	}
+	if (typeof temperature !== "number" || !Number.isFinite(temperature) || temperature < 0 || temperature > 2) {
+		throw new CloudReviewError("config_invalid", "temperature must be a number between 0 and 2");
 	}
 	const url = resolveChatCompletionsUrl(apiUrl);
 	let response;
@@ -338,7 +343,7 @@ export async function callReviewProvider({
 					{ role: "system", content: systemPrompt },
 					{ role: "user", content: userPrompt },
 				],
-				temperature: 0,
+				temperature,
 				max_tokens: maxOutputTokens,
 			}),
 			signal: AbortSignal.timeout(timeoutMs),
@@ -574,6 +579,15 @@ function parsePositiveEnvInt(value, fallback, name) {
 	return parsed;
 }
 
+export function parseTemperatureEnv(value, fallback = DEFAULT_TEMPERATURE) {
+	if (value === undefined || value === "") return fallback;
+	const parsed = Number(value);
+	if (!Number.isFinite(parsed) || parsed < 0 || parsed > 2) {
+		throw new CloudReviewError("config_invalid", "CLOUD_REVIEW_TEMPERATURE must be a number between 0 and 2");
+	}
+	return parsed;
+}
+
 export async function runCloudReview({
 	prNumber,
 	expectedHead,
@@ -587,6 +601,7 @@ export async function runCloudReview({
 	model,
 	timeoutMs = DEFAULT_TIMEOUT_MS,
 	maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS,
+	temperature = DEFAULT_TEMPERATURE,
 	maxDiffChars = DEFAULT_MAX_DIFF_CHARS,
 	round = 1,
 	runId,
@@ -625,6 +640,7 @@ export async function runCloudReview({
 		userPrompt: prompt.userPrompt,
 		timeoutMs,
 		maxOutputTokens,
+		temperature,
 		fetchImpl,
 	});
 	const parsed = parseModelOutput(modelText);
@@ -687,6 +703,7 @@ Optional env:
   CLOUD_REVIEW_MAX_DIFF_CHARS default: ${DEFAULT_MAX_DIFF_CHARS}
   CLOUD_REVIEW_TIMEOUT_MS     default: ${DEFAULT_TIMEOUT_MS}
   CLOUD_REVIEW_MAX_OUTPUT_TOKENS default: ${DEFAULT_MAX_OUTPUT_TOKENS}
+  CLOUD_REVIEW_TEMPERATURE    sampling temperature 0-2 (default: ${DEFAULT_TEMPERATURE})
   CLOUD_REVIEW_FOCUS         optional review focus text
   CLOUD_REVIEW_ROUND         explicit round (empty/missing derives next round from existing PR comments)
   GITHUB_RUN_ID              Actions run id recorded in the typed payload
@@ -744,6 +761,7 @@ async function main(argv = process.argv.slice(2)) {
 			DEFAULT_MAX_OUTPUT_TOKENS,
 			"CLOUD_REVIEW_MAX_OUTPUT_TOKENS",
 		),
+		temperature: parseTemperatureEnv(process.env.CLOUD_REVIEW_TEMPERATURE),
 		maxDiffChars: parsePositiveEnvInt(
 			process.env.CLOUD_REVIEW_MAX_DIFF_CHARS,
 			DEFAULT_MAX_DIFF_CHARS,

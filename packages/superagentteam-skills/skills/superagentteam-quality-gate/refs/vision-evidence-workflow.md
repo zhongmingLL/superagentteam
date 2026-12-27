@@ -27,9 +27,10 @@
 
 ## Runtime Guard
 
+- 以下 SAT runtime / Alpha 端口与 runbook 仅适用于 SAT 项目；外部项目按项目 profile / runbook 的验收环境，不套用 SAT 端口。
 - 不为截图重启正式 runtime（`3005/3014`）；重启 / 激活需要 operator 明确授权。
-- 未合入改动在 feature worktree 的独立端口（如 `3007/3016`）走真实入口；
-  已合入改动在 Alpha 验收栈验证（见 `docs/runbooks/F033-local-runtime.md`）。
+- SAT 仓库未合入改动在 feature worktree 的独立端口（如 `3007/3016`）走真实入口；
+  已合入改动在 Alpha 验收栈验证（见 `docs/runbooks/F033-local-runtime.md`）；外部项目按项目自己的验收实例与命令。
 - 不要把 shell 开关 / 本机端口当成授权凭据。
 
 ## 可选的需求 → 证据映射

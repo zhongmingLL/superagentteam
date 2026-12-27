@@ -6,6 +6,13 @@ triggers: ["开发完了", "准备 review", "自检", "声称完成", "quality g
 
 # Quality Gate：完成声明前的自检
 
+## 项目边界（先做）
+
+先读项目根的 `superagentteam.project.yaml`（若有）与 `AGENTS.md`。验证命令、base 分支、验收实例与
+项目门禁以 profile / 项目原生规则为准；本 skill 中的 SAT 命令与端口示例只在 SAT 仓库或 profile
+明确指定时使用。外部项目使用 profile `commands.test` / `commands.check` / `commands.build` 与项目
+自己的 CI；命令缺失时写 unknown / 问用户，不套用 SAT 脚本。
+
 完成声明前做两件事：对照真实需求自检，并用与风险面匹配的真实命令输出证明声明。
 
 **MS-QUAL-1：** 宣称完成必须有与影响面匹配的验证证据；spec 合规 + 愿景对照；
@@ -88,7 +95,7 @@ Step 6    输出 Quality Gate Report + 证据
 | 契约面 | API / 事件 / schema / 外部依赖 | 受影响 consumer 测试 + 契约 review |
 | 不可逆 | 删除、force push、close feature、受保护状态 | 明确授权 + 机器门禁照常 |
 
-常见 SAT 入口：
+常见 SAT 入口（SAT 仓库 / `superagentteam-cli`；外部项目用 profile commands 与项目 CI）：
 
 ```bash
 NODE_ENV=development npm test --workspace @superagentteam/daemon
@@ -103,14 +110,18 @@ NODE_ENV=development ./test.sh
 git diff --check
 ```
 
+外部项目：用 `superagentteam.project.yaml` 的 `commands` 与项目自己的 test / check / build 命令，
+不套用 SAT script 路径。
+
 targeted 能覆盖风险时不机械跑全量；targeted 覆盖不了跨包 / 门禁执行链时才跑全量。
 命令必须对应当前 claim，不按“写了代码”机械全跑。
 
 ## UI / 用户旅程 / 参考对照
 
 用户可见交付要在真实入口走关键交互：入口、组合操作、最终结果、返回 / 重进。
-运行未合入改动时使用当前工位的独立端口，不能拿 runtime 的 `3005/3014` 当开发
-证据；证据同时写清 worktree/cwd 与 URL。视觉证据工作流（适用性判断、落点、
+SAT 仓库运行未合入改动时使用当前工位的独立端口，不能拿 runtime 的 `3005/3014` 当开发
+证据；外部项目使用其 profile / runbook 的 dev / preview 实例，不假设 SAT 端口。证据同时写清
+worktree/cwd 与 URL。视觉证据工作流（适用性判断、落点、
 runtime guard）见 [`refs/vision-evidence-workflow.md`](refs/vision-evidence-workflow.md)。
 
 有已接受的设计 / 参考时，把参考与实际页面放在一起看，并实际操作关键状态：
@@ -125,7 +136,8 @@ runtime guard）见 [`refs/vision-evidence-workflow.md`](refs/vision-evidence-wo
 
 ```bash
 git status --short | rg '^.. [^/]+\.(png|jpe?g|webp|gif|webm|mp4|mov|wav|pdf|pen)$'
-git diff --name-only origin/superagentteam-work...HEAD | \
+# base 取项目 profile 的 vcs.defaultBranch（SAT 仓库 = superagentteam-work；外部项目 = 其默认分支）
+git diff --name-only "origin/<default-branch>...HEAD" | \
   rg '^[^/]+\.(png|jpe?g|webp|gif|webm|mp4|mov|wav|pdf|pen)$'
 ```
 
@@ -180,7 +192,7 @@ feature close 的 CloseGateReport / unmet AC 三路处置由
 | 产出后续要重写而非扩展 | 如果要重写，说明绕路了（Spike 除外） |
 | 用户可见功能没 dogfood 就提 review | author 走完整旅程；局部成功不代替完整结果 |
 | 同一文件叠 ≥3 层 fallback 不检查 | 先做坐标系三问，再决定修还是重构 |
-| 拿 runtime 页面当成当前工位证据 | 写明 cwd + URL；未合入改动用独立端口 |
+| SAT 项目拿 runtime 页面当成当前工位证据 | 写明 cwd + URL；SAT 未合入改动用独立端口，外部项目用其 dev / preview 实例 |
 | 只看 spec checkbox 就声称完成 | 核实 `git log` + PR 状态 + 实际 commit |
 | 隐藏相关红灯 | 先修相关失败；已证实无关的失败交原 owner 并保留 |
 | 截图 / 设计稿掉进仓库根目录 | Artifact hygiene 先拦截，归档后再继续 |

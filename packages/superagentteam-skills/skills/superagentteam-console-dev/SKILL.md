@@ -1,10 +1,15 @@
 ---
 name: superagentteam-console-dev
-description: SuperAgentTeam Console 前端交付范式：用 Product / Design-System / Implementation / Verification 四道门禁，把真实入口、设计 token、交互状态和浏览器证据落到可验收的前端代码。
+description: SuperAgentTeam Console 前端交付范式（只适用于 SAT Console / superagentteam-web 或项目显式采用该规范）：用 Product / Design-System / Implementation / Verification 四道门禁，把真实入口、设计 token、交互状态和浏览器证据落到可验收的前端代码。
 triggers: ["Console 前端", "新增页面", "settings section", "重构布局", "前端交付", "UI 状态", "真实入口验收"]
 ---
 
 # Console-Dev — 前端交付四道门
+
+> **适用范围**：本 skill 只适用于 SAT Console（`superagentteam-web`）或项目 `AGENTS.md` /
+> `superagentteam.project.yaml` 明确采用 SAT Console 规范的前端。外部项目按其自身前端框架、设计系统、
+> 入口与验收约定执行，不套用 `AppShell` / `NavRail` / `tokens.css` / `docs/design/Fxxx` 路径，也不强制
+> SAT Console 的四道门。
 
 Console 前端先定入口和状态，再写组件。这个 skill 不替代 `superagentteam-tdd` /
 `superagentteam-quality-gate`；它补齐前端特有的产品路径、设计 token、交互状态和
@@ -12,7 +17,7 @@ Console 前端先定入口和状态，再写组件。这个 skill 不替代 `sup
 
 方向已确认时，下面四项由同一作者随实现自检，不是四轮 A2A 或新审批：第一小时先挂上
 真实入口，自己走关键交互、对照原约定并留截图，再跑受影响检查；不等 review / full
-gate 才第一次打开页面。代码改动仍按 SAT `AGENTS.md` / DP-SOP-1 走风险匹配的非作者
+gate 才第一次打开页面。SAT 仓库代码改动仍按 SAT `AGENTS.md` / DP-SOP-1 走风险匹配的非作者
 review。复用已成立的设计证据，只验证本次变化涉及的状态；用户不承担首轮 QA。
 
 ## Gate 1：Product Gate
@@ -93,6 +98,7 @@ UI 工作必须打开真实入口。证据写清 URL / 操作 / 结果，并按 
 | 展示用 redacted 值进入 draft | 覆盖真实 secret | display value 和 submit payload 分层 |
 | 只跑类型检查 | UI 状态、滚动、modal 回归漏检 | focused test + 真实浏览器 U 层证据 |
 | 用 mock 截图宣称真实模型已验证 | 证据层级混写 | 按 0021 标清 B / U / P 与 real / mock |
+| 外部项目套用 SAT Console 的 AppShell / tokens / docs/design 路径 | 按项目自身前端规范；本 skill 只用于 SAT Console / 显式采用的项目 |
 
 ## 和其他 skill 的区别
 

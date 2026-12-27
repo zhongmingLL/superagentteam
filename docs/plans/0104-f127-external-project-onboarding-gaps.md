@@ -1,6 +1,6 @@
 ---
 title: "F127 实施计划 — 外部项目 onboarding 缺口修复"
-status: in-progress
+status: done
 created: 2026-12-27
 updated: 2026-12-27
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -67,5 +67,8 @@ profile、卡在 worktree 前置、且项目记忆为空。
 - W2：完成（identity remoteUrl + hasCommits、profile remote fallback / unborn warning / overlay、
   shared type additive、bootstrap AGENTS 引导、thread route + browser + daemon memory refresh 接线、
   fake runner 注入 seam；GREEN 6/6）。
-- W3：进行中 — targeted / F123-F125 回归 / daemon full / check / build / 隔离 dogfood 均已通过；
-  待非作者 exact-HEAD review → PR CI → merge → post-merge CI → runtime 部署 → closeout。
+- W3：完成 — 砚砚 exact-HEAD approve（`19e403d88e46`）；PR #628 CI run `52091572436` 7/7 绿
+  （首轮 `52091161446` 仅 E2E-B PR body 格式失败，修正 body 后同 HEAD 重触发）；merged
+  `da2ba8bec39a`；post-merge CI `52092091244` 绿；runtime 部署 `da2ba8bec`（bootSequence 324，
+  health / check-write / mission-hub 200）；实现工位 released（txn `9088c6ac`）；closeout 文档
+  已同步。

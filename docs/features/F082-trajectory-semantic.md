@@ -2,7 +2,7 @@
 feature_ids: [superagentteam/F082]
 related_features: [superagentteam/F059, superagentteam/F081, superagentteam/F054, superagentteam/F055]
 title: "F082: Trajectory v3 — session/token context + semantic model/tool timeline"
-status: in_progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 reviewers: ["砚砚 (Maine Coon/GLM 5.3 Flash)"]
 created: 2026-12-05
@@ -52,7 +52,7 @@ stage / 技能不同而不同，operator 需要直接观察它们，而不是只
       显示注入 revision 与 SAT L0 hash 对比；`SopTraceBlock` 显示 system prompt revision。
 - [x] AC-4：transcript 不可用 / 无 system 消息时诚实降级（只显示 revision 或省略），不重建 prompt；
       list API 负载不变（`systemPrompt` 仅在 detail 的 `TrajectoryAgent`）。
-- [ ] AC-5：daemon unit + real-worker fullstack + web unit + E2E + build/check 全绿；独立 review 覆盖最终 HEAD。
+- [x] AC-5：daemon unit + real-worker fullstack + web unit + E2E + build/check 全绿；独立 review 覆盖最终 HEAD（`2b99b7fff` → delta `ebf832e2e`）。
 
 ### AC-E2E（F082.1）
 
@@ -111,14 +111,22 @@ stage / 技能不同而不同，operator 需要直接观察它们，而不是只
 - 验证（本工位 fresh run）：
   - `NODE_ENV=development npm run build:offline`：exit 0。
   - `NODE_ENV=development npm run check`：exit 0（biome / doc-index / sop / ts-imports / tsc / web / browser-smoke）。
-  - daemon 全量：**183 files passed / 4 skipped（187）**，**1202 tests passed / 5 skipped**。
+  - daemon 全量：**183 files passed / 4 skipped（187）**，**1202 tests passed / 5 skipped**
+    （merge base F127 后 185 files / 1209 tests，含新增 F127 测试文件）。
   - web 全量：**74 files / 438 tests passed**。
   - F082 E2E（`e2e/tests/f082-trajectory-semantic.spec.ts`）：1/1 passed（隔离栈 3202/3203/3205）。
   - 隔离栈 1440/390 实机截图：`docs/design/F082/f082-system-prompt-*.png`。
-- 独立 review（砚砚，exact HEAD `2b99b7fff9a962a787874ee4b7e3d3648c0c8e97`）：**approved**；
-  P2（PR body 缺 `E2E-B` / `E2E-U` 证据行）已在 PR body 修复并重触发 CI；P3（`MAX_LINES` 读截断未传导）
-  已在本分支修复（`systemPrompt.truncated` + `f082-system-prompt-lines` 测试），回请 delta 复审。
-- PR：#629；CI / 合并：待填。
+- 独立 review（砚砚）：
+  - 首轮 exact HEAD `2b99b7fff9a962a787874ee4b7e3d3648c0c8e97` → **approved**（4 个 focus 全部核实成立；
+    P2 = PR body 缺 `E2E-B` / `E2E-U` 证据行，P3 = `MAX_LINES` 读截断未传导）。
+  - P2 在 PR body 修复（`E2E-B: packages/superagentteam-daemon/test/f059-trajectory-api.test.ts`、
+    `E2E-U: packages/superagentteam-web/test/trajectory-pane.test.tsx`）；P3 修复提交 `ebf832e2e`
+    并获 delta **approved**（exact HEAD `ebf832e2e6b9a37e48bd45454c0e28865681a8c3`）。
+- 合入：PR **#629** merged `2997d5825e9a74f36c9392aa783417eb80e80284`（2026-12-27，merge commit；
+  head `3068699d3`）。base advance `d9e4bc2c4`（F127 closeout）按 continuity 合入，authored diff 与
+  已审 `ebf832e2e` 完全相同（16 files 908+/10-，`packages/` diff 字节一致）。PR CI run `52094125878`
+  **7/7 绿**（changes / verify / tests / build-check-test / e2e-browser / mcp-conformance / supply-chain）。
+- 未部署 runtime（3005/3014 仍按 operator 硬门）；本 follow-up 只改读面，无 migration。
 
 ## Why
 

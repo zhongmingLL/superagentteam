@@ -16,7 +16,7 @@ triggers: ["拆任务", "分 thread", "并行推进", "开多个 thread", "threa
 
 ## Step 1：查已有现场
 
-- `superagentteam_feat_index` 查 F 号 / feature / plan / BACKLOG（不返回 thread 列表）。
+- `superagentteam_feat_index` 查 F 号 / feature / plan / BACKLOG（仅 development SOP 绑定 thread；不返回 thread 列表）。
 - `superagentteam_search_evidence(scope="threads")` / `superagentteam_list_recent(scope="threads")`
   找相关讨论的 threadId；已知 thread 用 `superagentteam_thread_context` 读窗口。
 - `superagentteam_list_agents` 找可用 agent（按 role/tier/SOP 过滤）。

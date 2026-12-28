@@ -34,6 +34,8 @@ triggers: ["哪些 thread", "哪些 md", "哪些地方提过", "所有", "历史
 | 会话接力 / 最近决策 | `search_evidence(scope=sessions)` 或 `list_recent(scope=sessions)`；再 `memory_read` 打开 sealed session | session anchor、是否 stale |
 | 代码实现事实 | 直接读代码 / 测试 / git，不绕 memory | 文件路径与 revision |
 
+> `feat_index` 仅 development SOP 绑定 thread 可用；未绑定时用 `search_evidence` / `list_recent` 替代。
+
 ## 检索纪律
 
 - **单一 owner 闭环**：一个召回目标由同一 agent 汇总、去重、读原文并一次交付；

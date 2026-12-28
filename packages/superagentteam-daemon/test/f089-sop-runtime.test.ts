@@ -266,7 +266,8 @@ describe("F089.3 SOP-bound runtime turn", () => {
 				(names) =>
 					names.includes("superagentteam_update_workflow_stage") &&
 					names.includes("superagentteam_record_sop_gate") &&
-					names.includes("superagentteam_track_pr"),
+					names.includes("superagentteam_track_pr") &&
+					names.includes("superagentteam_feat_index"),
 			),
 		).toBe(true);
 		expect(providerUserMessages.every((prompt) => !prompt.includes("### SOP role:"))).toBe(true);

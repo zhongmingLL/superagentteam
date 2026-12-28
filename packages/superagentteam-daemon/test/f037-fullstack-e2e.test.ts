@@ -225,20 +225,22 @@ describe("F037 full-stack thread-first E2E", () => {
 		expect(aReply?.toolEvents?.some((event) => event.name === "superagentteam_post_message")).toBe(true);
 
 		// F128: an unbound thread runs with the base loadout only — 4 pi builtins +
-		// 30 base A2A tools + rich block — and no SOP-tool guidance in <rules>.
+		// 29 base A2A tools + rich block — and no SOP-tool guidance in <rules>.
 		const firstBody = provider!.requests[0]!.body as {
 			tools?: Array<{ name?: string }>;
 			system?: unknown;
 		};
 		const requestTools = (firstBody.tools ?? []).map((tool) => tool.name ?? "");
-		expect(requestTools).toHaveLength(35);
+		expect(requestTools).toHaveLength(34);
 		expect(requestTools).toContain("superagentteam_post_message");
 		expect(requestTools).not.toContain("superagentteam_record_sop_gate");
 		expect(requestTools).not.toContain("superagentteam_track_pr");
+		expect(requestTools).not.toContain("superagentteam_feat_index");
 		const requestSystem = JSON.stringify(firstBody.system ?? "");
 		expect(requestSystem).toContain("SAT L0 — 系统提示词");
 		expect(requestSystem).not.toContain("superagentteam_request_review");
 		expect(requestSystem).not.toContain("superagentteam_track_pr");
+		expect(requestSystem).not.toContain("superagentteam_feat_index");
 
 		const agentInput = messages.find(
 			(message) =>

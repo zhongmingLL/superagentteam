@@ -20,14 +20,14 @@ SAT 的 memory 是只读证据索引：本地文档、thread 消息与 sealed se
 | `superagentteam_list_recent` | 没先验、扫最近、delta、新猫冷启动 | `scope` (`docs` / `threads` / `sessions` / `all`)、`since`（ISO 或 `24h` / `7d`）、`kinds`、`limit` |
 | `superagentteam_search_evidence` | 有明确关键词、决定、争议或主题 | `query`、`scope`（先窄后广）、`kinds`、`threadId`、`mode`、`limit` (1..20) |
 | `superagentteam_memory_read` | 已拿到 anchor，要读原文 | `anchor`: `file:<path>` / `message:<threadId>#<messageId>` / `session:<sessionId>` |
-| `superagentteam_feat_index` | 查 F 号、feature、plan、BACKLOG 状态 | `featureId`、`query`、`status`、`limit` |
+| `superagentteam_feat_index` | 查 F 号、feature、plan、BACKLOG 状态（仅 development SOP 绑定 thread 可用） | `featureId`、`query`、`status`、`limit` |
 | `superagentteam_thread_context` | 读当前或已知 thread 的有界窗口 | `threadId`、`anchor`、`before` / `after`、`limit`、`cursor` |
 | `superagentteam_get_workflow_sop` | 看当前 SOP board、checks、gate 记录 | 无必填；读当前 thread |
 
 ## 决策树
 
 1. **完全没先验 / 不知道搜什么** → `list_recent`（先 `docs` 或 `threads`），或
-   `feat_index` 查 F 号与 plan。
+   `feat_index`（仅 development SOP 绑定 thread）查 F 号与 plan。
 2. **已有主题词 / 决定名 / 文件名** → `search_evidence`，先缩 scope，再按
    `kinds` 与 `threadId` 收窄。
 3. **拿到候选 hit** → 先用 `memory_read` drill 原文，再依赖；snippet ≤300 字符

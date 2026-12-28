@@ -24,7 +24,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 >
 > **2026-12-27 对齐（F128）：** skill catalog 再分层为 40 skills（**19 base + 21 development
 > SOP**；`writing-skills` 保留 base，8 个开发/方法论 skill 移回 SOP）；`develop-sop.yaml` 升
-> **v0.14.0**；SAT tools 按 base × SOP 分层（38 A2A = 30 base + 8 development SOP，另
+> **v0.14.0**；SAT tools 按 base × SOP 分层（38 A2A = 29 base + 9 development SOP，另
 > `create_rich_block` base），worker `--tools` loadout 与 credential `allowedTools` 同源；
 > L0 中文化并与 `<rules>` 去重（tool 用法归 per-tool guidelines）。
 >

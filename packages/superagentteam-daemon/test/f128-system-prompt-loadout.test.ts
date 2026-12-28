@@ -12,6 +12,7 @@ import {
 
 const DEVELOPMENT_SOP_TOOLS = [
 	"superagentteam_ack_review_request",
+	"superagentteam_feat_index",
 	"superagentteam_get_workflow_sop",
 	"superagentteam_record_review_verdict",
 	"superagentteam_record_sop_gate",
@@ -35,11 +36,11 @@ function binding(overrides: Partial<ThreadSopBinding> = {}): ThreadSopBinding {
 }
 
 describe("F128 system prompt slimming — tool loadout & L0 dedupe", () => {
-	it("classifies 38 A2A tools as 30 base + 8 development SOP", () => {
+	it("classifies 38 A2A tools as 29 base + 9 development SOP", () => {
 		const base = A2A_V1_TOOL_NAMES.filter((name) => A2A_TOOL_POLICY[name].layer === "base");
 		const sop = A2A_V1_TOOL_NAMES.filter((name) => A2A_TOOL_POLICY[name].layer === "sop");
-		expect(base).toHaveLength(30);
-		expect(sop).toHaveLength(8);
+		expect(base).toHaveLength(29);
+		expect(sop).toHaveLength(9);
 		expect([...sop].sort()).toEqual(DEVELOPMENT_SOP_TOOLS);
 		for (const name of base) expect(A2A_TOOL_POLICY[name].sops, name).toEqual([]);
 		for (const name of sop) expect(A2A_TOOL_POLICY[name].sops, name).toEqual(["development"]);
@@ -47,13 +48,14 @@ describe("F128 system prompt slimming — tool loadout & L0 dedupe", () => {
 
 	it("resolves unbound loadouts to base tools and development-SOP loadouts to base + SOP tools", () => {
 		const unbound = resolveWorkerToolLoadout(null);
-		expect(unbound.workerToolNames).toHaveLength(35); // 4 pi builtins + 30 A2A base + rich block
-		expect(unbound.credentialToolNames).toHaveLength(31);
+		expect(unbound.workerToolNames).toHaveLength(34); // 4 pi builtins + 29 A2A base + rich block
+		expect(unbound.credentialToolNames).toHaveLength(30);
 		expect(unbound.workerToolNames).toContain("read");
 		expect(unbound.workerToolNames).toContain("superagentteam_post_message");
 		expect(unbound.workerToolNames).toContain("superagentteam_create_rich_block");
 		expect(unbound.workerToolNames).not.toContain("superagentteam_record_sop_gate");
 		expect(unbound.workerToolNames).not.toContain("superagentteam_track_pr");
+		expect(unbound.workerToolNames).not.toContain("superagentteam_feat_index");
 		expect(unbound.credentialToolNames).toContain("create_rich_block");
 
 		const bound = resolveWorkerToolLoadout("development");
@@ -61,6 +63,7 @@ describe("F128 system prompt slimming — tool loadout & L0 dedupe", () => {
 		expect(bound.credentialToolNames).toHaveLength(39);
 		expect(bound.workerToolNames).toContain("superagentteam_record_sop_gate");
 		expect(bound.credentialToolNames).toContain("track_pr");
+		expect(bound.workerToolNames).toContain("superagentteam_feat_index");
 		expect(bound.key).not.toBe(unbound.key);
 	});
 
@@ -121,6 +124,7 @@ describe("F128 system prompt slimming — tool loadout & L0 dedupe", () => {
 		expect(baseGuidance).not.toContain("superagentteam_get_workflow_sop");
 		expect(baseGuidance).not.toContain("superagentteam_track_pr");
 		expect(baseGuidance).not.toContain("superagentteam_record_sop_gate");
+		expect(baseGuidance).not.toContain("superagentteam_feat_index");
 
 		const sopGuidance = DEVELOPMENT_SOP_TOOLS.flatMap(
 			(name) => A2A_TOOL_POLICY[name as keyof typeof A2A_TOOL_POLICY].guidelines,
@@ -129,6 +133,7 @@ describe("F128 system prompt slimming — tool loadout & L0 dedupe", () => {
 		expect(sopGuidance).toContain("superagentteam_get_workflow_sop");
 		expect(sopGuidance).toContain("superagentteam_track_pr");
 		expect(sopGuidance).toContain("superagentteam_record_sop_gate");
+		expect(sopGuidance).toContain("superagentteam_feat_index");
 	});
 
 	it("keeps L0 Chinese and free of duplicated tool guidance", () => {

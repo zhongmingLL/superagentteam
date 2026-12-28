@@ -32,9 +32,9 @@ triggers: ["哪些 thread", "哪些 md", "哪些地方提过", "所有", "历史
 | 新猫冷启动 / onboard | `list_recent` 扫最近 + `feat_index` 找相关 F/plan + `search_evidence` 补历史；先读 feature doc / ADR | 实际读过哪些源、哪些仍是未知 |
 | 精确事实 / 单一 anchor | 直接 `search_evidence` + `memory_read`，或直接读文件 | 原文 anchor 与截断标志 |
 | 会话接力 / 最近决策 | `search_evidence(scope=sessions)` 或 `list_recent(scope=sessions)`；再 `memory_read` 打开 sealed session | session anchor、是否 stale |
+| 代码实现事实 | 直接读代码 / 测试 / git，不绕 memory | 文件路径与 revision |
 
 > `feat_index` 仅 development SOP 绑定 thread 可用；未绑定时用 `search_evidence` / `list_recent` 替代。
-| 代码实现事实 | 直接读代码 / 测试 / git，不绕 memory | 文件路径与 revision |
 
 ## 检索纪律
 

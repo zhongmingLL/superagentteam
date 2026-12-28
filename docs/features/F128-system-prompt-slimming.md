@@ -15,6 +15,11 @@ source_decision: "operator 2026-12-27：当前 System prompt 三个问题——1
 > **Status: implemented — PR #643 merged `c86ec39bc`（reviewed exact HEAD `7e5c6bfc` +
 > delta `7a6ec0e1`，砚砚 approve；CI run `52143236155` 7/7 绿）；runtime 部署 `c86ec39bc`
 > （bootSequence 332，health 双绿，check-write ok）。** 2026-12-27 立项；Design Gate 决议见文末。
+>
+> **F128.1（2026-12-28，operator：`feat_index` 也是开发 SOP 工具）：** PR #645 merged
+> `5055cd4f`（reviewed `d2e8e2df` + delta `6b0a7c6b`；CI `52225935416` 7/7 绿）；runtime 部署
+> `5055cd4f`（bootSequence 335，health 双绿，check-write ok）；`feat_index` 移 development SOP，
+> unbound tools 35 → 34。
 > 基线 = live 轨迹实测（`hold ball测试` / Agent A / invocation `msg:0014a2d1…` /
 > `kimi-for-coding` / 2026-12-27 21:44 CST）；token 用同一 Kimi API `prompt_tokens`
 > 减基线 99 实测（非 chars/4 估算）。
@@ -271,5 +276,11 @@ cacheRead 512 = 67,770）。新 session / seal 后的 session 才会只带当前
   8,631 字符 / 1,822 tokens；addendum 1,411 字符 / 585 tokens；system prompt 20,085 字符 /
   **5,316 tokens**（改前 34,901 / 8,554）；system 侧合计 15,560 tokens（改前 21,050）。
   既有 session 的 wire 仍保留旧版 system 更新（见「目标与实测」注）。
+- **F128.1**（operator 2026-12-28：`superagentteam_feat_index` 也是开发 SOP 相关工具）：
+  PR #645 merged `5055cd4f`（reviewed `d2e8e2df` + delta `6b0a7c6b`，砚砚 approve；CI run
+  `52225935416` 7/7 绿）；`tool-surface.ts` 策略 1 行（29 base + 9 dev SOP A2A）；4 个 base skill
+  补 `feat_index` 的 SOP 范围说明 + 表格结构修正；runtime 部署 `5055cd4f` bootSequence 335
+  （health 双绿，check-write ok；备份 `f018.db.bak-f128.1-runtime-20261228T0445Z`）；live 复核
+  unbound tools=**34** / 无 feat_index，system prompt 20,085 字符 / **5,316 tokens**（−37.8%）。
 - **未做 / follow-up**：fresh session 的 wire 全量复测（需 seal 或新 session）；role/stage
   级 tool 过滤；`docs` section 精简；轨迹页显示 token 数；pi-adapter 未接线的 `compileL0`。

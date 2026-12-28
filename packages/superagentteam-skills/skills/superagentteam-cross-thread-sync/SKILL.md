@@ -22,7 +22,7 @@ SAT 没有 `list_threads` / `get_thread_cats` 工具；不要猜 threadId。
   operator 明确提供。
 - 找相关讨论：用 `superagentteam_search_evidence(scope="threads")` 或
   `superagentteam_list_recent(scope="threads")` 的 threadId / threadTitle 结果；
-  `superagentteam_feat_index` 可查 feature / plan / BACKLOG，但不返回 thread 列表。
+  `superagentteam_feat_index`（仅 development SOP 绑定 thread）可查 feature / plan / BACKLOG，但不返回 thread 列表。
 - 找目标 agent：`superagentteam_list_agents`（可按 `sopDefinitionId` / `roleId` /
   `capabilityTier` 过滤）。
 - 读目标上下文：`superagentteam_thread_context({ threadId, limit })`（只允许本人

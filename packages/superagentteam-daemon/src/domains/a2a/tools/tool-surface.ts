@@ -94,7 +94,7 @@ export const A2A_TOOL_POLICY: Readonly<Record<A2A_V1ToolName, A2AToolPolicy>> = 
 		guidelines: [],
 	},
 	superagentteam_feat_index: {
-		...BASE_TOOL_POLICY,
+		...DEVELOPMENT_SOP_TOOL_POLICY,
 		guidelines: [
 			"Use superagentteam_feat_index to look up F-numbered features from the thread project's BACKLOG.md, docs/features, and docs/plans (read-only; filter by featureId, query, or status; returns title, short status, owner, doc path, related features, topics, plans, and notes).",
 		],

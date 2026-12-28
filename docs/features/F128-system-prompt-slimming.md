@@ -123,15 +123,16 @@ development SOP thread 加载 19 base + 21 SOP。
 - **单一真相源**：`tool-surface.ts` 每个 tool spec 增 `layer: "base" | "sop"`（+ `sops`，
   可选后续 `roles`）；credential allowlist、worker loadout、rules guidelines 三处共用同一份
   分类，不各写一套清单。
-- **建议分类（39 SAT）**：
-  - **base（31）**：A2A 核心 `post_message` / `cross_post_message` / `multi_mention` /
+- **建议分类（39 SAT；含 F128.1 `feat_index` 修正）**：
+  - **base（30）**：A2A 核心 `post_message` / `cross_post_message` / `multi_mention` /
     `thread_context` / `list_agents`；`create_rich_block`；memory 3；tasks 8（含
     `close_contract_task`）；approvals 3；holds 2；`propose_thread` /
     `propose_session_handoff`；`propose_schedule`；`start_vote` / `cast_vote`；
-    `workspace_navigate` / `preview_open` / `publish_image`；`feat_index`。
-  - **development SOP（8，Design Gate 确认）**：`get_workflow_sop`、`update_workflow_stage`、
+    `workspace_navigate` / `preview_open` / `publish_image`。
+  - **development SOP（9，Design Gate 确认 + F128.1）**：`get_workflow_sop`、`update_workflow_stage`、
     `record_sop_gate`、`request_review`、`ack_review_request`、`record_review_verdict`、
-    `track_pr`、`track_issue`（operator 确认 `track_pr` / `track_issue` 归 SOP）。
+    `track_pr`、`track_issue`（operator 确认归 SOP）、`feat_index`（operator 2026-12-28：
+    也是开发 SOP 相关工具）。
 - **loadout 规则**：turn loadout = base ∪ active SOP 绑定的 SOP tools；worker 只注册/激活
   loadout 内工具；credential 的 `allowedTools` 按同一 loadout mint（未加载 tool 调用 →
   `tool_not_allowed`）。
@@ -141,7 +142,7 @@ development SOP thread 加载 19 base + 21 SOP。
 - **rules 跟随 loadout**：`A2A_PROMPT_GUIDELINES` 拆成 per-tool `guidelines`（跨工具不变量
   挂 base 核心工具）；pi `buildRules` 只收 active 工具的 guideline，未加载 SOP tool 的
   guideline 自动从 `<rules>` 消失。
-- 结果（unbound）：tools 43 → 35（4 pi + 31 base），12,496 → 10,461 tokens（−2,072）。
+- 结果（unbound）：tools 43 → 34（4 pi + 30 base），12,496 → 10,244 tokens（−2,252）。
 
 ### 3. L0 ↔ rules 去重（单一来源 + 中文 L0）
 
@@ -163,12 +164,12 @@ development SOP thread 加载 19 base + 21 SOP。
 
 | 指标 | 改前（unbound） | 改后（unbound live） |
 |---|---:|---:|
-| system prompt 字符 / tokens | 34,901 / 8,554 | **20,358 / 5,380（−37.1%）** |
+| system prompt 字符 / tokens | 34,901 / 8,554 | **20,085 / 5,316（−37.8%）** |
 | `<skills>` 数量 / tokens | 27 / 3,268 | 19 / 2,484（−784） |
-| rules tokens | 2,550 | 1,886（−664） |
+| rules tokens | 2,550 | 1,822（−728） |
 | L0 addendum 字符 / tokens | 10,116 / 2,311 | 1,411（含 `<addendum>`）/ 585（−1,726） |
-| SAT tools 数量 / 声明 tokens | 39 / 12,496（含 4 内置共 43） | 31 / 10,461（含 4 内置共 35；−2,035） |
-| system 侧合计 tokens（有效） | 21,050 | **15,841（−24.7%）** |
+| SAT tools 数量 / 声明 tokens | 39 / 12,496（含 4 内置共 43） | 30 / 10,244（含 4 内置共 34；−2,252） |
+| system 侧合计 tokens（有效） | 21,050 | **15,560（−26.1%）** |
 | L0 × rules 重复 | ~1,957 tokens | 0 |
 
 （改后整段 = 部署后 live 轨迹 detail 的 `systemPrompt.text` 用同一 Kimi API `prompt_tokens` 实测；
@@ -194,7 +195,7 @@ cacheRead 512 = 67,770）。新 session / seal 后的 session 才会只带当前
   development SOP thread 含 19 base + 21 SOP；`check:sop-definitions` / `check:sop-doc-sync` /
   F119 分层测试同步更新并绿。
 - [x] AC-2（tools 分类）：`tool-surface.ts` 为 39 个 SAT tool 标注 `layer`（+ `sops`）；
-  base 31 / development SOP 8；unbound worker 请求的 `tools` 只剩 4 pi + 31 base；
+  base 30 / development SOP 9（含 F128.1 `feat_index`）；unbound worker 请求的 `tools` 只剩 4 pi + 30 base；
   SOP-bound worker 恢复 39；credential `allowedTools` 与 loadout 一致；调用未加载 tool 返回
   `tool_not_allowed`；loadout 变化（绑定 / 解绑 SOP）后不残留旧 worker 工具面。
 - [x] AC-3（rules 跟随 loadout）：`A2A_PROMPT_GUIDELINES` 按工具拆分；unbound thread
@@ -250,7 +251,7 @@ cacheRead 512 = 67,770）。新 session / seal 后的 session 才会只带当前
   body 的 `E2E-B` 路径前缀，已修）+ test-only delta `7a6ec0e1c68727c073ec6ffc999dd69a1818ebac`
   复审 approve；CI run `52143236155` 7/7 绿（changes / verify / tests / supply-chain /
   mcp-conformance / e2e-browser / build-check-test）。
-- 代码面：`tool-surface.ts`（`A2A_TOOL_POLICY` 30 base + 8 dev SOP、per-tool guidelines、
+- 代码面：`tool-surface.ts`（`A2A_TOOL_POLICY` 29 base + 9 dev SOP、per-tool guidelines、
   `resolveA2AToolLoadout`）；`workers/tool-loadout.ts`（`resolveWorkerToolLoadout` /
   `resolveThreadToolLoadout` / `credentialToolNamesFromWorkerNames`）；`pi-spawn` `--tools`；
   `pool` toolLoadout 复用门 + 回收；`turn-context` plan 记录 toolLoadout 并入 planHash；
@@ -267,8 +268,8 @@ cacheRead 512 = 67,770）。新 session / seal 后的 session 才会只带当前
   web 200 / `/api/threads` 200；备份 `f018.db.bak-f128-runtime-20261227T1725Z`（integrity ok）。
 - **Live 复测**（`hold ball测试` / Agent A / invocation `msg:…1798392361577:iovhvu` /
   kimi-for-coding）：tools **35**（无 SOP tool）；skills 8,160 字符 / 2,484 tokens；rules
-  8,904 字符 / 1,886 tokens；addendum 1,411 字符 / 585 tokens；system prompt 20,358 字符 /
-  **5,380 tokens**（改前 34,901 / 8,554）；system 侧合计 15,841 tokens（改前 21,050）。
+  8,631 字符 / 1,822 tokens；addendum 1,411 字符 / 585 tokens；system prompt 20,085 字符 /
+  **5,316 tokens**（改前 34,901 / 8,554）；system 侧合计 15,560 tokens（改前 21,050）。
   既有 session 的 wire 仍保留旧版 system 更新（见「目标与实测」注）。
 - **未做 / follow-up**：fresh session 的 wire 全量复测（需 seal 或新 session）；role/stage
   级 tool 过滤；`docs` section 精简；轨迹页显示 token 数；pi-adapter 未接线的 `compileL0`。

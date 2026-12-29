@@ -1,5 +1,10 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { InvocationAttempt, ProviderFailureDiagnostics, TurnExecution } from "@superagentteam/shared/types";
+import type {
+	InvocationAttempt,
+	PendingSuccessor,
+	ProviderFailureDiagnostics,
+	TurnExecution,
+} from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
 import type { MultiMentionStore } from "../../a2a/multi-mention/store.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
@@ -266,6 +271,13 @@ export class RouteResponseCommitter {
 			const pending = claim.pendingSuccessor;
 			if (!pending || claim.queueEntryId) continue;
 			if (!this.deps.queue) throw new Error("successor_queue_missing");
+			// F130: when the caller already routed to the same target in this
+			// turn (an explicit post_message), the gate successor is redundant.
+			if (this.turnAlreadyTargeted(turnExecutionId, pending, claim.messageId)) {
+				const skipped = this.deps.credentials.updateToolCallSuccessor(turnExecutionId, key, null, now);
+				if (skipped.outcome === "conflict") throw new Error("successor_claim_conflict");
+				continue;
+			}
 			const enqueued = this.deps.queue.enqueue(
 				{
 					threadId: pending.threadId,
@@ -288,6 +300,20 @@ export class RouteResponseCommitter {
 			const updated = this.deps.credentials.updateToolCallSuccessor(turnExecutionId, key, queueEntryId, now);
 			if (updated.outcome === "conflict") throw new Error("successor_claim_conflict");
 		}
+	}
+
+	/** F130: did another message from this turn already target one of pending.targets? */
+	private turnAlreadyTargeted(turnExecutionId: string, pending: PendingSuccessor, excludeMessageId: string): boolean {
+		const targets = new Set(pending.targets.map((target) => target.id));
+		if (targets.size === 0) return false;
+		const recent = this.deps.messages.getByThread(pending.threadId, 200);
+		for (const message of recent) {
+			if (message.id === excludeMessageId) continue;
+			if (message.extra?.producerTurnExecutionId !== turnExecutionId) continue;
+			const ids = message.extra?.targetAgentIds ?? [];
+			if (ids.some((id) => targets.has(id))) return true;
+		}
+		return false;
 	}
 
 	/** T4 already-terminal path shares the successor flush. */

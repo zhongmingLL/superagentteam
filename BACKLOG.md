@@ -149,6 +149,8 @@ created: 2026-10-25
 
 | F129 | SOP 测试暴露运行时缺陷修复 — prompt timeout 可配/inactivity + claim 续租/自动重试 + 空 targets anchor TTL + runtime end 有界关闭 | implemented — PR #647 merged `d7b49f19c`（reviewed exact HEAD `469b8fb4a`，砚砚 approve 无 P1/P2，3 条 P3 非阻塞；PR CI run `52449379315` 7/7 绿；post-merge CI `52450621611` attempt 2 7/7 绿）；runtime 部署 `d7b49f19c`（boot 343，health ready / check-write ok / mission-hub 200）；来源：SuperFinaceTeam SOP 全场景测试 findings F-01/F-02/F-03/F-04；含 node-forge 1.5.0 supply-chain 修复；计划 `docs/plans/0105-f129-runtime-defect-fixes.md` | 宪宪 | [F129](docs/features/F129-runtime-defect-fixes.md) |
 
+| F130 | review_gate 结果自动回到检视发起方（requester）— approved / changes_requested / blocked 均唤醒 requester（通常 coder），由 coder 发起 merge / 修复；同 turn 已显式路由则去重 | in-progress — 来源：SuperFinaceTeam SOP 测试 findings F-09/F-11（review approve 不路由 merge owner）；operator 2026-12-29 确认「检视结果回到检视放起方」；计划 `docs/plans/0106-f130-review-return-routing.md` | 宪宪 | [F130](docs/features/F130-review-result-return-routing.md) |
+
 > （design only；固定 v1 vendor catalog 不再继续打补丁）。
 
 > Naming (F019): new and active docs use `superagentteam/Fxxx`; F001–F018 retain

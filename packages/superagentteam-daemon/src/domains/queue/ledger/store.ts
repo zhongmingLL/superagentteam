@@ -415,6 +415,31 @@ export class QueueLedgerStore {
 			: { outcome: "state_changed" };
 	}
 
+	/**
+	 * F129: heartbeat renewal for the active claim. Long turns hold a claim
+	 * well past the short dispatch lease; only the current holder may extend
+	 * it (claim-fenced CAS), so a stale owner cannot revive an expired lease.
+	 */
+	renewClaim(
+		threadId: string,
+		queueEntryId: string,
+		claimId: string,
+		input: { ttlMs: number; now?: number },
+	): { outcome: "renewed" | "state_changed" | "not_found" } {
+		const now = input.now ?? Date.now();
+		const row = this.db
+			.prepare("SELECT 1 AS present FROM invocation_queue WHERE thread_id = ? AND queue_entry_id = ?")
+			.get(threadId, queueEntryId) as { present: number } | undefined;
+		if (!row) return { outcome: "not_found" };
+		const changes = this.db
+			.prepare(
+				`UPDATE invocation_queue SET claim_expires_at = ?, updated_at = ?
+				 WHERE thread_id = ? AND queue_entry_id = ? AND status = 'claimed' AND claim_id = ?`,
+			)
+			.run(now + input.ttlMs, now, threadId, queueEntryId, claimId).changes;
+		return changes > 0 ? { outcome: "renewed" } : { outcome: "state_changed" };
+	}
+
 	retireTargets(threadId: string, queueEntryId: string, claimId: string, input: RetireInput): RetireResult {
 		const now = input.now ?? Date.now();
 		const row = this.db
@@ -676,6 +701,29 @@ export class QueueLedgerStore {
 				 WHERE status = 'claimed' AND claim_expires_at IS NOT NULL AND claim_expires_at <= ?`,
 			)
 			.run(now, now);
+		return Number(result.changes);
+	}
+
+	/**
+	 * F129: the 0007 §3.9 retry anchor for a failed/partial_failed parent was
+	 * documented to expire after 30d; this is that bounded cleanup. Only
+	 * empty-pending queued anchors of terminal-failed parents qualify.
+	 */
+	deleteExpiredRetryAnchors(now: number, ttlMs: number): number {
+		if (!Number.isFinite(ttlMs) || ttlMs <= 0) return 0;
+		const cutoff = now - ttlMs;
+		const result = this.db
+			.prepare(
+				`DELETE FROM invocation_queue
+				 WHERE status = 'queued' AND json_array_length(targets_json) = 0 AND updated_at <= ?
+				 AND EXISTS (
+					SELECT 1 FROM invocation_records AS r
+					WHERE r.thread_id = invocation_queue.thread_id
+						AND r.source_record_id = invocation_queue.source_record_id
+						AND r.status IN ('failed', 'partial_failed')
+				 )`,
+			)
+			.run(cutoff);
 		return Number(result.changes);
 	}
 }

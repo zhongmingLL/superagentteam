@@ -31,6 +31,29 @@ rl.on("line", (line) => {
 		}
 		return;
 	}
+	if (mode === "trickle" && command.type === "prompt") {
+		process.stdout.write(
+			`${JSON.stringify({ id: command.id, type: "response", command: "prompt", success: true, data: { disposition: "queued" } })}\n`,
+		);
+		let ticks = 0;
+		const timer = setInterval(() => {
+			ticks += 1;
+			process.stdout.write(
+				`${JSON.stringify({ type: "message_update", assistantMessageEvent: { type: "text_delta", delta: "x" } })}\n`,
+			);
+			if (ticks >= 8) {
+				clearInterval(timer);
+				process.stdout.write(`${JSON.stringify({ type: "agent_settled", aborted: false })}\n`);
+			}
+		}, 40);
+		return;
+	}
+	if (mode === "silent" && command.type === "prompt") {
+		process.stdout.write(
+			`${JSON.stringify({ id: command.id, type: "response", command: "prompt", success: true, data: { disposition: "queued" } })}\n`,
+		);
+		return;
+	}
 	const payload = `${JSON.stringify({
 		id: command.id,
 		type: "response",

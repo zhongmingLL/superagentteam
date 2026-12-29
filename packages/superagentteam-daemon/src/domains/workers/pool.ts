@@ -302,18 +302,23 @@ export class WorkerPool {
 		return { ...this.metrics };
 	}
 
-	/** Daemon shutdown: finish every live carrier and retire its row. */
+	/** Daemon shutdown: finish every live carrier and retire its row (concurrently). */
 	async closeAll(reason = "daemon-shutdown"): Promise<void> {
 		const now = this.now();
-		for (const [workerId, connection] of this.liveConnections) {
+		const carriers = [...this.liveConnections];
+		this.liveConnections.clear();
+		this.acquiredAt.clear();
+		for (const [workerId] of carriers) {
 			this.credentialTokens.delete(workerId);
 			this.systemPromptRevisions.delete(workerId);
 			this.toolLoadoutKeys.delete(workerId);
-			await connection.finish(reason).catch(() => {});
-			this.workers.release(workerId, now);
-			this.spawnPort.dispose?.(workerId);
 		}
-		this.liveConnections.clear();
-		this.acquiredAt.clear();
+		await Promise.allSettled(
+			carriers.map(async ([workerId, connection]) => {
+				await connection.finish(reason).catch(() => {});
+				this.workers.release(workerId, now);
+				this.spawnPort.dispose?.(workerId);
+			}),
+		);
 	}
 }

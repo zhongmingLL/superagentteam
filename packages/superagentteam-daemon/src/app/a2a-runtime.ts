@@ -87,6 +87,10 @@ export interface A2ARuntimeDeps {
 	clock?: () => number;
 	processStartedAt?: number;
 	promptTimeoutMs?: number;
+	/** F129: queue dispatch claim lease TTL (ms), renewed while a turn is in flight. */
+	claimTtlMs?: number;
+	/** F129: failed-parent retry anchor TTL (ms); default 30d. */
+	retryAnchorTtlMs?: number;
 	/** Enables the v1 worker A2A control channel when provided. */
 	controlSocketPath?: string;
 	/** F055: thread-first telemetry (best-effort). */
@@ -548,6 +552,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		capacity: { check: (threadId, targets) => pool.checkCapacityFor(threadId, targets) },
 		telemetry,
 		clock,
+		claimTtlMs: deps.claimTtlMs,
 	});
 	const steer = new SteerService({
 		threads,
@@ -581,6 +586,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 			return worker.leaseExpiresAt > clock();
 		},
 		processStartedAt: deps.processStartedAt ?? clock(),
+		retryAnchorTtlMs: deps.retryAnchorTtlMs,
 		settleMultiMention: (now) => {
 			multiMentionOrchestrator.settleExpired(now);
 		},

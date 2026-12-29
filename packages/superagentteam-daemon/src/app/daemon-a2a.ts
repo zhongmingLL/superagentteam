@@ -6,6 +6,7 @@ import { defaultA2AControlSocketPath } from "../domains/a2a/tools/control.ts";
 import { AccountStore } from "../domains/accounts/store.ts";
 import type { AgentRegistry } from "../domains/agents/registry.ts";
 import { loadRegistryFromFiles } from "../domains/agents/registry.ts";
+import { resolvePromptTimeoutMs } from "../domains/execution/turn.ts";
 import {
 	PiWorkerSpawnPort,
 	resolveA2AExtensionPath,
@@ -24,6 +25,9 @@ import { type A2ARuntime, buildA2ARuntime } from "./a2a-runtime.ts";
 
 /** Bounded concurrent drains: a parked provider turn must not block another agent's entry. */
 const MAX_ACTIVE_DRAINS = 8;
+/** F129: bounded close budgets (ms) — see close(). */
+const DEFAULT_SHUTDOWN_DRAIN_MS = 2_000;
+const DEFAULT_SHUTDOWN_CONVERGE_MS = 5_000;
 
 // F018 R5-b: A2A daemon control plane. One SQLite database, one registry,
 // one ephemeral worker pool, one control socket, and a daemon-owned drain /
@@ -48,6 +52,12 @@ export interface A2ADaemonControlPlaneOptions {
 	readonly extensionPath?: string;
 	readonly offline?: boolean;
 	readonly promptTimeoutMs?: number;
+	/** F129: queue dispatch claim lease TTL (ms); renewed while a turn is in flight. */
+	readonly claimTtlMs?: number;
+	/** F129: bounded close: grace for in-flight turns before releasing carriers. */
+	readonly shutdownDrainMs?: number;
+	/** F129: bounded close: grace for provider-phase convergence after releasing carriers. */
+	readonly shutdownConvergeMs?: number;
 	readonly pollIntervalMs?: number;
 	readonly sweepIntervalMs?: number;
 	readonly env?: Record<string, string | undefined>;
@@ -97,6 +107,8 @@ export class A2ADaemonControlPlane {
 	private readonly pollIntervalMs: number;
 	private readonly sweepIntervalMs: number;
 	private readonly workerAgentDir: string;
+	private readonly shutdownDrainMs: number;
+	private readonly shutdownConvergeMs: number;
 	private started = false;
 	private closing = false;
 	private closed = false;
@@ -118,6 +130,8 @@ export class A2ADaemonControlPlane {
 		this.pollIntervalMs = Math.max(options.pollIntervalMs ?? 250, 25);
 		this.sweepIntervalMs = Math.max(options.sweepIntervalMs ?? 30_000, 1_000);
 		this.workerAgentDir = options.workerAgentDir ?? join(options.dataDir, "worker-agent");
+		this.shutdownDrainMs = Math.max(options.shutdownDrainMs ?? DEFAULT_SHUTDOWN_DRAIN_MS, 0);
+		this.shutdownConvergeMs = Math.max(options.shutdownConvergeMs ?? DEFAULT_SHUTDOWN_CONVERGE_MS, 0);
 		this.ownsDatabase = options.database === undefined;
 		this.database = options.database ?? new F018Database({ path: join(options.dataDir, "f018.db") });
 		try {
@@ -175,7 +189,8 @@ export class A2ADaemonControlPlane {
 				clock: this.clock,
 				processStartedAt: options.processStartedAt ?? this.clock(),
 				...(options.runningRevision !== undefined ? { runningRevision: options.runningRevision } : {}),
-				promptTimeoutMs: options.promptTimeoutMs,
+				promptTimeoutMs: resolvePromptTimeoutMs(options.promptTimeoutMs, options.env ?? process.env),
+				...(options.claimTtlMs !== undefined ? { claimTtlMs: options.claimTtlMs } : {}),
 				onStreamEvent: options.onStreamEvent,
 				onQueueAdmitted: () => {
 					void this.requestDrain();
@@ -302,7 +317,15 @@ export class A2ADaemonControlPlane {
 		if (this.sweepTimer) clearInterval(this.sweepTimer);
 		this.drainTimer = null;
 		this.sweepTimer = null;
-		await Promise.allSettled([...this.activeDrains]);
+		// F129: bound close. Let short in-flight turns finish; if a provider
+		// call is still parked, release the worker connections so the provider
+		// phase fails fast (retryable provider_phase_failed -> target restored)
+		// instead of holding `runtime end` until promptTimeoutMs.
+		await this.waitForDrains(this.shutdownDrainMs);
+		if (this.activeDrains.size > 0) {
+			await this.runtime.pool.closeAll("daemon-shutdown").catch(() => {});
+			await this.waitForDrains(this.shutdownConvergeMs);
+		}
 		try {
 			await this.sweeping;
 		} catch {
@@ -323,6 +346,13 @@ export class A2ADaemonControlPlane {
 		}
 		this.started = false;
 		this.closing = false;
+	}
+
+	private async waitForDrains(timeoutMs: number): Promise<void> {
+		const deadline = Date.now() + timeoutMs;
+		while (this.activeDrains.size > 0 && Date.now() < deadline) {
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		}
 	}
 
 	private async tick(maxEntries = 10): Promise<Awaited<ReturnType<A2ARuntime["processor"]["drainAll"]>> | null> {

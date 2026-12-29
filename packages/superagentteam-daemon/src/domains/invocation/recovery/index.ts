@@ -36,14 +36,21 @@ export interface RecoveryDeps extends SettlementDeps {
 	graceMs?: number;
 	/** Stale-slot release threshold (default 60s; must exceed the A→B window). */
 	staleSlotMinAgeMs?: number;
+	/** F129: failed-parent retry anchor TTL (default 30d; 0007 §3.9). */
+	retryAnchorTtlMs?: number;
 	/** R3-c: settle expired multi_mention requests (called by the single reaper). */
 	settleMultiMention?: (now: number) => void;
 	/** R3-c: startup recovery for expired requests + pending callbacks. */
 	recoverMultiMention?: (now: number) => void;
 }
 
+/** F129: documented 0007 §3.9 retry-anchor TTL (30d). */
+export const DEFAULT_RETRY_ANCHOR_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
 export interface RecoveryRunResult {
 	expiredClaimsRestored: number;
+	/** F129: failed/partial_failed retry anchors past the 30d TTL deleted. */
+	expiredAnchorsDeleted: number;
 	workersReaped: number;
 	childrenInterrupted: number;
 	attemptsConverged: number;
@@ -151,6 +158,7 @@ export class TurnExecutionStartupReconciler {
 	recover(now: number): RecoveryRunResult {
 		const result: RecoveryRunResult = {
 			expiredClaimsRestored: 0,
+			expiredAnchorsDeleted: 0,
 			workersReaped: 0,
 			childrenInterrupted: 0,
 			attemptsConverged: 0,
@@ -230,6 +238,7 @@ export class InvocationOwnerReaper {
 	async runOnce(now: number): Promise<RecoveryRunResult> {
 		const result: RecoveryRunResult = {
 			expiredClaimsRestored: 0,
+			expiredAnchorsDeleted: 0,
 			workersReaped: 0,
 			childrenInterrupted: 0,
 			attemptsConverged: 0,
@@ -242,6 +251,10 @@ export class InvocationOwnerReaper {
 		this.inFlight = true;
 		try {
 			result.expiredClaimsRestored = this.deps.queue.restoreExpiredClaims(now);
+			result.expiredAnchorsDeleted = this.deps.queue.deleteExpiredRetryAnchors(
+				now,
+				this.deps.retryAnchorTtlMs ?? DEFAULT_RETRY_ANCHOR_TTL_MS,
+			);
 			result.workersReaped = this.deps.workers.reapExpired(now);
 			const graceMs = this.deps.graceMs ?? 300_000;
 			const parents = new Set<string>();

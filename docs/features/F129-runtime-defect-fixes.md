@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F129]
 related_features: [superagentteam/F018, superagentteam/F078, superagentteam/F118, superagentteam/F120, superagentteam/F089]
 topics: [runtime, queue, claim-lease, prompt-timeout, auto-retry, reaper, shutdown, runtime-end]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-29
 updated: 2026-12-29
@@ -12,7 +12,10 @@ source_decision: "operator 2026-12-29：1) 开 F129；2) 现在先集中修复 b
 
 # F129: SOP 测试暴露运行时缺陷修复 — prompt timeout / claim 租约 / 自动重试 / 空 targets / runtime end
 
-> **Status: in-progress.** 来源：SuperFinaceTeam SOP 全场景测试（S1–S9）发现
+> **Status: implemented — PR #647 merged `d7b49f19c`（reviewed exact HEAD
+> `469b8fb4a`，砚砚 approve 无 P1/P2，3 条 P3 非阻塞；PR CI run `52449379315` 7/7 绿，
+> post-merge CI attempt 2 7/7 绿）；runtime 已部署 `d7b49f19c`（boot 343，health
+> ready / check-write ok / mission-hub 200）。** 来源：SuperFinaceTeam SOP 全场景测试（S1–S9）发现
 > `/home/ming/agent/sft-sop-test/findings.md` F-01/F-02/F-03/F-04；operator 2026-12-29
 > 拍板开 F129 先修 bug。基线 `origin/superagentteam-work` @ `ccf8b3ae5`。
 > 关联：F018（A2A runtime / queue / recovery）、F078（provider retry diagnostics）、
@@ -119,7 +122,7 @@ S1–S9 全场景测试跑通了开发 SOP，但 SOP 自动化被四个运行时
       与普通 pending entry。
 - [x] AC-5：`runtime end` 在长 turn（in-flight provider）期间在 grace 内回到 `stopped`；
       daemon 有界关闭并让被中断 target 可重试。
-- [ ] AC-6：targeted 测试 + daemon full + `npm run check` + `build:offline` 绿；
+- [x] AC-6：targeted 测试 + daemon full + `npm run check` + `build:offline` 绿；
       非作者 exact-HEAD review（砚砚）通过。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
@@ -154,4 +157,11 @@ S1–S9 全场景测试跑通了开发 SOP，但 SOP 自动化被四个运行时
     8 files / 83 tests 绿。
   - daemon full：187 files passed / 4 skipped，1228 tests passed / 5 skipped。
   - `npm run check`、`build:offline`、`test:scripts` 143/143 绿。
-  - W4 收口：PR / 非作者 exact-HEAD review / CI / merge / runtime 部署证据待回填。
+  - W4 收口（2026-12-29）：PR #647 opened → 砚砚 review `b00555a9d` approve +
+    delta 复审 `92da983c5`（supply-chain node-forge 1.5.0）与 `469b8fb4a`（feature doc
+    `## AC-E2E`）→ CI run `52449379315` 7/7 绿（changes / verify / tests /
+    e2e-browser / mcp-conformance / supply-chain / build-check-test；generate run
+    `52449379376` pass）→ merged `d7b49f19c` → post-merge CI `52450621611` attempt 2
+    7/7 绿（attempt 1 仅 `f087-hold-message.spec.ts` 45s click timeout 已知 flake）→
+    runtime 部署 `d7b49f19c`（boot 343，health ready、check-write ok、`/api/mission-hub`
+    200；部署前 DB 备份 `f018.db.bak-f129-runtime-20261229T045455Z` integrity ok）。

@@ -1,6 +1,6 @@
 ---
 title: "F129 实施计划 — SOP 测试暴露运行时缺陷修复"
-status: in-progress
+status: done
 created: 2026-12-29
 updated: 2026-12-29
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -74,8 +74,9 @@ drain 当成无限等待，长 turn 必 degraded。
   `retryAnchorTtlMs` 注入 seam；GREEN 7/7）。
 - W3：完成（targeted 8 files / 83 tests 绿；daemon full 187 files / 1228 tests 绿；
   `npm run check` / `build:offline` / `test:scripts` 143/143 绿）。
-- W4：pending（非作者 exact-HEAD review → PR CI → merge → post-merge CI → runtime 部署
-  → closeout 文档 + worktree cleanup）。
+- W4：完成（砚砚 exact-HEAD `/ delta` approve `469b8fb4a` → PR #647 CI 7/7 绿 →
+  merged `d7b49f19c` → post-merge CI attempt 2 7/7 绿 → runtime 部署 `d7b49f19c`
+  boot 343 → closeout 文档 + worktree cleanup）。
 
 ### W4 — Review / merge / 收口
 - 非作者 exact-HEAD review（砚砚）→ PR CI → merge → post-merge CI →

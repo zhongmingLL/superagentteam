@@ -1849,6 +1849,29 @@ export class A2AToolService {
 		const content =
 			bodyMd ??
 			`[${gateId}] ${decision} (signer: ${caller.id}; consulted: ${consulted.length > 0 ? consulted.join(", ") : "none"})`;
+		// F130: a review result always returns to the review requester (usually
+		// the coder) — approved, changes_requested, or blocked. The successor
+		// waits for T2 so the reviewer's full response is durable first.
+		const reviewReturnTarget = gateId === "review_gate" ? this.resolveReviewReturnTarget(ctx, binding) : null;
+		const reviewReturnDepth = Math.max(0, ctx.a2aDepth ?? 0) + 1;
+		const reviewReturnSuccessor =
+			reviewReturnTarget && reviewReturnDepth <= MAX_A2A_DEPTH
+				? {
+						threadId: ctx.threadId,
+						targets: [{ kind: "agent" as const, id: reviewReturnTarget }],
+						owner: { kind: "system" as const, service: "review_gate" },
+						from: { kind: "agent" as const, agentId: ctx.callerAgentId },
+						content: `[${gateId}] ${decision} → review result returns to ${reviewReturnTarget}`,
+						execution: {
+							a2aParentTurnExecutionId: ctx.callerTurnExecutionId,
+							a2aTriggerMessageId: messageId,
+							a2aDepth: reviewReturnDepth,
+							multiMentionRequestId: null,
+							multiMentionCallbackDepth: ctx.multiMentionCallbackDepth ?? null,
+						},
+						piExtToolCallId: ctx.piExtToolCallId,
+					}
+				: undefined;
 		let message: StoredMessage | null = null;
 		try {
 			runInTransaction(this.deps.db, () => {
@@ -1863,7 +1886,13 @@ export class A2AToolService {
 				});
 				const reserved = this.deps.credentials.reserveToolCallClaim(
 					ctx.callerTurnExecutionId,
-					{ piExtToolCallId: ctx.piExtToolCallId, intentHash, messageId, queueEntryId: null },
+					{
+						piExtToolCallId: ctx.piExtToolCallId,
+						intentHash,
+						messageId,
+						queueEntryId: null,
+						...(reviewReturnSuccessor ? { pendingSuccessor: reviewReturnSuccessor } : {}),
+					},
 					now,
 				);
 				if (reserved.outcome === "conflict") fail("pi_ext_tool_call_conflict");
@@ -1890,6 +1919,25 @@ export class A2AToolService {
 			if (discussion) return [...discussion.participants];
 		}
 		return [];
+	}
+
+	/**
+	 * F130: resolve who asked for the review. Prefer the latest F108
+	 * verdict/request record; fall back to the thread's coder role pin.
+	 * Missing/disabled/self targets keep the legacy no-auto-route behavior.
+	 */
+	private resolveReviewReturnTarget(ctx: A2AToolContext, binding: ThreadSopBinding): string | null {
+		const recent = this.deps.messages.getByThread(ctx.threadId, 200);
+		let candidate: string | null = null;
+		for (let index = recent.length - 1; index >= 0 && candidate === null; index -= 1) {
+			const extra = recent[index]?.extra;
+			candidate = extra?.reviewVerdict?.requesterAgentId ?? extra?.reviewRequest?.requesterAgentId ?? null;
+		}
+		candidate ??= binding.roleAssignments.coder ?? null;
+		if (!candidate || candidate === ctx.callerAgentId) return null;
+		const agent = this.deps.registry.agents.get(candidate);
+		if (!agent || agent.enabled === false) return null;
+		return candidate;
 	}
 
 	requestApproval(ctx: A2AToolContext, input: Record<string, unknown>): Record<string, unknown> {

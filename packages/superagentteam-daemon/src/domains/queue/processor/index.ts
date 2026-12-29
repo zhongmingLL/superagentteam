@@ -76,6 +76,8 @@ export interface QueueProcessorDeps {
 	telemetry?: RuntimeTelemetry;
 	clock?: () => number;
 	owner?: string;
+	/** F129: dispatch claim lease TTL (ms); renewed while a turn is in flight. */
+	claimTtlMs?: number;
 }
 
 export type ProcessEntryResult =
@@ -171,6 +173,44 @@ export class QueueProcessor {
 	private readonly providerRetryStart = new Map<string, number>();
 	private readonly telemetry: RuntimeTelemetry;
 
+	private claimTtlMs(): number {
+		return this.deps.claimTtlMs ?? 60_000;
+	}
+
+	/**
+	 * F129: a turn can outlive the short dispatch lease (60s default). Keep the
+	 * claim alive while the turn is in flight so an expired lease cannot flip
+	 * the entry back to queued mid-turn (which made provider-phase convergence
+	 * fail its claim-fenced restoreTargets and silently roll back).
+	 */
+	private startClaimRenewal(threadId: string, queueEntryId: string, claimId: string): () => void {
+		const ttlMs = this.claimTtlMs();
+		const intervalMs = Math.max(10, Math.floor(ttlMs / 3));
+		let lost = false;
+		const timer = setInterval(() => {
+			if (lost) return;
+			try {
+				const renewed = this.deps.queue.renewClaim(threadId, queueEntryId, claimId, { ttlMs, now: this.now() });
+				if (renewed.outcome === "renewed") return;
+				lost = true;
+				if (renewed.outcome === "state_changed") {
+					this.deps.log?.("warn", "queue_claim_renew_lost", {
+						thread_id: threadId,
+						queue_entry_id: queueEntryId,
+					});
+				}
+			} catch (error) {
+				this.deps.log?.("warn", "queue_claim_renew_failed", {
+					thread_id: threadId,
+					queue_entry_id: queueEntryId,
+					error: error instanceof Error ? error.message : String(error),
+				});
+			}
+		}, intervalMs);
+		timer.unref?.();
+		return () => clearInterval(timer);
+	}
+
 	private providerRetryKey(invocationId: string, agentId: string): string {
 		return `${invocationId}\u0000${agentId}`;
 	}
@@ -218,6 +258,7 @@ export class QueueProcessor {
 				"invocation.id": `inv:${threadId}:${claimed.entry.payload.sourceRecordId}`,
 			});
 			let result: ProcessEntryResult;
+			const stopRenewal = this.startClaimRenewal(threadId, claimed.entry.queueEntryId, claimed.claimId);
 			try {
 				result = await this.processEntry(claimed.entry, claimed.claimId, userId, span?.context);
 				span?.setAttribute("status", result.outcome);
@@ -227,6 +268,7 @@ export class QueueProcessor {
 				this.telemetry.recordError("queue", "exception");
 				throw error;
 			} finally {
+				stopRenewal();
 				span?.end();
 			}
 			this.telemetry.recordQueueProcessed(result.outcome);
@@ -286,7 +328,7 @@ export class QueueProcessor {
 			const claimed = this.deps.queue.claim(threadId, entry.queueEntryId, {
 				claimId,
 				owner: this.deps.owner ?? `processor:${userId}`,
-				ttlMs: 60_000,
+				ttlMs: this.claimTtlMs(),
 				targetKeys: keys,
 				now,
 			});
@@ -914,7 +956,14 @@ export class QueueProcessor {
 			});
 		} catch (convergenceError) {
 			convergenceFailed.push(prepared.agentId);
-			void convergenceError;
+			this.deps.log?.("warn", "provider_phase_convergence_failed", {
+				thread_id: entry.threadId,
+				queue_entry_id: entry.queueEntryId,
+				invocation_id: invocationId,
+				agent_id: prepared.agentId,
+				attempt_id: prepared.attemptId,
+				error: convergenceError instanceof Error ? convergenceError.message : String(convergenceError),
+			});
 		} finally {
 			if (willRetry) this.deferrals.defer(entry.threadId, prepared.agentId, nowP);
 		}

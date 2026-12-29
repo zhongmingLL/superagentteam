@@ -4,6 +4,7 @@ import { runInTransaction } from "../../infrastructure/db/database.ts";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../observability/runtime-telemetry.ts";
 import type { SpanHandle } from "../../observability/tracer.ts";
 import type { A2ALog } from "../../shared/a2a-log.ts";
+import { envValue } from "../../shared/env.ts";
 import type { AgentTurnCompletion, AgentTurnInput, AgentTurnResult, TurnRunner } from "../a2a/routing/route.ts";
 import type { InvocationCredentialStore } from "../credentials/store.ts";
 import type { InvocationAttemptStore, TurnExecutionStore } from "../invocation/index.ts";
@@ -33,6 +34,31 @@ export class TurnCanceledError extends Error {
 		super("turn_canceled");
 		this.name = "TurnCanceledError";
 	}
+}
+
+/**
+ * F129: default prompt inactivity window. A multi-step coding turn emits
+ * events while it works; the window only fires when the worker goes silent
+ * for this long. Configurable via SUPERAGENTTEAM_PROMPT_TIMEOUT_MS.
+ */
+export const DEFAULT_PROMPT_TIMEOUT_MS = 600_000;
+
+/**
+ * F129: explicit daemon option > SUPERAGENTTEAM_PROMPT_TIMEOUT_MS > 600s.
+ * Invalid/non-positive values fall back to the default instead of disabling
+ * the inactivity guard.
+ */
+export function resolvePromptTimeoutMs(
+	explicit: number | undefined,
+	env: Record<string, string | undefined> | undefined,
+): number {
+	if (typeof explicit === "number" && Number.isFinite(explicit) && explicit > 0) return Math.floor(explicit);
+	const raw = envValue(env ?? {}, "PROMPT_TIMEOUT_MS");
+	if (raw !== undefined && raw.trim() !== "") {
+		const parsed = Number(raw);
+		if (Number.isFinite(parsed) && parsed > 0) return Math.floor(parsed);
+	}
+	return DEFAULT_PROMPT_TIMEOUT_MS;
 }
 
 /**
@@ -309,7 +335,7 @@ export class RunAgentTurn implements TurnRunner {
 				// the provider has the payload; later failures still ack
 				// (0010 §6.1.3 row 7 semantics live in T1/R2-c).
 				const promptResult = await handle.connection.promptAndWait(context.prompt, {
-					timeoutMs: this.deps.promptTimeoutMs ?? 300_000,
+					timeoutMs: this.deps.promptTimeoutMs ?? DEFAULT_PROMPT_TIMEOUT_MS,
 					signal: prepared.signal,
 					...(context.images && context.images.length > 0 ? { images: context.images } : {}),
 					onAccepted: () => {

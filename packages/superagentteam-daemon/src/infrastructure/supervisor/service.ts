@@ -14,7 +14,9 @@ import type {
 import { toProcessRecord } from "./types.ts";
 
 const DEFAULT_START_TIMEOUT_MS = 20_000;
-const DEFAULT_END_GRACE_MS = 8_000;
+// F129: daemon close is bounded (drain wait + worker release + convergence);
+// 15s covers that budget without leaving `runtime end` in degraded/stale.
+const DEFAULT_END_GRACE_MS = 15_000;
 const POLL_INTERVAL_MS = 200;
 
 function nowIso(clock: () => Date): string {

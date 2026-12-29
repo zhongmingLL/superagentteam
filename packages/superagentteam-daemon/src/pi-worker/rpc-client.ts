@@ -191,8 +191,23 @@ export class RpcConnection {
 			if (error) rejectSettled(error);
 			else resolveSettled({ aborted });
 		};
+		// F129: inactivity window, not an absolute turn cap — any worker event
+		// proves the provider is still working and resets the timer.
+		let timer: ReturnType<typeof setTimeout> | null = null;
+		const armInactivityTimer = () => {
+			if (timer) clearTimeout(timer);
+			timer = setTimeout(() => {
+				finish(new RpcTimeoutError(`RPC prompt timed out after ${options.timeoutMs}ms without activity`));
+				void this.finish("timeout").catch(() => {});
+			}, options.timeoutMs);
+		};
+		cleanup.push(() => {
+			if (timer) clearTimeout(timer);
+			timer = null;
+		});
 		cleanup.push(
 			this.onEvent((event) => {
+				armInactivityTimer();
 				if (event.type !== "agent_settled") return;
 				if (!accepted) {
 					settledSeen = true;
@@ -212,11 +227,7 @@ export class RpcConnection {
 				);
 			}),
 		);
-		const timer = setTimeout(() => {
-			finish(new RpcTimeoutError(`RPC prompt timed out after ${options.timeoutMs}ms`));
-			void this.finish("timeout").catch(() => {});
-		}, options.timeoutMs);
-		cleanup.push(() => clearTimeout(timer));
+		armInactivityTimer();
 		const onAbort = () => {
 			void this.abort().catch(() => {});
 		};

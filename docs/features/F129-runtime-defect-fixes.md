@@ -122,6 +122,12 @@ S1–S9 全场景测试跑通了开发 SOP，但 SOP 自动化被四个运行时
 - [ ] AC-6：targeted 测试 + daemon full + `npm run check` + `build:offline` 绿；
       非作者 exact-HEAD review（砚砚）通过。
 
+## AC-E2E（0021；新 feature 必填，不可删除）
+
+- B: `packages/superagentteam-daemon/test/f129-runtime-defect-fixes.test.ts`
+- U: n/a — 本 feature 无 Hub web 源码变化（仅 runtime daemon）
+- P: n/a — 本 feature 无浏览器页面行为变化（daemon 层测试覆盖全部修复）
+
 ## Risk
 
 - claim 续租 timer 在测试中必须 `unref` 并在 finally 清理，避免泄漏/挂起进程。

@@ -1,6 +1,6 @@
 ---
 title: "F130 实施计划 — review_gate 结果自动回到检视发起方"
-status: in-progress
+status: done
 created: 2026-12-29
 updated: 2026-12-29
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
@@ -52,7 +52,8 @@ A2A tool / API / web / SOP definition 变化。
   `flushPendingSuccessors` 同 turn target 去重；GREEN 5/5）。
 - W3：完成（targeted 4 files / 26 tests 绿；daemon full 188 files / 1233 tests 绿；
   `npm run check` / `build:offline` / `test:scripts` 143/143 绿）。
-- W4：pending（非作者 exact-HEAD review → PR CI → merge → post-merge CI → runtime 部署
+- W4：完成（砚砚 exact-HEAD `4a56179cc` approve → PR #649 CI 7/7 绿 → merged
+  `444714936` → post-merge CI `52519250296` 7/7 绿 → runtime 部署 `444714936` boot 347
   → closeout 文档 + worktree cleanup）。
 
 ### W4 — Review / merge / 收口

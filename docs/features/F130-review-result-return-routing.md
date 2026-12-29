@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F130]
 related_features: [superagentteam/F089, superagentteam/F092, superagentteam/F108]
 topics: [sop, review-gate, routing, wake, requester, merge-owner]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-29
 updated: 2026-12-29
@@ -12,7 +12,10 @@ source_decision: "operator 2026-12-29：检视完 -> 应该回到 coder（检视
 
 # F130: review_gate 结果自动回到检视发起方（requester）
 
-> **Status: in-progress.** 来源：SuperFinaceTeam SOP 测试 F-09/F-11
+> **Status: implemented — PR #649 merged `444714936`（reviewed exact HEAD
+> `4a56179cc`，砚砚 approve 无 P1/P2，3 条 P3 非阻塞；PR CI run `52518123960` 7/7 绿，
+> post-merge CI `52519250296` 7/7 绿）；runtime 已部署 `444714936`（boot 347，health
+> ready / check-write ok / mission-hub 200）。** 来源：SuperFinaceTeam SOP 测试 F-09/F-11
 > （`/home/ming/agent/sft-sop-test/findings.md`）。关联：F089（SOP 平台化）、
 > F092（SOP 角色路由）、F108（typed review verdict）。基线 `origin/superagentteam-work` @
 > `5ef1681a5`。
@@ -61,7 +64,7 @@ merge / 修复。**
 - [x] AC-3：requester 解析顺序 reviewVerdict → reviewRequest → roleAssignments.coder；
       缺失/无效/等于 caller → 不自动路由（不报错，gate 仍正常记录）。
 - [x] AC-4：同 turn 已显式路由同一 target → 不重复 wake。
-- [ ] AC-5：targeted + daemon full + `npm run check` + `build:offline` 绿；
+- [x] AC-5：targeted + daemon full + `npm run check` + `build:offline` 绿；
       非作者 exact-HEAD review 通过。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
@@ -91,4 +94,8 @@ merge / 修复。**
     `f018-r2c-settlement` 4 files / 26 tests 绿。
   - daemon full：188 files passed / 4 skipped，1233 tests passed / 5 skipped。
   - `npm run check`、`build:offline`、`test:scripts` 143/143 绿。
-  - W4 收口：PR / 非作者 exact-HEAD review / CI / merge / runtime 部署证据待回填。
+  - W4 收口（2026-12-29）：PR #649 opened → 砚砚 exact-HEAD `4a56179cc` approve（无
+    P1/P2，3 条 P3 放行；本地 /tmp 复跑 f130 5/5 + f092/f108/f104.2 20 tests 绿）→ PR CI
+    run `52518123960` 7/7 绿 → merged `444714936` → post-merge CI `52519250296` 7/7 绿
+    → runtime 部署 `444714936`（boot 347，health ready、check-write ok、`/api/mission-hub`
+    200；部署前 DB 备份 `f018.db.bak-f130-runtime-20261229T122458Z` integrity ok）。

@@ -137,6 +137,8 @@ export interface ThreadTrajectoryView {
 	invocations: InvocationTrajectory[];
 	scannedInvocations: number;
 	truncated: boolean;
+	/** F131: opaque cursor for the next (older) page; null when this page reached the oldest invocation. */
+	nextCursor?: string | null;
 }
 
 /** F082: per-invocation semantic detail; agents[] carries full model/tool steps. */

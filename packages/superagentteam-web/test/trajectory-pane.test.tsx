@@ -7,7 +7,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { describe, expect, it, vi } from "vitest";
 
 import { TrajectoryPane } from "@/components/workspace/TrajectoryPane";
-import type { TrajectoryApi } from "@/domains/trajectory/api";
+import { createTrajectoryApi, type TrajectoryApi } from "@/domains/trajectory/api";
 
 const SUMMARY: InvocationTrajectory = {
 	invocationId: "inv:1",
@@ -151,6 +151,27 @@ function fakeApi(view: ThreadTrajectoryView = { invocations: [SUMMARY], scannedI
 	return {
 		get: vi.fn(async () => view),
 		detail: vi.fn(async () => detail),
+	};
+}
+
+function summaryFor(invocationId: string, createdAt: number, messageId = `msg:${invocationId}`): InvocationTrajectory {
+	return {
+		...SUMMARY,
+		invocationId,
+		createdAt,
+		userMessageId: messageId,
+		steps: [
+			{ kind: "input", at: createdAt, messageId, preview: `${invocationId} 输入` },
+			{ kind: "dispatch", at: createdAt + 1, status: "completed", targetAgentIds: ["a1"] },
+			{
+				kind: "response",
+				at: createdAt + 2,
+				agentId: "a1",
+				status: "completed",
+				messageId: `msg:res:${invocationId}`,
+				preview: `回复 ${invocationId}`,
+			},
+		],
 	};
 }
 
@@ -534,5 +555,141 @@ describe("F082 TrajectoryPane", () => {
 		} finally {
 			anchor.remove();
 		}
+	});
+
+	it("loads older pages on demand and reports the loaded count", async () => {
+		const page1: ThreadTrajectoryView = {
+			invocations: [summaryFor("inv:2", 2_000)],
+			scannedInvocations: 1,
+			truncated: true,
+			nextCursor: "cursor-1",
+		};
+		const page2: ThreadTrajectoryView = {
+			invocations: [summaryFor("inv:1", 1_000)],
+			scannedInvocations: 1,
+			truncated: false,
+			nextCursor: null,
+		};
+		const get = vi.fn(async (_threadId: string, _limit?: number, before?: string | null) =>
+			before ? page2 : page1,
+		);
+		const api: TrajectoryApi = { get, detail: vi.fn(async () => DETAIL) };
+		render(<TrajectoryPane threadId="thread:1" api={api} agentLabel={(id) => labels[id] ?? id} />);
+
+		expect(await screen.findByText("已加载 1 轮调用")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "加载更早 50 轮" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "加载全部" })).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "加载更早 50 轮" }));
+		expect(await screen.findByText("已加载全部 2 轮调用")).toBeInTheDocument();
+		expect(get).toHaveBeenNthCalledWith(2, "thread:1", 50, "cursor-1");
+		expect(screen.getAllByRole("button", { name: /Agent a1/ })).toHaveLength(2);
+		expect(screen.queryByRole("button", { name: "加载全部" })).not.toBeInTheDocument();
+	});
+
+	it("loads every remaining page in one click", async () => {
+		const page1: ThreadTrajectoryView = {
+			invocations: [summaryFor("inv:3", 3_000)],
+			scannedInvocations: 1,
+			truncated: true,
+			nextCursor: "c1",
+		};
+		const page2: ThreadTrajectoryView = {
+			invocations: [summaryFor("inv:2", 2_000)],
+			scannedInvocations: 1,
+			truncated: true,
+			nextCursor: "c2",
+		};
+		const page3: ThreadTrajectoryView = {
+			invocations: [summaryFor("inv:1", 1_000)],
+			scannedInvocations: 1,
+			truncated: false,
+			nextCursor: null,
+		};
+		const get = vi.fn(async (_threadId: string, _limit?: number, before?: string | null) => {
+			if (before === "c1") return page2;
+			if (before === "c2") return page3;
+			return page1;
+		});
+		const api: TrajectoryApi = { get, detail: vi.fn(async () => DETAIL) };
+		render(<TrajectoryPane threadId="thread:1" api={api} agentLabel={(id) => labels[id] ?? id} />);
+
+		expect(await screen.findByText("已加载 1 轮调用")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "加载全部" }));
+		expect(await screen.findByText("已加载全部 3 轮调用")).toBeInTheDocument();
+		expect(get).toHaveBeenCalledTimes(3);
+		expect(get).toHaveBeenNthCalledWith(2, "thread:1", 50, "c1");
+		expect(get).toHaveBeenNthCalledWith(3, "thread:1", 50, "c2");
+		expect(screen.getAllByRole("button", { name: /Agent a1/ })).toHaveLength(3);
+	});
+
+	it("auto-loads older pages when focusing a message outside the initial page", async () => {
+		const oldSummary = summaryFor("inv:1", 1_000, "msg:old");
+		const page1: ThreadTrajectoryView = {
+			invocations: [summaryFor("inv:2", 2_000, "msg:new")],
+			scannedInvocations: 1,
+			truncated: true,
+			nextCursor: "c1",
+		};
+		const page2: ThreadTrajectoryView = {
+			invocations: [oldSummary],
+			scannedInvocations: 1,
+			truncated: false,
+			nextCursor: null,
+		};
+		const get = vi.fn(async (_threadId: string, _limit?: number, before?: string | null) =>
+			before ? page2 : page1,
+		);
+		const detail: InvocationTrajectoryDetail = { ...DETAIL, invocation: oldSummary };
+		const api: TrajectoryApi = { get, detail: vi.fn(async () => detail) };
+		render(
+			<TrajectoryPane
+				threadId="thread:1"
+				api={api}
+				agentLabel={(id) => labels[id] ?? id}
+				focus={{ messageId: "msg:old", nonce: 1 }}
+			/>,
+		);
+
+		await waitFor(() => expect(api.detail).toHaveBeenCalledWith("thread:1", "inv:1"));
+		expect(get).toHaveBeenNthCalledWith(2, "thread:1", 50, "c1");
+		expect(screen.queryByText("没有找到这条消息对应的调用。")).not.toBeInTheDocument();
+	});
+
+	it("reports not-found only after all pages are exhausted", async () => {
+		const page1: ThreadTrajectoryView = {
+			invocations: [summaryFor("inv:2", 2_000, "msg:new")],
+			scannedInvocations: 1,
+			truncated: true,
+			nextCursor: "c1",
+		};
+		const page2: ThreadTrajectoryView = {
+			invocations: [summaryFor("inv:1", 1_000, "msg:older")],
+			scannedInvocations: 1,
+			truncated: false,
+			nextCursor: null,
+		};
+		const get = vi.fn(async (_threadId: string, _limit?: number, before?: string | null) =>
+			before ? page2 : page1,
+		);
+		const api: TrajectoryApi = { get, detail: vi.fn(async () => DETAIL) };
+		render(
+			<TrajectoryPane
+				threadId="thread:1"
+				api={api}
+				agentLabel={(id) => labels[id] ?? id}
+				focus={{ messageId: "msg:missing", nonce: 1 }}
+			/>,
+		);
+
+		expect(await screen.findByText("没有找到这条消息对应的调用。")).toBeInTheDocument();
+		expect(get).toHaveBeenCalledTimes(2);
+	});
+
+	it("sends the before cursor as a query param from the trajectory api client", async () => {
+		const get = vi.fn(async () => ({ invocations: [], scannedInvocations: 0, truncated: false, nextCursor: null }));
+		const api = createTrajectoryApi({ get } as never);
+		await api.get("thread:1", 50, "cur sor/1");
+		expect(get).toHaveBeenCalledWith("/api/thread-trajectory?threadId=thread%3A1&limit=50&before=cur+sor%2F1");
 	});
 });

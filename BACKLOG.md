@@ -151,6 +151,8 @@ created: 2026-10-25
 
 | F130 | review_gate 结果自动回到检视发起方（requester）— approved / changes_requested / blocked 均唤醒 requester（通常 coder），由 coder 发起 merge / 修复；同 turn 已显式路由则去重 | implemented — PR #649 merged `444714936`（reviewed exact HEAD `4a56179cc`，砚砚 approve 无 P1/P2，3 条 P3 非阻塞；PR CI `52518123960` 7/7 绿；post-merge CI `52519250296` 7/7 绿）；runtime 部署 `444714936`（boot 347，health ready / check-write ok / mission-hub 200）；来源：SuperFinaceTeam SOP 测试 findings F-09/F-11；计划 `docs/plans/0106-f130-review-return-routing.md` | 宪宪 | [F130](docs/features/F130-review-result-return-routing.md) |
 
+| F131 | 轨迹加载全部历史 — thread-trajectory cursor 分页 + Hub 加载更多/加载全部 | spec — 2026-12-30 operator：当前轨迹只能加载 50 条，需要能加载所有的消息轨迹。现状：`TrajectoryPane` 固定 `limit=50` + API `MAX_LIMIT=50`，live thread 已有 141/74/56 轮被截断。方案：keyset cursor（`created_at` + `invocation_id`）分页 + `nextCursor`；Hub 加载更多/加载全部 + focus 自动跨页定位 | 宪宪 | [F131](docs/features/F131-trajectory-full-history.md) |
+
 > （design only；固定 v1 vendor catalog 不再继续打补丁）。
 
 > Naming (F019): new and active docs use `superagentteam/Fxxx`; F001–F018 retain

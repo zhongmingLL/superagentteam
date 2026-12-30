@@ -9171,6 +9171,34 @@ svg {
 	font-size: 10.5px;
 }
 
+.st-trajectory-footer {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 4px 12px 10px;
+}
+
+.st-trajectory-footer .st-trajectory-note {
+	padding: 0;
+}
+
+.st-trajectory-more {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+.st-trajectory-more .st-link-button:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+
+.st-trajectory-more-error {
+	margin: 0;
+	color: var(--st-danger);
+	font-size: 10.5px;
+}
+
 .st-trajectory-status {
 	display: inline-flex;
 	flex: none;

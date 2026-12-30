@@ -271,7 +271,11 @@ export function projectInvocationSummary(
 	};
 }
 
-export function projectThreadTrajectory(input: TrajectoryProjectionInput, limit = 20): ThreadTrajectoryView {
+export function projectThreadTrajectory(
+	input: TrajectoryProjectionInput,
+	limit = 20,
+	nextCursor?: string | null,
+): ThreadTrajectoryView {
 	const sessionsById = input.sessionsById ?? new Map<string, AgentSession>();
 	const invocations = input.records.map((record) =>
 		projectInvocationSummary(
@@ -285,6 +289,7 @@ export function projectThreadTrajectory(input: TrajectoryProjectionInput, limit 
 	return {
 		invocations,
 		scannedInvocations: input.records.length,
-		truncated: input.records.length >= limit,
+		truncated: nextCursor === undefined ? input.records.length >= limit : nextCursor !== null,
+		...(nextCursor !== undefined ? { nextCursor } : {}),
 	};
 }

@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F132]
 related_features: [superagentteam/F016c, superagentteam/F053, superagentteam/F131, superagentteam/F111]
 topics: [performance, messages-api, compression, lazy-detail, hub]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-30
 updated: 2026-12-30
@@ -12,8 +12,10 @@ source_decision: "operator 2026-12-30：SuperFinaceTeam 开发 thread 经内网�
 
 # F132: Thread 打开性能优化 — 消息列表响应压缩 + lean 视图 + 按需加载详情
 
-> **Status: in-progress** — 2026-12-30 立项。关联：F016c（messages API）、F053（live/draft）、
-> F131（trajectory 全历史分页）、F111（observability）。
+> **Status: implemented — PR #653 merged `5b054050`（reviewed exact HEAD `2177a1e6`，砚砚
+> approve；PR CI run `52684219244` 7/7 绿；post-merge CI run `52684811882` 7/7 绿）；runtime 部署
+> `5b054050`（bootSequence 353，health ready）。** 2026-12-30 立项。关联：F016c（messages API）、
+> F053（live/draft）、F131（trajectory 全历史分页）、F111（observability）。
 
 ## Why / 实测瓶颈
 
@@ -48,12 +50,12 @@ source_decision: "operator 2026-12-30：SuperFinaceTeam 开发 thread 经内网�
 
 ## AC
 
-- AC-1：`sendJson` 在客户端支持 br/gzip 且 payload ≥1KB 时压缩（br 优先），设置 `content-encoding` / `vary` / `content-length`；不支持或小 payload 保持原样。
-- AC-2：`GET /api/messages?lean=1` 返回截断 thinking（≤200 + `thinkingTruncated`）与 toolEvents 元数据（无 args/result + `toolsTruncated`）；无 lean 时响应与现状一致。
-- AC-3：`GET /api/messages/:id` 返回完整单条消息（含 thinking/toolEvents）；非 owner → 403 / 不存在 → 404。
-- AC-4：web 列表请求带 lean；展开 Thinking / 工具面板触发详情加载并显示完整内容（失败不阻塞）。
-- AC-5：实测同一 thread `limit=50`：raw 4.66MB → lean ~0.45MB → br 压缩 ~0.1MB 量级（记录实际数字）。
-- AC-6：daemon/web targeted 测试 + 全量回归 + `npm run check` + `build:offline` 绿；非作者 exact-HEAD review 通过。
+- [x] AC-1：`sendJson` 在客户端支持 br/gzip 且 payload ≥1KB 时压缩（br 优先），设置 `content-encoding` / `vary` / `content-length`；不支持或小 payload 保持原样。
+- [x] AC-2：`GET /api/messages?lean=1` 返回截断 thinking（≤200 + `thinkingTruncated`）与 toolEvents 元数据（无 args/result + `toolsTruncated`）；无 lean 时响应与现状一致。
+- [x] AC-3：`GET /api/messages/:id` 返回完整单条消息（含 thinking/toolEvents）；非 owner → 403 / 不存在 → 404。
+- [x] AC-4：web 列表请求带 lean；展开 Thinking / 工具面板触发详情加载并显示完整内容（失败不阻塞）。
+- [x] AC-5：实测同一 thread `limit=50`：raw 4.66MB → lean ~0.45MB → br 压缩 ~0.1MB 量级（记录实际数字）。
+- [x] AC-6：daemon/web targeted 测试 + 全量回归 + `npm run check` + `build:offline` 绿；非作者 exact-HEAD review 通过。
 
 ## Evidence（实现期实测，2026-12-30）
 
@@ -65,6 +67,11 @@ source_decision: "operator 2026-12-30：SuperFinaceTeam 开发 thread 经内网�
 - web 测试：`test/f132-thread-load-perf.test.tsx` 4 tests（lean 请求 / 懒加载详情 / 无截断跳过+失败降级 / 展开触发）；web 全量 75 文件 451/451 通过。
 - 回归捕获：首版 `ThreadPage` 内联 `onLoadMessageDetail` 破坏 `MessageRow` memo（`thread-page-live-stream-isolation` 测试抓到）→ 改 `useCallback` 稳定引用后通过。
 - `node scripts/biome-check.mjs`：改动文件均过（全仓仅剩 5 个既有无关文件报错）。
+- **部署后实测（runtime `5b054050`，boot 353，同一 thread `limit=50`）**：
+  - identity 全量 4,663,082 B（83ms）；gzip 全量 933,621 B；br 全量 461,585 B；
+  - **lean + br 54,229 B（29ms）**；lean identity 327,998 B；
+  - 经 3005 vite preview 代理：`Content-Encoding: br` + `Vary: Accept-Encoding` 透传成功（54,229 B）。
+  - 真实数据：lean 50 条中 17 条 truncated（thinking 201 字符；toolEvents 仅 `toolCallId/name/status/at/endedAt/isError`）；`GET /api/messages/:id` 还原 thinking 106,992 字符 + args/result。
 
 ## AC-E2E (0021)
 

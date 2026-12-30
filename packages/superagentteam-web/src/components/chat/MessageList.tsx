@@ -95,6 +95,7 @@ export interface MessageListProps {
 	threadLabel?: (threadId: string) => string;
 	onOpenThread?: (threadId: string) => void;
 	onLoadOlder: () => void;
+	onLoadMessageDetail?: (messageId: string) => void;
 	onRetry: () => void;
 	onRetryInvocation?: (invocationId: string) => Promise<void>;
 	onResumeLatest: () => void;
@@ -495,6 +496,7 @@ const MessageRow = memo(function MessageRow({
 	onDeleteMessage,
 	onTrajectoryMessage,
 	onCreateTask,
+	onLoadMessageDetail,
 	onSelectMessage,
 	actionsEnabled = false,
 	holds,
@@ -526,6 +528,7 @@ const MessageRow = memo(function MessageRow({
 	onDeleteMessage?: (message: MessageView) => Promise<void>;
 	onTrajectoryMessage?: (message: MessageView) => void;
 	onCreateTask?: (message: MessageView) => void;
+	onLoadMessageDetail?: (messageId: string) => void;
 	onSelectMessage?: (message: MessageView) => void;
 	actionsEnabled?: boolean;
 	holds?: readonly HoldView[];
@@ -835,6 +838,11 @@ const MessageRow = memo(function MessageRow({
 						toolEvents={message.toolEvents}
 						live={processing ? live : undefined}
 						state={processing ? "processing" : "terminal"}
+						onLoadDetail={
+							onLoadMessageDetail && (message.thinkingTruncated || message.toolsTruncated)
+								? () => onLoadMessageDetail(message.id)
+								: undefined
+						}
 					/>
 				) : null}
 				{message.content !== "" ? (
@@ -965,6 +973,7 @@ export function MessageList({
 	threadLabel,
 	onOpenThread,
 	onLoadOlder,
+	onLoadMessageDetail,
 	onRetry,
 	onRetryInvocation,
 	onResumeLatest,
@@ -1277,6 +1286,7 @@ export function MessageList({
 					onDeleteMessage={hoverDelete}
 					onTrajectoryMessage={onTrajectoryMessage ? hoverTrajectory : undefined}
 					onCreateTask={onCreateTask ? hoverCreateTask : undefined}
+					onLoadMessageDetail={onLoadMessageDetail}
 					onSelectMessage={enterSelection}
 					actionsEnabled={actionsEnabled}
 					holds={holds}

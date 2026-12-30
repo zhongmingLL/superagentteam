@@ -18,6 +18,8 @@ export interface MessageExecutionRecordProps {
 	live?: LiveExecutionState;
 	/** processing = live response; terminal = durable history. */
 	state: "processing" | "terminal";
+	/** F132: lazily load full thinking/tool details when a lean record is expanded. */
+	onLoadDetail?: () => void;
 }
 
 function thinkingPreview(text: string): string {
@@ -72,7 +74,13 @@ function ToolRow({ record }: { record: StoredToolEvent }) {
 	);
 }
 
-export function MessageExecutionRecord({ thinking = "", toolEvents = [], live, state }: MessageExecutionRecordProps) {
+export function MessageExecutionRecord({
+	thinking = "",
+	toolEvents = [],
+	live,
+	state,
+	onLoadDetail,
+}: MessageExecutionRecordProps) {
 	const effectiveThinking = live?.thinking || thinking;
 	const effectiveTools = live?.toolEvents.length ? live.toolEvents : toolEvents;
 	const liveStatus = live?.status;
@@ -80,6 +88,12 @@ export function MessageExecutionRecord({ thinking = "", toolEvents = [], live, s
 	const [thinkingOpen, setThinkingOpen] = useState(false);
 	const [toolsOpen, setToolsOpen] = useState(() => processing);
 	const toolsInteracted = useRef(false);
+	const onLoadDetailRef = useRef(onLoadDetail);
+	onLoadDetailRef.current = onLoadDetail;
+
+	useEffect(() => {
+		if (thinkingOpen || toolsOpen) onLoadDetailRef.current?.();
+	}, [thinkingOpen, toolsOpen]);
 
 	useEffect(() => {
 		if (toolsInteracted.current) return;

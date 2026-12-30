@@ -1,4 +1,31 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { brotliCompress, gzip, constants as zlibConstants } from "node:zlib";
+
+/** F132: only bother compressing JSON payloads above this size. */
+const COMPRESS_MIN_BYTES = 1024;
+
+/**
+ * F132: pick a response encoding from `Accept-Encoding` (br preferred, then gzip).
+ * q=0 disables a coding; `*` is treated as gzip-compatible fallback.
+ */
+export function selectJsonEncoding(acceptEncoding: string | string[] | undefined): "br" | "gzip" | null {
+	const header = Array.isArray(acceptEncoding) ? acceptEncoding.join(",") : acceptEncoding;
+	if (!header) return null;
+	let br = false;
+	let gzipAccepted = false;
+	for (const part of header.split(",")) {
+		const [rawName, ...params] = part.trim().toLowerCase().split(";");
+		const name = rawName.trim();
+		if (!name) continue;
+		const qParam = params.map((value) => value.trim()).find((value) => value.startsWith("q="));
+		const q = qParam ? Number(qParam.slice(2)) : 1;
+		if (!Number.isFinite(q) || q <= 0) continue;
+		if (name === "br") br = true;
+		else if (name === "gzip" || name === "x-gzip" || name === "*") gzipAccepted = true;
+	}
+	if (br) return "br";
+	return gzipAccepted ? "gzip" : null;
+}
 
 export class HttpError extends Error {
 	readonly status: number;
@@ -19,6 +46,35 @@ export function sendJson(
 	headers: Record<string, string> = {},
 ): void {
 	const payload = JSON.stringify(body);
+	const encoding = headers["content-encoding"] ? null : selectJsonEncoding(response.req?.headers?.["accept-encoding"]);
+	if (encoding && Buffer.byteLength(payload) >= COMPRESS_MIN_BYTES) {
+		const baseHeaders: Record<string, string> = {
+			"content-type": "application/json; charset=utf-8",
+			"cache-control": "no-store",
+			"content-encoding": encoding,
+			vary: "Accept-Encoding",
+			...headers,
+		};
+		const finish = (error: Error | null, compressed?: Buffer): void => {
+			if (error || !compressed) {
+				response.writeHead(status, {
+					"content-type": "application/json; charset=utf-8",
+					"cache-control": "no-store",
+					...headers,
+				});
+				response.end(payload);
+				return;
+			}
+			response.writeHead(status, { ...baseHeaders, "content-length": String(compressed.length) });
+			response.end(compressed);
+		};
+		if (encoding === "br") {
+			brotliCompress(payload, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 } }, finish);
+		} else {
+			gzip(payload, { level: 6 }, finish);
+		}
+		return;
+	}
 	response.writeHead(status, {
 		"content-type": "application/json; charset=utf-8",
 		"cache-control": "no-store",

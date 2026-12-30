@@ -38,6 +38,7 @@ export interface ChatState {
 	loadLatest(threadId: string): Promise<boolean>;
 	refresh(): Promise<boolean>;
 	loadOlder(): Promise<boolean>;
+	loadMessageDetail(messageId: string): Promise<void>;
 	resumeLatest(): Promise<boolean>;
 	send(
 		content: string,
@@ -59,7 +60,7 @@ export interface ChatState {
 }
 
 export interface ChatStoreDeps {
-	api: Pick<MessageApi, "list" | "send" | "respondToRichBlock"> & Partial<Pick<MessageApi, "delete">>;
+	api: Pick<MessageApi, "list" | "send" | "respondToRichBlock"> & Partial<Pick<MessageApi, "delete" | "detail">>;
 	offline?: ChatOfflineStore;
 }
 
@@ -82,6 +83,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 	return create<ChatState>((set, get) => {
 		let requestSeq = 0;
 		let latestInFlight: { threadId: string; promise: Promise<boolean> } | null = null;
+		const detailInFlight = new Map<string, Promise<void>>();
 		let sessionActive = true;
 		const offline = deps.offline ?? chatOfflineStore;
 		const threadCache = new Map<string, CachedThreadState>();
@@ -146,7 +148,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 		const fetchLatestUncached = async (threadId: string): Promise<boolean> => {
 			const seq = ++requestSeq;
 			try {
-				const body = await deps.api.list(threadId, { limit: MESSAGE_WINDOW_LIMIT });
+				const body = await deps.api.list(threadId, { limit: MESSAGE_WINDOW_LIMIT, lean: true });
 				if (seq !== requestSeq || get().threadId !== threadId) return false;
 				const present = new Set(body.messages.map((message) => message.id));
 				set((state) => ({
@@ -271,7 +273,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 				const seq = ++requestSeq;
 				set({ loadingOlder: true, error: undefined });
 				try {
-					const body = await deps.api.list(threadId, { limit: MESSAGE_WINDOW_LIMIT, before });
+					const body = await deps.api.list(threadId, { limit: MESSAGE_WINDOW_LIMIT, before, lean: true });
 					if (seq !== requestSeq || get().threadId !== threadId) return false;
 					if (body.query_warnings?.includes("invalid_cursor")) {
 						set({ loadingOlder: false });
@@ -301,6 +303,35 @@ export function createChatStore(deps: ChatStoreDeps) {
 				if (!threadId) return false;
 				set({ followingLatest: true });
 				return fetchLatest(threadId);
+			},
+
+			async loadMessageDetail(messageId) {
+				const message = get().messages.find((candidate) => candidate.id === messageId);
+				if (!message || (!message.thinkingTruncated && !message.toolsTruncated)) return;
+				if (!deps.api.detail) return;
+				const inFlight = detailInFlight.get(messageId);
+				if (inFlight) return inFlight;
+				const threadId = get().threadId;
+				if (!threadId) return;
+				const request = (async () => {
+					try {
+						const body = await deps.api.detail!(messageId);
+						if (get().threadId !== threadId) return;
+						set((current) => ({
+							messages: current.messages.map((candidate) =>
+								candidate.id === messageId ? { ...body.message } : candidate,
+							),
+						}));
+						const next = get();
+						saveSnapshot(threadId, next.messages, next.hasMore, next.followingLatest);
+					} catch {
+						// F132: detail is a progressive enhancement — keep the lean preview on failure.
+					} finally {
+						detailInFlight.delete(messageId);
+					}
+				})();
+				detailInFlight.set(messageId, request);
+				return request;
 			},
 
 			setReplyTo(replyTo) {

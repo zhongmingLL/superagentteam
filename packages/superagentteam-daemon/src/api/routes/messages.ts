@@ -6,6 +6,7 @@ import type {
 	MessageAttachmentInput,
 	RichMessageExtra,
 	StoredMessage,
+	StoredToolEvent,
 } from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
@@ -23,6 +24,8 @@ const MAX_MESSAGE_LIMIT = 200;
 const MAX_MESSAGE_BODY_BYTES = 24 * 1024 * 1024;
 /** Preserve the pre-F079 64KB text limit now that the JSON body also carries images. */
 const MAX_MESSAGE_TEXT_BYTES = 64 * 1024;
+/** F132: lean message list keeps only a short thinking preview. */
+export const MESSAGE_THINKING_PREVIEW_CHARS = 200;
 
 export interface MessageView {
 	id: string;
@@ -39,6 +42,8 @@ export interface MessageView {
 	timestamp: number;
 	updatedAt: number;
 	thinking?: string;
+	thinkingTruncated?: boolean;
+	toolsTruncated?: boolean;
 	extra?: StoredMessage["extra"];
 }
 
@@ -73,8 +78,31 @@ function parseBefore(value: string): { timestamp: number; id: string } | null {
 	return { timestamp, id };
 }
 
-function toView(message: StoredMessage): MessageView {
+function toLeanToolEvent(event: StoredToolEvent): StoredToolEvent {
+	return {
+		toolCallId: event.toolCallId,
+		name: event.name,
+		status: event.status,
+		at: event.at,
+		...(event.endedAt !== undefined ? { endedAt: event.endedAt } : {}),
+		...(event.isError !== undefined ? { isError: event.isError } : {}),
+	};
+}
+
+function toView(message: StoredMessage, options: { lean?: boolean } = {}): MessageView {
 	const type = message.from.kind === "agent" ? "assistant" : message.from.kind;
+	let thinking = message.thinking;
+	let thinkingTruncated = false;
+	if (options.lean && typeof thinking === "string" && thinking.length > MESSAGE_THINKING_PREVIEW_CHARS) {
+		thinking = `${thinking.slice(0, MESSAGE_THINKING_PREVIEW_CHARS)}…`;
+		thinkingTruncated = true;
+	}
+	let toolEvents = message.toolEvents;
+	let toolsTruncated = false;
+	if (options.lean && toolEvents && toolEvents.length > 0) {
+		toolsTruncated = toolEvents.some((event) => event.args !== undefined || event.result !== undefined);
+		if (toolsTruncated) toolEvents = toolEvents.map(toLeanToolEvent);
+	}
 	return {
 		id: message.id,
 		threadId: message.threadId,
@@ -83,13 +111,15 @@ function toView(message: StoredMessage): MessageView {
 		...(message.from.kind === "agent" ? { catId: message.from.agentId } : {}),
 		content: message.content,
 		...(message.contentBlocks ? { contentBlocks: message.contentBlocks } : {}),
-		...(message.toolEvents ? { toolEvents: message.toolEvents } : {}),
+		...(toolEvents ? { toolEvents } : {}),
 		...(message.lifecycle ? { lifecycle: message.lifecycle } : {}),
 		...(message.replyTo ? { replyTo: message.replyTo } : {}),
 		...(message.mentionsUser ? { mentionsUser: true } : {}),
 		timestamp: message.timestamp,
 		updatedAt: message.updatedAt,
-		...(message.thinking ? { thinking: message.thinking } : {}),
+		...(thinking ? { thinking } : {}),
+		...(thinkingTruncated ? { thinkingTruncated: true } : {}),
+		...(toolsTruncated ? { toolsTruncated: true } : {}),
 		...(message.extra ? { extra: message.extra } : {}),
 	};
 }
@@ -164,6 +194,8 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 		}
 		const limit = parseLimit(url.searchParams.get("limit"));
 		if (limit === null) return fail(response, 400, "invalid_input", "limit must be an integer between 1 and 200");
+		const leanParam = url.searchParams.get("lean");
+		const lean = leanParam === "1" || leanParam === "true";
 		const thread = threads.get(threadId);
 		if (!thread) return fail(response, 404, "thread_not_found", `thread ${threadId} not found`);
 		if (thread.createdBy !== context.session.userId) {
@@ -188,7 +220,29 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 				: messages.getByThreadBefore(threadId, beforeSeq, limit + 1);
 		const hasMore = rows.length > limit;
 		const window = hasMore ? rows.slice(rows.length - limit) : rows;
-		sendJson(response, 200, { messages: window.map(toView), hasMore });
+		sendJson(response, 200, { messages: window.map((message) => toView(message, { lean })), hasMore });
+		return true;
+	}
+
+	async function getMessage(response: ServerResponse, url: URL, context: ApiRouteContext): Promise<boolean> {
+		const match = MESSAGE_PATH.exec(url.pathname);
+		if (!match) return false;
+		let messageId: string;
+		try {
+			messageId = decodeURIComponent(match[1]!);
+		} catch {
+			return fail(response, 400, "invalid_input", "message id is not valid URL encoding");
+		}
+		const message = messages.get(messageId);
+		if (!message) return fail(response, 404, "message_not_found", `message ${messageId} not found`);
+		const thread = threads.get(message.threadId);
+		if (!thread || (thread.deletedAt !== null && thread.deletedAt !== undefined)) {
+			return fail(response, 404, "thread_not_found", `thread ${message.threadId} not found`);
+		}
+		if (thread.createdBy !== context.session.userId) {
+			return fail(response, 403, "forbidden", "message belongs to another user's thread");
+		}
+		sendJson(response, 200, { message: toView(message) });
 		return true;
 	}
 
@@ -431,6 +485,9 @@ export function createMessageRoutes(options: MessageRoutesOptions): MessageRoute
 		url: URL,
 		context: ApiRouteContext,
 	): Promise<boolean> {
+		if (request.method === "GET" && MESSAGE_PATH.test(url.pathname)) {
+			return getMessage(response, url, context);
+		}
 		if (request.method === "DELETE" && MESSAGE_PATH.test(url.pathname)) {
 			return deleteMessage(request, response, url, context);
 		}

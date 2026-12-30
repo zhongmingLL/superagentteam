@@ -28,6 +28,8 @@ export interface MessageView {
 	timestamp: number;
 	updatedAt: number;
 	thinking?: string;
+	thinkingTruncated?: boolean;
+	toolsTruncated?: boolean;
 	extra?: {
 		approval?: ApprovalCardExtra;
 		approvalDecision?: ApprovalDecisionExtra;
@@ -62,6 +64,7 @@ export interface MessageWindow {
 export interface ListMessagesOptions {
 	before?: string;
 	limit?: number;
+	lean?: boolean;
 }
 
 export interface SendMessageInput {
@@ -101,6 +104,7 @@ export interface RespondToRichBlockReceipt {
 
 export interface MessageApi {
 	list(threadId: string, options?: ListMessagesOptions): Promise<MessageWindow>;
+	detail(messageId: string): Promise<{ message: MessageView }>;
 	send(input: SendMessageInput): Promise<SendMessageReceipt>;
 	delete(messageId: string): Promise<{ messageId: string; deletedAt: number }>;
 	respondToRichBlock(input: RespondToRichBlockInput): Promise<RespondToRichBlockReceipt>;
@@ -112,7 +116,11 @@ export function createMessageApi(client: Pick<ApiClient, "get" | "post" | "reque
 			const query = new URLSearchParams({ threadId });
 			if (options.before !== undefined) query.set("before", options.before);
 			if (options.limit !== undefined) query.set("limit", String(options.limit));
+			if (options.lean === true) query.set("lean", "1");
 			return client.get<MessageWindow>(`/api/messages?${query.toString()}`);
+		},
+		detail(messageId) {
+			return client.get<{ message: MessageView }>(`/api/messages/${encodeURIComponent(messageId)}`);
 		},
 		send(input) {
 			return client.post<SendMessageReceipt>("/api/messages", input);

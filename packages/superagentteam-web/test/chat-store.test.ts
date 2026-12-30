@@ -54,7 +54,7 @@ describe("chat store", () => {
 
 		await store.getState().loadOlder();
 
-		expect(api.list).toHaveBeenLastCalledWith("thread:1", { limit: 50 });
+		expect(api.list).toHaveBeenLastCalledWith("thread:1", { limit: 50, lean: true });
 		expect(store.getState().messages.map((item) => item.id)).toEqual(["msg:1", "msg:2"]);
 		expect(store.getState().status).toBe("ready");
 	});

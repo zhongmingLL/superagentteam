@@ -57,6 +57,7 @@ export function ThreadPage() {
 	const pendingUserMessages = useChatStore((state) => state.pendingUserMessages);
 	const loadLatest = useChatStore((state) => state.loadLatest);
 	const loadOlder = useChatStore((state) => state.loadOlder);
+	const loadMessageDetail = useChatStore((state) => state.loadMessageDetail);
 	const resumeLatest = useChatStore((state) => state.resumeLatest);
 	const refresh = useChatStore((state) => state.refresh);
 	const send = useChatStore((state) => state.send);
@@ -243,6 +244,12 @@ export function ThreadPage() {
 			await deleteMessage(message.id);
 		},
 		[deleteMessage],
+	);
+	const handleLoadMessageDetail = useCallback(
+		(messageId: string) => {
+			void loadMessageDetail(messageId);
+		},
+		[loadMessageDetail],
 	);
 	const handleCreateTaskFromMessage = useCallback((message: MessageView) => {
 		setTaskFromMessage(message);
@@ -506,6 +513,7 @@ export function ThreadPage() {
 				offlineSnapshot={chatMatches ? offlineSnapshot : false}
 				pendingUserMessages={chatMatches ? pendingUserMessages : []}
 				onLoadOlder={() => void loadOlder()}
+				onLoadMessageDetail={chatMatches ? handleLoadMessageDetail : undefined}
 				onRetry={() => void refresh()}
 				onRetryInvocation={handleRetryInvocation}
 				onResumeLatest={() => void resumeLatest()}

@@ -1,6 +1,9 @@
+import { existsSync, readdirSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { join } from "node:path";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
+import { openMemoryDatabase, resolveMemoryDatabasePath } from "../../memory/database.ts";
 import { MemoryError } from "../../memory/errors.ts";
 import { resolveProjectMemoryScope } from "../../memory/project-scope.ts";
 import { MemoryStatusService } from "../../memory/status.ts";
@@ -12,6 +15,78 @@ const STATUS_PATH = "/api/memory/status";
 const SEARCH_PATH = "/api/memory/search";
 const RECENT_PATH = "/api/memory/recent";
 const ITEMS_PATH = "/api/memory/items";
+const PROJECTS_PATH = "/api/memory/projects";
+
+/** F133: one selectable memory scope for the Hub Memory page. */
+export interface MemoryProjectView {
+	readonly collectionId: string;
+	readonly displayName: string;
+	readonly root: string;
+	readonly isHome: boolean;
+}
+
+interface CollectionRow {
+	readonly id: string;
+	readonly display_name: string;
+	readonly root: string;
+}
+
+function readCollections(dbPath: string): CollectionRow[] {
+	if (!existsSync(dbPath)) return [];
+	const memory = openMemoryDatabase({ path: dbPath, create: false });
+	try {
+		return memory.database
+			.prepare("SELECT id, display_name, root FROM collections WHERE status = 'active' ORDER BY display_name, id")
+			.all() as unknown as CollectionRow[];
+	} finally {
+		memory.close();
+	}
+}
+
+/**
+ * F133: enumerate memory scopes visible to the Hub — the home database plus every
+ * physically isolated external-project database under `<dataDir>/projects/<id>/memory.db`.
+ * A broken/unreadable database is skipped rather than failing the whole list.
+ */
+export function listMemoryProjects(options: { dataDir?: string; memoryDbPath?: string }): MemoryProjectView[] {
+	const projects: MemoryProjectView[] = [];
+	const homePath =
+		options.memoryDbPath ??
+		(options.dataDir && options.dataDir.trim() !== ""
+			? resolveMemoryDatabasePath({ dataDir: options.dataDir })
+			: undefined);
+	if (homePath) {
+		try {
+			for (const row of readCollections(homePath)) {
+				projects.push({ collectionId: row.id, displayName: row.display_name, root: row.root, isHome: true });
+			}
+		} catch {
+			// Unreadable home DB: fall through to external projects.
+		}
+	}
+	if (options.dataDir && options.dataDir.trim() !== "") {
+		const projectsDir = join(options.dataDir, "projects");
+		let dirs: Array<{ name: string; isDirectory: () => boolean }> = [];
+		try {
+			dirs = readdirSync(projectsDir, { withFileTypes: true });
+		} catch {
+			dirs = [];
+		}
+		for (const entry of dirs) {
+			if (!entry.isDirectory()) continue;
+			const dbPath = join(projectsDir, entry.name, "memory.db");
+			if (!existsSync(dbPath)) continue;
+			try {
+				for (const row of readCollections(dbPath)) {
+					projects.push({ collectionId: row.id, displayName: row.display_name, root: row.root, isHome: false });
+				}
+			} catch {
+				// Skip unreadable project DB.
+			}
+		}
+	}
+	return projects;
+}
 
 export interface MemoryRoutes {
 	handle(request: IncomingMessage, response: ServerResponse, url: URL, context: ApiRouteContext): Promise<boolean>;
@@ -81,6 +156,15 @@ export function createMemoryRoutes(options: MemoryRoutesOptions): MemoryRoutes {
 		async handle(request, response, url, context) {
 			if (request.method !== "GET" || !url.pathname.startsWith("/api/memory/")) return false;
 			try {
+				if (url.pathname === PROJECTS_PATH) {
+					sendJson(response, 200, {
+						projects: listMemoryProjects({
+							dataDir: options.dataDir,
+							memoryDbPath: options.memoryDbPath,
+						}),
+					});
+					return true;
+				}
 				const projectPath = url.searchParams.get("projectPath")?.trim() || undefined;
 				const scope = projectPath
 					? resolveProjectMemoryScope(projectPath, {

@@ -39,10 +39,13 @@ export function MemoryPage() {
 	const scope = parseScope(searchParams.get("scope"));
 	const kind = parseKind(searchParams.get("kind"));
 	const anchor = searchParams.get("anchor");
+	// F133: `?project=<root>` selects an external project memory DB; absent = home DB.
+	const project = searchParams.get("project") ?? "";
 
 	const status = useMemoryStore((state) => state.status);
 	const statusState = useMemoryStore((state) => state.statusState);
 	const statusError = useMemoryStore((state) => state.statusError);
+	const projects = useMemoryStore((state) => state.projects ?? []);
 	const results = useMemoryStore((state) => state.results);
 	const resultsMode = useMemoryStore((state) => state.resultsMode);
 	const resultsState = useMemoryStore((state) => state.resultsState);
@@ -52,6 +55,7 @@ export function MemoryPage() {
 	const detailState = useMemoryStore((state) => state.detailState);
 	const detailError = useMemoryStore((state) => state.detailError);
 	const loadStatus = useMemoryStore((state) => state.loadStatus);
+	const loadProjects = useMemoryStore((state) => state.loadProjects);
 	const loadResults = useMemoryStore((state) => state.loadResults);
 	const loadDetail = useMemoryStore((state) => state.loadDetail);
 	const clearDetail = useMemoryStore((state) => state.clearDetail);
@@ -64,17 +68,26 @@ export function MemoryPage() {
 	}, [query]);
 
 	useEffect(() => {
-		void loadStatus();
-	}, [loadStatus]);
+		void loadProjects?.();
+	}, [loadProjects]);
 
 	useEffect(() => {
-		void loadResults({ q: query, scope, ...(kind ? { kind } : {}) });
-	}, [kind, loadResults, query, scope]);
+		void loadStatus(project || undefined);
+	}, [loadStatus, project]);
 
 	useEffect(() => {
-		if (anchor) void loadDetail(anchor);
+		void loadResults({
+			q: query,
+			scope,
+			...(kind ? { kind } : {}),
+			...(project ? { projectPath: project } : {}),
+		});
+	}, [kind, loadResults, project, query, scope]);
+
+	useEffect(() => {
+		if (anchor) void (project ? loadDetail(anchor, project) : loadDetail(anchor));
 		else clearDetail();
-	}, [anchor, clearDetail, loadDetail]);
+	}, [anchor, clearDetail, loadDetail, project]);
 
 	const updateParams = useCallback(
 		(patch: Record<string, string | null>) => {
@@ -120,6 +133,10 @@ export function MemoryPage() {
 		updateParams({ kind: next === "" ? null : next, anchor: null });
 	};
 
+	const selectProject = (next: string) => {
+		updateParams({ project: next === "" ? null : next, anchor: null });
+	};
+
 	const selectAnchor = (next: string) => {
 		updateParams({ anchor: next });
 	};
@@ -133,7 +150,11 @@ export function MemoryPage() {
 	};
 
 	const handleRefresh = () => {
-		void refresh({ q: query, scope, ...(kind ? { kind } : {}) }, anchor);
+		void refresh(
+			{ q: query, scope, ...(kind ? { kind } : {}), ...(project ? { projectPath: project } : {}) },
+			anchor,
+			project || null,
+		);
 	};
 
 	const absent = status !== null && !status.available;
@@ -152,14 +173,31 @@ export function MemoryPage() {
 						可删可重建。
 					</p>
 				</div>
-				<button
-					type="button"
-					className="st-button st-button-secondary"
-					onClick={handleRefresh}
-					disabled={statusState === "loading" || resultsState === "loading"}
-				>
-					刷新
-				</button>
+				<div className="st-memory-actions">
+					<select
+						className="st-memory-project-select"
+						aria-label="记忆项目"
+						value={project}
+						onChange={(event) => selectProject(event.target.value)}
+					>
+						<option value="">Home — {projects.find((item) => item.isHome)?.displayName ?? "home"}</option>
+						{projects
+							.filter((item) => !item.isHome)
+							.map((item) => (
+								<option key={item.collectionId} value={item.root} title={item.root}>
+									{item.displayName}
+								</option>
+							))}
+					</select>
+					<button
+						type="button"
+						className="st-button st-button-secondary"
+						onClick={handleRefresh}
+						disabled={statusState === "loading" || resultsState === "loading"}
+					>
+						刷新
+					</button>
+				</div>
 			</header>
 
 			<div className="st-scheduled-tabs st-memory-tabs" role="tablist" aria-label="Memory 视图">

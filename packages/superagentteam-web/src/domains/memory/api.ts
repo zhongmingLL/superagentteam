@@ -15,6 +15,7 @@ export interface MemorySearchQuery {
 	scope?: MemorySearchScope;
 	kind?: MemoryEvidenceKind;
 	limit?: number;
+	projectPath?: string;
 }
 
 export interface MemoryRecentQuery {
@@ -22,13 +23,27 @@ export interface MemoryRecentQuery {
 	since?: string;
 	kind?: MemoryEvidenceKind;
 	limit?: number;
+	projectPath?: string;
+}
+
+/** F133: one memory scope offered by the Hub project selector. */
+export interface MemoryProject {
+	collectionId: string;
+	displayName: string;
+	root: string;
+	isHome: boolean;
+}
+
+export interface MemoryProjectsResult {
+	projects: MemoryProject[];
 }
 
 export interface MemoryApi {
-	status(): Promise<MemoryStatusResult>;
+	status(projectPath?: string): Promise<MemoryStatusResult>;
+	projects(): Promise<MemoryProjectsResult>;
 	search(query: MemorySearchQuery): Promise<MemorySearchResult>;
 	recent(query?: MemoryRecentQuery): Promise<MemoryRecentResult>;
-	read(anchor: string): Promise<MemoryReadResult>;
+	read(anchor: string, projectPath?: string): Promise<MemoryReadResult>;
 }
 
 function buildQuery(entries: Record<string, string | number | undefined>): string {
@@ -43,7 +58,8 @@ function buildQuery(entries: Record<string, string | number | undefined>): strin
 
 export function createMemoryApi(client: Pick<ApiClient, "get">): MemoryApi {
 	return {
-		status: () => client.get<MemoryStatusResult>("/api/memory/status"),
+		status: (projectPath) => client.get<MemoryStatusResult>(`/api/memory/status${buildQuery({ projectPath })}`),
+		projects: () => client.get<MemoryProjectsResult>("/api/memory/projects"),
 		search: (query) =>
 			client.get<MemorySearchResult>(
 				`/api/memory/search${buildQuery({
@@ -51,6 +67,7 @@ export function createMemoryApi(client: Pick<ApiClient, "get">): MemoryApi {
 					scope: query.scope,
 					kind: query.kind,
 					limit: query.limit,
+					projectPath: query.projectPath,
 				})}`,
 			),
 		recent: (query = {}) =>
@@ -60,9 +77,11 @@ export function createMemoryApi(client: Pick<ApiClient, "get">): MemoryApi {
 					since: query.since,
 					kind: query.kind,
 					limit: query.limit,
+					projectPath: query.projectPath,
 				})}`,
 			),
-		read: (anchor) => client.get<MemoryReadResult>(`/api/memory/items${buildQuery({ anchor })}`),
+		read: (anchor, projectPath) =>
+			client.get<MemoryReadResult>(`/api/memory/items${buildQuery({ anchor, projectPath })}`),
 	};
 }
 

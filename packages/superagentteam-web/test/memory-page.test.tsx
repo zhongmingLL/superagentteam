@@ -147,6 +147,9 @@ const baseState = {
 	detail: null,
 	detailState: "idle" as const,
 	detailError: undefined,
+	projects: [],
+	projectsState: "ready" as const,
+	projectsError: undefined,
 };
 
 beforeEach(() => {
@@ -154,6 +157,7 @@ beforeEach(() => {
 	useMemoryStore.setState({
 		...baseState,
 		loadStatus: vi.fn(async () => true),
+		loadProjects: vi.fn(async () => true),
 		loadResults: vi.fn(async () => true),
 		loadDetail: vi.fn(async () => true),
 		clearDetail: vi.fn(),

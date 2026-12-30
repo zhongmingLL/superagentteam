@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F131]
 related_features: [superagentteam/F059, superagentteam/F082, superagentteam/F111, superagentteam/F125]
 topics: [trajectory, pagination, cursor, hub-ui, invocation-history]
 doc_kind: spec
-status: spec
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-30
 updated: 2026-12-30
@@ -12,8 +12,11 @@ source_decision: "operator 2026-12-30：当前轨迹只能够加载 50 条？需
 
 # F131: 轨迹加载全部历史 — thread-trajectory cursor 分页 + Hub 加载更多/全部
 
-> **Status: spec（implementing）** — 2026-12-30 立项。关联：F059（trajectory 投影 / API）、
-> F082/F082.1（轨迹详情 UI / 语义）、F111（sopTrace）、F125（Hub 页面范式）。
+> **Status: implemented — PR #651 merged `0b7512e55`（reviewed exact HEAD `f0c26527` +
+> hygiene delta `003499915`，砚砚 approve；CI run `52676570767` 7/7 绿）；runtime 部署
+> `0b7512e55`（bootSequence 351，health 双绿，check-write ok）。** 2026-12-30 立项。
+> 关联：F059（trajectory 投影 / API）、F082/F082.1（轨迹详情 UI / 语义）、F111（sopTrace）、
+> F125（Hub 页面范式）。
 
 ## Why
 
@@ -77,20 +80,20 @@ operator 2026-12-30：「当前轨迹只能够加载50条？需要能够加载�
 
 ## Acceptance Criteria
 
-- [ ] AC-1：`GET /api/thread-trajectory` 支持 `before` cursor 分页，`limit` 1–50/页；
+- [x] AC-1：`GET /api/thread-trajectory` 支持 `before` cursor 分页，`limit` 1–50/页；
   `nextCursor` 在有更早调用时为不透明 cursor、最后一页为 null；`truncated` 与之一致；
   非法 cursor → 400；无 cursor 行为与现有一致。
-- [ ] AC-2：逐页取完 thread 全部 invocation：无重复、无遗漏、顺序确定（含 createdAt 相同
+- [x] AC-2：逐页取完 thread 全部 invocation：无重复、无遗漏、顺序确定（含 createdAt 相同
   的 tie）；`listByThread` 也支持同样 cursor。
-- [ ] AC-3：Hub 轨迹面板能加载更早 50 轮 / 加载全部直到最老一轮；底部显示已加载数量；
+- [x] AC-3：Hub 轨迹面板能加载更早 50 轮 / 加载全部直到最老一轮；底部显示已加载数量；
   focus 旧消息可自动跨页定位，全部加载后仍无才提示找不到。
-- [ ] AC-4：daemon + web 定向测试、`npm run check`、`build:offline` 全绿；非作者 review；
+- [x] AC-4：daemon + web 定向测试、`npm run check`、`build:offline` 全绿；非作者 review；
   部署后 live 复核（141 轮 thread 可加载全部）。
 
 ## AC-E2E
 
-- B: planned — `packages/superagentteam-daemon/test/f131-trajectory-pagination.test.ts`
-- U: planned — `packages/superagentteam-web/test/trajectory-pane.test.tsx`
+- B: covered — `packages/superagentteam-daemon/test/f131-trajectory-pagination.test.ts`
+- U: covered — `packages/superagentteam-web/test/trajectory-pane.test.tsx`
 - P: n/a — 纯本地 store/API/UI；无外部 provider 调用
 
 ## Dependencies
@@ -108,3 +111,32 @@ operator 2026-12-30：「当前轨迹只能够加载50条？需要能够加载�
 | `created_at` 相同导致分页重复/遗漏 | 复合 keyset `(created_at DESC, invocation_id DESC)` |
 | focus 自动加载与刷新/重试竞态 | 已应用 nonce 守卫 + 加载中防重入 + 加载完再判定 |
 | 老测试只给 3 字段 view | `nextCursor` additive optional；`truncated` 语义保持 |
+
+## Implementation record（2026-12-30）
+
+- **PR #651**（`feat/f131-trajectory-full-history`）merged `0b7512e55d3487456a1334277a74e6c9489c2cdd`；
+  reviewed exact HEAD `f0c2652774225fa420c6d999a42636c65b1fc234`（砚砚 approve，代码面全核）+
+  hygiene delta `003499915b2d4db559e49c0e30e4a647a2aa09ec`（砚砚 approve；minimatch supply-chain
+  修复）；CI run `52676570767` 7/7 绿（changes / verify / tests / supply-chain / mcp-conformance /
+  e2e-browser / build-check-test）。
+- 代码面：`InvocationRecordStore.listByThread(threadId, limit, before?)` keyset
+  `(created_at DESC, invocation_id DESC)`；`domains/trajectory/pagination.ts` cursor 编解码
+  （base64url `[createdAt, invocationId]`，严格校验）；route `before` + `limit+1` → `nextCursor`
+  + `truncated = nextCursor !== null`；`projectThreadTrajectory(input, limit, nextCursor?)`；
+  shared `ThreadTrajectoryView.nextCursor?`；web `TrajectoryApi.get(..., before?)`；
+  `TrajectoryPane` 加载更早/加载全部/已加载计数/focus 自动跨页定位 + footer CSS。
+- 测试：新增 `f131-trajectory-pagination.test.ts`（6：cursor roundtrip/非法、store tie 分页、
+  55 轮 API 逐页取尽、exactly-limit 边界、非法 cursor/limit、project 契约）；web
+  `trajectory-pane.test.tsx` +5（加载更早、加载全部、focus 跨页、加载完才 not-found、API before 参数）。
+- 验证：daemon 全量 189 files / 1239 passed（5 skipped）；web 全量通过；`npm run check` +
+  `build:offline` 绿。
+- **Hygiene（并入同 PR）**：supply-chain 红灯 GHSA-p9q2-3w37-w9wr（minimatch moderate）→
+  `packages/coding-agent/package.json` minimatch 11.0.9 → **11.0.28**（≥11.0.25 修复；同时清
+  GHSA-3924-r96c-gp9w low；11.0.31 违反 `.npmrc min-release-age=2`）；刷新 `package-lock.json` +
+  `packages/coding-agent/install-lock`；`UPSTREAM.md` 记录 downstream security divergence；
+  `node scripts/npm-audit.mjs` → 仅 accepted zod。F131 代码未受此影响。
+- **Runtime 部署**：`0b7512e55`，bootSequence **351**，health 双绿，check-write ok，web 200；
+  备份 `f018.db.bak-f131-runtime-20261230T0417Z`（integrity ok）。
+- **Live 复核**：`thread:5b31fd4bd77066ece8aa6da3ad6f7692`（141 轮）→ `limit=50` 三次翻页
+  `50 + 50 + 41 = 141`，全部唯一、顺序稳定、`truncated` = true/true/false、末页 `nextCursor=null`；
+  非法 cursor → 400 `invalid_input`。

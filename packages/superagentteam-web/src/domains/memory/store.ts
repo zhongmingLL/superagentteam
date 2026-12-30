@@ -9,7 +9,7 @@ import type {
 } from "@superagentteam/shared/types";
 import { create } from "zustand";
 
-import { type MemoryApi, memoryApi } from "./api.ts";
+import { type MemoryApi, type MemoryProject, memoryApi } from "./api.ts";
 
 export type MemoryLoadStatus = "idle" | "loading" | "ready" | "error";
 
@@ -37,12 +37,17 @@ export interface MemoryResultsQuery {
 	q?: string;
 	scope?: MemorySearchScope;
 	kind?: MemoryEvidenceKind;
+	projectPath?: string;
 }
 
 export interface MemoryState {
 	status: MemoryStatusResult | null;
 	statusState: MemoryLoadStatus;
 	statusError?: string;
+
+	projects: MemoryProject[];
+	projectsState: MemoryLoadStatus;
+	projectsError?: string;
 
 	results: MemoryListItem[];
 	resultsMode: "search" | "recent";
@@ -56,16 +61,17 @@ export interface MemoryState {
 	detailState: MemoryLoadStatus;
 	detailError?: string;
 
-	loadStatus(): Promise<boolean>;
+	loadStatus(projectPath?: string): Promise<boolean>;
+	loadProjects(): Promise<boolean>;
 	loadResults(query?: MemoryResultsQuery): Promise<boolean>;
-	loadDetail(anchor: string): Promise<boolean>;
+	loadDetail(anchor: string, projectPath?: string): Promise<boolean>;
 	clearDetail(): void;
-	refresh(query?: MemoryResultsQuery, anchor?: string | null): Promise<void>;
+	refresh(query?: MemoryResultsQuery, anchor?: string | null, projectPath?: string | null): Promise<void>;
 	reset(): void;
 }
 
 export interface MemoryStoreDeps {
-	api: Pick<MemoryApi, "status" | "search" | "recent" | "read">;
+	api: Pick<MemoryApi, "status" | "search" | "recent" | "read"> & Partial<Pick<MemoryApi, "projects">>;
 }
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -113,12 +119,13 @@ export function createMemoryStore(deps: MemoryStoreDeps) {
 		let statusSeq = 0;
 		let resultsSeq = 0;
 		let detailSeq = 0;
+		let projectsSeq = 0;
 
-		const fetchStatus = async (): Promise<boolean> => {
+		const fetchStatus = async (projectPath?: string): Promise<boolean> => {
 			const seq = ++statusSeq;
 			set({ statusState: "loading", statusError: undefined });
 			try {
-				const status = await deps.api.status();
+				const status = await deps.api.status(projectPath ?? undefined);
 				if (seq !== statusSeq) return false;
 				set({ status, statusState: "ready", statusError: undefined });
 				return true;
@@ -129,10 +136,27 @@ export function createMemoryStore(deps: MemoryStoreDeps) {
 			}
 		};
 
+		const fetchProjects = async (): Promise<boolean> => {
+			if (!deps.api.projects) return false;
+			const seq = ++projectsSeq;
+			set({ projectsState: "loading", projectsError: undefined });
+			try {
+				const result = await deps.api.projects();
+				if (seq !== projectsSeq) return false;
+				set({ projects: result.projects, projectsState: "ready", projectsError: undefined });
+				return true;
+			} catch (error) {
+				if (seq !== projectsSeq) return false;
+				set({ projectsState: "error", projectsError: errorMessage(error, "无法加载记忆项目") });
+				return false;
+			}
+		};
+
 		const fetchResults = async (query: MemoryResultsQuery = {}): Promise<boolean> => {
 			const seq = ++resultsSeq;
 			const text = (query.q ?? "").trim();
 			const scope: MemorySearchScope = query.scope ?? "all";
+			const projectPath = query.projectPath ?? undefined;
 			set({ resultsState: "loading", resultsError: undefined });
 			try {
 				if (text !== "") {
@@ -140,6 +164,7 @@ export function createMemoryStore(deps: MemoryStoreDeps) {
 						q: text,
 						scope,
 						...(query.kind ? { kind: query.kind } : {}),
+						...(projectPath ? { projectPath } : {}),
 					});
 					if (seq !== resultsSeq) return false;
 					set({
@@ -156,6 +181,7 @@ export function createMemoryStore(deps: MemoryStoreDeps) {
 				const response = await deps.api.recent({
 					scope,
 					...(query.kind ? { kind: query.kind } : {}),
+					...(projectPath ? { projectPath } : {}),
 				});
 				if (seq !== resultsSeq) return false;
 				set({
@@ -175,11 +201,11 @@ export function createMemoryStore(deps: MemoryStoreDeps) {
 			}
 		};
 
-		const fetchDetail = async (anchor: string): Promise<boolean> => {
+		const fetchDetail = async (anchor: string, projectPath?: string): Promise<boolean> => {
 			const seq = ++detailSeq;
 			set({ detailState: "loading", detailError: undefined });
 			try {
-				const detail = await deps.api.read(anchor);
+				const detail = await deps.api.read(anchor, projectPath ?? undefined);
 				if (seq !== detailSeq) return false;
 				set({ detail, detailState: "ready", detailError: undefined });
 				return true;
@@ -194,6 +220,9 @@ export function createMemoryStore(deps: MemoryStoreDeps) {
 			status: null,
 			statusState: "idle",
 			statusError: undefined,
+			projects: [],
+			projectsState: "idle",
+			projectsError: undefined,
 			results: [],
 			resultsMode: "recent",
 			resultsState: "idle",
@@ -206,6 +235,7 @@ export function createMemoryStore(deps: MemoryStoreDeps) {
 			detailError: undefined,
 
 			loadStatus: fetchStatus,
+			loadProjects: fetchProjects,
 			loadResults: fetchResults,
 			loadDetail: fetchDetail,
 
@@ -214,11 +244,15 @@ export function createMemoryStore(deps: MemoryStoreDeps) {
 				set({ detail: null, detailState: "idle", detailError: undefined });
 			},
 
-			async refresh(query, anchor) {
+			async refresh(query, anchor, projectPath) {
+				const scoped: MemoryResultsQuery = {
+					...(query ?? {}),
+					...(projectPath ? { projectPath } : {}),
+				};
 				await Promise.all([
-					fetchStatus(),
-					fetchResults(query),
-					anchor ? fetchDetail(anchor) : Promise.resolve(true),
+					fetchStatus(projectPath ?? undefined),
+					fetchResults(scoped),
+					anchor ? fetchDetail(anchor, projectPath ?? undefined) : Promise.resolve(true),
 				]);
 			},
 
@@ -226,10 +260,14 @@ export function createMemoryStore(deps: MemoryStoreDeps) {
 				statusSeq += 1;
 				resultsSeq += 1;
 				detailSeq += 1;
+				projectsSeq += 1;
 				set({
 					status: null,
 					statusState: "idle",
 					statusError: undefined,
+					projects: [],
+					projectsState: "idle",
+					projectsError: undefined,
 					results: [],
 					resultsMode: "recent",
 					resultsState: "idle",

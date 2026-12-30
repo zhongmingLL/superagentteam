@@ -20,6 +20,9 @@ source_decision: "operator 2026-11-28: F299 Trajectory：F055 已有 raw traces/
 > `docs/reuse/hub-action-surface.md`。
 > 本 feature 是 canonical invocation/turn/attempt/message 账本的人形投影，
 > 不新增执行真相，也不复刻 raw trace viewer。
+>
+> **F131 follow-up（2026-12-30）**：`GET /api/thread-trajectory` 增加 `before` cursor 分页
+> （`nextCursor`），Hub 轨迹可加载全部调用；F059 的 `limit 1–50` 保留为每页上限。见 F131。
 
 ## Why
 

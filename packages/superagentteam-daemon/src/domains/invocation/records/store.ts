@@ -53,6 +53,12 @@ export interface CreateInvocationRecordInput {
 	now: number;
 }
 
+/** F131: keyset position for the next (older) thread-trajectory page. */
+export interface InvocationListCursor {
+	readonly createdAt: number;
+	readonly invocationId: string;
+}
+
 export class InvocationRecordStore {
 	private readonly db: DatabaseSync;
 
@@ -114,11 +120,23 @@ export class InvocationRecordStore {
 		return row ? mapRecord(row) : null;
 	}
 
-	/** F059: newest-first invocation list for the thread trajectory projection. */
-	listByThread(threadId: string, limit = 20): InvocationRecord[] {
-		const rows = this.db
-			.prepare("SELECT * FROM invocation_records WHERE thread_id = ? ORDER BY created_at DESC LIMIT ?")
-			.all(threadId, limit) as unknown as RecordRow[];
+	/** F059/F131: newest-first invocation list; `before` pages strictly older rows by (created_at, invocation_id). */
+	listByThread(threadId: string, limit = 20, before?: InvocationListCursor): InvocationRecord[] {
+		const rows = before
+			? (this.db
+					.prepare(
+						`SELECT * FROM invocation_records
+						 WHERE thread_id = ?
+						   AND (created_at < ? OR (created_at = ? AND invocation_id < ?))
+						 ORDER BY created_at DESC, invocation_id DESC
+						 LIMIT ?`,
+					)
+					.all(threadId, before.createdAt, before.createdAt, before.invocationId, limit) as unknown as RecordRow[])
+			: (this.db
+					.prepare(
+						"SELECT * FROM invocation_records WHERE thread_id = ? ORDER BY created_at DESC, invocation_id DESC LIMIT ?",
+					)
+					.all(threadId, limit) as unknown as RecordRow[]);
 		return rows.map(mapRecord);
 	}
 

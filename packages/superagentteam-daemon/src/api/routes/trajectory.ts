@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AgentSession, InvocationAttempt, StoredMessage, TurnExecution } from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
+import { decodeTrajectoryCursor, encodeTrajectoryCursor } from "../../domains/trajectory/pagination.ts";
 import { projectThreadTrajectory } from "../../domains/trajectory/project.ts";
 import { projectInvocationDetail } from "../../domains/trajectory/semantic.ts";
 import { sendError, sendJson } from "../http.ts";
@@ -110,9 +111,21 @@ export function createTrajectoryRoutes(options: TrajectoryRoutesOptions): Trajec
 				sendError(response, 400, "invalid_input", `limit must be 1-${MAX_LIMIT}`);
 				return true;
 			}
-			const records = runtime.records.listByThread(threadId, limit);
+			const rawBefore = url.searchParams.get("before");
+			const before = rawBefore !== null && rawBefore !== "" ? decodeTrajectoryCursor(rawBefore) : undefined;
+			if (before === null) {
+				sendError(response, 400, "invalid_input", "before must be a valid trajectory cursor");
+				return true;
+			}
+			const rows = runtime.records.listByThread(threadId, limit + 1, before);
+			const records = rows.slice(0, limit);
+			const last = records.at(-1);
+			const nextCursor =
+				rows.length > limit && last
+					? encodeTrajectoryCursor({ createdAt: last.createdAt, invocationId: last.invocationId })
+					: null;
 			const collected = collect(records);
-			const view = projectThreadTrajectory({ records, ...collected }, limit);
+			const view = projectThreadTrajectory({ records, ...collected }, limit, nextCursor);
 			span?.setAttribute("invocation.count", view.invocations.length);
 			span?.setStatus("ok");
 			sendJson(response, 200, view);

@@ -382,6 +382,22 @@ function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : "加载轨迹失败";
 }
 
+function mergeTrajectoryPages(current: ThreadTrajectoryView, page: ThreadTrajectoryView): ThreadTrajectoryView {
+	const seen = new Set(current.invocations.map((invocation) => invocation.invocationId));
+	const invocations = [...current.invocations];
+	for (const invocation of page.invocations) {
+		if (seen.has(invocation.invocationId)) continue;
+		seen.add(invocation.invocationId);
+		invocations.push(invocation);
+	}
+	return {
+		invocations,
+		scannedInvocations: invocations.length,
+		truncated: page.truncated,
+		nextCursor: page.nextCursor ?? null,
+	};
+}
+
 export interface TrajectoryPaneProps {
 	threadId: string;
 	api?: TrajectoryApi;
@@ -411,6 +427,10 @@ export function TrajectoryPane({
 	const [detailReload, setDetailReload] = useState(0);
 	const [tab, setTab] = useState<"timeline" | "raw">("timeline");
 	const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(() => new Set());
+	const [loadingMore, setLoadingMore] = useState<"more" | "all" | null>(null);
+	const [moreError, setMoreError] = useState<string | undefined>();
+	const [focusTick, setFocusTick] = useState(0);
+	const loadingMoreRef = useRef(false);
 	const appliedFocusNonce = useRef<number | null>(null);
 	const focusNonce = focus?.nonce;
 	const focusMessageId = focus?.messageId;
@@ -419,6 +439,7 @@ export function TrajectoryPane({
 	useEffect(() => {
 		let alive = true;
 		setStatus("loading");
+		setMoreError(undefined);
 		api
 			.get(threadId, 50)
 			.then((result) => {
@@ -440,11 +461,35 @@ export function TrajectoryPane({
 		};
 	}, [api, reload, refreshSignal, threadId]);
 
+	const loadPages = async (start: ThreadTrajectoryView, mode: "more" | "all"): Promise<void> => {
+		if (loadingMoreRef.current) return;
+		let cursor = start.nextCursor ?? null;
+		if (!cursor) return;
+		loadingMoreRef.current = true;
+		setLoadingMore(mode);
+		setMoreError(undefined);
+		let acc = start;
+		try {
+			while (cursor !== null) {
+				const page = await api.get(threadId, 50, cursor);
+				acc = mergeTrajectoryPages(acc, page);
+				setView(acc);
+				cursor = page.nextCursor ?? null;
+				if (mode === "more") break;
+			}
+		} catch (loadError: unknown) {
+			setMoreError(errorMessage(loadError));
+		} finally {
+			loadingMoreRef.current = false;
+			setLoadingMore(null);
+			setFocusTick((current) => current + 1);
+		}
+	};
+
 	useEffect(() => {
 		if (!view || focusNonce === undefined) return;
 		if (!focusMessageId && !focusInvocationId) return;
 		if (appliedFocusNonce.current === focusNonce) return;
-		appliedFocusNonce.current = focusNonce;
 		const match = view.invocations.find(
 			(invocation) =>
 				(focusInvocationId !== undefined && invocation.invocationId === focusInvocationId) ||
@@ -453,13 +498,20 @@ export function TrajectoryPane({
 						invocation.steps.some((step) => step.messageId === focusMessageId))),
 		);
 		if (match) {
+			appliedFocusNonce.current = focusNonce;
 			setSelectedId(match.invocationId);
 			setFocusNotice(undefined);
 			return;
 		}
+		if (view.nextCursor) {
+			setFocusNotice("正在加载更早的调用以定位这条消息…");
+			void loadPages(view, "all");
+			return;
+		}
+		appliedFocusNonce.current = focusNonce;
 		setSelectedId(null);
-		setFocusNotice("没有找到这条消息对应的调用；可能超出最近 50 轮。下面是该 thread 最近的调用。");
-	}, [focusInvocationId, focusMessageId, focusNonce, view]);
+		setFocusNotice("没有找到这条消息对应的调用。");
+	}, [focusInvocationId, focusMessageId, focusNonce, view, focusTick]);
 
 	useEffect(() => {
 		if (!selectedId) {
@@ -559,7 +611,38 @@ export function TrajectoryPane({
 			{status === "ready" && !selected && invocations.length > 0 ? (
 				<InvocationList invocations={invocations} agentLabel={agentLabel} onOpen={selectInvocation} />
 			) : null}
-			{view?.truncated ? <p className="st-trajectory-note">仅展示最近 50 轮调用</p> : null}
+			{status === "ready" && !selected && view && invocations.length > 0 ? (
+				<div className="st-trajectory-footer">
+					<p className="st-trajectory-note">
+						{view.nextCursor ? `已加载 ${invocations.length} 轮调用` : `已加载全部 ${invocations.length} 轮调用`}
+					</p>
+					{view.nextCursor ? (
+						<div className="st-trajectory-more">
+							<button
+								type="button"
+								className="st-link-button"
+								disabled={loadingMore !== null}
+								onClick={() => void loadPages(view, "more")}
+							>
+								{loadingMore === "more" ? "加载中…" : "加载更早 50 轮"}
+							</button>
+							<button
+								type="button"
+								className="st-link-button"
+								disabled={loadingMore !== null}
+								onClick={() => void loadPages(view, "all")}
+							>
+								{loadingMore === "all" ? "加载中…" : "加载全部"}
+							</button>
+						</div>
+					) : null}
+					{moreError ? (
+						<p className="st-trajectory-more-error" role="alert">
+							{moreError}
+						</p>
+					) : null}
+				</div>
+			) : null}
 		</div>
 	);
 }

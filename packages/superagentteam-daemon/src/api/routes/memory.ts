@@ -72,6 +72,9 @@ export function listMemoryProjects(options: { dataDir?: string; memoryDbPath?: s
 		} catch {
 			dirs = [];
 		}
+		// F133 review P2: readdir order is filesystem-dependent — sort so the
+		// project list and tests are deterministic across ext4/overlayfs/tmpfs.
+		dirs.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
 		for (const entry of dirs) {
 			if (!entry.isDirectory()) continue;
 			const dbPath = join(projectsDir, entry.name, "memory.db");
@@ -85,7 +88,14 @@ export function listMemoryProjects(options: { dataDir?: string; memoryDbPath?: s
 			}
 		}
 	}
-	return projects;
+	const home = projects.filter((project) => project.isHome);
+	const external = projects
+		.filter((project) => !project.isHome)
+		.sort((left, right) => {
+			if (left.displayName !== right.displayName) return left.displayName < right.displayName ? -1 : 1;
+			return left.root < right.root ? -1 : left.root > right.root ? 1 : 0;
+		});
+	return [...home, ...external];
 }
 
 export interface MemoryRoutes {

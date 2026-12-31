@@ -58,7 +58,10 @@ export interface MissionHubWorkflowThread {
 	batonHolder: string | null;
 	nextSkill: string | null;
 	checks: SopWorkflowChecks;
+	/** F107: current stage bulletin feature link (moves with the workflow). */
 	featureId: string | null;
+	/** F136: persistent thread feature links (thread.featureIds ∪ bulletin.featureId). */
+	featureIds: string[];
 	lastActiveAt: number;
 	unreadCount: number;
 }

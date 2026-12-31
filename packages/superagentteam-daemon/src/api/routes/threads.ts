@@ -14,6 +14,7 @@ import type {
 import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
+import { normalizeFeatureId } from "../../domains/feature-index/index.ts";
 import { ensureProjectGovernance } from "../../domains/sop-platform/project-bootstrap.ts";
 import type { UpdateSopStageBulletinInput } from "../../domains/threads/store.ts";
 import type { ChangeBus } from "../../infrastructure/events/bus.ts";
@@ -41,6 +42,8 @@ export interface ThreadView {
 	favoritedAt?: number | null;
 	labels?: string[];
 	preferredAgents?: string[];
+	/** F136: persistent thread↔feature links. */
+	featureIds: string[];
 	parentThreadId?: string | null;
 	reportingMode?: ReportingMode;
 	declaredWorkMode?: DeclaredWorkMode;
@@ -79,6 +82,7 @@ function toView(thread: Thread, unreadCount = 0): ThreadView {
 		favoritedAt: thread.favoritedAt ?? null,
 		labels: thread.labels ?? [],
 		preferredAgents: thread.preferredAgents ?? [],
+		featureIds: thread.featureIds ?? [],
 		parentThreadId: thread.parentThreadId ?? null,
 		...(thread.reportingMode ? { reportingMode: thread.reportingMode } : {}),
 		...(thread.declaredWorkMode ? { declaredWorkMode: thread.declaredWorkMode } : {}),
@@ -409,12 +413,13 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		const hasFavorited = input.favorited !== undefined;
 		const hasLabels = input.labels !== undefined;
 		const hasPreferredAgents = input.preferredAgents !== undefined;
-		if (!hasTitle && !hasPinned && !hasFavorited && !hasLabels && !hasPreferredAgents) {
+		const hasFeatureIds = input.featureIds !== undefined;
+		if (!hasTitle && !hasPinned && !hasFavorited && !hasLabels && !hasPreferredAgents && !hasFeatureIds) {
 			return fail(
 				response,
 				400,
 				"invalid_input",
-				"at least one of title/pinned/favorited/labels/preferredAgents is required",
+				"at least one of title/pinned/favorited/labels/preferredAgents/featureIds is required",
 			);
 		}
 		if (hasTitle && (typeof input.title !== "string" || input.title.trim() === "")) {
@@ -458,6 +463,24 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 				}
 			}
 		}
+		let featureIds: string[] | undefined;
+		if (hasFeatureIds) {
+			if (!Array.isArray(input.featureIds) || input.featureIds.length > 50) {
+				return fail(response, 400, "invalid_input", "featureIds must be an array of at most 50 feature ids");
+			}
+			const normalized = new Set<string>();
+			for (const raw of input.featureIds) {
+				if (typeof raw !== "string" || raw.trim() === "") {
+					return fail(response, 400, "invalid_input", "featureIds must contain non-empty string ids");
+				}
+				const value = normalizeFeatureId(raw);
+				if (!value) {
+					return fail(response, 400, "invalid_input", `featureIds contains an invalid feature id: ${raw}`);
+				}
+				normalized.add(value);
+			}
+			featureIds = [...normalized].sort((left, right) => left.localeCompare(right));
+		}
 
 		const now = clock();
 		if (hasTitle) threads.updateTitle(threadId, (input.title as string).trim(), "user", now);
@@ -465,6 +488,7 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 		if (hasFavorited) threads.setFavorited(threadId, input.favorited as boolean, now);
 		if (labels !== undefined) threads.setThreadLabels(threadId, labels);
 		if (preferredAgents !== undefined) threads.setPreferredAgents(threadId, preferredAgents, now);
+		if (featureIds !== undefined) threads.setThreadFeatureIds(threadId, featureIds, now);
 
 		const updated = threads.get(threadId);
 		if (!updated) return fail(response, 404, "thread_not_found", `thread ${threadId} not found`);

@@ -58,6 +58,8 @@ export interface Thread {
 	declaredWorkMode?: DeclaredWorkMode;
 	/** F073: local-only thread goal injected into agent context. */
 	goal?: ThreadGoal;
+	/** F136: persistent thread↔feature links (normalized F-numbers); one thread may span multiple features. */
+	featureIds?: string[];
 	/** F089.3: explicit SOP binding; absent/null = base-only thread. */
 	sopBinding?: ThreadSopBinding;
 }

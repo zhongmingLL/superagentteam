@@ -31,6 +31,7 @@ import { threadProposalParityMigration } from "./030-thread-proposal-parity.ts";
 import { sessionHandoffNotesMigration } from "./031-session-handoff-notes.ts";
 import { votesMigration } from "./032-votes.ts";
 import { sessionSignalsMigration } from "./033-session-signals.ts";
+import { threadFeatureLinksMigration } from "./034-thread-feature-links.ts";
 
 /**
  * F018 migration unit. 0005 §4.2 defines the v1 table set; migrations are
@@ -83,6 +84,7 @@ export const F018_MIGRATIONS: readonly ControlMigration[] = [
 	sessionHandoffNotesMigration,
 	votesMigration,
 	sessionSignalsMigration,
+	threadFeatureLinksMigration,
 ];
 
 export function assertF018MigrationSet(migrations: readonly ControlMigration[]): void {

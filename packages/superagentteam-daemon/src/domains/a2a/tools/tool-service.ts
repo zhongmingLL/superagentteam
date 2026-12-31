@@ -202,6 +202,7 @@ export type A2AToolErrorCode =
 	| "sop_discussion_unavailable"
 	| "sop_gate_unknown"
 	| "sop_gate_not_authorized"
+	| "sop_gate_stale_operator_message"
 	| "feature_index_unavailable"
 	| "memory_unavailable"
 	| "session_unavailable"
@@ -1843,6 +1844,7 @@ export class A2AToolService {
 			if (!existingMessage?.extra?.sopGate) fail("pi_ext_tool_call_replay_missing");
 			return { gate: existingMessage.extra.sopGate, message: existingMessage, replayed: true };
 		}
+		const deliveredBoundary = this.deliveredContextBoundary(ctx.callerTurnExecutionId);
 
 		class GateReplayRace extends Error {}
 		const messageId = `msg:${ctx.threadId}:${now}:${randomUUID().slice(0, 8)}`;
@@ -1875,6 +1877,18 @@ export class A2AToolService {
 		let message: StoredMessage | null = null;
 		try {
 			runInTransaction(this.deps.db, () => {
+				if (deliveredBoundary !== null) {
+					const newerOperatorMessage = this.deps.messages.latestOperatorMessageAfter(
+						ctx.threadId,
+						deliveredBoundary,
+					);
+					if (newerOperatorMessage) {
+						fail(
+							"sop_gate_stale_operator_message",
+							`operator message ${newerOperatorMessage.id} (seq ${newerOperatorMessage.seq}) arrived after this turn's context boundary ${deliveredBoundary}`,
+						);
+					}
+				}
 				message = this.deps.messages.append({
 					id: messageId,
 					threadId: ctx.threadId,
@@ -1910,6 +1924,20 @@ export class A2AToolService {
 		if (!message) fail("invalid_input", "gate record was not created");
 		this.deps.changeBus?.publish(ctx.threadId, ["messages", "thread"]);
 		return { gate: record, message, replayed: false };
+	}
+
+	/**
+	 * F134: the delivered history boundary for the caller's turn. Prompt delivery writes
+	 * `invocation_attempts.delivery_boundary_seq`; gates are recorded after that point.
+	 * Missing boundary (legacy or directly constructed test turns) keeps legacy behavior.
+	 */
+	private deliveredContextBoundary(turnExecutionId: string): number | null {
+		const row = this.deps.db
+			.prepare(
+				"SELECT delivery_boundary_seq FROM invocation_attempts WHERE turn_execution_id = ? ORDER BY attempt DESC LIMIT 1",
+			)
+			.get(turnExecutionId) as { delivery_boundary_seq: number | null } | undefined;
+		return row?.delivery_boundary_seq ?? null;
 	}
 
 	private latestDiscussionParticipants(threadId: string): string[] {

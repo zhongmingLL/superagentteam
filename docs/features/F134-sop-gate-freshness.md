@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F134]
 related_features: [superagentteam/F089, superagentteam/F092, superagentteam/F108, superagentteam/F130, superagentteam/F053]
 topics: [sop, gate, freshness, operator, stale-context, acceptance]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2026-12-31
 updated: 2026-12-31
@@ -12,7 +12,7 @@ source_decision: "operator 2026-12-31：F-12 的 A 方案（gate 提交前检查
 
 # F134: SOP gate 上下文新鲜度保护 — 运行中到达的 operator 消息阻止旧 turn 落 gate
 
-> **Status: in-progress — 本地实现与验证完成，待 exact-HEAD review / CI / merge。** 来源：SuperFinaceTeam SOP 三轮 dogfood
+> **Status: implemented — PR #657 merged `259d66be3`（reviewed exact HEAD `9d44e8748`；F134 `2f6001e60` + supply-chain delta）；PR CI run `52908136252` 全绿、post-merge CI run `52909475535` success；runtime 部署 `259d66be3`（boot 357，health ready / check-write ok）。** 来源：SuperFinaceTeam SOP 三轮 dogfood
 > findings F-12。operator 明确：现有停止/steer interrupt 只是手动逃生口，gate 写入前的
 > 服务端 freshness 检查（A 方案）必须做。关联：F089（SOP 平台）、F092（gate 授权与角色）、
 > F108（review gate / verdict）、F130（review 结果回传）、F053（stop / steer interrupt）。
@@ -67,8 +67,8 @@ turn、再用新消息启动下一轮；但它们是**手动逃生口**：operat
       gate 可以重新正常记录（不是永久锁死）。
 - [x] AC-5：现有 stop / steer interrupt 语义、普通消息不抢占语义、API / tool schema
       与数据库 schema 均不变（无 migration）。
-- [ ] AC-6：targeted tests + daemon 全量回归 + `npm run check` + `build:offline` 绿；
-      非作者 exact-HEAD review 通过（本地检查已绿，待 review / CI）。
+- [x] AC-6：targeted tests + daemon 全量回归 + `npm run check` + `build:offline` 绿；
+      非作者 exact-HEAD review 通过（PR CI + post-merge CI 全绿）。
 
 ## AC-E2E
 
@@ -96,7 +96,7 @@ turn、再用新消息启动下一轮；但它们是**手动逃生口**：operat
 - [x] `record_sop_gate` 在写事务中执行 freshness 检查，错误码进入 `A2AToolErrorCode`
 - [x] 测试覆盖：stale 拦截、正常 gate、agent/system 不阻塞、replay、下一轮恢复
 - [x] 回归：targeted + daemon full + `npm run check` + `build:offline`
-- [ ] 非作者 exact-HEAD review、merge、部署/验收、BACKLOG/README 真相同步
+- [x] 非作者 exact-HEAD review、merge、部署/验收、BACKLOG/README 真相同步
 
 ## Evidence
 
@@ -114,4 +114,14 @@ turn、再用新消息启动下一轮；但它们是**手动逃生口**：operat
 - **daemon 全量**：192 files passed / 4 skipped；1250 tests passed / 5 skipped。
 - **工程检查**：`NODE_ENV=development npm run check` exit 0；`NODE_ENV=development
   npm run build:offline` exit 0（使用 `nix/model-catalog.json` pinned revision hydrate）。
-- **待补**：PR / exact-HEAD review / CI / merge / runtime 部署。
+- **Review**：砚砚 F134 代码 exact-HEAD `2f6001e60` approve（P1/P2 零，3 条 P3 放行）；
+  supply-chain delta exact-HEAD `9d44e8748` approve（`headChangeCause: ci-fix`）。
+- **PR / CI**：PR #657 merged `259d66be37918cf8a1901eb5b3a32b6dd29e092b`；PR CI run
+  `52908136252`（changes / generate / verify / tests / supply-chain / mcp-conformance /
+  e2e-browser / build-check-test）全绿；post-merge CI run `52909475535` success。
+- **Supply-chain hygiene（同 PR）**：`ws` `8.23.1 → 8.23.4`（patch-compatible），清四个
+  新 high advisories；`npm ci` + `node scripts/npm-audit.mjs` 仅剩 accepted zod；
+  `UPSTREAM.md` 已记 downstream divergence。
+- **部署验证**：runtime 更新到 `259d66be3`，bootSequence 357；`/health` ready，
+  `runtime status --check-write` ok。未将 runtime 作为首次测试靶子；行为验收由 B 层
+  test + PR/post-merge CI 覆盖。

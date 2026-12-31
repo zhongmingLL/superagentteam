@@ -193,7 +193,7 @@ updated: 2026-12-14
 | [`features/F132-thread-load-perf.md`](features/F132-thread-load-perf.md) | F132（implemented，PR #653 merged `5b054050`）：thread 打开性能优化 — `sendJson` br/gzip 压缩（≥1KB）+ `GET /api/messages?lean=1` 截断 thinking/去 tool args+result + `GET /api/messages/:id` 详情 + web 展开按需加载；4.66MB → 335KB lean → 54KB brotli |
 | [`features/F133-memory-projects-ui.md`](features/F133-memory-projects-ui.md) | F133（implemented，PR #655 merged `41c2cae7`）：Memory Hub 外部项目记忆切换 — `GET /api/memory/projects` + Memory 页项目选择器 + `projectPath` 透传（status/search/recent/items） |
 | [`features/F134-sop-gate-freshness.md`](features/F134-sop-gate-freshness.md) | F134（implemented，PR #657 merged `259d66be3`）：SOP gate 上下文新鲜度保护 — 运行中到达的 operator 消息阻止旧 turn 落 gate（F-12 A 方案） |
-| [`features/F135-prompt-order.md`](features/F135-prompt-order.md) | F135（in-progress）：当前 turn 置尾 + 最近历史窗口 — F-14 prompt 组装顺序修复（recent window + tombstone + T15 Current turn + 历史字符预算） |
+| [`features/F135-prompt-order.md`](features/F135-prompt-order.md) | F135（implemented，PR #659 merged `e6d7a40c6`）：当前 turn 置尾 + 最近历史窗口 — F-14 prompt 组装顺序修复（recent window + tombstone + T15 Current turn + 历史字符预算） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

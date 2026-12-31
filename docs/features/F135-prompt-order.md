@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F135]
 related_features: [superagentteam/F018, superagentteam/F089, superagentteam/F093, superagentteam/F134]
 topics: [context, prompt, history, cursor, sop, f-14]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-01
 updated: 2027-01-01
@@ -12,10 +12,12 @@ source_decision: "operator 2026-12-31：F-14 prompt 组装顺序问题非常大�
 
 # F135: 当前 turn 置尾 + 最近历史窗口 — F-14 prompt 组装顺序修复
 
-> **Status: in-progress。** 来源：SuperFinaceTeam SOP 三轮 dogfood findings F-14
-> （F012 / F014 / F016 复现 3 次）。operator 确认 prompt 组装顺序问题很大并立项开工。
-> 关联：F018（A2A runtime / HistoryAssembler）、F093.2（turn-context hook pipeline）、
-> F134（F-12 gate freshness）。
+> **Status: implemented — PR #659 merged `e6d7a40c6`（reviewed exact HEAD `8dff5d015`）；PR CI
+> run `53009937356` 全绿、post-merge CI run `53010547069` success；runtime 部署 `e6d7a40c6`
+> （boot 359，health ready / check-write ok）。** 来源：SuperFinaceTeam SOP 三轮 dogfood
+> findings F-14（F012 / F014 / F016 复现 3 次）。operator 确认 prompt 组装顺序问题很大并
+> 立项开工。关联：F018（A2A runtime / HistoryAssembler）、F093.2（turn-context hook
+> pipeline）、F134（F-12 gate freshness）。
 
 ## Why
 
@@ -68,7 +70,7 @@ F-14 现象：operator 发新 feature kickoff 后，architect 首轮回复「上
 - [x] AC-5：A2A wake / post_message 的旧 source（seq < cursor）仍作为 `## Current turn`
       注入且 `boundarySeq` 不回退；processing R boundary cap 语义不变。
 - [x] AC-6：existing prompt golden guard（F093.2）与 API / tool schema 不变；无 migration。
-- [ ] AC-7：targeted tests + daemon 全量回归 + `npm run check` + `build:offline` 绿；
+- [x] AC-7：targeted tests + daemon 全量回归 + `npm run check` + `build:offline` 绿；
       非作者 exact-HEAD review 通过（PR CI + post-merge CI 全绿）。
 
 ## AC-E2E
@@ -98,7 +100,7 @@ F-14 现象：operator 发新 feature kickoff 后，architect 首轮回复「上
 - [ ] `T15 Current turn` hook + pipeline 预算默认值
 - [ ] 测试：最近窗口 / F-14 复现 / A2A wake / 截断 / pipeline 末位 / count
 - [ ] 回归：targeted + daemon full + `npm run check` + `build:offline`
-- [ ] 非作者 exact-HEAD review、merge、部署 / 验收、BACKLOG / README 真相同步
+- [x] 非作者 exact-HEAD review、merge、部署 / 验收、BACKLOG / README 真相同步
 
 ## Evidence
 
@@ -130,3 +132,11 @@ F-14 现象：operator 发新 feature kickoff 后，architect 首轮回复「上
 - **工程检查**：`NODE_ENV=development npm run check` exit 0（biome 顺手改到的 6 个无关
   文件已恢复）；`NODE_ENV=development npm run build:offline` exit 0（pinned catalog
   hydrate from `nix/model-catalog.json`）。
+- **Review**：砚砚 exact-HEAD `8dff5d01521aa3e89fed0d76481b550e07398266` approve
+  （P1/P2 零，3 条 P3 放行：omitted 计数含 visibility 过滤、预算/窗口截断合并计数未单测、
+  Current turn 无字节预算——均不阻塞）。
+- **PR / CI**：PR #659 merged `e6d7a40c6d545c8c8f41bb1f53adcbd742f71172`；PR CI run
+  `53009937356`（changes / verify / tests / supply-chain / mcp-conformance / e2e-browser /
+  build-check-test）全绿；post-merge CI run `53010547069` success。
+- **部署验证**：runtime 更新到 `e6d7a40c6`，bootSequence 359；`/health` ready，
+  `runtime status --check-write` ok（daemon pid 2025610 / web pid 2025611）。

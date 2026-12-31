@@ -180,6 +180,16 @@ export class MessageStore {
 		return row.seq;
 	}
 
+	/** Latest non-deleted operator (user-authored) message strictly after a sequence boundary. */
+	latestOperatorMessageAfter(threadId: string, afterSeq: number): StoredMessage | null {
+		const row = this.db
+			.prepare(
+				"SELECT * FROM messages WHERE thread_id = ? AND seq > ? AND author_kind = 'user' AND deleted_at IS NULL ORDER BY seq DESC LIMIT 1",
+			)
+			.get(threadId, afterSeq) as MessageRow | undefined;
+		return row ? mapMessage(row) : null;
+	}
+
 	/** Ascending window after a cursor (0007 §3.5.1 read surface). */
 	getByThreadAfter(
 		threadId: string,

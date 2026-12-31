@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import type { ThreadArtifact } from "@superagentteam/shared/types";
+import type { TaskItem, ThreadArtifact } from "@superagentteam/shared/types";
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import { collectThreadArtifacts, MAX_ARTIFACT_SCAN_MESSAGES } from "../../domains/artifacts/collect.ts";
 import { sendError, sendJson } from "../http.ts";
@@ -20,6 +20,17 @@ export interface ArtifactRoutesOptions {
 
 export function createArtifactRoutes(options: ArtifactRoutesOptions): ArtifactRoutes {
 	const { runtime } = options;
+
+	function prTaskSources(tasks: readonly TaskItem[]) {
+		return tasks.map((task) => ({
+			id: task.id,
+			title: task.title,
+			subjectKey: task.subjectKey,
+			ownerAgentId: task.ownerAgentId,
+			sourceMessageId: task.sourceMessageId,
+			updatedAt: task.updatedAt,
+		}));
+	}
 
 	function handle(request: IncomingMessage, response: ServerResponse, url: URL, context: ApiRouteContext): boolean {
 		if (request.method !== "GET" || url.pathname !== ARTIFACTS_PATH) return false;
@@ -52,7 +63,17 @@ export function createArtifactRoutes(options: ArtifactRoutesOptions): ArtifactRo
 		});
 		try {
 			const messages = runtime.messages.getByThread(threadId, MAX_ARTIFACT_SCAN_MESSAGES);
-			const view = collectThreadArtifacts(messages);
+			let prTasks: TaskItem[] = [];
+			try {
+				prTasks = runtime.tasks.list(
+					threadId,
+					{ kind: "pr_tracking", limit: 100 },
+					{ userId: context.session.userId },
+				).tasks;
+			} catch {
+				prTasks = [];
+			}
+			const view = collectThreadArtifacts(messages, MAX_ARTIFACT_SCAN_MESSAGES, prTaskSources(prTasks));
 			view.scope = "thread";
 			view.threadCount = 1;
 			view.artifacts = view.artifacts.map((artifact) => ({
@@ -83,13 +104,31 @@ export function createArtifactRoutes(options: ArtifactRoutesOptions): ArtifactRo
 				createdBy: context.session.userId,
 				limit: MAX_GLOBAL_ARTIFACT_THREADS,
 			});
+			const prByThread = new Map<string, TaskItem[]>();
+			try {
+				const globalPr = runtime.tasks.listGlobal(
+					{ kind: "pr_tracking", limit: 500 },
+					{ userId: context.session.userId },
+				);
+				for (const task of globalPr.tasks) {
+					const list = prByThread.get(task.threadId);
+					if (list) list.push(task);
+					else prByThread.set(task.threadId, [task]);
+				}
+			} catch {
+				prByThread.clear();
+			}
 			const artifacts: ThreadArtifact[] = [];
 			let scannedMessages = 0;
 			let scannedThreads = 0;
 			let truncated = threads.length >= MAX_GLOBAL_ARTIFACT_THREADS;
 			for (const thread of threads) {
 				const messages = runtime.messages.getByThread(thread.id, MAX_ARTIFACT_SCAN_MESSAGES);
-				const view = collectThreadArtifacts(messages);
+				const view = collectThreadArtifacts(
+					messages,
+					MAX_ARTIFACT_SCAN_MESSAGES,
+					prTaskSources(prByThread.get(thread.id) ?? []),
+				);
 				scannedThreads += 1;
 				scannedMessages += view.scannedMessages;
 				truncated ||= view.truncated;

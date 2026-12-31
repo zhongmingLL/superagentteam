@@ -99,6 +99,16 @@ function fakeApi(): WorkspaceApi {
 			size: content.length,
 		})),
 		ackNavigate: vi.fn(async () => ({ acked: true })),
+		diff: vi.fn(async () => ({ threadId: "thread:1", changedFiles: [], diff: "", truncated: false })),
+		gitStatus: vi.fn(async () => ({
+			threadId: "thread:1",
+			branch: "main",
+			staged: [],
+			unstaged: [],
+			untracked: [],
+		})),
+		gitLog: vi.fn(async () => ({ threadId: "thread:1", commits: [] })),
+		gitShow: vi.fn(async () => ({ threadId: "thread:1", hash: "", files: [] })),
 	};
 }
 

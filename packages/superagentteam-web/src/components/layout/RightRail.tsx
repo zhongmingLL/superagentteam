@@ -14,6 +14,8 @@ import { useWorkspaceStore, type WorkspaceSurface } from "@/domains/workspace/st
 import { ObservabilityPanel } from "@/components/observability/ObservabilityPanel";
 import { SessionChainPanel } from "@/components/session/SessionChainPanel";
 import { ArtifactsPane } from "@/components/workspace/ArtifactsPane";
+import { ChangesPane } from "@/components/workspace/ChangesPane";
+import { GitPane } from "@/components/workspace/GitPane";
 import { TasksPane } from "@/components/tasks/TasksPane";
 import { WorkspaceHome } from "@/components/workspace/WorkspaceHome";
 import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
@@ -33,11 +35,6 @@ const SURFACE_LABELS: Record<WorkspaceSurface, string> = {
 	git: "Git",
 	preview: "页面预览",
 	tasks: "任务",
-};
-
-const PLACEHOLDERS: Partial<Record<WorkspaceSurface, { title: string; note: string }>> = {
-	changes: { title: "变更", note: "工作区未提交变更（待接 git diff API）" },
-	git: { title: "Git", note: "分支、提交与仓库状态（待接入）" },
 };
 
 function shortId(value: string): string {
@@ -165,8 +162,6 @@ export function RightRail({
 		window.addEventListener("mousemove", move);
 		window.addEventListener("mouseup", stop);
 	};
-
-	const placeholder = PLACEHOLDERS[activeSurface];
 
 	return (
 		<aside
@@ -297,12 +292,8 @@ export function RightRail({
 					/>
 				) : null}
 				{activeSurface === "preview" ? <PreviewPanel /> : null}
-				{placeholder ? (
-					<section className="st-workspace-placeholder" aria-label={placeholder.title}>
-						<h3>{placeholder.title}</h3>
-						<p>{placeholder.note}</p>
-					</section>
-				) : null}
+				{activeSurface === "changes" ? <ChangesPane threadId={threadId} api={workspaceApi} /> : null}
+				{activeSurface === "git" ? <GitPane threadId={threadId} api={workspaceApi} /> : null}
 			</div>
 		</aside>
 	);

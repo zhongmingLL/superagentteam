@@ -1,5 +1,5 @@
-/** F058: thread-level artifact projection derived from message rich blocks. */
-export type ThreadArtifactType = "image" | "file" | "audio" | "code" | "text";
+/** F058: thread-level artifact projection (message rich blocks + F137 PR task links). */
+export type ThreadArtifactType = "image" | "file" | "audio" | "code" | "text" | "pr";
 export type ThreadArtifactScope = "thread" | "global";
 
 export interface ThreadArtifact {

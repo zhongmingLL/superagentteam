@@ -19,6 +19,7 @@ const FILTERS: Array<{ value: ArtifactFilter; label: string }> = [
 	{ value: "audio", label: "语音" },
 	{ value: "code", label: "代码" },
 	{ value: "text", label: "文本" },
+	{ value: "pr", label: "PR" },
 ];
 
 const TYPE_LABEL: Record<ThreadArtifactType, string> = {
@@ -27,6 +28,7 @@ const TYPE_LABEL: Record<ThreadArtifactType, string> = {
 	audio: "语音",
 	code: "代码",
 	text: "文本",
+	pr: "PR",
 };
 
 const TYPE_ICON: Record<ThreadArtifactType, "image" | "file" | "audio" | "code"> = {
@@ -35,6 +37,7 @@ const TYPE_ICON: Record<ThreadArtifactType, "image" | "file" | "audio" | "code">
 	audio: "audio",
 	code: "code",
 	text: "file",
+	pr: "code",
 };
 
 function safeUrl(value: string | undefined): string | undefined {
@@ -298,6 +301,7 @@ function ArtifactDetail({
 		.filter((item): item is string => item !== undefined && item !== "")
 		.join(" · ");
 	const jumpToSource = (): void => {
+		if (artifact.sourceMessageId === "") return;
 		if (scope === "global") {
 			onOpenSource?.(artifact);
 			return;
@@ -309,7 +313,8 @@ function ArtifactDetail({
 			target.scrollIntoView({ behavior: "smooth", block: "center" });
 		}
 	};
-	const canDownload = safeUrl(artifact.url) !== undefined || artifact.text !== undefined;
+	const canDownload =
+		safeUrl(artifact.url) !== undefined || (artifact.text !== undefined && artifact.type !== "pr");
 	return (
 		<div className="st-artifact-detail-body">
 			<div className="st-artifact-actions">
@@ -366,6 +371,11 @@ function ArtifactDetail({
 				<pre className="st-artifact-code">
 					<code>{artifact.text}</code>
 				</pre>
+			) : null}
+			{artifact.type === "pr" ? (
+				<p className="st-workspace-note">
+					PR：<code>{artifact.text ?? artifact.name}</code>
+				</p>
 			) : null}
 			{meta ? <p className="st-workspace-note">{meta}</p> : null}
 		</div>

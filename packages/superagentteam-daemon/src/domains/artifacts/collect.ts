@@ -5,6 +5,16 @@ import type { StoredMessage, ThreadArtifact, ThreadArtifactsView } from "@supera
 
 export const MAX_ARTIFACT_SCAN_MESSAGES = 500;
 
+/** F137: PR-tracking task projected as a `pr` artifact (Clowder artifact aggregator parity). */
+export interface ArtifactPrTaskSource {
+	id: string;
+	title: string;
+	subjectKey: string | null;
+	ownerAgentId: string | null;
+	sourceMessageId: string | null;
+	updatedAt: number;
+}
+
 function text(value: unknown): string | undefined {
 	return typeof value === "string" && value.trim() !== "" ? value : undefined;
 }
@@ -53,6 +63,7 @@ function artifactBase(message: StoredMessage, blockId: string, index: number) {
 export function collectThreadArtifacts(
 	messages: readonly StoredMessage[],
 	scanLimit = MAX_ARTIFACT_SCAN_MESSAGES,
+	prTasks: readonly ArtifactPrTaskSource[] = [],
 ): ThreadArtifactsView {
 	const artifacts: ThreadArtifact[] = [];
 	for (const message of messages) {
@@ -122,6 +133,19 @@ export function collectThreadArtifacts(
 					break;
 			}
 		}
+	}
+	for (const task of prTasks) {
+		if (!task.subjectKey) continue;
+		const ref = task.subjectKey.replace(/^pr:/, "");
+		artifacts.push({
+			id: `${task.id}:pr`,
+			sourceMessageId: task.sourceMessageId ?? "",
+			createdAt: task.updatedAt,
+			...(task.ownerAgentId ? { agentId: task.ownerAgentId } : {}),
+			type: "pr",
+			name: task.title,
+			text: ref,
+		});
 	}
 	artifacts.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name));
 	return {

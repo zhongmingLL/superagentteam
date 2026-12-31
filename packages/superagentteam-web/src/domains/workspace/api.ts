@@ -52,6 +52,45 @@ export interface WorkspaceWriteResult {
 	size: number;
 }
 
+export interface WorkspaceChangedFileView {
+	status: string;
+	path: string;
+}
+
+export interface WorkspaceDiffView {
+	threadId: string;
+	changedFiles: WorkspaceChangedFileView[];
+	diff: string;
+	truncated: boolean;
+}
+
+export interface WorkspaceGitStatusView {
+	threadId: string;
+	branch: string;
+	staged: WorkspaceChangedFileView[];
+	unstaged: WorkspaceChangedFileView[];
+	untracked: WorkspaceChangedFileView[];
+}
+
+export interface WorkspaceGitCommitView {
+	hash: string;
+	short: string;
+	author: string;
+	date: string;
+	subject: string;
+}
+
+export interface WorkspaceGitLogView {
+	threadId: string;
+	commits: WorkspaceGitCommitView[];
+}
+
+export interface WorkspaceGitShowView {
+	threadId: string;
+	hash: string;
+	files: Array<{ path: string; summary: string }>;
+}
+
 export type WorkspaceNavigateAckStatus = "applied" | "queued" | "blocked";
 
 export interface WorkspaceApi {
@@ -74,6 +113,10 @@ export interface WorkspaceApi {
 		status: WorkspaceNavigateAckStatus,
 		reason?: string,
 	): Promise<{ acked: boolean }>;
+	diff(threadId: string, options?: { path?: string; filesOnly?: boolean }): Promise<WorkspaceDiffView>;
+	gitStatus(threadId: string): Promise<WorkspaceGitStatusView>;
+	gitLog(threadId: string, limit?: number): Promise<WorkspaceGitLogView>;
+	gitShow(threadId: string, hash: string): Promise<WorkspaceGitShowView>;
 }
 
 export function createWorkspaceApi(client: Pick<ApiClient, "get" | "post" | "put" | "delete">): WorkspaceApi {
@@ -117,6 +160,24 @@ export function createWorkspaceApi(client: Pick<ApiClient, "get" | "post" | "put
 				status,
 				...(reason !== undefined ? { reason } : {}),
 			});
+		},
+		diff(threadId, options = {}) {
+			const query = new URLSearchParams({ threadId });
+			if (options.path !== undefined) query.set("path", options.path);
+			if (options.filesOnly) query.set("view", "files");
+			return client.get<WorkspaceDiffView>(`/api/workspace/diff?${query.toString()}`);
+		},
+		gitStatus(threadId) {
+			const query = new URLSearchParams({ threadId });
+			return client.get<WorkspaceGitStatusView>(`/api/workspace/git-status?${query.toString()}`);
+		},
+		gitLog(threadId, limit = 50) {
+			const query = new URLSearchParams({ threadId, limit: String(limit) });
+			return client.get<WorkspaceGitLogView>(`/api/workspace/git-log?${query.toString()}`);
+		},
+		gitShow(threadId, hash) {
+			const query = new URLSearchParams({ threadId, hash });
+			return client.get<WorkspaceGitShowView>(`/api/workspace/git-show?${query.toString()}`);
 		},
 	};
 }

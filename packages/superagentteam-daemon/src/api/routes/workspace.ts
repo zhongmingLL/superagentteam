@@ -14,6 +14,13 @@ import {
 	type WorkspaceSearchMode,
 	writeWorkspaceText,
 } from "../../domains/workspace/files.ts";
+import {
+	collectWorkspaceDiff,
+	collectWorkspaceGitLog,
+	collectWorkspaceGitShow,
+	collectWorkspaceGitStatus,
+	WorkspaceGitError,
+} from "../../domains/workspace/git.ts";
 import type { ChangeBus, WorkspaceNavigateAck } from "../../infrastructure/events/bus.ts";
 import { HttpError, readJsonBody, sendError, sendJson } from "../http.ts";
 import type { ApiRouteContext } from "./context.ts";
@@ -22,6 +29,10 @@ const TREE_PATH = "/api/workspace/tree";
 const FILE_PATH = "/api/workspace/file";
 const RAW_PATH = "/api/workspace/file/raw";
 const SEARCH_PATH = "/api/workspace/search";
+const DIFF_PATH = "/api/workspace/diff";
+const GIT_STATUS_PATH = "/api/workspace/git-status";
+const GIT_LOG_PATH = "/api/workspace/git-log";
+const GIT_SHOW_PATH = "/api/workspace/git-show";
 const EDIT_SESSION_PATH = "/api/workspace/edit-session";
 const NAVIGATE_ACK_PATH = "/api/workspace/navigate/ack";
 const MAX_WRITE_BODY_BYTES = 1024 * 1024;
@@ -59,6 +70,38 @@ function workspaceErrorStatus(code: WorkspaceError["code"]): number {
 		case "binary_file":
 		case "media_unsupported":
 			return 422;
+	}
+}
+
+function workspaceGitErrorStatus(code: WorkspaceGitError["code"]): number {
+	switch (code) {
+		case "invalid_hash":
+			return 400;
+		case "not_a_git_repo":
+			return 409;
+		default:
+			return 500;
+	}
+}
+
+function workspaceReadKind(pathname: string): string {
+	switch (pathname) {
+		case TREE_PATH:
+			return "tree";
+		case RAW_PATH:
+			return "raw";
+		case SEARCH_PATH:
+			return "search";
+		case DIFF_PATH:
+			return "diff";
+		case GIT_STATUS_PATH:
+			return "git-status";
+		case GIT_LOG_PATH:
+			return "git-log";
+		case GIT_SHOW_PATH:
+			return "git-show";
+		default:
+			return "file";
 	}
 }
 
@@ -127,7 +170,11 @@ export function createWorkspaceRoutes(options: WorkspaceRoutesOptions): Workspac
 			(url.pathname === TREE_PATH ||
 				url.pathname === FILE_PATH ||
 				url.pathname === RAW_PATH ||
-				url.pathname === SEARCH_PATH);
+				url.pathname === SEARCH_PATH ||
+				url.pathname === DIFF_PATH ||
+				url.pathname === GIT_STATUS_PATH ||
+				url.pathname === GIT_LOG_PATH ||
+				url.pathname === GIT_SHOW_PATH);
 		const isWritePath = method === "PUT" && url.pathname === FILE_PATH;
 		const isEditSessionPath = url.pathname === EDIT_SESSION_PATH;
 		const isNavigateAckPath = url.pathname === NAVIGATE_ACK_PATH;
@@ -297,17 +344,42 @@ export function createWorkspaceRoutes(options: WorkspaceRoutesOptions): Workspac
 		const span = runtime.telemetry.startSpan("superagentteam.workspace.read", {
 			"thread.id": threadId,
 			"user.id": context.session.userId,
-			"workspace.kind":
-				url.pathname === TREE_PATH
-					? "tree"
-					: url.pathname === RAW_PATH
-						? "raw"
-						: url.pathname === SEARCH_PATH
-							? "search"
-							: "file",
+			"workspace.kind": workspaceReadKind(url.pathname),
 		});
 		try {
 			const root = resolveWorkspaceRoot(thread.projectPath);
+			if (url.pathname === DIFF_PATH) {
+				const rawPath = url.searchParams.get("path");
+				const result = await collectWorkspaceDiff(root, {
+					...(rawPath !== null && rawPath.trim() !== "" ? { path: rawPath } : {}),
+					filesOnly: url.searchParams.get("view") === "files",
+				});
+				span?.setAttribute("changed.count", result.changedFiles.length);
+				span?.setStatus("ok");
+				sendJson(response, 200, { threadId, ...result });
+				return true;
+			}
+			if (url.pathname === GIT_STATUS_PATH) {
+				const status = await collectWorkspaceGitStatus(root);
+				span?.setStatus("ok");
+				sendJson(response, 200, { threadId, ...status });
+				return true;
+			}
+			if (url.pathname === GIT_LOG_PATH) {
+				const limitRaw = Number(url.searchParams.get("limit") ?? "50");
+				const commits = await collectWorkspaceGitLog(root, Number.isFinite(limitRaw) ? limitRaw : 50);
+				span?.setStatus("ok");
+				sendJson(response, 200, { threadId, commits });
+				return true;
+			}
+			if (url.pathname === GIT_SHOW_PATH) {
+				const hash = (url.searchParams.get("hash") ?? "").trim();
+				if (hash === "") return fail(response, 400, "invalid_input", "hash is required");
+				const files = await collectWorkspaceGitShow(root, hash);
+				span?.setStatus("ok");
+				sendJson(response, 200, { threadId, hash, files });
+				return true;
+			}
 			if (url.pathname === TREE_PATH) {
 				const depth = parseDepth(url.searchParams.get("depth"));
 				if (depth === null) {
@@ -353,6 +425,10 @@ export function createWorkspaceRoutes(options: WorkspaceRoutesOptions): Workspac
 			response.end(media.bytes);
 			return true;
 		} catch (error) {
+			if (error instanceof WorkspaceGitError) {
+				span?.setStatus("error", error.code);
+				return fail(response, workspaceGitErrorStatus(error.code), error.code, error.message);
+			}
 			if (error instanceof WorkspaceError) {
 				span?.setStatus("error", error.code);
 				return fail(response, workspaceErrorStatus(error.code), error.code, error.message);

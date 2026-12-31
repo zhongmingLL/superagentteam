@@ -7,7 +7,7 @@ import { formatRelative } from "@/lib/time";
 export function MissionHubWorkflowList({ project }: { project: MissionHubProject }) {
 	const unlinkedIds = new Set(project.unlinkedWorkflowThreads.map((thread) => thread.threadId));
 	const recentThreads = project.recentThreads.filter((thread) => !unlinkedIds.has(thread.threadId));
-	const hasUnavailableLinked = project.unlinkedWorkflowThreads.some((thread) => thread.featureId !== null);
+	const hasUnavailableLinked = project.unlinkedWorkflowThreads.some((thread) => thread.featureIds.length > 0);
 	return (
 		<div className="st-mission-workflows">
 			{project.unlinkedWorkflowThreads.length > 0 ? (

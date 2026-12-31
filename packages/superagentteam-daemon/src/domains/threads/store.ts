@@ -90,6 +90,7 @@ interface ThreadRow {
 	pinned_at: number | null;
 	favorited_at: number | null;
 	preferred_agents_json: string;
+	feature_ids_json: string | null;
 	parent_thread_id: string | null;
 	reporting_mode: string | null;
 	declared_work_mode: string | null;
@@ -142,6 +143,24 @@ function parseGoal(raw: string | null): ThreadGoal | undefined {
 		// Malformed legacy value: treat as no goal.
 	}
 	return undefined;
+}
+
+/** F136: parse persisted thread↔feature links; normalized, deduped, sorted. */
+function parseFeatureIds(raw: string | null | undefined): string[] {
+	if (raw === null || raw === undefined) return [];
+	try {
+		const value = JSON.parse(raw) as unknown;
+		if (!Array.isArray(value)) return [];
+		const ids = new Set<string>();
+		for (const item of value) {
+			if (typeof item !== "string") continue;
+			const normalized = normalizeFeatureId(item);
+			if (normalized) ids.add(normalized);
+		}
+		return [...ids].sort((left, right) => left.localeCompare(right));
+	} catch {
+		return [];
+	}
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -259,6 +278,7 @@ function parseSopBinding(raw: string | null): ThreadSopBinding | undefined {
 function mapThread(row: ThreadRow, participants: string[], labels: string[] = []): Thread {
 	const goal = parseGoal(row.goal_json);
 	const sopBinding = parseSopBinding(row.sop_binding_json);
+	const featureIds = parseFeatureIds(row.feature_ids_json);
 	return {
 		id: row.id,
 		projectPath: row.project_path,
@@ -277,6 +297,7 @@ function mapThread(row: ThreadRow, participants: string[], labels: string[] = []
 		...(row.reporting_mode ? { reportingMode: row.reporting_mode as ReportingMode } : {}),
 		...(row.declared_work_mode ? { declaredWorkMode: row.declared_work_mode as DeclaredWorkMode } : {}),
 		...(goal ? { goal } : {}),
+		...(featureIds.length > 0 ? { featureIds } : {}),
 		...(sopBinding ? { sopBinding } : {}),
 		deletedAt: row.deleted_at,
 	};
@@ -498,6 +519,25 @@ export class ThreadStore {
 		);
 	}
 
+	/**
+	 * F136: replace the persistent thread↔feature links. Inputs accept
+	 * `F123` / `superagentteam/F123`; invalid values are dropped; the stored
+	 * set is normalized, deduped and sorted. Empty clears the links.
+	 */
+	setThreadFeatureIds(id: string, featureIds: readonly string[], now: number): Thread | null {
+		const normalized = new Set<string>();
+		for (const raw of featureIds) {
+			const value = normalizeFeatureId(raw);
+			if (value) normalized.add(value);
+		}
+		const stored = [...normalized].sort((left, right) => left.localeCompare(right));
+		const changed =
+			this.db
+				.prepare("UPDATE threads SET feature_ids_json = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
+				.run(stored.length > 0 ? JSON.stringify(stored) : null, now, id).changes > 0;
+		return changed ? this.get(id) : null;
+	}
+
 	/** F073: set/replace the local-only goal; revision increments per write. */
 	setGoal(
 		id: string,
@@ -552,8 +592,8 @@ export class ThreadStore {
 		this.db.exec("BEGIN IMMEDIATE");
 		try {
 			const row = this.db
-				.prepare("SELECT sop_binding_json FROM threads WHERE id = ? AND deleted_at IS NULL")
-				.get(id) as { sop_binding_json: string | null } | undefined;
+				.prepare("SELECT sop_binding_json, feature_ids_json FROM threads WHERE id = ? AND deleted_at IS NULL")
+				.get(id) as { sop_binding_json: string | null; feature_ids_json: string | null } | undefined;
 			if (!row) {
 				this.db.exec("ROLLBACK");
 				return { outcome: "not_found" };
@@ -596,6 +636,16 @@ export class ThreadStore {
 			} else {
 				nextFeatureId = current?.featureId;
 			}
+			// F136: the bulletin featureId moves with the stage, but every feature the
+			// thread ever linked stays in the persistent `feature_ids_json` set.
+			const currentFeatureIds = parseFeatureIds(row.feature_ids_json);
+			const linkedFeatureId =
+				typeof nextFeatureId === "string" ? (normalizeFeatureId(nextFeatureId) ?? nextFeatureId) : null;
+			const nextFeatureIds =
+				linkedFeatureId !== null && !currentFeatureIds.includes(linkedFeatureId)
+					? [...currentFeatureIds, linkedFeatureId].sort((left, right) => left.localeCompare(right))
+					: currentFeatureIds;
+			const nextFeatureIdsJson = nextFeatureIds.length > 0 ? JSON.stringify(nextFeatureIds) : null;
 			const bulletin: ThreadSopStageBulletin = {
 				stage,
 				version: (current?.version ?? 0) + 1,
@@ -618,8 +668,10 @@ export class ThreadStore {
 			const nextBinding: ThreadSopBinding = { ...binding, bulletin };
 			const changed =
 				this.db
-					.prepare("UPDATE threads SET sop_binding_json = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
-					.run(JSON.stringify(nextBinding), now, id).changes > 0;
+					.prepare(
+						"UPDATE threads SET sop_binding_json = ?, feature_ids_json = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+					)
+					.run(JSON.stringify(nextBinding), nextFeatureIdsJson, now, id).changes > 0;
 			if (!changed) {
 				this.db.exec("ROLLBACK");
 				return { outcome: "not_found" };

@@ -78,6 +78,14 @@ function toWorkflowThread(item: ThreadListItem): MissionHubWorkflowThread {
 	const bulletin = activeBinding(thread)?.bulletin;
 	const rawFeatureId = bulletin?.featureId ?? null;
 	const featureId = rawFeatureId ? (normalizeFeatureId(rawFeatureId) ?? rawFeatureId) : null;
+	// F136: persistent thread↔feature links, unioned with the current bulletin
+	// featureId (legacy fallback for pre-F136 rows without feature_ids_json).
+	const linked = new Set<string>();
+	for (const raw of [...(thread.featureIds ?? []), ...(featureId ? [featureId] : [])]) {
+		const normalized = normalizeFeatureId(raw) ?? raw;
+		if (normalized) linked.add(normalized);
+	}
+	const featureIds = [...linked].sort((left, right) => left.localeCompare(right));
 	return {
 		threadId: thread.id,
 		title: titleOf(thread),
@@ -88,6 +96,7 @@ function toWorkflowThread(item: ThreadListItem): MissionHubWorkflowThread {
 		nextSkill: bulletin?.nextSkill ?? null,
 		checks: materializeWorkflowChecks(bulletin?.checks),
 		featureId,
+		featureIds,
 		lastActiveAt: thread.lastActiveAt,
 		unreadCount: item.unreadCount,
 	};
@@ -162,7 +171,7 @@ export function buildMissionHubView(deps: MissionHubOverviewDeps, userId: string
 			featureTruncated: featureResult.truncated,
 			featureError: featureResult.error,
 			unlinkedWorkflowThreads: projectWorkflowThreads.filter(
-				(thread) => thread.featureId === null || !representedFeatureIds.has(thread.featureId),
+				(thread) => !thread.featureIds.some((id) => representedFeatureIds.has(id)),
 			),
 			recentThreads: rows.slice().sort(compareRecency).slice(0, limits.recentThreadsPerProject).map(toRecentThread),
 		});

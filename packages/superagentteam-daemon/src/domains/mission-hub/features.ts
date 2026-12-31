@@ -37,10 +37,15 @@ export function readProjectFeatures(
 ): ProjectFeatureResult {
 	const threadsByFeature = new Map<string, MissionHubWorkflowThread[]>();
 	for (const thread of workflowThreads) {
-		if (!thread.featureId) continue;
-		const list = threadsByFeature.get(thread.featureId);
-		if (list) list.push(thread);
-		else threadsByFeature.set(thread.featureId, [thread]);
+		// F136: link the thread under every feature it carries; legacy rows fall back
+		// to the single stage-bulletin featureId.
+		const ids =
+			thread.featureIds.length > 0 ? thread.featureIds : thread.featureId !== null ? [thread.featureId] : [];
+		for (const featureId of new Set(ids)) {
+			const list = threadsByFeature.get(featureId);
+			if (list) list.push(thread);
+			else threadsByFeature.set(featureId, [thread]);
+		}
 	}
 	let index: FeatureIndexResult;
 	try {

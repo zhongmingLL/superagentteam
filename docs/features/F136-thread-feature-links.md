@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F136]
 related_features: [superagentteam/F125, superagentteam/F107, superagentteam/F089]
 topics: [mission-hub, thread, feature, association, sop]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-01
 updated: 2027-01-01
@@ -12,9 +12,12 @@ source_decision: "operator 2026-12-31：选 A 方案（对齐 Clowder 语义）�
 
 # F136: 持久 thread↔feature 关联 — thread.featureIds + Mission Hub 按它显示
 
-> **Status: in-progress。** 来源：operator 2026-12-31 指出 SuperFinaceTeam 在
-> Mission Hub 的 feature 没有关联 thread；确认根因是 SAT 只有 active
-> `sopBinding.bulletin.featureId`（单值、会被下一 feature 覆盖），没有持久
+> **Status: implemented — PR #661 merged `8b56e5f30`（reviewed exact HEAD `c8c227627`）；PR CI
+> run `53013046226` 全绿、post-merge CI run `53013672268` success；runtime 部署 `8b56e5f30`
+> （boot 361，health ready / check-write ok）；SuperFinaceTeam thread 已回填
+> `featureIds = F001..F017`（Mission Hub 17/17 feature 关联）。** 来源：operator 2026-12-31
+> 指出 SuperFinaceTeam 在 Mission Hub 的 feature 没有关联 thread；确认根因是 SAT 只有
+> active `sopBinding.bulletin.featureId`（单值、会被下一 feature 覆盖），没有持久
 > thread↔feature 关系。operator 拍板 A 方案（对齐 Clowder 0..N 语义）。
 > 关联：F125（Mission Hub）、F107（stage bulletin / featureId）、F089（SOP binding）。
 
@@ -59,7 +62,7 @@ source_decision: "operator 2026-12-31：选 A 方案（对齐 Clowder 语义）�
       显示该 thread；一个 feature 多 thread → 都显示；legacy bulletin-only 仍兼容；
       `unlinkedWorkflowThreads` 不含已关联 thread。
 - [x] AC-5：Web MissionHubWorkflowList「未关联」判定用 featureIds；既有 web 测试绿。
-- [ ] AC-6：无 API 破坏性变化（新增可选字段）；migration 可 up/down；targeted + daemon 全量 +
+- [x] AC-6：无 API 破坏性变化（新增可选字段）；migration 可 up/down；targeted + daemon 全量 +
       `npm run check` + `build:offline` 绿；非作者 exact-HEAD review 通过。
 
 ## AC-E2E
@@ -84,7 +87,7 @@ source_decision: "operator 2026-12-31：选 A 方案（对齐 Clowder 语义）�
 - [x] PATCH /api/threads/:id featureIds
 - [x] Mission Hub overview/features 按 featureIds 分组 + legacy fallback + web
 - [x] 测试 RED→GREEN；回归；`check` + `build:offline`
-- [ ] 非作者 exact-HEAD review、merge、部署、回填 SuperFinaceTeam、closeout
+- [x] 非作者 exact-HEAD review、merge、部署、回填 SuperFinaceTeam、closeout
 
 ## Evidence
 
@@ -117,3 +120,16 @@ source_decision: "operator 2026-12-31：选 A 方案（对齐 Clowder 语义）�
   194 files passed / 4 skipped，1266 tests passed / 5 skipped，exit 0。
 - **工程检查**：`NODE_ENV=development npm run check` exit 0（biome 顺手改到的 6 个无关文件
   已恢复）；`NODE_ENV=development npm run build:offline` exit 0。
+- **Review**：砚砚 exact-HEAD `c8c227627af7830bdf93efea7b33cec71a38b06b` approve
+  （P1/P2 零；3 条 P3 放行：PATCH 与 bulletin append 并发无互斥、feature 多 thread 未上限、
+  PATCH 不校验 feature index 存在性）。
+- **PR / CI**：PR #661 merged `8b56e5f30a939565ab5e89700575849bcec716d6`；PR CI run
+  `53013046226`（changes / verify / tests / supply-chain / mcp-conformance / e2e-browser /
+  build-check-test）全绿；post-merge CI run `53013672268` success。注：首次 PR CI
+  `53012782208` 的 verify 用了创建时旧 PR body（E2E-U 带注释）；修正 body 后 close/reopen
+  触发 `53013046226` 全绿。
+- **部署与回填**：runtime 更新到 `8b56e5f30`，bootSequence 361；`/health` ready，
+  `runtime status --check-write` ok；migration 034 已应用（`f018_schema_migrations` v34）。
+  `PATCH /api/threads/thread:5b31fd4bd77066ece8aa6da3ad6f7692 {featureIds: F001..F017}` → 200；
+  Mission Hub 实测 `SuperFinaceTeam`：17/17 feature 均关联该 thread，`unlinkedWorkflowThreads`
+  为空。

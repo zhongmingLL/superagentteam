@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F137]
 related_features: [superagentteam/F058, superagentteam/F083, superagentteam/F121]
 topics: [workspace, git, diff, artifacts, changes]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-01
 updated: 2027-01-01
@@ -12,7 +12,11 @@ source_decision: "operator 2026-12-31（task 2）：SuperFinaceTeam 开发 threa
 
 # F137: Workspace「变更 / Git」面 + 产物补 PR 来源（参考 Clowder）
 
-> **Status: in-progress。** 来源：operator 2026-12-31 task 2。检查结论：
+> **Status: implemented — PR #663 merged `0a363dcc9`（reviewed exact HEAD `6ae8a3379`）；PR CI
+> run `53015482467` 全绿、post-merge CI run `53016119268` success；runtime 部署 `0a363dcc9`
+> （boot 362，health ready / check-write ok）；实测 SuperFinaceTeam thread：git-status
+> `main`（clean）、git-log 5 commits、产物 1 个 `pr` artifact。** 来源：operator 2026-12-31
+> task 2。检查结论：
 > - **变更 / Git**：Web `WorkspaceHome` 有卡片，但 `RightRail` 里只有占位符
 >   （「工作区未提交变更（待接 git diff API）」/「分支、提交与仓库状态（待接入）」），
 >   daemon 无 `/api/workspace/diff` / git 路由 → **未实现**，本次参考 Clowder 实现。
@@ -67,7 +71,7 @@ source_decision: "operator 2026-12-31（task 2）：SuperFinaceTeam 开发 threa
       `RightRail` 不再显示 changes/git 占位符。
 - [x] AC-4：thread 产物包含 `pr_tracking` 任务（type `pr`）；rich-block 既有行为不变；
       ArtifactsPane 支持 `pr` 过滤/展示。
-- [ ] AC-5：targeted + daemon 全量 + web 测试 + `npm run check` + `build:offline` 绿；
+- [x] AC-5：targeted + daemon 全量 + web 测试 + `npm run check` + `build:offline` 绿；
       非作者 exact-HEAD review 通过；部署后实测 SuperFinaceTeam thread 三面非空。
 
 ## AC-E2E
@@ -91,7 +95,7 @@ source_decision: "operator 2026-12-31（task 2）：SuperFinaceTeam 开发 threa
 - [x] 产物 PR 任务来源 + `ThreadArtifactType` `pr`
 - [x] web ChangesPane / GitPane / RightRail / ArtifactsPane
 - [x] 测试 RED→GREEN；回归；check + build
-- [ ] 非作者 review、merge、部署验收、closeout
+- [x] 非作者 review、merge、部署验收、closeout
 
 ## Evidence
 
@@ -121,3 +125,13 @@ source_decision: "operator 2026-12-31（task 2）：SuperFinaceTeam 开发 threa
   web `457 passed`。
 - **工程检查**：`NODE_ENV=development npm run check` exit 0（biome 顺手改到的 6 个无关文件
   已恢复）；`NODE_ENV=development npm run build:offline` exit 0。
+- **Review**：砚砚 exact-HEAD `6ae8a337973dd7693d5ddde51098e599b0932b90` approve
+  （P1/P2 零；3 条 P3 放行：rename 源路径不进列表但 diff 删除行可能含旧名、`git diff` 双段
+  回退对 intent-to-add 可能双计、pr 产物用 task.updatedAt）。
+- **PR / CI**：PR #663 merged `0a363dcc9c61138dca420974fc24a32485fac65f`；PR CI run
+  `53015482467` 全绿；post-merge CI run `53016119268` success。
+- **部署与实测**：runtime 更新到 `0a363dcc9`，bootSequence 362；`/health` ready，
+  `runtime status --check-write` ok。线上探测 SuperFinaceTeam thread
+  `thread:5b31fd4bd77066ece8aa6da3ad6f7692`：`git-status` branch=main（staged/unstaged/
+  untracked 均 0——工作区确实 clean）、`git-log` 5 commits（最新 `8847894`）、
+  `/api/thread-artifacts` 1 个 `pr` artifact（`pr:zhongmingLL/SuperFinaceTeam#2`）。

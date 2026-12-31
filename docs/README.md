@@ -195,7 +195,7 @@ updated: 2026-12-14
 | [`features/F134-sop-gate-freshness.md`](features/F134-sop-gate-freshness.md) | F134（implemented，PR #657 merged `259d66be3`）：SOP gate 上下文新鲜度保护 — 运行中到达的 operator 消息阻止旧 turn 落 gate（F-12 A 方案） |
 | [`features/F135-prompt-order.md`](features/F135-prompt-order.md) | F135（implemented，PR #659 merged `e6d7a40c6`）：当前 turn 置尾 + 最近历史窗口 — F-14 prompt 组装顺序修复（recent window + tombstone + T15 Current turn + 历史字符预算） |
 | [`features/F136-thread-feature-links.md`](features/F136-thread-feature-links.md) | F136（implemented，PR #661 merged `8b56e5f30`）：持久 thread↔feature 关联 — thread.featureIds + Mission Hub 按它显示（多 feature 共用 thread / 一 feature 多 thread） |
-| [`features/F137-workspace-git-changes.md`](features/F137-workspace-git-changes.md) | F137（in-progress）：Workspace「变更 / Git」面 + 产物补 PR 来源 — 参考 Clowder 实现 workspace diff/git 路由与面板 |
+| [`features/F137-workspace-git-changes.md`](features/F137-workspace-git-changes.md) | F137（implemented，PR #663 merged `0a363dcc9`）：Workspace「变更 / Git」面 + 产物补 PR 来源 — 参考 Clowder 实现 workspace diff/git 路由与面板 |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

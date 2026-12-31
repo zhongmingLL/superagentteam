@@ -362,7 +362,10 @@ describe("HistoryAssembler (0007 §3.5.1)", () => {
 			upToSeq: 2,
 			includeSourceMessageId: source.id,
 		});
-		expect(withSource?.rows.map((row) => row.seq)).toEqual([source.seq]);
+		// F135: the trigger below the cursor is separated from history rows (it
+		// renders as `## Current turn`); the ack boundary must not rewind.
+		expect(withSource?.rows).toHaveLength(0);
+		expect(withSource?.source?.seq).toBe(source.seq);
 		expect(withSource?.boundarySeq).toBe(4);
 	});
 
@@ -581,19 +584,25 @@ describe("round-1 review fixes (P3)", () => {
 		expect(next.seq).toBe(1);
 	});
 
-	it("buildThreadPrompt marks a maxChars truncation", () => {
+	it("buildThreadPrompt keeps the newest rows and marks a maxChars truncation", () => {
 		const w = makeWorld();
 		for (let i = 0; i < 5; i += 1) appendMsg(w.messages, { content: `message-body-${i}-padding-padding-padding` });
 		const thread = w.threads.get("t1")!;
-		const prompt = buildThreadPrompt({
+		const rows = w.messages.getByThread("t1", 10);
+		const full = buildThreadPrompt({
 			thread,
 			participants: ["a1"],
-			rows: w.messages.getByThread("t1", 10),
+			rows,
 			selfAgentId: "a1",
-			maxChars: 220,
 		});
+		// F135: budget fits the prefix + the newest message, not the older ones.
+		const prefixEnd = full.indexOf("## Recent messages");
+		const lastLine = full.slice(full.indexOf("[seq 5]"));
+		const maxChars = prefixEnd + "## Recent messages\n".length + lastLine.length + 10;
+		const prompt = buildThreadPrompt({ thread, participants: ["a1"], rows, selfAgentId: "a1", maxChars });
 		expect(prompt).toContain("…(truncated");
-		expect(prompt).not.toContain("message-body-4");
+		expect(prompt).toContain("message-body-4");
+		expect(prompt).not.toContain("message-body-0");
 	});
 });
 

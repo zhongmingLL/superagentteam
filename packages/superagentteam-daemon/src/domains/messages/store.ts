@@ -240,6 +240,16 @@ export class MessageStore {
 		return rows.map(mapMessage).reverse();
 	}
 
+	/** F135: count non-deleted messages in (afterSeq, upToSeq] for recent-window omission accounting. */
+	countByThreadRange(threadId: string, afterSeq: number, upToSeq: number): number {
+		const row = this.db
+			.prepare(
+				"SELECT COUNT(*) AS n FROM messages WHERE thread_id = ? AND seq > ? AND seq <= ? AND deleted_at IS NULL",
+			)
+			.get(threadId, afterSeq, upToSeq) as { n: number };
+		return row.n;
+	}
+
 	/** Ascending window strictly before a seq (thread_context older-window read). */
 	getByThreadBefore(
 		threadId: string,

@@ -407,7 +407,7 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 					userId: prepared.userId,
 					stageHint: sopTurnPlan?.trace.stageHint ?? null,
 					...(tasks !== undefined ? { tasks } : {}),
-					windowRows: window.rows,
+					windowRows: window.source ? [...window.rows, window.source] : window.rows,
 				});
 				if (cue) memoryCuesBlock = cue.block;
 			} catch (error) {
@@ -498,7 +498,9 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			agent_id: prepared.agentId,
 			mode: window.mode,
 			boundary_seq: window.boundarySeq,
-			row_count: window.rows.length,
+			// F135: rows exclude the trigger (`window.source`), which is delivered as
+			// the final `## Current turn` block; keep row_count as delivered messages.
+			row_count: window.rows.length + (window.source ? 1 : 0),
 			system_prompt_revision: turnContextPlan.systemPromptRevision,
 			turn_context_plan_hash: turnContextPlan.trace.planHash,
 			turn_context_hooks_fired: turnContextPlan.trace.stages.reduce(

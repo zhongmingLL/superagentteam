@@ -32,7 +32,7 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 | system prompt shell | pi coding-agent | 默认 system prompt + `<available_skills>`（SKILL.md frontmatter） |
 | SAT L0 | `domains/system-prompt/builder.ts`（F091/F093）+ `assets/l0/*.md` 模板（F094；见 0024） | per `(thread, agent)` identity / handles / agent profile / active SOP role + invariants / lead+pins / governance / A2A + optional stage；经 `--append-system-prompt` |
 | SOP slice | `domains/sop-platform/sop-turn-plan.ts` → turn hooks T4–T7 | SOP header + stage bulletin + `docs/sop/<slug>.md` + workflow hints；F093.1 起 role base prompt / agent overlay 上移 L0，不再重复 |
-| thread prompt | `domains/context/assembler.ts` → turn hooks T1/T2/T3/T8 | `buildThreadPromptSections` 输出 header / thread roster（participants + lead/pins）/ goal / history 块 |
+| thread prompt | `domains/context/assembler.ts` → turn hooks T1/T2/T3/T8/T15 | `buildThreadPromptSections` 输出 header / thread roster（participants + lead/pins）/ goal / history 块 / 末尾 `## Current turn` 块（F135：trigger 消息不进 history） |
 | task snapshot | `domains/tasks/snapshot.ts` → turn hook T10 | 当前 thread 的持久任务摘要（F095.5）；仅做只读上下文，不触达 gate / 球权 / 调度 |
 | memory cues | `domains/memory/turn-cues.ts` → turn hook T11 | 有界历史证据指针（F109.3）；只读 memory.db + control 过滤；不自动下结论 |
 | prior responses / skill plan | turn hooks T9 / X1 | T9 渲染同轮串行前序回复；X1 是 skill plan side output，不占正文 |
@@ -42,8 +42,13 @@ source_decision: "operator 2026-12-13：先按 Clowder 的 hook 思路设计 SAT
 最终 user prompt（`domains/turn-context/pipeline.ts`，`route.ts` 只做数据查询与附件收集）：
 
 ```text
-turn prompt blocks (T4–T7 → T1/T2/T3/T10/T11/T8 → T9) joined by "\n\n" + trailing "\n"
+turn prompt blocks (T4–T7 → T1/T2/T3/T10/T11/T12/T13/T8 → T9 → T15) joined by "\n\n" + trailing "\n"
 ```
+
+> **F135 note（2026-12-31）：** `T15 Current turn`（order 950）把本轮 trigger 消息
+> （`HistoryWindow.source`）渲染成 prompt 最后一个块；`## Recent messages` 只放
+> history rows（最近窗口），顶部可带省略 tombstone。无 source 时 T15 skipped，prompt
+> 字节与 F093.2 布局一致。
 
 历史缺口（F093.2 前）与处置：
 
@@ -124,6 +129,7 @@ packages/superagentteam-daemon/src/domains/turn-context/
 | `T10` | turn | 750 | current thread task snapshot（F095.5 / F095.7 / F096；仅 work 任务；blocked + ≥3d stale 提醒；无任务时 skipped `no_tasks`） | false |
 | `T8` | turn | 800 | thread history window | true |
 | `T9` | turn | 900 | prior serial responses | false |
+| `T15` | turn | 950 | current turn trigger（F135：`## Current turn`，prompt 最后一块；无 source 时 skipped `no_current_turn`） | false |
 | `X1` | turn | 1000 | skill plan（side output，不渲染正文） | false |
 
 排序理由：

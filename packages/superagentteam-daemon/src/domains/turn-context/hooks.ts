@@ -267,6 +267,20 @@ export const V1_TURN_CONTEXT_HOOKS: readonly TurnContextHook[] = [
 		},
 	},
 	{
+		id: "T15",
+		name: "Current turn",
+		stage: "turn",
+		order: 950,
+		required: false,
+		enabled: true,
+		kind: "prompt",
+		classification: READONLY_CONTEXT,
+		resolve: (runtime) => {
+			const content = runtime.threadSections.currentTurn;
+			return content ? { status: "fired", content } : { status: "skipped", reasonCode: "no_current_turn" };
+		},
+	},
+	{
 		id: "X1",
 		name: "Skill plan",
 		stage: "turn",

@@ -1617,26 +1617,42 @@ interface AgentReadState {
 | `getCursor` / `ackCursor` + `ackSeenCursor` / `ackMentionCursor` | `get` / `ack` / `rewind` | v1 只做 delivery cursor；seen/mention 是 v2 |
 | 单调 CAS + canonicalizer/Redis fallback | SQLite `max(delivery_cursor, seq)` CAS | 存储适配；`rewind` 只给 reset |
 
-**加载**
+**加载（F135 最近窗口）**
 
 ```text
 bootstrap（没有 read state）:
-  rows = messages.getByThread(threadId, BOOTSTRAP_WINDOW)   // 最近 N 条，默认 200
-  boundarySeq = rows 的可见边界（见下方 processing R 规则；通常是 thread tail）
-  return { mode: 'bootstrap', rows, boundarySeq }            // 不 ack
+  rows = messages.getByThreadRangeRecent(threadId, 0, upToSeq ?? tail, BOOTSTRAP_WINDOW)
+         // [1, upToSeq] 里最近 N 条，默认 200
+  omittedEarlier = 窗口之前被跳过的未删除消息数 + 窗口起始 seq（> 0 时）
+  boundarySeq = 窗口边界（见下方 processing R 规则）
+  return { mode: 'bootstrap', rows, boundarySeq, omittedEarlier? }   // 不 ack
 
 normal:
   cursor = agentReadState.deliveryCursor ?? 0
-  rows = messages.getByThreadAfter(threadId, cursor, BOOTSTRAP_WINDOW)
+  rows = messages.getByThreadRangeRecent(threadId, cursor + 1, upToSeq ?? tail, BOOTSTRAP_WINDOW)
+         // (cursor, upToSeq] 里最近 N 条（不是最早 N 条）
   filter:
     - response message → broadcast；默认排除自己刚写的 response
     - input message 有 targetAgentIds → 仅包含本 agent 的
     - 否则 input lifecycle.dispatchRefs 有 agent targets → 仅这些 agent
     - 都没有 → broadcast/system
-  build prompt from rows（token budget 内）
-  boundarySeq = rows 的可见边界（见下方 processing R 规则）
-  return { mode: 'incremental', rows, boundarySeq }          // 不 ack
+  trigger = includeSourceMessageId（不放进 rows）
+  build prompt：history rows + 末尾 `## Current turn`（trigger）
+  boundarySeq = 窗口边界（见下方 processing R 规则；不因 trigger 低于 cursor 回退）
+  return { mode: 'incremental', rows, boundarySeq, source?, omittedEarlier? }   // 不 ack
 ```
+
+- **F135 最近窗口**：旧实现增量模式取 `getByThreadAfter(cursor, N)` = cursor 之后**最早**
+  N 条；未读积压超过窗口时本轮 trigger 被挤出窗口，旧 `rows = [source, ...rows]` 把它
+  prepend 到历史块最前（F-14）。现在取最近 N 条，跳过更早未读；跳过的消息数与窗口起始
+  seq 写入 `omittedEarlier`，prompt 在 `## Recent messages` 顶部显示 tombstone，并指引
+  `superagentteam_thread_context(cursor: "seq:N")` 回读。
+- **F135 当前 turn 置尾**：trigger（`source`）不再混入 history rows，由 turn-context
+  hook `T15 Current turn` 渲染在 prompt 最末位（T9 之后）；无 source 时 prompt 与旧布局
+  字节一致。
+- **F135 历史预算**：`runTurnContextPipeline` 默认以 `agent.contextWindow` 推导 thread
+  prompt 字符预算（`contextWindow` chars ≈ 25% 窗口 @ 4 chars/token，下限 20k），超预算
+  时从最新消息往回保留（旧实现保留最旧），省略条数并入同一条 tombstone。
 
 **Trigger snapshot（F045）**
 
@@ -1646,7 +1662,8 @@ history 窗口由 queue source 固定，不是每个 target 各自取 thread tai
   target 装配 context 时使用同一个触发 seq；同批 sibling 的 response 不在窗口内。
 - `includeSourceMessageId = queue entry 的 source message id`。A2A hop 的源消息 seq
   可能已低于目标 agent 的 delivery cursor（目标先消费了更晚的消息）；此时仍把源消息
-  作为本轮 trigger 注入窗口，而不是返回空窗口。
+  作为本轮 trigger（F135：`## Current turn` 渲染在 prompt 末尾，不进 history rows），
+  而不是返回空窗口。
 - 源消息仍受 visibility / deleted 守卫；注入不是 rewind：`boundarySeq` 不低于当前
   cursor，ack 仍是单调 CAS。
 - 源消息注入不改变“已消费”含义：窗口里其它高于 cursor 的消息照常由后续 turn 消费。

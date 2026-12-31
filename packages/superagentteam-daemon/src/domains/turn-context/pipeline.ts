@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { canonicalJson } from "../../infrastructure/canonical-json.ts";
-import { buildThreadPromptSections } from "../context/assembler.ts";
+import { buildThreadPromptSections, historyPromptBudgetChars } from "../context/assembler.ts";
 import { buildSystemPrompt } from "../system-prompt/builder.ts";
 import { resolveThreadToolLoadout } from "../workers/tool-loadout.ts";
 import { V1_REQUIRED_TURN_CONTEXT_HOOK_IDS, V1_TURN_CONTEXT_HOOKS } from "./hooks.ts";
@@ -170,7 +170,9 @@ export function runTurnContextPipeline(
 		rows: input.window.rows,
 		selfAgentId: input.agent.id,
 		knownAgents: input.knownAgents,
-		...(input.maxChars !== undefined ? { maxChars: input.maxChars } : {}),
+		...(input.window.source ? { sourceMessage: input.window.source } : {}),
+		...(input.window.omittedEarlier ? { omittedEarlier: input.window.omittedEarlier } : {}),
+		maxChars: input.maxChars ?? historyPromptBudgetChars(input.agent.contextWindow),
 	});
 	const runtime: TurnContextRuntime = {
 		input,

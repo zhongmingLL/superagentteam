@@ -30,6 +30,17 @@ export interface HistoryWindow {
 	 * context came from a fresh/reset session instead of a resumed one.
 	 */
 	degraded?: string;
+	/**
+	 * F135: the message that triggered this turn (queue source), when known.
+	 * Rendered as the final `## Current turn` prompt block and never included
+	 * in `rows`; it may sit below the delivery cursor (A2A wake).
+	 */
+	source?: StoredMessage | null;
+	/**
+	 * F135: older messages skipped by the recent-window fetch (recent window
+	 * starts at `beforeSeq`; `count` is the non-deleted message count before it).
+	 */
+	omittedEarlier?: { readonly count: number; readonly beforeSeq: number };
 }
 
 export interface HistoryAssemblerDeps {
@@ -81,13 +92,15 @@ export class HistoryAssembler {
 		options: { upToSeq?: number; includeSourceMessageId?: string } = {},
 	): HistoryWindow {
 		const cursor = this.readState.get(threadId, agentId)?.deliveryCursor;
-		const fetched =
-			cursor === undefined
-				? this.messages.getByThread(threadId, windowSize)
-				: this.messages.getByThreadAfter(threadId, cursor, windowSize);
-		const bounded =
-			options.upToSeq === undefined ? fetched : fetched.filter((message) => message.seq <= options.upToSeq!);
-		const lastFetchedSeq = bounded.length > 0 ? bounded[bounded.length - 1]!.seq : (cursor ?? 0);
+		// F135: fetch the MOST RECENT windowSize rows in the unseen range instead of
+		// the earliest N. When the unread backlog exceeds the window (F-14), the
+		// trigger message must sit inside the window — previously the earliest-N
+		// fetch pushed it out and `rows = [source, ...rows]` prepended the new
+		// kickoff ahead of 200 older messages.
+		const rangeStart = cursor === undefined ? 0 : cursor + 1;
+		const rangeEnd = options.upToSeq ?? this.messages.latestSeq(threadId);
+		const fetched = this.messages.getByThreadRangeRecent(threadId, rangeStart, rangeEnd, windowSize);
+		const lastFetchedSeq = fetched.length > 0 ? fetched[fetched.length - 1]!.seq : (cursor ?? 0);
 		// The trigger snapshot caps the window at the source message, but a source
 		// below the delivery cursor (a post_message wake) must never rewind the ack.
 		let boundarySeq =
@@ -105,25 +118,37 @@ export class HistoryAssembler {
 		if (earliestProcessingSeq !== null) {
 			boundarySeq = Math.min(boundarySeq, earliestProcessingSeq - 1);
 		}
-		let rows = bounded.filter((message) => visibleTo(message, agentId));
+		let rows = fetched.filter((message) => visibleTo(message, agentId));
+		const firstFetchedSeq = fetched.length > 0 ? fetched[0]!.seq : null;
+		const omittedEarlier =
+			firstFetchedSeq !== null && firstFetchedSeq > rangeStart
+				? {
+						count: this.messages.countByThreadRange(threadId, cursor ?? 0, firstFetchedSeq - 1),
+						beforeSeq: firstFetchedSeq,
+					}
+				: undefined;
+		// F135: the trigger message is rendered as the final `## Current turn` block,
+		// never inside `## Recent messages`; a trigger below the cursor (A2A wake) is
+		// still injected without rewinding boundarySeq.
+		let source: StoredMessage | null = null;
 		if (options.includeSourceMessageId !== undefined) {
-			const source = this.messages.get(options.includeSourceMessageId, { includeDeleted: true });
+			const candidate = this.messages.get(options.includeSourceMessageId, { includeDeleted: true });
 			if (
-				source !== null &&
-				source.threadId === threadId &&
-				(source.deletedAt === null || source.deletedAt === undefined) &&
-				visibleTo(source, agentId) &&
-				!rows.some((message) => message.id === source.id)
+				candidate !== null &&
+				candidate.threadId === threadId &&
+				(candidate.deletedAt === null || candidate.deletedAt === undefined) &&
+				visibleTo(candidate, agentId)
 			) {
-				// The exact trigger is part of this turn even when it is older than the
-				// agent's delivery cursor; it is not a second copy of history.
-				rows = [source, ...rows];
+				source = candidate;
+				rows = rows.filter((message) => message.id !== candidate.id);
 			}
 		}
 		return {
 			mode: cursor === undefined ? "bootstrap" : "incremental",
 			rows,
 			boundarySeq,
+			...(omittedEarlier !== undefined && omittedEarlier.count > 0 ? { omittedEarlier } : {}),
+			...(source !== null ? { source } : {}),
 		};
 	}
 }
@@ -138,6 +163,10 @@ export interface BuildThreadPromptInput {
 	knownAgents?: readonly PromptAgent[];
 	/** Approximate character budget for the rendered body (token trim). */
 	maxChars?: number;
+	/** F135: the message that triggered this turn; rendered as the final `## Current turn` block. */
+	sourceMessage?: StoredMessage | null;
+	/** F135: older unseen messages skipped by the recent-window fetch (tombstone counts). */
+	omittedEarlier?: { readonly count: number; readonly beforeSeq: number };
 }
 
 export interface PromptAgent {
@@ -153,6 +182,22 @@ export interface ThreadPromptSections {
 	goal: string | null;
 	/** Includes the `## Recent messages` heading and any truncation marker, without a trailing newline. */
 	history: string;
+	/** F135: the trigger message as the final prompt block, or null when there is no source. */
+	currentTurn: string | null;
+}
+
+/** F135: minimum thread-prompt character budget even for tiny context windows. */
+export const HISTORY_PROMPT_BUDGET_FLOOR_CHARS = 20_000;
+
+/**
+ * F135: default thread-prompt character budget derived from the agent context
+ * window. 25% of the window at the codebase's 4-chars-per-token estimate is
+ * `contextWindow` characters; floored so small-context agents still receive a
+ * usable recent window.
+ */
+export function historyPromptBudgetChars(contextWindow: number): number {
+	const budget = Number.isFinite(contextWindow) && contextWindow > 0 ? Math.floor(contextWindow) : 0;
+	return Math.max(HISTORY_PROMPT_BUDGET_FLOOR_CHARS, budget);
 }
 
 function renderSender(message: StoredMessage): string {
@@ -210,7 +255,7 @@ export function threadRosterIds(thread: Thread, participants: readonly string[],
  * boundary (boundary is decided in loadHistory).
  */
 export function buildThreadPromptSections(input: BuildThreadPromptInput): ThreadPromptSections {
-	const { thread, participants, rows, selfAgentId, knownAgents, maxChars } = input;
+	const { thread, participants, rows, selfAgentId, knownAgents, maxChars, sourceMessage, omittedEarlier } = input;
 	const self = knownAgents?.find((agent) => agent.id === selfAgentId);
 	const displayNameOf = (agentId: string): string =>
 		knownAgents?.find((agent) => agent.id === agentId)?.displayName ?? agentId;
@@ -248,21 +293,45 @@ export function buildThreadPromptSections(input: BuildThreadPromptInput): Thread
 		"To get the operator's attention, put @operator at the start of a line in your ordinary final response; this is an attention marker, not A2A routing, and no tool call is needed.",
 	].join("\n");
 	const prefix = [header, roster, goal].filter((part): part is string => part !== null).join("\n\n");
+	// F135: the trigger message is rendered as its own final block, never inside
+	// `## Recent messages`; exclude it defensively if a caller left it in rows.
+	const sourceId = sourceMessage?.id ?? null;
+	const historyRows = sourceId === null ? rows : rows.filter((message) => message.id !== sourceId);
+	// F135: budget keeps the NEWEST rows (the old loop kept the oldest and dropped
+	// the tail); everything older is reported by a top-of-block omission marker.
+	const heading = "## Recent messages";
 	const lines: string[] = [];
-	let used = `${prefix}\n\n## Recent messages`.length;
-	let truncated = false;
-	for (const message of rows) {
+	let used = `${prefix}\n\n${heading}`.length;
+	let omittedByBudget = 0;
+	for (let index = historyRows.length - 1; index >= 0; index -= 1) {
+		const message = historyRows[index]!;
 		const line = `[seq ${message.seq}] ${renderSender(message)}: ${message.content}${renderAttachmentRefs(message)}`;
-		if (maxChars !== undefined && used + line.length > maxChars) {
-			truncated = true;
+		if (maxChars !== undefined && used + line.length + 1 > maxChars) {
+			omittedByBudget = index + 1;
 			break;
 		}
 		lines.push(line);
 		used += line.length + 1;
 	}
-	const body = lines.length > 0 ? lines.join("\n") : "(no messages)";
-	const tail = truncated ? `\n…(truncated; older messages omitted by prompt budget)` : "";
-	return { header, roster, goal, history: `## Recent messages\n${body}${tail}` };
+	lines.reverse();
+	const omittedCount = (omittedEarlier?.count ?? 0) + omittedByBudget;
+	const firstKeptSeq = lines.length > 0 ? historyRows[historyRows.length - lines.length]!.seq : null;
+	const omittedBeforeSeq =
+		firstKeptSeq ??
+		(historyRows.length > 0 ? historyRows[historyRows.length - 1]!.seq + 1 : (omittedEarlier?.beforeSeq ?? 0));
+	const marker =
+		omittedCount > 0
+			? `…(truncated: ${omittedCount} earlier messages omitted before seq ${omittedBeforeSeq}; use superagentteam_thread_context with cursor "seq:${omittedBeforeSeq}" to read them if needed)`
+			: null;
+	const body = lines.length > 0 ? [...(marker ? [marker] : []), ...lines].join("\n") : (marker ?? "(no messages)");
+	const currentTurn = sourceMessage
+		? [
+				"## Current turn",
+				"This message triggered the current turn — respond to it; earlier messages are context.",
+				`[seq ${sourceMessage.seq}] ${renderSender(sourceMessage)}: ${sourceMessage.content}${renderAttachmentRefs(sourceMessage)}`,
+			].join("\n")
+		: null;
+	return { header, roster, goal, history: `${heading}\n${body}`, currentTurn };
 }
 
 /**
@@ -273,7 +342,7 @@ export function buildThreadPromptSections(input: BuildThreadPromptInput): Thread
  */
 export function buildThreadPrompt(input: BuildThreadPromptInput): string {
 	const sections = buildThreadPromptSections(input);
-	const blocks = [sections.header, sections.roster, sections.goal, sections.history].filter(
+	const blocks = [sections.header, sections.roster, sections.goal, sections.history, sections.currentTurn].filter(
 		(part): part is string => part !== null,
 	);
 	return `${blocks.join("\n\n")}\n`;

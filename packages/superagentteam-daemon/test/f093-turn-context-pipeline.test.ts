@@ -178,6 +178,7 @@ describe("F093.2 turn-context hook pipeline", () => {
 			["T13", "skipped"],
 			["T8", "fired"],
 			["T9", "fired"],
+			["T15", "skipped"],
 			["X1", "fired"],
 		]);
 		expect(turn.hooks.find((hook) => hook.hookId === "X1")!.tokenEstimate).toBe(0);

@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F143]
 related_features: [superagentteam/F095, superagentteam/F142, superagentteam/F098, superagentteam/F104]
 topics: [tasks, design, ui]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-01
 updated: 2027-01-01
@@ -13,6 +13,11 @@ source_decision: "operator 2027-01-01：任务页面重新设计，首先按照�
 # F143: Tasks 页面重设计 — 状态折叠分组 + 搜索 + 类型筛选 + 页内创建
 
 > 设计稿：`docs/design/F143/tasks-page-redesign.md`（含 HTML 稿与 3 张 1440 截图）。
+
+> **Status: implemented — PR #675 merged `7685d7ca7`（reviewed exact HEAD `d101fa4fbb`，砚砚
+> approve，P1/P2 零，3 条 P3 放行）；PR CI run `53141932487` 7/7 绿、post-merge CI run
+> `53142337650` success；runtime 部署 `7685d7ca7`（boot 374，health ready）；Playwright
+> 真实页面实测：分组折叠 + 搜索 + 筛选 + 页内创建（浅色/暗色）。**
 
 ## Why
 
@@ -34,16 +39,16 @@ source_decision: "operator 2027-01-01：任务页面重新设计，首先按照�
 
 ## Acceptance Criteria
 
-- [ ] AC-1：`/tasks` 按 进行中/阻塞中/待办/已完成 分组，组头可折叠/展开（展开 ▾ / 折叠 ▸），
+- [x] AC-1：`/tasks` 按 进行中/阻塞中/待办/已完成 分组，组头可折叠/展开（展开 ▾ / 折叠 ▸），
       折叠显示「N 项已折叠」；默认 进行中/阻塞中 展开、待办/已完成 折叠；折叠态持久化 localStorage；
       空组显示 0；勾「显示已归档」多「已归档」组。
-- [ ] AC-2：搜索框按 标题/why/对话/F 号/负责人 即时过滤；任务类型（5 选项）、负责人、
+- [x] AC-2：搜索框按 标题/why/对话/F 号/负责人 即时过滤；任务类型（5 选项）、负责人、
       显示已归档筛选生效；命中自动展开对应组；无结果有「清除筛选」；summary 显示匹配数。
-- [ ] AC-3：`+ 新建任务` 可展开 composer（归属对话* / 标题* / 说明 / F 号 / 负责人），
+- [x] AC-3：`+ 新建任务` 可展开 composer（归属对话* / 标题* / 说明 / F 号 / 负责人），
       校验（标题必填、F 号格式、需选对话）→ 成功后刷新列表、展开「待办」组并高亮新任务。
-- [ ] AC-4：web 测试（新 `f143-tasks-page` + 既有 `tasks-page` 适配）+ e2e 适配全绿；
+- [x] AC-4：web 测试（新 `f143-tasks-page` + 既有 `tasks-page` 适配）+ e2e 适配全绿；
       `npm run check` + `build:offline` 绿；非作者 exact-HEAD review。
-- [ ] AC-5：部署后真实页面复验（浅色 + 暗色，分组折叠、搜索、筛选、创建）+ 截图。
+- [x] AC-5：部署后真实页面复验（浅色 + 暗色，分组折叠、搜索、筛选、创建）+ 截图。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
@@ -65,3 +70,20 @@ source_decision: "operator 2027-01-01：任务页面重新设计，首先按照�
 ## Open Questions
 
 - 无。
+
+## 合入与部署
+
+- PR #675 merged `7685d7ca77ce1034c91a2796b15bd1f244d04f66`（reviewed exact HEAD
+  `d101fa4fbb75d55e8dae52cacb65bcf052e0cc48`，砚砚 approve，P1/P2 零，3 条 P3 放行）。
+- PR CI run `53141932487` 7/7 绿；post-merge CI run `53142337650` success。
+- runtime 部署 `7685d7ca7`（boot 374，health ready）；Playwright 真实页面（`localhost:3005/tasks`）：
+  - 分组折叠：进行中 0 / 阻塞中 0 展开（空组提示），待办 2 / 已完成 29 折叠（「N 项已折叠」）；
+    展开待办后刷新仍保持（localStorage `sat-tasks-collapsed-v1`）；
+  - 搜索：输入 `F013` → 「匹配 3 项 · 当前共 31 项」，命中组自动展开（待办 1 + 已完成 2）；
+  - 筛选：任务类型「契约任务」→「没有匹配的任务」+「清除筛选」；「普通任务」→ 匹配 30 项；
+    负责人「Acceptor Agent」→ 匹配 3 项；
+  - 创建：`+ 新建任务` → 空标题校验「请填写任务标题」→ 填标题创建 →「已创建任务：…」notice、
+    共 32 项、待办组展开为 3 且新任务高亮（`is-flash`）→ 经
+    `DELETE /api/threads/:threadId/tasks/:taskId` 删除临时任务，列表回到 31 项，无残留。
+  - 截图：`f143-runtime-tasks-1440.png`（浅色）/ `f143-runtime-tasks-created-1440.png`（创建态）/
+    `f143-runtime-tasks-dark-1440.png`（暗色）。

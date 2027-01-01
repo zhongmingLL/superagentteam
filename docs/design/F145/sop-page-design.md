@@ -83,3 +83,17 @@
    `gateCounts` 全量计数。要全量 gate 历史的话再扩（`listSopGates` 已支持）。
 4. **当前 stage**：以 `bulletin.stage` 为准（可能滞后于最新 gate 记录）—— 要不要同时高亮「最新 gate 所属 stage」？
 5. **ruleEvaluation**（advisory）是否要显眼位置（违规数徽标）？
+
+## 7. Follow-up（2027-01-01，PR #685）
+
+Operator 实测反馈 4 点 → 已改：
+
+1. **关联 feature 全量**：`WorkflowSopView.features`（`thread.featureIds` ∪ `bulletin.featureId`）；
+   「关联 feature」列全部 chips（id + status）+「当前 feature」行（title）；`feature` 保留。
+2. **可滚动**：`.st-sop-section { flex: none }`（原为 flex 子项 + `overflow: hidden` 被压缩裁切）。
+3. **角色流转改全量 stage 流程**：`roleFlow` = 全 thread 轮次按 `stageHint × actingRole` 汇总
+   （definition 序）→ 页面上方全量 stage 流程行（kickoff → completion）+ 总计；最近 20 轮列表
+   改标「最近轮次」；轨迹图 stage 轮次聚合同用全量 flow。
+4. **keep-alive**：RightRail 已打开 surface 全部保持挂载（`hidden` 切换），切 tab 不重载、不丢状态。
+
+（原第 2/3 节的「bulletin.featureId 单 feature」「最近 20 轮角色流转」口径以本节为准。）

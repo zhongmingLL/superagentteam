@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F140]
 related_features: [superagentteam/F137, superagentteam/F058, superagentteam/F139, superagentteam/F113]
 topics: [workspace, artifacts, changes, git, design, clowder-parity]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-01
 updated: 2027-01-01
@@ -11,6 +11,13 @@ source_decision: "operator 2027-01-01：产物定义太窄（代码修改/文件
 ---
 
 # F140: Workspace 三面（变更 / 产物 / Git）重设计 + 产物补「文件改动」来源
+
+> **Status: implemented — PR #669 merged `6015d5747`（reviewed exact HEAD `b4043fa10`，砚砚
+> approve，P1/P2 零，3 条 P3 放行）；PR CI run `53108104884` 7/7 绿、post-merge CI run
+> `53108569702` success；runtime 部署 `6015d5747`（boot 368，health ready / check-write ok）；
+> 真实页面实测三期 thread：产物 13 条（代码 6 / 文件 7，含 `src/ledger-web.js` 等 file-touch
+> 产物，详情显示改动 create + 工作区路径）、变更「工作区干净，没有未提交的变更。」、Git
+> 分支 `main` + 最近提交 30 条（新样式）。**
 
 > 设计稿：`docs/design/F140/workspace-panes-design.md`。
 
@@ -91,3 +98,21 @@ source_decision: "operator 2027-01-01：产物定义太窄（代码修改/文件
 - **真实页面截图**：隔离实例（`/tmp/f140-data` 复制的 runtime 数据 + F140 worktree，3064/3065）
   Playwright 1440：产物（13 条 file-touch，代码 6 / 文件 7）、变更（M/?? badge + diff）、
   Git（main + 3 项未提交 + 提交卡片）、Git 暗色；截图存 `docs/design/F140/`。
+
+## 合入与部署
+
+- PR #669 merged `6015d5747b55d1c28df2f43c2c52cd53adc1170a`（reviewed exact HEAD
+  `b4043fa10acedc9e538976dbc91050a2f5a59931`，砚砚 approve，P1/P2 零，3 条 P3 放行：
+  worktree 前缀兄弟目录误归 / 同毫秒事件竞争 / 无视觉回归门）。
+- PR CI run `53108104884` 7/7 全绿（changes / verify / tests / supply-chain /
+  mcp-conformance / e2e-browser / build-check-test）；post-merge CI run `53108569702` success。
+- runtime 部署 `6015d5747`（boot 368，health ready / check-write ok）；Playwright 真实打开
+  `thread:dfa01d143120999138f72da01f244b73`（三期）→ 打开 Workspace：
+  - 产物面：全部 13（文件 7），含 file-touch 产物（`README.md`、`test/ledger-web.test.js`、
+    `examples/web-sample-ledger.csv`、`package.json`、`scripts/ledger-web.mjs`、`public/app.js`、
+    `public/styles.css`、`src/ledger-web.js`）；选中 `src/ledger-web.js` 详情显示
+    「改动：create」「工作区路径：src/ledger-web.js」+ 跳回原消息 / 在文件系统打开；
+  - 变更面：「工作区干净，没有未提交的变更。」；
+  - Git 面：当前分支 `main`、工作区干净、最近提交 30 条（hash 徽章 + subject + author·相对时间）。
+  - 截图：`f140-live-artifacts-pane.png` / `f140-live-changes-pane.png` / `f140-live-git-pane.png`
+    （`/home/ming/agent/codeteam/`）。

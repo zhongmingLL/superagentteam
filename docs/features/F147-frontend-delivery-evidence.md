@@ -3,13 +3,15 @@ feature_ids: [superagentteam/F147]
 related_features: [superagentteam/F056, superagentteam/F089, superagentteam/F092, superagentteam/F121, superagentteam/F142, superagentteam/F144, superagentteam/F146]
 topics: [sop, frontend, design-mockup, playwright, acceptance, evidence]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-01
 source_decision: "operator 2027-01-01（17:29 UTC）3 task 第 2 条：Playwright MCP 已加载，涉及前端 → 架构 agent 必须基于 HTML 给出设计稿（截图呈现）交 operator review；验收 agent 必须端到端体验，截图或录屏呈现给 operator。"
 ---
 
 # F147: 前端交付证据 — HTML 设计稿截图 review + 验收端到端体验（截图 / 录屏）
+
+> **Status: implemented — PR #692 merged `bd9bc298e`（reviewed exact HEAD `ef83ef823`，砚砚 approve，P1/P2 零，3 条 P3 放行）；PR CI run `53175838980` 7/7 绿、post-merge CI run `53176889536` success；runtime 部署 `bd9bc298e`（boot 386，health ready，SOP 0.18.0 生效）。**
 
 ## Why
 

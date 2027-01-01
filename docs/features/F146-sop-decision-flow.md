@@ -3,13 +3,15 @@ feature_ids: [superagentteam/F146]
 related_features: [superagentteam/F056, superagentteam/F089, superagentteam/F092, superagentteam/F142]
 topics: [sop, decision, rich-block, interactive]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-01
 source_decision: "operator 2027-01-01（17:29 UTC）3 task 第 1 条：拍板流程，参考 Clowder decision（interactive rich block），用 rich block 可交互呈现——可选选项或输入自己的选项。"
 ---
 
 # F146: 拍板流程 — operator 决策用 interactive rich block 呈现（选项 / 自填）
+
+> **Status: implemented — PR #691 merged `dff75cef8`（reviewed exact HEAD `bb7346b18`，砚砚 approve，P1/P2 零，3 条 P3 放行）；PR CI run `53174410866` 7/7 绿、post-merge CI run `53175530850` success；runtime 部署 `dff75cef8`（boot 385，health ready，SOP 0.17.0 生效）。**
 
 ## Why
 

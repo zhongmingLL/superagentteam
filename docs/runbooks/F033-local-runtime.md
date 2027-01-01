@@ -132,6 +132,23 @@ WSL cron 负责崩溃恢复：`@reboot` + 每 2 分钟只在 `stale/degraded/fai
 `stopped` 不会自动拉起。cron 只传 `--web-port 3005 --daemon-port 3014 --env-file ...`；
 hubOrigin 由 web-port 推导，不再单独配置。
 
+### 生命周期与归属（谁会停掉 runtime）
+
+- daemon / web 是 `detached` 长生命周期进程，**owner of record 是 cron（或 systemd），不是
+  某个 agent session**。不要在 agent invocation 里 `runtime start` 后假设它会存活。
+- **invocation ownership token 不得继承**：agent CLI supervisor（如 cat-cafe）给每次
+  invocation 的所有后代注入随机 owner token（`CAT_CAFE_PROCESS_OWNER_ID`），session 结束时按
+  env token 扫描 `/proc` 并向命中的进程发 SIGTERM —— `detached`/新 session 都逃不掉。
+  `RealRuntimeSpawner` 在 spawn daemon/web 时会剥离该 env（2027-01-01 实测：从 invocation
+  里 `runtime start` 起的 boot 378 在 session 结束 10s 后被 clean stop；剥离后不再被清理）。
+- **`stopped` vs `stale` 语义**（以 `runtime status` 为准，不是 `daemon-state.json`）：
+  - `runtime end`（人为停止）→ `runtime-state.json` = `stopped` → cron **不会**自动拉起。
+  - daemon 被外部 SIGTERM / 崩溃 → `daemon-state.json` 可能已写 `stopped`，但
+    `runtime-state.json` 仍是 `running` 而进程已死 → `runtime status` = `stale` →
+    cron 在 ≤2 分钟内自动拉起（2027-01-01 14:18:23 停下 → 14:20:01 boot 379 恢复）。
+- 判断"是不是人为停的"：只看 `runtime end` 是否被调用（`runtime-state.json` 的 `state`）；
+  `daemon-state.json` 的 `stopped` 只表示 daemon 进程退出过，不区分原因。
+
 ## 故障处理
 
 | 错误 / 状态 | 处置 |

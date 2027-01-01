@@ -375,9 +375,9 @@ export function createWorkspaceRoutes(options: WorkspaceRoutesOptions): Workspac
 			if (url.pathname === GIT_SHOW_PATH) {
 				const hash = (url.searchParams.get("hash") ?? "").trim();
 				if (hash === "") return fail(response, 400, "invalid_input", "hash is required");
-				const files = await collectWorkspaceGitShow(root, hash);
+				const result = await collectWorkspaceGitShow(root, hash);
 				span?.setStatus("ok");
-				sendJson(response, 200, { threadId, hash, files });
+				sendJson(response, 200, { threadId, hash, ...result });
 				return true;
 			}
 			if (url.pathname === TREE_PATH) {

@@ -241,6 +241,7 @@ export function RightRail({
 					<ArtifactsPane
 						threadId={threadId}
 						api={artifactsApi}
+						workspaceApi={workspaceApi}
 						onOpenSource={handleOpenArtifactSource}
 						onOpenInFiles={handleOpenArtifactInFiles}
 					/>

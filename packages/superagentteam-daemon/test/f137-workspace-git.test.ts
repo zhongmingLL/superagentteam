@@ -166,8 +166,11 @@ describe("F137 workspace git collection (real repo)", () => {
 		expect(commits[0]?.subject).toBe("init repo");
 		expect(commits[0]?.short).toBe(commits[0]?.hash.slice(0, 8));
 
-		const files = await collectWorkspaceGitShow(root, commits[0]!.hash);
-		expect(files.map((file) => file.path)).toContain("README.md");
+		const show = await collectWorkspaceGitShow(root, commits[0]!.hash);
+		expect(show.files.map((file) => file.path)).toContain("README.md");
+		expect(show.diff).toContain("diff --git a/README.md b/README.md");
+		expect(show.diff).toContain("+# F137");
+		expect(show.truncated).toBe(false);
 	});
 
 	it("reports typed errors for non-git workspaces and bad hashes", async () => {
@@ -260,8 +263,14 @@ describe("F137 workspace git HTTP routes", () => {
 				{ headers: { cookie } },
 			);
 			expect(showRes.status).toBe(200);
-			const showBody = (await showRes.json()) as { files: Array<{ path: string }> };
+			const showBody = (await showRes.json()) as {
+				files: Array<{ path: string }>;
+				diff: string;
+				truncated: boolean;
+			};
 			expect(showBody.files.map((file) => file.path)).toContain("README.md");
+			expect(showBody.diff).toContain("+# F137");
+			expect(showBody.truncated).toBe(false);
 
 			const badHash = await fetch(`${base}/api/workspace/git-show?threadId=${tid}&hash=nope`, {
 				headers: { cookie },

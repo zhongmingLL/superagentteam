@@ -13,6 +13,7 @@ const GIT_DIFF_TIMEOUT_MS = 10_000;
 const GIT_MAX_BUFFER = 2 * 1024 * 1024;
 export const MAX_WORKSPACE_CHANGED_FILES = 500;
 export const MAX_GIT_LOG_LIMIT = 200;
+export const MAX_GIT_SHOW_DIFF_CHARS = 256 * 1024;
 const GIT_HASH_PATTERN = /^[0-9a-f]{7,40}$/i;
 
 export type WorkspaceGitErrorCode = "not_a_git_repo" | "invalid_hash" | "git_failed";
@@ -50,6 +51,12 @@ export interface WorkspaceGitCommit {
 export interface WorkspaceGitShowFile {
 	path: string;
 	summary: string;
+}
+
+export interface WorkspaceGitShowResult {
+	files: WorkspaceGitShowFile[];
+	diff: string;
+	truncated: boolean;
 }
 
 export interface WorkspaceDiffResult {
@@ -239,7 +246,7 @@ export async function collectWorkspaceGitLog(root: string, limit = 50): Promise<
 	return parseGitLog(stdout);
 }
 
-export async function collectWorkspaceGitShow(root: string, hash: string): Promise<WorkspaceGitShowFile[]> {
+export async function collectWorkspaceGitShow(root: string, hash: string): Promise<WorkspaceGitShowResult> {
 	if (!GIT_HASH_PATTERN.test(hash)) {
 		throw new WorkspaceGitError("invalid_hash", "hash must be 7-40 hex characters");
 	}
@@ -252,5 +259,19 @@ export async function collectWorkspaceGitShow(root: string, hash: string): Promi
 	}
 	const parts = stdout.split("\n\n");
 	const statSection = parts.length > 1 ? parts.slice(1).join("\n\n") : "";
-	return parseGitShowStat(statSection).filter((file) => !isDeniedGitPath(root, file.path));
+	const files = parseGitShowStat(statSection).filter((file) => !isDeniedGitPath(root, file.path));
+	const paths = files.map((file) => file.path);
+	if (paths.length === 0) return { files, diff: "", truncated: false };
+	let diff = "";
+	try {
+		diff = await runGit(
+			root,
+			["show", "-m", "--first-parent", "--no-color", "--format=", "--unified=3", hash, "--", ...paths],
+			GIT_DIFF_TIMEOUT_MS,
+		);
+	} catch {
+		diff = "";
+	}
+	const truncated = diff.length > MAX_GIT_SHOW_DIFF_CHARS;
+	return { files, diff: truncated ? diff.slice(0, MAX_GIT_SHOW_DIFF_CHARS) : diff, truncated };
 }

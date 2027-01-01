@@ -12,7 +12,7 @@ source_decision: "operator 2027-01-01 dispatch：研究 Clowder MCP、当前 pi 
 
 # F144: SAT MCP surface governance — pi MCP client + conditional MCP server
 
-> **Status: Phase 0 + Phase 1 implemented（待 review/合并）；Phase 2 条件性未做。**
+> **Status: Phase 0 + Phase 1 implemented（PR #679，待 review/合并）；Phase 2 条件性未做。**
 > Phase 1（外部 MCP client，operator 2027-01-01 批准）已实现：host-owned
 > `<dataDir>/mcp.json` + `superagentteam mcp` CLI、pi `createMcpExtension` 的
 > SAT wrapper（worker 保持 `--no-mcp`，MCP-enabled 时 `--no-approve`）、
@@ -237,7 +237,7 @@ Claim guard: Phase 1 的设计 claim 由 `docs/reports/2027-01-01-sat-mcp-resear
 
 ## 合入与部署
 
-- 本次（Phase 0 文档 + Phase 1 代码）：无 migration、无 DB schema 变化、无 pi kernel 改动；
+- PR [#679](https://github.com/zhongmingLL/superagentteam/pull/679)（Phase 0 文档 + Phase 1 代码）：无 migration、无 DB schema 变化、无 pi kernel 改动；
   依赖仅增 pinned workspace 包 `@earendil-works/pi-coding-agent@1.4.0`（daemon）。
 - 风险面：安全（project trust / secret / `${VAR}` / `--no-approve`）、契约（CLI 与
   `mcp.json` schema）、行为（worker argv/loadout/pool 复用）。合并前需非作者 review。

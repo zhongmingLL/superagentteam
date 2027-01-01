@@ -109,7 +109,8 @@ Feature 只有在约定的可验证结果达成时才算完成。代码写完、
 | Trivial | 无实质用户任务 / 布局 / 交互 / 架构方向变化 | 猫自决；行数不是跳过或加严依据 |
 
 - 给 concrete proposal、推荐和明确待判断点，不给技术 A/B 题。
-- 需要 operator 拍板时用 Decision Packet：价值取舍、影响、不可逆点、默认建议。
+- 需要 operator 拍板时用 Decision Packet：价值取舍、影响、不可逆点、默认建议；选项题附
+  interactive rich block（选项 + 「其他（自行输入）」自填）呈现，见 `superagentteam-decision`。
 - 已确认且在仍覆盖范围内的决定直接复用，不重复索要确认。
 - 设计通过前不做实现；设计分支的产品代码改动必须有明确授权与 provenance。
 - “先看真页面”不是新 stage：收到后停止用 schema、字段表或抽象 wireframe

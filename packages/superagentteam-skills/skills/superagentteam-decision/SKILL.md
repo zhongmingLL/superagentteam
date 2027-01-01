@@ -43,6 +43,24 @@ triggers: ["决策", "可逆", "push back", "升级", "Decision Packet", "operat
 硬门仍只归 operator：破坏性数据操作、force push、合第三方 PR、close feature、
 live 激活、凭证、外部发布。
 
+## 拍板流程（interactive rich block）
+
+需要 operator 拍板的开放问题 / 取舍（design_gate、Decision Packet、方案选择）用
+`superagentteam_create_rich_block` 的 `interactive` block 呈现——operator 可以直接点选选项，
+也可以选择「其他（自行输入）」后输入自己的选项：
+
+- 正文先写 1–2 句结论 + 你的推荐；block 做结构化选择。
+- 每个决定一个 block：`interactiveType: "select"`（多选用 `multi-select`，确认用 `confirm`）。
+- `options` 2–6 个：推荐选项放首位并标「（推荐）」；每个选项带 `description`（影响 / 后果）。
+- 必带自填选项：`{ "id": "custom", "label": "其他（自行输入）", "customInput": true, "customInputPlaceholder": "写下你的拍板…" }`
+- `messageTemplate`: `"拍板：{selection}"`（`{selection}` 会被替换成所选 label / 自填内容）。
+- operator 的选择 / 自填会作为用户消息返回；收到后把决定回填 feature doc（决议 + operator 回复消息 id），
+  并作为 gate evidenceRefs；不再重复索要确认。
+- 多问题：每题一个 block（逐题提交）；问题太多时先合并成 ≤3 个决策。
+
+参考：Clowder F096 interactive rich blocks + F322 conversation decision（live interactive block 常驻
+Chat / Needs Me，durable）。
+
 ## 失败模式
 
 如果你说不出“什么会改变我的判断”，说明你还没有决定。补缺失事实或标为

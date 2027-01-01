@@ -39,6 +39,7 @@ triggers: ["讲人话", "看不懂你在问什么", "黑话太多", "中途汇�
 
 正式需要 operator 拍板时，要他判断的内容按 Decision Packet 准备：价值取舍、选项后果、
 推荐与代价；不要把技术 A/B 题丢给人。能查或能自决的先做。
+选项型拍板用 interactive rich block 呈现（选项 + 「其他（自行输入）」自填），见 `superagentteam-decision`。
 
 从本次变化说起，按需要补齐以下信息，不机械填满固定栏目：
 

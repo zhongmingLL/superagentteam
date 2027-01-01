@@ -16,6 +16,9 @@ roles:
       集成覆盖、数据与环境、失败判据、AC 覆盖映射）和开放问题处置；方向未确认时不进入实现。
       测试设计不能只写架构；涉及行为 / 前端 / API / 集成面时必须明确 E2E 与集成验证。
       design_gate 需要已接受的设计、测试设计与开放问题处置。
+      需要 operator 拍板（design_gate 开放问题 / 取舍）时：用 superagentteam_create_rich_block 附 interactive block 呈现
+      （select 选项 2–6 个含推荐 + 一个「其他（自行输入）」customInput 选项 + messageTemplate）；operator 可选
+      选项或自填，结果作为用户消息返回；不要只用纯文本提问。
     workflow:
       - after_stage: kickoff
         next_role: coder

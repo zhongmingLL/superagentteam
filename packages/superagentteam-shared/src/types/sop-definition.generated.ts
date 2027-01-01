@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.16.0",
+    "version": "0.17.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -207,6 +207,16 @@ export const SOP_DEFINITIONS = {
         "predicate": {
           "type": "manual_only",
           "reason": "方向是否已确认是对话 / 设计证据，v1 无可信机器事件。"
+        }
+      },
+      {
+        "id": "kickoff-operator-decision-interactive",
+        "stage": "kickoff",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "拍板是否以 interactive rich block 呈现是消息形态判断；v1 由 operator / reviewer 对照 thread 消息人工核对（见 superagentteam-decision 拍板流程）。"
         }
       },
       {
@@ -706,7 +716,7 @@ export const SOP_DEFINITIONS = {
         }
       }
     ],
-    "revision": "adb370aed9b25aa71e2e72c9eb6f3d23674122a4df7c65a67138f9a5d95140fb"
+    "revision": "fc0c4e1d4669df540bfae55f283aadb08126db2302ed5ca207eae3aa92b967b8"
   }
 } as const;
 

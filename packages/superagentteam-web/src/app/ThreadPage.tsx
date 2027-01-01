@@ -599,6 +599,7 @@ export function ThreadPage() {
 					rootLabel={thread.projectPath.split(/[\\/]/).filter(Boolean).pop() ?? thread.projectPath}
 					agents={agents}
 					agentLabel={agentLabel}
+					workspaceApi={workspaceApi}
 					trajectoryApi={trajectoryApi}
 					onClose={closeWorkspace}
 				/>

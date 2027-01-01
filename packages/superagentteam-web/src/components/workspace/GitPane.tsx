@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { WorkspaceApi, WorkspaceGitCommitView, WorkspaceGitStatusView } from "@/domains/workspace/api";
+import {
+	type WorkspaceApi,
+	type WorkspaceGitCommitView,
+	type WorkspaceGitStatusView,
+	workspaceApi,
+} from "@/domains/workspace/api";
 import { formatRelative } from "@/lib/time";
 
 function errorMessage(error: unknown): string {
@@ -32,7 +37,7 @@ function StatusList({
 	);
 }
 
-export function GitPane({ threadId, api }: { threadId: string; api?: WorkspaceApi }) {
+export function GitPane({ threadId, api = workspaceApi }: { threadId: string; api?: WorkspaceApi }) {
 	const [status, setStatus] = useState<WorkspaceGitStatusView | null>(null);
 	const [commits, setCommits] = useState<WorkspaceGitCommitView[]>([]);
 	const [selectedHash, setSelectedHash] = useState<string | null>(null);
@@ -42,11 +47,6 @@ export function GitPane({ threadId, api }: { threadId: string; api?: WorkspaceAp
 	const [error, setError] = useState<string | null>(null);
 
 	const load = useCallback(async () => {
-		if (!api) {
-			setError("Workspace API 不可用");
-			setLoading(false);
-			return;
-		}
 		setLoading(true);
 		setError(null);
 		try {

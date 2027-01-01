@@ -12,6 +12,22 @@ function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : "加载 Git 状态失败";
 }
 
+function statusTone(status: string): string {
+	switch (status) {
+		case "M":
+			return "is-mod";
+		case "A":
+			return "is-add";
+		case "D":
+			return "is-del";
+		case "R":
+		case "C":
+			return "is-ren";
+		default:
+			return "is-untracked";
+	}
+}
+
 function StatusList({
 	title,
 	items,
@@ -21,15 +37,18 @@ function StatusList({
 }) {
 	if (items.length === 0) return null;
 	return (
-		<div className="st-workspace-git-section">
-			<h4>
-				{title} ({items.length})
-			</h4>
-			<ul className="st-workspace-changed-list">
+		<div className="st-workspace-status-group">
+			<div className="st-workspace-status-group-title">
+				<span>{title}</span>
+				<span className="st-workspace-section-count">{items.length}</span>
+			</div>
+			<ul className="st-workspace-status-list">
 				{items.map((item) => (
-					<li key={`${item.status}:${item.path}`} className="st-workspace-changed-item is-static">
-						<span className="st-workspace-changed-status">{item.status}</span>
-						<span className="st-workspace-changed-path">{item.path}</span>
+					<li key={`${item.status}:${item.path}`} className="st-workspace-status-item">
+						<span className={`st-workspace-status-badge ${statusTone(item.status)}`}>{item.status}</span>
+						<span className="st-workspace-status-path" title={item.path}>
+							{item.path}
+						</span>
 					</li>
 				))}
 			</ul>
@@ -86,6 +105,9 @@ export function GitPane({ threadId, api = workspaceApi }: { threadId: string; ap
 	if (loading) {
 		return (
 			<section className="st-workspace-pane" aria-label="Git">
+				<header className="st-workspace-pane-head">
+					<strong>Git</strong>
+				</header>
 				<p className="st-workspace-note">正在读取 Git 状态…</p>
 			</section>
 		);
@@ -93,6 +115,7 @@ export function GitPane({ threadId, api = workspaceApi }: { threadId: string; ap
 
 	const clean =
 		status !== null && status.staged.length === 0 && status.unstaged.length === 0 && status.untracked.length === 0;
+	const dirtyCount = status ? status.staged.length + status.unstaged.length + status.untracked.length : 0;
 
 	return (
 		<section className="st-workspace-pane" aria-label="Git">
@@ -104,18 +127,27 @@ export function GitPane({ threadId, api = workspaceApi }: { threadId: string; ap
 			</header>
 			{error ? <p className="st-workspace-error">{error}</p> : null}
 			{status ? (
-				<>
-					<p className="st-workspace-note">
-						分支：<code>{status.branch || "（detached / 未命名）"}</code>
-					</p>
-					{clean ? <p className="st-workspace-empty">工作区干净。</p> : null}
+				<div className="st-workspace-git-branch-row">
+					<span className="st-workspace-branch-chip" title="当前分支">
+						<code>{status.branch || "（detached / 未命名）"}</code>
+					</span>
+					<span className={`st-workspace-clean-badge${clean ? " is-clean" : " is-dirty"}`}>
+						{clean ? "工作区干净" : `${dirtyCount} 项未提交`}
+					</span>
+				</div>
+			) : null}
+			{status ? (
+				<div className="st-workspace-status-groups">
 					<StatusList title="已暂存" items={status.staged} />
 					<StatusList title="未暂存" items={status.unstaged} />
 					<StatusList title="未跟踪" items={status.untracked} />
-				</>
+				</div>
 			) : null}
 			<div className="st-workspace-git-section">
-				<h4>最近提交 ({commits.length})</h4>
+				<h4 className="st-workspace-section-title">
+					最近提交
+					<span className="st-workspace-section-count">{commits.length}</span>
+				</h4>
 				{commits.length === 0 ? (
 					<p className="st-workspace-empty">没有提交记录。</p>
 				) : (
@@ -128,9 +160,11 @@ export function GitPane({ threadId, api = workspaceApi }: { threadId: string; ap
 									onClick={() => void showCommit(commit.hash)}
 								>
 									<code className="st-workspace-commit-short">{commit.short}</code>
-									<span className="st-workspace-commit-subject">{commit.subject}</span>
-									<span className="st-workspace-commit-meta">
-										{commit.author} · {formatRelative(Date.parse(commit.date) || 0)}
+									<span className="st-workspace-commit-main">
+										<span className="st-workspace-commit-subject">{commit.subject}</span>
+										<span className="st-workspace-commit-meta">
+											{commit.author} · {formatRelative(Date.parse(commit.date) || 0)}
+										</span>
 									</span>
 								</button>
 							</li>

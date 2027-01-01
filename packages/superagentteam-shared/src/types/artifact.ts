@@ -20,6 +20,8 @@ export interface ThreadArtifact {
 	fileSize?: number;
 	text?: string;
 	languageHint?: string;
+	/** F140: file-touch artifact ops (Clowder filesTouched parity: create/edit/delete). */
+	fileOps?: string[];
 }
 
 export interface ThreadArtifactsView {

@@ -73,7 +73,9 @@ export function createArtifactRoutes(options: ArtifactRoutesOptions): ArtifactRo
 			} catch {
 				prTasks = [];
 			}
-			const view = collectThreadArtifacts(messages, MAX_ARTIFACT_SCAN_MESSAGES, prTaskSources(prTasks));
+			const view = collectThreadArtifacts(messages, MAX_ARTIFACT_SCAN_MESSAGES, prTaskSources(prTasks), {
+				projectPath: thread.projectPath,
+			});
 			view.scope = "thread";
 			view.threadCount = 1;
 			view.artifacts = view.artifacts.map((artifact) => ({
@@ -128,6 +130,7 @@ export function createArtifactRoutes(options: ArtifactRoutesOptions): ArtifactRo
 					messages,
 					MAX_ARTIFACT_SCAN_MESSAGES,
 					prTaskSources(prByThread.get(thread.id) ?? []),
+					{ projectPath: thread.projectPath },
 				);
 				scannedThreads += 1;
 				scannedMessages += view.scannedMessages;

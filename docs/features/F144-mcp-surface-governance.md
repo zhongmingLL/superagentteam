@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F144]
 related_features: [superagentteam/F016, superagentteam/F128, codeteam/F018]
 topics: [mcp, pi, tool-surface, governance, external-runtime]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-01
 updated: 2027-01-01
@@ -12,7 +12,7 @@ source_decision: "operator 2027-01-01 dispatch：研究 Clowder MCP、当前 pi 
 
 # F144: SAT MCP surface governance — pi MCP client + conditional MCP server
 
-> **Status: Phase 0 + Phase 1 implemented（PR #679，待 review/合并）；Phase 2 条件性未做。**
+> **Status: Phase 0 + Phase 1 implemented（PR #679 merged `47229e08d`；reviewed exact HEAD `2e37a246e`，砚砚 approve，P1/P2 零，3 条 P3 放行）；Phase 2 条件性未做。**
 > Phase 1（外部 MCP client，operator 2027-01-01 批准）已实现：host-owned
 > `<dataDir>/mcp.json` + `superagentteam mcp` CLI、pi `createMcpExtension` 的
 > SAT wrapper（worker 保持 `--no-mcp`，MCP-enabled 时 `--no-approve`）、
@@ -198,7 +198,7 @@ Claim guard: Phase 1 的设计 claim 由 `docs/reports/2027-01-01-sat-mcp-resear
 - [x] AC-C6：真实 pi RPC worker + fixture stdio MCP server E2E 覆盖 `deferred`
       `tool_search` 发现/调用与 `direct` 声明；Streamable HTTP fixture 覆盖连接/调用；
       负例覆盖 project config、`!command`、namespace 冲突、缺失 env、secret 脱敏；
-      `npm run check` / `build:offline` / daemon 全量测试通过；non-author review 待 PR。
+      `npm run check` / `build:offline` / daemon 全量测试通过；非作者 review 通过（砚砚 approve，exact HEAD `2e37a246e`，P1/P2 零，3 条 P3 放行）。
 - [ ] AC-S1..S5（Phase 2，条件性）：见 0025 §7.3；命名外部 client E2E /
       thread-scoped grant / 窄工具 / no dual surface / supply-chain review。
 
@@ -237,12 +237,19 @@ Claim guard: Phase 1 的设计 claim 由 `docs/reports/2027-01-01-sat-mcp-resear
 
 ## 合入与部署
 
-- PR [#679](https://github.com/zhongmingLL/superagentteam/pull/679)（Phase 0 文档 + Phase 1 代码）：无 migration、无 DB schema 变化、无 pi kernel 改动；
-  依赖仅增 pinned workspace 包 `@earendil-works/pi-coding-agent@1.4.0`（daemon）。
-- 风险面：安全（project trust / secret / `${VAR}` / `--no-approve`）、契约（CLI 与
-  `mcp.json` schema）、行为（worker argv/loadout/pool 复用）。合并前需非作者 review。
-- 部署：合并后 runtime 重新部署 + 重启；`<runtime dataDir>/mcp.json` 已写入
-  `playwright` 条目（外部 `playwright-mcp`，`--headless --isolated`，deferred/`*`/`*`）。
+- **合并**：PR [#679](https://github.com/zhongmingLL/superagentteam/pull/679) merged `47229e08d`
+  （Phase 0 文档 + Phase 1 代码 + e2e-browser CI 构建顺序修复）。
+- **Review**：砚砚（Maine Coon glm5.3f）approve，exact HEAD `2e37a246e`；P1/P2 零；
+  3 条 P3 non-blocking（P3-a wrapper env 常量可派生自 `envName()`；P3-b catalog
+  写路径无锁/非原子（读侧优雅降级）；P3-c CLI 子进程测试依赖 `dist/cli.js`，与既有
+  4 个 CLI 测试同模式）。
+- **CI**：PR CI run `53147742662` 7/7 绿（changes / verify / tests / build-check-test /
+  e2e-browser / mcp-conformance / supply-chain）；post-merge CI run `53149344121` success。
+- **部署**：runtime worktree ff-merge 到 `47229e08d` → `npm run build:offline` → 重启；
+  boot 378，daemon+web health true，`--check-write` ok。`<runtime dataDir>/mcp.json`
+  已写入 `playwright` 条目（外部 `playwright-mcp`，`--headless --isolated
+  --executable-path <chromium-1228>`，deferred/`*`/`*`），实测 `playwright-mcp`
+  initialize + 25 tools；`mcp list` 显示 configured。
 - 回滚：删除/禁用 `mcp.json` 条目或整份文件 → 下一次 spawn 不再加载 wrapper，
   worker 恢复 `--no-mcp --approve` 原路径；无持久化数据需要迁移。
 

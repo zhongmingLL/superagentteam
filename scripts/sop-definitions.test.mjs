@@ -312,6 +312,25 @@ test("compileDefinitions exposes gate operator hard gates deterministically", ()
 	});
 });
 
+test("compileDefinitions exposes stage labels, role labels and gate stages", () => {
+	const definition = validDefinition();
+	definition.gates = [
+		{
+			id: "merge_gate",
+			stage: "impl",
+			evidence: ["verification"],
+			authority: "coder + operator",
+			evaluator: "manual",
+			operator_hard_gates: ["third_party_pr"],
+		},
+	];
+	definition.stages[0].gates = ["merge_gate"];
+	const compiled = compileDefinitions([{ file: "demo-sop.yaml", stem: "demo-sop", data: definition }]);
+	assert.deepEqual(compiled["demo-sop"].stageLabels, { impl: "Implementation" });
+	assert.deepEqual(compiled["demo-sop"].roleLabels, { coder: "Coder" });
+	assert.deepEqual(compiled["demo-sop"].gateStages, { merge_gate: "impl" });
+});
+
 test("operator_hard_gates must be a non-empty string array when provided", () => {
 	const definition = validDefinition();
 	definition.gates = [

@@ -32,6 +32,7 @@ import { createTaskRoutes, type TaskRoutes } from "./routes/tasks.ts";
 import { createTelemetryRoutes, type TelemetryRoutes } from "./routes/telemetry.ts";
 import { createThreadRoutes } from "./routes/threads.ts";
 import { createTrajectoryRoutes, type TrajectoryRoutes } from "./routes/trajectory.ts";
+import { createWorkflowSopRoutes, type WorkflowSopRoutes } from "./routes/workflow-sop.ts";
 import { createWorkspaceRoutes, type WorkspaceRoutes } from "./routes/workspace.ts";
 import {
 	type BrowserSession,
@@ -149,6 +150,9 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 		: null;
 	const trajectoryRoutes: TrajectoryRoutes | null = options.a2a
 		? createTrajectoryRoutes({ runtime: options.a2a.runtime, dataDir: options.dataDir })
+		: null;
+	const workflowSopRoutes: WorkflowSopRoutes | null = options.a2a
+		? createWorkflowSopRoutes({ runtime: options.a2a.runtime, clock })
 		: null;
 	const queueRoutes: QueueRoutes | null = options.a2a
 		? createQueueRoutes({ runtime: options.a2a.runtime, changeBus: options.changeBus })
@@ -349,6 +353,7 @@ export function createBrowserApi(options: BrowserApiOptions): BrowserApi {
 			if (attachmentRoutes?.handle(request, response, url, context)) return true;
 			if (artifactRoutes?.handle(request, response, url, context)) return true;
 			if (trajectoryRoutes?.handle(request, response, url, context)) return true;
+			if (workflowSopRoutes?.handle(request, response, url, context)) return true;
 			if (agentRoutes && (await agentRoutes.handle(request, response, url, context))) return true;
 			if (projectRoutes.handle(request, response, url, context)) return true;
 			if (legacyRoutes?.handle(request, response, url, context)) return true;

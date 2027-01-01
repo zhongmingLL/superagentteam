@@ -317,6 +317,9 @@ describe("F107 workflow board checks + feature link", () => {
 			["review_gate", "approved", "m-review-new"],
 			["quality_gate", "approved", "m-quality"],
 		]);
+		expect(view.latestGates[0]?.evidenceRefs).toEqual(["pr:zhongmingLL/superagentteam#1"]);
+		expect(view.sop?.roleAssignments).toMatchObject({ architect: "arch-1", coder: "coder-1" });
+		expect(view.gateCounts).toEqual({ quality_gate: 1, review_gate: 2 });
 
 		const empty = w.service.getWorkflowSop(ctx(), { threadId: "t2" });
 		expect(empty).toEqual({
@@ -332,6 +335,7 @@ describe("F107 workflow board checks + feature link", () => {
 			feature: null,
 			latestGates: [],
 			review: { latestRequest: null, latestVerdict: null },
+			gateCounts: {},
 		});
 		expectToolError(() => w.service.getWorkflowSop(ctx(), { threadId: "t3" }), "thread_access_denied");
 		expectToolError(() => w.service.getWorkflowSop(ctx(), { threadId: "missing" }), "thread_not_found");

@@ -3,7 +3,7 @@
 import type { FeatureIndexEntry } from "./feature-index.ts";
 import type { WorkflowReviewView } from "./review.ts";
 import type { SopGateDecision } from "./sop-gate.ts";
-import type { SopWorkflowChecks, ThreadSopStageBulletin } from "./thread.ts";
+import type { SopRoleAssignments, SopWorkflowChecks, ThreadSopStageBulletin } from "./thread.ts";
 
 export interface WorkflowSopBindingView {
 	sopDefinitionId: string;
@@ -12,6 +12,8 @@ export interface WorkflowSopBindingView {
 	status: "active" | "detached";
 	stages: string[];
 	gates: string[];
+	/** F145: roleId -> agentId (or "human:operator") pinned on the thread binding. */
+	roleAssignments?: SopRoleAssignments;
 }
 
 export interface WorkflowGateDecisionView {
@@ -22,6 +24,8 @@ export interface WorkflowGateDecisionView {
 	exactRevision: string | null;
 	recordedAt: number;
 	messageId: string;
+	/** F145: evidence refs recorded with the gate decision. */
+	evidenceRefs?: string[];
 }
 
 export type SopRuleEvalStatus = "pass" | "violation" | "unknown";
@@ -106,6 +110,8 @@ export interface WorkflowSopView {
 	ruleEvaluation?: WorkflowRuleEvaluation;
 	/** F123: read-only project overlay for the active SOP binding. */
 	projectProfile?: ProjectProfileView;
+	/** F145: all-time gate decision count per gateId for the thread (present when gate history is supplied). */
+	gateCounts?: Record<string, number>;
 }
 
 export interface ThreadContextWorkflow {

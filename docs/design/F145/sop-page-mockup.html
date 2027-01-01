@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SOP 页面 · Workspace 设计稿</title>
+<style>
+:root {
+  --st-canvas: #f8fbff; --st-surface-1: #ffffff; --st-surface-2: #f1f5f9; --st-surface-3: #e8eef7;
+  --st-hairline: #e2e8f0; --st-hairline-strong: #cbd5e1;
+  --st-ink: #0f172a; --st-body: #334155; --st-muted: #64748b;
+  --st-primary: #2563eb; --st-primary-active: #1d4ed8; --st-primary-soft: #dbeafe; --st-on-primary: #fff;
+  --st-success: #16a34a; --st-success-soft: #dcfce7; --st-warning: #d97706; --st-warning-soft: #fef3c7;
+  --st-info: #0284c7; --st-info-soft: #e0f2fe; --st-danger: #dc2626; --st-danger-soft: #fee2e2;
+  --st-radius-sm: 6px; --st-radius-md: 8px; --st-radius-lg: 12px; --st-radius-xl: 16px;
+  --st-shadow-soft: 0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.04);
+  --st-font-display: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  --st-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --st-text-caption: 10.5px; --st-text-meta: 11px; --st-text-ui: 11.5px; --st-text-value: 12px; --st-text-body: 13px;
+}
+[data-theme="dark"] {
+  --st-canvas: #0b1220; --st-surface-1: #0f172a; --st-surface-2: #111c30; --st-surface-3: #1a2740;
+  --st-hairline: #22314d; --st-hairline-strong: #33456b;
+  --st-ink: #f8fafc; --st-body: #cbd5e1; --st-muted: #94a3b8;
+  --st-primary: #3b82f6; --st-primary-active: #60a5fa; --st-primary-soft: #172554;
+  --st-success: #4ade80; --st-success-soft: #123524; --st-warning: #fbbf24; --st-warning-soft: #3b2a08;
+  --st-info: #38bdf8; --st-info-soft: #0b2f44; --st-danger: #f87171; --st-danger-soft: #3a1212;
+  --st-shadow-soft: 0 1px 2px rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.22);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--st-canvas); color: var(--st-body); font-family: var(--st-font-display); font-size: var(--st-text-body); line-height: 1.45; -webkit-font-smoothing: antialiased; }
+.shell { display: flex; justify-content: center; gap: 28px; padding: 26px 24px 40px; flex-wrap: wrap; }
+.caption-col { width: 300px; padding-top: 6px; }
+.caption-col h1 { margin: 0; color: var(--st-ink); font-size: 20px; letter-spacing: -0.02em; }
+.caption-col p { margin: 8px 0 0; font-size: 12px; color: var(--st-muted); }
+.caption-col ul { margin: 14px 0 0; padding-left: 16px; font-size: 12px; color: var(--st-body); }
+.caption-col li { margin: 4px 0; }
+.caption-col code { font-family: var(--st-font-mono); font-size: 11px; background: var(--st-surface-2); padding: 1px 4px; border-radius: 4px; }
+.rail { width: 460px; height: auto; min-height: 880px; display: flex; flex-direction: column; border: 1px solid var(--st-hairline); border-radius: var(--st-radius-lg); background: var(--st-surface-1); box-shadow: var(--st-shadow-soft); overflow: hidden; }
+.rail-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 0; }
+.rail-head strong { color: var(--st-ink); font-size: 13px; }
+.rail-root { color: var(--st-muted); font-size: 11px; }
+.rail-spacer { flex: 1; }
+.iconbtn { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--st-muted); cursor: pointer; }
+.iconbtn:hover { background: var(--st-surface-2); color: var(--st-ink); }
+.rail-tabs { display: flex; align-items: center; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--st-hairline); }
+.tab { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 7px; font-size: 11.5px; color: var(--st-muted); cursor: pointer; }
+.tab.is-active { background: var(--st-surface-2); color: var(--st-ink); font-weight: 600; }
+.tab-add { width: 26px; height: 26px; border-radius: 7px; border: 0; background: transparent; color: var(--st-muted); cursor: pointer; font-size: 14px; }
+.rail-body { flex: 1; overflow: auto; padding: 12px 12px 18px; display: flex; flex-direction: column; gap: 10px; }
+
+/* header */
+.pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pane-head h2 { margin: 0; color: var(--st-ink); font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+.chips { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: var(--st-surface-3); color: var(--st-muted); white-space: nowrap; }
+.chip.is-primary { background: var(--st-primary-soft); color: var(--st-primary); }
+.chip.is-success { background: var(--st-success-soft); color: var(--st-success); }
+.chip.is-warning { background: var(--st-warning-soft); color: var(--st-warning); }
+.chip.is-info { background: var(--st-info-soft); color: var(--st-info); }
+.chip.is-danger { background: var(--st-danger-soft); color: var(--st-danger); }
+.chip.is-mono { font-family: var(--st-font-mono); font-weight: 500; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--st-success); display: inline-block; }
+
+/* scope card */
+.scope { border: 1px solid var(--st-hairline); border-radius: var(--st-radius-md); background: var(--st-surface-1); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
+.scope-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; }
+.scope-row .k { color: var(--st-muted); font-size: 10.5px; }
+.role-chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 999px; background: var(--st-surface-2); color: var(--st-body); font-size: 10.5px; }
+.role-chip b { font-weight: 600; color: var(--st-ink); }
+.role-dot { width: 6px; height: 6px; border-radius: 50%; }
+.r-architect { background: #7c3aed; } .r-coder { background: #2563eb; } .r-reviewer { background: #db2777; } .r-acceptor { background: #16a34a; }
+
+/* section */
+.section { border: 1px solid var(--st-hairline); border-radius: var(--st-radius-lg); background: var(--st-surface-1); overflow: hidden; }
+.section-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px; }
+.section-head strong { color: var(--st-ink); font-size: 12.5px; }
+.section-head .sub { color: var(--st-muted); font-size: 10.5px; }
+.section-head .spacer { flex: 1; }
+.section-body { padding: 0 12px 12px; }
+
+/* stage path */
+.stage { position: relative; display: flex; gap: 9px; padding: 7px 0; }
+.stage-rail { width: 18px; flex: none; display: flex; flex-direction: column; align-items: center; }
+.node { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; margin-top: 2px; }
+.node.is-done { background: var(--st-success-soft); color: var(--st-success); border: 1.5px solid var(--st-success); }
+.node.is-current { background: var(--st-primary); color: var(--st-on-primary); border: 1.5px solid var(--st-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-primary) 22%, transparent); }
+.node.is-pending { background: var(--st-surface-2); color: var(--st-muted); border: 1.5px dashed var(--st-hairline-strong); }
+.connector { flex: 1; width: 2px; margin-top: 3px; background: var(--st-hairline); border-radius: 2px; }
+.connector.is-done { background: color-mix(in srgb, var(--st-success) 45%, var(--st-hairline)); }
+.stage-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding-bottom: 4px; }
+.stage-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.stage-title b { color: var(--st-ink); font-size: 12.5px; }
+.stage-title .sid { font-family: var(--st-font-mono); font-size: 10px; color: var(--st-muted); }
+.stage-title .state { margin-left: auto; font-size: 10px; font-weight: 600; color: var(--st-muted); }
+.stage-title .state.is-done { color: var(--st-success); }
+.stage-title .state.is-current { color: var(--st-primary); }
+
+.gate-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 5px 8px; border-radius: 7px; background: var(--st-surface-2); font-size: 10.5px; color: var(--st-muted); }
+.gate-row .gid { font-family: var(--st-font-mono); font-size: 10.5px; color: var(--st-ink); font-weight: 600; }
+.gate-row .gmeta { color: var(--st-muted); }
+.gate-row.is-pending { border: 1px dashed var(--st-hairline-strong); background: transparent; }
+.turn-chips { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.turn-chip { display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 6px; border-radius: 6px; background: var(--st-surface-2); font-size: 10.5px; color: var(--st-body); }
+.turn-chip .n { color: var(--st-muted); font-weight: 600; }
+
+/* turn list */
+.turn-list { display: flex; flex-direction: column; }
+.turn { display: flex; align-items: center; gap: 7px; padding: 5px 2px; border-bottom: 1px dashed var(--st-hairline); font-size: 11px; }
+.turn:last-child { border-bottom: 0; }
+.turn .who { min-width: 74px; color: var(--st-ink); font-weight: 600; }
+.turn .stage-tag { font-family: var(--st-font-mono); font-size: 10px; color: var(--st-muted); background: var(--st-surface-2); padding: 1px 5px; border-radius: 5px; }
+.turn .meta { margin-left: auto; color: var(--st-muted); font-size: 10px; font-family: var(--st-font-mono); white-space: nowrap; }
+.turn .go { color: var(--st-muted); font-size: 11px; }
+.turn.is-warn .meta { color: var(--st-warning); }
+.more { padding-top: 6px; font-size: 10.5px; color: var(--st-primary); }
+
+/* health */
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.check { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-radius: 7px; background: var(--st-surface-2); font-size: 10.5px; }
+.check .name { font-family: var(--st-font-mono); font-size: 10px; color: var(--st-body); }
+.rules { display: flex; align-items: center; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
+.bar { flex: 1 1 120px; height: 6px; border-radius: 999px; background: var(--st-surface-3); overflow: hidden; display: flex; }
+.bar i { display: block; height: 100%; }
+.bar .ok { background: var(--st-success); width: 24%; }
+.bar .bad { background: var(--st-danger); width: 0%; }
+.review-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 10.5px; color: var(--st-muted); }
+.note { font-size: 10px; color: var(--st-muted); }
+.warn-note { display: flex; align-items: center; gap: 5px; padding: 6px 8px; border-radius: 7px; background: var(--st-warning-soft); color: var(--st-warning); font-size: 10.5px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="caption-col">
+    <h1>SOP 页面 · Workspace 右栏</h1>
+    <p>当前 thread 的 SOP 轨迹图（mockup，真实数据：SuperFinaceTeam 开发 thread · development@0.14.0）</p>
+    <ul>
+      <li><b>SOP 轨迹图</b>：6 个 stage 纵向路径 + 每 stage 的 gate 签核 + 该 stage 的轮次</li>
+      <li><b>角色流转</b>：最近 20 轮（role / stageHint / 耗时 / tools）→ 点开进「轨迹」</li>
+      <li><b>健康</b>：4 项 checks、规则评估（advisory）、最近 review verdict</li>
+      <li>入口：Workspace 右栏 <code>+</code> → 「SOP」卡片（与 轨迹/Observability/任务 并列）</li>
+    </ul>
+    <p style="margin-top:14px">按钮切换：<button class="tab" onclick="document.documentElement.dataset.theme='light'">浅色</button> <button class="tab" onclick="document.documentElement.dataset.theme='dark'">暗色</button></p>
+  </div>
+
+  <aside class="rail">
+    <div class="rail-head">
+      <strong>Workspace</strong><span class="rail-root">SuperFinaceTeam</span><span class="rail-spacer"></span>
+      <button class="iconbtn" title="全屏">⤢</button><button class="iconbtn" title="关闭">✕</button>
+    </div>
+    <div class="rail-tabs">
+      <div class="tab is-active">SOP</div>
+      <div class="tab">轨迹</div>
+      <div class="tab">任务</div>
+      <button class="tab-add">+</button>
+    </div>
+    <div class="rail-body">
+      <div class="pane-head">
+        <h2>SOP</h2>
+        <span class="chips">
+          <span class="chip is-primary">development@0.14.0</span>
+          <span class="chip is-success"><i class="dot"></i>active</span>
+          <button class="iconbtn" title="刷新">⟳</button>
+        </span>
+      </div>
+
+      <div class="scope">
+        <div class="scope-row">
+          <span class="role-chip"><i class="role-dot r-architect"></i><b>架构师</b> architect-agent</span>
+          <span class="role-chip"><i class="role-dot r-coder"></i><b>编码</b> coder-agent</span>
+          <span class="role-chip"><i class="role-dot r-reviewer"></i><b>检视</b> reviewer-agent</span>
+          <span class="role-chip"><i class="role-dot r-acceptor"></i><b>验收</b> acceptor-agent</span>
+        </div>
+        <div class="scope-row">
+          <span class="k">当前 stage</span><span class="chip is-info">completion · Feature close</span>
+          <span class="k">baton</span><span class="chip">operator</span>
+          <span class="k">revision</span><span class="chip is-mono">5868d6e…</span>
+        </div>
+        <div class="scope-row">
+          <span class="k">关联 feature</span>
+          <span class="chip is-primary">F017</span>
+          <span class="chip is-success">done</span>
+          <span class="note">机械改写 F012 doc frontmatter 键序规范化</span>
+        </div>
+      </div>
+
+      <section class="section">
+        <div class="section-head"><strong>SOP 轨迹图</strong><span class="sub">stage · gate · 轮次</span><span class="spacer"></span><span class="chip">6 stages · 6 gates</span></div>
+        <div class="section-body">
+          <!-- kickoff -->
+          <div class="stage">
+            <div class="stage-rail"><span class="node is-done">✓</span><span class="connector is-done"></span></div>
+            <div class="stage-main">
+              <div class="stage-title"><b>立项与设计门</b><span class="sid">kickoff</span><span class="state is-done">已过</span></div>
+              <div class="gate-row"><span class="gid">design_gate</span><span class="chip is-success">approved</span><span class="gmeta">架构师 · 2 天前 · rev a277dd · 3 证据</span></div>
+              <div class="turn-chips"><span class="turn-chip"><i class="role-dot r-architect"></i>架构师 <span class="n">×4</span></span><span class="note">（含 design 讨论轮）</span></div>
+            </div>
+          </div>
+          <!-- impl -->
+          <div class="stage">
+            <div class="stage-rail"><span class="node is-done">✓</span><span class="connector is-done"></span></div>
+            <div class="stage-main">
+              <div class="stage-title"><b>实现隔离</b><span class="sid">impl</span><span class="state is-done">已过</span></div>
+              <div class="turn-chips"><span class="turn-chip"><i class="role-dot r-coder"></i>编码 <span class="n">×3</span></span><span class="turn-chip"><i class="role-dot r-architect"></i>架构师 <span class="n">×1</span></span></div>
+            </div>
+          </div>
+          <!-- quality_gate -->
+          <div class="stage">
+            <div class="stage-rail"><span class="node is-done">✓</span><span class="connector is-done"></span></div>
+            <div class="stage-main">
+              <div class="stage-title"><b>自检</b><span class="sid">quality_gate</span><span class="state is-done">已过</span></div>
+              <div class="gate-row"><span class="gid">quality_gate</span><span class="chip is-success">approved</span><span class="gmeta">编码 · 2 天前 · rev 1f473d · 5 证据</span></div>
+              <div class="turn-chips"><span class="turn-chip"><i class="role-dot r-coder"></i>编码 <span class="n">×1</span></span><span class="turn-chip"><i class="role-dot r-reviewer"></i>检视 <span class="n">×2</span></span></div>
+            </div>
+          </div>
+          <!-- review -->
+          <div class="stage">
+            <div class="stage-rail"><span class="node is-done">✓</span><span class="connector is-done"></span></div>
+            <div class="stage-main">
+              <div class="stage-title"><b>独立验证</b><span class="sid">review</span><span class="state is-done">已过</span></div>
+              <div class="gate-row"><span class="gid">review_gate</span><span class="chip is-success">approved</span><span class="gmeta">检视 · 2 天前 · rev dcacee · 6 证据</span></div>
+              <div class="turn-chips"><span class="turn-chip"><i class="role-dot r-coder"></i>编码 <span class="n">×1</span></span></div>
+            </div>
+          </div>
+          <!-- merge -->
+          <div class="stage">
+            <div class="stage-rail"><span class="node is-done">✓</span><span class="connector is-done"></span></div>
+            <div class="stage-main">
+              <div class="stage-title"><b>合入</b><span class="sid">merge</span><span class="state is-done">已过</span></div>
+              <div class="gate-row"><span class="gid">merge_gate</span><span class="chip is-success">approved</span><span class="gmeta">编码 · 2 天前 · rev dcacee · 6 证据</span></div>
+            </div>
+          </div>
+          <!-- completion -->
+          <div class="stage">
+            <div class="stage-rail"><span class="node is-current">●</span></div>
+            <div class="stage-main">
+              <div class="stage-title"><b>Feature close</b><span class="sid">completion</span><span class="state is-current">当前</span></div>
+              <div class="gate-row"><span class="gid">acceptance_gate</span><span class="chip is-success">approved</span><span class="gid">completion_gate</span><span class="chip is-success">approved</span><span class="gmeta">验收 · 2 天前 · rev 8cda75 · 5 证据</span></div>
+              <div class="turn-chips"><span class="turn-chip"><i class="role-dot r-acceptor"></i>验收 <span class="n">×7</span></span><span class="turn-chip"><i class="role-dot r-architect"></i>架构师 <span class="n">×3</span></span><span class="turn-chip"><i class="role-dot r-coder"></i>编码 <span class="n">×2</span></span></div>
+            </div>
+          </div>
+          <div class="note" style="margin-top:4px">签核历史：98 次决策（design 12 / quality 20 / review 20 / merge 12 / acceptance 18 / completion 16）</div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head"><strong>角色流转</strong><span class="sub">最近 20 轮 · 点击进入「轨迹」</span><span class="spacer"></span><span class="chip">0 degraded</span></div>
+        <div class="section-body">
+          <div class="turn-list">
+            <div class="turn"><i class="role-dot r-acceptor"></i><span class="who">验收</span><span class="stage-tag">completion</span><span class="meta">56s · 5t · 0e</span><span class="go">›</span></div>
+            <div class="turn"><i class="role-dot r-coder"></i><span class="who">编码</span><span class="stage-tag">completion</span><span class="meta">84s · 37t · 0e</span><span class="go">›</span></div>
+            <div class="turn"><i class="role-dot r-architect"></i><span class="who">架构师</span><span class="stage-tag">completion</span><span class="meta">194s · 13t · 0e</span><span class="go">›</span></div>
+            <div class="turn is-warn"><i class="role-dot r-acceptor"></i><span class="who">验收</span><span class="stage-tag">completion</span><span class="meta">318s · 24t · 1e</span><span class="go">›</span></div>
+            <div class="turn"><i class="role-dot r-coder"></i><span class="who">编码</span><span class="stage-tag">impl</span><span class="meta">285s · 54t · 3e</span><span class="go">›</span></div>
+            <div class="turn"><i class="role-dot r-reviewer"></i><span class="who">检视</span><span class="stage-tag">quality_gate</span><span class="meta">112s · 26t · 0e</span><span class="go">›</span></div>
+          </div>
+          <div class="more">显示全部 20 轮 ▾（architect 4 · coder 7 · reviewer 2 · acceptor 7）</div>
+          <div class="warn-note" style="margin-top:8px">仅加载最近 20 轮（trajectory truncated）· 全部 v0.14.0</div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head"><strong>健康</strong><span class="sub">checks · rules · review</span></div>
+        <div class="section-body">
+          <div class="checks">
+            <div class="check"><span class="name">qualityGatePassed</span><span class="chip is-success">attested</span></div>
+            <div class="check"><span class="name">reviewApproved</span><span class="chip">unknown</span></div>
+            <div class="check"><span class="name">visionGuardDone</span><span class="chip is-success">attested</span></div>
+            <div class="check"><span class="name">branchSynced</span><span class="chip is-success">attested</span></div>
+          </div>
+          <div class="rules">
+            <span class="chip is-success">pass</span><span class="chip is-danger">violation</span><span class="chip">unknown</span>
+            <div class="bar"><i class="ok"></i></div>
+            <span class="note">规则评估（advisory）</span>
+          </div>
+          <div class="review-line">
+            <span class="chip is-success">review verdict · approved</span>
+            <span>reviewer-agent · exact HEAD dcacee0e2e</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+</div>
+</body>
+</html>

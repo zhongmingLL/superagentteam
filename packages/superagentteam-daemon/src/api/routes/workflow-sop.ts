@@ -17,7 +17,7 @@ export interface WorkflowSopRoutesOptions {
 }
 
 /**
- * F144: read-only workflow board for the Workspace SOP page — same projection as the
+ * F145: read-only workflow board for the Workspace SOP page — same projection as the
  * `superagentteam_get_workflow_sop` A2A tool, plus all-time `gateCounts`.
  */
 export function createWorkflowSopRoutes(options: WorkflowSopRoutesOptions): WorkflowSopRoutes {

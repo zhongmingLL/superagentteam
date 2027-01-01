@@ -15219,7 +15219,7 @@ button.st-workspace-changed-item:hover {
 	}
 }
 
-/* ── F144: Workspace SOP page (SOP trajectory graph) ─────────────────────── */
+/* ── F145: Workspace SOP page (SOP trajectory graph) ─────────────────────── */
 .st-sop-pane {
 	display: flex;
 	flex-direction: column;

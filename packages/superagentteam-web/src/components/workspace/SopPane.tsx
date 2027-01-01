@@ -100,7 +100,7 @@ function shortHash(value: string | null | undefined): string {
 	return value.length > 10 ? value.slice(0, 10) : value;
 }
 
-/** F144: Workspace SOP page — current thread's SOP trajectory graph (stage path + gates + turns + health). */
+/** F145: Workspace SOP page — current thread's SOP trajectory graph (stage path + gates + turns + health). */
 export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajectory, onOpenMessage }: SopPaneProps) {
 	const [view, setView] = useState<WorkflowSopView | null>(null);
 	const [trajectory, setTrajectory] = useState<ThreadTrajectoryView | null>(null);

@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import type { ApiClient } from "@/lib/api/client.ts";
 
 export interface WorkflowSopApi {
-	/** F144: read-only workflow board for the thread (same projection as get_workflow_sop). */
+	/** F145: read-only workflow board for the thread (same projection as get_workflow_sop). */
 	get(threadId: string): Promise<WorkflowSopView>;
 }
 

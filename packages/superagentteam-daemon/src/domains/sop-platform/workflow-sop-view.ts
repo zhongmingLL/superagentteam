@@ -24,13 +24,13 @@ export interface WorkflowSopGateHistoryEntry {
 export interface BuildWorkflowSopViewInput {
 	thread: Thread;
 	recentMessages: readonly StoredMessage[];
-	/** F144: all-time gate records for the thread (drives `gateCounts`). */
+	/** F145: all-time gate records for the thread (drives `gateCounts`). */
 	gateHistory?: readonly WorkflowSopGateHistoryEntry[];
 	now: number;
 }
 
 /**
- * F144: shared read-only workflow board projection over a thread's SOP binding, stage
+ * F145: shared read-only workflow board projection over a thread's SOP binding, stage
  * bulletin, gate decisions, review state and advisory rule evaluation. Backs both the
  * `superagentteam_get_workflow_sop` A2A tool and `GET /api/threads/:threadId/workflow-sop`.
  */

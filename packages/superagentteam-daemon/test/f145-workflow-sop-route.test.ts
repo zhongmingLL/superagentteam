@@ -63,9 +63,9 @@ function gateRecord(gateId: string, decision: SopGateRecord["decision"], recorde
 }
 
 function makeWorld() {
-	const dir = mkdtempSync(join(tmpdir(), "f144-"));
+	const dir = mkdtempSync(join(tmpdir(), "f145-"));
 	dirs.push(dir);
-	const db = new F018Database({ path: join(dir, "f144.db") });
+	const db = new F018Database({ path: join(dir, "f145.db") });
 	const threads = new ThreadStore(db.db);
 	const messages = new MessageStore(db.db);
 	threads.create({ id: "t1", projectPath: join(dir, "project"), createdBy: "u1", now: 1 });
@@ -130,7 +130,7 @@ function callRoute(
 	};
 }
 
-describe("F144 workflow-sop route", () => {
+describe("F145 workflow-sop route", () => {
 	it("returns the thread workflow board: binding, roles, gates with evidence refs and all-time gateCounts", () => {
 		const { runtime } = makeWorld();
 		const routes = createWorkflowSopRoutes({ runtime, clock: () => 99_999 });

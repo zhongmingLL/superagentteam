@@ -33,7 +33,7 @@ function sopView(threadId: string) {
 				visionGuardDone: "attested",
 				branchSynced: "attested",
 			},
-			featureId: "F144",
+			featureId: "F145",
 		},
 		checks: {
 			qualityGatePassed: "attested",
@@ -42,7 +42,7 @@ function sopView(threadId: string) {
 			branchSynced: "attested",
 		},
 		feature: {
-			id: "F144",
+			id: "F145",
 			title: "SOP workspace page",
 			status: "in-progress",
 			backlogStatus: null,
@@ -63,7 +63,7 @@ function sopView(threadId: string) {
 				exactRevision: "b".repeat(40),
 				recordedAt: 1_000,
 				messageId: "msg:design-gate",
-				evidenceRefs: ["file:docs/features/F144-sop-workspace-page.md"],
+				evidenceRefs: ["file:docs/features/F145-sop-workspace-page.md"],
 			},
 			{
 				gateId: "quality_gate",
@@ -157,7 +157,7 @@ function trajectoryView() {
 	};
 }
 
-test("F144 SOP workspace page: stage graph, gate detail, turns jump to trajectory", async ({ page }) => {
+test("F145 SOP workspace page: stage graph, gate detail, turns jump to trajectory", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/");
 	const threadLink = page.getByRole("link", { name: /F095 Tasks E2E/ }).first();
@@ -198,21 +198,21 @@ test("F144 SOP workspace page: stage graph, gate detail, turns jump to trajector
 	const pane = page.locator("section[aria-label='SOP']");
 	await expect(pane).toBeVisible();
 	await expect(pane.getByTestId("sop-scope")).toContainText("架构师");
-	await expect(pane.getByTestId("sop-scope")).toContainText("F144");
+	await expect(pane.getByTestId("sop-scope")).toContainText("F145");
 	await expect(pane.getByTestId("sop-stage-kickoff")).toContainText("立项与设计门");
 	await expect(pane.getByTestId("sop-stage-review")).toContainText("当前");
 	await expect(pane.getByTestId("sop-gate-design_gate")).toContainText("approved");
 	await expect(pane.getByTestId("sop-gate-quality_gate")).toContainText("changes_requested");
 	await expect(pane.getByTestId("sop-gate-merge_gate")).toContainText("待签");
 	await expect(pane.getByTestId("sop-gate-counts")).toContainText("6 次决策");
-	const shotDir = resolve(process.cwd(), "../../docs/design/F144");
+	const shotDir = resolve(process.cwd(), "../../docs/design/F145");
 	mkdirSync(shotDir, { recursive: true });
-	await page.screenshot({ path: resolve(shotDir, "f144-sop-page-1440.png") });
+	await page.screenshot({ path: resolve(shotDir, "f145-sop-page-1440.png") });
 
 	// gate detail + jump to the signing message
 	await pane.getByTestId("sop-gate-design_gate").click();
 	const detail = pane.getByTestId("sop-gate-detail-design_gate");
-	await expect(detail).toContainText("file:docs/features/F144-sop-workspace-page.md");
+	await expect(detail).toContainText("file:docs/features/F145-sop-workspace-page.md");
 	await pane.getByRole("button", { name: "查看签核消息" }).click();
 	await expect(page).toHaveURL(/message=msg%3Adesign-gate/);
 
@@ -232,7 +232,7 @@ test("F144 SOP workspace page: stage graph, gate detail, turns jump to trajector
 	await expect(page.getByTestId("trajectory-sop")).toContainText("reviewer");
 });
 
-test("F144 SOP workspace page: base-only thread shows the empty state", async ({ page }) => {
+test("F145 SOP workspace page: base-only thread shows the empty state", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.route(/\/api\/threads\/[^/]+\/workflow-sop$/, async (route) => {
 		await route.fulfill({

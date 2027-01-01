@@ -36,7 +36,7 @@ const SOP_VIEW: WorkflowSopView = {
 			visionGuardDone: "attested",
 			branchSynced: "attested",
 		},
-		featureId: "F144",
+		featureId: "F145",
 	},
 	checks: {
 		qualityGatePassed: "attested",
@@ -45,7 +45,7 @@ const SOP_VIEW: WorkflowSopView = {
 		branchSynced: "attested",
 	},
 	feature: {
-		id: "F144",
+		id: "F145",
 		title: "SOP 页面",
 		status: "in-progress",
 		backlogStatus: null,
@@ -66,7 +66,7 @@ const SOP_VIEW: WorkflowSopView = {
 			exactRevision: "b".repeat(40),
 			recordedAt: 1_000,
 			messageId: "msg:design",
-			evidenceRefs: ["file:docs/features/F144-sop-workspace-page.md"],
+			evidenceRefs: ["file:docs/features/F145-sop-workspace-page.md"],
 		},
 		{
 			gateId: "review_gate",
@@ -225,7 +225,7 @@ function makeTrajectoryApi(view: ThreadTrajectoryView = TRAJECTORY): TrajectoryA
 	} as unknown as TrajectoryApi;
 }
 
-describe("F144 SopPane — workspace SOP page", () => {
+describe("F145 SopPane — workspace SOP page", () => {
 	beforeEach(() => {
 		vi.restoreAllMocks();
 	});
@@ -238,7 +238,7 @@ describe("F144 SopPane — workspace SOP page", () => {
 		expect(scope).toHaveTextContent("arch-1");
 		expect(screen.getByTestId("sop-scope")).toHaveTextContent("completion");
 		expect(screen.getByTestId("sop-scope")).toHaveTextContent("operator");
-		expect(screen.getByTestId("sop-feature")).toHaveTextContent("F144");
+		expect(screen.getByTestId("sop-feature")).toHaveTextContent("F145");
 
 		const graph = screen.getByTestId("sop-graph");
 		expect(graph).toHaveTextContent("6 stages · 6 gates");
@@ -266,7 +266,7 @@ describe("F144 SopPane — workspace SOP page", () => {
 		fireEvent.click(await screen.findByTestId("sop-gate-design_gate"));
 		const detail = screen.getByTestId("sop-gate-detail-design_gate");
 		expect(detail).toHaveTextContent("Architect Agent");
-		expect(detail).toHaveTextContent("file:docs/features/F144-sop-workspace-page.md");
+		expect(detail).toHaveTextContent("file:docs/features/F145-sop-workspace-page.md");
 		fireEvent.click(screen.getByRole("button", { name: "查看签核消息" }));
 		expect(onOpenMessage).toHaveBeenCalledWith("msg:design");
 	});

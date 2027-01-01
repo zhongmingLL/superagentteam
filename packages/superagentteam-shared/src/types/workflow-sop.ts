@@ -12,7 +12,7 @@ export interface WorkflowSopBindingView {
 	status: "active" | "detached";
 	stages: string[];
 	gates: string[];
-	/** F144: roleId -> agentId (or "human:operator") pinned on the thread binding. */
+	/** F145: roleId -> agentId (or "human:operator") pinned on the thread binding. */
 	roleAssignments?: SopRoleAssignments;
 }
 
@@ -24,7 +24,7 @@ export interface WorkflowGateDecisionView {
 	exactRevision: string | null;
 	recordedAt: number;
 	messageId: string;
-	/** F144: evidence refs recorded with the gate decision. */
+	/** F145: evidence refs recorded with the gate decision. */
 	evidenceRefs?: string[];
 }
 
@@ -110,7 +110,7 @@ export interface WorkflowSopView {
 	ruleEvaluation?: WorkflowRuleEvaluation;
 	/** F123: read-only project overlay for the active SOP binding. */
 	projectProfile?: ProjectProfileView;
-	/** F144: all-time gate decision count per gateId for the thread (present when gate history is supplied). */
+	/** F145: all-time gate decision count per gateId for the thread (present when gate history is supplied). */
 	gateCounts?: Record<string, number>;
 }
 

@@ -1,5 +1,5 @@
 ---
-feature_ids: [superagentteam/F144]
+feature_ids: [superagentteam/F145]
 related_features: [superagentteam/F111, superagentteam/F107, superagentteam/F058, superagentteam/F121, superagentteam/F089, superagentteam/F093]
 topics: [sop, workspace, ui, observability]
 doc_kind: spec
@@ -10,10 +10,10 @@ updated: 2027-01-01
 source_decision: "operator 2027-01-01：在 workspace 增加 SOP 页面，展示当前 thread SOP 轨迹图，先设计下，我需要 review → 看设计稿后「可以」。"
 ---
 
-# F144: Workspace SOP 页面 — 当前 thread 的 SOP 轨迹图
+# F145: Workspace SOP 页面 — 当前 thread 的 SOP 轨迹图
 
-> 设计稿：`docs/design/F144/sop-page-design.md` + `sop-page-mockup.html` + 2 张设计截图
-> （真实数据：SuperFinaceTeam thread）；e2e 实现截图：`docs/design/F144/f144-sop-page-1440.png`。
+> 设计稿：`docs/design/F145/sop-page-design.md` + `sop-page-mockup.html` + 2 张设计截图
+> （真实数据：SuperFinaceTeam thread）；e2e 实现截图：`docs/design/F145/f145-sop-page-1440.png`。
 
 ## Why
 
@@ -55,15 +55,15 @@ source_decision: "operator 2027-01-01：在 workspace 增加 SOP 页面，展示
       stage 轮次 + 签核历史）、角色流转（最近 20 轮 + 汇总 + degraded/truncated）、健康（checks / 规则评估 / review）。
 - [ ] AC-3：点轮次 → 切「轨迹」surface 并 focus 该 invocation；点 gate → 详情 + 查看签核消息；base-only 空态；
       API 失败 alert。
-- [ ] AC-4：daemon `f144-workflow-sop-route.test.ts`、web `f144-sop-pane.test.tsx`、e2e `f144-sop-page.spec.ts`
+- [ ] AC-4：daemon `f145-workflow-sop-route.test.ts`、web `f145-sop-pane.test.tsx`、e2e `f145-sop-page.spec.ts`
       全绿；`npm run check` + `build:offline` 绿；非作者 exact-HEAD review。
 - [ ] AC-5：部署后真实页面复验（生产 runtime 的 Workspace → SOP：真实 thread 的 stage/gate/轮次）+ 截图。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
-- B: `packages/superagentteam-daemon/test/f144-workflow-sop-route.test.ts`
-- U: `packages/superagentteam-web/test/f144-sop-pane.test.tsx`
-- P: `packages/superagentteam-web/e2e/tests/f144-sop-page.spec.ts`
+- B: `packages/superagentteam-daemon/test/f145-workflow-sop-route.test.ts`
+- U: `packages/superagentteam-web/test/f145-sop-pane.test.tsx`
+- P: `packages/superagentteam-web/e2e/tests/f145-sop-page.spec.ts`
 
 ## Dependencies
 

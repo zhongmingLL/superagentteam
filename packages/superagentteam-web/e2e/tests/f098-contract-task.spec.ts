@@ -136,7 +136,7 @@ test("F098 contract task: badge, contract details, and ordinary/contract filters
 	await threadLink.click();
 	await page.getByTestId("tasks-topbar").click();
 	const pane = page.locator("section[aria-label='任务']");
-	await expect(pane.getByTestId("task-contract-badge-task:contract")).toContainText("契约任务");
+	await expect(pane.getByTestId("task-type-task:contract")).toContainText("契约任务");
 	const info = pane.getByTestId("task-contract-info-task:contract");
 	await expect(info).toContainText("ship contract task behavior");
 	await expect(info).toContainText("all AC verified");
@@ -152,11 +152,11 @@ test("F098 contract task: badge, contract details, and ordinary/contract filters
 	await expect(pane.getByTestId("task-item-task:contract")).toHaveCount(0);
 
 	await page.goto("/tasks");
-	await expect(page.getByTestId("global-task-contract-badge-task:contract")).toContainText("契约任务");
+	await expect(page.getByTestId("global-task-type-task:contract")).toContainText("契约任务");
 	await expect(page.getByTestId("task-contract-info-task:contract")).toContainText("ship contract task behavior");
 	await expect(page.getByTestId("task-contract-info-task:contract")).toContainText(
 		"docs/reports/2026-12-19-f098-contract-task.md",
 	);
-	await page.getByLabel("契约任务筛选").selectOption("contract");
+	await page.getByLabel("任务类型筛选").selectOption("contract");
 	await expect.poll(() => lastGlobalQuery).toContain("contract=true");
 });

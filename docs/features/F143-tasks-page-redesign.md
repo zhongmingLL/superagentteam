@@ -35,7 +35,11 @@ source_decision: "operator 2027-01-01：任务页面重新设计，首先按照�
    负责人 + 显示已归档；命中时临时展开对应组 + 「匹配 M 项（共 N 项）」；无结果「清除筛选」。
 3. **页内创建任务**：`+ 新建任务` → inline composer（归属对话* / 关联 Feature / 负责人 /
    标题* / 说明 why）→ `POST /api/threads/:threadId/tasks` → 刷新、展开「待办」、高亮新任务。
-4. Docs：design doc + HTML 稿 + 3 张截图 + feature doc + BACKLOG + docs/README。
+4. **复用到 workspace 任务面板（延伸，不新开 feature）**：thread 内 Workspace 任务面板
+   （`TasksPane`）复用同一套设计——状态折叠分组 + 搜索 + 任务类型（5 选项）/负责人筛选 +
+   显示已归档 + 创建后展开「待办」/高亮/notice；分组/检索/折叠逻辑抽到
+   `components/tasks/taskBoard.tsx` 与 `/tasks` 共用（折叠态 `sat-tasks-pane-collapsed-v1`）。
+5. Docs：design doc + HTML 稿 + 3 张截图 + feature doc + BACKLOG + docs/README。
 
 ## Acceptance Criteria
 
@@ -49,12 +53,19 @@ source_decision: "operator 2027-01-01：任务页面重新设计，首先按照�
 - [x] AC-4：web 测试（新 `f143-tasks-page` + 既有 `tasks-page` 适配）+ e2e 适配全绿；
       `npm run check` + `build:offline` 绿；非作者 exact-HEAD review。
 - [x] AC-5：部署后真实页面复验（浅色 + 暗色，分组折叠、搜索、筛选、创建）+ 截图。
+- [x] AC-6：thread Workspace 任务面板（`TasksPane`）复用同款设计：五组折叠分组（待办默认展开、
+      已完成/已归档默认折叠，折叠态 `sat-tasks-pane-collapsed-v1`）、搜索、任务类型（5 选项）+
+      负责人筛选、显示已归档、创建后展开待办 + 高亮 + notice；pane 既有卡片操作（状态/负责人/
+      编辑/交接/删除/历史、PR·Issue/等待/定时触发）与表单保留；`f143-tasks-pane` 单测 +
+      `f143-tasks-pane.spec.ts` e2e + 既有 e2e 适配全绿。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
 - B: n/a — 纯前端页面改动（无 daemon/shared src 变化）；e2e 覆盖见 P/U
 - U: `packages/superagentteam-web/test/f143-tasks-page.test.tsx`（+ `tasks-page` / `f142-task-ui` 回归）
 - P: 部署后 Playwright 真实页面（/tasks 分组折叠 + 搜索 + 筛选 + 创建）+ 截图
+- U（延伸）: `packages/superagentteam-web/test/f143-tasks-pane.test.tsx`（+ `tasks-pane` / `f142-task-ui` 适配）
+- P（延伸）: e2e `packages/superagentteam-web/e2e/tests/f143-tasks-pane.spec.ts`（pane 折叠/搜索/筛选/归档/创建）
 
 ## Dependencies
 
@@ -87,3 +98,17 @@ source_decision: "operator 2027-01-01：任务页面重新设计，首先按照�
     `DELETE /api/threads/:threadId/tasks/:taskId` 删除临时任务，列表回到 31 项，无残留。
   - 截图：`f143-runtime-tasks-1440.png`（浅色）/ `f143-runtime-tasks-created-1440.png`（创建态）/
     `f143-runtime-tasks-dark-1440.png`（暗色）。
+
+## 复用到 workspace 任务面板（延伸）
+
+- 共用模块：`packages/superagentteam-web/src/components/tasks/taskBoard.tsx` —— 分组定义
+  （`STATUS_GROUPS` / `ARCHIVED_GROUP`）、`GroupGlyph` / `TaskGroupHead`、折叠态读写
+  （`readCollapsed` / `writeCollapsed`）、搜索匹配 `matchesTaskQuery`、五类任务类型匹配
+  `matchesTaskTypeFilter`、`TASK_TYPE_FILTER_OPTIONS`；`TasksPage` 与 `TasksPane` 共用同一份。
+- `TasksPane` 适配：pane 是 thread-scoped 窄栏 → 默认折叠态为 进行中/阻塞中/待办 展开、
+  已完成/已归档 折叠（打开即可见待办）；折叠态独立 localStorage `sat-tasks-pane-collapsed-v1`；
+  无「归属对话」字段（当前 thread）；旧 3 选项「契约任务筛选」换成 5 选项「任务类型筛选」；
+  新增搜索框、负责人筛选、「显示已归档」勾选（归档组默认隐藏）；创建（新建任务 / 跟踪 PR /
+  跟踪 Issue）后展开「待办」+ `is-flash` 高亮 + notice「已创建任务：…」。
+- 保留：pane 既有卡片操作（状态/负责人 select、编辑、交接、删除、历史、PR/Issue/等待、
+  定时触发、来源消息）与「跟踪 PR / 跟踪 Issue」表单。

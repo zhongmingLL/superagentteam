@@ -93,3 +93,21 @@ Tasks · 跨对话查看所有任务。按状态分组折叠；点对话可回�
 - `packages/superagentteam-web/src/domains/tasks/global-store.ts`：limit 100 → 200
 - `packages/superagentteam-web/src/styles/global.css`：F143 段（group / composer / search）
 - 测试：`f143-tasks-page.test.tsx` + 既有 `tasks-page.test.tsx` 适配 + e2e（f095-global-tasks 等组展开适配）
+
+## 5. 复用到 workspace 任务面板（TasksPane）
+
+- 共用：`components/tasks/taskBoard.tsx`（分组定义 / `TaskGroupHead` / `GroupGlyph` / 折叠态
+  读写 / 搜索匹配 / 五类任务类型匹配 / 类型筛选选项）。
+- pane 适配：
+  - 默认折叠态：进行中 / 阻塞中 / 待办 展开，已完成 / 已归档 折叠（打开即可见待办）；
+    折叠态 localStorage 独立键 `sat-tasks-pane-collapsed-v1`（与 `/tasks` 的
+    `sat-tasks-collapsed-v1` 分开）。
+  - 工具栏：搜索框（标题 / 说明 / F 号 / 负责人 / 类型标签）+ 任务类型（5 选项）+ 负责人筛选 +
+    显示已归档（勾选后置底出现「已归档」组）；搜索/筛选命中自动展开组 + 「匹配 M 项 · 当前共 N 项」；
+    无结果「清除筛选」。
+  - 旧 3 选项「契约任务筛选」被 5 选项「任务类型筛选」取代；旧「已完成 ×N / 已归档 ×N」折叠
+    按钮被状态组头取代。
+  - 创建（新建任务 / 跟踪 PR / 跟踪 Issue）成功 → `notice` + `is-flash` 高亮新任务 + 展开「待办」。
+  - 保留 pane 既有能力：任务状态/负责人 select、编辑、交接、删除、历史、PR/Issue/等待、
+    定时触发、来源消息跳转。
+- 截图：`docs/design/F143/f143-pane-1440.png`（e2e `f143-tasks-pane.spec.ts` 生成）。

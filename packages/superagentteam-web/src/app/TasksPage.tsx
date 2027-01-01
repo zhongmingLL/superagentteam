@@ -4,6 +4,20 @@ import { Link } from "react-router-dom";
 
 import { CompletionBadge } from "@/components/tasks/CompletionBadge";
 import { ContractDetails } from "@/components/tasks/ContractDetails";
+import {
+	ARCHIVED_GROUP,
+	DEFAULT_TASKS_COLLAPSED,
+	type GroupKey,
+	matchesTaskQuery,
+	STATUS_GROUPS,
+	type TaskGroupDef,
+	TASK_TYPE_FILTER_OPTIONS,
+	TASKS_COLLAPSED_STORAGE_KEY,
+	type TaskTypeFilter,
+	TaskGroupHead,
+	readCollapsed,
+	writeCollapsed,
+} from "@/components/tasks/taskBoard";
 import { Icon } from "@/components/ui/Icon";
 import { useAgentStore } from "@/domains/agent/store";
 import { tasksApi } from "@/domains/tasks/api";
@@ -24,92 +38,6 @@ import {
 import { useThreadStore } from "@/domains/thread/store";
 import { formatRelative } from "@/lib/time";
 
-type TaskTypeFilter = "all" | "ordinary" | "contract" | "pr_tracking" | "issue_tracking";
-type GroupKey = "doing" | "blocked" | "todo" | "done" | "archived";
-type GroupStatus = "doing" | "blocked" | "todo" | "done";
-
-interface TaskGroupDef {
-	key: GroupKey;
-	label: string;
-	empty: string;
-	status?: GroupStatus;
-}
-
-const STATUS_GROUPS: readonly TaskGroupDef[] = [
-	{ key: "doing", label: "进行中", empty: "暂无进行中任务", status: "doing" },
-	{ key: "blocked", label: "阻塞中", empty: "暂无阻塞中任务", status: "blocked" },
-	{ key: "todo", label: "待办", empty: "暂无待办任务", status: "todo" },
-	{ key: "done", label: "已完成", empty: "暂无已完成任务", status: "done" },
-];
-
-const ARCHIVED_GROUP: TaskGroupDef = { key: "archived", label: "已归档", empty: "暂无已归档任务" };
-
-const COLLAPSE_STORAGE_KEY = "sat-tasks-collapsed-v1";
-const DEFAULT_COLLAPSED: Record<GroupKey, boolean> = {
-	doing: false,
-	blocked: false,
-	todo: true,
-	done: true,
-	archived: true,
-};
-
-function readCollapsed(): Record<GroupKey, boolean> {
-	try {
-		const raw = window.localStorage.getItem(COLLAPSE_STORAGE_KEY);
-		if (!raw) return { ...DEFAULT_COLLAPSED };
-		const parsed = JSON.parse(raw) as Partial<Record<GroupKey, boolean>>;
-		return parsed && typeof parsed === "object" ? { ...DEFAULT_COLLAPSED, ...parsed } : { ...DEFAULT_COLLAPSED };
-	} catch {
-		return { ...DEFAULT_COLLAPSED };
-	}
-}
-
-function writeCollapsed(value: Record<GroupKey, boolean>): void {
-	try {
-		window.localStorage.setItem(COLLAPSE_STORAGE_KEY, JSON.stringify(value));
-	} catch {
-		/* ignore storage failures (private mode etc.) */
-	}
-}
-
-function GroupGlyph({ group }: { group: GroupKey }) {
-	switch (group) {
-		case "doing":
-			return (
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.6" />
-					<circle cx="8" cy="8" r="2.6" fill="currentColor" />
-				</svg>
-			);
-		case "blocked":
-			return (
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.6" />
-					<path d="M4.2 11.8 11.8 4.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-				</svg>
-			);
-		case "todo":
-			return (
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.6" />
-				</svg>
-			);
-		case "done":
-			return (
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<circle cx="8" cy="8" r="4.2" fill="currentColor" />
-				</svg>
-			);
-		default:
-			return (
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<rect x="2.5" y="4" width="11" height="8.5" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
-					<path d="M5.5 2.5h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-				</svg>
-			);
-	}
-}
-
 /** F143: read-only cross-thread task overview — grouped by status with collapse, search, and create. */
 export function TasksPage() {
 	const tasks = useGlobalTasksStore((state) => state.tasks);
@@ -129,7 +57,9 @@ export function TasksPage() {
 	const [typeFilter, setTypeFilter] = useState<TaskTypeFilter>("all");
 	const [ownerFilter, setOwnerFilter] = useState<string>("all");
 	const [showArchived, setShowArchived] = useState(false);
-	const [collapsed, setCollapsed] = useState<Record<GroupKey, boolean>>(() => readCollapsed());
+	const [collapsed, setCollapsed] = useState<Record<GroupKey, boolean>>(() =>
+		readCollapsed(TASKS_COLLAPSED_STORAGE_KEY, DEFAULT_TASKS_COLLAPSED),
+	);
 	const [composerOpen, setComposerOpen] = useState(false);
 	const [notice, setNotice] = useState<string | undefined>();
 	const [flashId, setFlashId] = useState<string | null>(null);
@@ -178,7 +108,7 @@ export function TasksPage() {
 	const toggleGroup = (key: GroupKey): void => {
 		setCollapsed((prev) => {
 			const next = { ...prev, [key]: !prev[key] };
-			writeCollapsed(next);
+			writeCollapsed(TASKS_COLLAPSED_STORAGE_KEY, next);
 			return next;
 		});
 	};
@@ -187,20 +117,7 @@ export function TasksPage() {
 	const filtering = typeFilter !== "all" || ownerFilter !== "all";
 	const activeFilters = searching || filtering;
 	const needle = query.trim().toLowerCase();
-	const visible = tasks.filter((task) => {
-		if (!searching) return true;
-		const haystack = [
-			task.title,
-			task.why ?? "",
-			task.threadTitle ?? task.threadId,
-			task.relatedFeatureId ?? "",
-			task.ownerAgentId ? nameOf(task.ownerAgentId) : "",
-			taskTypeOf(task).label,
-		]
-			.join(" ")
-			.toLowerCase();
-		return haystack.includes(needle);
-	});
+	const visible = tasks.filter((task) => matchesTaskQuery(task, needle, nameOf));
 
 	const activeTasks = visible.filter((task) => task.archivedAt == null);
 	const archivedTasks = visible.filter((task) => task.archivedAt != null);
@@ -259,7 +176,7 @@ export function TasksPage() {
 			setFlashId(created.task.id);
 			setCollapsed((prev) => {
 				const next = { ...prev, todo: false };
-				writeCollapsed(next);
+				writeCollapsed(TASKS_COLLAPSED_STORAGE_KEY, next);
 				return next;
 			});
 		} catch (createFailure) {
@@ -569,11 +486,11 @@ export function TasksPage() {
 						value={typeFilter}
 						onChange={(event) => setTypeFilter(event.target.value as TaskTypeFilter)}
 					>
-						<option value="all">全部类型</option>
-						<option value="ordinary">普通任务</option>
-						<option value="contract">契约任务</option>
-						<option value="pr_tracking">PR 跟踪</option>
-						<option value="issue_tracking">Issue 跟踪</option>
+						{TASK_TYPE_FILTER_OPTIONS.map((option) => (
+							<option key={option.value} value={option.value}>
+								{option.label}
+							</option>
+						))}
 					</select>
 					<select
 						aria-label="负责人筛选"
@@ -635,24 +552,12 @@ export function TasksPage() {
 									aria-label={`${group.label}任务`}
 									data-testid={`task-group-${group.key}`}
 								>
-									<button
-										type="button"
-										className="st-task-group-head"
-										aria-expanded={!isCollapsed}
-										onClick={() => toggleGroup(group.key)}
-									>
-										<span className="st-task-group-glyph">
-											<GroupGlyph group={group.key} />
-										</span>
-										<span className="st-task-group-label">{group.label}</span>
-										<span className="st-task-group-count">{group.tasks.length}</span>
-										{isCollapsed && group.tasks.length > 0 ? (
-											<span className="st-task-group-hint">{group.tasks.length} 项已折叠</span>
-										) : null}
-										<span className="st-task-group-chevron" aria-hidden="true">
-											<Icon name="chevron" size={14} />
-										</span>
-									</button>
+									<TaskGroupHead
+										group={group}
+										count={group.tasks.length}
+										collapsed={isCollapsed}
+										onToggle={() => toggleGroup(group.key)}
+									/>
 									{!isCollapsed ? (
 										<div className="st-task-group-body">
 											{group.tasks.length === 0 ? (

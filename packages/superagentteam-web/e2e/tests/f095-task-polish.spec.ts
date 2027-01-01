@@ -157,7 +157,7 @@ test("F095.10 task polish: edit + CAS, done pause/collapse, create task from mes
 	await expect(pane).toBeVisible();
 	await expect(pane.getByTestId("task-item-task:seed")).toBeVisible();
 	await expect(pane.getByTestId("task-item-task:done")).toHaveCount(0);
-	await expect(pane.getByRole("button", { name: /已完成 ×1/ })).toBeVisible();
+	await expect(pane.getByRole("button", { name: /已完成/ })).toBeVisible();
 
 	// 1) Edit title/why/feature with expectedRevision CAS.
 	const seed = pane.getByTestId("task-item-task:seed");
@@ -182,8 +182,8 @@ test("F095.10 task polish: edit + CAS, done pause/collapse, create task from mes
 	expect(patches[1]).toMatchObject({ status: "done", expectedRevision: 2 });
 	await expect(pane.getByRole("status")).toContainText("已暂停关联的定时触发（1 个");
 	await expect(pane.getByTestId("task-item-task:seed")).toHaveCount(0);
-	await expect(pane.getByRole("button", { name: /已完成 ×2/ })).toBeVisible();
-	await pane.getByRole("button", { name: /已完成 ×2/ }).click();
+	await expect(pane.getByRole("button", { name: /已完成/ })).toBeVisible();
+	await pane.getByRole("button", { name: /已完成/ }).click();
 	await expect(pane.getByTestId("task-item-task:seed")).toBeVisible();
 	await expect(pane.getByTestId("task-item-task:done")).toBeVisible();
 

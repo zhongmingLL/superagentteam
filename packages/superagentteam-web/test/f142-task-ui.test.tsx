@@ -114,7 +114,7 @@ describe("F142 TasksPane task type + layout", () => {
 		expect(screen.getByTestId("task-type-task:pr")).toHaveTextContent("PR 跟踪");
 		expect(screen.getByTestId("task-type-task:issue")).toHaveTextContent("Issue 跟踪");
 
-		fireEvent.click(screen.getByRole("button", { name: /已完成 ×1/ }));
+		fireEvent.click(screen.getByRole("button", { name: /已完成/ }));
 		const doneItem = screen.getByTestId("task-item-task:done");
 		expect(doneItem.querySelector(".st-task-badges")?.textContent ?? "").toContain("普通任务");
 		// title stays in its own row (.st-task-main) — badges go to .st-task-badges

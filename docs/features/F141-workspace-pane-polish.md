@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F141]
 related_features: [superagentteam/F140, superagentteam/F137, superagentteam/F139, superagentteam/F058]
 topics: [workspace, artifacts, git, preview, design]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-01
 updated: 2027-01-01
@@ -11,6 +11,13 @@ source_decision: "operator 2027-01-01（带图）：1）产物页面要提供能
 ---
 
 # F141: Workspace 三面打磨 — 产物内容预览 / 操作按钮 / Git 提交详情
+
+> **Status: implemented — PR #671 merged `1f40bc332`（reviewed exact HEAD `c2ffa5bcd`，砚砚
+> approve，P1/P2 零，3 条 P3 放行）；PR CI run `53111624279` 7/7 绿、post-merge CI run
+> `53111958148` success；runtime 部署 `1f40bc332`（boot 370，health ready / check-write ok）；
+> 真实页面实测三期 thread：产物 `src/ledger-web.js` 直接显示源码内容（Markdown 预览 + 源码
+> 切换；紧凑 `.st-artifact-action` 按钮）、Git 点提交 `8f49f57f` 在该行下内联展开文件列表
+> + DiffViewer 提交 diff。**
 
 ## Why
 
@@ -45,12 +52,12 @@ source_decision: "operator 2027-01-01（带图）：1）产物页面要提供能
 
 ## Acceptance Criteria
 
-- [ ] AC-1：产物详情对 file-touch 产物展示真实内容预览（文本 / Markdown / 源码 / 图片；二进制/过大/失败提示；loading）。
-- [ ] AC-2：产物操作按钮改为紧凑 `.st-artifact-action` icon-link 样式（下载 / 跳回原消息 / 在文件系统打开），不再是三个大号带边框按钮。
-- [ ] AC-3：GitPane 点击提交后在该提交行下内联展开文件列表 + 提交 diff（DiffViewer），再点收起；
+- [x] AC-1：产物详情对 file-touch 产物展示真实内容预览（文本 / Markdown / 源码 / 图片；二进制/过大/失败提示；loading）。
+- [x] AC-2：产物操作按钮改为紧凑 `.st-artifact-action` icon-link 样式（下载 / 跳回原消息 / 在文件系统打开），不再是三个大号带边框按钮。
+- [x] AC-3：GitPane 点击提交后在该提交行下内联展开文件列表 + 提交 diff（DiffViewer），再点收起；
       展开块不再渲染在整个列表末尾。
-- [ ] AC-4：`/api/workspace/git-show` 返回提交 `diff` + `truncated`（merge 提交取 first-parent diff；deny 路径过滤；超限截断）。
-- [ ] AC-5：daemon + web 测试（含新 F141 测试）+ `npm run check` + `build:offline` 绿；非作者 exact-HEAD review；
+- [x] AC-4：`/api/workspace/git-show` 返回提交 `diff` + `truncated`（merge 提交取 first-parent diff；deny 路径过滤；超限截断）。
+- [x] AC-5：daemon + web 测试（含新 F141 测试）+ `npm run check` + `build:offline` 绿；非作者 exact-HEAD review；
       部署后真实页面复验（产物预览 + 按钮、Git 提交内联展开 + diff）。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
@@ -74,3 +81,18 @@ source_decision: "operator 2027-01-01（带图）：1）产物页面要提供能
 ## Open Questions
 
 - 无。
+
+## 合入与部署
+
+- PR #671 merged `1f40bc33244db395b7d385659ad143177c0a127c`（reviewed exact HEAD
+  `c2ffa5bcd1274d147ed0a5f9159e1e818ea7d884`，砚砚 approve，P1/P2 零，3 条 P3 放行：
+  octopus merge 只取 first-parent diff / 图片 EXIF / 最后请求赢）。
+- PR CI run `53111624279` 7/7 全绿；post-merge CI run `53111958148` success。
+- runtime 部署 `1f40bc332`（boot 370，health ready / check-write ok）；Playwright 真实打开
+  `thread:dfa01d143120999138f72da01f244b73`（三期）：
+  - 产物：`src/ledger-web.js` 详情直接显示源码内容（不再只有「改动 / 工作区路径」）；
+    `BACKLOG.md` 渲染 Markdown 预览（可切源码）；按钮紧凑（跳回原消息 / 在文件系统打开）；
+  - Git：点击提交 `8f49f57f` 在该行下内联展开（`BACKLOG.md 2 +-` /
+    `docs/features/F020-web-panel.md 58 +...`）+ Diff 预览（Side-by-side / Unified）。
+  - 截图：`f141-preview-code.png` / `f141-preview-markdown.png` / `f141-git-commit-expanded.png`
+    （隔离实例）+ `f141-live-git-commit-expanded.png`（runtime）。

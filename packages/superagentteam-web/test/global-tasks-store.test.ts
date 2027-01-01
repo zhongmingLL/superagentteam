@@ -31,11 +31,11 @@ describe("F095.8 global tasks store", () => {
 		const store = createGlobalTasksStore({ api: { listGlobal } });
 
 		await store.getState().load({ status: "blocked", ownerAgentId: "a1" });
-		expect(listGlobal).toHaveBeenCalledWith({ status: "blocked", ownerAgentId: "a1", limit: 100 });
+		expect(listGlobal).toHaveBeenCalledWith({ status: "blocked", ownerAgentId: "a1", limit: 200 });
 		expect(store.getState()).toMatchObject({ tasks: [TASK], total: 1, status: "ready" });
 
 		await store.getState().refresh();
-		expect(listGlobal).toHaveBeenLastCalledWith({ status: "blocked", ownerAgentId: "a1", limit: 100 });
+		expect(listGlobal).toHaveBeenLastCalledWith({ status: "blocked", ownerAgentId: "a1", limit: 200 });
 	});
 
 	it("surfaces load errors and ignores stale responses", async () => {

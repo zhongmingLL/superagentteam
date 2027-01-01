@@ -3,7 +3,7 @@ import { create } from "zustand";
 
 import { type TasksApi, tasksApi } from "./api.ts";
 
-const GLOBAL_TASK_LIMIT = 100;
+const GLOBAL_TASK_LIMIT = 200;
 
 export type GlobalTasksStatus = "idle" | "loading" | "ready" | "error";
 

@@ -138,26 +138,30 @@ test("F095.8 global Tasks page: aggregate, filter, and jump back to the thread t
 
 	await page.goto("/tasks");
 	await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
-	await expect.poll(() => lastQuery).toContain("status=open");
-	await expect(page.getByRole("tab", { name: "未完成" })).toHaveAttribute("aria-selected", "true");
 	await expect(page.getByTestId("global-tasks-summary")).toHaveText("共 2 项");
+	expect(lastQuery).not.toContain("status=");
 	const blockedTask = page.getByTestId("global-task-task:global-1");
 	await expect(blockedTask).toContainText("检查 CI");
 	await expect(blockedTask).toContainText("F095");
 	await expect(blockedTask).toContainText("A2A Agent A");
+	// 待办 is folded by default — expand to read the PR task
+	const todoGroup = page.getByTestId("task-group-todo");
+	await expect(todoGroup).toContainText("1 项已折叠");
+	await todoGroup.getByRole("button").click();
 	const prTask = page.getByTestId("global-task-task:global-pr");
 	await expect(prTask).toContainText("PR 跟踪");
 	await expect(prTask).toContainText("CI 失败");
 	await expect(prTask).toContainText("定时触发 ×1");
 
-	await page.getByRole("tab", { name: "阻塞" }).click();
-	await expect.poll(() => lastQuery).toContain("status=blocked");
-	await expect(page.getByTestId("global-tasks-summary")).toHaveText("共 1 项");
-	await expect(page.getByTestId("global-task-task:global-pr")).toHaveCount(0);
-
 	const jump = blockedTask.getByRole("link", { name: "F095 Tasks E2E" });
 	await expect(jump).toHaveAttribute("href", `/thread/${encodeURIComponent(threadOneId)}?pane=tasks`);
-	await page.getByRole("tab", { name: "全部" }).click();
+
+	// local search filters the list and auto-expands matching folded groups
+	await page.getByLabel("搜索任务").fill("acme");
+	await expect(prTask).toBeVisible();
+	await expect(blockedTask).toHaveCount(0);
+	await expect(page.getByTestId("global-tasks-summary")).toContainText("匹配 1 项");
+	await page.getByLabel("搜索任务").fill("");
 	await expect(blockedTask).toBeVisible();
 	await jump.click();
 	await expect(page.locator(".st-topbar-title")).toHaveText("F095 Tasks E2E");

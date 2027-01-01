@@ -119,6 +119,7 @@ test("F103 dispatch gate: task card and global page chips", async ({ page }) => 
 	await expect(pane.getByTestId("task-dispatch-task:dispatched")).toContainText("已派发 → thread:owner-f073");
 
 	await page.goto("/tasks");
+	await page.getByTestId("task-group-todo").getByRole("button").click();
 	await expect(page.getByTestId("global-task-dispatch-task:gated")).toContainText("待派发");
 	await expect(page.getByTestId("global-task-dispatch-task:dispatched")).toContainText("已派发 → thread:owner-f073");
 });

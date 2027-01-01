@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F142]
 related_features: [superagentteam/F097, superagentteam/F098, superagentteam/F105, superagentteam/F089, superagentteam/F095]
 topics: [sop, contract-task, task-ui, skill]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-01
 updated: 2027-01-01
@@ -11,6 +11,13 @@ source_decision: "operator 2027-01-01：1）SOP feature 开发要补契约任务
 ---
 
 # F142: SOP 契约任务要求 + Task 面类型/UI 打磨 + task skill 术语修正
+
+> **Status: implemented — PR #673 merged `2eacbdea`（reviewed exact HEAD `f129cfd49` + delta
+> `ce1ccace7`（e2e ci-fix），砚砚 approve，P1/P2 零，3 条 P3 放行）；PR CI run `53127008324`
+> 7/7 绿、post-merge CI run `53128079319` success；runtime 部署 `2eacbdea`（boot 372，
+> health ready）；真实页面实测：/tasks 单「任务类型筛选」5 选项 + 每任务类型 chip；三期
+> thread 任务面 done 标题无删除线（`textDecorationLine: none`，301×40 独占一行）+ 「普通任务」
+> chip。**
 
 ## Why
 
@@ -55,15 +62,15 @@ source_decision: "operator 2027-01-01：1）SOP feature 开发要补契约任务
 
 ## Acceptance Criteria
 
-- [ ] AC-1：`develop-sop.yaml` 0.16.0 含 `kickoff-contract-task` + `completion-contract-close`
+- [x] AC-1：`develop-sop.yaml` 0.16.0 含 `kickoff-contract-task` + `completion-contract-close`
       两条 hard_rule；`docs/sop/develop-sop.md` 同步；`gen:sop-definitions` 生成物与 rules
       计数/version 测试绿。
-- [ ] AC-2：`superagentteam-feat-lifecycle` 指引契约任务（`create_task` + `entrustedWork`，
+- [x] AC-2：`superagentteam-feat-lifecycle` 指引契约任务（`create_task` + `entrustedWork`，
       `close_contract_task` 关闭）；`superagentteam-task` 中「猫」改 agent。
-- [ ] AC-3：TasksPane 与 TasksPage 每个任务显示类型 chip（普通任务 / 契约任务 / PR 跟踪 /
+- [x] AC-3：TasksPane 与 TasksPage 每个任务显示类型 chip（普通任务 / 契约任务 / PR 跟踪 /
       Issue 跟踪）；done 标题无删除线；窄栏任务卡标题不再被 badge 挤压成竖排。
-- [ ] AC-4：/tasks 单个「任务类型」筛选 select（5 选项）生效并替换原两个下拉。
-- [ ] AC-5：web / daemon / scripts 测试 + `npm run check` + `build:offline` 绿；非作者
+- [x] AC-4：/tasks 单个「任务类型」筛选 select（5 选项）生效并替换原两个下拉。
+- [x] AC-5：web / daemon / scripts 测试 + `npm run check` + `build:offline` 绿；非作者
       exact-HEAD review；部署后真实页面复验（thread 任务面 + /tasks）。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
@@ -87,3 +94,20 @@ source_decision: "operator 2027-01-01：1）SOP feature 开发要补契约任务
 ## Open Questions
 
 - 无。
+
+## 合入与部署
+
+- PR #673 merged `2eacbdeaee7d2b1d74d4a9e0df11952d7e59fa2c`（reviewed exact HEAD
+  `f129cfd4974419063da5fd90334ead033b8831a7`；e2e-browser 因 F098 spec 旧 testid 失败 →
+  修 e2e 选择器（+3-3，生产代码零变化）→ 新 HEAD `ce1ccace7d425400595b50674f039749ad673b7e`
+  砚砚 delta confirm；P1/P2 零，3 条 P3 放行）。
+- PR CI run `53127008324` 7/7 绿（f080-message-actions 一次 flaky → rerun failed 通过）；
+  post-merge CI run `53128079319` success。
+- runtime 部署 `2eacbdea`（boot 372，health ready）；Playwright 真实页面：
+  - /tasks：单「任务类型筛选」select（全部类型 / 普通任务 / 契约任务 / PR 跟踪 / Issue 跟踪），
+    卡上「普通任务」chip + F 号 + 未派发；
+  - 三期 thread 任务面：done 任务标题 `textDecorationLine: none`、宽 301px 高 40px（独占一行，
+    不再竖排）、类型 chip「普通任务」。
+  - 截图：`f142-tasks-page-before.png` / `f142-tasks-page-after.png` /
+    `f142-thread-task-pane-before.png` / `f142-thread-task-pane-after.png` /
+    `f142-live-task-pane.png`。

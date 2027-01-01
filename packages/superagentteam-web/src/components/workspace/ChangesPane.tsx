@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { DiffViewer } from "@/components/workspace/DiffViewer";
-import type { WorkspaceApi, WorkspaceChangedFileView } from "@/domains/workspace/api";
+import { type WorkspaceApi, type WorkspaceChangedFileView, workspaceApi } from "@/domains/workspace/api";
 
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : "加载工作区变更失败";
 }
 
-export function ChangesPane({ threadId, api }: { threadId: string; api?: WorkspaceApi }) {
+export function ChangesPane({ threadId, api = workspaceApi }: { threadId: string; api?: WorkspaceApi }) {
 	const [changedFiles, setChangedFiles] = useState<WorkspaceChangedFileView[]>([]);
 	const [truncated, setTruncated] = useState(false);
 	const [diff, setDiff] = useState("");
@@ -17,11 +17,6 @@ export function ChangesPane({ threadId, api }: { threadId: string; api?: Workspa
 	const [error, setError] = useState<string | null>(null);
 
 	const loadFiles = useCallback(async () => {
-		if (!api) {
-			setError("Workspace API 不可用");
-			setLoading(false);
-			return;
-		}
 		setLoading(true);
 		setError(null);
 		try {
@@ -42,7 +37,6 @@ export function ChangesPane({ threadId, api }: { threadId: string; api?: Workspa
 	}, [loadFiles]);
 
 	const showDiff = async (path?: string) => {
-		if (!api) return;
 		setSelectedPath(path ?? "*");
 		setLoadingDiff(true);
 		setError(null);

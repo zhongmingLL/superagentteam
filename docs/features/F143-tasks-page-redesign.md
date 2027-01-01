@@ -112,3 +112,15 @@ source_decision: "operator 2027-01-01：任务页面重新设计，首先按照�
   跟踪 Issue）后展开「待办」+ `is-flash` 高亮 + notice「已创建任务：…」。
 - 保留：pane 既有卡片操作（状态/负责人 select、编辑、交接、删除、历史、PR/Issue/等待、
   定时触发、来源消息）与「跟踪 PR / 跟踪 Issue」表单。
+- PR #677 merged `85f4121ab`（reviewed exact HEAD `971f5521c`，砚砚 approve，P1/P2 零，
+  2 条 P3 放行）；PR CI run `53145356591` 7/7 绿、post-merge CI run `53145860243` success；
+  runtime 部署 `85f4121ab`（boot 376，health ready）。
+- Playwright 真实页面（`localhost:3005/thread/thread:5b31fd4bd77066ece8aa6da3ad6f7692?pane=tasks`）：
+  - 任务 26：进行中 0 / 阻塞中 0 展开（空组提示）、待办 2 展开、已完成 24 折叠
+    （「24 项已折叠」）；勾「显示已归档」出现「已归档 0」组；
+  - 搜索 `F013` → 「匹配 3 项 · 当前共 26 项」，命中组自动展开（待办 1 + 已完成 2）；
+  - 任务类型「契约任务」→「没有匹配的任务」+「清除筛选」，点清除后恢复；
+  - 创建：`新建任务` → 填标题创建 → notice「已创建任务：…」+ 任务 27 + 待办 3 展开 +
+    新任务 `is-flash`；用 DELETE 删除临时任务后回到 26 项无残留；
+  - 折叠：点「已完成」组头展开 24 项并写 `sat-tasks-pane-collapsed-v1`（`done:false`）。
+  - 截图：`f143-pane-live-1440.png` / `f143-pane-live-created-1440.png`。

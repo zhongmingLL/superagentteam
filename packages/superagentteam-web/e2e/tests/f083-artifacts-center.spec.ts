@@ -38,7 +38,9 @@ test("F083 keeps workspace state across a global source jump and opens workspace
 	await rail.getByRole("button", { name: "在文件系统打开" }).click();
 	await expect(rail.getByRole("tab", { name: "文件与代码" })).toHaveAttribute("aria-selected", "true");
 	await expect(rail.getByRole("tab", { name: "产物" })).toBeVisible();
-	await expect(rail.getByText("docs/SOP.md").first()).toBeVisible();
+	// Surfaces are kept mounted (keep-alive); scope to the visible surface only.
+	const visibleSurface = rail.locator(".st-right-rail-surface:not([hidden])");
+	await expect(visibleSurface.getByText("docs/SOP.md").first()).toBeVisible();
 	await rail.getByRole("tab", { name: "产物" }).click();
 	await expect(rail.getByLabel("Diff 预览")).toBeVisible();
 	await expect(rail.getByRole("tab", { name: "全局" })).toHaveAttribute("aria-selected", "true");

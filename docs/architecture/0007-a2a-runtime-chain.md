@@ -364,7 +364,7 @@ interface QueueTerminalProjection {
 - 通过 AgentConfig `mentionPatterns` 解析（longest-first + token boundary + 大小写
   不敏感）；未命中任何 pattern 的 `@token` 是普通文本，不 reject；命中但 disabled →
   `agent_disabled`；命中但 registry 缺 → `agent_not_found`。
-- 没有显式 `@` → 隐式路由（上一 human `targetAgentIds` → 最近成功 replier → participant → default agent）；都没有才 `no_target`。
+- 没有显式 `@` → 隐式路由（F138：最近一条显式 target 的 user message → 最近成功 replier → thread `preferredAgents` → active SOP `lead_role` → participant → default agent）；都没有才 `no_target`；每层不可路由穿透下一层。
 - **不解析 agent final response 的 `@`，也不解析 A2A tool 正文的 `@`。**
 - A2A tools 的 `targets` 是显式 `{kind:"agent",id}` 对象数组；正文行首 `@operator`
   才写 message `mentionsUser`。
@@ -4047,7 +4047,7 @@ parent partial_failed: successful=[A], failed=[B]
 
 - 一条消息 enqueue 一个 queue entry；同 source 重放收敛到同一 `id`；重复 `piExtToolCallId` 返回同一 entry。
 - operator 用户消息解析正文任意显式 `@`（跳过 code/URL）；多个 @ 去重；未知/disabled typed reject。
-- 无显式 @ → 隐式路由：上一 human `targetAgentIds` → 最近成功 replier → participant → default agent；都没有才 `no_target`。
+- 无显式 @ → 隐式路由（F138）：最近一条显式 target 的 user message（`extra.explicitTargetAgentIds`）→ 最近成功 replier → `preferredAgents` → active SOP `lead_role` → participant → default agent；都没有才 `no_target`。
 - `StoredMessage.targetAgentIds` 与 message + queue entry 同事务写入（仅 user message；agent A2A targets 在 lifecycle.dispatchRefs）。
 - A2A tools 只接受显式 `{kind,id}` targets；正文 `@` 不路由。
 - operator mention：只写 message `mentionsUser`，不创建 queue/parent/TurnExecution。
@@ -4163,7 +4163,7 @@ parent partial_failed: successful=[A], failed=[B]
 
 - operator 显式 @ → agent targets；agent tools 的 targets 只有 agent；operator 通知由
   message `mentionsUser` 承载，不是 `QueueTarget`。
-- 无 @ 的 operator message 按隐式链解析；`targetAgentIds` 持久化在 user message。
+- 无 @ 的 operator message 按隐式链解析；`targetAgentIds` 持久化在 user message（F138 另写 `explicitTargetAgentIds`：显式 target 才有值，隐式解析写 []）。
 - ingress reject 必须使用 typed code：`no_target/agent_not_found/agent_disabled/account_not_found/
   thread_deleted/thread_access_denied/invalid_explicit_target/a2a_depth_exceeded/loop_guard/
   pi_ext_tool_call_conflict/source_withdrawn`；同 piExtToolCallId + 同 payload 是成功 `replayed`，不是 reject。

@@ -227,6 +227,8 @@ export interface StoredMessage {
 	deletedBy?: string;
 	extra?: {
 		targetAgentIds?: string[];
+		/** F138: explicit targets only (current-message @mention or caller targetAgentIds); implicit resolutions write []. */
+		explicitTargetAgentIds?: string[];
 		/** F088: the agent response turn that produced this A2A input message. */
 		producerTurnExecutionId?: string;
 		rich?: RichMessageExtra;

@@ -24,7 +24,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 >
 > **2026-12-27 对齐（F128）：** skill catalog 再分层为 40 skills（**19 base + 21 development
 > SOP**；`writing-skills` 保留 base，8 个开发/方法论 skill 移回 SOP）；`develop-sop.yaml` 升
-> **v0.14.0**；SAT tools 按 base × SOP 分层（38 A2A = 29 base + 9 development SOP，另
+> **v0.15.0**（F138 增 `lead_role: architect`）；SAT tools 按 base × SOP 分层（38 A2A = 29 base + 9 development SOP，另
 > `create_rich_block` base），worker `--tools` loadout 与 credential `allowedTools` 同源；
 > L0 中文化并与 `<rules>` 去重（tool 用法归 per-tool guidelines）。
 >
@@ -325,6 +325,7 @@ stages:
 | `status` | 是 | `draft` / `active` / `retired`；只有 `active` 可绑定 |
 | `extends` | 是 | v1 固定 `base-collaboration`；SOP 不能覆盖 base |
 | `roles[]` | 否 | 开发 SOP 四角色见 §2.7；其他 SOP 各自定义；agent 按 role 创建 / 绑定 |
+| `lead_role` | 否 | F138 隐式路由的 SOP lead role：必须是 `roles[]` 中声明的 role id；缺省时兼容回退 `architect`（若声明）；无 lead role 的 SOP 跳过 lead 层 |
 | `platform_authorities[]` | 否 | 平台角色（如 `operator`）；human-only 硬门，不计入 SOP 四角色 |
 | `roles[].agent_template` | 否 | 创建匹配 agent 的预填模板：`roleDescription`（agent overlay 默认值）/ `strengths[]` / `restrictions[]` |
 | `roles[].constraints[]` | 否 | 分离职责：`not_same_as_coder`、`independent_from_coder` 等 |
@@ -444,7 +445,7 @@ compliance 报告里计为自动通过。
 > `scripts/sop-definitions.test.mjs` 用 drift-guard 断言 label / pattern 一致。
 > 等包边界允许时再抽成共享模块。
 10. 规范化后计算 `revision = sha256(canonical_json)`；同内容必须同 revision。
-11. role id 唯一；`stage.required_roles[]` 必须引用存在的 role；
+11. role id 唯一；`lead_role` 与 `stage.required_roles[]` 必须引用存在的 role；
     `roles[].agent_template` 字段合法；`platform_authorities` 必须包含
     human-only `operator`。
 12. `roles[].constraints[]` 只允许已定义约束（`not_same_as_coder` /

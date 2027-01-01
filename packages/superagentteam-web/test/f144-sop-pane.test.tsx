@@ -1,0 +1,342 @@
+import type { ThreadTrajectoryView, WorkflowSopView } from "@superagentteam/shared/types";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { SopPane } from "@/components/workspace/SopPane";
+import type { TrajectoryApi } from "@/domains/trajectory/api";
+import type { WorkflowSopApi } from "@/domains/workflow-sop/api";
+
+const AGENT_LABEL = (agentId: string): string =>
+	({ "arch-1": "Architect Agent", "coder-1": "Coder Agent", "rev-1": "Reviewer Agent", "acc-1": "Acceptor Agent" })[
+		agentId
+	] ?? agentId;
+
+const SOP_VIEW: WorkflowSopView = {
+	threadId: "t1",
+	sop: {
+		sopDefinitionId: "development",
+		sopVersion: "0.16.0",
+		sopRevision: "a".repeat(64),
+		status: "active",
+		stages: ["kickoff", "impl", "quality_gate", "review", "merge", "completion"],
+		gates: ["design_gate", "quality_gate", "review_gate", "merge_gate", "acceptance_gate", "completion_gate"],
+		roleAssignments: { architect: "arch-1", coder: "coder-1", reviewer: "rev-1", acceptor: "acc-1" },
+	},
+	bulletin: {
+		stage: "completion",
+		version: 3,
+		updatedAt: 1_000,
+		updatedBy: "acc-1",
+		batonHolder: "operator",
+		nextSkill: null,
+		resumeCapsule: {},
+		checks: {
+			qualityGatePassed: "attested",
+			reviewApproved: "unknown",
+			visionGuardDone: "attested",
+			branchSynced: "attested",
+		},
+		featureId: "F144",
+	},
+	checks: {
+		qualityGatePassed: "attested",
+		reviewApproved: "unknown",
+		visionGuardDone: "attested",
+		branchSynced: "attested",
+	},
+	feature: {
+		id: "F144",
+		title: "SOP 页面",
+		status: "in-progress",
+		backlogStatus: null,
+		owner: null,
+		updated: null,
+		docPath: null,
+		relatedFeatures: [],
+		topics: [],
+		plans: [],
+		notes: [],
+	},
+	latestGates: [
+		{
+			gateId: "design_gate",
+			decision: "approved",
+			signerAgentId: "arch-1",
+			signerRole: "architect",
+			exactRevision: "b".repeat(40),
+			recordedAt: 1_000,
+			messageId: "msg:design",
+			evidenceRefs: ["file:docs/features/F144-sop-workspace-page.md"],
+		},
+		{
+			gateId: "review_gate",
+			decision: "changes_requested",
+			signerAgentId: "rev-1",
+			signerRole: "reviewer",
+			exactRevision: "c".repeat(40),
+			recordedAt: 2_000,
+			messageId: "msg:review",
+			evidenceRefs: [],
+		},
+	],
+	review: {
+		latestRequest: null,
+		latestVerdict: {
+			requestId: "r1",
+			subjectRef: "pr:zhongmingLL/superagentteam#1",
+			reviewedHeadSha: "c".repeat(40),
+			verdict: "approved",
+			findings: [],
+			summary: null,
+			reviewerAgentId: "rev-1",
+			requesterAgentId: "coder-1",
+			recordedAt: 3_000,
+			messageId: "msg:verdict",
+		},
+	},
+	gateCounts: { design_gate: 3, quality_gate: 2 },
+	ruleEvaluation: {
+		evaluatedAt: 1_000,
+		commandCount: 2,
+		rules: [
+			{
+				ruleId: "rule-pass",
+				stage: "impl",
+				kind: "hard_rule",
+				severity: "blocker",
+				predicateType: "command_pattern",
+				status: "pass",
+				evidence: [],
+			},
+			{
+				ruleId: "rule-violation",
+				stage: "impl",
+				kind: "hard_rule",
+				severity: "blocker",
+				predicateType: "command_pattern",
+				status: "violation",
+				message: "missing test command",
+			},
+			{
+				ruleId: "rule-unknown",
+				stage: "merge",
+				kind: "hard_rule",
+				severity: "warn",
+				predicateType: "manual_only",
+				status: "unknown",
+			},
+		],
+	},
+};
+
+const TRAJECTORY: ThreadTrajectoryView = {
+	invocations: [
+		{
+			invocationId: "inv:2",
+			status: "completed",
+			createdAt: 2_000,
+			targetAgentIds: ["rev-1"],
+			steps: [],
+			agents: [
+				{
+					agentId: "rev-1",
+					status: "completed",
+					durationMs: 112_000,
+					toolCount: 26,
+					errorCount: 0,
+					transcript: "pi_session",
+					sopTrace: {
+						sopDefinitionId: "development",
+						sopVersion: "0.16.0",
+						sopRevision: "a".repeat(64),
+						actingRole: "reviewer",
+						agentSopDefinitionId: "development",
+						agentSopRoleId: "reviewer",
+						promptPlanHash: "p".repeat(64),
+						roleBasePromptHash: null,
+						roleOverlayHash: null,
+						planHash: "q".repeat(64),
+						baseSkillIds: [],
+						sopSkillIds: [],
+						taskSkillIds: [],
+						skillContentHashes: {},
+						stageHint: "review",
+					},
+				},
+			],
+			toolCount: 26,
+			messageCount: 1,
+			errorCount: 0,
+		},
+		{
+			invocationId: "inv:1",
+			status: "completed",
+			createdAt: 1_000,
+			targetAgentIds: ["coder-1"],
+			steps: [],
+			agents: [
+				{
+					agentId: "coder-1",
+					status: "completed",
+					durationMs: 84_000,
+					toolCount: 37,
+					errorCount: 1,
+					transcript: "pi_session",
+					sopTrace: {
+						sopDefinitionId: "development",
+						sopVersion: "0.16.0",
+						sopRevision: "a".repeat(64),
+						actingRole: "coder",
+						agentSopDefinitionId: "development",
+						agentSopRoleId: "coder",
+						promptPlanHash: "p".repeat(64),
+						roleBasePromptHash: null,
+						roleOverlayHash: null,
+						planHash: "q".repeat(64),
+						baseSkillIds: [],
+						sopSkillIds: [],
+						taskSkillIds: [],
+						skillContentHashes: {},
+						stageHint: "impl",
+						degraded: "sop_narrative_missing",
+					},
+				},
+			],
+			toolCount: 37,
+			messageCount: 1,
+			errorCount: 1,
+		},
+	],
+	scannedInvocations: 2,
+	truncated: true,
+	nextCursor: null,
+};
+
+function makeApi(view: WorkflowSopView = SOP_VIEW): WorkflowSopApi {
+	return { get: vi.fn(async () => view) };
+}
+
+function makeTrajectoryApi(view: ThreadTrajectoryView = TRAJECTORY): TrajectoryApi {
+	return {
+		get: vi.fn(async () => view),
+		detail: vi.fn(async () => {
+			throw new Error("unused");
+		}),
+	} as unknown as TrajectoryApi;
+}
+
+describe("F144 SopPane — workspace SOP page", () => {
+	beforeEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("renders binding, roles, current stage, feature and the six-stage graph with gate decisions", async () => {
+		render(<SopPane threadId="t1" api={makeApi()} trajectoryApi={makeTrajectoryApi()} agentLabel={AGENT_LABEL} />);
+		const scope = await screen.findByTestId("sop-scope");
+		expect(screen.getByText("development@0.16.0")).toBeInTheDocument();
+		expect(scope).toHaveTextContent("架构师");
+		expect(scope).toHaveTextContent("arch-1");
+		expect(screen.getByTestId("sop-scope")).toHaveTextContent("completion");
+		expect(screen.getByTestId("sop-scope")).toHaveTextContent("operator");
+		expect(screen.getByTestId("sop-feature")).toHaveTextContent("F144");
+
+		const graph = screen.getByTestId("sop-graph");
+		expect(graph).toHaveTextContent("6 stages · 6 gates");
+		expect(screen.getByTestId("sop-stage-kickoff")).toHaveTextContent("立项与设计门");
+		expect(screen.getByTestId("sop-stage-completion")).toHaveTextContent("Feature close");
+		expect(screen.getByTestId("sop-stage-completion")).toHaveTextContent("当前");
+		expect(screen.getByTestId("sop-gate-design_gate")).toHaveTextContent("approved");
+		expect(screen.getByTestId("sop-gate-review_gate")).toHaveTextContent("changes_requested");
+		// gates with no decision show 待签
+		expect(screen.getByTestId("sop-gate-merge_gate")).toHaveTextContent("待签");
+		expect(screen.getByTestId("sop-gate-counts")).toHaveTextContent("5 次决策");
+	});
+
+	it("expands a gate decision with evidence and opens the signing message", async () => {
+		const onOpenMessage = vi.fn();
+		render(
+			<SopPane
+				threadId="t1"
+				api={makeApi()}
+				trajectoryApi={makeTrajectoryApi()}
+				agentLabel={AGENT_LABEL}
+				onOpenMessage={onOpenMessage}
+			/>,
+		);
+		fireEvent.click(await screen.findByTestId("sop-gate-design_gate"));
+		const detail = screen.getByTestId("sop-gate-detail-design_gate");
+		expect(detail).toHaveTextContent("Architect Agent");
+		expect(detail).toHaveTextContent("file:docs/features/F144-sop-workspace-page.md");
+		fireEvent.click(screen.getByRole("button", { name: "查看签核消息" }));
+		expect(onOpenMessage).toHaveBeenCalledWith("msg:design");
+	});
+
+	it("lists recent turns, jumps to the trajectory pane, and summarizes roles/degraded/truncation", async () => {
+		const onOpenTrajectory = vi.fn();
+		render(
+			<SopPane
+				threadId="t1"
+				api={makeApi()}
+				trajectoryApi={makeTrajectoryApi()}
+				agentLabel={AGENT_LABEL}
+				onOpenTrajectory={onOpenTrajectory}
+			/>,
+		);
+		const turn = await screen.findByTestId("sop-turn-inv:2");
+		expect(turn).toHaveTextContent("检视");
+		expect(turn).toHaveTextContent("review");
+		expect(turn).toHaveTextContent("26t");
+		fireEvent.click(turn);
+		expect(onOpenTrajectory).toHaveBeenCalledWith("inv:2");
+
+		expect(screen.getByTestId("sop-turns")).toHaveTextContent("1 degraded");
+		expect(screen.getByTestId("sop-role-summary")).toHaveTextContent("检视 1");
+		expect(screen.getByTestId("sop-role-summary")).toHaveTextContent("编码 1");
+		expect(screen.getByTestId("sop-turns")).toHaveTextContent("仅加载最近 2 轮");
+	});
+
+	it("shows checks, advisory rule evaluation, violations and the latest review verdict", async () => {
+		render(<SopPane threadId="t1" api={makeApi()} trajectoryApi={makeTrajectoryApi()} agentLabel={AGENT_LABEL} />);
+		const health = await screen.findByTestId("sop-health");
+		expect(health).toHaveTextContent("qualityGatePassed");
+		expect(health).toHaveTextContent("attested");
+		expect(health).toHaveTextContent("unknown");
+		expect(health).toHaveTextContent("pass 1");
+		expect(health).toHaveTextContent("violation 1");
+		expect(health).toHaveTextContent("unknown 1");
+		expect(health).toHaveTextContent("rule-violation");
+		expect(screen.getByTestId("sop-review")).toHaveTextContent("approved");
+		expect(screen.getByTestId("sop-review")).toHaveTextContent("Reviewer Agent");
+	});
+
+	it("renders a base-only empty state when the thread has no SOP binding", async () => {
+		const baseOnly: WorkflowSopView = {
+			threadId: "t1",
+			sop: null,
+			bulletin: null,
+			checks: {
+				qualityGatePassed: "unknown",
+				reviewApproved: "unknown",
+				visionGuardDone: "unknown",
+				branchSynced: "unknown",
+			},
+			feature: null,
+			latestGates: [],
+			review: { latestRequest: null, latestVerdict: null },
+		};
+		render(<SopPane threadId="t1" api={makeApi(baseOnly)} trajectoryApi={makeTrajectoryApi()} />);
+		const empty = await screen.findByTestId("sop-empty");
+		expect(empty).toHaveTextContent("未绑定 SOP");
+		expect(screen.queryByTestId("sop-graph")).toBeNull();
+	});
+
+	it("shows an error when the workflow API fails", async () => {
+		const api: WorkflowSopApi = {
+			get: vi.fn(async () => {
+				throw new Error("boom");
+			}),
+		};
+		render(<SopPane threadId="t1" api={api} trajectoryApi={makeTrajectoryApi()} />);
+		await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("boom"));
+	});
+});

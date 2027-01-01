@@ -13,7 +13,8 @@ export type WorkspaceSurface =
 	| "changes"
 	| "git"
 	| "preview"
-	| "tasks";
+	| "tasks"
+	| "sop";
 
 export interface TrajectoryFocus {
 	threadId: string;

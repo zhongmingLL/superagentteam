@@ -27,9 +27,6 @@ import {
 	type TaskView,
 	type ThreadProposal,
 	type ThreadSopBinding,
-	type WorkflowGateDecisionView,
-	type WorkflowReviewRequestView,
-	type WorkflowReviewView,
 	type WorkflowSopView,
 } from "@superagentteam/shared/types";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
@@ -55,7 +52,6 @@ import { buildSchedulerProposalApproval, SchedulerProposalError } from "../../sc
 import type { SchedulerStore } from "../../scheduler/store.ts";
 import { buildSessionHandoffApproval, SessionHandoffError } from "../../sessions/handoff.ts";
 import type { AgentSessionStore } from "../../sessions/store.ts";
-import { resolveProjectProfile } from "../../sop-platform/project-profile.ts";
 import {
 	resolveAgentModelIdentity,
 	resolveCapabilityTier,
@@ -66,12 +62,8 @@ import {
 	selectLeadArchitect,
 	selectReviewerCandidate,
 } from "../../sop-platform/sop-role-selection.ts";
-import { buildWorkflowRuleEvaluation } from "../../sop-platform/sop-rule-eval.ts";
-import {
-	isSopCheckStatus,
-	materializeWorkflowChecks,
-	SOP_WORKFLOW_CHECK_KEYS,
-} from "../../sop-platform/workflow-checks.ts";
+import { isSopCheckStatus, SOP_WORKFLOW_CHECK_KEYS } from "../../sop-platform/workflow-checks.ts";
+import { buildWorkflowSopView } from "../../sop-platform/workflow-sop-view.ts";
 import {
 	parseTaskWaitInput,
 	type TaskActor,
@@ -1211,99 +1203,9 @@ export class A2AToolService {
 		if (!thread) fail("thread_not_found");
 		if (thread.deletedAt !== null && thread.deletedAt !== undefined) fail("thread_deleted");
 		if (thread.createdBy !== ctx.userId) fail("thread_access_denied");
-
-		const binding = thread.sopBinding;
-		const definition = binding
-			? SOP_DEFINITIONS_BY_ID[binding.sopDefinitionId as keyof typeof SOP_DEFINITIONS_BY_ID]
-			: undefined;
-		let sop: WorkflowSopView["sop"] = null;
-		if (binding) {
-			sop = {
-				sopDefinitionId: binding.sopDefinitionId,
-				sopVersion: binding.sopVersion,
-				sopRevision: binding.sopRevision,
-				status: binding.status,
-				stages: definition ? [...(definition.stages as readonly string[])] : [],
-				gates: definition ? [...(definition.gates as readonly string[])] : [],
-			};
-		}
-		const bulletin = binding?.bulletin ?? null;
-		const checks = materializeWorkflowChecks(bulletin?.checks);
-		let feature: WorkflowSopView["feature"] = null;
-		if (bulletin?.featureId && thread.projectPath.trim() !== "") {
-			try {
-				const indexed = readFeatureIndex(thread.projectPath, { featureId: bulletin.featureId });
-				feature = indexed.results.find((entry) => entry.id === bulletin.featureId) ?? null;
-			} catch {
-				feature = null;
-			}
-		}
 		const recentMessages = this.deps.messages.getByThread(thread.id, 200);
-		const gateByGateId = new Map<string, WorkflowGateDecisionView>();
-		const reviewRequests = new Map<string, ReviewRequestRecord & { messageId: string }>();
-		const reviewAcks = new Set<string>();
-		const reviewVerdicts = new Map<string, ReviewVerdictRecord & { messageId: string }>();
-		let latestVerdict: (ReviewVerdictRecord & { messageId: string }) | null = null;
-		for (const message of recentMessages) {
-			const gate = message.extra?.sopGate;
-			if (gate && typeof gate.gateId === "string") {
-				gateByGateId.set(gate.gateId, {
-					gateId: gate.gateId,
-					decision: gate.decision,
-					signerAgentId: gate.signerAgentId,
-					signerRole: gate.signerRole,
-					exactRevision: gate.exactRevision,
-					recordedAt: gate.recordedAt,
-					messageId: message.id,
-				});
-			}
-			const request = message.extra?.reviewRequest;
-			if (request) reviewRequests.set(request.requestId, { ...request, messageId: message.id });
-			const ack = message.extra?.reviewAck;
-			if (ack) reviewAcks.add(ack.requestId);
-			const verdict = message.extra?.reviewVerdict;
-			if (verdict) {
-				const view = { ...verdict, messageId: message.id };
-				reviewVerdicts.set(verdict.requestId, view);
-				latestVerdict = view;
-			}
-		}
-		const latestGates = [...gateByGateId.values()]
-			.sort((left, right) => right.recordedAt - left.recordedAt || left.gateId.localeCompare(right.gateId))
-			.slice(0, 20);
-		let latestRequest: WorkflowReviewRequestView | null = null;
-		for (const request of reviewRequests.values()) {
-			const status = reviewVerdicts.has(request.requestId)
-				? "verdicted"
-				: reviewAcks.has(request.requestId)
-					? "acknowledged"
-					: "pending";
-			latestRequest = { ...request, status };
-		}
-		const review: WorkflowReviewView = { latestRequest, latestVerdict };
-		const ruleEvaluation =
-			binding?.status === "active" && definition
-				? buildWorkflowRuleEvaluation(definition, recentMessages, this.clock())
-				: undefined;
-		const projectProfileResolution =
-			binding?.status === "active" && thread.projectPath.trim() !== ""
-				? resolveProjectProfile(thread.projectPath)
-				: null;
-		const projectProfile =
-			projectProfileResolution?.available && projectProfileResolution.profile
-				? projectProfileResolution.profile
-				: undefined;
-		return {
-			threadId: thread.id,
-			sop,
-			bulletin,
-			checks,
-			feature,
-			latestGates,
-			review,
-			...(ruleEvaluation ? { ruleEvaluation } : {}),
-			...(projectProfile ? { projectProfile } : {}),
-		};
+		const gateHistory = this.deps.messages.listSopGates(thread.id, 500);
+		return buildWorkflowSopView({ thread, recentMessages, gateHistory, now: this.clock() });
 	}
 
 	/** F108: create a review packet + wake the reviewer. */

@@ -837,6 +837,11 @@ export function compileDefinitions(entries) {
 				.map((authority) => authority.id),
 			stages: (data.stages ?? []).map((stage) => stage.id),
 			gates: (data.gates ?? []).map((gate) => gate.id),
+			stageLabels: Object.fromEntries(
+				(data.stages ?? []).map((stage) => [stage.id, stage.label ?? stage.id]),
+			),
+			roleLabels: Object.fromEntries((data.roles ?? []).map((role) => [role.id, role.label ?? role.id])),
+			gateStages: Object.fromEntries((data.gates ?? []).map((gate) => [gate.id, gate.stage ?? null])),
 			gateAuthorities: Object.fromEntries(
 				(data.gates ?? [])
 					.map((gate) => {

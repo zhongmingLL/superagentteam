@@ -23,6 +23,7 @@ import { useHoldsStore } from "@/domains/holds/store";
 import { useThreadStore } from "@/domains/thread/store";
 import { useTasksStore } from "@/domains/tasks/store";
 import { trajectoryApi } from "@/domains/trajectory/api";
+import { workflowSopApi } from "@/domains/workflow-sop/api";
 import { previewApi } from "@/domains/preview/api";
 import { workspaceApi } from "@/domains/workspace/api";
 import { useWorkspaceStore } from "@/domains/workspace/store";
@@ -601,6 +602,7 @@ export function ThreadPage() {
 					agentLabel={agentLabel}
 					workspaceApi={workspaceApi}
 					trajectoryApi={trajectoryApi}
+					workflowSopApi={workflowSopApi}
 					onClose={closeWorkspace}
 				/>
 			) : null}

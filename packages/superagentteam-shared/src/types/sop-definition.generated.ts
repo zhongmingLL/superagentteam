@@ -39,6 +39,28 @@ export const SOP_DEFINITIONS = {
       "acceptance_gate",
       "completion_gate"
     ],
+    "stageLabels": {
+      "kickoff": "立项与设计门",
+      "impl": "实现隔离",
+      "quality_gate": "自检",
+      "review": "独立验证",
+      "merge": "合入",
+      "completion": "Feature close"
+    },
+    "roleLabels": {
+      "architect": "架构师",
+      "coder": "编码",
+      "reviewer": "检视",
+      "acceptor": "验收"
+    },
+    "gateStages": {
+      "design_gate": "kickoff",
+      "quality_gate": "quality_gate",
+      "review_gate": "review",
+      "merge_gate": "merge",
+      "acceptance_gate": "completion",
+      "completion_gate": "completion"
+    },
     "gateAuthorities": {
       "acceptance_gate": {
         "roles": [

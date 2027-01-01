@@ -10,6 +10,7 @@ import { useThreadStore } from "@/domains/thread/store";
 import type { TelemetryApi } from "@/domains/telemetry/api";
 import type { TrajectoryApi } from "@/domains/trajectory/api";
 import type { WorkspaceApi } from "@/domains/workspace/api";
+import type { WorkflowSopApi } from "@/domains/workflow-sop/api";
 import { useWorkspaceStore, type WorkspaceSurface } from "@/domains/workspace/store";
 import { ObservabilityPanel } from "@/components/observability/ObservabilityPanel";
 import { SessionChainPanel } from "@/components/session/SessionChainPanel";
@@ -19,6 +20,7 @@ import { GitPane } from "@/components/workspace/GitPane";
 import { TasksPane } from "@/components/tasks/TasksPane";
 import { WorkspaceHome } from "@/components/workspace/WorkspaceHome";
 import { WorkspacePanel } from "@/components/workspace/WorkspacePanel";
+import { SopPane } from "@/components/workspace/SopPane";
 import { TrajectoryPane } from "@/components/workspace/TrajectoryPane";
 import { PreviewPanel } from "@/components/workspace/PreviewPanel";
 import { Icon } from "@/components/ui/Icon";
@@ -31,6 +33,7 @@ const SURFACE_LABELS: Record<WorkspaceSurface, string> = {
 	sessions: "Sessions",
 	observability: "Observability",
 	trajectory: "轨迹",
+	sop: "SOP",
 	changes: "变更",
 	git: "Git",
 	preview: "页面预览",
@@ -54,6 +57,7 @@ export interface RightRailProps {
 	workspaceApi?: WorkspaceApi;
 	artifactsApi?: ArtifactsApi;
 	trajectoryApi?: TrajectoryApi;
+	workflowSopApi?: WorkflowSopApi;
 	sessionApi?: Pick<SessionApi, "chain" | "detail" | "transcript" | "seal" | "unseal">;
 	telemetryApi?: Pick<TelemetryApi, "traces" | "metrics" | "logs" | "health">;
 }
@@ -67,6 +71,7 @@ export function RightRail({
 	workspaceApi,
 	artifactsApi,
 	trajectoryApi,
+	workflowSopApi,
 	sessionApi,
 	telemetryApi,
 }: RightRailProps) {
@@ -257,6 +262,18 @@ export function RightRail({
 				) : null}
 				{activeSurface === "sessions" ? (
 					<SessionChainPanel threadId={threadId} agents={agents} api={sessionApi} onClose={onClose} />
+				) : null}
+				{activeSurface === "sop" ? (
+					<SopPane
+						threadId={threadId}
+						api={workflowSopApi}
+						trajectoryApi={trajectoryApi}
+						agentLabel={agentLabel}
+						onOpenTrajectory={(invocationId) => openTrajectory(threadId, { invocationId })}
+						onOpenMessage={(messageId) =>
+							navigate(`/thread/${encodeURIComponent(threadId)}?message=${encodeURIComponent(messageId)}`)
+						}
+					/>
 				) : null}
 				{activeSurface === "observability" ? (
 					<ObservabilityPanel

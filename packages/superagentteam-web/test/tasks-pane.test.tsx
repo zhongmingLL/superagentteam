@@ -69,6 +69,7 @@ describe("F095 TasksPane", () => {
 	let remove: ReturnType<typeof vi.fn>;
 
 	beforeEach(() => {
+		window.localStorage.clear();
 		create = vi.fn(async () => TASK);
 		update = vi.fn(async () => TASK);
 		handoff = vi.fn(async () => TASK);
@@ -142,7 +143,7 @@ describe("F095 TasksPane", () => {
 			status: "ready",
 		});
 		render(<TasksPane threadId="t1" agents={agents} />);
-		fireEvent.click(screen.getByRole("button", { name: /已完成 ×1/ }));
+		fireEvent.click(screen.getByRole("button", { name: /已完成/ }));
 		expect(screen.queryByRole("button", { name: "交接" })).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: "历史" }));
 		await waitFor(() => expect(screen.getByTestId("task-event-ev:handoff")).toHaveTextContent("交接 → a2"));
@@ -421,7 +422,7 @@ describe("F095 TasksPane", () => {
 		useTasksStore.setState({ threadId: "t1", tasks: [TASK, done], total: 2, status: "ready" });
 		render(<TasksPane threadId="t1" agents={agents} />);
 		expect(screen.queryByTestId("task-item-task:done")).toBeNull();
-		fireEvent.click(screen.getByRole("button", { name: /已完成 ×1/ }));
+		fireEvent.click(screen.getByRole("button", { name: /已完成/ }));
 		expect(screen.getByTestId("task-item-task:done")).toBeInTheDocument();
 	});
 
@@ -481,7 +482,7 @@ describe("F095 TasksPane", () => {
 			status: "ready",
 		});
 		render(<TasksPane threadId="t1" agents={agents} />);
-		fireEvent.click(screen.getByRole("button", { name: /已完成 ×2/ }));
+		fireEvent.click(screen.getByRole("button", { name: /已完成/ }));
 		expect(screen.getByTestId("task-completion-task:verified")).toHaveTextContent("✓ 系统确认");
 		expect(screen.getByTestId("task-completion-task:unverified")).toHaveTextContent("未验证（agent 自报）");
 	});
@@ -635,7 +636,7 @@ describe("F095 TasksPane", () => {
 			loadEvents: vi.fn() as never,
 		});
 		render(<TasksPane threadId="t1" agents={agents} />);
-		fireEvent.click(screen.getByRole("button", { name: /已完成 ×1/ }));
+		fireEvent.click(screen.getByRole("button", { name: /已完成/ }));
 		fireEvent.click(screen.getByRole("button", { name: "历史" }));
 		expect(screen.getByTestId("task-history-task:hist")).toHaveTextContent("Agent A1");
 		expect(screen.getByTestId("task-history-task:hist")).toHaveTextContent("标 done（系统确认）");
@@ -653,12 +654,13 @@ describe("F095 TasksPane", () => {
 		useTasksStore.setState({ threadId: "t1", tasks: [done, archived], total: 2, status: "ready" });
 		render(<TasksPane threadId="t1" agents={agents} />);
 		expect(screen.queryByTestId("task-item-task:arch")).toBeNull();
-		fireEvent.click(screen.getByRole("button", { name: /已完成 ×1/ }));
+		fireEvent.click(screen.getByRole("button", { name: /已完成/ }));
 		fireEvent.click(screen.getByRole("button", { name: "归档" }));
 		await waitFor(() =>
 			expect(update).toHaveBeenCalledWith("task:donex", { archived: true, expectedRevision: 1 }),
 		);
-		fireEvent.click(screen.getByRole("button", { name: /已归档 ×1/ }));
+		fireEvent.click(screen.getByLabelText("显示已归档"));
+		fireEvent.click(screen.getByRole("button", { name: /已归档/ }));
 		expect(screen.getByTestId("task-item-task:arch")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "恢复" }));
 		await waitFor(() =>
@@ -715,10 +717,10 @@ describe("F095 TasksPane", () => {
 		expect(info).toHaveTextContent("docs/a.md");
 		expect(info).toHaveTextContent("合同进行中");
 
-		fireEvent.change(screen.getByLabelText("契约任务筛选"), { target: { value: "contract" } });
+		fireEvent.change(screen.getByLabelText("任务类型筛选"), { target: { value: "contract" } });
 		expect(screen.getByTestId("task-item-task:contract")).toBeInTheDocument();
 		expect(screen.queryByTestId("task-item-task:1")).not.toBeInTheDocument();
-		fireEvent.change(screen.getByLabelText("契约任务筛选"), { target: { value: "ordinary" } });
+		fireEvent.change(screen.getByLabelText("任务类型筛选"), { target: { value: "ordinary" } });
 		expect(screen.getByTestId("task-item-task:1")).toBeInTheDocument();
 		expect(screen.queryByTestId("task-item-task:contract")).not.toBeInTheDocument();
 	});
@@ -887,7 +889,7 @@ describe("F095 TasksPane", () => {
 		});
 		render(<TasksPane threadId="t1" agents={agents} />);
 		expect(screen.getByTestId("task-custody-task:leased")).toHaveTextContent("持球：a2 · gen 2");
-		fireEvent.click(screen.getByRole("button", { name: /已完成 ×1/ }));
+		fireEvent.click(screen.getByRole("button", { name: /已完成/ }));
 		expect(screen.getByTestId("task-custody-task:leased-done")).toHaveTextContent("已收口：task_done");
 		const leasedCard = screen.getByTestId("task-item-task:leased");
 		fireEvent.click(within(leasedCard).getByRole("button", { name: "历史" }));

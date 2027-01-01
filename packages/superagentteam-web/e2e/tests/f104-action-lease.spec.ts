@@ -120,7 +120,7 @@ test("F104 custody: task card and global page chips", async ({ page }) => {
 
 	const pane = page.locator("section[aria-label='任务']");
 	await expect(pane.getByTestId("task-custody-task:leased")).toContainText("持球：a2a-agent-b · gen 2");
-	await pane.getByRole("button", { name: /已完成 ×1/ }).click();
+	await pane.getByRole("button", { name: /已完成/ }).click();
 	await expect(pane.getByTestId("task-custody-task:leased-done")).toContainText("已收口：task_done");
 
 	await page.goto("/tasks");

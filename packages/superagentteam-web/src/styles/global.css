@@ -12149,29 +12149,6 @@ svg {
 	gap: 8px;
 }
 
-.st-tasks-done {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-.st-tasks-done-toggle {
-	align-self: flex-start;
-	border: 1px solid var(--st-hairline);
-	border-radius: var(--st-radius-md);
-	background: var(--st-surface-1);
-	color: var(--st-muted);
-	font: inherit;
-	font-size: 12px;
-	padding: 4px 10px;
-	cursor: pointer;
-}
-
-.st-tasks-done-toggle:hover {
-	background: var(--st-surface-2);
-	color: var(--st-ink);
-}
-
 .st-tasks-list {
 	list-style: none;
 	margin: 0;
@@ -12312,10 +12289,6 @@ svg {
 
 .st-task-history-kind {
 	color: var(--st-text);
-}
-
-.st-tasks-archived .st-tasks-done-toggle {
-	color: var(--st-muted);
 }
 
 .st-tasks-archived-toggle {
@@ -12560,10 +12533,6 @@ button.st-task-triggers:hover {
 .st-pr-chip.is-contract-cancelled,
 .st-pr-chip.is-contract-abandoned {
 	color: var(--st-muted);
-}
-
-.st-tasks-contract-filter {
-	max-width: 120px;
 }
 
 .st-pr-error {
@@ -15184,6 +15153,56 @@ button.st-workspace-changed-item:hover {
 .st-global-task.is-flash {
 	border-color: var(--st-primary);
 	box-shadow: 0 0 0 2px color-mix(in srgb, var(--st-primary) 24%, transparent);
+}
+
+.st-task-item.is-flash {
+	border-color: var(--st-primary);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--st-primary) 24%, transparent);
+}
+
+/* F143: the thread workspace task pane reuses the /tasks group board in a narrow rail. */
+.st-tasks-pane-toolbar {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.st-tasks-pane-toolbar .st-tasks-search {
+	flex: 1 1 auto;
+	min-width: 0;
+	width: 100%;
+	height: 30px;
+}
+
+.st-tasks-pane-filters {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.st-tasks-pane-filters select {
+	max-width: 100%;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-1);
+	color: var(--st-ink);
+	font-size: 12px;
+	padding: 4px 6px;
+}
+
+.st-tasks-pane-summary {
+	margin: 0;
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+}
+
+.st-tasks-pane .st-task-group-head {
+	padding: 8px 10px;
+}
+
+.st-tasks-pane .st-task-group-body {
+	padding: 2px 8px 8px;
 }
 
 @media (max-width: 760px) {

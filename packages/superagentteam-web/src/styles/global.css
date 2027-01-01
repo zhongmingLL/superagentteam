@@ -15717,9 +15717,15 @@ button.st-workspace-changed-item:hover {
 	display: flex;
 	align-items: center;
 	gap: 6px;
+	flex-wrap: wrap;
 	margin-top: 4px;
 	padding: 6px 12px 2px;
 	border-top: 1px dashed var(--st-hairline);
+}
+
+.st-sop-turns-head .st-sop-k {
+	flex: none;
+	white-space: nowrap;
 }
 
 .st-sop-turns-toggle {

@@ -27,6 +27,8 @@ P0 补齐了 thread 管理；P1 让 thread 具备两项运行时语义：
 
 - `threads.preferred_agents_json` + `threads.goal_json`（migration 010/011）。
 - 隐式路由链新增 preferredAgents 优先层（在 recent replier/participant 之前）。
+  > F138（2027-01-01）对齐 Clowder：preferredAgents 下移到 previous explicit mention /
+  > recent replier 之后，并在其后新增 SOP lead 层；见 F138。
 - 设置 drawer 新增：
   - 默认 agent 多选（来自 agent catalog）
   - 对话目标：objective / status / tokenBudget，保存与清除

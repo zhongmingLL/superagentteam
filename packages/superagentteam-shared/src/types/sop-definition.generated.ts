@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.14.0",
+    "version": "0.15.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -16,6 +16,7 @@ export const SOP_DEFINITIONS = {
       "reviewer",
       "acceptor"
     ],
+    "leadRole": "architect",
     "platformAuthorities": [
       "operator"
     ],
@@ -663,7 +664,7 @@ export const SOP_DEFINITIONS = {
         }
       }
     ],
-    "revision": "5868d6ebb80e73db37d6f80c7c98ebaebf3c6bd6fe1c006af5c8dbb768e6f844"
+    "revision": "6975d7cba8259bb27afe674cb53d2014e1773a56d54831c921b648800911dc2f"
   }
 } as const;
 

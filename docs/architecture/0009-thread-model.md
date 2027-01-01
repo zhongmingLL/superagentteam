@@ -52,7 +52,7 @@ interface Thread {
 
 - Thread access 由 `createdBy` + same user 决定；跨 user 拒绝。
 - `participants` 只做路由/上下文，不是 ACL 替代。
-- operator 无 `@` 时，隐式路由优先用 thread `preferredAgents`（F073）；否则用最近一条 user message 的 `targetAgentIds`；其次最近成功 replier；再其次 participants 加入顺序；最后 default agent。`routingPolicy` 仍不做。
+- operator 无 `@` 时，隐式路由（F138，对齐 Clowder）：(1) 最近一条带**显式** target 的 user message（`extra.explicitTargetAgentIds`；隐式解析结果不算，旧消息回退 `targetAgentIds`）；(2) 最近成功 replier；(3) thread `preferredAgents`（F073）；(4) active SOP 的 `lead_role` 指派人（F138：`roleAssignments[leadRole]`，development → `architect`）；(5) participants 加入顺序；(6) default agent；全部落空 → `no_target`。每层候选都要求当前可路由（enabled + account），不可路由穿透下一层。`routingPolicy` 仍不做。
 - 允许空 thread：operator/CLI 可以先建 thread，后拉 agent。
 - `participants` 可包含 disabled agent；target 它返回 `agent_disabled`，不路由。
 - 首次成功 invocation 后 agent 加入 participants；operator/CLI 也可显式加入。
@@ -80,7 +80,7 @@ interface Thread {
 | `id/projectPath/title/titleSource/createdBy/participants/lastActiveAt/createdAt/deletedAt` | **复用/适配** | A2A 核心 |
 | `parentThreadId` | 不使用 | v1 扁平 thread；subthread 后续 |
 | `goal` | F073 本地实现 | local-only objective/status/tokenBudget/revision；无 Codex native sync |
-| `routingPolicy/preferredAgents` | preferredAgents 已实现; routingPolicy 不使用 | F073 隐式路由偏好；routingPolicy 仍不做 |
+| `routingPolicy/preferredAgents` | preferredAgents 已实现; routingPolicy 不使用 | F073 thread 默认 target；F138 对齐 Clowder（连续性 > preferredAgents > SOP lead）；routingPolicy 仍不做 |
 | `threadMemory/pendingContinuation` | 后续 | 跨 session 连续性后续能力 |
 | `memberSessionStrategy/memberEffortOverrides/memberSpeedOverrides` | 后续 | v1 不做 per-member strategy/effort |
 | `status/archivedAt` | 不使用 | v1 只区分 active/deleted；archive 后续 |

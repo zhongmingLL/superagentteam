@@ -218,6 +218,16 @@ export class MessageStore {
 		return rows.map(mapMessage).reverse();
 	}
 
+	/** F138: recent operator-authored messages (newest last); bounded scan for explicit-target fallback. */
+	listRecentUserMessages(threadId: string, limit = 200): StoredMessage[] {
+		const rows = this.db
+			.prepare(
+				"SELECT * FROM messages WHERE thread_id = ? AND author_kind = 'user' AND deleted_at IS NULL ORDER BY seq DESC LIMIT ?",
+			)
+			.all(threadId, limit) as unknown as MessageRow[];
+		return rows.map(mapMessage).reverse();
+	}
+
 	/** F054: latest bounded window inside an inclusive seq range, returned ascending. */
 	getByThreadRangeRecent(
 		threadId: string,

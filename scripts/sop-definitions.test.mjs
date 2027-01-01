@@ -147,7 +147,7 @@ test("canonical development definition audits to 49 manual_only + 1 command_patt
 	}
 	const compiled = compileDefinitions(loadDefinitionFiles(join(repoRoot, "sop-definitions")).entries);
 	const definition = compiled["develop-sop"];
-	assert.equal(definition.version, "0.14.0");
+	assert.equal(definition.version, "0.15.0");
 	assert.equal(definition.rules.length, 50);
 	assert.deepEqual(definition.rules.find((rule) => rule.id === "quality-evidence"), {
 		id: "quality-evidence",
@@ -243,6 +243,22 @@ test("role constraints must use the allowlist", () => {
 	const definition = validDefinition();
 	definition.roles[0].constraints = ["anything"];
 	assert.match(errorsFor(definition).join("\n"), /unsupported constraint "anything"/);
+});
+
+test("lead_role is optional, must reference a declared role, and compiles to leadRole", () => {
+	const valid = validDefinition();
+	valid.lead_role = "coder";
+	assert.deepEqual(errorsFor(valid), []);
+	const compiled = compileDefinitions([{ data: valid, file: "demo-sop.yaml", stem: "demo-sop", raw: "" }]);
+	assert.equal(compiled["demo-sop"].leadRole, "coder");
+
+	const unknown = validDefinition();
+	unknown.lead_role = "planner";
+	assert.match(errorsFor(unknown).join("\n"), /lead_role.*must reference a declared role/);
+
+	const malformed = validDefinition();
+	malformed.lead_role = "Not Valid";
+	assert.match(errorsFor(malformed).join("\n"), /lead_role.*must be a valid role id/);
 });
 
 test("slug must match the file stem", () => {

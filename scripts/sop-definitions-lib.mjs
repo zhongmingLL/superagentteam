@@ -50,6 +50,7 @@ const TOP_LEVEL_KEYS = new Set([
 	"status",
 	"extends",
 	"roles",
+	"lead_role",
 	"platform_authorities",
 	"artifacts",
 	"gates",
@@ -298,6 +299,13 @@ export function validateDefinition(data, { file, stem }) {
 				validateRole(errors, at(rolePath), role);
 				if (isObject(role)) addUniqueId(errors, at(rolePath), role.id, roleIds);
 			}
+		}
+	}
+	if (data.lead_role !== undefined) {
+		if (!isNonEmptyString(data.lead_role) || !ROLE_ID_RE.test(data.lead_role)) {
+			errors.push(`${at("lead_role")}: must be a valid role id`);
+		} else if (!roleIds.has(data.lead_role)) {
+			errors.push(`${at("lead_role")}: must reference a declared role`);
 		}
 	}
 
@@ -822,6 +830,7 @@ export function compileDefinitions(entries) {
 			status: data.status,
 			extends: data.extends,
 			roles: (data.roles ?? []).map((role) => role.id),
+			leadRole: data.lead_role ?? null,
 			platformAuthorities: (data.platform_authorities ?? []).map((authority) => authority.id),
 			humanOnlyAuthorities: (data.platform_authorities ?? [])
 				.filter((authority) => authority.human_only === true)

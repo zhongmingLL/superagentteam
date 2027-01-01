@@ -11,7 +11,7 @@ import type {
 	ThreadSopBinding,
 	ThreadTitleSource,
 } from "@superagentteam/shared/types";
-import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
+import { resolveSopLeadRole, SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
 
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import { normalizeFeatureId } from "../../domains/feature-index/index.ts";
@@ -727,10 +727,11 @@ export function createThreadRoutes(options: ThreadRoutesOptions): ThreadRoutes {
 				message: `${roleId} is not a role or authority of SOP ${definition.id}`,
 			};
 		}
-		if ((definition.roles as readonly string[]).includes("architect") && !assignments.architect) {
+		const leadRole = resolveSopLeadRole(definition.id);
+		if (leadRole && !assignments[leadRole]) {
 			return {
 				code: "sop_lead_architect_required",
-				message: `role architect (lead architect) is required for SOP ${definition.id}`,
+				message: `role ${leadRole} (lead role) is required for SOP ${definition.id}`,
 			};
 		}
 		return null;

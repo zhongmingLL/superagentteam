@@ -6,13 +6,18 @@ import type {
 	SopSelectionRecord,
 	ThreadSopBinding,
 } from "@superagentteam/shared/types";
-import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
+import { resolveSopLeadRole, SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
 
 // F092.1: lead-architect resolution, role candidate pools, and provider/model
 // identity. F092.2: deterministic capability dispatch and model-diversity
 // selection for coder / reviewer / acceptor role targets.
 
 export const SOP_LEAD_ARCHITECT_ROLE = "architect";
+
+/** F138: lead role from the compiled SOP definition (`lead_role`), legacy fallback `architect`. */
+function leadRoleForSop(sopDefinitionId: string): string {
+	return resolveSopLeadRole(sopDefinitionId) ?? SOP_LEAD_ARCHITECT_ROLE;
+}
 
 export type SopCapabilityTier = AgentCapabilityTier;
 
@@ -32,20 +37,21 @@ export type LeadArchitectResolution =
 
 /** Resolve the thread's lead architect from `roleAssignments.architect`. */
 export function resolveLeadArchitect(binding: ThreadSopBinding, pool: SopAgentPool): LeadArchitectResolution {
-	const assigned = binding.roleAssignments[SOP_LEAD_ARCHITECT_ROLE];
+	const leadRole = leadRoleForSop(binding.sopDefinitionId);
+	const assigned = binding.roleAssignments[leadRole];
 	if (!assigned) {
 		return {
 			ok: false,
 			code: "sop_lead_architect_missing",
-			message: `thread has no lead architect for SOP ${binding.sopDefinitionId}`,
+			message: `thread has no lead ${leadRole} for SOP ${binding.sopDefinitionId}`,
 		};
 	}
 	const agent = pool.agents.get(assigned);
-	if (!agent || agent.sopDefinitionId !== binding.sopDefinitionId || agent.roleId !== SOP_LEAD_ARCHITECT_ROLE) {
+	if (!agent || agent.sopDefinitionId !== binding.sopDefinitionId || agent.roleId !== leadRole) {
 		return {
 			ok: false,
 			code: "sop_lead_architect_invalid",
-			message: `agent ${assigned} is not a lead architect of SOP ${binding.sopDefinitionId}`,
+			message: `agent ${assigned} is not a lead ${leadRole} of SOP ${binding.sopDefinitionId}`,
 		};
 	}
 	return { ok: true, agent };
@@ -78,7 +84,8 @@ export function resolveRoleCandidates(
 	}
 	// The architect assignment is the lead architect, not an exclusive pin:
 	// other architect candidates stay available for design discussion.
-	const pinned = roleId === SOP_LEAD_ARCHITECT_ROLE ? undefined : binding.roleAssignments[roleId];
+	const leadRole = resolveSopLeadRole(binding.sopDefinitionId);
+	const pinned = roleId === leadRole ? undefined : binding.roleAssignments[roleId];
 	if (pinned) {
 		const agent = pool.agents.get(pinned);
 		if (
@@ -148,15 +155,16 @@ export type LeadArchitectSelectionResult =
 export function selectLeadArchitect(binding: ThreadSopBinding, pool: SopAgentPool): LeadArchitectSelectionResult {
 	const resolved = resolveLeadArchitect(binding, pool);
 	if (!resolved.ok) return resolved;
+	const leadRole = leadRoleForSop(binding.sopDefinitionId);
 	const identity = resolveAgentModelIdentity(resolved.agent, pool.accounts);
 	return {
 		ok: true,
 		agent: resolved.agent,
 		selection: {
-			roleId: SOP_LEAD_ARCHITECT_ROLE,
+			roleId: leadRole,
 			selectedAgentId: resolved.agent.id,
 			policy: "lead_architect",
-			reason: "thread lead architect",
+			reason: `thread lead ${leadRole}`,
 			provider: identity?.provider ?? null,
 			model: identity?.model ?? null,
 			candidatesConsidered: 1,

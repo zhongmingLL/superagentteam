@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { QueueEntry, StoredMessage } from "@superagentteam/shared/types";
+import type { QueueEntry, SopLeadRoleDefinition, StoredMessage, Thread } from "@superagentteam/shared/types";
+import { resolveSopLeadRole } from "@superagentteam/shared/types";
 import { canonicalJson } from "../../../infrastructure/canonical-json.ts";
 import { runInTransaction } from "../../../infrastructure/db/database.ts";
 import type { ChangeBus } from "../../../infrastructure/events/bus.ts";
@@ -21,6 +22,7 @@ export type RoutingReason =
 	| "thread_preferred"
 	| "previous_user_mentions"
 	| "recent_replier"
+	| "sop_lead"
 	| "thread_participant"
 	| "default_agent";
 
@@ -38,6 +40,8 @@ export interface OperatorMessageIngressDeps {
 	changeBus?: ChangeBus;
 	/** F087: retire timer/event holds targeted by a new operator message. */
 	holds?: HoldRetirer;
+	/** F138: compiled SOP definitions for lead-role resolution (defaults to the generated catalog). */
+	sopDefinitions?: Readonly<Record<string, SopLeadRoleDefinition>>;
 }
 
 export interface HoldRetirer {
@@ -71,6 +75,7 @@ export class OperatorMessageIngress {
 	private readonly queue: QueueLedgerStore;
 	private readonly changeBus?: ChangeBus;
 	private readonly holds?: HoldRetirer;
+	private readonly sopDefinitions?: Readonly<Record<string, SopLeadRoleDefinition>>;
 
 	constructor(deps: OperatorMessageIngressDeps) {
 		this.db = deps.db;
@@ -80,6 +85,7 @@ export class OperatorMessageIngress {
 		this.queue = deps.queue;
 		this.changeBus = deps.changeBus;
 		this.holds = deps.holds;
+		this.sopDefinitions = deps.sopDefinitions;
 	}
 
 	/** 0010 §6.1.3 ingress gate: an implicit candidate must be routable now. */
@@ -90,31 +96,28 @@ export class OperatorMessageIngress {
 	}
 
 	/**
-	 * 0007 §3.0 step 3: implicit target chain — (0) thread preferredAgents,
-	 * (1) last user message's targetAgentIds, (2) most recent successfully-
-	 * responding agent, (3) first thread participant, (4) registry
-	 * defaultAgentId, (5) no_target.
+	 * 0007 §3.0 step 3 + F138 (Clowder-aligned): implicit target chain —
+	 * (1) most recent user message with EXPLICIT targets, (2) most recent
+	 * successfully-responding agent, (3) thread preferredAgents (F073),
+	 * (4) active SOP binding lead role (F138; per-definition lead_role),
+	 * (5) first thread participant, (6) registry defaultAgentId, (7) no_target.
 	 * Each candidate is checked for CURRENT routability (enabled + account);
 	 * an invalid candidate falls through to the next step instead of being
 	 * admitted to fail at dispatch (round-2).
 	 */
 	resolveImplicitTargets(threadId: string): { agentId: string; reason: RoutingReason } | null {
-		// (0) F073 thread-level preferred agents: first routable one wins.
-		for (const preferred of this.threads.get(threadId)?.preferredAgents ?? []) {
-			if (this.routable(preferred)) return { agentId: preferred, reason: "thread_preferred" };
-		}
-		// (1) last user message with explicit targets
-		const recent = this.messages.getByThread(threadId, 50);
-		for (let i = recent.length - 1; i >= 0; i -= 1) {
-			const message = recent[i]!;
-			if (message.from.kind !== "user") continue;
-			const targets = message.extra?.targetAgentIds;
-			if (targets && targets.length > 0) {
-				const candidate = targets.find((agentId) => this.routable(agentId));
-				if (candidate) return { agentId: candidate, reason: "previous_user_mentions" };
-				break; // latest user message's targets are all unroutable → continue chain
-			}
-			break; // only the LATEST user message carries the fallback
+		const thread = this.threads.get(threadId);
+		// (1) F138: latest operator message that carried EXPLICIT targets
+		// (`explicitTargetAgentIds`); implicit resolutions persist [] and are
+		// skipped. Legacy messages without the field fall back to targetAgentIds.
+		const operatorMessages = this.messages.listRecentUserMessages(threadId);
+		for (let i = operatorMessages.length - 1; i >= 0; i -= 1) {
+			const message = operatorMessages[i]!;
+			const explicit = message.extra?.explicitTargetAgentIds ?? message.extra?.targetAgentIds;
+			if (!explicit || explicit.length === 0) continue;
+			const candidate = explicit.find((agentId) => this.routable(agentId));
+			if (candidate) return { agentId: candidate, reason: "previous_user_mentions" };
+			break; // latest explicit targets are all unroutable → continue chain
 		}
 		// (2) recent replier: last completed ordinary TurnExecution per agent,
 		// newest first, first routable one wins.
@@ -126,15 +129,33 @@ export class OperatorMessageIngress {
 		for (const replier of repliers) {
 			if (this.routable(replier.agent_id)) return { agentId: replier.agent_id, reason: "recent_replier" };
 		}
-		// (3) participants by join order, first routable
+		// (3) F073 thread-level preferred agents: first routable one wins
+		// (Clowder alignment: continuity above beats the thread default).
+		for (const preferred of thread?.preferredAgents ?? []) {
+			if (this.routable(preferred)) return { agentId: preferred, reason: "thread_preferred" };
+		}
+		// (4) F138: active SOP binding lead role (e.g. development → architect).
+		const sopLead = this.resolveSopLead(thread);
+		if (sopLead) return { agentId: sopLead, reason: "sop_lead" };
+		// (5) participants by join order, first routable
 		for (const participant of this.threads.listParticipants(threadId)) {
 			if (this.routable(participant)) return { agentId: participant, reason: "thread_participant" };
 		}
-		// (4) registry default
+		// (6) registry default
 		if (this.registry.defaultAgentId && this.routable(this.registry.defaultAgentId)) {
 			return { agentId: this.registry.defaultAgentId, reason: "default_agent" };
 		}
 		return null;
+	}
+
+	/** F138: active SOP binding → declared lead_role → assigned routable agent. */
+	private resolveSopLead(thread: Thread | null | undefined): string | null {
+		const binding = thread?.sopBinding;
+		if (!binding || binding.status !== "active") return null;
+		const leadRole = resolveSopLeadRole(binding.sopDefinitionId, this.sopDefinitions);
+		if (!leadRole) return null;
+		const assigned = binding.roleAssignments[leadRole];
+		return assigned && this.routable(assigned) ? assigned : null;
 	}
 
 	/** 0007 §3.0 steps 1-3: explicit mentions first, implicit chain fallback. */
@@ -235,6 +256,7 @@ export class OperatorMessageIngress {
 		if (resolved.kind === "no_target") throw new Error("no_target");
 		if (resolved.kind !== "ok") throw new Error(`${resolved.kind}: ${resolved.pattern}`);
 		const targetAgentIds = resolved.targetAgentIds;
+		const explicitTargets = resolved.reason === "current_message_mentions" || resolved.reason === "explicit_targets";
 		if (targetAgentIds.length > 0 && !thread.projectPath.trim()) throw new Error("thread_project_path_required");
 		const result = runInTransaction(this.db, () => {
 			const message = this.messages.append({
@@ -244,7 +266,11 @@ export class OperatorMessageIngress {
 				content: input.body,
 				lifecycle: { kind: "input", dispatchRefs: [] },
 				replyTo: input.replyTo,
-				extra: { ...(input.extra ?? {}), targetAgentIds },
+				extra: {
+					...(input.extra ?? {}),
+					targetAgentIds,
+					explicitTargetAgentIds: explicitTargets ? targetAgentIds : [],
+				},
 				now: input.now,
 			});
 			const enqueued = this.queue.enqueue(

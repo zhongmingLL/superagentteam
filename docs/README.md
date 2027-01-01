@@ -3,7 +3,7 @@ title: "SuperAgentTeam 文档索引"
 doc_kind: index
 status: active
 created: 2026-10-21
-updated: 2026-12-14
+updated: 2027-01-01
 ---
 
 # SuperAgentTeam 文档
@@ -202,6 +202,7 @@ updated: 2026-12-14
 | [`features/F141-workspace-pane-polish.md`](features/F141-workspace-pane-polish.md) | F141（implemented，PR #671 merged `1f40bc332`）：Workspace 三面打磨 — 产物内容预览（file-touch 读文件：Markdown/源码/图片 + 二进制回退）+ 紧凑 `.st-artifact-action` 操作按钮 + Git 提交内联展开 + 提交 diff（git-show `-m --first-parent`、256k 截断） |
 | [`features/F142-sop-contract-task-and-task-ui.md`](features/F142-sop-contract-task-and-task-ui.md) | F142（implemented，PR #673 merged `2eacbdea`）：SOP 契约任务要求（develop-sop 0.16.0 `kickoff-contract-task` / `completion-contract-close` + feat-lifecycle skill）+ Task 面类型 chip（四类）/ 去 done 删除线 / 窄栏拆行 + /tasks 单筛选 + task skill 去猫化 |
 | [`features/F143-tasks-page-redesign.md`](features/F143-tasks-page-redesign.md) | F143（implemented，PR #675 merged `7685d7ca7`）：Tasks 页面重设计 — 状态折叠分组（进行中/阻塞中/待办/已完成/已归档）+ 搜索 + 任务类型/负责人筛选 + 页内创建任务（设计稿 `docs/design/F143/`，runtime 实测截图 `f143-runtime-tasks-*.png`） |
+| [`features/F144-mcp-surface-governance.md`](features/F144-mcp-surface-governance.md) | F144（implemented，待 review/合并）：SAT MCP 边界与治理 — Clowder MCP 调研 + pi v1.4.0 MCP 评估 + Phase 1 MCP client（host `mcp.json` + `superagentteam mcp` CLI + wrapper extension + loadout/pool/notify）+ 外部 Playwright MCP；Phase 2 SAT MCP server 条件性 |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |
@@ -233,6 +234,7 @@ updated: 2026-12-14
 | [`architecture/0022-sop-platform.md`](architecture/0022-sop-platform.md) | **SOP 平台设计（F089 draft）**：agent-first binding、五角色、Clowder 7 stage、thread context、运行时 plan / 观测、DP-F089 |
 | [`architecture/0023-turn-context-assembly.md`](architecture/0023-turn-context-assembly.md) | **Turn context assembly（proposed）**：hook 驱动的统一 turn-context 计划；2 stage / 13 hooks、golden prompt 迁移、SOP slice 与 thread prompt 的边界 |
 | [`architecture/0024-prompt-assets.md`](architecture/0024-prompt-assets.md) | **Prompt assets（F094 active）**：统一资产根 `assets/`（`assets/l0/` 平台 L0 模板 + `assets/sop-assets/<slug>/`）；总表 / 模板变量 / Clowder 对照 / 新增资产 checklist |
+| [`architecture/0025-mcp-surface-design.md`](architecture/0025-mcp-surface-design.md) | **SAT MCP surface design（Phase 1 implemented）**：extension / pi MCP client / 条件性 SAT MCP server 的边界、host-owned config、exposure/allowlist、auth、生命周期、治理与分阶段 AC |
 | [`architecture/0020-daemon-module-layout.md`](architecture/0020-daemon-module-layout.md) | Daemon module layout（proposed）：Clowder-aligned domain-first 目录、composition root 外置、F051 迁移映射 |
 | [`plans/0005-plan-review-resolutions.md`](plans/0005-plan-review-resolutions.md) | 三猫计划评审 P1/P2 处置与已修正项 |
 | [`plans/0007-architecture-plan-coverage.md`](plans/0007-architecture-plan-coverage.md) | 架构卡 / Decision Packet → W 任务/验收/风险覆盖矩阵与缺口修复记录；三猫 accept，冻结为 DP→plans 唯一对账索引 |
@@ -294,6 +296,7 @@ updated: 2026-12-14
 - [F097 TaskItem v2 implementation & verification](reports/2026-12-19-f097-taskitem-v2.md)
 - [F098 contract task implementation & verification](reports/2026-12-19-f098-contract-task.md)
 - [F099 issue tracking implementation & verification](reports/2026-12-19-f099-issue-tracking.md)
+- [SAT MCP research — Clowder MCP + pi v1.4.0 MCP evaluation](reports/2027-01-01-sat-mcp-research.md)
 
 ---
 

@@ -97,6 +97,8 @@ export class WorkerPool {
 	private readonly systemPromptRevisions = new Map<string, string | null>();
 	/** F128: spawn-time tool loadout key per live worker. */
 	private readonly toolLoadoutKeys = new Map<string, string | null>();
+	/** F144: spawn-time MCP config digest per live worker. */
+	private readonly mcpConfigDigests = new Map<string, string | null>();
 	private metrics: WorkerPoolMetrics = {
 		spawnCount: 0,
 		spawnMsTotal: 0,
@@ -163,6 +165,8 @@ export class WorkerPool {
 			systemPrompt?: string;
 			systemPromptRevision?: string;
 			toolLoadout?: readonly string[];
+			/** F144: digest of the active MCP config; a change recycles the worker. */
+			mcpConfigDigest?: string;
 		},
 	): Promise<WorkerHandle> {
 		const now = this.now();
@@ -189,12 +193,16 @@ export class WorkerPool {
 			const sameToolLoadout =
 				requestedToolLoadoutKey === undefined ||
 				this.toolLoadoutKeys.get(existing.workerId) === requestedToolLoadoutKey;
+			const sameMcpConfig =
+				options?.mcpConfigDigest === undefined ||
+				this.mcpConfigDigests.get(existing.workerId) === options.mcpConfigDigest;
 			if (worker && sameKey) {
 				const connection = this.liveConnections.get(existing.workerId);
 				if (
 					connection &&
 					samePromptRevision &&
 					sameToolLoadout &&
+					sameMcpConfig &&
 					this.credentialTokens.get(existing.workerId) === credentialToken
 				) {
 					// Renew the lease ONLY on an actual reuse return — a zombie
@@ -225,11 +233,14 @@ export class WorkerPool {
 					this.liveConnections.delete(existing.workerId);
 					this.systemPromptRevisions.delete(existing.workerId);
 					this.toolLoadoutKeys.delete(existing.workerId);
+					this.mcpConfigDigests.delete(existing.workerId);
 					const finishReason = !samePromptRevision
 						? "prompt-revision"
 						: !sameToolLoadout
 							? "tool-loadout"
-							: "token-rotation";
+							: !sameMcpConfig
+								? "mcp-config"
+								: "token-rotation";
 					await connection.finish(finishReason).catch(() => {});
 					this.workers.release(existing.workerId, now);
 					this.bindings.unbind(session.id, existing.generation);
@@ -258,6 +269,7 @@ export class WorkerPool {
 		this.credentialTokens.set(workerId, credentialToken);
 		this.systemPromptRevisions.set(workerId, options?.systemPromptRevision ?? null);
 		this.toolLoadoutKeys.set(workerId, requestedToolLoadoutKey ?? null);
+		this.mcpConfigDigests.set(workerId, options?.mcpConfigDigest ?? null);
 		this.metrics.spawnCount += 1;
 		this.metrics.spawnMsTotal += spawned.spawnMs;
 		this.metrics.spawnMsMax = Math.max(this.metrics.spawnMsMax, spawned.spawnMs);
@@ -292,6 +304,7 @@ export class WorkerPool {
 		this.credentialTokens.delete(handle.workerId);
 		this.systemPromptRevisions.delete(handle.workerId);
 		this.toolLoadoutKeys.delete(handle.workerId);
+		this.mcpConfigDigests.delete(handle.workerId);
 		await handle.connection.finish("turn-complete").catch(() => {});
 		this.workers.release(handle.workerId, now);
 		this.bindings.unbind(handle.agentSessionId, handle.generation);
@@ -312,6 +325,7 @@ export class WorkerPool {
 			this.credentialTokens.delete(workerId);
 			this.systemPromptRevisions.delete(workerId);
 			this.toolLoadoutKeys.delete(workerId);
+			this.mcpConfigDigests.delete(workerId);
 		}
 		await Promise.allSettled(
 			carriers.map(async ([workerId, connection]) => {

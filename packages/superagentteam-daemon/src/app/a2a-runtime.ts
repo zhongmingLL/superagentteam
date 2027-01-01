@@ -25,6 +25,7 @@ import {
 } from "../domains/invocation/recovery/index.ts";
 import { ResponseRecoveryService, RouteResponseCommitter } from "../domains/invocation/settlement/index.ts";
 import { GhIssueFetcher, type IssueFetcher, IssueTrackingService } from "../domains/issue-tracking/index.ts";
+import { resolveSatMcpCatalogPath } from "../domains/mcp/index.ts";
 import { MentionService, MentionStore } from "../domains/mentions/index.ts";
 import { AgentReadStateStore, MessageStore } from "../domains/messages/store.ts";
 import { GhPrFetcher, type PrFetcher, PrTrackingService } from "../domains/pr-tracking/index.ts";
@@ -522,6 +523,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 					deps.onProjectGovernanceChanged?.(result.root);
 				}
 			},
+			...(deps.dataDir ? { mcpCatalogPath: resolveSatMcpCatalogPath(deps.dataDir) } : {}),
 			clock,
 			...(deps.log ? { log: deps.log } : {}),
 		}),

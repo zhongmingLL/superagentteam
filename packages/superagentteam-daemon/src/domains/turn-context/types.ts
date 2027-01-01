@@ -27,6 +27,8 @@ export interface TurnContextInput {
 	readonly handoffNoteBlock?: string;
 	/** F118: first-turn bootstrap from the previous sealed session(s). */
 	readonly sessionBootstrapBlock?: string;
+	/** F144: MCP-derived tool names (tool_search / codemode / mcp__<server>__*) for this turn. */
+	readonly mcpExtraToolNames?: readonly string[];
 	readonly maxChars?: number;
 	readonly systemPromptBuilder?: (agent: AgentConfig, options?: SystemPromptOptions) => SystemPromptBuildResult;
 }

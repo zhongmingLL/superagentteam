@@ -152,7 +152,10 @@ Operator 实测 Workspace SOP 页面后反馈 4 点，逐条修复（未开新 f
   f083 e2e 断言限定可见 surface + f145 e2e 截图刷新；砚砚 approve，P1/P2 零，3 条 P3 放行）。
 - PR CI run `53163370123` 7/7 绿 —— **本 PR 是新 `superagentteam` lane 首次实战**：`changes` 分类
   `superagentteam`（tests job：full suite skip、SAT workspaces 测试 ✓，3m30s）。
-- Post-merge CI run `53164539334` success；runtime 部署 `e44add8ea`（boot 382，health ready）。
+- Post-merge CI run `53164539334`（`e44add8ea`）被随后 #686 的并发 docs push 按
+  `concurrency: cancel-in-progress` 取消（changes / verify / mcp-conformance / supply-chain 已 success；
+  e2e-browser / tests 与 PR CI `53163370123` 同一 merge 内容且 7/7 绿）；#686 合入后 run `53164950968`
+  （`5407b7ae`，docs lane）success。runtime 部署 `e44add8ea`（boot 382，health ready）。
 - 本地：daemon 全量 201 files / 1321 tests、web 全量 84 files / 491 tests、`npm run check`、
   `build:offline`、e2e `f083` + `f145` 4/4（本地 harness）全绿。
 - Playwright 真实页面复验（`localhost:3005`，`e44add8ea`）：

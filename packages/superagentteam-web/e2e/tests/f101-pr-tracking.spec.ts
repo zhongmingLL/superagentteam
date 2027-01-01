@@ -188,6 +188,7 @@ test("F101 PR tracking: inline review comments, comment pagination count, termin
 	await expect(pane.getByTestId("task-pr-task:pr-inline").getByRole("button", { name: "停止跟踪" })).toBeVisible();
 
 	await page.goto("/tasks");
+	await page.getByTestId("task-group-todo").getByRole("button").click();
 	await expect(page.getByTestId("global-task-task:pr-inline")).toContainText("评论 ×102 · src/app.ts:42");
 	await expect(page.getByTestId("global-task-pr-terminal-task:pr-terminal")).toContainText("已终态 · 停止轮询");
 	await expect(page.getByTestId("global-task-pr-stopped-task:pr-stopped")).toContainText(

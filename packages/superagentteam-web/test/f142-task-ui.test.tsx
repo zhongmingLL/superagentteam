@@ -148,6 +148,8 @@ describe("F142 TasksPage single task-type filter", () => {
 			"Issue 跟踪",
 		]);
 		expect(screen.queryByLabelText("契约任务筛选")).toBeNull();
+		// 待办 group is collapsed by default — expand it to read the type chip
+		fireEvent.click(screen.getByRole("button", { name: /待办/ }));
 		expect(screen.getByTestId("global-task-type-task:ordinary")).toHaveTextContent("普通任务");
 	});
 });

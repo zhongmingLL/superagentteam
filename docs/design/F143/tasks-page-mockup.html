@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tasks 重设计 · F143 mockup</title>
+<style>
+:root {
+  --st-canvas: #f8fbff; --st-surface-1: #ffffff; --st-surface-2: #f1f5f9; --st-surface-3: #e8eef7;
+  --st-hairline: #e2e8f0; --st-hairline-strong: #cbd5e1;
+  --st-ink: #0f172a; --st-body: #334155; --st-muted: #64748b;
+  --st-primary: #2563eb; --st-primary-active: #1d4ed8; --st-primary-soft: #dbeafe; --st-on-primary: #fff;
+  --st-success: #16a34a; --st-warning: #d97706; --st-info: #0284c7; --st-danger: #dc2626;
+  --st-radius-sm: 6px; --st-radius-md: 8px; --st-radius-lg: 12px; --st-radius-xl: 16px;
+  --st-shadow-soft: 0 1px 2px rgba(15,23,42,.04), 0 6px 18px rgba(15,23,42,.04);
+  --st-font-display: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  --st-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --st-text-caption: 10.5px; --st-text-meta: 11px; --st-text-ui: 11.5px; --st-text-value: 12px; --st-text-body: 13px;
+}
+[data-theme="dark"] {
+  --st-canvas: #0b1220; --st-surface-1: #0f172a; --st-surface-2: #111c30; --st-surface-3: #1a2740;
+  --st-hairline: #22314d; --st-hairline-strong: #33456b;
+  --st-ink: #f8fafc; --st-body: #cbd5e1; --st-muted: #94a3b8;
+  --st-primary: #3b82f6; --st-primary-active: #60a5fa; --st-primary-soft: #172554;
+  --st-success: #4ade80; --st-warning: #fbbf24; --st-info: #38bdf8; --st-danger: #f87171;
+  --st-shadow-soft: 0 1px 2px rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.22);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--st-canvas); color: var(--st-body);
+  font-family: var(--st-font-display); font-size: var(--st-text-body); line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+.page { max-width: 1180px; margin: 0 auto; padding: 28px 34px 60px; }
+
+/* header */
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+.head h1 { margin: 0; color: var(--st-ink); font-size: 24px; line-height: 1.15; letter-spacing: -0.03em; }
+.head p { margin: 7px 0 0; color: var(--st-muted); font-size: 12px; }
+.head-actions { display: flex; align-items: center; gap: 8px; flex: none; padding-top: 2px; }
+.btn { height: 32px; padding: 0 12px; border-radius: var(--st-radius-md); border: 1px solid var(--st-hairline); background: var(--st-surface-1); color: var(--st-body); font: inherit; font-size: 12px; cursor: pointer; }
+.btn:hover { background: var(--st-surface-2); color: var(--st-ink); }
+.btn-primary { border-color: transparent; background: var(--st-primary); color: var(--st-on-primary); font-weight: 600; }
+.btn-primary:hover { background: var(--st-primary-active); color: var(--st-on-primary); }
+
+/* toolbar */
+.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.search {
+  flex: 1 1 320px; min-width: 240px; display: flex; align-items: center; gap: 7px;
+  height: 34px; padding: 0 10px; border: 1px solid var(--st-hairline); border-radius: var(--st-radius-md);
+  background: var(--st-surface-1); color: var(--st-muted);
+}
+.search input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--st-ink); font: inherit; font-size: 12px; }
+.search input::placeholder { color: var(--st-muted); }
+select.filter {
+  height: 34px; border: 1px solid var(--st-hairline); border-radius: var(--st-radius-md);
+  background: var(--st-surface-1); color: var(--st-ink); font: inherit; font-size: 12px; padding: 0 8px;
+}
+.archived { display: inline-flex; align-items: center; gap: 5px; color: var(--st-muted); font-size: 12px; padding: 0 2px; }
+.summary { margin: 8px 0 14px; color: var(--st-muted); font-size: var(--st-text-caption); }
+
+/* composer */
+.composer { display: none; margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--st-hairline); border-radius: var(--st-radius-lg); background: var(--st-surface-1); box-shadow: var(--st-shadow-soft); }
+.composer.is-open { display: block; }
+.composer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.composer-head strong { color: var(--st-ink); font-size: 13px; }
+.composer-grid { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: var(--st-text-caption); color: var(--st-muted); font-weight: 600; letter-spacing: .02em; }
+.field input, .field select, .field textarea {
+  width: 100%; border: 1px solid var(--st-hairline); border-radius: var(--st-radius-md); background: var(--st-surface-2);
+  color: var(--st-ink); font: inherit; font-size: 12px; padding: 7px 9px; outline: none;
+}
+.field textarea { resize: vertical; min-height: 56px; }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--st-primary); background: var(--st-surface-1); }
+.composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.hint { color: var(--st-muted); font-size: var(--st-text-caption); }
+.composer-actions { display: flex; gap: 8px; }
+
+/* status group */
+.groups { display: flex; flex-direction: column; gap: 10px; }
+.group { border: 1px solid var(--st-hairline); border-radius: var(--st-radius-lg); background: var(--st-surface-1); overflow: hidden; }
+.group.is-blocked { border-color: color-mix(in srgb, var(--st-danger) 26%, var(--st-hairline)); background: color-mix(in srgb, var(--st-danger) 4%, var(--st-surface-1)); }
+.group-head {
+  width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+  border: 0; background: transparent; color: var(--st-body); font: inherit; cursor: pointer; text-align: left;
+}
+.group-head:hover { background: color-mix(in srgb, var(--st-surface-2) 70%, transparent); }
+.group-icon { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.group-label { font-size: 13px; font-weight: 700; letter-spacing: .01em; }
+.group[data-status="doing"] .group-icon, .group[data-status="doing"] .group-label { color: var(--st-info); }
+.group[data-status="blocked"] .group-icon, .group[data-status="blocked"] .group-label { color: #b45309; }
+[data-theme="dark"] .group[data-status="blocked"] .group-icon, [data-theme="dark"] .group[data-status="blocked"] .group-label { color: var(--st-warning); }
+.group[data-status="todo"] .group-icon, .group[data-status="todo"] .group-label { color: var(--st-muted); }
+.group[data-status="done"] .group-icon, .group[data-status="done"] .group-label { color: var(--st-success); }
+.count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 7px; border-radius: 999px; background: var(--st-surface-3); color: var(--st-muted); font-size: var(--st-text-caption); font-weight: 600; font-variant-numeric: tabular-nums; }
+.collapsed-hint { color: var(--st-muted); font-size: var(--st-text-caption); margin-left: 2px; }
+.group-chevron { margin-left: auto; color: var(--st-muted); display: inline-flex; transition: transform .12s ease; transform: rotate(90deg); }
+.group[data-collapsed="true"] .group-chevron { transform: rotate(0deg); }
+.group-body { display: flex; flex-direction: column; gap: 8px; padding: 2px 12px 12px; }
+.group[data-collapsed="true"] .group-body { display: none; }
+.group-empty { margin: 0 0 2px; padding: 10px 12px; border: 1px dashed var(--st-hairline-strong); border-radius: var(--st-radius-md); background: var(--st-surface-2); color: var(--st-muted); font-size: 12px; }
+
+/* task card */
+.task { border: 1px solid var(--st-hairline); border-radius: var(--st-radius-md); background: var(--st-surface-1); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.task-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.task-title { flex: 1 1 260px; min-width: 0; color: var(--st-ink); font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.chip { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: var(--st-text-caption); font-weight: 600; }
+.chip-type-contract { background: var(--st-primary-soft); color: var(--st-primary); }
+.chip-type-ordinary { background: var(--st-surface-3); color: var(--st-muted); }
+.chip-type-pr { background: color-mix(in srgb, var(--st-info) 14%, transparent); color: var(--st-info); }
+.chip-feat { background: var(--st-primary-soft); color: var(--st-primary); font-family: var(--st-font-mono); font-weight: 600; }
+.chip-wait { background: color-mix(in srgb, var(--st-warning) 16%, transparent); color: var(--st-warning); }
+.chip-dispatch { background: var(--st-surface-3); color: var(--st-muted); }
+.chip-custody { background: var(--st-primary-soft); color: var(--st-primary); }
+.task-why { margin: 0; color: var(--st-muted); font-size: 12px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.task-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--st-muted); font-size: var(--st-text-meta); }
+.task-link { color: var(--st-primary); text-decoration: none; }
+.task-link:hover { text-decoration: underline; }
+
+/* theme toggle (mock-only, outside the page content) */
+.mock-toggle { position: fixed; right: 14px; bottom: 14px; }
+</style>
+</head>
+<body>
+<div class="page" data-testid="tasks-page">
+  <header class="head">
+    <div>
+      <h1>Tasks</h1>
+      <p>跨对话查看所有任务。按状态分组折叠；任务是 thread-scoped 的账本，点对话可回到原 thread 的任务面板处理。</p>
+    </div>
+    <div class="head-actions">
+      <button class="btn" type="button">刷新</button>
+      <button class="btn btn-primary" type="button" id="newTaskBtn">+ 新建任务</button>
+    </div>
+  </header>
+
+  <div class="composer" id="composer">
+    <div class="composer-head">
+      <strong>新建任务</strong>
+      <span class="hint">任务挂在对话上（thread-scoped）；契约任务由 SOP / agent 流程创建</span>
+    </div>
+    <div class="composer-grid">
+      <div class="field">
+        <label for="c-thread">归属对话 *</label>
+        <select id="c-thread">
+          <option>SuperAgentteam 开发 · 三期</option>
+          <option>SuperAgentteam 开发 · 二期</option>
+          <option>SuperFinaceTeam 开发 · 三期</option>
+          <option>hold ball测试</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="c-feature">关联 Feature</label>
+        <input id="c-feature" placeholder="F143（可选）" />
+      </div>
+      <div class="field">
+        <label for="c-owner">负责人</label>
+        <select id="c-owner">
+          <option>未分配</option>
+          <option>Architect Agent</option>
+          <option>Coder Agent</option>
+          <option>Reviewer Agent</option>
+          <option>Acceptor Agent</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="c-title">标题 *</label>
+      <input id="c-title" placeholder="任务标题（≤200）" />
+    </div>
+    <div class="field" style="margin-top:10px">
+      <label for="c-why">说明 why（可选）</label>
+      <textarea id="c-why" placeholder="为什么需要这个任务？（≤1000）"></textarea>
+    </div>
+    <div class="composer-foot">
+      <span class="hint">类型：普通任务 · 创建后自动展开「待办」并高亮</span>
+      <div class="composer-actions">
+        <button class="btn" type="button" id="cancelComposer">取消</button>
+        <button class="btn btn-primary" type="button">创建任务</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="search">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="search" placeholder="搜索任务：标题 / 说明 / 对话 / F 号 / 负责人" aria-label="搜索任务" />
+    </div>
+    <select class="filter" aria-label="任务类型筛选">
+      <option>全部类型</option>
+      <option>普通任务</option>
+      <option>契约任务</option>
+      <option>PR 跟踪</option>
+      <option>Issue 跟踪</option>
+    </select>
+    <select class="filter" aria-label="负责人筛选">
+      <option>全部负责人</option>
+      <option>Architect Agent</option>
+      <option>Coder Agent</option>
+      <option>Reviewer Agent</option>
+      <option>Acceptor Agent</option>
+    </select>
+    <label class="archived"><input type="checkbox" /> 显示已归档</label>
+  </div>
+  <p class="summary">共 38 项 · 按状态分组（进行中 / 阻塞中 / 待办 / 已完成）</p>
+
+  <div class="groups">
+    <!-- 进行中 -->
+    <section class="group" data-status="doing" data-collapsed="false">
+      <button class="group-head" type="button" onclick="toggleGroup(this)">
+        <span class="group-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.6" fill="currentColor"/></svg>
+        </span>
+        <span class="group-label">进行中</span>
+        <span class="count">2</span>
+        <span class="group-chevron" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </span>
+      </button>
+      <div class="group-body">
+        <article class="task">
+          <div class="task-head">
+            <span class="task-title">[F143] 任务页重设计 — 状态折叠分组 + 搜索 + 类型筛选 + 创建任务</span>
+            <span class="chip chip-type-contract">契约任务</span>
+            <span class="chip chip-feat">F143</span>
+          </div>
+          <p class="task-why">operator 2027-01-01：任务页面重新设计——先按任务状态折叠呈现，支持任务搜索与任务类型筛选，支持创建任务。</p>
+          <div class="task-meta">
+            <a class="task-link" href="#">Superagentteam 开发</a>
+            <span>Coder Agent</span>
+            <span>合同进行中 · 2/4 AC</span>
+            <span>5 分钟前</span>
+          </div>
+        </article>
+        <article class="task">
+          <div class="task-head">
+            <span class="task-title">[F144] 上游模型目录刷新（等待 catalog 发布）</span>
+            <span class="chip chip-type-ordinary">普通任务</span>
+            <span class="chip chip-feat">F144</span>
+            <span class="chip chip-wait">等待 · 部署 revision</span>
+          </div>
+          <p class="task-why">固定 v1 vendor catalog 的刷新与 diff 核验；等 pinned catalog 发布后对表并更新 UPSTREAM.md。</p>
+          <div class="task-meta">
+            <a class="task-link" href="#">Superagentteam 开发</a>
+            <span>Architect Agent</span>
+            <span>12 分钟前</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 阻塞中 -->
+    <section class="group is-blocked" data-status="blocked" data-collapsed="false">
+      <button class="group-head" type="button" onclick="toggleGroup(this)">
+        <span class="group-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.6"/><path d="M4.2 11.8 11.8 4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </span>
+        <span class="group-label">阻塞中</span>
+        <span class="count">1</span>
+        <span class="group-chevron" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </span>
+      </button>
+      <div class="group-body">
+        <article class="task">
+          <div class="task-head">
+            <span class="task-title">[F145] 合入前独立 review 复核（等砚砚 exact-HEAD 回执）</span>
+            <span class="chip chip-type-ordinary">普通任务</span>
+            <span class="chip chip-feat">F145</span>
+            <span class="chip chip-dispatch">未派发</span>
+          </div>
+          <p class="task-why">PR 已开，等待非作者 reviewer 的 exact-HEAD verdict；拿到 approve 后按 merge-gate 合入。</p>
+          <div class="task-meta">
+            <a class="task-link" href="#">Superagentteam 开发</a>
+            <span>Acceptor Agent</span>
+            <span>1 小时前</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 待办（默认折叠） -->
+    <section class="group" data-status="todo" data-collapsed="true">
+      <button class="group-head" type="button" onclick="toggleGroup(this)">
+        <span class="group-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.6"/></svg>
+        </span>
+        <span class="group-label">待办</span>
+        <span class="count">5</span>
+        <span class="collapsed-hint">5 项已折叠</span>
+        <span class="group-chevron" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </span>
+      </button>
+      <div class="group-body">
+        <article class="task">
+          <div class="task-head">
+            <span class="task-title">F013 hotfix 2 周升级 review（keep / tune / rollback，due 2027-01-12）</span>
+            <span class="chip chip-type-ordinary">普通任务</span>
+            <span class="chip chip-feat">F013</span>
+          </div>
+          <p class="task-why">hotfix lane 硬要求（operator seq 302）：hotfix 合入后 2 周内须完成 keep / tune / rollback 升级 review。</p>
+          <div class="task-meta">
+            <a class="task-link" href="#">SuperFinaceTeam 开发</a>
+            <span>Acceptor Agent</span>
+            <span>2 天前</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 已完成（默认折叠 · 30 项） -->
+    <section class="group" data-status="done" data-collapsed="true">
+      <button class="group-head" type="button" onclick="toggleGroup(this)">
+        <span class="group-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="4.2" fill="currentColor"/></svg>
+        </span>
+        <span class="group-label">已完成</span>
+        <span class="count">30</span>
+        <span class="collapsed-hint">30 项已折叠</span>
+        <span class="group-chevron" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </span>
+      </button>
+      <div class="group-body">
+        <article class="task">
+          <div class="task-head">
+            <span class="task-title">[F020] 账目汇总 Web 面板：实现 + 测试 + 前后端 E2E</span>
+            <span class="chip chip-type-ordinary">普通任务</span>
+            <span class="chip chip-feat">F020</span>
+          </div>
+          <p class="task-why">F020 kickoff：零依赖 HTTP API + 静态前端页面 + 真实浏览器 E2E。</p>
+          <div class="task-meta">
+            <a class="task-link" href="#">SuperFinaceTeam 开发 · 三期</a>
+            <span>Coder Agent</span>
+            <span>6 小时前</span>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="mock-toggle">
+  <button class="btn" type="button" onclick="toggleTheme()">切换主题（预览用）</button>
+</div>
+
+<script>
+function toggleGroup(btn) {
+  const group = btn.closest('.group');
+  const collapsed = group.getAttribute('data-collapsed') === 'true';
+  group.setAttribute('data-collapsed', collapsed ? 'false' : 'true');
+  const hint = group.querySelector('.collapsed-hint');
+  const count = group.querySelector('.count')?.textContent ?? '';
+  if (hint) hint.textContent = count + ' 项已折叠';
+}
+function toggleTheme() {
+  const root = document.documentElement;
+  root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? '' : 'dark');
+}
+(function () {
+  const params = new URLSearchParams(location.search);
+  if (params.get('dark') === '1') document.documentElement.setAttribute('data-theme', 'dark');
+  if (params.get('composer') === '1') document.getElementById('composer').classList.add('is-open');
+  document.getElementById('newTaskBtn').addEventListener('click', function () {
+    document.getElementById('composer').classList.toggle('is-open');
+  });
+  document.getElementById('cancelComposer').addEventListener('click', function () {
+    document.getElementById('composer').classList.remove('is-open');
+  });
+})();
+</script>
+</body>
+</html>

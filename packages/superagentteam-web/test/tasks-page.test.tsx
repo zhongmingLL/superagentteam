@@ -62,6 +62,7 @@ const PR_TASK = task({
 
 beforeEach(() => {
 	vi.restoreAllMocks();
+	window.localStorage.clear();
 	useAgentStore.setState({
 		agents: [
 			{ id: "a1", displayName: "Agent A1", enabled: true } as never,
@@ -91,10 +92,12 @@ describe("F095.8 TasksPage", () => {
 		);
 
 		expect(screen.getByRole("heading", { name: "Tasks" })).toBeInTheDocument();
-		await waitFor(() => expect(load).toHaveBeenCalledWith({ status: "open" }));
+		await waitFor(() => expect(load).toHaveBeenCalledWith({}));
 		expect(screen.getByTestId("global-tasks-summary")).toHaveTextContent("共 2 项");
 		expect(screen.getByTestId("global-task-task:1")).toHaveTextContent("检查 CI");
 		expect(screen.getByTestId("global-task-task:1")).toHaveTextContent("Agent A1");
+		// 待办 group is collapsed by default — expand it before asserting PR task contents
+		fireEvent.click(screen.getByRole("button", { name: /待办/ }));
 		expect(screen.getByTestId("global-task-task:pr")).toHaveTextContent("PR 跟踪");
 		expect(screen.getByTestId("global-task-task:pr")).toHaveTextContent("CI 失败");
 		expect(screen.getByTestId("global-task-task:pr")).toHaveTextContent("定时触发 ×1");
@@ -104,19 +107,11 @@ describe("F095.8 TasksPage", () => {
 		const threadLink = screen.getByRole("link", { name: "Thread One" });
 		expect(threadLink).toHaveAttribute("href", "/thread/t1?pane=tasks");
 
-		fireEvent.click(screen.getByRole("tab", { name: "全部" }));
-		await waitFor(() => expect(load).toHaveBeenLastCalledWith({}));
-
-		fireEvent.click(screen.getByRole("tab", { name: "阻塞" }));
-		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "blocked" }));
-
 		fireEvent.change(screen.getByLabelText("任务类型筛选"), { target: { value: "pr_tracking" } });
-		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "blocked", kind: "pr_tracking" }));
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ kind: "pr_tracking" }));
 
 		fireEvent.change(screen.getByLabelText("负责人筛选"), { target: { value: "a2" } });
-		await waitFor(() =>
-			expect(load).toHaveBeenLastCalledWith({ status: "blocked", kind: "pr_tracking", ownerAgentId: "a2" }),
-		);
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ kind: "pr_tracking", ownerAgentId: "a2" }));
 	});
 
 	it("shows empty and error states", async () => {
@@ -127,11 +122,11 @@ describe("F095.8 TasksPage", () => {
 				<TasksPage />
 			</MemoryRouter>,
 		);
-		expect(screen.getByText(/没有未完成任务/)).toBeInTheDocument();
+		expect(screen.getByText(/还没有任务/)).toBeInTheDocument();
 
-		fireEvent.click(screen.getByRole("tab", { name: "阻塞" }));
-		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "blocked" }));
-		expect(screen.getByText("没有符合筛选的任务。")).toBeInTheDocument();
+		fireEvent.change(screen.getByLabelText("搜索任务"), { target: { value: "zzz" } });
+		expect(screen.getByText("没有匹配的任务。")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "刷新" })).toBeInTheDocument();
 
 		useGlobalTasksStore.setState({ status: "error", error: "daemon offline" });
 		rerender(
@@ -151,9 +146,10 @@ describe("F095.8 TasksPage", () => {
 				<TasksPage />
 			</MemoryRouter>,
 		);
-		expect(screen.getByTestId("global-task-task:arch")).toHaveTextContent("已归档");
 		fireEvent.click(screen.getByLabelText("显示已归档"));
-		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "open", includeArchived: true }));
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ includeArchived: true }));
+		fireEvent.click(screen.getByRole("button", { name: /已归档/ }));
+		expect(screen.getByTestId("global-task-task:arch")).toHaveTextContent("已归档");
 	});
 
 	it("renders multi-predicate wait chips and outcome summaries on the global page", async () => {
@@ -260,6 +256,7 @@ describe("F095.8 TasksPage", () => {
 				<TasksPage />
 			</MemoryRouter>,
 		);
+		fireEvent.click(screen.getByRole("button", { name: /待办/ }));
 		expect(screen.getByTestId("global-task-task:pr-inline")).toHaveTextContent("评论 ×3 · src/x.ts:7");
 		expect(screen.getByTestId("global-task-pr-terminal-task:pr-terminal")).toHaveTextContent(
 			"已终态 · 停止轮询",
@@ -396,6 +393,7 @@ describe("F095.8 TasksPage", () => {
 				<TasksPage />
 			</MemoryRouter>,
 		);
+		fireEvent.click(screen.getByRole("button", { name: /已完成/ }));
 		expect(screen.getByTestId("global-task-type-task:contract")).toHaveTextContent("契约任务");
 		const info = screen.getByTestId("task-contract-info-task:contract");
 		expect(info).toHaveTextContent("ship contract tasks");
@@ -403,13 +401,9 @@ describe("F095.8 TasksPage", () => {
 		expect(info).toHaveTextContent("合同已满足");
 
 		fireEvent.change(screen.getByLabelText("任务类型筛选"), { target: { value: "contract" } });
-		await waitFor(() =>
-			expect(load).toHaveBeenLastCalledWith({ status: "open", kind: "work", contract: true }),
-		);
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ kind: "work", contract: true }));
 		fireEvent.change(screen.getByLabelText("任务类型筛选"), { target: { value: "ordinary" } });
-		await waitFor(() =>
-			expect(load).toHaveBeenLastCalledWith({ status: "open", kind: "work", contract: false }),
-		);
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ kind: "work", contract: false }));
 	});
 
 	it("renders issue tracking chips and filters by issue_tracking kind", async () => {
@@ -447,6 +441,6 @@ describe("F095.8 TasksPage", () => {
 		expect(screen.getByTestId("global-task-issue-task:issue")).toHaveTextContent("上次检查");
 
 		fireEvent.change(screen.getByLabelText("任务类型筛选"), { target: { value: "issue_tracking" } });
-		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "open", kind: "issue_tracking" }));
+		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ kind: "issue_tracking" }));
 	});
 });

@@ -1,0 +1,67 @@
+---
+feature_ids: [superagentteam/F143]
+related_features: [superagentteam/F095, superagentteam/F142, superagentteam/F098, superagentteam/F104]
+topics: [tasks, design, ui]
+doc_kind: spec
+status: in-progress
+owner: "宪宪 (Ragdoll/DeepSeek Flash)"
+created: 2027-01-01
+updated: 2027-01-01
+source_decision: "operator 2027-01-01：任务页面重新设计，首先按照任务状态折叠呈现；其次支持任务搜索，支持任务类型筛选；最后，支持创建任务；设计一版，给出设计方案 → 看 HTML 稿后「可以」。"
+---
+
+# F143: Tasks 页面重设计 — 状态折叠分组 + 搜索 + 类型筛选 + 页内创建
+
+> 设计稿：`docs/design/F143/tasks-page-redesign.md`（含 HTML 稿与 3 张 1440 截图）。
+
+## Why
+
+- 现 `/tasks` 是「状态 tabs + 平铺列表」：看不到状态分布，任务多了要来回切 tab；无搜索、无页内创建
+  （创建只能进 thread 任务面板）。
+- operator 要求：按任务状态折叠呈现；支持任务搜索与任务类型筛选；支持创建任务。
+
+## What
+
+1. **状态折叠分组**（对齐 Clowder TaskBoardPanel）：进行中 ◉ / 阻塞中 ⊘（浅 danger 底带）/
+   待办 ○ / 已完成 ●（+ 显示已归档时的「已归档」置底组）；组头 = icon + 名称 + 数量 pill +
+   折叠提示「N 项已折叠」+ chevron；默认 进行中/阻塞中 展开，待办/已完成/已归档 折叠；
+   折叠态 localStorage `sat-tasks-collapsed-v1`；去掉状态 tabs（请求不带 status，limit → 200）。
+2. **搜索 + 筛选**：搜索框匹配 标题 / why / 对话 / F 号 / 负责人；任务类型（F142 5 选项）+
+   负责人 + 显示已归档；命中时临时展开对应组 + 「匹配 M 项（共 N 项）」；无结果「清除筛选」。
+3. **页内创建任务**：`+ 新建任务` → inline composer（归属对话* / 关联 Feature / 负责人 /
+   标题* / 说明 why）→ `POST /api/threads/:threadId/tasks` → 刷新、展开「待办」、高亮新任务。
+4. Docs：design doc + HTML 稿 + 3 张截图 + feature doc + BACKLOG + docs/README。
+
+## Acceptance Criteria
+
+- [ ] AC-1：`/tasks` 按 进行中/阻塞中/待办/已完成 分组，组头可折叠/展开（展开 ▾ / 折叠 ▸），
+      折叠显示「N 项已折叠」；默认 进行中/阻塞中 展开、待办/已完成 折叠；折叠态持久化 localStorage；
+      空组显示 0；勾「显示已归档」多「已归档」组。
+- [ ] AC-2：搜索框按 标题/why/对话/F 号/负责人 即时过滤；任务类型（5 选项）、负责人、
+      显示已归档筛选生效；命中自动展开对应组；无结果有「清除筛选」；summary 显示匹配数。
+- [ ] AC-3：`+ 新建任务` 可展开 composer（归属对话* / 标题* / 说明 / F 号 / 负责人），
+      校验（标题必填、F 号格式、需选对话）→ 成功后刷新列表、展开「待办」组并高亮新任务。
+- [ ] AC-4：web 测试（新 `f143-tasks-page` + 既有 `tasks-page` 适配）+ e2e 适配全绿；
+      `npm run check` + `build:offline` 绿；非作者 exact-HEAD review。
+- [ ] AC-5：部署后真实页面复验（浅色 + 暗色，分组折叠、搜索、筛选、创建）+ 截图。
+
+## AC-E2E（0021；新 feature 必填，不可删除）
+
+- B: n/a — 纯前端页面改动（无 daemon/shared src 变化）；e2e 覆盖见 P/U
+- U: `packages/superagentteam-web/test/f143-tasks-page.test.tsx`（+ `tasks-page` / `f142-task-ui` 回归）
+- P: 部署后 Playwright 真实页面（/tasks 分组折叠 + 搜索 + 筛选 + 创建）+ 截图
+
+## Dependencies
+
+- F095（/tasks 全局任务页）、F142（任务类型 chip / 单类型筛选）、F098（契约任务）
+
+## Risk
+
+- 行为面：/tasks 页面重写（只读视图 + 创建入口）；不改 daemon / 数据模型。
+- 数据面：无 migration。
+- 安全面：创建走既有 `POST /api/threads/:threadId/tasks`（同 thread 权限）。
+- 不可逆：无。
+
+## Open Questions
+
+- 无。

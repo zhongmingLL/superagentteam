@@ -24,8 +24,8 @@ related_features: [superagentteam/F089, superagentteam/F091, superagentteam/F093
 ### W1 — `assets/sop-assets` migration
 
 - `git mv sop-assets assets/sop-assets`。
-- 更新 `sop-turn-plan.ts` / `scripts/sop-definitions-lib.mjs` / `check-sop-definitions.mjs` /
-  `scripts/sop-definitions.test.mjs` / `f089-sop-turn-plan.test.ts` 路径。
+- 更新 `sop-turn-plan.ts` / `scripts/superagentteam/sop-definitions-lib.mjs` / `check-sop-definitions.mjs` /
+  `scripts/superagentteam/sop-definitions.test.mjs` / `f089-sop-turn-plan.test.ts` 路径。
 
 ### W2 — L0 templates → `assets/l0`
 
@@ -39,7 +39,7 @@ related_features: [superagentteam/F089, superagentteam/F091, superagentteam/F093
 ### W3 — 资产总表 + 漂移守卫
 
 - `docs/architecture/0024-prompt-assets.md` + `assets/README.md`。
-- `scripts/check-prompt-assets.mjs`（`package.json` 加 `check:prompt-assets` 并接入 `check`）。
+- `scripts/superagentteam/check-prompt-assets.mjs`（`package.json` 加 `check:prompt-assets` 并接入 `check`）。
 - `f094-prompt-assets.test.ts`：golden L0 + 可选行语义 + 占位符白名单 + templateRoot + 总表覆盖。
 
 ### W4 — truth sync

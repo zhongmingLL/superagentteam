@@ -46,7 +46,7 @@ pieces (`workers/rpc-client.ts`, `workers/a2a-extension.ts`, v1 auth) remain.
 
 ## Enforcement
 
-`scripts/check-legacy-boundary.mjs` (wired into `npm run check` and the CI
+`scripts/superagentteam/check-legacy-boundary.mjs` (wired into `npm run check` and the CI
 SuperAgentTeam lane):
 
 - non-allowlisted files under `src/` (outside `legacy/` and shims) must not
@@ -60,7 +60,7 @@ SuperAgentTeam lane):
   (`tasks`, `handoffs`, `custody_events`, `budgets`, `reviews`, `merges`);
 - stale allowlist entries fail, so the list only shrinks.
 
-The baseline allowlist lives in `scripts/legacy-boundary-allowlist.json` and is
+The baseline allowlist lives in `scripts/superagentteam/legacy-boundary-allowlist.json` and is
 now empty (`{}`). Machine-enforced: unlisted imports, stale entries,
 shared-package and `src/domains/` imports all fail. The guard also runs a
 negative self-test that proves it still detects reintroduced legacy paths,

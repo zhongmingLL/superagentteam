@@ -9,7 +9,7 @@ import { initOperatorCredential, startDaemon } from "../../packages/superagentte
 // entry spawns this file with an isolated data dir and fixed ports; the web dev
 // server proxies /api and /auth/console to it. Secrets are never read here:
 // accounts.json holds only apiKeyRef, and provider keys come from the runtime env.
-// F025-era callers can still use scripts/f025-e2e-daemon.mjs (compatibility wrapper).
+// F025-era callers can still use scripts/superagentteam/f025-e2e-daemon.mjs (compatibility wrapper).
 
 const repoRoot = resolve(import.meta.dirname, "..", "..");
 const dataDir = resolve(process.env.SUPERAGENTTEAM_E2E_DATA_DIR ?? join(repoRoot, ".e2e-data"));

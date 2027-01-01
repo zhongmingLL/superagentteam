@@ -11,7 +11,7 @@ npm run check:sop-definitions   # validate schema/references + generated type dr
 npm run gen:sop-definitions     # regenerate the shared type
 ```
 
-The validator lives in `scripts/sop-definitions-lib.mjs`; the generated type is
+The validator lives in `scripts/superagentteam/sop-definitions-lib.mjs`; the generated type is
 `packages/superagentteam-shared/src/types/sop-definition.generated.ts`.
 
 ## Validator coverage (F089.1)

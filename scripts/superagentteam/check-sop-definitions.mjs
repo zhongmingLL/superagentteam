@@ -16,7 +16,7 @@ import {
 	validateWorkflowTriggers,
 } from "./sop-definitions-lib.mjs";
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const definitionsDir = join(repoRoot, "sop-definitions");
 const generatedPath = join(repoRoot, GENERATED_SOP_DEFINITION_PATH);
 

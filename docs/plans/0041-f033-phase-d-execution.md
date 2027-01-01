@@ -17,7 +17,7 @@ source_decision: "operator 2026-11-25: continue F033 to Phase D"
 ## 范围
 
 - 脚本分层：`scripts/superagentteam/` 放运行面脚本；`scripts/` 根保留 upstream pi / release / check 工具。
-- 正式内部 launcher `scripts/superagentteam/runtime-daemon.mjs`；旧 `scripts/f025-e2e-daemon.mjs` 保留兼容 wrapper。
+- 正式内部 launcher `scripts/superagentteam/runtime-daemon.mjs`；旧 `scripts/superagentteam/f025-e2e-daemon.mjs` 保留兼容 wrapper。
 - port registry 迁到 `scripts/superagentteam/runtime-ports.mjs`；CLI drift guard 继续在 CI。
 - Windows proxy 校验：`scripts/superagentteam/windows-proxy.mjs check`。
 - runbook：`docs/runbooks/F033-local-runtime.md`。

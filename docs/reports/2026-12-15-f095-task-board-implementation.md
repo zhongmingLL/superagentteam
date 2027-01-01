@@ -19,7 +19,7 @@ related_features: [superagentteam/F095, superagentteam/F086, superagentteam/F090
 - **F095.1**：migration 020 `tasks`（thread-scoped，非 task-first）；`domains/tasks`（`TaskStore` + `TaskService`）；A2A 工具 `superagentteam_create_task` / `update_task` / `list_tasks`（tool-surface / credential allowlist / control dispatch / loop guard：`list_tasks` 归 non-substantive）；operator API `GET/POST /api/threads/:id/tasks` + `PATCH /api/threads/:id/tasks/:taskId`；change topic `tasks`。
 - **F095.2**：Hub `TasksPane`（右栏 `tasks` surface 替换 placeholder）+ `domains/tasks/{api,store}` + ThreadPage topic 刷新；unit + Playwright。
 - **F095.3**：`message_wake.taskId` 可选链接（同 thread 校验）→ fire 消息附 `关联任务：…` + `extra.taskRef`；`list_tasks` 返回 `linkedTriggers` 投影；`propose_schedule` / operator schedule 支持 `taskId`；Task `done` 不自动改 linked trigger（DP-F095-5=A）。
-- **Guard**：`scripts/check-legacy-boundary.mjs` 将 `tasks` 移出冻结表名（F095 thread-scoped 工作项；其它 legacy 表/工具禁令不变），自测样例改用 `custody_events`。
+- **Guard**：`scripts/superagentteam/check-legacy-boundary.mjs` 将 `tasks` 移出冻结表名（F095 thread-scoped 工作项；其它 legacy 表/工具禁令不变），自测样例改用 `custody_events`。
 
 ## 2. 验证证据
 

@@ -908,7 +908,7 @@ v1 的 “revoke” 只指 **requester 撤回 open request**（withdraw）。`ac
 - P: n/a — isolated temp stack + mock Anthropic provider；没有外部 provider / 发布路径。
 
 > U 层在“用户能在 Hub 看见/操作”时必填；`n/a` 必须写 reason。
-> 机器门禁见 `scripts/check-e2e-trigger.mjs`。
+> 机器门禁见 `scripts/superagentteam/check-e2e-trigger.mjs`。
 
 ### Local verification（2026-12-11）
 
@@ -920,8 +920,8 @@ v1 的 “revoke” 只指 **requester 撤回 open request**（withdraw）。`ac
   `f090-approval-card-1440.png`。
 - `npm --workspace @superagentteam/daemon run build`、
   `npm --workspace @superagentteam/web run build`、`NODE_ENV=development npm run build:offline`：pass。
-- `npm run check:ts-imports`、`node scripts/check-legacy-boundary.mjs`、
-  `node scripts/check-doc-index.mjs`、`git diff --check`：pass。
+- `npm run check:ts-imports`、`node scripts/superagentteam/check-legacy-boundary.mjs`、
+  `node scripts/superagentteam/check-doc-index.mjs`、`git diff --check`：pass。
 - 未跑：root full `npm run check` / 独立 review / merge。当前是本地实现证据，不是
   merged/live/accepted 声明。
 

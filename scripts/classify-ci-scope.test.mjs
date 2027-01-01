@@ -24,6 +24,19 @@ test("upstream package changes require the full suite", () => {
 	assert.equal(classify(["packages/coding-agent/src/index.ts"]), "upstream");
 });
 
+test("SuperAgentTeam script changes use the SuperAgentTeam lane", () => {
+	assert.equal(classify(["scripts/superagentteam/check-sop-definitions.mjs"]), "superagentteam");
+	assert.equal(
+		classify(["scripts/superagentteam/legacy-boundary-allowlist.json", "docs/architecture/0022-sop-platform.md"]),
+		"superagentteam",
+	);
+});
+
+test("non-SuperAgentTeam scripts still require the full suite", () => {
+	assert.equal(classify(["scripts/npm-audit.mjs"]), "upstream");
+	assert.equal(classify(["scripts/superagentteam/check-sop-definitions.mjs", "scripts/npm-audit.mjs"]), "upstream");
+});
+
 test("root and tooling changes require the full suite", () => {
 	assert.equal(classify(["package.json"]), "upstream");
 	assert.equal(classify(["package-lock.json"]), "upstream");

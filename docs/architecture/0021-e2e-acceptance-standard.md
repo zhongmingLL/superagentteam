@@ -65,7 +65,7 @@ U 的“最小合格”是至少一条真实 Hub + 真实 daemon 场景，不是
 
 ### 2.2 机器门禁（F061）
 
-`scripts/check-e2e-trigger.mjs` 在 CI `build-check-test` 中运行，失败会挡住
+`scripts/superagentteam/check-e2e-trigger.mjs` 在 CI `build-check-test` 中运行，失败会挡住
 PR 合入：
 
 - 新增 feature 文档必须含 `## AC-E2E` 和 `- B:` / `- U:` / `- P:` 三行；

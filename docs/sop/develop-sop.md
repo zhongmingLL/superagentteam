@@ -387,7 +387,7 @@ NODE_ENV=development npm test --workspace @superagentteam/web
 npm run check:sop-definitions
 npm run check:doc-index
 node scripts/check-ts-relative-imports.mjs
-node scripts/check-legacy-boundary.mjs
+node scripts/superagentteam/check-legacy-boundary.mjs
 
 # Git
 git status --short --branch

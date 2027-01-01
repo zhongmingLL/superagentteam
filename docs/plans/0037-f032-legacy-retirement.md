@@ -59,7 +59,7 @@ rg -n 'legacy/task-first|--engine legacy|controlPlane' packages/superagentteam-d
   managed-work,deployment-wait,custody}/` 中仅 re-export legacy 的 shim
 - `packages/superagentteam-daemon/src/a2a/` 旧 shim 文件（保留 v1 surface）
 - legacy-only tests/fixtures
-- `scripts/legacy-boundary-allowlist.json` 对应条目
+- `scripts/superagentteam/legacy-boundary-allowlist.json` 对应条目
 - `src/index.ts` / barrels 的 legacy exports
 
 保留：

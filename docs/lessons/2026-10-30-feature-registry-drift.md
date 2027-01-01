@@ -47,7 +47,7 @@ owner: "宪宪 (Ragdoll/DeepSeek Flash)"
   `check:features` script; that semantic conflict made BACKLOG look like a
   shared/hot layer that nobody owned. A policy added after the fact (PR #75) is
   not a gate.
-- **Guardrail**: `scripts/check-doc-index.mjs` is wired into `npm run check` and
+- **Guardrail**: `scripts/superagentteam/check-doc-index.mjs` is wired into `npm run check` and
   the CI `build-check-test` job. It fails when a top-level feature doc lacks a BACKLOG row, a
   feature doc lacks a `docs/README.md` entry, a BACKLOG link is broken, or a plan
   `feature: Fxxx` has no feature doc/BACKLOG row. Close records must cite the

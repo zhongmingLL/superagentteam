@@ -5,7 +5,7 @@
 // must not import, extend, or alias the legacy task-first types in
 // superagentteam-daemon/src/legacy/task-first/control/stores/types.ts, and no
 // file may depend on both generations. Enforced by
-// scripts/check-legacy-boundary.mjs (shared package has zero tolerance).
+// scripts/superagentteam/check-legacy-boundary.mjs (shared package has zero tolerance).
 
 export type SuperAgentTeamSharedVersion = "v1-r1-0";
 

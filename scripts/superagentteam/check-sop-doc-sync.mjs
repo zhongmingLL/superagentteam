@@ -9,7 +9,7 @@ import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadDefinitionFiles, loadSkillCatalog } from "./sop-definitions-lib.mjs";
 
-const scriptRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const scriptRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DEFAULT_DOC_PATH = "docs/sop/develop-sop.md";
 const DEFINITIONS_DIR = "sop-definitions";
 const MACHINE_REF = "sop-definitions/develop-sop.yaml";

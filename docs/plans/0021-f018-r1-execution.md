@@ -204,7 +204,7 @@ packages/
    legacy 目录和 stores；旧路径留 re-export shim；更新 import/`index.ts` 导出。
 3. **共享模块标记**：`workers/`、`auth/`、`control/stores/types.ts` 不整体移动，
    只给 task-bound 分支加 boundary 注释，避免拆坏 active 代码。
-4. **机器 guard**：新增 `scripts/check-legacy-boundary.mjs` 并接入 CI/`check`：
+4. **机器 guard**：新增 `scripts/superagentteam/check-legacy-boundary.mjs` 并接入 CI/`check`：
    - v1 A2A entrypoints（`a2a/`、`thread/`、`invocation/`、`queue/` 新路径）
      不得 import `legacy/task-first/` 或旧 shim；
    - v1 tool registry 不得出现 `a2a_send` / `handoff_*`；
@@ -232,7 +232,7 @@ runtime 暂不读新表。
 - 建 `docs/legacy/task-first/INDEX.md` 和旧路径 stub；移动纯 task-first 文档。
 - 建 `packages/superagentteam-shared/package.json`；`@superagentteam/daemon` 加 workspace
   dependency；根 `build`/tsconfig 接线。
-- `scripts/check-legacy-boundary.mjs` + CI/`check` 接线；baseline allowlist。
+- `scripts/superagentteam/check-legacy-boundary.mjs` + CI/`check` 接线；baseline allowlist。
 - E13/E14 的早期断言：retired tools 不进 v1 registry；v1 entrypoints 不 import
   legacy modules。
 

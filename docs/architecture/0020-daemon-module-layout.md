@@ -184,7 +184,7 @@ packages/superagentteam-daemon/src/
 3. **Split**：把 `settlement.ts`/`queue/processor.ts`/`a2a/runtime.ts` 等混合文件按
    target tree 拆成小文件；每拆一个跑定向测试。
 4. **Barrels**：为每个 domain 建最小 `index.ts`；避免 wildcard 掩盖循环依赖。
-5. **Guard**：新增 `scripts/check-daemon-layout.mjs`（或扩展 `check:ts-imports`）：
+5. **Guard**：新增 `scripts/superagentteam/check-daemon-layout.mjs`（或扩展 `check:ts-imports`）：
    - 禁止顶层 `auth/`/`runtime/`/`workers/`/`control/` 复活；
    - 禁止 `domains/*` import `app/`；
    - 禁止 `api/`/`cli/` 直接 import `domains/*/store`（只走 public API）。

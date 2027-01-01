@@ -35,7 +35,7 @@ dogfood 前必须消除这层冲突。
 
 ### W1 — F126 立项 + 守卫测试（RED）
 - 新建 feature doc / plan 0103，更新 BACKLOG / docs README。
-- 新增 `scripts/external-project-skills.test.mjs`：锁定 project profile / AGENTS 头、worktree
+- 新增 `scripts/superagentteam/external-project-skills.test.mjs`：锁定 project profile / AGENTS 头、worktree
   四模式、merge-gate local-only / 项目原生 / `vcs.defaultBranch`、console-dev 范围为 SAT Console、
   feat-lifecycle `artifacts.model` opt-out。
 - 预期先 RED（现状 skills 未满足）。
@@ -53,7 +53,7 @@ dogfood 前必须消除这层冲突。
 - `superagentteam-feat-lifecycle`：project 边界头 + `sat-feature-index` 默认 / `external|none` opt-out。
 
 ### W3 — 验证与收口
-- 运行：`node --test scripts/external-project-skills.test.mjs`、`npm run check:sop-doc-sync`、
+- 运行：`node --test scripts/superagentteam/external-project-skills.test.mjs`、`npm run check:sop-doc-sync`、
   `npm run check:sop-definitions`、`npm run test:scripts`、`npm run check:doc-index`、
   `git diff --check`、`NODE_ENV=development npm run build:offline`。
 - 非作者 exact-HEAD review（砚砚）；PR CI + post-merge CI；隔离 dogfood 栈构建验证（不碰生产

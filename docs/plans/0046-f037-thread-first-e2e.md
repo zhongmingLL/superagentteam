@@ -140,7 +140,7 @@ node packages/superagentteam-daemon/dist/cli.js \
   feature 测试；跑 `npm test --workspace @superagentteam/daemon`。
 - 前端修复：补 `packages/superagentteam-web/test/*.test.tsx`；跑
   `npm test --workspace @superagentteam/web` + `npm run typecheck --workspace @superagentteam/web`。
-- 文档：`node scripts/check-doc-index.mjs`。
+- 文档：`node scripts/superagentteam/check-doc-index.mjs`。
 - 合入门禁：非作者 review 覆盖最终实质 HEAD；P1/P2 关闭；矩阵状态与报告一致。
 
 ## 5. 停止条件

@@ -31,9 +31,9 @@ Why: 将 7 条无法真实求值的 machine-shaped predicate 收敛为 1 条真�
 ## 工作单元
 
 ### W1 — 规则定义 + schema 语义 + codegen
-改动：`sop-definitions/develop-sop.yaml`、`scripts/sop-definitions-lib.mjs`、
+改动：`sop-definitions/develop-sop.yaml`、`scripts/superagentteam/sop-definitions-lib.mjs`、
 `packages/superagentteam-shared/src/types/sop-definition.generated.ts`、
-`scripts/sop-definitions.test.mjs`。
+`scripts/superagentteam/sop-definitions.test.mjs`。
 行为：降级 6 条 + 保留 `quality-evidence`；v0.11.0；校验 regex / git check allowlist /
 future_candidate；生成 `rules` 投影。
 验证：`npm run check:sop-definitions`、`npm run test:scripts`（sop tests）。
@@ -59,7 +59,7 @@ CI 全绿后 merge；按需部署 runtime（编译定义 + daemon 变更）；cl
 
 ## 验证命令
 
-- `node --test scripts/sop-definitions.test.mjs`
+- `node --test scripts/superagentteam/sop-definitions.test.mjs`
 - `npx vitest run packages/superagentteam-daemon/test/f121-sop-rule-eval.test.ts packages/superagentteam-daemon/test/f107-workflow-board.test.ts packages/superagentteam-daemon/test/f089-sop-turn-plan.test.ts`
 - `npm run test:scripts`
 - `npm run check:sop-definitions && npm run check:sop-doc-sync && npm run check:doc-index`

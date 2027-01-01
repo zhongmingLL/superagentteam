@@ -20,7 +20,7 @@ Why: 复用既有 `layer: base | sop` 机制与 `createSopTurnPlanner`；不改 
 
 - `packages/superagentteam-skills/manifest.yaml`：`layer: base` 的 `sops` 必须为空；
   `layer: sop` 必须声明 `sops`（`manifest.ts` 校验）。
-- `scripts/sop-definitions-lib.mjs`：`develop-sop.yaml` stage `skills[]` 必须是
+- `scripts/superagentteam/sop-definitions-lib.mjs`：`develop-sop.yaml` stage `skills[]` 必须是
   catalog `layer: sop` 且声明 `sops: [development]`；否则 `check:sop-definitions` 红灯。
 - `createSopTurnPlanner`：`baseSkillIds` = 所有 base（manifest 顺序）；`sopSkillIds` =
   definition.skills（仅 stage 专属）+ base 始终注入；`planHash` 使用两者。

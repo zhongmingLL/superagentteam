@@ -46,7 +46,7 @@ operator 2026-11-27：当前 `packages/superagentteam-daemon/src` 目录设计�
 - 按 `0020-daemon-module-layout.md` 的 target tree 移动/重命名文件。
 - 拆分混合文件：`a2a/runtime.ts`、`invocation/settlement.ts`、`queue/processor.ts` 等。
 - 建立 domain 最小 `index.ts`；更新相对 import。
-- 新增 layout guard（`scripts/check-daemon-layout.mjs` 或扩展 `check:ts-imports`）。
+- 新增 layout guard（`scripts/superagentteam/check-daemon-layout.mjs` 或扩展 `check:ts-imports`）。
 - 更新 docs/architecture map、README、测试路径。
 
 ## 非目标
@@ -85,7 +85,7 @@ operator 2026-11-27：当前 `packages/superagentteam-daemon/src` 目录设计�
 - composition root：`daemon.ts`/`daemon-a2a.ts`/`boot-ledger.ts`/`installation.ts`/
   `state.ts`/`fence.ts`/`data-dir.ts`/`paths.ts`/`errors.ts`/`env.ts` → `app/`/`shared/`；
   `domains/a2a/runtime.ts` → `app/a2a-runtime.ts`。
-- `scripts/check-daemon-layout.mjs`：禁止 legacy 顶层目录、禁止 `domains/a2a/runtime.ts`、
+- `scripts/superagentteam/check-daemon-layout.mjs`：禁止 legacy 顶层目录、禁止 `domains/a2a/runtime.ts`、
   禁止 domain→app import；已加入 `npm run check`。
 - 验证：daemon **559 passed / 5 skipped**、tsc、`check:ts-imports`、`check:entry-graphs`、
   doc-index、layout guard 绿；移动前后同一 fullstack/daemon 套件结果一致。

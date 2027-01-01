@@ -19,7 +19,7 @@ import {
 	validateWorkflowTriggers,
 } from "./sop-definitions-lib.mjs";
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 function validDefinition() {
 	return {

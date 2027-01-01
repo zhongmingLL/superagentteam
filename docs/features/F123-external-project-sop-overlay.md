@@ -245,7 +245,7 @@ Clowder F302 的“默认零写入出征”原则）。不向外部 repo 写治�
   （F123 8 + 既有 37）。
 - Daemon full：`NODE_ENV=development npm --prefix packages/superagentteam-daemon test` →
   177 files passed, 4 skipped；1170 tests passed, 5 skipped。
-- Scripts：`npm run test:scripts` → 129 passed；`node --test scripts/sop-definitions.test.mjs` → 28
+- Scripts：`npm run test:scripts` → 129 passed；`node --test scripts/superagentteam/sop-definitions.test.mjs` → 28
   passed；`check:sop-definitions`（1 definition / 4 roles / 6 stages / 6 gates / 50 rules）、
   `check:sop-doc-sync`（6 stages / 6 gates / 40 catalog skills）、`check:doc-index`（133 feature
   docs / 123 BACKLOG rows）通过。

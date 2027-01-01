@@ -202,7 +202,7 @@ Azure、Cloudflare 等 composite auth provider 显示为 disabled。
 | `npm run typecheck --workspace @superagentteam/web` | pass |
 | `npm run build --workspace @superagentteam/web` | pass |
 | `npm run check` | pass（biome/deps/doc-index/runtime-ports/account-catalog/legacy-boundary/entry-graphs/install-lock/tsc/web/browser-smoke） |
-| `node scripts/check-doc-index.mjs` | 47 feature docs / 37 BACKLOG rows |
+| `node scripts/superagentteam/check-doc-index.mjs` | 47 feature docs / 37 BACKLOG rows |
 
 ### 6.2 新增确定性全栈测试
 

@@ -7,7 +7,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const assetsRoot = join(repoRoot, "assets");
 const l0Root = join(assetsRoot, "l0");
 const sopAssetsRoot = join(assetsRoot, "sop-assets");

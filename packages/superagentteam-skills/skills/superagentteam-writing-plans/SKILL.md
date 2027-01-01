@@ -66,8 +66,8 @@ triggers: ["写计划", "implementation plan", "拆分步骤", "plan doc"]
 SuperAgentTeam 常见入口：
 
 ```bash
-node scripts/check-doc-index.mjs
-node scripts/check-sop-definitions.mjs
+node scripts/superagentteam/check-doc-index.mjs
+node scripts/superagentteam/check-sop-definitions.mjs
 npx biome check --write <files>
 NODE_ENV=development ./test.sh
 ```

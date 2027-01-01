@@ -286,7 +286,7 @@ scheduler 响应保持兼容。
   换取后 `GET /api/needs-me?limit=5` 200（open 0 / unread 0 / settled 1）。
 - **验证**：daemon 164 passed / 4 skipped，1086 passed / 5 skipped；web 67 files / 397 tests；
   根 `tsc --noEmit`、`npm run check`、`NODE_ENV=development npm run build:offline`、
-  `node scripts/check-e2e-trigger.mjs` 全绿。
+  `node scripts/superagentteam/check-e2e-trigger.mjs` 全绿。
 - **状态**：已合入并部署；v1 out-of-scope（approval-time edit / reportingMode / declaredWorkMode /
   parentThreadId 层级 / suggested group-pin）已由 Phase 2（§9）补齐并部署。
 
@@ -378,5 +378,5 @@ scheduler 响应保持兼容。
   `GET /api/needs-me?limit=5` 200（open 0 / unread 0 / settled 1）。
 - **验证**：daemon 165 passed / 4 skipped，1104 passed / 5 skipped；web 69 files / 409 tests（含 #584 merge 后
   thread-sidebar 测试）；根 `tsc --noEmit`、`npm run check`、`NODE_ENV=development npm run build:offline`、
-  `node scripts/check-e2e-trigger.mjs` 全绿。
+  `node scripts/superagentteam/check-e2e-trigger.mjs` 全绿。
 - **状态**：Phase 1 + Phase 2 均已合入并部署；3 条 P3 留作后续观察项。

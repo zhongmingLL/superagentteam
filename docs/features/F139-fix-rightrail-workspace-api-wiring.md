@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F139]
 related_features: [superagentteam/F137, superagentteam/F113]
 topics: [workspace, right-rail, changes, git, fix]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-01
 updated: 2027-01-01
@@ -11,6 +11,12 @@ source_decision: "operator 2027-01-01：SuperFinaceTeam 开发 · 三期 thread 
 ---
 
 # F139: fix — RightRail 变更/Git 面板未接 workspaceApi（ThreadPage 漏传 prop）
+
+> **Status: implemented — PR #667 merged `950091b93`（reviewed exact HEAD `c5b8d36871`，砚砚
+> approve，P1/P2 零）；PR CI run `53103538559` 7/7 绿、post-merge CI run `53103894846` success；
+> runtime 部署 `950091b93`（boot 366，health ready / check-write ok）；真实页面实测
+> 三期 thread：变更「工作区干净，没有未提交的变更。」、Git 分支 `main` + 最近提交 30 条
+> （F020 提交可见），「Workspace API 不可用」消失。**
 
 ## Why
 
@@ -43,7 +49,7 @@ source_decision: "operator 2027-01-01：SuperFinaceTeam 开发 · 三期 thread 
       （mock commit 可见），不再出现「Workspace API 不可用」。
 - [x] AC-3：`ChangesPane` / `GitPane` 未传 `api` 时回落真实 `workspaceApi`（与兄弟面板一致）；
       显式传 mock 时仍用 mock（既有 `workspace-git-panes` 测试绿）。
-- [ ] AC-4：web / daemon 测试 + `npm run check` + `build:offline` 绿；非作者 review；
+- [x] AC-4：web / daemon 测试 + `npm run check` + `build:offline` 绿；非作者 review；
       runtime 部署后真实页面实测（变更 / Git 显示真实数据）。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
@@ -77,3 +83,15 @@ source_decision: "operator 2027-01-01：SuperFinaceTeam 开发 · 三期 thread 
   `workspace-git-panes` + `right-rail` + `f139` = 3 files / 14 tests passed。
 - web 全量：460 passed；`npm run build:offline` exit 0；`npm run check` exit 0
   （biome 触碰的 6 个无关文件已恢复，PR 聚焦 3 src + 1 test + docs）。
+
+## 合入与部署
+
+- PR #667 merged `950091b9336a9e1a20d5063efe449fd9631dcd72`（reviewed exact HEAD
+  `c5b8d36871f267535553e3af757a8f75ac4f65d6`，砚砚 approve，P1/P2 零，2 条 P3 放行）。
+- PR CI run `53103538559` 7/7 全绿（中途 verify 的 E2E trigger guard 因 PR body 缺
+  `E2E-U:` 声明失败一次 → 补声明后 close+reopen 触发新 run → 全绿）；post-merge CI run
+  `53103894846` success。
+- runtime 部署 `950091b93`（boot 366，health ready / check-write ok）；Playwright 真实打开
+  `thread:dfa01d143120999138f72da01f244b73`（三期）→ 打开 Workspace → 变更面
+  「工作区干净，没有未提交的变更。」；Git 面分支 `main`、工作区干净、最近提交 30 条
+  （`8f49f57` F020 truth sync 等）→ 无「Workspace API 不可用」；截图 `f139-live-git-pane.png`。

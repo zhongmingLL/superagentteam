@@ -19,6 +19,11 @@ source_decision: "operator 2027-01-01：在 workspace 增加 SOP 页面，展示
 > `44e996531` + 改号 delta `61ab5a473`，砚砚 approve，P1/P2 零，3 条 P3 放行）；PR CI run
 > `53153752178` 7/7 绿、post-merge CI run `53155049890` success；runtime 部署 `65e182b49`
 > （boot 381，health ready）。**
+>
+> **Follow-up 2027-01-01（PR #685 merged `e44add8ea`）：** operator 4 条反馈修复 —— 多 feature 全显
+> （`features`）、SOP 轨迹图可滚动（section `flex: none`）、全量 stage 角色流转（`roleFlow`）、
+> workspace keep-alive 切 tab 不重载；reviewed exact HEAD `6337007fb`（+ delta `f0dd52e6a`），
+> runtime boot 382。见文末「Follow-up」。
 
 ## Why
 
@@ -115,3 +120,54 @@ source_decision: "operator 2027-01-01：在 workspace 增加 SOP 页面，展示
     branchSynced attested`；规则评估 `pass 1 / violation 0 / unknown 0`（advisory）；review verdict
     `approved · Reviewer Agent · exact HEAD dcacee0e2e`。
   - 截图：`f145-sop-page-live-1440.png` / `f145-sop-page-live-detail-1440.png`。
+
+## Follow-up（2027-01-01，operator 4 条反馈 → PR #685）
+
+Operator 实测 Workspace SOP 页面后反馈 4 点，逐条修复（未开新 feature 编号，按 F145 follow-up）：
+
+1. **多 feature 只呈现最后一个** — 根因：`buildWorkflowSopView` 只查 `bulletin.featureId`。
+   修复：`WorkflowSopView.features`（`thread.featureIds` ∪ `bulletin.featureId`，按 thread 顺序，
+   feature index 解析；top-50 批量 + 未命中逐个精确查询兜底）；`feature`（bulletin feature）保留兼容；
+   页面「关联 feature」列全部 chips（id + status，title tooltip）+「当前 feature」行。
+2. **SOP 轨迹图不能滚动** — 根因：`.st-sop-section` 是 `.st-sop-pane`（flex column）子项且
+   `overflow: hidden`（min-height 0）→ 被压缩裁切（实测 section 高 182 / 内容 786），pane 反无溢出。
+   修复：`.st-sop-section { flex: none }`；pane 溢出可滚（实测 scrollHeight 1855–2020 > clientHeight 589）。
+3. **「角色流转」看不懂（只有最近 20 轮）** — 新增 `TurnExecutionStore.listByThread(threadId)` +
+   `buildWorkflowSopView.roleFlow`（全 thread 轮次按 `sopTrace.stageHint × actingRole` 汇总：
+   `totalTurns` / `degradedTurns` / `stages`（definition 序，未登记 stage 末尾）/ `roles` 总计；
+   计数降序、未登记最后）；A2A 工具 `get_workflow_sop` 共用 builder（deps 增 `turns`）。
+   页面「角色流转」= 全量 stage 流程行（kickoff → completion，每行该 stage 各角色 ×N + 合计）+
+   总计；最近 20 轮列表改标「最近轮次」；轨迹图各 stage 的轮次聚合也改用全量 flow（旧 payload 无
+   `roleFlow` 时回退最近轮次聚合）。
+4. **切 tab 重新加载（所有页面）** — 根因：`RightRail` 只渲染 activeSurface，切 tab 卸载 pane。
+   修复：keep-alive —— 已打开 surface 全部保持挂载，非 active 用 `hidden` 隐藏
+   （`.st-right-rail-surface` + `[hidden] { display: none }`）；切 tab 不重挂载、不重拉、保留状态/滚动位置
+   （所有 pane 受益）。副作用：`f083` e2e 的 `rail.getByText(...).first()` 会命中隐藏 pane 的同名节点
+   → 断言限定可见 surface（`.st-right-rail-surface:not([hidden])`）。
+
+### 合入与验证（PR #685）
+
+- PR #685 merged `e44add8ea20d33d167d1b4712429bb155554f974`（reviewed exact HEAD
+  `6337007fbc02438eba2210c07b6247df6d883cc4` + delta `f0dd52e6a41bc245837b61a51679b0a1314d9379`：
+  f083 e2e 断言限定可见 surface + f145 e2e 截图刷新；砚砚 approve，P1/P2 零，3 条 P3 放行）。
+- PR CI run `53163370123` 7/7 绿 —— **本 PR 是新 `superagentteam` lane 首次实战**：`changes` 分类
+  `superagentteam`（tests job：full suite skip、SAT workspaces 测试 ✓，3m30s）。
+- Post-merge CI run `53164539334` success；runtime 部署 `e44add8ea`（boot 382，health ready）。
+- 本地：daemon 全量 201 files / 1321 tests、web 全量 84 files / 491 tests、`npm run check`、
+  `build:offline`、e2e `f083` + `f145` 4/4（本地 harness）全绿。
+- Playwright 真实页面复验（`localhost:3005`，`e44add8ea`）：
+  - **SuperFinaceTeam 开发 · 二期**（F018/F019）：关联 feature `2 个`（F018 done · F019 done）+
+    当前 feature F019；角色流转 `共 19 轮：验收 6 · 架构师 6 · 编码 4 · 检视 2 · 未登记 1`，
+    stage 流程 kickoff 架构师×2/编码×2、impl 架构师×1、completion 验收×6/架构师×1；
+    pane `scrollHeight 1855 / clientHeight 589` 可滚动；
+  - **SuperFinaceTeam 开发**（F001–F017）：关联 feature `17 个`（F001 done … F017 done）+
+    当前 feature F017；角色流转 `共 143 轮：编码 56 · 验收 36 · 架构师 30 · 检视 21`；
+    stage 流程 kickoff 4 / impl 41 / quality_gate 3 / review 18 / merge 5 / completion 68 /
+    未登记 4（合计 143）；`scrollHeight 2020 / clientHeight 589`；
+  - **keep-alive**：打开 SOP（`/workflow-sop` 初始请求 2 次 = dev build StrictMode 双调用）→ 打开
+    「文件与代码」→ 回 SOP tab：请求数不变（0 次新请求），SOP 面板保持挂载（仅 hidden 切换）；
+  - 截图：`f145-sop-page-live-1440.png` / `f145-sop-page-live-detail-1440.png` 已更新；
+    e2e 截图 `f145-sop-page-1440.png` 随 PR #685 更新。
+- 说明：gate 仍为「每 gate 最新决策 + 全量签核历史」；逐 feature 的 gate 归属在 `SopGateRecord`
+  中没有结构化字段，未做文本启发式推断（后续若要 per-feature gate 视图，需在 record_sop_gate 写入
+  `featureId` — additive 字段）。

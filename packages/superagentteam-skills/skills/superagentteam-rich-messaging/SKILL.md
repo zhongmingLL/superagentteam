@@ -20,7 +20,7 @@ triggers: ["结构化回答", "卡片", "清单", "diff", "创建 rich block 前
 | `file` | 指向已有文件 | `fileName`（可选 `url`） |
 | `audio` | 附加已有音频 URL 或口播文本 | `url` 或 `text` |
 | `html_widget` | 小型只读可视化；sandboxed iframe | `html` |
-| `interactive` | 让读者选择；选择会作为用户消息返回 | `interactiveType`、`options: [{ id, label, description? }]`、可选 `messageTemplate` |
+| `interactive` | 让读者选择；选择会作为用户消息返回 | `interactiveType`、`options: [{ id, label, description?, customInput? }]`、可选 `messageTemplate` |
 
 每个 block 都需要 `{ id, kind, v: 1 }`。每个 block 用稳定 id；重复同一 id 会替换，
 所以重试不会重复。
@@ -32,7 +32,8 @@ triggers: ["结构化回答", "卡片", "清单", "diff", "创建 rich block 前
 - 不要用 card / checklist 藏住真正答案。先写答案，再加 block。
 - `interactive` 选项可点击。使用 `select` / `multi-select` / `card-grid` /
   `confirm`，保持 1–12 个稳定 option id；返回文本需要特定形状时设置带
-  `{selection}` 的 `messageTemplate`。
+  `{selection}` 的 `messageTemplate`。`customInput: true` 的选项让用户自填（拍板用
+  「其他（自行输入）」+ `messageTemplate`，流程见 `superagentteam-decision`）。
 - `html_widget` 保持自包含、只读。不要放 secret 或需要网络访问的脚本。
 
 ## 示例

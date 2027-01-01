@@ -38,6 +38,10 @@ updated: 2026-11-28
   - 与 Clowder 的差异：Clowder 前端 send + PATCH block-state 两步；SAT 收成一个
     服务端 action，因为 message identity / 投递真相由服务端持有。
   - `OptionAction`（F155 直接 callback endpoint）仍 deferred；审批/权限块仍禁止。
+- **F146 拍板流程（2027-01-01）**：operator 拍板（design_gate / Decision Packet）用
+  `interactive` rich block 呈现（select/multi-select 选项含推荐 + 「其他（自行输入）」`customInput`
+  选项 + `messageTemplate`）；SOP 规则 `kickoff-operator-decision-interactive` +
+  `superagentteam-decision` skill。参考 Clowder F096 interactive rich blocks + F322 conversation decision。
 - **F057 Workspace Explorer v1（2026-11-28）**：thread 右侧只读文件树 +
   Markdown/代码/图片/音频查看；root=thread.projectPath，客户端只传相对路径；
   realpath containment/traversal/symlink/denylist 拒绝；tree/file/file-raw

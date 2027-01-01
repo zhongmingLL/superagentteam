@@ -168,6 +168,108 @@ export function RightRail({
 		window.addEventListener("mouseup", stop);
 	};
 
+	// F145 follow-up: keep every opened surface mounted and only hide inactive ones, so
+	// switching tabs does not unmount panes and reload their data on every switch.
+	const renderedSurfaces = useMemo(() => {
+		const list = [...surfaces];
+		if (activeSurface !== "home" && !list.includes(activeSurface)) list.push(activeSurface);
+		return list;
+	}, [surfaces, activeSurface]);
+
+	const renderSurface = (surface: WorkspaceSurface) => {
+		switch (surface) {
+			case "files":
+				return (
+					<WorkspacePanel
+						embedded
+						threadId={threadId}
+						rootLabel={rootLabel}
+						api={workspaceApi}
+						onClose={onClose}
+					/>
+				);
+			case "artifacts":
+				return (
+					<ArtifactsPane
+						threadId={threadId}
+						api={artifactsApi}
+						workspaceApi={workspaceApi}
+						onOpenSource={handleOpenArtifactSource}
+						onOpenInFiles={handleOpenArtifactInFiles}
+					/>
+				);
+			case "trajectory":
+				return (
+					<TrajectoryPane
+						threadId={threadId}
+						api={trajectoryApi}
+						agentLabel={agentLabel}
+						focus={trajectoryFocus?.threadId === threadId ? trajectoryFocus : null}
+						onClose={onClose}
+					/>
+				);
+			case "sessions":
+				return <SessionChainPanel threadId={threadId} agents={agents} api={sessionApi} onClose={onClose} />;
+			case "sop":
+				return (
+					<SopPane
+						threadId={threadId}
+						api={workflowSopApi}
+						trajectoryApi={trajectoryApi}
+						agentLabel={agentLabel}
+						onOpenTrajectory={(invocationId) => openTrajectory(threadId, { invocationId })}
+						onOpenMessage={(messageId) =>
+							navigate(`/thread/${encodeURIComponent(threadId)}?message=${encodeURIComponent(messageId)}`)
+						}
+					/>
+				);
+			case "observability":
+				return (
+					<ObservabilityPanel
+						threadId={threadId}
+						api={telemetryApi}
+						trajectoryApi={trajectoryApi}
+						threadOptions={threadOptions}
+						turnOptions={turnOptions}
+						agents={agents}
+						agentLabel={agentLabel}
+						onOpenTrajectory={() => openTrajectory(threadId)}
+					/>
+				);
+			case "tasks":
+				return (
+					<TasksPane
+						threadId={threadId}
+						agents={agents}
+						agentLabel={agentLabel}
+						onOpenSource={(messageId) =>
+							navigate(`/thread/${encodeURIComponent(threadId)}?message=${encodeURIComponent(messageId)}`)
+						}
+						onOpenLinkedTrigger={(triggerIds, taskId) => {
+							if (triggerIds.length === 1) {
+								navigate(`/scheduled?triggerId=${encodeURIComponent(triggerIds[0]!)}`);
+								return;
+							}
+							navigate(`/scheduled?taskId=${encodeURIComponent(taskId)}`);
+						}}
+						onAddReminder={(taskId) =>
+							navigate(
+								`/scheduled?new=1&threadId=${encodeURIComponent(threadId)}&taskId=${encodeURIComponent(taskId)}`,
+							)
+						}
+					/>
+				);
+			case "preview":
+				return <PreviewPanel />;
+			case "changes":
+				return <ChangesPane threadId={threadId} api={workspaceApi} />;
+			case "git":
+				return <GitPane threadId={threadId} api={workspaceApi} />;
+			default:
+				return null;
+		}
+	};
+
 	return (
 		<aside
 			className={`st-right-rail${fullscreen ? " is-fullscreen" : ""}`}
@@ -233,85 +335,16 @@ export function RightRail({
 			</div>
 			<div className="st-right-rail-body">
 				{activeSurface === "home" ? <WorkspaceHome onOpen={openSurface} /> : null}
-				{activeSurface === "files" ? (
-					<WorkspacePanel
-						embedded
-						threadId={threadId}
-						rootLabel={rootLabel}
-						api={workspaceApi}
-						onClose={onClose}
-					/>
-				) : null}
-				{activeSurface === "artifacts" ? (
-					<ArtifactsPane
-						threadId={threadId}
-						api={artifactsApi}
-						workspaceApi={workspaceApi}
-						onOpenSource={handleOpenArtifactSource}
-						onOpenInFiles={handleOpenArtifactInFiles}
-					/>
-				) : null}
-				{activeSurface === "trajectory" ? (
-					<TrajectoryPane
-						threadId={threadId}
-						api={trajectoryApi}
-						agentLabel={agentLabel}
-						focus={trajectoryFocus?.threadId === threadId ? trajectoryFocus : null}
-						onClose={onClose}
-					/>
-				) : null}
-				{activeSurface === "sessions" ? (
-					<SessionChainPanel threadId={threadId} agents={agents} api={sessionApi} onClose={onClose} />
-				) : null}
-				{activeSurface === "sop" ? (
-					<SopPane
-						threadId={threadId}
-						api={workflowSopApi}
-						trajectoryApi={trajectoryApi}
-						agentLabel={agentLabel}
-						onOpenTrajectory={(invocationId) => openTrajectory(threadId, { invocationId })}
-						onOpenMessage={(messageId) =>
-							navigate(`/thread/${encodeURIComponent(threadId)}?message=${encodeURIComponent(messageId)}`)
-						}
-					/>
-				) : null}
-				{activeSurface === "observability" ? (
-					<ObservabilityPanel
-						threadId={threadId}
-						api={telemetryApi}
-						trajectoryApi={trajectoryApi}
-						threadOptions={threadOptions}
-						turnOptions={turnOptions}
-						agents={agents}
-						agentLabel={agentLabel}
-						onOpenTrajectory={() => openTrajectory(threadId)}
-					/>
-				) : null}
-				{activeSurface === "tasks" ? (
-					<TasksPane
-						threadId={threadId}
-						agents={agents}
-						agentLabel={agentLabel}
-						onOpenSource={(messageId) =>
-							navigate(`/thread/${encodeURIComponent(threadId)}?message=${encodeURIComponent(messageId)}`)
-						}
-						onOpenLinkedTrigger={(triggerIds, taskId) => {
-							if (triggerIds.length === 1) {
-								navigate(`/scheduled?triggerId=${encodeURIComponent(triggerIds[0]!)}`);
-								return;
-							}
-							navigate(`/scheduled?taskId=${encodeURIComponent(taskId)}`);
-						}}
-						onAddReminder={(taskId) =>
-							navigate(
-								`/scheduled?new=1&threadId=${encodeURIComponent(threadId)}&taskId=${encodeURIComponent(taskId)}`,
-							)
-						}
-					/>
-				) : null}
-				{activeSurface === "preview" ? <PreviewPanel /> : null}
-				{activeSurface === "changes" ? <ChangesPane threadId={threadId} api={workspaceApi} /> : null}
-				{activeSurface === "git" ? <GitPane threadId={threadId} api={workspaceApi} /> : null}
+				{renderedSurfaces.map((surface) => (
+					<div
+						key={surface}
+						className="st-right-rail-surface"
+						data-surface={surface}
+						hidden={surface !== activeSurface}
+					>
+						{renderSurface(surface)}
+					</div>
+				))}
 			</div>
 		</aside>
 	);

@@ -2,6 +2,7 @@ import type {
 	SopWorkflowChecks,
 	ThreadTrajectoryView,
 	WorkflowGateDecisionView,
+	WorkflowRoleStageFlow,
 	WorkflowSopView,
 } from "@superagentteam/shared/types";
 import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
@@ -165,6 +166,22 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 		() => [...new Set(turns.map((turn) => turn.sopVersion).filter((value): value is string => Boolean(value)))],
 		[turns],
 	);
+	const roleFlow = view?.roleFlow ?? null;
+	const features = view?.features ?? (view?.feature ? [view.feature] : []);
+	const degradedCountAll = roleFlow?.degradedTurns ?? degradedCount;
+	const stageFlowById = useMemo(() => {
+		const byStage = new Map<string, WorkflowRoleStageFlow>();
+		for (const flow of roleFlow?.stages ?? []) {
+			if (flow.stage) byStage.set(flow.stage, flow);
+		}
+		return byStage;
+	}, [roleFlow]);
+	const stageRolesOf = (stageId: string): Array<{ role: string | null; count: number }> => {
+		const flow = stageFlowById.get(stageId);
+		if (flow) return flow.roles;
+		const legacy = stageRoleCounts.get(stageId);
+		return legacy ? [...legacy.entries()].map(([role, count]) => ({ role, count })) : [];
+	};
 
 	const binding = view?.sop ?? null;
 	const definition = binding ? definitionFor(binding.sopDefinitionId) : undefined;
@@ -175,7 +192,7 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 	const bulletin = view?.bulletin ?? null;
 	const currentStage = bulletin?.stage ?? null;
 	const currentIndex = currentStage ? stageIds.indexOf(currentStage) : -1;
-	const roleLabelOf = (role: string | null): string => (role ? (roleLabels[role] ?? role) : "未知");
+	const roleLabelOf = (role: string | null): string => (role ? (roleLabels[role] ?? role) : "未登记");
 	const agentNameOf = (agentId: string): string => (agentLabel ? agentLabel(agentId) : agentId);
 
 	const gatesByStage = new Map<string, string[]>();
@@ -279,11 +296,30 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 							<span className="st-sop-k">revision</span>
 							<span className="st-sop-chip is-mono">{shortHash(binding.sopRevision)}</span>
 						</div>
-						{view.feature ? (
+						{features.length > 0 ? (
 							<div className="st-sop-scope-row" data-testid="sop-feature">
 								<span className="st-sop-k">关联 feature</span>
+								{features.length > 1 ? <span className="st-sop-note">{features.length} 个</span> : null}
+								<span className="st-sop-feature-chips">
+									{features.map((entry) => (
+										<span
+											key={entry.id}
+											className={`st-sop-chip${entry.id === view?.feature?.id ? " is-primary" : ""}${
+												entry.status && /done|implemented/i.test(entry.status) ? " is-success" : ""
+											}`}
+											title={entry.title ?? entry.id}
+										>
+											{entry.id}
+											{entry.status ? ` ${entry.status}` : ""}
+										</span>
+									))}
+								</span>
+							</div>
+						) : null}
+						{view.feature ? (
+							<div className="st-sop-scope-row" data-testid="sop-current-feature">
+								<span className="st-sop-k">当前 feature</span>
 								<span className="st-sop-chip is-primary">{view.feature.id}</span>
-								{view.feature.status ? <span className="st-sop-chip is-success">{view.feature.status}</span> : null}
 								<span className="st-sop-note">{view.feature.title}</span>
 							</div>
 						) : null}
@@ -304,7 +340,7 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 								const state = isCurrent ? "current" : isDone ? "done" : "pending";
 								const collapsed = collapsedStages.has(stageId);
 								const stageGates = gatesByStage.get(stageId) ?? [];
-								const stageRoles = stageRoleCounts.get(stageId);
+								const stageRoles = stageRolesOf(stageId);
 								return (
 									<div key={stageId} className="st-sop-stage" data-testid={`sop-stage-${stageId}`}>
 										<div className="st-sop-stage-rail">
@@ -390,12 +426,12 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 															</div>
 														);
 													})}
-													{stageRoles && stageRoles.size > 0 ? (
+													{stageRoles.length > 0 ? (
 														<div className="st-sop-stage-turns">
-															{Object.entries(Object.fromEntries(stageRoles)).map(([role, count]) => (
-																<span key={role} className="st-sop-turn-chip">
-																	<i className={`st-sop-role-dot is-${role}`} />
-																	{roleLabelOf(role)} <span className="n">×{count}</span>
+															{stageRoles.map((entry) => (
+																<span key={entry.role ?? "none"} className="st-sop-turn-chip">
+																	<i className={`st-sop-role-dot is-${entry.role ?? "unknown"}`} />
+																	{roleLabelOf(entry.role)} <span className="n">×{entry.count}</span>
 																</span>
 															))}
 														</div>
@@ -421,10 +457,56 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 					<section className="st-sop-section" aria-label="角色流转" data-testid="sop-turns">
 						<div className="st-sop-section-head">
 							<strong>角色流转</strong>
-							<span className="st-sop-note">最近 {turns.length} 轮 · 点击进入「轨迹」</span>
-							<span className={`st-sop-chip${degradedCount > 0 ? " is-warning" : ""}`}>
-								{degradedCount} degraded
+							<span className="st-sop-note">
+								{roleFlow
+									? `全 thread ${roleFlow.totalTurns} 轮 · 按 stage（kickoff → completion）`
+									: `最近 ${turns.length} 轮`}
 							</span>
+							<span className={`st-sop-chip${degradedCountAll > 0 ? " is-warning" : ""}`}>
+								{degradedCountAll} degraded
+							</span>
+						</div>
+						{roleFlow && roleFlow.stages.length > 0 ? (
+							<div className="st-sop-role-flow" data-testid="sop-role-flow">
+								{roleFlow.stages.map((flow) => (
+									<div
+										key={flow.stage ?? "none"}
+										className="st-sop-role-flow-row"
+										data-testid={`sop-role-flow-${flow.stage ?? "none"}`}
+									>
+										<span className="st-sop-role-flow-stage">
+											{flow.stage ? (stageLabels[flow.stage] ?? flow.stage) : "未登记"}
+										</span>
+										<span className="st-sop-role-flow-roles">
+											{flow.roles.map((entry) => (
+												<span key={entry.role ?? "none"} className="st-sop-turn-chip">
+													<i className={`st-sop-role-dot is-${entry.role ?? "unknown"}`} />
+													{roleLabelOf(entry.role)} <span className="n">×{entry.count}</span>
+												</span>
+											))}
+										</span>
+										<span className="st-sop-role-flow-total">{flow.total}</span>
+									</div>
+								))}
+							</div>
+						) : null}
+						{roleFlow && roleFlow.totalTurns > 0 ? (
+							<p className="st-sop-note" data-testid="sop-role-summary">
+								共 {roleFlow.totalTurns} 轮：
+								{roleFlow.roles.map((entry) => `${roleLabelOf(entry.role)} ${entry.count}`).join(" · ")}
+							</p>
+						) : showAllTurns || turns.length > 0 ? (
+							<p className="st-sop-note" data-testid="sop-role-summary">
+								{["architect", "coder", "reviewer", "acceptor"]
+									.filter((role) => (roleCounts.get(role) ?? 0) > 0)
+									.map((role) => `${roleLabels[role] ?? role} ${roleCounts.get(role)}`)
+									.join(" · ")}
+								{roleCounts.has("未登记") ? ` · 未登记 ${roleCounts.get("未登记")}` : ""}
+							</p>
+						) : null}
+						<div className="st-sop-turns-head">
+							<span className="st-sop-k">最近轮次</span>
+							<span className="st-sop-note">最近 {turns.length} 轮 · 点击进入「轨迹」</span>
 						</div>
 						{turns.length === 0 ? (
 							<p className="st-sop-note">还没有带 SOP trace 的轮次。</p>
@@ -453,15 +535,6 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 							<button type="button" className="st-sop-link" onClick={() => setShowAllTurns(true)}>
 								显示全部 {turns.length} 轮 ▾
 							</button>
-						) : null}
-						{showAllTurns || turns.length > 0 ? (
-							<p className="st-sop-note" data-testid="sop-role-summary">
-								{["architect", "coder", "reviewer", "acceptor"]
-									.filter((role) => (roleCounts.get(role) ?? 0) > 0)
-									.map((role) => `${roleLabels[role] ?? role} ${roleCounts.get(role)}`)
-									.join(" · ")}
-								{roleCounts.has("未登记") ? ` · 未登记 ${roleCounts.get("未登记")}` : ""}
-							</p>
 						) : null}
 						{trajectory?.truncated ? (
 							<p className="st-sop-warn-note">

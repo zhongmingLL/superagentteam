@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { expect, test } from "@playwright/test";
 
 function sopView(threadId: string) {
 	return {
@@ -53,6 +53,55 @@ function sopView(threadId: string) {
 			topics: [],
 			plans: [],
 			notes: [],
+		},
+		features: [
+			{
+				id: "F018",
+				title: "Earlier linked feature",
+				status: "done",
+				backlogStatus: "done",
+				owner: null,
+				updated: null,
+				docPath: null,
+				relatedFeatures: [],
+				topics: [],
+				plans: [],
+				notes: [],
+			},
+			{
+				id: "F145",
+				title: "SOP workspace page",
+				status: "in-progress",
+				backlogStatus: null,
+				owner: null,
+				updated: null,
+				docPath: null,
+				relatedFeatures: [],
+				topics: [],
+				plans: [],
+				notes: [],
+			},
+		],
+		roleFlow: {
+			totalTurns: 4,
+			degradedTurns: 0,
+			stages: [
+				{ stage: "kickoff", total: 1, roles: [{ role: "architect", count: 1 }] },
+				{
+					stage: "impl",
+					total: 2,
+					roles: [
+						{ role: "coder", count: 1 },
+						{ role: "reviewer", count: 1 },
+					],
+				},
+				{ stage: "review", total: 1, roles: [{ role: "reviewer", count: 1 }] },
+			],
+			roles: [
+				{ role: "coder", count: 2 },
+				{ role: "architect", count: 1 },
+				{ role: "reviewer", count: 1 },
+			],
 		},
 		latestGates: [
 			{
@@ -199,6 +248,9 @@ test("F145 SOP workspace page: stage graph, gate detail, turns jump to trajector
 	await expect(pane).toBeVisible();
 	await expect(pane.getByTestId("sop-scope")).toContainText("架构师");
 	await expect(pane.getByTestId("sop-scope")).toContainText("F145");
+	await expect(pane.getByTestId("sop-feature")).toContainText("2 个");
+	await expect(pane.getByTestId("sop-feature")).toContainText("F018");
+	await expect(pane.getByTestId("sop-current-feature")).toContainText("SOP workspace page");
 	await expect(pane.getByTestId("sop-stage-kickoff")).toContainText("立项与设计门");
 	await expect(pane.getByTestId("sop-stage-review")).toContainText("当前");
 	await expect(pane.getByTestId("sop-gate-design_gate")).toContainText("approved");
@@ -219,6 +271,9 @@ test("F145 SOP workspace page: stage graph, gate detail, turns jump to trajector
 	// role flow → click a turn → trajectory surface focused on that invocation
 	const turn = pane.getByTestId("sop-turn-inv:sop-2");
 	await expect(turn).toContainText("检视");
+	await expect(pane.getByTestId("sop-role-flow-kickoff")).toContainText("架构师 ×1");
+	await expect(pane.getByTestId("sop-role-flow-impl")).toContainText("编码 ×1");
+	await expect(pane.getByTestId("sop-role-summary")).toContainText("共 4 轮");
 	await expect(pane.getByTestId("sop-role-summary")).toContainText("检视 1");
 	await expect(pane.getByTestId("sop-turns")).toContainText("仅加载最近 2 轮");
 	await turn.click();

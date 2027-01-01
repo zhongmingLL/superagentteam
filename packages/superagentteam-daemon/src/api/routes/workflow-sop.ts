@@ -46,7 +46,8 @@ export function createWorkflowSopRoutes(options: WorkflowSopRoutesOptions): Work
 		}
 		const recentMessages = runtime.messages.getByThread(threadId, 200);
 		const gateHistory = runtime.messages.listSopGates(threadId, 500);
-		const view = buildWorkflowSopView({ thread, recentMessages, gateHistory, now: clock() });
+		const turns = runtime.turns.listByThread(threadId);
+		const view = buildWorkflowSopView({ thread, recentMessages, gateHistory, turns, now: clock() });
 		sendJson(response, 200, view);
 		return true;
 	}

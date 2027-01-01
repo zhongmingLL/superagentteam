@@ -1,15 +1,17 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { SopGateRecord, ThreadSopBinding } from "@superagentteam/shared/types";
+import type { SopGateRecord, SopTurnTrace, ThreadSopBinding, TurnExecution } from "@superagentteam/shared/types";
 import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { ApiRouteContext } from "../src/api/routes/context.ts";
 import { createWorkflowSopRoutes } from "../src/api/routes/workflow-sop.ts";
 import type { A2ARuntime } from "../src/app/a2a-runtime.ts";
+import { TurnExecutionStore } from "../src/domains/invocation/turns/store.ts";
 import { MessageStore } from "../src/domains/messages/store.ts";
+import { buildWorkflowSopView } from "../src/domains/sop-platform/workflow-sop-view.ts";
 import { ThreadStore } from "../src/domains/threads/store.ts";
 import { F018Database } from "../src/infrastructure/db/database.ts";
 
@@ -68,6 +70,7 @@ function makeWorld() {
 	const db = new F018Database({ path: join(dir, "f145.db") });
 	const threads = new ThreadStore(db.db);
 	const messages = new MessageStore(db.db);
+	const turns = new TurnExecutionStore(db.db);
 	threads.create({ id: "t1", projectPath: join(dir, "project"), createdBy: "u1", now: 1 });
 	threads.create({ id: "t2", projectPath: join(dir, "project"), createdBy: "u1", now: 1 });
 	threads.setSopBinding("t1", developmentBinding("review"), 2);
@@ -95,8 +98,73 @@ function makeWorld() {
 		extra: { sopGate: gateRecord("review_gate", "approved", 12) },
 		now: 12,
 	});
-	const runtime = { threads, messages } as unknown as A2ARuntime;
-	return { runtime };
+	const runtime = { threads, messages, turns } as unknown as A2ARuntime;
+	return { runtime, dir, threads, turns };
+}
+
+function writeProjectFeatures(root: string): void {
+	mkdirSync(join(root, "docs", "features"), { recursive: true });
+	writeFileSync(
+		join(root, "BACKLOG.md"),
+		[
+			"| ID | Name | Status | Owner | Link |",
+			"|----|------|--------|-------|------|",
+			"| F018 | Multi-currency ledger summary | done | architect | [F018](docs/features/F018-multi.md) |",
+			"| F019 | Multi-currency filter sort | done | architect | [F019](docs/features/F019-sort.md) |",
+			"| F020 | Web panel | done | architect | [F020](docs/features/F020-panel.md) |",
+			"",
+		].join("\n"),
+		"utf8",
+	);
+	for (const [id, file, title] of [
+		["F018", "F018-multi.md", "Multi-currency ledger summary"],
+		["F019", "F019-sort.md", "Multi-currency filter sort"],
+		["F020", "F020-panel.md", "Web panel"],
+	]) {
+		writeFileSync(
+			join(root, "docs", "features", file),
+			`---\nfeature_ids: [${id}]\nstatus: done\n---\n\n# ${id}: ${title}\n`,
+			"utf8",
+		);
+	}
+}
+
+function sopTrace(role: string | null, stageHint: string | null, degraded?: SopTurnTrace["degraded"]): SopTurnTrace {
+	return {
+		sopDefinitionId: "development",
+		sopVersion: "0.14.0",
+		sopRevision: "a".repeat(64),
+		actingRole: role,
+		agentSopDefinitionId: "development",
+		agentSopRoleId: role,
+		promptPlanHash: "p".repeat(64),
+		roleBasePromptHash: null,
+		roleOverlayHash: null,
+		planHash: "q".repeat(64),
+		baseSkillIds: [],
+		sopSkillIds: [],
+		taskSkillIds: [],
+		skillContentHashes: {},
+		...(stageHint ? { stageHint } : {}),
+		...(degraded ? { degraded } : {}),
+	};
+}
+
+function turnExecution(id: string, role: string | null, stageHint: string | null): TurnExecution {
+	return {
+		turnExecutionId: id,
+		parentInvocationId: "inv",
+		threadId: "t1",
+		userId: "u1",
+		agentId: `${role ?? "unknown"}-agent`,
+		executionKind: "ordinary",
+		causal: { triggerMessageId: "m" },
+		status: "completed",
+		terminalReason: null,
+		startedAt: 1,
+		endedAt: 2,
+		sopTrace: role === null && stageHint === null ? null : sopTrace(role, stageHint),
+	};
 }
 
 function fakeResponse(): { res: ServerResponse; state: { status: number; body: string } } {
@@ -183,6 +251,74 @@ describe("F145 workflow-sop route", () => {
 			reviewApproved: "unknown",
 			visionGuardDone: "unknown",
 			branchSynced: "unknown",
+		});
+	});
+
+	it("payloads all thread features (not only the bulletin feature) in thread order", () => {
+		const { runtime, dir, threads } = makeWorld();
+		writeProjectFeatures(join(dir, "project"));
+		threads.setThreadFeatureIds("t1", ["F018", "F019"], 3);
+		threads.updateSopBulletin("t1", { stage: "completion", featureId: "F019", expectedVersion: 2 }, "acc-1", 4);
+		const routes = createWorkflowSopRoutes({ runtime, clock: () => 99_999 });
+		const { status, body } = callRoute(routes, "/api/threads/t1/workflow-sop");
+		expect(status).toBe(200);
+		const features = body.features as Array<Record<string, unknown>>;
+		expect(features.map((entry) => entry.id)).toEqual(["F018", "F019"]);
+		expect(features[0]).toMatchObject({ id: "F018", title: "F018: Multi-currency ledger summary", status: "done" });
+		expect((body.feature as Record<string, unknown>).id).toBe("F019");
+	});
+
+	it("aggregates the all-time role flow per stageHint from turn executions", () => {
+		const { threads } = makeWorld();
+		const thread = threads.get("t1")!;
+		const view = buildWorkflowSopView({
+			thread,
+			recentMessages: [],
+			turns: [
+				turnExecution("te-1", "architect", "kickoff"),
+				turnExecution("te-2", "coder", "kickoff"),
+				turnExecution("te-3", "coder", "impl"),
+				turnExecution("te-4", "coder", "impl"),
+				turnExecution("te-5", "reviewer", "impl"),
+				turnExecution("te-6", "acceptor", "completion"),
+				turnExecution("te-7", null, null),
+			],
+			now: 99,
+		});
+		expect(view.roleFlow).toEqual({
+			totalTurns: 7,
+			degradedTurns: 0,
+			stages: [
+				{
+					stage: "kickoff",
+					total: 2,
+					roles: [
+						{ role: "architect", count: 1 },
+						{ role: "coder", count: 1 },
+					],
+				},
+				{
+					stage: "impl",
+					total: 3,
+					roles: [
+						{ role: "coder", count: 2 },
+						{ role: "reviewer", count: 1 },
+					],
+				},
+				{
+					stage: "completion",
+					total: 1,
+					roles: [{ role: "acceptor", count: 1 }],
+				},
+				{ stage: null, total: 1, roles: [{ role: null, count: 1 }] },
+			],
+			roles: [
+				{ role: "coder", count: 3 },
+				{ role: "acceptor", count: 1 },
+				{ role: "architect", count: 1 },
+				{ role: "reviewer", count: 1 },
+				{ role: null, count: 1 },
+			],
 		});
 	});
 

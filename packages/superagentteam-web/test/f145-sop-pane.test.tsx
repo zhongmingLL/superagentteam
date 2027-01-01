@@ -212,6 +212,39 @@ const TRAJECTORY: ThreadTrajectoryView = {
 	nextCursor: null,
 };
 
+const MULTI_FEATURE_FLOW_VIEW: WorkflowSopView = {
+	...SOP_VIEW,
+	feature: { ...SOP_VIEW.feature!, id: "F019", title: "多币种排序", status: "done" },
+	features: [
+		{ ...SOP_VIEW.feature!, id: "F018", title: "多币种汇总", status: "done" },
+		{ ...SOP_VIEW.feature!, id: "F019", title: "多币种排序", status: "done" },
+	],
+	roleFlow: {
+		totalTurns: 9,
+		degradedTurns: 1,
+		stages: [
+			{ stage: "kickoff", total: 2, roles: [{ role: "architect", count: 2 }] },
+			{
+				stage: "impl",
+				total: 4,
+				roles: [
+					{ role: "coder", count: 3 },
+					{ role: "reviewer", count: 1 },
+				],
+			},
+			{ stage: "completion", total: 2, roles: [{ role: "acceptor", count: 2 }] },
+			{ stage: null, total: 1, roles: [{ role: null, count: 1 }] },
+		],
+		roles: [
+			{ role: "coder", count: 3 },
+			{ role: "acceptor", count: 2 },
+			{ role: "architect", count: 2 },
+			{ role: "reviewer", count: 1 },
+			{ role: null, count: 1 },
+		],
+	},
+};
+
 function makeApi(view: WorkflowSopView = SOP_VIEW): WorkflowSopApi {
 	return { get: vi.fn(async () => view) };
 }
@@ -293,6 +326,36 @@ describe("F145 SopPane — workspace SOP page", () => {
 		expect(screen.getByTestId("sop-role-summary")).toHaveTextContent("检视 1");
 		expect(screen.getByTestId("sop-role-summary")).toHaveTextContent("编码 1");
 		expect(screen.getByTestId("sop-turns")).toHaveTextContent("仅加载最近 2 轮");
+	});
+
+	it("renders every linked feature (not only the current one) and the all-time stage role flow", async () => {
+		render(
+			<SopPane
+				threadId="t1"
+				api={makeApi(MULTI_FEATURE_FLOW_VIEW)}
+				trajectoryApi={makeTrajectoryApi()}
+				agentLabel={AGENT_LABEL}
+			/>,
+		);
+		const featureRow = await screen.findByTestId("sop-feature");
+		expect(featureRow).toHaveTextContent("2 个");
+		expect(featureRow).toHaveTextContent("F018");
+		expect(featureRow).toHaveTextContent("F019");
+		expect(screen.getByTestId("sop-current-feature")).toHaveTextContent("F019");
+		expect(screen.getByTestId("sop-current-feature")).toHaveTextContent("多币种排序");
+
+		const turns = screen.getByTestId("sop-turns");
+		expect(turns).toHaveTextContent("全 thread 9 轮");
+		expect(turns).toHaveTextContent("1 degraded");
+		expect(screen.getByTestId("sop-role-flow-kickoff")).toHaveTextContent("架构师 ×2");
+		expect(screen.getByTestId("sop-role-flow-impl")).toHaveTextContent("编码 ×3");
+		expect(screen.getByTestId("sop-role-flow-completion")).toHaveTextContent("验收 ×2");
+		expect(screen.getByTestId("sop-role-flow-none")).toHaveTextContent("未登记");
+		expect(screen.getByTestId("sop-role-summary")).toHaveTextContent("共 9 轮");
+		expect(screen.getByTestId("sop-role-summary")).toHaveTextContent("编码 3");
+		// The stage blocks inside the SOP graph use the all-time flow, not only recent turns.
+		expect(screen.getByTestId("sop-stage-kickoff")).toHaveTextContent("架构师");
+		expect(screen.getByTestId("sop-stage-kickoff")).toHaveTextContent("×2");
 	});
 
 	it("shows checks, advisory rule evaluation, violations and the latest review verdict", async () => {

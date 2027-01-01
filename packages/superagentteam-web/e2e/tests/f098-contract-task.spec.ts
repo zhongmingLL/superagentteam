@@ -144,10 +144,10 @@ test("F098 contract task: badge, contract details, and ordinary/contract filters
 	await expect(info).toContainText("实现中");
 	await expect(info).toContainText("合同进行中");
 
-	await pane.getByLabel("契约任务筛选").selectOption("contract");
+	await pane.getByLabel("任务类型筛选").selectOption("contract");
 	await expect(pane.getByTestId("task-item-task:contract")).toBeVisible();
 	await expect(pane.getByTestId("task-item-task:ordinary")).toHaveCount(0);
-	await pane.getByLabel("契约任务筛选").selectOption("ordinary");
+	await pane.getByLabel("任务类型筛选").selectOption("ordinary");
 	await expect(pane.getByTestId("task-item-task:ordinary")).toBeVisible();
 	await expect(pane.getByTestId("task-item-task:contract")).toHaveCount(0);
 

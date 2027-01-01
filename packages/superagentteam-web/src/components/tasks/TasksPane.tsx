@@ -1,6 +1,7 @@
 import type { TaskStatus, TaskView } from "@superagentteam/shared/types";
 import { useEffect, useState } from "react";
 
+import { Icon } from "@/components/ui/Icon";
 import type { AgentView } from "@/domains/agent/api";
 import {
 	ISSUE_STATE_LABELS,
@@ -22,6 +23,21 @@ import { ApiError } from "@/lib/api/client";
 import { formatRelative } from "@/lib/time";
 import { CompletionBadge } from "./CompletionBadge";
 import { ContractDetails } from "./ContractDetails";
+import {
+	ARCHIVED_GROUP,
+	DEFAULT_TASKS_PANE_COLLAPSED,
+	type GroupKey,
+	matchesTaskQuery,
+	matchesTaskTypeFilter,
+	STATUS_GROUPS,
+	type TaskGroupDef,
+	TASK_TYPE_FILTER_OPTIONS,
+	TASKS_PANE_COLLAPSED_STORAGE_KEY,
+	type TaskTypeFilter,
+	TaskGroupHead,
+	readCollapsed,
+	writeCollapsed,
+} from "./taskBoard";
 
 export interface TasksPaneProps {
 	threadId: string;
@@ -64,7 +80,14 @@ export function TasksPane({
 	const loadEvents = useTasksStore((state) => state.loadEvents);
 	const removeTask = useTasksStore((state) => state.remove);
 
-	const [contractFilter, setContractFilter] = useState<"all" | "contract" | "ordinary">("all");
+	const [query, setQuery] = useState("");
+	const [typeFilter, setTypeFilter] = useState<TaskTypeFilter>("all");
+	const [ownerFilter, setOwnerFilter] = useState<string>("all");
+	const [showArchived, setShowArchived] = useState(false);
+	const [collapsed, setCollapsed] = useState<Record<GroupKey, boolean>>(() =>
+		readCollapsed(TASKS_PANE_COLLAPSED_STORAGE_KEY, DEFAULT_TASKS_PANE_COLLAPSED),
+	);
+	const [flashId, setFlashId] = useState<string | null>(null);
 	const [formOpen, setFormOpen] = useState(false);
 	const [title, setTitle] = useState("");
 	const [why, setWhy] = useState("");
@@ -87,8 +110,6 @@ export function TasksPane({
 	const [issueBusy, setIssueBusy] = useState(false);
 	const [actionError, setActionError] = useState<string | undefined>();
 	const [statusNotice, setStatusNotice] = useState<string | undefined>();
-	const [doneOpen, setDoneOpen] = useState(false);
-	const [archivedOpen, setArchivedOpen] = useState(false);
 	const [historyOpenIds, setHistoryOpenIds] = useState<string[]>([]);
 	const [loadingHistoryId, setLoadingHistoryId] = useState<string | null>(null);
 	const [editingId, setEditingId] = useState<string | null>(null);
@@ -105,6 +126,12 @@ export function TasksPane({
 		if (loadedThreadId !== threadId) void useTasksStore.getState().load(threadId);
 	}, [loadedThreadId, threadId]);
 
+	useEffect(() => {
+		if (flashId === null) return;
+		const timer = window.setTimeout(() => setFlashId(null), 4000);
+		return () => window.clearTimeout(timer);
+	}, [flashId]);
+
 	const labelOf = (agentId: string): string => {
 		if (agentLabel) return agentLabel(agentId);
 		return agents.find((agent) => agent.id === agentId)?.displayName ?? agentId;
@@ -119,6 +146,16 @@ export function TasksPane({
 		setActionError(errorText(error, fallback));
 	};
 
+	const afterCreate = (created: TaskView): void => {
+		setStatusNotice(`已创建任务：${created.title}`);
+		setFlashId(created.id);
+		setCollapsed((prev) => {
+			const next = { ...prev, todo: false };
+			writeCollapsed(TASKS_PANE_COLLAPSED_STORAGE_KEY, next);
+			return next;
+		});
+	};
+
 	const handleCreate = async (): Promise<void> => {
 		const trimmedTitle = title.trim();
 		if (trimmedTitle === "") return;
@@ -130,7 +167,7 @@ export function TasksPane({
 		setBusy(true);
 		setActionError(undefined);
 		try {
-			await createTask({
+			const created = await createTask({
 				title: trimmedTitle,
 				...(why.trim() !== "" ? { why: why.trim() } : {}),
 				...(trimmedFeature !== "" ? { relatedFeatureId: trimmedFeature } : {}),
@@ -141,6 +178,7 @@ export function TasksPane({
 			setFeatureId("");
 			setOwnerAgentId("");
 			setFormOpen(false);
+			afterCreate(created);
 		} catch (error) {
 			setActionError(errorText(error, "创建任务失败"));
 		} finally {
@@ -232,7 +270,7 @@ export function TasksPane({
 		setPrBusy(true);
 		setActionError(undefined);
 		try {
-			await createTask({
+			const created = await createTask({
 				pr: trimmedPr,
 				...(prTitle.trim() !== "" ? { title: prTitle.trim() } : {}),
 				...(prWhy.trim() !== "" ? { why: prWhy.trim() } : {}),
@@ -243,6 +281,7 @@ export function TasksPane({
 			setPrWhy("");
 			setPrOwnerAgentId("");
 			setPrFormOpen(false);
+			afterCreate(created);
 		} catch (error) {
 			setActionError(errorText(error, "跟踪 PR 失败"));
 		} finally {
@@ -256,7 +295,7 @@ export function TasksPane({
 		setIssueBusy(true);
 		setActionError(undefined);
 		try {
-			await createTask({
+			const created = await createTask({
 				issue: trimmedIssue,
 				...(issueTitle.trim() !== "" ? { title: issueTitle.trim() } : {}),
 				...(issueWhy.trim() !== "" ? { why: issueWhy.trim() } : {}),
@@ -267,6 +306,7 @@ export function TasksPane({
 			setIssueWhy("");
 			setIssueOwnerAgentId("");
 			setIssueFormOpen(false);
+			afterCreate(created);
 		} catch (error) {
 			setActionError(errorText(error, "跟踪 Issue 失败"));
 		} finally {
@@ -357,16 +397,41 @@ export function TasksPane({
 	};
 
 	const enabledAgents = agents.filter((agent) => agent.enabled);
-	const visibleTasks =
-		contractFilter === "all"
-			? tasks
-			: tasks.filter((task) =>
-					contractFilter === "contract" ? Boolean(task.entrustedWork) : !task.entrustedWork,
-				);
+	const searching = query.trim() !== "";
+	const needle = query.trim().toLowerCase();
+	const filtering = typeFilter !== "all" || ownerFilter !== "all";
+	const activeFilters = searching || filtering;
+	const baseTasks = showArchived ? tasks : tasks.filter((task) => task.archivedAt == null);
+	const visibleTasks = baseTasks.filter((task) => {
+		if (!matchesTaskTypeFilter(task, typeFilter)) return false;
+		if (ownerFilter !== "all" && task.ownerAgentId !== ownerFilter) return false;
+		return matchesTaskQuery(task, needle, labelOf);
+	});
 	const activeTasks = visibleTasks.filter((task) => task.archivedAt == null);
-	const openTasks = activeTasks.filter((task) => task.status !== "done");
-	const doneTasks = activeTasks.filter((task) => task.status === "done");
-	const archivedTasks = visibleTasks.filter((task) => task.archivedAt != null);
+	const groups: Array<TaskGroupDef & { tasks: TaskView[] }> = STATUS_GROUPS.map((group) => ({
+		...group,
+		tasks: activeTasks.filter((task) => task.status === group.status),
+	}));
+	if (showArchived) {
+		groups.push({
+			...ARCHIVED_GROUP,
+			tasks: visibleTasks.filter((task) => task.archivedAt != null),
+		});
+	}
+	const noMatch = status === "ready" && activeFilters && visibleTasks.length === 0;
+	const clearFilters = (): void => {
+		setQuery("");
+		setTypeFilter("all");
+		setOwnerFilter("all");
+		setShowArchived(false);
+	};
+	const toggleGroup = (key: GroupKey): void => {
+		setCollapsed((prev) => {
+			const next = { ...prev, [key]: !prev[key] };
+			writeCollapsed(TASKS_PANE_COLLAPSED_STORAGE_KEY, next);
+			return next;
+		});
+	};
 
 	const renderTask = (task: TaskView) => {
 		const typeInfo = taskTypeOf(task);
@@ -379,7 +444,11 @@ export function TasksPane({
 		const prTerminal = prState ? isTerminalPrState(prState.state) : false;
 		const prCommentLocation = prState?.lastComment ? commentLocationLabel(prState.lastComment) : null;
 		return (
-		<li key={task.id} className={`st-task-item is-${task.status}`} data-testid={`task-item-${task.id}`}>
+		<li
+			key={task.id}
+			className={`st-task-item is-${task.status}${flashId === task.id ? " is-flash" : ""}`}
+			data-testid={`task-item-${task.id}`}
+		>
 			<div className="st-task-main">
 				<select
 					className="st-task-status"
@@ -805,18 +874,6 @@ export function TasksPane({
 					</span>
 				</div>
 				<div className="st-tasks-actions">
-					<select
-						className="st-tasks-contract-filter"
-						aria-label="契约任务筛选"
-						value={contractFilter}
-						onChange={(event) =>
-							setContractFilter(event.target.value as "all" | "contract" | "ordinary")
-						}
-					>
-						<option value="all">全部任务</option>
-						<option value="contract">契约任务</option>
-						<option value="ordinary">普通任务</option>
-					</select>
 					<button
 						type="button"
 						className="st-tasks-new"
@@ -1014,41 +1071,103 @@ export function TasksPane({
 					{statusNotice}
 				</p>
 			) : null}
+			{status === "ready" && tasks.length > 0 ? (
+				<div className="st-tasks-pane-toolbar">
+					<div className="st-tasks-search">
+						<Icon name="search" size={14} />
+						<input
+							type="search"
+							aria-label="搜索任务"
+							placeholder="搜索任务：标题 / 说明 / F 号 / 负责人"
+							value={query}
+							onChange={(event) => setQuery(event.target.value)}
+						/>
+					</div>
+					<div className="st-tasks-pane-filters">
+						<select
+							aria-label="任务类型筛选"
+							value={typeFilter}
+							onChange={(event) => setTypeFilter(event.target.value as TaskTypeFilter)}
+						>
+							{TASK_TYPE_FILTER_OPTIONS.map((option) => (
+								<option key={option.value} value={option.value}>
+									{option.label}
+								</option>
+							))}
+						</select>
+						<select
+							aria-label="负责人筛选"
+							value={ownerFilter}
+							onChange={(event) => setOwnerFilter(event.target.value)}
+						>
+							<option value="all">全部负责人</option>
+							{enabledAgents.map((agent) => (
+								<option key={agent.id} value={agent.id}>
+									{labelOf(agent.id)}
+								</option>
+							))}
+						</select>
+						<label className="st-tasks-archived-toggle">
+							<input
+								type="checkbox"
+								checked={showArchived}
+								onChange={(event) => setShowArchived(event.target.checked)}
+							/>
+							显示已归档
+						</label>
+					</div>
+				</div>
+			) : null}
 			{status === "loading" && tasks.length === 0 ? <p className="st-tasks-empty">加载中…</p> : null}
 			{status === "ready" && tasks.length === 0 ? (
 				<p className="st-tasks-empty">还没有任务。可以新建，或让 agent 调用 superagentteam_create_task。</p>
 			) : null}
-			{status === "ready" && tasks.length > 0 && visibleTasks.length === 0 ? (
-				<p className="st-tasks-empty">没有符合筛选的任务。</p>
+			{status === "ready" && tasks.length > 0 && baseTasks.length === 0 && !activeFilters ? (
+				<p className="st-tasks-empty">暂无任务（已归档任务请勾选「显示已归档」查看）。</p>
 			) : null}
-			{status === "ready" && visibleTasks.length > 0 && openTasks.length === 0 ? (
-				<p className="st-tasks-empty">没有未完成任务。</p>
-			) : null}
-			<ul className="st-tasks-list">{openTasks.map(renderTask)}</ul>
-			{doneTasks.length > 0 ? (
-				<div className="st-tasks-done">
-					<button
-						type="button"
-						className="st-tasks-done-toggle"
-						aria-expanded={doneOpen}
-						onClick={() => setDoneOpen((open) => !open)}
-					>
-						{doneOpen ? "收起已完成" : "已完成"} ×{doneTasks.length}
+			{noMatch ? (
+				<div className="st-tasks-empty-filter">
+					<p className="st-tasks-empty">没有匹配的任务。</p>
+					<button type="button" className="st-tasks-new" onClick={clearFilters}>
+						清除筛选
 					</button>
-					{doneOpen ? <ul className="st-tasks-list">{doneTasks.map(renderTask)}</ul> : null}
 				</div>
 			) : null}
-			{archivedTasks.length > 0 ? (
-				<div className="st-tasks-done st-tasks-archived">
-					<button
-						type="button"
-						className="st-tasks-done-toggle"
-						aria-expanded={archivedOpen}
-						onClick={() => setArchivedOpen((open) => !open)}
-					>
-						{archivedOpen ? "收起已归档" : "已归档"} ×{archivedTasks.length}
-					</button>
-					{archivedOpen ? <ul className="st-tasks-list">{archivedTasks.map(renderTask)}</ul> : null}
+			{status === "ready" && activeFilters && visibleTasks.length > 0 ? (
+				<p className="st-tasks-pane-summary" data-testid="tasks-pane-summary">
+					匹配 {visibleTasks.length} 项 · 当前共 {baseTasks.length} 项
+				</p>
+			) : null}
+			{status === "ready" && tasks.length > 0 && baseTasks.length > 0 ? (
+				<div className="st-task-groups">
+					{groups.map((group) => {
+						const autoExpanded = activeFilters && group.tasks.length > 0;
+						const isCollapsed = collapsed[group.key] && !autoExpanded;
+						return (
+							<section
+								key={group.key}
+								className={`st-task-group is-${group.key}`}
+								aria-label={`${group.label}任务`}
+								data-testid={`task-group-${group.key}`}
+							>
+								<TaskGroupHead
+									group={group}
+									count={group.tasks.length}
+									collapsed={isCollapsed}
+									onToggle={() => toggleGroup(group.key)}
+								/>
+								{!isCollapsed ? (
+									<div className="st-task-group-body">
+										{group.tasks.length === 0 ? (
+											<p className="st-task-group-empty">{group.empty}</p>
+										) : (
+											<ul className="st-tasks-list">{group.tasks.map(renderTask)}</ul>
+										)}
+									</div>
+								) : null}
+							</section>
+						);
+					})}
 				</div>
 			) : null}
 		</section>

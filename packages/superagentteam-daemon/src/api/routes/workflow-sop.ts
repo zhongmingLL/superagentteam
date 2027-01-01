@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import type { TurnExecution, WorkflowRoleTurn } from "@superagentteam/shared/types";
+
 import type { A2ARuntime } from "../../app/a2a-runtime.ts";
 import { buildWorkflowSopView } from "../../domains/sop-platform/workflow-sop-view.ts";
 import { sendError, sendJson } from "../http.ts";
@@ -14,6 +16,21 @@ export interface WorkflowSopRoutes {
 export interface WorkflowSopRoutesOptions {
 	runtime: A2ARuntime;
 	clock?: () => number;
+}
+
+function compactRoleTurn(turn: TurnExecution): WorkflowRoleTurn {
+	const trace = turn.sopTrace ?? null;
+	return {
+		invocationId: turn.parentInvocationId,
+		agentId: turn.agentId,
+		role: trace?.actingRole ?? null,
+		stageHint: trace?.stageHint ?? null,
+		sopVersion: trace?.sopVersion ?? null,
+		startedAt: turn.startedAt,
+		durationMs:
+			turn.endedAt !== null && turn.endedAt !== undefined ? Math.max(0, turn.endedAt - turn.startedAt) : null,
+		degraded: Boolean(trace?.degraded),
+	};
 }
 
 /**
@@ -48,7 +65,12 @@ export function createWorkflowSopRoutes(options: WorkflowSopRoutesOptions): Work
 		const gateHistory = runtime.messages.listSopGates(threadId, 500);
 		const turns = runtime.turns.listByThread(threadId);
 		const view = buildWorkflowSopView({ thread, recentMessages, gateHistory, turns, now: clock() });
-		sendJson(response, 200, view);
+		// F145 follow-up round 2: the web 全部轮次 list needs every turn in order. Kept out of the
+		// shared builder so the A2A `get_workflow_sop` tool payload stays bounded.
+		const payload = view.roleFlow
+			? { ...view, roleFlow: { ...view.roleFlow, turns: turns.map(compactRoleTurn) } }
+			: view;
+		sendJson(response, 200, payload);
 		return true;
 	}
 

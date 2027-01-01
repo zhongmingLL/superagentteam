@@ -1728,6 +1728,7 @@ export class A2AToolService {
 			exactRevision,
 			consulted,
 			recordedAt: now,
+			featureId: binding.bulletin?.featureId ?? null,
 		};
 		const intentHash = createHash("sha256")
 			.update(

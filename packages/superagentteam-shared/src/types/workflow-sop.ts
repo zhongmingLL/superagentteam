@@ -26,6 +26,8 @@ export interface WorkflowGateDecisionView {
 	messageId: string;
 	/** F145: evidence refs recorded with the gate decision. */
 	evidenceRefs?: string[];
+	/** F145 follow-up round 2: attributed thread feature (structured, evidence ref or gate message heading). */
+	featureId?: string | null;
 }
 
 /** F145 follow-up: one role's turn count inside a stage flow row. */
@@ -42,6 +44,19 @@ export interface WorkflowRoleStageFlow {
 	roles: WorkflowRoleCount[];
 }
 
+/** F145 follow-up round 2: one turn row for the web 全部轮次 list (chronological). */
+export interface WorkflowRoleTurn {
+	/** Parent invocation id (what `openTrajectory` focuses). */
+	invocationId: string;
+	agentId: string;
+	role: string | null;
+	stageHint: string | null;
+	sopVersion: string | null;
+	startedAt: number;
+	durationMs: number | null;
+	degraded: boolean;
+}
+
 /** F145 follow-up: all-time role flow across the thread's SOP turns (kickoff → completion, not just recent). */
 export interface WorkflowRoleFlow {
 	totalTurns: number;
@@ -50,6 +65,8 @@ export interface WorkflowRoleFlow {
 	stages: WorkflowRoleStageFlow[];
 	/** All-time role totals, count desc. */
 	roles: WorkflowRoleCount[];
+	/** F145 follow-up round 2: all turns chronological (web-route enrichment only; A2A tool omits it to keep payloads bounded). */
+	turns?: WorkflowRoleTurn[];
 }
 
 export type SopRuleEvalStatus = "pass" | "violation" | "unknown";
@@ -140,6 +157,10 @@ export interface WorkflowSopView {
 	gateCounts?: Record<string, number>;
 	/** F145 follow-up: all-time role flow across the thread's SOP turns (present when turns are supplied). */
 	roleFlow?: WorkflowRoleFlow;
+	/** F145 follow-up round 2: latest gate decision per (featureId, gateId) from gate history — per-feature trajectory graph. */
+	gateDecisionsByFeature?: Record<string, WorkflowGateDecisionView[]>;
+	/** F145 follow-up round 2: all-time gate decision count per (featureId, gateId). */
+	gateCountsByFeature?: Record<string, Record<string, number>>;
 }
 
 export interface ThreadContextWorkflow {

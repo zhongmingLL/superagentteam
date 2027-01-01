@@ -111,6 +111,13 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 	const [collapsedStages, setCollapsedStages] = useState<ReadonlySet<string>>(() => new Set());
 	const [openGateId, setOpenGateId] = useState<string | null>(null);
 	const [showAllTurns, setShowAllTurns] = useState(false);
+	const [featureChoice, setFeatureChoice] = useState<"default" | "all" | string>("default");
+	const [allTurnsExpanded, setAllTurnsExpanded] = useState(true);
+
+	useEffect(() => {
+		setFeatureChoice("default");
+		setAllTurnsExpanded(true);
+	}, [threadId]);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -120,7 +127,9 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 			try {
 				const sopView = api ? await api.get(threadId) : null;
 				let trajectoryView: ThreadTrajectoryView | null = null;
-				if (trajectoryApi) trajectoryView = await trajectoryApi.get(threadId, 20).catch(() => null);
+				if (sopView && !sopView.roleFlow?.turns && trajectoryApi) {
+					trajectoryView = await trajectoryApi.get(threadId, 20).catch(() => null);
+				}
 				if (cancelled) return;
 				if (!sopView) {
 					setStatus("error");
@@ -162,13 +171,34 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 		return byStage;
 	}, [turns]);
 	const degradedCount = turns.filter((turn) => turn.degraded).length;
-	const versions = useMemo(
-		() => [...new Set(turns.map((turn) => turn.sopVersion).filter((value): value is string => Boolean(value)))],
-		[turns],
-	);
 	const roleFlow = view?.roleFlow ?? null;
 	const features = view?.features ?? (view?.feature ? [view.feature] : []);
+	const allTurnRows = roleFlow?.turns ?? null;
+	const versions = useMemo(() => {
+		const source: Array<string | null> = allTurnRows
+			? allTurnRows.map((turn) => turn.sopVersion)
+			: turns.map((turn) => turn.sopVersion);
+		return [...new Set(source.filter((value): value is string => Boolean(value)))];
+	}, [allTurnRows, turns]);
 	const degradedCountAll = roleFlow?.degradedTurns ?? degradedCount;
+	const selectedFeatureId =
+		featureChoice === "default"
+			? (view?.feature?.id ?? null)
+			: featureChoice === "all"
+				? null
+				: features.some((entry) => entry.id === featureChoice)
+					? featureChoice
+					: (view?.feature?.id ?? null);
+	const selectedFeature =
+		selectedFeatureId !== null ? (features.find((entry) => entry.id === selectedFeatureId) ?? null) : null;
+	const featureGatesSupported = view?.gateDecisionsByFeature !== undefined;
+	const featureGateCounts =
+		selectedFeatureId !== null ? (view?.gateCountsByFeature?.[selectedFeatureId] ?? null) : null;
+	const featureGateCountEntries = featureGateCounts ? Object.entries(featureGateCounts) : [];
+	const featureGateTotal = featureGateCountEntries.reduce((sum, [, count]) => sum + count, 0);
+	const selectedFeatureTerminal = Boolean(
+		selectedFeature && /(done|implemented|completed|closed)/i.test(selectedFeature.status ?? ""),
+	);
 	const stageFlowById = useMemo(() => {
 		const byStage = new Map<string, WorkflowRoleStageFlow>();
 		for (const flow of roleFlow?.stages ?? []) {
@@ -194,6 +224,13 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 	const currentIndex = currentStage ? stageIds.indexOf(currentStage) : -1;
 	const roleLabelOf = (role: string | null): string => (role ? (roleLabels[role] ?? role) : "未登记");
 	const agentNameOf = (agentId: string): string => (agentLabel ? agentLabel(agentId) : agentId);
+	const useBulletinStage = selectedFeatureId === null || selectedFeatureId === view?.feature?.id;
+	const featureTitleOf = (entry: { id: string; title: string | null }): string => {
+		const title = entry.title?.trim() ?? "";
+		if (!title) return entry.id;
+		const escaped = entry.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		return title.replace(new RegExp(`^${escaped}\\s*[:：-]\\s*`, "i"), "");
+	};
 
 	const gatesByStage = new Map<string, string[]>();
 	for (const gateId of binding?.gates ?? []) {
@@ -203,7 +240,13 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 		gatesByStage.set(stage, list);
 	}
 	const latestGateById = new Map<string, WorkflowGateDecisionView>();
-	for (const gate of view?.latestGates ?? []) latestGateById.set(gate.gateId, gate);
+	if (selectedFeatureId !== null && featureGatesSupported) {
+		for (const gate of view?.gateDecisionsByFeature?.[selectedFeatureId] ?? []) {
+			latestGateById.set(gate.gateId, gate);
+		}
+	} else {
+		for (const gate of view?.latestGates ?? []) latestGateById.set(gate.gateId, gate);
+	}
 	const gateCounts = view?.gateCounts ?? {};
 	const gateCountEntries = Object.entries(gateCounts);
 	const gateTotal = gateCountEntries.reduce((sum, [, count]) => sum + count, 0);
@@ -296,33 +339,6 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 							<span className="st-sop-k">revision</span>
 							<span className="st-sop-chip is-mono">{shortHash(binding.sopRevision)}</span>
 						</div>
-						{features.length > 0 ? (
-							<div className="st-sop-scope-row" data-testid="sop-feature">
-								<span className="st-sop-k">关联 feature</span>
-								{features.length > 1 ? <span className="st-sop-note">{features.length} 个</span> : null}
-								<span className="st-sop-feature-chips">
-									{features.map((entry) => (
-										<span
-											key={entry.id}
-											className={`st-sop-chip${entry.id === view?.feature?.id ? " is-primary" : ""}${
-												entry.status && /done|implemented/i.test(entry.status) ? " is-success" : ""
-											}`}
-											title={entry.title ?? entry.id}
-										>
-											{entry.id}
-											{entry.status ? ` ${entry.status}` : ""}
-										</span>
-									))}
-								</span>
-							</div>
-						) : null}
-						{view.feature ? (
-							<div className="st-sop-scope-row" data-testid="sop-current-feature">
-								<span className="st-sop-k">当前 feature</span>
-								<span className="st-sop-chip is-primary">{view.feature.id}</span>
-								<span className="st-sop-note">{view.feature.title}</span>
-							</div>
-						) : null}
 					</div>
 
 					<section className="st-sop-section" aria-label="SOP 轨迹图" data-testid="sop-graph">
@@ -333,11 +349,56 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 								{stageIds.length} stages · {binding.gates.length} gates
 							</span>
 						</div>
+						{features.length > 0 ? (
+							<div className="st-sop-feature-switch" data-testid="sop-feature">
+								<span className="st-sop-k">feature</span>
+								<button
+									type="button"
+									className={`st-sop-chip st-sop-feature-tab${selectedFeatureId === null ? " is-primary" : ""}`}
+									data-testid="sop-feature-tab-all"
+									aria-pressed={selectedFeatureId === null}
+									onClick={() => setFeatureChoice("all")}
+								>
+									全部
+								</button>
+								{features.map((entry) => (
+									<button
+										key={entry.id}
+										type="button"
+										className={`st-sop-chip st-sop-feature-tab${selectedFeatureId === entry.id ? " is-primary" : ""}${
+											entry.status && /done|implemented/i.test(entry.status) ? " is-success" : ""
+										}`}
+										title={entry.title ?? entry.id}
+										data-testid={`sop-feature-tab-${entry.id}`}
+										aria-pressed={selectedFeatureId === entry.id}
+										onClick={() => setFeatureChoice(entry.id)}
+									>
+										{entry.id}
+										{entry.id === view.feature?.id ? " · 当前" : ""}
+									</button>
+								))}
+							</div>
+						) : null}
+						{selectedFeature ? (
+							<p className="st-sop-note st-sop-section-note" data-testid="sop-feature-title">
+								<strong>{selectedFeature.id}</strong> · {featureTitleOf(selectedFeature)}
+							</p>
+						) : null}
 						<div className="st-sop-stages">
 							{stageIds.map((stageId, index) => {
 								const isCurrent = stageId === currentStage;
 								const isDone = currentIndex >= 0 && index < currentIndex;
-								const state = isCurrent ? "current" : isDone ? "done" : "pending";
+								let state: "current" | "done" | "pending";
+								if (useBulletinStage) {
+									state = isCurrent ? "current" : isDone ? "done" : "pending";
+								} else if (selectedFeatureTerminal) {
+									state = "done";
+								} else {
+									const stageGateIds = gatesByStage.get(stageId) ?? [];
+									state = stageGateIds.some((gateId) => latestGateById.get(gateId)?.decision === "approved")
+										? "done"
+										: "pending";
+								}
 								const collapsed = collapsedStages.has(stageId);
 								const stageGates = gatesByStage.get(stageId) ?? [];
 								const stageRoles = stageRolesOf(stageId);
@@ -426,7 +487,7 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 															</div>
 														);
 													})}
-													{stageRoles.length > 0 ? (
+													{selectedFeatureId === null && stageRoles.length > 0 ? (
 														<div className="st-sop-stage-turns">
 															{stageRoles.map((entry) => (
 																<span key={entry.role ?? "none"} className="st-sop-turn-chip">
@@ -443,8 +504,18 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 								);
 							})}
 						</div>
-						{gateCountEntries.length > 0 ? (
-							<p className="st-sop-note" data-testid="sop-gate-counts">
+						{selectedFeatureId !== null && featureGatesSupported ? (
+							<p className="st-sop-note st-sop-section-note" data-testid="sop-gate-counts">
+								签核历史：{selectedFeatureId} {featureGateTotal} 次决策
+								{featureGateTotal > 0
+									? `（${featureGateCountEntries
+											.map(([gateId, count]) => `${gateId.replace(/_gate$/, "")} ${count}`)
+											.join(" / ")}）`
+									: ""}
+								{gateTotal > 0 ? ` · thread 共 ${gateTotal} 次` : ""}
+							</p>
+						) : gateCountEntries.length > 0 ? (
+							<p className="st-sop-note st-sop-section-note" data-testid="sop-gate-counts">
 								签核历史：{gateTotal} 次决策（
 								{gateCountEntries
 									.map(([gateId, count]) => `${gateId.replace(/_gate$/, "")} ${count}`)
@@ -491,12 +562,12 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 							</div>
 						) : null}
 						{roleFlow && roleFlow.totalTurns > 0 ? (
-							<p className="st-sop-note" data-testid="sop-role-summary">
+							<p className="st-sop-note st-sop-section-note" data-testid="sop-role-summary">
 								共 {roleFlow.totalTurns} 轮：
 								{roleFlow.roles.map((entry) => `${roleLabelOf(entry.role)} ${entry.count}`).join(" · ")}
 							</p>
 						) : showAllTurns || turns.length > 0 ? (
-							<p className="st-sop-note" data-testid="sop-role-summary">
+							<p className="st-sop-note st-sop-section-note" data-testid="sop-role-summary">
 								{["architect", "coder", "reviewer", "acceptor"]
 									.filter((role) => (roleCounts.get(role) ?? 0) > 0)
 									.map((role) => `${roleLabels[role] ?? role} ${roleCounts.get(role)}`)
@@ -505,44 +576,83 @@ export function SopPane({ threadId, api, trajectoryApi, agentLabel, onOpenTrajec
 							</p>
 						) : null}
 						<div className="st-sop-turns-head">
-							<span className="st-sop-k">最近轮次</span>
-							<span className="st-sop-note">最近 {turns.length} 轮 · 点击进入「轨迹」</span>
+							<span className="st-sop-k">{allTurnRows ? "全部轮次" : "最近轮次"}</span>
+							<span className="st-sop-note">
+								{allTurnRows
+									? `全 thread ${allTurnRows.length} 轮 · 按时间（早 → 晚）· 点击进入「轨迹」`
+									: `最近 ${turns.length} 轮 · 点击进入「轨迹」`}
+							</span>
+							{allTurnRows ? (
+								<button
+									type="button"
+									className="st-sop-link st-sop-turns-toggle"
+									aria-expanded={allTurnsExpanded}
+									onClick={() => setAllTurnsExpanded((value) => !value)}
+								>
+									{allTurnsExpanded ? "收起 ▴" : `展开 ${allTurnRows.length} 轮 ▾`}
+								</button>
+							) : null}
 						</div>
-						{turns.length === 0 ? (
-							<p className="st-sop-note">还没有带 SOP trace 的轮次。</p>
+						{allTurnRows ? (
+							allTurnsExpanded ? (
+								<div className="st-sop-turn-list" data-testid="sop-turn-list">
+									{allTurnRows.map((turn, index) => (
+										<button
+											key={`${turn.invocationId}:${turn.agentId}:${turn.startedAt}:${index}`}
+											type="button"
+											className={`st-sop-turn${turn.degraded ? " is-warn" : ""}`}
+											data-testid={`sop-turn-${turn.invocationId}`}
+											onClick={() => onOpenTrajectory?.(turn.invocationId)}
+										>
+											<i className={`st-sop-role-dot is-${turn.role ?? "unknown"}`} />
+											<span className="st-sop-turn-role">{roleLabelOf(turn.role)}</span>
+											<span className="st-sop-turn-stage">{turn.stageHint ?? "—"}</span>
+											<span className="st-sop-turn-meta">
+												{formatDuration(turn.durationMs ?? undefined)}
+												{turn.degraded ? " · degraded" : ""}
+											</span>
+											<Icon name="chevron" size={12} />
+										</button>
+									))}
+								</div>
+							) : null
+						) : turns.length === 0 ? (
+							<p className="st-sop-note st-sop-section-note">还没有带 SOP trace 的轮次。</p>
 						) : (
-							<div className="st-sop-turn-list">
-								{visibleTurns.map((turn) => (
-									<button
-										key={turn.invocationId}
-										type="button"
-										className={`st-sop-turn${turn.degraded ? " is-warn" : ""}`}
-										data-testid={`sop-turn-${turn.invocationId}`}
-										onClick={() => onOpenTrajectory?.(turn.invocationId)}
-									>
-										<i className={`st-sop-role-dot is-${turn.role ?? "unknown"}`} />
-										<span className="st-sop-turn-role">{roleLabelOf(turn.role)}</span>
-										<span className="st-sop-turn-stage">{turn.stageHint ?? "—"}</span>
-										<span className="st-sop-turn-meta">
-											{formatDuration(turn.durationMs)} · {turn.toolCount}t · {turn.errorCount}e
-										</span>
-										<Icon name="chevron" size={12} />
+							<>
+								<div className="st-sop-turn-list">
+									{visibleTurns.map((turn) => (
+										<button
+											key={turn.invocationId}
+											type="button"
+											className={`st-sop-turn${turn.degraded ? " is-warn" : ""}`}
+											data-testid={`sop-turn-${turn.invocationId}`}
+											onClick={() => onOpenTrajectory?.(turn.invocationId)}
+										>
+											<i className={`st-sop-role-dot is-${turn.role ?? "unknown"}`} />
+											<span className="st-sop-turn-role">{roleLabelOf(turn.role)}</span>
+											<span className="st-sop-turn-stage">{turn.stageHint ?? "—"}</span>
+											<span className="st-sop-turn-meta">
+												{formatDuration(turn.durationMs)} · {turn.toolCount}t · {turn.errorCount}e
+											</span>
+											<Icon name="chevron" size={12} />
+										</button>
+									))}
+								</div>
+								{turns.length > 6 && !showAllTurns ? (
+									<button type="button" className="st-sop-link st-sop-section-note" onClick={() => setShowAllTurns(true)}>
+										显示全部 {turns.length} 轮 ▾
 									</button>
-								))}
-							</div>
+								) : null}
+							</>
 						)}
-						{turns.length > 6 && !showAllTurns ? (
-							<button type="button" className="st-sop-link" onClick={() => setShowAllTurns(true)}>
-								显示全部 {turns.length} 轮 ▾
-							</button>
-						) : null}
 						{trajectory?.truncated ? (
 							<p className="st-sop-warn-note">
 								仅加载最近 {turns.length} 轮（trajectory truncated）
 								{versions.length > 0 ? ` · ${versions.map((version) => `v${version}`).join(" / ")}` : ""}
 							</p>
 						) : versions.length > 0 ? (
-							<p className="st-sop-note">
+							<p className="st-sop-note st-sop-section-note">
 								SOP 版本：{versions.map((version) => `v${version}`).join(" / ")}
 							</p>
 						) : null}

@@ -174,3 +174,57 @@ Operator 实测 Workspace SOP 页面后反馈 4 点，逐条修复（未开新 f
 - 说明：gate 仍为「每 gate 最新决策 + 全量签核历史」；逐 feature 的 gate 归属在 `SopGateRecord`
   中没有结构化字段，未做文本启发式推断（后续若要 per-feature gate 视图，需在 record_sop_gate 写入
   `featureId` — additive 字段）。
+
+## Follow-up round 2（2027-01-01，operator 3 条反馈 → PR #688 + #689）
+
+Operator 二轮反馈（截图）：① 不同 feature 的 SOP 轨迹图都要能呈现（如 F018 / F019），要切换 UI；
+②「角色流转 · 最近轮次」改成「全部轮次」，依次展开、可折叠；③ 几处文字顶到左边框（当前 feature 行、
+签核历史行等）。
+
+1. **per-feature 轨迹 + 切换 UI**
+   - 根因：`SopGateRecord` 无 featureId，视图只能给 thread 级 latest gate。
+   - 归属链（`resolveGateFeatureId`，候选均经 `thread.featureIds` 白名单过滤）：结构化
+     `gate.featureId`（`record_sop_gate` 写入当时 `bulletin.featureId`，新记录）→ `evidenceRefs`
+     指向 feature doc（`docs/features/Fxxx-…`）→ gate 消息正文首个 `Fxxx` token。
+   - 视图：`WorkflowSopView.gateDecisionsByFeature`（每 feature 每 gate 最新决策，基于全量
+     `gateHistory`）、`gateCountsByFeature`；`latestGates[].featureId`；`messages.listSopGates`
+     返回带 `content`（归属兜底）。
+   - 页面：轨迹图头部切换器 `[全部] [F018] [F019 · 当前] …`（默认选当前 bulletin feature）+ 选中
+     feature 标题行（去掉 `Fxxx:` 重复前缀）；每个 feature 各自的 gate 决策、stage 状态（当前
+     feature 用 bulletin.stage；其他已 done feature 全「已过」；未完成按该 stage gate approved
+     推断）、签核计数（`F019 5 次决策（…）· thread 共 10 次`）；stage 轮次 chips 仅「全部」视图
+     （轮次无 feature 归属，不臆造）。
+2. **全部轮次**：`roleFlow.turns`（route 专属、时间正序、紧凑字段 `invocationId/agentId/role/
+   stageHint/sopVersion/startedAt/durationMs/degraded`；A2A 工具仍不带，保持 payload 精简）；
+   「最近轮次」→「全部轮次」，全 thread 轮次按时间早→晚列出 + 「收起/展开」折叠；旧 payload 无
+   `roleFlow.turns` 时回退原最近轮次列表（兼容）。
+3. **排版**：section 内散落 note（签核历史 / 角色汇总 / 版本 / 空提示）加 `.st-sop-section-note`
+   （左右 12px 边距 + 断行）；移除顶左的「当前 feature」长行；PR #689 再修「全部轮次」标题窄栏
+   断行（`.st-sop-turns-head { flex-wrap: wrap }` + `.st-sop-k { flex: none; white-space: nowrap }`）。
+   live 实测：section note 相对 section 边框 x-offset 13px（原 1px 顶边）；「全部轮次」label 单行 42px 宽。
+
+### 合入与验证（round 2）
+
+- PR #688 merged `febe44b337ac1d2339d779f7f4adc8d7f3d1e33b`（reviewed exact HEAD
+  `da58ae0ea9e9f9c0ca3fda1f03e586485402a5a4`，砚砚 approve，P1/P2 零，3 条 P3 放行）；PR CI run
+  `53169693764` 7/7 绿（SAT lane）；post-merge CI run `53170268071` success；runtime 部署 `febe44b3`
+  （boot 383，health ready）。
+- PR #689 merged `ab6d002fba8f431dea4e6b5863be8445979cc8ff`（reviewed `8ebd92c3e3` + delta
+  `b3de792f21` 空 commit；砚砚 approve；PR CI run `53170706985` success）；post-merge CI run
+  `53171328824` success；runtime 部署 `ab6d002f`（boot 384，health ready）。
+- 本地：daemon 201 files / 1323 tests、web 84 files / 493 tests、`npm run check`、`build:offline`、
+  e2e `f145` + `f083` 4/4 全绿。
+- 归属口径实测（只读现网 DB）：二期 10/10 gates 归到 F018/F019（evidenceRefs 全覆盖）；一期
+  98/98（82 evidenceRefs + 16 正文兜底）。
+- Playwright 真实页面复验（`localhost:3005`，`ab6d002f`）：
+  - **二期**：切换器 `全部 / F018 / F019 · 当前`；默认 F019（`签核历史：F019 5 次决策（completion 1 /
+    acceptance 1 / merge 1 / quality 1 / design 1）· thread 共 10 次`）；切 F018 →
+    `F018 5 次决策` + design rev `69bce2c37f`（15 小时前，4 证据）≠ F019 rev `f405e04ced`（14 小时前，
+    5 证据）；「全部」→ `10 次决策（completion 2 / acceptance 2 / merge 2 / quality 2 / design 2）`；
+  - **全部轮次**：二期 19 轮（首行 = 最早「未登记」轮、末行 = 最新「验收 completion」）；收起 → 0 行 +
+    「展开 19 轮 ▾」；展开 → 19 行；一期 143 轮（`scrollHeight 5524 / clientHeight 589`）；
+  - **排版**：签核历史 / 角色汇总 offset 13px；「全部轮次」单行；
+  - 截图：`f145-sop-page-live-1440.png` / `f145-sop-page-live-detail-1440.png` 更新（`ab6d002f`）。
+- P3（砚砚 放行）：历史归属第三层（正文 F 号）多 feature 同 thread 可能取错（新记录已结构化）；
+  `gateCountsByFeature` 只计归属成功的 gate（未归属仍在「全部」视图）；切换器选中态在组件 state
+  （无 URL 深链，v1 可接受）。

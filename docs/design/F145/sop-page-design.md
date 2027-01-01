@@ -97,3 +97,17 @@ Operator 实测反馈 4 点 → 已改：
 4. **keep-alive**：RightRail 已打开 surface 全部保持挂载（`hidden` 切换），切 tab 不重载、不丢状态。
 
 （原第 2/3 节的「bulletin.featureId 单 feature」「最近 20 轮角色流转」口径以本节为准。）
+
+## 8. Follow-up round 2（2027-01-01，PR #688 + #689）
+
+Operator 二轮反馈：per-feature 轨迹切换 / 全部轮次 / 排版。口径：
+
+- **feature 切换器**（SOP 轨迹图头部）：`[全部] [F018] [F019 · 当前] …`，默认选当前 feature；
+  选中后显示该 feature 的 gate 决策（`gateDecisionsByFeature`，归属链：结构化 `featureId` →
+  `evidenceRefs` feature doc → gate 正文 F 号，白名单 ∈ `thread.featureIds`）、stage 状态与
+  `gateCountsByFeature` 计数（+ thread 总数）；`全部` = thread 级（latest gate + stage 轮次聚合）。
+  stage 轮次 chips 只在「全部」视图（轮次无 feature 归属）。
+- **全部轮次**：`roleFlow.turns`（route 专属，全量时间正序）替换「最近轮次」；列表默认展开、可
+  「收起/展开」；旧 payload 回退最近轮次。
+- **排版**：section note 左右 12px（`.st-sop-section-note`）；「全部轮次」header 允许整组换行 +
+  label nowrap。

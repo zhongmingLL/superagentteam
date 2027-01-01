@@ -36,8 +36,30 @@ export function credentialToolNamesFromWorkerNames(workerToolNames: readonly str
 		.map((name) => name.slice("superagentteam_".length));
 }
 
+/** F144: append MCP-derived tool names (tool_search / codemode / mcp__<server>__*) to a loadout. */
+function withExtraToolNames(loadout: WorkerToolLoadout, extra: readonly string[] | undefined): WorkerToolLoadout {
+	const extraNames = (extra ?? []).map((name) => name.trim()).filter((name) => name !== "");
+	if (extraNames.length === 0) return loadout;
+	const workerToolNames = [...new Set([...loadout.workerToolNames, ...extraNames])];
+	return {
+		workerToolNames,
+		credentialToolNames: loadout.credentialToolNames,
+		key: workerToolNames.join(","),
+	};
+}
+
 /** Resolve the loadout from live thread binding + acting agent (mirrors SOP skill loading). */
 export function resolveThreadToolLoadout(input: {
+	readonly thread: Pick<Thread, "sopBinding"> | null | undefined;
+	readonly agent: Pick<AgentConfig, "sopDefinitionId">;
+	/** F144: MCP-derived tool names for this turn (from the host catalog activation). */
+	readonly extraToolNames?: readonly string[];
+}): WorkerToolLoadout {
+	const base = resolveBaseThreadToolLoadout(input);
+	return withExtraToolNames(base, input.extraToolNames);
+}
+
+function resolveBaseThreadToolLoadout(input: {
 	readonly thread: Pick<Thread, "sopBinding"> | null | undefined;
 	readonly agent: Pick<AgentConfig, "sopDefinitionId">;
 }): WorkerToolLoadout {

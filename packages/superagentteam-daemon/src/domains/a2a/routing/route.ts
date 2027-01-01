@@ -6,6 +6,7 @@ import type { AgentRegistry } from "../../agents/registry.ts";
 import type { AttachmentStore } from "../../attachments/store.ts";
 import type { HistoryAssembler, HistoryWindow } from "../../context/assembler.ts";
 import type { PreparedDispatch } from "../../execution/invoke-single-agent.ts";
+import { loadSatMcpCatalog, resolveMcpActivation } from "../../mcp/index.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import type { SessionArtifactStore } from "../../sessions/artifacts.ts";
 import { buildSessionBootstrapBlock } from "../../sessions/bootstrap.ts";
@@ -45,6 +46,8 @@ export interface TurnContext {
 	systemPromptRevision?: string;
 	/** F093.2: per-hook turn-context trace (not persisted yet; logged by the route). */
 	turnContextTrace?: TurnContextTrace;
+	/** F144: digest of the active MCP config for this turn (worker reuse fence). */
+	mcpConfigDigest?: string;
 }
 
 export type PriorResponse = TurnPriorResponse;
@@ -274,6 +277,8 @@ export interface ContextAssemblerDeps {
 	/** F118: sealed session chain/artifacts for first-turn bootstrap. */
 	sessions?: Pick<AgentSessionStore, "get" | "listByThread">;
 	sessionArtifacts?: Pick<SessionArtifactStore, "getByThread">;
+	/** F144: host-owned MCP catalog path; absent disables MCP activation. */
+	mcpCatalogPath?: string;
 	clock?: () => number;
 	log?: A2ALog;
 }
@@ -296,6 +301,24 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 		});
 		const thread = deps.threads.get(prepared.threadId);
 		if (!thread) throw new Error(`route_thread_missing: ${prepared.threadId}`);
+		// F144: the host catalog is the only MCP server source; activation is
+		// scoped by this thread's project path and the acting agent.
+		let mcpActivation: ReturnType<typeof resolveMcpActivation> | undefined;
+		if (deps.mcpCatalogPath) {
+			try {
+				mcpActivation = resolveMcpActivation({
+					catalog: loadSatMcpCatalog(deps.mcpCatalogPath),
+					projectPath: thread.projectPath,
+					agentId: prepared.agentId,
+				});
+			} catch (error) {
+				deps.log?.("warn", "mcp_catalog_unavailable", {
+					thread_id: thread.id,
+					agent_id: prepared.agentId,
+					error: error instanceof Error ? error.message : String(error),
+				});
+			}
+		}
 		if (
 			deps.ensureProjectGovernance &&
 			thread.sopBinding?.status === "active" &&
@@ -465,8 +488,19 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			...(memoryCuesBlock !== undefined ? { memoryCuesBlock } : {}),
 			...(handoffNoteBlock !== undefined ? { handoffNoteBlock } : {}),
 			...(sessionBootstrapBlock !== undefined ? { sessionBootstrapBlock } : {}),
+			...(mcpActivation && mcpActivation.toolNames.length > 0 ? { mcpExtraToolNames: mcpActivation.toolNames } : {}),
 			...(deps.systemPromptBuilder ? { systemPromptBuilder: deps.systemPromptBuilder } : {}),
 		});
+		if (mcpActivation && mcpActivation.servers.length > 0) {
+			deps.log?.("info", "mcp.config.resolved", {
+				thread_id: thread.id,
+				agent_id: prepared.agentId,
+				servers: mcpActivation.servers.map((entry) => entry.name),
+				exposures: [...new Set(mcpActivation.servers.map((entry) => entry.exposure))],
+				tool_count: mcpActivation.toolNames.length,
+				config_digest: mcpActivation.digest.slice(0, 12),
+			});
+		}
 		if (sopTurnPlan && sopTurnPlan.warnings.length > 0) {
 			deps.log?.("warn", "sop_plan_warning", {
 				thread_id: prepared.threadId,
@@ -526,6 +560,7 @@ export function createContextAssembler(deps: ContextAssemblerDeps): AssembleCont
 			...(turnContextPlan.skillPaths.length > 0 ? { skillPaths: [...turnContextPlan.skillPaths] } : {}),
 			...(turnContextPlan.toolLoadout.length > 0 ? { toolLoadout: [...turnContextPlan.toolLoadout] } : {}),
 			...(turnContextPlan.sopTrace ? { sopTrace: turnContextPlan.sopTrace } : {}),
+			...(mcpActivation ? { mcpConfigDigest: mcpActivation.digest } : {}),
 			turnContextTrace: turnContextPlan.trace,
 		};
 	};

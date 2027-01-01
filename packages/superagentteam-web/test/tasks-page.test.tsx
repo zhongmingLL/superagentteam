@@ -396,16 +396,20 @@ describe("F095.8 TasksPage", () => {
 				<TasksPage />
 			</MemoryRouter>,
 		);
-		expect(screen.getByTestId("global-task-contract-badge-task:contract")).toHaveTextContent("契约任务");
+		expect(screen.getByTestId("global-task-type-task:contract")).toHaveTextContent("契约任务");
 		const info = screen.getByTestId("task-contract-info-task:contract");
 		expect(info).toHaveTextContent("ship contract tasks");
 		expect(info).toHaveTextContent("gate:review_gate");
 		expect(info).toHaveTextContent("合同已满足");
 
-		fireEvent.change(screen.getByLabelText("契约任务筛选"), { target: { value: "contract" } });
-		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "open", contract: true }));
-		fireEvent.change(screen.getByLabelText("契约任务筛选"), { target: { value: "ordinary" } });
-		await waitFor(() => expect(load).toHaveBeenLastCalledWith({ status: "open", contract: false }));
+		fireEvent.change(screen.getByLabelText("任务类型筛选"), { target: { value: "contract" } });
+		await waitFor(() =>
+			expect(load).toHaveBeenLastCalledWith({ status: "open", kind: "work", contract: true }),
+		);
+		fireEvent.change(screen.getByLabelText("任务类型筛选"), { target: { value: "ordinary" } });
+		await waitFor(() =>
+			expect(load).toHaveBeenLastCalledWith({ status: "open", kind: "work", contract: false }),
+		);
 	});
 
 	it("renders issue tracking chips and filters by issue_tracking kind", async () => {

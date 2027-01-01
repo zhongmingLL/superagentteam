@@ -11,6 +11,7 @@ import {
 	custodySummary,
 	dispatchGateSummary,
 	isTerminalPrState,
+	taskTypeOf,
 	taskEventActorLabel,
 	taskEventSummary,
 	waitSummary,
@@ -368,6 +369,7 @@ export function TasksPane({
 	const archivedTasks = visibleTasks.filter((task) => task.archivedAt != null);
 
 	const renderTask = (task: TaskView) => {
+		const typeInfo = taskTypeOf(task);
 		const prState = task.automationState?.kind === "pr" ? task.automationState : null;
 		const issueState = task.automationState?.kind === "issue" ? task.automationState : null;
 		const dispatch = task.dispatchGate ? dispatchGateSummary(task.dispatchGate) : null;
@@ -394,6 +396,11 @@ export function TasksPane({
 					))}
 				</select>
 				<span className="st-task-title">{task.title}</span>
+			</div>
+			<div className="st-task-badges">
+				<span className={`st-task-kind is-${typeInfo.tone}`} data-testid={`task-type-${task.id}`}>
+					{typeInfo.label}
+				</span>
 				{task.relatedFeatureId ? <span className="st-task-feature">{task.relatedFeatureId}</span> : null}
 				{dispatch ? (
 					<span
@@ -415,7 +422,6 @@ export function TasksPane({
 						{custody.label}
 					</span>
 				) : null}
-				{task.kind === "issue_tracking" ? <span className="st-task-kind">Issue 跟踪</span> : null}
 				{task.executionRef ? (
 					<span
 						className="st-task-kind"
@@ -423,11 +429,6 @@ export function TasksPane({
 						title={`turn ${task.executionRef.turnExecutionId} · ${task.executionRef.agentId}`}
 					>
 						执行中
-					</span>
-				) : null}
-				{task.entrustedWork ? (
-					<span className="st-task-kind" data-testid={`task-contract-badge-${task.id}`}>
-						契约任务
 					</span>
 				) : null}
 				{task.status === "done" && task.completion ? (

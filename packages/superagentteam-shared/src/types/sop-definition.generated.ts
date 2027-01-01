@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.15.0",
+    "version": "0.16.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -215,6 +215,16 @@ export const SOP_DEFINITIONS = {
         "predicate": {
           "type": "manual_only",
           "reason": "测试设计充分性与 E2E / 集成覆盖是语义判断；v1 由 architect / reviewer 人工核对。"
+        }
+      },
+      {
+        "id": "kickoff-contract-task",
+        "stage": "kickoff",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "契约任务创建语义在 thread task 账本（list_tasks 的 entrustedWork / subjectKey）；当前 ruleEvaluation 只机械核 quality-evidence 命令证据，v1 由 architect / reviewer 人工核对。"
         }
       },
       {
@@ -624,6 +634,16 @@ export const SOP_DEFINITIONS = {
         }
       },
       {
+        "id": "completion-contract-close",
+        "stage": "completion",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "契约任务关闭走 close_contract_task 而非普通 update_task；v1 由 acceptor / reviewer 对照 list_tasks 与 task_events 人工核对。"
+        }
+      },
+      {
         "id": "completion-pr-equals-done",
         "stage": "completion",
         "kind": "pitfall",
@@ -664,7 +684,7 @@ export const SOP_DEFINITIONS = {
         }
       }
     ],
-    "revision": "6975d7cba8259bb27afe674cb53d2014e1773a56d54831c921b648800911dc2f"
+    "revision": "adb370aed9b25aa71e2e72c9eb6f3d23674122a4df7c65a67138f9a5d95140fb"
   }
 } as const;
 

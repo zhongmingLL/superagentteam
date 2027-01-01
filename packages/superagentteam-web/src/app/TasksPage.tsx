@@ -1,4 +1,4 @@
-import type { TaskKind, TaskStatus } from "@superagentteam/shared/types";
+import type { TaskStatus } from "@superagentteam/shared/types";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -13,6 +13,7 @@ import {
 	custodySummary,
 	dispatchGateSummary,
 	isTerminalPrState,
+	taskTypeOf,
 	waitOutcomeSummary,
 	waitSummary,
 } from "@/domains/tasks/labels";
@@ -22,8 +23,7 @@ import { CompletionBadge } from "@/components/tasks/CompletionBadge";
 import { ContractDetails } from "@/components/tasks/ContractDetails";
 
 type StatusFilter = "open" | "all" | TaskStatus;
-type KindFilter = "all" | TaskKind;
-type ContractFilter = "all" | "contract" | "ordinary";
+type TaskTypeFilter = "all" | "ordinary" | "contract" | "pr_tracking" | "issue_tracking";
 
 const STATUS_FILTERS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
 	{ value: "open", label: "未完成" },
@@ -44,8 +44,7 @@ export function TasksPage() {
 	const loadAgents = useAgentStore((state) => state.load);
 
 	const [statusFilter, setStatusFilter] = useState<StatusFilter>("open");
-	const [kindFilter, setKindFilter] = useState<KindFilter>("all");
-	const [contractFilter, setContractFilter] = useState<ContractFilter>("all");
+	const [typeFilter, setTypeFilter] = useState<TaskTypeFilter>("all");
 	const [ownerFilter, setOwnerFilter] = useState<string>("all");
 	const [showArchived, setShowArchived] = useState(false);
 
@@ -56,19 +55,19 @@ export function TasksPage() {
 	useEffect(() => {
 		void load({
 			...(statusFilter !== "all" ? { status: statusFilter } : {}),
-			...(kindFilter !== "all" ? { kind: kindFilter } : {}),
-			...(contractFilter !== "all" ? { contract: contractFilter === "contract" } : {}),
+			...(typeFilter === "pr_tracking" || typeFilter === "issue_tracking" ? { kind: typeFilter } : {}),
+			...(typeFilter === "ordinary" ? { kind: "work" as const, contract: false } : {}),
+			...(typeFilter === "contract" ? { kind: "work" as const, contract: true } : {}),
 			...(ownerFilter !== "all" ? { ownerAgentId: ownerFilter } : {}),
 			...(showArchived ? { includeArchived: true } : {}),
 		});
-	}, [contractFilter, kindFilter, load, ownerFilter, showArchived, statusFilter]);
+	}, [load, ownerFilter, showArchived, statusFilter, typeFilter]);
 
 	const labelOf = (agentId: string): string =>
 		agents.find((agent) => agent.id === agentId)?.displayName ?? agentId;
 	const hasFilters =
 		statusFilter !== "open" ||
-		kindFilter !== "all" ||
-		contractFilter !== "all" ||
+		typeFilter !== "all" ||
 		ownerFilter !== "all" ||
 		showArchived;
 
@@ -106,22 +105,14 @@ export function TasksPage() {
 				<div className="st-tasks-page-filters">
 					<select
 						aria-label="任务类型筛选"
-						value={kindFilter}
-						onChange={(event) => setKindFilter(event.target.value as KindFilter)}
+						value={typeFilter}
+						onChange={(event) => setTypeFilter(event.target.value as TaskTypeFilter)}
 					>
 						<option value="all">全部类型</option>
-						<option value="work">工作项</option>
+						<option value="ordinary">普通任务</option>
+						<option value="contract">契约任务</option>
 						<option value="pr_tracking">PR 跟踪</option>
 						<option value="issue_tracking">Issue 跟踪</option>
-					</select>
-					<select
-						aria-label="契约任务筛选"
-						value={contractFilter}
-						onChange={(event) => setContractFilter(event.target.value as ContractFilter)}
-					>
-						<option value="all">全部任务类型</option>
-						<option value="contract">契约任务</option>
-						<option value="ordinary">普通任务</option>
 					</select>
 					<select
 						aria-label="负责人筛选"
@@ -154,8 +145,7 @@ export function TasksPage() {
 			{status === "ready" && tasks.length === 0 ? (
 				<p className="st-tasks-page-empty">
 					{statusFilter === "open" &&
-					kindFilter === "all" &&
-					contractFilter === "all" &&
+					typeFilter === "all" &&
 					ownerFilter === "all"
 						? "没有未完成任务。切到「全部」可查看已完成任务。"
 						: hasFilters
@@ -170,6 +160,7 @@ export function TasksPage() {
 					</p>
 					<ul className="st-global-task-list">
 						{tasks.map((task) => {
+							const typeInfo = taskTypeOf(task);
 							const prState = task.automationState?.kind === "pr" ? task.automationState : null;
 							const issueState = task.automationState?.kind === "issue" ? task.automationState : null;
 							const dispatch = task.dispatchGate ? dispatchGateSummary(task.dispatchGate) : null;
@@ -192,6 +183,14 @@ export function TasksPage() {
 										{TASK_STATUS_LABELS[task.status]}
 									</span>
 									<span className="st-task-title">{task.title}</span>
+								</div>
+								<div className="st-task-badges">
+									<span
+										className={`st-task-kind is-${typeInfo.tone}`}
+										data-testid={`global-task-type-${task.id}`}
+									>
+										{typeInfo.label}
+									</span>
 									{task.relatedFeatureId ? (
 										<span className="st-task-feature">{task.relatedFeatureId}</span>
 									) : null}
@@ -213,8 +212,6 @@ export function TasksPage() {
 											{custody.label}
 										</span>
 									) : null}
-									{task.kind === "pr_tracking" ? <span className="st-task-kind">PR 跟踪</span> : null}
-									{task.kind === "issue_tracking" ? <span className="st-task-kind">Issue 跟踪</span> : null}
 									{task.executionRef ? (
 										<span
 											className="st-task-kind"
@@ -222,11 +219,6 @@ export function TasksPage() {
 											title={`turn ${task.executionRef.turnExecutionId} · ${task.executionRef.agentId}`}
 										>
 											执行中
-										</span>
-									) : null}
-									{contract ? (
-										<span className="st-task-kind" data-testid={`global-task-contract-badge-${task.id}`}>
-											契约任务
 										</span>
 									) : null}
 									{task.archivedAt != null ? <span className="st-pr-chip is-stopped">已归档</span> : null}

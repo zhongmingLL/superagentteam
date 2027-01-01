@@ -24,7 +24,7 @@ description: >
   风险车道驱动的开发工作流。覆盖需求 / 设计门、计划、代码开发、自检、代码
   review、合入、需求验收与 feature close。Stage 是告示牌车道，不是必须串行
   经过的状态机；按行为、数据、安全、契约、不可逆五轴选择真实需要的车道。
-version: 0.15.0
+version: 0.16.0
 status: active
 extends: base-collaboration
 lead_role: architect
@@ -206,6 +206,12 @@ stages:
         predicate:
           type: manual_only
           reason: 测试设计充分性与 E2E / 集成覆盖是语义判断；v1 由 architect / reviewer 人工核对。
+      - id: kickoff-contract-task
+        text: Feature 开发在 kickoff 用 superagentteam_create_task 建契约任务（kind=work + entrustedWork：admission.sourceRefs 引用同 thread operator 消息、developmentScope 锁定 feature/phase/acceptedRevision、intendedOutcome、closure.condition + expectedSignal），不用普通任务（普通任务 = 无 entrustedWork）
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 契约任务创建语义在 thread task 账本（list_tasks 的 entrustedWork / subjectKey）；当前 ruleEvaluation 只机械核 quality-evidence 命令证据，v1 由 architect / reviewer 人工核对。
     pitfalls:
       - id: kickoff-unconfirmed-implementation
         text: 没有确认愿景 / 设计就直接开始实现
@@ -506,6 +512,12 @@ stages:
         predicate:
           type: manual_only
           reason: 状态是证据结论，不是代码状态。
+      - id: completion-contract-close
+        text: 契约任务用 superagentteam_close_contract_task 证据化关闭（satisfied + evidenceRefs，如 gate:<id> / pr:<owner/repo#n> / commit:<sha>）；不用 update_task status=done（会被 contract_requires_close 拒绝）
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 契约任务关闭走 close_contract_task 而非普通 update_task；v1 由 acceptor / reviewer 对照 list_tasks 与 task_events 人工核对。
     pitfalls:
       - id: completion-pr-equals-done
         text: 把 PR merged 当 feature done，不验结果

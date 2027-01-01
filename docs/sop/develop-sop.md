@@ -221,7 +221,7 @@ agent 只能写 `attested` / `unknown`，`verified` 保留给 daemon 机器证�
 `thread_context` 也会附带 active SOP 的 stage/checks 摘要。Active binding 时
 `get_workflow_sop` 还返回 advisory `ruleEvaluation`：目前只把 `quality-evidence`
 的命令证据判为 `pass` / `violation` / `unknown`（来自最近 200 条 thread 消息中的
-bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义核对，其余 49 条
+bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义核对，其余 51 条
 规则保持 `manual_only`。
 
 ## 7. 开发流程
@@ -241,7 +241,11 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
    测试层级（unit / integration / E2E）、真实入口、前后端 E2E 覆盖、数据与环境、
    失败判据、AC 覆盖映射；不能只写架构。
 5. 设置主架构师（thread 创建或绑定时）；关键设计按 §4.1 决定是否多架构师讨论。
-6. 方向未定时先过 Design Gate；设计通过前不做实现。
+6. **Feature 开发建契约任务**：architect 用 `superagentteam_create_task` + `entrustedWork`
+   建契约任务（`kind=work`；`admission.sourceRefs` 引用同 thread operator 消息，
+   `developmentScope` 锁定 feature / phase / acceptedRevision，`intendedOutcome` +
+   `closure.condition` / `expectedSignal`），不用普通任务（无 `entrustedWork`）。
+7. 方向未定时先过 Design Gate；设计通过前不做实现。
 
 ### 7.2 Plan
 
@@ -345,6 +349,9 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
 - 同步项目工作项 / feature doc / BACKLOG、架构 / 报告真相；不以 PR merged 代替 close。
   项目 BACKLOG 的 done 行保留并更新状态，不删除（默认项目结构）；显式 opt-out 项目按
   其原生工作项约定。
+- 契约任务用 `superagentteam_close_contract_task` 证据化关闭（`satisfied` +
+  `evidenceRefs`，如 `gate:<id>` / `pr:<owner/repo#n>` / `commit:<sha>`）；不要用
+  `update_task status=done`（会被 `contract_requires_close` 拒绝）。
 
 ### 7.8 项目隔离与记忆
 

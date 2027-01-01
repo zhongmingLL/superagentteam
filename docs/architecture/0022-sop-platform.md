@@ -28,6 +28,11 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 > `create_rich_block` base），worker `--tools` loadout 与 credential `allowedTools` 同源；
 > L0 中文化并与 `<rules>` 去重（tool 用法归 per-tool guidelines）。
 >
+> **2027-01-01 对齐（F142）：** `develop-sop.yaml` 升 **v0.16.0**——kickoff 增
+> `kickoff-contract-task`（Feature 开发建契约任务：`create_task` + `entrustedWork`），
+> completion 增 `completion-contract-close`（`close_contract_task` 证据化关闭）；
+> rules 50 → 52（51 `manual_only` + 1 `command_pattern`）。
+>
 > **2026-12-24 对齐（F121，PR #609 merged `f4182885215f`，runtime bootSequence 314）：**
 > `develop-sop.yaml` 升 **v0.11.0**，7 条 machine-shaped 规则
 > 收敛为 **1 条 `command_pattern`（`quality-evidence`）+ 49 条 `manual_only`**；新增最近 200 条

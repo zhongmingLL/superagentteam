@@ -705,7 +705,8 @@ describe("F095 TasksPane", () => {
 		useTasksStore.setState({ threadId: "t1", tasks: [TASK, contractTask], total: 2, status: "ready" });
 		render(<TasksPane threadId="t1" agents={agents} />);
 
-		expect(screen.getByTestId("task-contract-badge-task:contract")).toHaveTextContent("契约任务");
+		expect(screen.getByTestId("task-type-task:contract")).toHaveTextContent("契约任务");
+		expect(screen.getByTestId("task-type-task:1")).toHaveTextContent("普通任务");
 		const info = screen.getByTestId("task-contract-info-task:contract");
 		expect(info).toHaveTextContent("ship contract tasks");
 		expect(info).toHaveTextContent("all AC verified");

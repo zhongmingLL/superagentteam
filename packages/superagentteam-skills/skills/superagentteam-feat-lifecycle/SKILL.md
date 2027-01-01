@@ -54,9 +54,13 @@ Feature 只有在约定的可验证结果达成时才算完成。代码写完、
 5. 涉及行为 / 前端 / API / 集成面的 feature，architect 同时产出测试设计：测试
    层级（unit / integration / E2E）、真实入口、前后端 E2E 覆盖、数据与环境、
    失败判据、AC 覆盖映射；不能只写架构。
-6. 需要跨轮 / 跨会话跟踪时，用 `superagentteam_create_task` 建一条任务（标题如
-   「完成 Fxxx」，带 `relatedFeatureId`）；close 时用 `superagentteam_update_task`
-   标 `done`。任务只做跟踪，不代替派活（派活仍走 `superagentteam_post_message`）。
+6. Feature 开发在 kickoff 建**契约任务**：`superagentteam_create_task` + `entrustedWork`
+   （`kind=work`；`admission.sourceRefs` 引用同 thread operator 消息；`developmentScope`
+   锁定 feature / phase / acceptedRevision；`intendedOutcome` + `closure.condition` /
+   `expectedSignal`；标题如「完成 Fxxx」，带 `relatedFeatureId`）。close 时用
+   `superagentteam_close_contract_task`（`satisfied` + `evidenceRefs`）证据化关闭，
+   不要用 `update_task status=done`（契约任务会被 `contract_requires_close` 拒绝）。
+   任务只做跟踪，不代替派活（派活仍走 `superagentteam_post_message` / `cross_post_message`）。
 
 ### 1.3 把愿景写成可判断的目标
 

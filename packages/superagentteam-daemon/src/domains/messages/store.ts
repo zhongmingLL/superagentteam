@@ -299,7 +299,7 @@ export class MessageStore {
 	}
 
 	/** F095.11: newest SOP gate records in a thread (stored on `messages.extra.sopGate`). */
-	listSopGates(threadId: string, limit = 100): Array<{ messageId: string; gate: SopGateRecord }> {
+	listSopGates(threadId: string, limit = 100): Array<{ messageId: string; gate: SopGateRecord; content: string }> {
 		const bounded = Math.max(1, Math.min(limit, 500));
 		const rows = this.db
 			.prepare(
@@ -309,10 +309,10 @@ export class MessageStore {
 				 ORDER BY seq DESC LIMIT ?`,
 			)
 			.all(threadId, bounded) as unknown as MessageRow[];
-		const gates: Array<{ messageId: string; gate: SopGateRecord }> = [];
+		const gates: Array<{ messageId: string; gate: SopGateRecord; content: string }> = [];
 		for (const row of rows) {
 			const extra = parseJson<{ sopGate?: SopGateRecord }>(row.extra_json);
-			if (extra?.sopGate) gates.push({ messageId: row.id, gate: extra.sopGate });
+			if (extra?.sopGate) gates.push({ messageId: row.id, gate: extra.sopGate, content: row.body_md ?? "" });
 		}
 		return gates;
 	}

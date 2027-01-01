@@ -150,7 +150,13 @@ function sopTrace(role: string | null, stageHint: string | null, degraded?: SopT
 	};
 }
 
-function turnExecution(id: string, role: string | null, stageHint: string | null): TurnExecution {
+function turnExecution(
+	id: string,
+	role: string | null,
+	stageHint: string | null,
+	startedAt = 1,
+	endedAt = 2,
+): TurnExecution {
 	return {
 		turnExecutionId: id,
 		parentInvocationId: "inv",
@@ -161,8 +167,8 @@ function turnExecution(id: string, role: string | null, stageHint: string | null
 		causal: { triggerMessageId: "m" },
 		status: "completed",
 		terminalReason: null,
-		startedAt: 1,
-		endedAt: 2,
+		startedAt,
+		endedAt,
 		sopTrace: role === null && stageHint === null ? null : sopTrace(role, stageHint),
 	};
 }
@@ -320,6 +326,95 @@ describe("F145 workflow-sop route", () => {
 				{ role: null, count: 1 },
 			],
 		});
+	});
+
+	it("attributes gates to features (structured → evidence ref → message heading) for per-feature graphs", () => {
+		const { runtime, threads } = makeWorld();
+		threads.setThreadFeatureIds("t1", ["F018", "F019"], 3);
+		const messages = runtime.messages as MessageStore;
+		messages.append({
+			id: "m-f018-design",
+			threadId: "t1",
+			from: { kind: "agent", agentId: "arch-1" },
+			content: "## F018 design_gate — approved",
+			extra: {
+				sopGate: {
+					...gateRecord("design_gate", "approved", 20),
+					evidenceRefs: ["file:docs/features/F018-multi.md@rev"],
+				},
+			},
+			now: 20,
+		});
+		messages.append({
+			id: "m-f019-quality",
+			threadId: "t1",
+			from: { kind: "agent", agentId: "coder-1" },
+			content: "## quality_gate — F019 多币种（approved）",
+			extra: { sopGate: gateRecord("quality_gate", "approved", 21) },
+			now: 21,
+		});
+		messages.append({
+			id: "m-f019-design",
+			threadId: "t1",
+			from: { kind: "agent", agentId: "arch-1" },
+			content: "## design_gate — changes_requested",
+			extra: { sopGate: { ...gateRecord("design_gate", "changes_requested", 22), featureId: "F019" } },
+			now: 22,
+		});
+		const routes = createWorkflowSopRoutes({ runtime, clock: () => 99_999 });
+		const { status, body } = callRoute(routes, "/api/threads/t1/workflow-sop");
+		expect(status).toBe(200);
+		const byFeature = body.gateDecisionsByFeature as Record<string, Array<Record<string, unknown>>>;
+		expect(byFeature.F018.map((gate) => [gate.gateId, gate.decision])).toEqual([["design_gate", "approved"]]);
+		// per-feature latest decision: F019 design = its explicit record (not F018's), quality from body heading
+		expect(byFeature.F019.map((gate) => [gate.gateId, gate.decision])).toEqual([
+			["design_gate", "changes_requested"],
+			["quality_gate", "approved"],
+		]);
+		expect(body.gateCountsByFeature).toEqual({
+			F018: { design_gate: 1 },
+			F019: { design_gate: 1, quality_gate: 1 },
+		});
+		const latestGates = body.latestGates as Array<Record<string, unknown>>;
+		expect(latestGates.find((gate) => gate.gateId === "design_gate")?.featureId).toBe("F019");
+		expect(latestGates.find((gate) => gate.gateId === "quality_gate")?.featureId).toBe("F019");
+	});
+
+	it("attaches the chronological all-turns list to roleFlow in the route payload (web 全部轮次)", () => {
+		const { runtime } = makeWorld();
+		(runtime as unknown as { turns: { listByThread: (id: string) => TurnExecution[] } }).turns = {
+			listByThread: () => [
+				turnExecution("te-1", "architect", "kickoff", 100, 160),
+				turnExecution("te-2", "coder", "impl", 200, 320),
+			],
+		};
+		const routes = createWorkflowSopRoutes({ runtime, clock: () => 99_999 });
+		const { status, body } = callRoute(routes, "/api/threads/t1/workflow-sop");
+		expect(status).toBe(200);
+		const roleFlow = body.roleFlow as { totalTurns: number; turns: Array<Record<string, unknown>> };
+		expect(roleFlow.totalTurns).toBe(2);
+		expect(roleFlow.turns).toEqual([
+			{
+				invocationId: "inv",
+				agentId: "architect-agent",
+				role: "architect",
+				stageHint: "kickoff",
+				sopVersion: "0.14.0",
+				startedAt: 100,
+				durationMs: 60,
+				degraded: false,
+			},
+			{
+				invocationId: "inv",
+				agentId: "coder-agent",
+				role: "coder",
+				stageHint: "impl",
+				sopVersion: "0.14.0",
+				startedAt: 200,
+				durationMs: 120,
+				degraded: false,
+			},
+		]);
 	});
 
 	it("rejects other users (403), unknown threads (404) and non-GET methods", () => {

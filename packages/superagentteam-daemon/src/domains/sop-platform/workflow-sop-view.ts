@@ -23,6 +23,8 @@ import { materializeWorkflowChecks } from "./workflow-checks.ts";
 export interface WorkflowSopGateHistoryEntry {
 	messageId: string;
 	gate: SopGateRecord;
+	/** F145 follow-up round 2: gate message body (feature attribution fallback). */
+	content?: string;
 }
 
 export interface BuildWorkflowSopViewInput {
@@ -45,6 +47,49 @@ function sortedRoleCounts(counts: Map<string | null, number>): WorkflowRoleCount
 			if (right.role === null) return -1;
 			return left.role.localeCompare(right.role);
 		});
+}
+
+const FEATURE_EVIDENCE_PATTERN = /(?:^|[/:])docs\/features\/(F\d{3}[a-z]?)(?:[-./]|$)/i;
+const FEATURE_TOKEN_PATTERN = /\b(F\d{3}[a-z]?)\b/gi;
+
+function normalizeFeatureToken(raw: string): string {
+	const match = /^F(\d{3})([a-z])?$/i.exec(raw.trim());
+	return match ? `F${match[1]}${(match[2] ?? "").toLowerCase()}` : raw.trim().toUpperCase();
+}
+
+/**
+ * F145 follow-up round 2: attribute a gate record to a thread feature.
+ * Order: structured `gate.featureId` (new records) → evidence ref pointing at a feature doc
+ * (`file:docs/features/F018-…`) → first `Fxxx` token in the gate message body that is a thread feature.
+ */
+function resolveGateFeatureId(
+	gate: SopGateRecord,
+	content: string | undefined,
+	featureIds: readonly string[],
+): string | null {
+	const allowed = new Set(featureIds);
+	const accept = (candidate: string | null | undefined): string | null => {
+		if (!candidate) return null;
+		const normalized = normalizeFeatureToken(candidate);
+		if (allowed.size > 0) return allowed.has(normalized) ? normalized : null;
+		return normalized;
+	};
+	const explicit = accept(typeof gate.featureId === "string" ? gate.featureId : null);
+	if (explicit) return explicit;
+	for (const ref of gate.evidenceRefs ?? []) {
+		const match = FEATURE_EVIDENCE_PATTERN.exec(ref);
+		if (!match) continue;
+		const fromRef = accept(match[1]);
+		if (fromRef) return fromRef;
+	}
+	if (content) {
+		FEATURE_TOKEN_PATTERN.lastIndex = 0;
+		for (const match of content.matchAll(FEATURE_TOKEN_PATTERN)) {
+			const fromBody = accept(match[1]);
+			if (fromBody) return fromBody;
+		}
+	}
+	return null;
 }
 
 function buildRoleFlow(turns: readonly TurnExecution[], stageOrder: readonly string[]): WorkflowRoleFlow {
@@ -161,6 +206,7 @@ export function buildWorkflowSopView({
 				recordedAt: gate.recordedAt,
 				messageId: message.id,
 				evidenceRefs: Array.isArray(gate.evidenceRefs) ? gate.evidenceRefs : [],
+				featureId: resolveGateFeatureId(gate, message.content, featureIds),
 			});
 		}
 		const request = message.extra?.reviewRequest;
@@ -205,6 +251,39 @@ export function buildWorkflowSopView({
 		if (typeof gateId !== "string" || gateId === "") continue;
 		gateCounts[gateId] = (gateCounts[gateId] ?? 0) + 1;
 	}
+	const gateDecisionsByFeature: Record<string, WorkflowGateDecisionView[]> = {};
+	const gateCountsByFeature: Record<string, Record<string, number>> = {};
+	const perFeatureLatest = new Map<string, Map<string, WorkflowGateDecisionView>>();
+	for (const entry of gateHistory ?? []) {
+		const gate = entry.gate;
+		if (!gate || typeof gate.gateId !== "string" || gate.gateId === "") continue;
+		const featureId = resolveGateFeatureId(gate, entry.content, featureIds);
+		if (!featureId) continue;
+		const counts = gateCountsByFeature[featureId] ?? {};
+		counts[gate.gateId] = (counts[gate.gateId] ?? 0) + 1;
+		gateCountsByFeature[featureId] = counts;
+		const byGate = perFeatureLatest.get(featureId) ?? new Map<string, WorkflowGateDecisionView>();
+		const current = byGate.get(gate.gateId);
+		if (!current || gate.recordedAt >= current.recordedAt) {
+			byGate.set(gate.gateId, {
+				gateId: gate.gateId,
+				decision: gate.decision,
+				signerAgentId: gate.signerAgentId,
+				signerRole: gate.signerRole,
+				exactRevision: gate.exactRevision,
+				recordedAt: gate.recordedAt,
+				messageId: entry.messageId,
+				evidenceRefs: Array.isArray(gate.evidenceRefs) ? gate.evidenceRefs : [],
+				featureId,
+			});
+		}
+		perFeatureLatest.set(featureId, byGate);
+	}
+	for (const [featureId, byGate] of perFeatureLatest) {
+		gateDecisionsByFeature[featureId] = [...byGate.values()].sort(
+			(left, right) => right.recordedAt - left.recordedAt || left.gateId.localeCompare(right.gateId),
+		);
+	}
 	const roleFlow = turns
 		? buildRoleFlow(turns, (definition?.stages as readonly string[] | undefined) ?? [])
 		: undefined;
@@ -220,6 +299,7 @@ export function buildWorkflowSopView({
 		...(ruleEvaluation ? { ruleEvaluation } : {}),
 		...(projectProfile ? { projectProfile } : {}),
 		...(gateHistory ? { gateCounts } : {}),
+		...(Object.keys(gateDecisionsByFeature).length > 0 ? { gateDecisionsByFeature, gateCountsByFeature } : {}),
 		...(roleFlow ? { roleFlow } : {}),
 	};
 }

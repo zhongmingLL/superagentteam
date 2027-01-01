@@ -220,28 +220,103 @@ const MULTI_FEATURE_FLOW_VIEW: WorkflowSopView = {
 		{ ...SOP_VIEW.feature!, id: "F019", title: "多币种排序", status: "done" },
 	],
 	roleFlow: {
-		totalTurns: 9,
+		totalTurns: 4,
 		degradedTurns: 1,
 		stages: [
-			{ stage: "kickoff", total: 2, roles: [{ role: "architect", count: 2 }] },
-			{
-				stage: "impl",
-				total: 4,
-				roles: [
-					{ role: "coder", count: 3 },
-					{ role: "reviewer", count: 1 },
-				],
-			},
-			{ stage: "completion", total: 2, roles: [{ role: "acceptor", count: 2 }] },
-			{ stage: null, total: 1, roles: [{ role: null, count: 1 }] },
+			{ stage: "kickoff", total: 1, roles: [{ role: "architect", count: 1 }] },
+			{ stage: "impl", total: 2, roles: [{ role: "coder", count: 2 }] },
+			{ stage: "completion", total: 1, roles: [{ role: "acceptor", count: 1 }] },
 		],
 		roles: [
-			{ role: "coder", count: 3 },
-			{ role: "acceptor", count: 2 },
-			{ role: "architect", count: 2 },
-			{ role: "reviewer", count: 1 },
-			{ role: null, count: 1 },
+			{ role: "coder", count: 2 },
+			{ role: "acceptor", count: 1 },
+			{ role: "architect", count: 1 },
 		],
+		turns: [
+			{
+				invocationId: "inv:turn-1",
+				agentId: "arch-1",
+				role: "architect",
+				stageHint: "kickoff",
+				sopVersion: "0.16.0",
+				startedAt: 1_000,
+				durationMs: 60_000,
+				degraded: false,
+			},
+			{
+				invocationId: "inv:turn-2",
+				agentId: "coder-1",
+				role: "coder",
+				stageHint: "impl",
+				sopVersion: "0.16.0",
+				startedAt: 2_000,
+				durationMs: 120_000,
+				degraded: false,
+			},
+			{
+				invocationId: "inv:turn-3",
+				agentId: "coder-1",
+				role: "coder",
+				stageHint: "impl",
+				sopVersion: "0.16.0",
+				startedAt: 3_000,
+				durationMs: 30_000,
+				degraded: true,
+			},
+			{
+				invocationId: "inv:turn-4",
+				agentId: "acc-1",
+				role: "acceptor",
+				stageHint: "completion",
+				sopVersion: "0.16.0",
+				startedAt: 4_000,
+				durationMs: 45_000,
+				degraded: false,
+			},
+		],
+	},
+	gateDecisionsByFeature: {
+		F018: [
+			{
+				gateId: "design_gate",
+				decision: "approved",
+				signerAgentId: "arch-1",
+				signerRole: "architect",
+				exactRevision: "1".repeat(40),
+				recordedAt: 10_000,
+				messageId: "msg:f018-design",
+				evidenceRefs: ["file:docs/features/F018-multi.md"],
+				featureId: "F018",
+			},
+			{
+				gateId: "quality_gate",
+				decision: "approved",
+				signerAgentId: "coder-1",
+				signerRole: "coder",
+				exactRevision: "2".repeat(40),
+				recordedAt: 11_000,
+				messageId: "msg:f018-quality",
+				evidenceRefs: [],
+				featureId: "F018",
+			},
+		],
+		F019: [
+			{
+				gateId: "design_gate",
+				decision: "changes_requested",
+				signerAgentId: "arch-1",
+				signerRole: "architect",
+				exactRevision: "3".repeat(40),
+				recordedAt: 20_000,
+				messageId: "msg:f019-design",
+				evidenceRefs: [],
+				featureId: "F019",
+			},
+		],
+	},
+	gateCountsByFeature: {
+		F018: { design_gate: 1, quality_gate: 1 },
+		F019: { design_gate: 2 },
 	},
 };
 
@@ -338,24 +413,87 @@ describe("F145 SopPane — workspace SOP page", () => {
 			/>,
 		);
 		const featureRow = await screen.findByTestId("sop-feature");
-		expect(featureRow).toHaveTextContent("2 个");
+		expect(featureRow).toHaveTextContent("全部");
 		expect(featureRow).toHaveTextContent("F018");
-		expect(featureRow).toHaveTextContent("F019");
-		expect(screen.getByTestId("sop-current-feature")).toHaveTextContent("F019");
-		expect(screen.getByTestId("sop-current-feature")).toHaveTextContent("多币种排序");
+		expect(featureRow).toHaveTextContent("F019 · 当前");
+		expect(screen.getByTestId("sop-feature-title")).toHaveTextContent("F019");
+		expect(screen.getByTestId("sop-feature-title")).toHaveTextContent("多币种排序");
 
 		const turns = screen.getByTestId("sop-turns");
-		expect(turns).toHaveTextContent("全 thread 9 轮");
+		expect(turns).toHaveTextContent("全 thread 4 轮");
 		expect(turns).toHaveTextContent("1 degraded");
-		expect(screen.getByTestId("sop-role-flow-kickoff")).toHaveTextContent("架构师 ×2");
-		expect(screen.getByTestId("sop-role-flow-impl")).toHaveTextContent("编码 ×3");
-		expect(screen.getByTestId("sop-role-flow-completion")).toHaveTextContent("验收 ×2");
-		expect(screen.getByTestId("sop-role-flow-none")).toHaveTextContent("未登记");
-		expect(screen.getByTestId("sop-role-summary")).toHaveTextContent("共 9 轮");
-		expect(screen.getByTestId("sop-role-summary")).toHaveTextContent("编码 3");
-		// The stage blocks inside the SOP graph use the all-time flow, not only recent turns.
+		expect(screen.getByTestId("sop-role-flow-kickoff")).toHaveTextContent("架构师 ×1");
+		expect(screen.getByTestId("sop-role-flow-impl")).toHaveTextContent("编码 ×2");
+		expect(screen.getByTestId("sop-role-flow-completion")).toHaveTextContent("验收 ×1");
+		expect(screen.getByTestId("sop-role-summary")).toHaveTextContent("共 4 轮");
+		expect(screen.getByTestId("sop-role-summary")).toHaveTextContent("编码 2");
+		// Stage role chips belong to the thread-level 全部 view only (turns are not attributed per feature).
+		expect(screen.getByTestId("sop-stage-kickoff")).not.toHaveTextContent("×1");
+		fireEvent.click(screen.getByTestId("sop-feature-tab-all"));
 		expect(screen.getByTestId("sop-stage-kickoff")).toHaveTextContent("架构师");
-		expect(screen.getByTestId("sop-stage-kickoff")).toHaveTextContent("×2");
+		expect(screen.getByTestId("sop-stage-kickoff")).toHaveTextContent("×1");
+	});
+
+	it("switches the trajectory graph per feature (F018 / F019) with a 全部 thread view", async () => {
+		render(
+			<SopPane
+				threadId="t1"
+				api={makeApi(MULTI_FEATURE_FLOW_VIEW)}
+				trajectoryApi={makeTrajectoryApi()}
+				agentLabel={AGENT_LABEL}
+			/>,
+		);
+		await screen.findByTestId("sop-graph");
+		// default selection = 当前 feature (F019)
+		expect(screen.getByTestId("sop-feature-tab-F019")).toHaveAttribute("aria-pressed", "true");
+		expect(screen.getByTestId("sop-gate-design_gate")).toHaveTextContent("changes_requested");
+		expect(screen.getByTestId("sop-gate-quality_gate")).toHaveTextContent("待签");
+		expect(screen.getByTestId("sop-gate-counts")).toHaveTextContent("F019 2 次决策");
+		expect(screen.getByTestId("sop-gate-counts")).toHaveTextContent("thread 共 5 次");
+
+		fireEvent.click(screen.getByTestId("sop-feature-tab-F018"));
+		expect(screen.getByTestId("sop-feature-tab-F018")).toHaveAttribute("aria-pressed", "true");
+		expect(screen.getByTestId("sop-feature-title")).toHaveTextContent("多币种汇总");
+		expect(screen.getByTestId("sop-gate-design_gate")).toHaveTextContent("approved");
+		expect(screen.getByTestId("sop-gate-quality_gate")).toHaveTextContent("approved");
+		expect(screen.getByTestId("sop-gate-counts")).toHaveTextContent("F018 2 次决策");
+		// F019-only gates do not leak into the F018 graph (F019 design = changes_requested)
+		expect(screen.getByTestId("sop-gate-counts")).toHaveTextContent("design 1");
+
+		fireEvent.click(screen.getByTestId("sop-feature-tab-all"));
+		expect(screen.getByTestId("sop-feature-tab-all")).toHaveAttribute("aria-pressed", "true");
+		expect(screen.getByTestId("sop-gate-design_gate")).toHaveTextContent("approved");
+		expect(screen.getByTestId("sop-gate-review_gate")).toHaveTextContent("changes_requested");
+		expect(screen.getByTestId("sop-gate-counts")).toHaveTextContent("5 次决策");
+	});
+
+	it("lists all turns chronologically and folds/unfolds the 全部轮次 list", async () => {
+		const onOpenTrajectory = vi.fn();
+		render(
+			<SopPane
+				threadId="t1"
+				api={makeApi(MULTI_FEATURE_FLOW_VIEW)}
+				trajectoryApi={makeTrajectoryApi()}
+				agentLabel={AGENT_LABEL}
+				onOpenTrajectory={onOpenTrajectory}
+			/>,
+		);
+		const turnsSection = await screen.findByTestId("sop-turns");
+		expect(turnsSection).toHaveTextContent("全部轮次");
+		expect(turnsSection).toHaveTextContent("全 thread 4 轮 · 按时间");
+		const rows = screen.getByTestId("sop-turn-list").querySelectorAll(".st-sop-turn");
+		expect(rows).toHaveLength(4);
+		expect(rows[0]).toHaveTextContent("架构师");
+		expect(rows[0]).toHaveTextContent("kickoff");
+		expect(rows[3]).toHaveTextContent("验收");
+		expect(screen.getByTestId("sop-turn-inv:turn-3")).toHaveClass("is-warn");
+		fireEvent.click(screen.getByTestId("sop-turn-inv:turn-2"));
+		expect(onOpenTrajectory).toHaveBeenCalledWith("inv:turn-2");
+
+		fireEvent.click(screen.getByRole("button", { name: /收起/ }));
+		expect(screen.queryByTestId("sop-turn-list")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: /展开 4 轮/ }));
+		expect(screen.getByTestId("sop-turn-list")).toBeInTheDocument();
 	});
 
 	it("shows checks, advisory rule evaluation, violations and the latest review verdict", async () => {

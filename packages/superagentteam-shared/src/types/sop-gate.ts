@@ -15,6 +15,8 @@ export interface SopGateRecord {
 	exactRevision: string | null;
 	consulted: string[];
 	recordedAt: number;
+	/** F145 follow-up round 2: thread feature this gate belongs to (bulletin.featureId at record time); absent on legacy records. */
+	featureId?: string | null;
 }
 
 export interface SopDiscussionRecord {

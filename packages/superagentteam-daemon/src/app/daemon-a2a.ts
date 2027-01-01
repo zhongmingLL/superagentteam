@@ -7,6 +7,7 @@ import { AccountStore } from "../domains/accounts/store.ts";
 import type { AgentRegistry } from "../domains/agents/registry.ts";
 import { loadRegistryFromFiles } from "../domains/agents/registry.ts";
 import { resolvePromptTimeoutMs } from "../domains/execution/turn.ts";
+import { resolveSatMcpCatalogPath } from "../domains/mcp/index.ts";
 import {
 	PiWorkerSpawnPort,
 	resolveA2AExtensionPath,
@@ -173,6 +174,7 @@ export class A2ADaemonControlPlane {
 					workerAgentDir: this.workerAgentDir,
 					extensionPath: options.extensionPath ?? resolveA2AExtensionPath(),
 					controlSocketPath: this.controlSocket,
+					mcpCatalogPath: resolveSatMcpCatalogPath(options.dataDir),
 					richMessagingSkillPath: resolveRichMessagingSkillPath() ?? undefined,
 					offline: options.offline ?? true,
 					env: options.env,

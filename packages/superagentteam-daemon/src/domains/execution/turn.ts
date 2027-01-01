@@ -3,6 +3,7 @@ import type { AgentStreamEvent, SopTurnTrace } from "@superagentteam/shared/type
 import { runInTransaction } from "../../infrastructure/db/database.ts";
 import { disabledRuntimeTelemetry, type RuntimeTelemetry } from "../../observability/runtime-telemetry.ts";
 import type { SpanHandle } from "../../observability/tracer.ts";
+import type { RpcEvent } from "../../pi-worker/rpc-client.ts";
 import type { A2ALog } from "../../shared/a2a-log.ts";
 import { envValue } from "../../shared/env.ts";
 import type { AgentTurnCompletion, AgentTurnInput, AgentTurnResult, TurnRunner } from "../a2a/routing/route.ts";
@@ -42,6 +43,19 @@ export class TurnCanceledError extends Error {
  * for this long. Configurable via SUPERAGENTTEAM_PROMPT_TIMEOUT_MS.
  */
 export const DEFAULT_PROMPT_TIMEOUT_MS = 600_000;
+
+/**
+ * F144: pi surfaces extension notifications (MCP config errors, failed
+ * connections, needs-auth) as fire-and-forget `extension_ui_request` notify
+ * frames. Return the bounded projection for daemon logging, or null.
+ */
+export function workerNotifyLog(event: RpcEvent): { notifyType: string; message: string } | null {
+	if (event.type !== "extension_ui_request" || event.method !== "notify") return null;
+	return {
+		notifyType: typeof event.notifyType === "string" ? event.notifyType : "info",
+		message: typeof event.message === "string" ? event.message.slice(0, 500) : "",
+	};
+}
 
 /**
  * F129: explicit daemon option > SUPERAGENTTEAM_PROMPT_TIMEOUT_MS > 600s.
@@ -243,12 +257,13 @@ export class RunAgentTurn implements TurnRunner {
 				poolKey,
 				session,
 				phaseB.credentialToken,
-				context.skillPaths || context.systemPrompt || context.toolLoadout
+				context.skillPaths || context.systemPrompt || context.toolLoadout || context.mcpConfigDigest
 					? {
 							...(context.skillPaths ? { skillPaths: context.skillPaths } : {}),
 							...(context.systemPrompt ? { systemPrompt: context.systemPrompt } : {}),
 							...(context.systemPromptRevision ? { systemPromptRevision: context.systemPromptRevision } : {}),
 							...(context.toolLoadout ? { toolLoadout: context.toolLoadout } : {}),
+							...(context.mcpConfigDigest ? { mcpConfigDigest: context.mcpConfigDigest } : {}),
 						}
 					: undefined,
 			);
@@ -316,7 +331,22 @@ export class RunAgentTurn implements TurnRunner {
 				},
 				clock: this.clock,
 			});
-			const offEvent = handle.connection.onEvent((event) => sink.handle(event));
+			const offEvent = handle.connection.onEvent((event) => {
+				sink.handle(event);
+				// F144: pi surfaces extension notifications (MCP config errors, failed
+				// connections, needs-auth) as fire-and-forget `extension_ui_request`
+				// notify frames. Project them into a bounded daemon log; never an
+				// approval, task state, or credential value.
+				const notify = workerNotifyLog(event);
+				if (notify) {
+					this.deps.log?.("warn", "worker_notify", {
+						thread_id: prepared.threadId,
+						agent_id: prepared.agentId,
+						notify_type: notify.notifyType,
+						message: notify.message,
+					});
+				}
+			});
 			// F053: expose the live worker RPC only for the exact prompt window.
 			const detachSteer =
 				this.deps.steerRegistry?.attach({

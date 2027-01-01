@@ -8,6 +8,7 @@ import { envValue } from "../shared/env.ts";
 import { flag, option, parseArgs } from "./args.ts";
 import { openCliCommandContext } from "./context.ts";
 import { runDaemonCommand } from "./daemon.ts";
+import { runMcpCommand } from "./mcp.ts";
 import { runMemoryCommand } from "./memory.ts";
 import { writeJson, writeLine } from "./output.ts";
 import { runProjectCommand } from "./project.ts";
@@ -38,6 +39,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 	if (command === "auth" && rest[0] === "init") return runAuthInit([...rest.slice(1), ...globals]);
 	if (command === "auth" && rest[0] === "console-link") return runAuthConsoleLink([...rest.slice(1), ...globals]);
 	if (command === "memory") return runMemoryCommand([...rest, ...globals]);
+	if (command === "mcp") return runMcpCommand(rest, globals);
 	if (command === "project") return runProjectCommand([...rest, ...globals]);
 	if (!command || command === "help" || command === "--help") {
 		writeUsage();
@@ -160,6 +162,7 @@ function writeUsage(): void {
 	writeLine("  daemon <status|stop>");
 	writeLine("  runtime <start|status|end|restart>");
 	writeLine("  memory <index|status|recall|read|trigger>");
+	writeLine("  mcp <add|remove|list>");
 	writeLine("  project bootstrap <project-path> [--dry-run] [--json]");
 	writeLine("global options: --data-dir <path> --json");
 	writeLine("  global options may precede the command");

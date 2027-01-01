@@ -240,4 +240,8 @@ reviewers: [烁烁, 砚砚]
 4. P0 签完即可锁定 W0a 的复用清单；P1 不阻塞 W0a。
 5. 下一层：按 `architecture/0004-reuse-architecture-review-plan.md` 做 Wave A 10 个架构项（A1×4 + A2×3 + A3×3）的组件级复用/适配/重写与变量表梳理；P1-active 10 个中 3 个已收口（github-signals/memory/observability），余 7 个（code-intelligence/hub-action-surface/human-disposition-feedback/mcp-surface-governance/routing-context/thread-chat-surface/thread-navigation）在 W4 dogfood 后补。
 
+> **2027-01-01 状态注**：`mcp-surface-governance` 已补 draft 复用卡
+>（`docs/reuse/mcp-surface-governance.md`，F144 design-only；operator 签字待定）；
+> 其余 6 个 P1-active cell 仍待 W4 dogfood 后补。原 2026-10-24 签字决策不变。
+
 > 状态：approved。Batch 0 已完成：323/323 有 cell 或 `legacy/unclassified` + 原因；220 legacy 的归属来源为 canonical 25 / manual 83 / topic 109 / unclassified 3。Batch 1 的 10 张 P0 卡 + `sop-bulletin` slice 已于 2026-10-24 由 operator 签字；Batch 2 已收口 3/10，余 7 项待 W4 dogfood；Batch 3 已确认。

@@ -184,7 +184,11 @@ export function runTurnContextPipeline(
 	const turn = runHooks(hooks, "turn", runtime);
 	const prompt = turn.promptBlocks.length > 0 ? `${turn.promptBlocks.join("\n\n")}\n` : "";
 	const skillPaths = input.sopTurnPlan?.skillPaths ?? [];
-	const toolLoadout = resolveThreadToolLoadout({ thread: input.thread, agent: input.agent }).workerToolNames;
+	const toolLoadout = resolveThreadToolLoadout({
+		thread: input.thread,
+		agent: input.agent,
+		...(input.mcpExtraToolNames ? { extraToolNames: input.mcpExtraToolNames } : {}),
+	}).workerToolNames;
 	const stages: TurnContextStageTrace[] = [
 		{ stage: "session", hooks: session.traces },
 		{ stage: "turn", hooks: turn.traces },

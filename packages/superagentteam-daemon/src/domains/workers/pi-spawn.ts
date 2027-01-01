@@ -14,6 +14,7 @@ import type { AccountConfig, AgentSession } from "@superagentteam/shared/types";
 import { RpcConnection } from "../../pi-worker/rpc-client.ts";
 import { findAccountModelDetail, findAccountProvider } from "../accounts/providers.ts";
 import type { AccountStore } from "../accounts/store.ts";
+import { loadSatMcpCatalog, MCP_LAUNCH_FILE_ENV, resolveMcpActivation, writeMcpLaunchFile } from "../mcp/index.ts";
 import type { SpawnedWorker, WorkerSpawnPort } from "./pool.ts";
 import type { WorkerPoolKey } from "./store.ts";
 
@@ -36,6 +37,10 @@ export interface PiSpawnOptions {
 	env?: Record<string, string | undefined>;
 	/** F030: resolve account credentials and base URL for each worker. */
 	accountStore?: AccountStore;
+	/** F144: host-owned MCP catalog (`<dataDir>/mcp.json`); absent disables MCP. */
+	mcpCatalogPath?: string;
+	/** F144: explicit SAT MCP wrapper extension path; resolved from the build when omitted. */
+	mcpExtensionPath?: string;
 	offline?: boolean;
 	clock?: () => number;
 }
@@ -177,6 +182,8 @@ export interface PiWorkerArgsInput {
 	systemPromptPath?: string;
 	/** F128: exact tool allowlist for this turn (pi builtins + base/SOP SAT tools). */
 	toolLoadout?: readonly string[];
+	/** F144: when set, the worker loads the SAT MCP wrapper (+ explicit builtin extensions). */
+	mcp?: { readonly extensionPath: string; readonly builtinExtensions: readonly string[] };
 	offline?: boolean;
 }
 
@@ -190,6 +197,8 @@ export function buildPiWorkerArgs(input: PiWorkerArgsInput): string[] {
 		"--no-extensions",
 		"--extension",
 		input.extensionPath ?? resolveA2AExtensionPath(),
+		...(input.mcp ? ["--extension", input.mcp.extensionPath] : []),
+		...(input.mcp?.builtinExtensions ?? []).flatMap((name) => ["--extension", `builtin:${name}`]),
 		"--no-context-files",
 		"--no-skills",
 		...skillPaths.flatMap((path) => ["--skill", path]),
@@ -198,7 +207,9 @@ export function buildPiWorkerArgs(input: PiWorkerArgsInput): string[] {
 		"--no-prompt-templates",
 		"--no-themes",
 		"--no-mcp",
-		"--approve",
+		// F144: an MCP-enabled worker never trusts project-local config; the SAT
+		// wrapper loads only the daemon-written launch file.
+		input.mcp ? "--no-approve" : "--approve",
 		"--provider",
 		input.poolKey.provider,
 		"--model",
@@ -223,6 +234,16 @@ export function resolveA2AExtensionPath(): string {
 	const ts = join(dir, "..", "..", "pi-worker", "a2a-extension.ts");
 	if (existsSync(ts)) return ts;
 	throw new Error("a2a_worker_extension_not_found");
+}
+
+/** F144: resolve the SAT MCP wrapper extension (thin layer over pi's MCP client). */
+export function resolveMcpExtensionPath(): string {
+	const dir = dirname(fileURLToPath(import.meta.url));
+	const js = join(dir, "..", "..", "pi-worker", "mcp-extension.js");
+	if (existsSync(js)) return js;
+	const ts = join(dir, "..", "..", "pi-worker", "mcp-extension.ts");
+	if (existsSync(ts)) return ts;
+	throw new Error("mcp_worker_extension_not_found");
 }
 
 /** F031: the shipped skill lives in the sibling skills package. */
@@ -273,6 +294,28 @@ export class PiWorkerSpawnPort implements WorkerSpawnPort {
 		}
 		prepareWorkerAgentDir(agentDir, account, apiKey);
 		const systemPromptPath = writeWorkerSystemPrompt(agentDir, input.systemPrompt);
+		// F144: activate host-catalog MCP servers for this (projectPath, agentId).
+		// Only the daemon-written 0600 launch projection reaches the worker; the
+		// `${VAR}` references stay unresolved in the file and their values come
+		// from the host env handed to the worker process.
+		const hostEnv = this.options.env ?? process.env;
+		let mcp: { extensionPath: string; builtinExtensions: readonly string[] } | undefined;
+		let mcpEnv: Record<string, string> = {};
+		if (this.options.mcpCatalogPath) {
+			const activation = resolveMcpActivation({
+				catalog: loadSatMcpCatalog(this.options.mcpCatalogPath),
+				projectPath: input.poolKey.projectPath,
+				agentId: input.session.agentId,
+			});
+			if (activation.servers.length > 0) {
+				const launch = writeMcpLaunchFile({ agentDir, activation, hostEnv });
+				mcp = {
+					extensionPath: this.options.mcpExtensionPath ?? resolveMcpExtensionPath(),
+					builtinExtensions: activation.builtinExtensions,
+				};
+				mcpEnv = { ...launch.env, [MCP_LAUNCH_FILE_ENV]: launch.path };
+			}
+		}
 		const args = buildPiWorkerArgs({
 			workerId: input.workerId,
 			poolKey: input.poolKey,
@@ -284,6 +327,7 @@ export class PiWorkerSpawnPort implements WorkerSpawnPort {
 			...(input.skillPaths ? { skillPaths: input.skillPaths } : {}),
 			...(systemPromptPath ? { systemPromptPath } : {}),
 			...(input.toolLoadout ? { toolLoadout: input.toolLoadout } : {}),
+			...(mcp ? { mcp } : {}),
 			offline: this.options.offline,
 		});
 		const connection = new RpcConnection({
@@ -291,13 +335,14 @@ export class PiWorkerSpawnPort implements WorkerSpawnPort {
 			nodePath: this.options.nodePath,
 			cwd: input.poolKey.projectPath,
 			env: {
-				...(this.options.env ?? process.env),
+				...hostEnv,
 				PI_CODING_AGENT_DIR: agentDir,
 				SUPERAGENTTEAM_WORKER_ID: input.workerId,
 				...(this.options.controlSocketPath
 					? { SUPERAGENTTEAM_CONTROL_SOCKET: this.options.controlSocketPath }
 					: {}),
 				...(input.credentialToken ? { SUPERAGENTTEAM_CONTROL_TOKEN: input.credentialToken } : {}),
+				...mcpEnv,
 			},
 			args,
 		});

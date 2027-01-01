@@ -89,6 +89,8 @@ export interface WorkspaceGitShowView {
 	threadId: string;
 	hash: string;
 	files: Array<{ path: string; summary: string }>;
+	diff?: string;
+	truncated?: boolean;
 }
 
 export type WorkspaceNavigateAckStatus = "applied" | "queued" | "blocked";

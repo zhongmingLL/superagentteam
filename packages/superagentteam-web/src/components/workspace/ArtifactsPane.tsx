@@ -6,9 +6,11 @@ import type {
 } from "@superagentteam/shared/types";
 import { useEffect, useMemo, useState } from "react";
 
+import { MessageContent } from "@/components/chat/MessageContent";
 import { Icon } from "@/components/ui/Icon";
 import { DiffViewer } from "@/components/workspace/DiffViewer";
 import { artifactsApi, type ArtifactsApi } from "@/domains/artifacts/api";
+import { type WorkspaceApi, type WorkspaceFileView, workspaceApi } from "@/domains/workspace/api";
 import { type ArtifactFilter, useWorkspaceStore } from "@/domains/workspace/store";
 import { formatRelative } from "@/lib/time";
 
@@ -94,6 +96,7 @@ function downloadArtifact(artifact: ThreadArtifact): void {
 export interface ArtifactsPaneProps {
 	threadId: string;
 	api?: ArtifactsApi;
+	workspaceApi?: WorkspaceApi;
 	refreshSignal?: number;
 	onOpenSource?: (artifact: ThreadArtifact) => void;
 	onOpenInFiles?: (artifact: ThreadArtifact) => void;
@@ -102,6 +105,7 @@ export interface ArtifactsPaneProps {
 export function ArtifactsPane({
 	threadId,
 	api = artifactsApi,
+	workspaceApi: fileApi = workspaceApi,
 	refreshSignal = 0,
 	onOpenSource,
 	onOpenInFiles,
@@ -273,6 +277,8 @@ export function ArtifactsPane({
 						<ArtifactDetail
 							artifact={selected}
 							scope={scope}
+							threadId={threadId}
+							workspaceApi={fileApi}
 							onOpenSource={onOpenSource}
 							onOpenInFiles={onOpenInFiles}
 						/>
@@ -288,11 +294,15 @@ export function ArtifactsPane({
 function ArtifactDetail({
 	artifact,
 	scope,
+	threadId,
+	workspaceApi: fileApi,
 	onOpenSource,
 	onOpenInFiles,
 }: {
 	artifact: ThreadArtifact;
 	scope: ThreadArtifactScope;
+	threadId: string;
+	workspaceApi: WorkspaceApi;
 	onOpenSource?: (artifact: ThreadArtifact) => void;
 	onOpenInFiles?: (artifact: ThreadArtifact) => void;
 }) {
@@ -315,23 +325,32 @@ function ArtifactDetail({
 	};
 	const canDownload =
 		safeUrl(artifact.url) !== undefined || (artifact.text !== undefined && artifact.type !== "pr");
+	const workspacePath = artifact.workspacePath ?? "";
+	const hasWorkspaceFile =
+		workspacePath !== "" &&
+		(artifact.type === "code" || artifact.type === "file") &&
+		artifact.text === undefined &&
+		artifact.url === undefined;
 	return (
 		<div className="st-artifact-detail-body">
 			<div className="st-artifact-actions">
 				{canDownload ? (
-					<button type="button" className="st-button st-button-secondary" onClick={() => downloadArtifact(artifact)}>
+					<button type="button" className="st-artifact-action" onClick={() => downloadArtifact(artifact)}>
+						<Icon name="download" size={12} />
 						下载
 					</button>
 				) : null}
-				<button type="button" className="st-button st-button-secondary" onClick={jumpToSource}>
+				<button type="button" className="st-artifact-action" onClick={jumpToSource}>
+					<Icon name="reply" size={12} />
 					{scope === "global" ? "打开来源" : "跳回原消息"}
 				</button>
 				{artifact.workspacePath && onOpenInFiles ? (
 					<button
 						type="button"
-						className="st-button st-button-secondary"
+						className="st-artifact-action"
 						onClick={() => onOpenInFiles(artifact)}
 					>
+						<Icon name="folder" size={12} />
 						在文件系统打开
 					</button>
 				) : null}
@@ -349,6 +368,10 @@ function ArtifactDetail({
 					工作区路径：<code>{artifact.workspacePath}</code>
 				</p>
 			) : null}
+			{hasWorkspaceFile ? (
+				<ArtifactFilePreview threadId={threadId} path={workspacePath} api={fileApi} />
+			) : (
+				<>
 			{artifact.type === "image" ? (
 				url ? (
 					<img className="st-workspace-image" src={url} alt={artifact.name} />
@@ -387,7 +410,89 @@ function ArtifactDetail({
 					PR：<code>{artifact.text ?? artifact.name}</code>
 				</p>
 			) : null}
+				</>
+			)}
 			{meta ? <p className="st-workspace-note">{meta}</p> : null}
+		</div>
+	);
+}
+
+function isMarkdownFile(path: string, mime: string): boolean {
+	return mime === "text/markdown" || /\.(md|mdx)$/i.test(path);
+}
+
+function ArtifactFilePreview({ threadId, path, api }: { threadId: string; path: string; api: WorkspaceApi }) {
+	const [state, setState] = useState<
+		| { status: "loading" }
+		| { status: "ready"; file: WorkspaceFileView }
+		| { status: "error"; code?: string; message: string }
+	>({ status: "loading" });
+	const [showSource, setShowSource] = useState(false);
+
+	useEffect(() => {
+		let alive = true;
+		setState({ status: "loading" });
+		api.file(threadId, path)
+			.then((file) => {
+				if (alive) setState({ status: "ready", file });
+			})
+			.catch((error: unknown) => {
+				if (!alive) return;
+				setState({
+					status: "error",
+					code: (error as { code?: string }).code,
+					message: error instanceof Error ? error.message : "读取文件失败",
+				});
+			});
+		return () => {
+			alive = false;
+		};
+	}, [api, threadId, path]);
+
+	if (state.status === "loading") {
+		return <p className="st-workspace-note">正在读取 {path}…</p>;
+	}
+	if (state.status === "error") {
+		if (state.code === "binary_file") {
+			return <p className="st-workspace-empty">此文件为二进制，暂不支持预览。</p>;
+		}
+		if (state.code === "file_too_large") {
+			return <p className="st-workspace-empty">文件过大，暂不支持预览。</p>;
+		}
+		return <p className="st-workspace-error">读取文件失败：{state.message}</p>;
+	}
+	const { file } = state;
+	if (file.mime.startsWith("image/")) {
+		return <img className="st-workspace-image" src={api.rawUrl(threadId, path)} alt={path} />;
+	}
+	if (file.content === "") {
+		return <p className="st-workspace-empty">文件为空。</p>;
+	}
+	const markdown = isMarkdownFile(path, file.mime);
+	if (markdown && !showSource) {
+		return (
+			<div className="st-artifact-preview">
+				<button type="button" className="st-artifact-action" onClick={() => setShowSource(true)}>
+					<Icon name="code" size={12} />
+					源码
+				</button>
+				<div className="st-workspace-markdown">
+					<MessageContent content={file.content} />
+				</div>
+			</div>
+		);
+	}
+	return (
+		<div className="st-artifact-preview">
+			{markdown ? (
+				<button type="button" className="st-artifact-action" onClick={() => setShowSource(false)}>
+					<Icon name="file" size={12} />
+					预览
+				</button>
+			) : null}
+			<pre className="st-artifact-code">
+				<code>{file.content}</code>
+			</pre>
 		</div>
 	);
 }

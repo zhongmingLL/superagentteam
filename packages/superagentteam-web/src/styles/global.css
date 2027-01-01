@@ -7730,7 +7730,42 @@ svg {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
+	gap: 2px;
+	margin-left: -6px;
+}
+
+.st-artifact-action {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 6px;
+	border: 0;
+	border-radius: var(--st-radius-sm);
+	background: transparent;
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+	line-height: 1.4;
+	cursor: pointer;
+	transition: background 120ms ease, color 120ms ease;
+}
+
+.st-artifact-action:hover {
+	background: var(--st-surface-2);
+	color: var(--st-ink);
+}
+
+.st-artifact-preview {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
 	gap: 6px;
+	min-width: 0;
+}
+
+.st-artifact-preview > .st-workspace-markdown,
+.st-artifact-preview > .st-artifact-code,
+.st-artifact-preview > .st-workspace-image {
+	width: 100%;
 }
 
 /* F059: invocation trajectory tab */
@@ -14771,10 +14806,40 @@ a.st-mission-card:hover {
 }
 
 .st-workspace-commit-files {
-	padding: 6px 8px;
+	padding: 8px 10px;
+	margin: 0 0 6px;
 	border: 1px solid var(--st-hairline);
 	border-radius: var(--st-radius-md);
 	background: var(--st-surface-2);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.st-workspace-commit-row {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.st-workspace-commit-chevron {
+	flex: none;
+	margin: 4px 0 0 auto;
+	color: var(--st-muted);
+	transition: transform 120ms ease;
+}
+
+.st-workspace-commit-row.is-expanded .st-workspace-commit-chevron {
+	transform: rotate(90deg);
+}
+
+.st-workspace-commit-diff {
+	min-width: 0;
+	max-height: 340px;
+	overflow: auto;
+	border-top: 1px solid var(--st-hairline);
+	padding-top: 8px;
 }
 
 /* --- 变更 / commit file rows --- */

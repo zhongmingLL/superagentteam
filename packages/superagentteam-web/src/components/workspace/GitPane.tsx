@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { Icon } from "@/components/ui/Icon";
+import { DiffViewer } from "@/components/workspace/DiffViewer";
 import {
 	type WorkspaceApi,
 	type WorkspaceGitCommitView,
@@ -61,9 +63,13 @@ export function GitPane({ threadId, api = workspaceApi }: { threadId: string; ap
 	const [commits, setCommits] = useState<WorkspaceGitCommitView[]>([]);
 	const [selectedHash, setSelectedHash] = useState<string | null>(null);
 	const [shownFiles, setShownFiles] = useState<Array<{ path: string; summary: string }>>([]);
+	const [shownDiff, setShownDiff] = useState("");
+	const [showTruncated, setShowTruncated] = useState(false);
+	const [showError, setShowError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [loadingShow, setLoadingShow] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const showRequestRef = useRef(0);
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -75,8 +81,12 @@ export function GitPane({ threadId, api = workspaceApi }: { threadId: string; ap
 			]);
 			setStatus(statusView);
 			setCommits(logView.commits);
+			showRequestRef.current += 1;
 			setSelectedHash(null);
 			setShownFiles([]);
+			setShownDiff("");
+			setShowTruncated(false);
+			setShowError(null);
 		} catch (loadError) {
 			setError(errorMessage(loadError));
 		} finally {
@@ -90,15 +100,35 @@ export function GitPane({ threadId, api = workspaceApi }: { threadId: string; ap
 
 	const showCommit = async (hash: string) => {
 		if (!api) return;
+		if (selectedHash === hash) {
+			showRequestRef.current += 1;
+			setSelectedHash(null);
+			setShownFiles([]);
+			setShownDiff("");
+			setShowTruncated(false);
+			setShowError(null);
+			setLoadingShow(false);
+			return;
+		}
+		const request = showRequestRef.current + 1;
+		showRequestRef.current = request;
 		setSelectedHash(hash);
+		setShownFiles([]);
+		setShownDiff("");
+		setShowTruncated(false);
+		setShowError(null);
 		setLoadingShow(true);
 		try {
 			const view = await api.gitShow(threadId, hash);
+			if (showRequestRef.current !== request) return;
 			setShownFiles(view.files);
-		} catch {
-			setShownFiles([]);
+			setShownDiff(view.diff ?? "");
+			setShowTruncated(view.truncated ?? false);
+		} catch (showFailure) {
+			if (showRequestRef.current !== request) return;
+			setShowError(errorMessage(showFailure));
 		} finally {
-			setLoadingShow(false);
+			if (showRequestRef.current === request) setLoadingShow(false);
 		}
 	};
 
@@ -152,43 +182,62 @@ export function GitPane({ threadId, api = workspaceApi }: { threadId: string; ap
 					<p className="st-workspace-empty">没有提交记录。</p>
 				) : (
 					<ul className="st-workspace-commit-list">
-						{commits.map((commit) => (
-							<li key={commit.hash}>
-								<button
-									type="button"
-									className={`st-workspace-commit-item${selectedHash === commit.hash ? " is-active" : ""}`}
-									onClick={() => void showCommit(commit.hash)}
-								>
-									<code className="st-workspace-commit-short">{commit.short}</code>
-									<span className="st-workspace-commit-main">
-										<span className="st-workspace-commit-subject">{commit.subject}</span>
-										<span className="st-workspace-commit-meta">
-											{commit.author} · {formatRelative(Date.parse(commit.date) || 0)}
+						{commits.map((commit) => {
+							const expanded = selectedHash === commit.hash;
+							return (
+								<li key={commit.hash} className={`st-workspace-commit-row${expanded ? " is-expanded" : ""}`}>
+									<button
+										type="button"
+										className={`st-workspace-commit-item${expanded ? " is-active" : ""}`}
+										aria-expanded={expanded}
+										onClick={() => void showCommit(commit.hash)}
+									>
+										<code className="st-workspace-commit-short">{commit.short}</code>
+										<span className="st-workspace-commit-main">
+											<span className="st-workspace-commit-subject">{commit.subject}</span>
+											<span className="st-workspace-commit-meta">
+												{commit.author} · {formatRelative(Date.parse(commit.date) || 0)}
+											</span>
 										</span>
-									</span>
-								</button>
-							</li>
-						))}
+										<Icon name="chevron" size={12} className="st-workspace-commit-chevron" />
+									</button>
+									{expanded ? (
+										<div className="st-workspace-commit-files">
+											{loadingShow ? (
+												<p className="st-workspace-note">正在读取提交…</p>
+											) : showError ? (
+												<p className="st-workspace-error">{showError}</p>
+											) : (
+												<>
+													{shownFiles.length === 0 ? (
+														<p className="st-workspace-empty">该提交没有文件改动。</p>
+													) : (
+														<ul className="st-workspace-changed-list">
+															{shownFiles.map((file) => (
+																<li key={file.path} className="st-workspace-changed-item is-static">
+																	<span className="st-workspace-changed-path">{file.path}</span>
+																	<span className="st-workspace-changed-summary">{file.summary}</span>
+																</li>
+															))}
+														</ul>
+													)}
+													{shownDiff !== "" ? (
+														<div className="st-workspace-commit-diff">
+															<DiffViewer diff={shownDiff} />
+														</div>
+													) : null}
+													{showTruncated ? (
+														<p className="st-workspace-note">提交 diff 较大，仅显示前 256 KB。</p>
+													) : null}
+												</>
+											)}
+										</div>
+									) : null}
+								</li>
+							);
+						})}
 					</ul>
 				)}
-				{selectedHash ? (
-					<div className="st-workspace-commit-files">
-						{loadingShow ? (
-							<p className="st-workspace-note">正在读取提交…</p>
-						) : shownFiles.length === 0 ? (
-							<p className="st-workspace-empty">该提交没有文件摘录。</p>
-						) : (
-							<ul className="st-workspace-changed-list">
-								{shownFiles.map((file) => (
-									<li key={file.path} className="st-workspace-changed-item is-static">
-										<span className="st-workspace-changed-path">{file.path}</span>
-										<span className="st-workspace-changed-summary">{file.summary}</span>
-									</li>
-								))}
-							</ul>
-						)}
-					</div>
-				) : null}
 			</div>
 		</section>
 	);

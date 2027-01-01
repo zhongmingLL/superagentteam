@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -217,6 +217,16 @@ export const SOP_DEFINITIONS = {
         "predicate": {
           "type": "manual_only",
           "reason": "拍板是否以 interactive rich block 呈现是消息形态判断；v1 由 operator / reviewer 对照 thread 消息人工核对（见 superagentteam-decision 拍板流程）。"
+        }
+      },
+      {
+        "id": "kickoff-frontend-html-design-mockup",
+        "stage": "kickoff",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "前端设计稿是否基于 HTML 并截图交 operator review 是设计证据判断；v1 由 operator / reviewer 人工核对。"
         }
       },
       {
@@ -656,6 +666,16 @@ export const SOP_DEFINITIONS = {
         }
       },
       {
+        "id": "completion-acceptance-frontend-e2e-evidence",
+        "stage": "completion",
+        "kind": "hard_rule",
+        "severity": "blocker",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "端到端体验与截图 / 录屏证据是否呈交 operator 是验收证据判断；v1 由 operator / reviewer 人工核对。"
+        }
+      },
+      {
         "id": "acceptance-main-live",
         "stage": "completion",
         "kind": "hard_rule",
@@ -716,7 +736,7 @@ export const SOP_DEFINITIONS = {
         }
       }
     ],
-    "revision": "fc0c4e1d4669df540bfae55f283aadb08126db2302ed5ca207eae3aa92b967b8"
+    "revision": "1dd30836cba8bb5d344f1896aff7b3a11669d0a8a3e053709afca444555bcb23"
   }
 } as const;
 

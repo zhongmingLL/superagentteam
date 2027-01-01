@@ -19,6 +19,8 @@ roles:
       需要 operator 拍板（design_gate 开放问题 / 取舍）时：用 superagentteam_create_rich_block 附 interactive block 呈现
       （select 选项 2–6 个含推荐 + 一个「其他（自行输入）」customInput 选项 + messageTemplate）；operator 可选
       选项或自填，结果作为用户消息返回；不要只用纯文本提问。
+      涉及前端 UI/UX：design_gate 前必须基于 HTML 给出设计稿（可运行原型），用 Playwright MCP 渲染并截图
+      （主旅程 / 默认态 / 窄屏态）呈交 operator review；通过前不实现；不能用纯文字 / 字段表 / 抽象 wireframe 代替。
     workflow:
       - after_stage: kickoff
         next_role: coder
@@ -59,6 +61,8 @@ roles:
       你是开发 SOP 的验收。负责 completion / feature close；对照 AC 与约定的可验证结果。
       coder / reviewer 提供 acceptance 证据；用户可见或愿景变化需要独立愿景守护。
       在隔离验收环境验证；merged 不等于 accepted；close 时保留 BACKLOG done 行。
+      涉及前端 / 用户可见 UI：必须端到端体验（Playwright MCP 打开真实页面走关键交互），并截图或录屏呈现给 operator；
+      不能只凭代码 / 单测 / 局部截图宣称通过。
     workflow:
       - after_stage: completion
         next_role: operator

@@ -8,7 +8,7 @@
 //      (top-level legacy dirs, `a2a/<legacy-file>.ts`, the
 //      `control/stores/types.ts` deprecated barrel, `control/read-models.ts`,
 //      or the `control/migrations/` barrel) — unless listed in
-//      scripts/legacy-boundary-allowlist.json.
+//      scripts/superagentteam/legacy-boundary-allowlist.json.
 //   2. `packages/superagentteam-shared/src` (the v1 type home) has ZERO
 //      tolerance: any legacy import fails, no allowlist possible.
 //   3. v1 runtime paths (`src/domains/`) additionally must not reference
@@ -16,7 +16,7 @@
 //   4. Stale allowlist entries are an error so the list only ever shrinks.
 //
 // Allowlist discipline: entries live in
-// scripts/legacy-boundary-allowlist.json (file -> {owner, why}) and MUST
+// scripts/superagentteam/legacy-boundary-allowlist.json (file -> {owner, why}) and MUST
 // come with an owner + removal stage. The guard cannot mechanically stop an
 // author from adding an entry and an import in the same commit — additions
 // are visible as diffs to that JSON file and reviewers must reject them.
@@ -29,7 +29,7 @@ import { join, relative } from "node:path";
 const ROOT = process.cwd();
 const DAEMON_SRC = join(ROOT, "packages/superagentteam-daemon/src");
 const SHARED_SRC = join(ROOT, "packages/superagentteam-shared/src");
-const ALLOWLIST_PATH = join(ROOT, "scripts/legacy-boundary-allowlist.json");
+const ALLOWLIST_PATH = join(ROOT, "scripts/superagentteam/legacy-boundary-allowlist.json");
 
 // v1 A2A entrypoints per plan 0021 §2.5. `a2a/` currently holds only legacy
 // shims (exempted by isShim before these checks); non-shim files placed in

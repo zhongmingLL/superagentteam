@@ -75,7 +75,7 @@ source_decision: "operator 2027-01-01：1）SOP feature 开发要补契约任务
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
-- B: `scripts/sop-definitions.test.mjs` + daemon `f089-sop-turn-plan` / `f121-sop-rule-eval` / `f107-workflow-board`
+- B: `scripts/superagentteam/sop-definitions.test.mjs` + daemon `f089-sop-turn-plan` / `f121-sop-rule-eval` / `f107-workflow-board`
 - U: `packages/superagentteam-web/test/f142-task-ui.test.tsx`（+ 既有 `tasks-pane` / `tasks-page` 回归）
 - P: 部署后 Playwright 真实页面（thread 任务面 + /tasks）+ 截图
 

@@ -12,7 +12,7 @@ const DOC_PATTERNS = [
 	/^CLAUDE\.md$/,
 ];
 
-const SUPERAGENTTEAM_PATTERN = /^packages\/superagentteam-[^/]+\//;
+const SUPERAGENTTEAM_PATTERN = /^(?:packages\/superagentteam-[^/]+\/|scripts\/superagentteam\/)/;
 
 export function classify(paths) {
 	const files = paths.map((path) => path.trim()).filter(Boolean);

@@ -27,11 +27,11 @@ Clowder 45 hooks、不改 pi kernel、不新增状态机。
 
 ### W1 — machine definition invariants
 
-- `scripts/sop-definitions-lib.mjs` 编译 `gateOperatorHardGates`（从 gate
+- `scripts/superagentteam/sop-definitions-lib.mjs` 编译 `gateOperatorHardGates`（从 gate
   `operator_hard_gates` 派生，按 gate id 排序；空 gate 不输出）。
 - `npm run gen:sop-definitions` 更新
   `packages/superagentteam-shared/src/types/sop-definition.generated.ts`。
-- 更新 `scripts/sop-definitions-lib.test.mjs` 或既有校验测试，验证 determinism。
+- 更新 `scripts/superagentteam/sop-definitions-lib.test.mjs` 或既有校验测试，验证 determinism。
 
 ### W2 — SOP L0 context
 

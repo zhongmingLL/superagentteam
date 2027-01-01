@@ -68,7 +68,7 @@ assets/
 - 新增 `docs/architecture/0024-prompt-assets.md`：资产总表（路径 / 层 / 加载者 /
   注入时机 / 校验）、模板变量表、与 Clowder `assets/` 对照、新增资产 checklist。
 - 新增 `assets/README.md` 作为目录入口，指向 0024。
-- 新增 `scripts/check-prompt-assets.mjs`（接入 `npm run check`）：
+- 新增 `scripts/superagentteam/check-prompt-assets.mjs`（接入 `npm run check`）：
   - `assets/l0/*.md` 全部存在且被 0024 总表收录；
   - `assets/sop-assets/<slug>/workflow-triggers.yaml` 与 `sop-definitions` 对齐且被总表收录；
   - 模板占位符格式合法。
@@ -116,7 +116,7 @@ assets/
 - 落地：
   - `assets/` 统一根：`sop-assets/develop-sop/workflow-triggers.yaml` → `assets/sop-assets/develop-sop/workflow-triggers.yaml`；daemon/scripts/tests/活跃文档同步。
   - `assets/l0/` 9 个模板（`identity/profile/role/sop-role/sop-participant/sop-thread/sop-stage/a2a/governance.md`）；`builder.ts` 支持 `{{?VAR}}` 可选行、`templateRoot` option、`L0_TEMPLATE_FILES` / `L0_TEMPLATE_VARIABLES`；daemon build 不再拷贝模板。
-  - 新增 `docs/architecture/0024-prompt-assets.md`（资产总表 + 变量表 + Clowder 对照 + checklist）、`assets/README.md`、`scripts/check-prompt-assets.mjs`（接入 `npm run check`）、`f094-prompt-assets.test.ts`（golden L0 字节 + 占位符白名单 + 可选行 + templateRoot + 总表覆盖 + 迁移断言）。
+  - 新增 `docs/architecture/0024-prompt-assets.md`（资产总表 + 变量表 + Clowder 对照 + checklist）、`assets/README.md`、`scripts/superagentteam/check-prompt-assets.mjs`（接入 `npm run check`）、`f094-prompt-assets.test.ts`（golden L0 字节 + 占位符白名单 + 可选行 + templateRoot + 总表覆盖 + 迁移断言）。
   - 0022 §2.8.3/§2.8.5、0023 L0 行、F091 模板注记、clowder 映射、`docs/sop/develop-sop.md`、`sop-definitions/README.md` + `develop-sop.yaml` 注释、README/BACKLOG 同步。
 - 验证：
   - targeted 6 files / 73 tests（`f094-prompt-assets` 6、`f091-system-prompt`、`f089-sop-turn-plan`、`f089-sop-runtime`（real worker）、`f093-turn-context-pipeline`、`f018-r2-session-history` golden）；daemon full 137 files / 866 passed（5 skipped）。

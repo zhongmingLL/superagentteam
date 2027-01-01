@@ -18,7 +18,7 @@ related_features: [codeteam/F017, codeteam/F018]
 
 > **F032.2 删除完成（2026-11-24）：** `src/legacy/task-first/`、旧 path shim、
 > control stores、eval/policy/review/merge/gates/sop/scheduling 等可执行代码已从
-> main 删除；`scripts/legacy-boundary-allowlist.json` 为空。本文剩余表格只作
+> main 删除；`scripts/superagentteam/legacy-boundary-allowlist.json` 为空。本文剩余表格只作
 > 历史索引，不再对应仓库中的可执行文件；恢复代码只能从
 > `archive/task-first-v1` tag 取回。
 

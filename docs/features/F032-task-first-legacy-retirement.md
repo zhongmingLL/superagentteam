@@ -17,7 +17,7 @@ source_decision: "operator 2026-11-24: `--engine legacy` / 旧 control.db 没有
 
 F018 v1 已经是 thread-first A2A runtime，默认入口不再依赖 Task/Run/Handoff。
 但仓库仍保留约 88 个文件的 `src/legacy/task-first/`、旧 path shim、legacy tests、
-`scripts/legacy-boundary-allowlist.json` 的大量条目，以及 `--engine legacy` /
+`scripts/superagentteam/legacy-boundary-allowlist.json` 的大量条目，以及 `--engine legacy` /
 legacy control-plane 入口。operator 已确认：**没有真实 legacy 使用或 control.db
 数据需要读取**。
 
@@ -29,7 +29,7 @@ legacy control-plane 入口。operator 已确认：**没有真实 legacy 使用�
 
 - `packages/superagentteam-daemon/src/legacy/task-first/`：约 88 文件 / 800K。
 - `docs/legacy/task-first/`：约 40K，历史 archive。
-- `scripts/legacy-boundary-allowlist.json`：仍有大量旧文件/shim 条目。
+- `scripts/superagentteam/legacy-boundary-allowlist.json`：仍有大量旧文件/shim 条目。
 - 默认 A2A runtime 不读 legacy；但 `thread --engine legacy`、legacy control-plane
   option、旧 CLI commands/tests 仍可达。
 - F018 v1 的 thread-first 口径见 `docs/architecture/0005-thread-first-runtime.md`；
@@ -62,7 +62,7 @@ legacy control-plane 入口。operator 已确认：**没有真实 legacy 使用�
 ### F032.2 删除运行时
 
 - 删除 `src/legacy/task-first/`、旧 path shim、legacy-only tests/fixtures。
-- 清空 `scripts/legacy-boundary-allowlist.json` 中不再需要的条目；保留 v1 仍需的
+- 清空 `scripts/superagentteam/legacy-boundary-allowlist.json` 中不再需要的条目；保留 v1 仍需的
   guard 配置（若有）。
 - 删除仅服务 legacy 的 index/barrel exports。
 

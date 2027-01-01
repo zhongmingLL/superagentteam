@@ -46,14 +46,14 @@ related_features: [superagentteam/F111, superagentteam/F089, superagentteam/F093
 
 ## 4. 验证
 
-- `node scripts/check-sop-doc-sync.mjs`、`node --test scripts/check-sop-doc-sync.test.mjs`。
+- `node scripts/superagentteam/check-sop-doc-sync.mjs`、`node --test scripts/superagentteam/check-sop-doc-sync.test.mjs`。
 - daemon 定向：`f111-sop-observability` + `f059` + `f089` + `f093` + `observability-redaction`。
 - web 定向：`trajectory-pane` + `typography-standard`。
 - 全量：daemon 163 passed | 4 skipped（1074 tests）；web 66 files / 393 tests；pi-adapter 15 passed
   | 1 skipped；skills 18 passed；轨迹 Playwright E2E 5 passed。
 - 静态：`npm run check:doc-index`、`npm run check:sop-definitions`、`npm run check:sop-doc-sync`、
   `npm run check:ts-imports`、`npm run check:daemon-layout`、`npm run check:prompt-assets`、
-  `node scripts/check-legacy-boundary.mjs`、`npm run check:entry-graphs`、`npx biome check`。
+  `node scripts/superagentteam/check-legacy-boundary.mjs`、`npm run check:entry-graphs`、`npx biome check`。
 - 构建：`NODE_ENV=development npm run build:offline`、根 `npx tsc --noEmit`。
 - review / merge 后：PR CI、全量 daemon/web 回归、runtime 部署与 closeout 记录。
 

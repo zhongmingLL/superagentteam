@@ -45,7 +45,7 @@ reviewed HEAD `e7b27af5b`；墨墨非作者 approve；GitHub CI 5/5 绿。F037 �
 | `NODE_ENV=development npm test --workspace @superagentteam/web` | 109 passed（25 files） |
 | `npm run typecheck --workspace @superagentteam/web` | pass |
 | `npm run build --workspace @superagentteam/web` | pass |
-| `node scripts/check-doc-index.mjs` | 47 feature docs / 37 BACKLOG rows |
+| `node scripts/superagentteam/check-doc-index.mjs` | 47 feature docs / 37 BACKLOG rows |
 | 隔离栈状态检查（write-path smoke） | running + ok |
 
 ## 执行矩阵

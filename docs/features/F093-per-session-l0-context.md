@@ -146,7 +146,7 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
   prompt 通道；没有安全 account 时记录 known-gap，不用 mock 冒充 P 层。
 
 > U 层在“用户能在 Hub 看见/操作”时必填；`n/a` 必须写 reason。
-> 机器门禁见 `scripts/check-e2e-trigger.mjs`。
+> 机器门禁见 `scripts/superagentteam/check-e2e-trigger.mjs`。
 
 ## Test design
 
@@ -194,7 +194,7 @@ allowlist 与 thread-first A2A。SAT 应当做的是 **per `(thread, agent)` ses
 - 工位：`/home/ming/agent/codeteam-f093`，分支 `feat/f093-l0-session-context`，
   基于 `origin/superagentteam-work` @ `de1198869`。
 - 代码：
-  - `scripts/sop-definitions-lib.mjs` 编译/校验 `gateOperatorHardGates`，生成
+  - `scripts/superagentteam/sop-definitions-lib.mjs` 编译/校验 `gateOperatorHardGates`，生成
     `packages/superagentteam-shared/src/types/sop-definition.generated.ts`。
   - `system-prompt/builder.ts` 增加 identity handles / agent profile / active
     SOP role + invariants / thread SOP anchor；保留 A2A / governance / stage

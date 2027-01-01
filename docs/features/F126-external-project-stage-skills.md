@@ -73,7 +73,7 @@ target `superagentteam-work`」）的冲突指令，dogfood 会把已知硬编�
 8. **`superagentteam-feat-lifecycle`**：保留 `artifacts.model=sat-feature-index` 默认（F123.2），
    增加 `artifacts.model=external|none` 显式 opt-out 时按项目原生 issue/doc 约定，不强制 SAT
    feature doc / BACKLOG。
-9. **守卫测试**：新增 `scripts/external-project-skills.test.mjs`，锁定关键 stage skills 的项目
+9. **守卫测试**：新增 `scripts/superagentteam/external-project-skills.test.mjs`，锁定关键 stage skills 的项目
    profile / AGENTS 边界与 worktree / merge-gate / console-dev / feat-lifecycle 条件化语义。
 
 ### 明确不做（F126 非目标）
@@ -115,13 +115,13 @@ target `superagentteam-work`」）的冲突指令，dogfood 会把已知硬编�
   外部项目不被强制 SAT Console 路径与四道门。
 - [x] AC-5：`superagentteam-feat-lifecycle` 保留 F123.2 默认 `sat-feature-index`，`external|none`
   opt-out 时按项目原生文档约定。
-- [x] AC-6：`scripts/external-project-skills.test.mjs` 通过；`check:sop-doc-sync`、`check:sop-definitions`、
+- [x] AC-6：`scripts/superagentteam/external-project-skills.test.mjs` 通过；`check:sop-doc-sync`、`check:sop-definitions`、
   `npm run test:scripts`、`NODE_ENV=development npm run build:offline` 通过。
 - [x] AC-7：非作者 review / merge / post-merge CI / 隔离 dogfood 栈构建验证通过；closeout 文档同步。
 
 ## AC-E2E
 
-- B: covered — `scripts/external-project-skills.test.mjs`
+- B: covered — `scripts/superagentteam/external-project-skills.test.mjs`
 - U: n/a — 只改 skill prompt 文本与静态守卫测试，无 Hub Web 变更
 - P: n/a — 无外部 provider / 网络调用变更
 
@@ -146,13 +146,13 @@ target `superagentteam-work`」）的冲突指令，dogfood 会把已知硬编�
 
 - 改动文件：`packages/superagentteam-skills/skills/superagentteam-{worktree,merge-gate,quality-gate,co-creation-docs,console-dev,acceptance,debugging,receive-review,feat-lifecycle}/SKILL.md`、
   `superagentteam-quality-gate/refs/vision-evidence-workflow.md`、`superagentteam-request-review/refs/review-request-template.md`。
-- 新增守卫测试：`scripts/external-project-skills.test.mjs`。
+- 新增守卫测试：`scripts/superagentteam/external-project-skills.test.mjs`。
 - 不改 manifest / catalog / SOP definition / 运行时；skill 内容通过现有 `check:sop-doc-sync` 与
   `npm run test:scripts` 校验。
 
 ## Verification Evidence
 
-- **守卫测试（RED → GREEN）**：`node --test scripts/external-project-skills.test.mjs` — 改 skill 前
+- **守卫测试（RED → GREEN）**：`node --test scripts/superagentteam/external-project-skills.test.mjs` — 改 skill 前
   6/6 fail；改后 6/6 pass（project profile / AGENTS 边界、worktree 四模式、merge-gate local-only /
   `vcs.defaultBranch` / 项目原生、quality / co-creation-docs default branch、console-dev 范围、
   feat-lifecycle opt-out）。

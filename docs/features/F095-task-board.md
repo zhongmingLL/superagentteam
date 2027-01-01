@@ -176,7 +176,7 @@ interface TaskItem {
   - daemon：migration 020 `tasks`；`domains/tasks/{store,service,errors}.ts`；A2A 工具 `create_task` / `update_task` / `list_tasks`（surface + allowlist + control dispatch + loop guard：`list_tasks` non-substantive）；`api/routes/tasks.ts` + `api/browser.ts`（`GET/POST /api/threads/:id/tasks`、`PATCH /api/threads/:id/tasks/:taskId`）；change topic `tasks`。
   - schedule link（F095.3）：`message_wake.taskId`（同 thread 校验）→ fire 时消息附 `关联任务：…` + `extra.taskRef`；`list_tasks` 返回 `linkedTriggers` 投影；Task done 不自动改 trigger（F095.10 起改为自动暂停）；`propose_schedule` / operator API 支持 taskId。
   - web：`domains/tasks/{api,store}.ts`、`components/tasks/TasksPane.tsx`、RightRail `tasks` surface 接入（移除 placeholder）；ThreadPage 按 `tasks` topic 刷新。
-  - guard：`scripts/check-legacy-boundary.mjs` 将 `tasks` 移出冻结表名（F095 thread-scoped 工作项，非 task-first；其它 legacy 表/工具禁令不变），并更新自测样例。
+  - guard：`scripts/superagentteam/check-legacy-boundary.mjs` 将 `tasks` 移出冻结表名（F095 thread-scoped 工作项，非 task-first；其它 legacy 表/工具禁令不变），并更新自测样例。
   - 文档：F095 spec/plan（`docs/plans/0074-f095-task-board.md`）、DP-F095 decided、F089 缺口表 P0 #1 勾选、0005 工具表、F086 互链、BACKLOG、docs/README。
 - 验证：完整证据见 `docs/reports/2026-12-15-f095-task-board-implementation.md`。
   - daemon：`f095-task-board` 8 + `f095-task-api` 2 + 受影响回归（migration/schema/f018/f037/f094/f086/f090）；daemon 全量见 PR 记录。

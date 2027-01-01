@@ -116,7 +116,7 @@ source_decision: "operator 2027-01-01：F-19 对齐 Clowder thread preferred tar
   （`listRecentUserMessages`）、`domains/sop-platform/sop-role-selection.ts`
   （lead role 来自 SOP definition）、`api/routes/threads.ts`（绑定要求 lead role）、
   `superagentteam-shared`（`resolveSopLeadRole` / `Messages.extra` /
-  `SopDefinition.leadRole`）、`scripts/sop-definitions-lib.mjs` + `develop-sop.yaml`
+  `SopDefinition.leadRole`）、`scripts/superagentteam/sop-definitions-lib.mjs` + `develop-sop.yaml`
   （`lead_role: architect`，version 0.15.0）+ 重生成 `sop-definition.generated.ts`。
 - TDD：`f138-implicit-target-priority.test.ts` RED（10 failed / 2 passed）→ GREEN
   （12/12）。

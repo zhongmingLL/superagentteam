@@ -129,7 +129,7 @@ F018 v1 没有这些表。W8 Phase A 必须先回答：
 
 - `packages/superagentteam-daemon/src/legacy/task-first/` 约 88 个文件 / 800K；
 - `docs/legacy/task-first/` 约 40K；
-- `scripts/legacy-boundary-allowlist.json` 仍有大量 v1-adjacent 旧文件与 shim；
+- `scripts/superagentteam/legacy-boundary-allowlist.json` 仍有大量 v1-adjacent 旧文件与 shim；
 - 默认 A2A runtime 不使用 legacy，但 `--engine legacy` / legacy control-plane 入口仍在；
 - legacy gate/SOP 测试仍直接 import legacy。
 

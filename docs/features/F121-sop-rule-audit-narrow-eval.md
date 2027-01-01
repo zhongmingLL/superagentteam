@@ -102,18 +102,18 @@ SOP 求值消费。F121 先把这个最小闭环做成，其余规则诚实降�
 
 - B: covered — `packages/superagentteam-daemon/test/f121-sop-rule-eval.test.ts`（规则分布 /
   tool isError / trace 提取 / evaluator 三态与 manual 省略 / get_workflow_sop 集成）；
-  schema 负例在 `scripts/sop-definitions.test.mjs`。
+  schema 负例在 `scripts/superagentteam/sop-definitions.test.mjs`。
 - U: n/a — 不改 Hub Web；读模型经既有 A2A tool JSON 返回。
 - P: n/a — 无外部 provider / 网络调用。
 
 ## Implementation Notes (2026-12-24)
 
-- 定义 / schema / codegen：`sop-definitions/develop-sop.yaml`、`scripts/sop-definitions-lib.mjs`、
+- 定义 / schema / codegen：`sop-definitions/develop-sop.yaml`、`scripts/superagentteam/sop-definitions-lib.mjs`、
   `packages/superagentteam-shared/src/types/sop-definition.generated.ts`。
 - 执行证据：`StoredToolEvent.isError`（shared types + `ResponseEventSink`）。
 - 窄求值：`packages/superagentteam-daemon/src/domains/sop-platform/sop-rule-eval.ts`。
 - Consumer：`getWorkflowSop` 返回 advisory `ruleEvaluation`；tool description / guideline 同步。
-- 测试：`scripts/sop-definitions.test.mjs` + `packages/superagentteam-daemon/test/f121-sop-rule-eval.test.ts`。
+- 测试：`scripts/superagentteam/sop-definitions.test.mjs` + `packages/superagentteam-daemon/test/f121-sop-rule-eval.test.ts`。
 
 ### Closeout Evidence
 
@@ -124,7 +124,7 @@ SOP 求值消费。F121 先把这个最小闭环做成，其余规则诚实降�
   16:19 UTC。
 - **CI**：PR #609 CI run `51377773204` 全绿（7/7）；post-merge push CI run `51379928486`
   success。
-- **本地验证**：`node --test scripts/sop-definitions.test.mjs` 28/28；targeted vitest 4 files /
+- **本地验证**：`node --test scripts/superagentteam/sop-definitions.test.mjs` 28/28；targeted vitest 4 files /
   28 tests；daemon 全量 176 files / 1162 tests（5 skipped）；`npm run test:scripts` 120/120；
   `npm run check`、`NODE_ENV=development npm run build:offline`、`check-e2e-trigger` pass。
 - **Runtime 部署**：`f4182885215f`，bootSequence 314；`runtime status --check-write` ok，

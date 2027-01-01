@@ -25,7 +25,7 @@ source_decision: "operator 2026-11-24: no legacy engine/control.db usage or data
 |---|---|
 | `packages/superagentteam-daemon/src/legacy/task-first/` | 88 files / 800K |
 | `docs/legacy/task-first/` | 6 files / 40K |
-| `scripts/legacy-boundary-allowlist.json` | 55 entries |
+| `scripts/superagentteam/legacy-boundary-allowlist.json` | 55 entries |
 | 非 legacy 源码中对 legacy 的 import 引用 | 104 refs / 52 files |
 | 直接 import legacy 的测试 | 3 files |
 
@@ -121,7 +121,7 @@ rg -n 'legacy/task-first|--engine legacy|controlPlane' packages/superagentteam-d
 - `src/legacy/task-first/`、旧 path shim、control stores、dispatch/review/merge/
   gates/sop/scheduling/eval/policy/deployment-wait/custody 已删除。
 - 271 files changed，约 -45.5K 行；legacy-only tests/fixtures 同步删除。
-- `scripts/legacy-boundary-allowlist.json` 清空为 `{}`；boundary guard 通过，
+- `scripts/superagentteam/legacy-boundary-allowlist.json` 清空为 `{}`；boundary guard 通过，
   并加入负向自测（legacy path / retired tool / frozen table）。
 - 保留：`control/errors.ts`（v1 共享 error）、`data-dir.ts`（v1 data dir 解析）、
   Hub disabled legacy route shim。

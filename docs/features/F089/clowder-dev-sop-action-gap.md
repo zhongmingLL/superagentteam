@@ -196,9 +196,9 @@ topics: [sop, clowder-parity, dev-sop, gap-analysis, todo]
 
 2026-12-21 F111 已把 022 与当前代码对齐；以下为对齐结果与唯一残留缺口：
 
-1. **predicate 运行期求值器缺失（F111 时残留）。** F111 时 022 §2.3 口径为：`command_pattern` / `changed_files_require_command` / `git_state_predicate` / `path_exists` 只有 `scripts/sop-definitions-lib.mjs` 的编译期 schema 校验，运行期 evaluator 未实现；`develop-sop.yaml` 当时 50 条规则为 43 `manual_only` / 3 `command_pattern` / 3 `changed_files_require_command` / 1 `git_state_predicate` / 0 `path_exists`。F121 已把口径更新为 49 `manual_only` + 1 条窄求值 `command_pattern`（见 §2.3.1）。
+1. **predicate 运行期求值器缺失（F111 时残留）。** F111 时 022 §2.3 口径为：`command_pattern` / `changed_files_require_command` / `git_state_predicate` / `path_exists` 只有 `scripts/superagentteam/sop-definitions-lib.mjs` 的编译期 schema 校验，运行期 evaluator 未实现；`develop-sop.yaml` 当时 50 条规则为 43 `manual_only` / 3 `command_pattern` / 3 `changed_files_require_command` / 1 `git_state_predicate` / 0 `path_exists`。F121 已把口径更新为 49 `manual_only` + 1 条窄求值 `command_pattern`（见 §2.3.1）。
 2. **SOP 观测读模型 / 事件已补（F111）。** `TrajectoryAgentSummary.sopTrace` 已进入 thread / invocation trajectory；Hub `TrajectoryPane` 展示 SOP scope / role / stage / hashes / skills；`sop.binding_resolved` / `sop.plan_resolved` / `sop.plan_invalid` / `sop.drift_detected` / `sop.rebound` 经既有 `A2ALog` 写本地 JSONL 日志（strict allowlist）。
-3. **`check:sop-doc-sync` 已实现（F111）。** `scripts/check-sop-doc-sync.mjs` 已加入 `npm run check`，校验 `docs/sop/develop-sop.md` 覆盖 YAML stages、gate id 与 catalog skill token；语义一致性仍交 review。
+3. **`check:sop-doc-sync` 已实现（F111）。** `scripts/superagentteam/check-sop-doc-sync.mjs` 已加入 `npm run check`，校验 `docs/sop/develop-sop.md` 覆盖 YAML stages、gate id 与 catalog skill token；语义一致性仍交 review。
 
 ### 2.3.1 F121 规则体检与窄求值（2026-12-24）
 

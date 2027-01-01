@@ -32,12 +32,12 @@ UI 源码变更可以不声明 U 层证据就合入。BUG-F037-006（长 thread 
 
 ## 验收标准
 
-- [x] AC-1：`scripts/check-e2e-trigger.mjs` 根据 diff 和 PR body/labels 校验
+- [x] AC-1：`scripts/superagentteam/check-e2e-trigger.mjs` 根据 diff 和 PR body/labels 校验
       U/B 证据；新增 feature 文档校验 `AC-E2E` B/U/P。
 - [x] AC-2：CI `build-check-test` 在 PR 上运行该门禁；失败阻断合入。
 - [x] AC-3：PR 模板带 `E2E-B/U/P` 机器可读字段；feature 模板带 `AC-E2E` 块。
 - [x] AC-4：0021 增加 U 层准入表与机器门禁说明。
-- [x] AC-5：`scripts/check-e2e-trigger.test.mjs` 覆盖通过/失败/豁免/占位符。
+- [x] AC-5：`scripts/superagentteam/check-e2e-trigger.test.mjs` 覆盖通过/失败/豁免/占位符。
 
 ## AC-E2E
 
@@ -54,8 +54,8 @@ UI 源码变更可以不声明 U 层证据就合入。BUG-F037-006（长 thread 
 
 ## 证据
 
-- 门禁脚本：`scripts/check-e2e-trigger.mjs`
-- 单测：`scripts/check-e2e-trigger.test.mjs`（14 个场景；`npm run test:scripts`
+- 门禁脚本：`scripts/superagentteam/check-e2e-trigger.mjs`
+- 单测：`scripts/superagentteam/check-e2e-trigger.test.mjs`（14 个场景；`npm run test:scripts`
   76/76 通过）
 - PR #304 merged `03117941c`：`parseAttestation` 接受可选缩进与 `-`/`*` bullet，
   并补嵌套列表回归；fail-closed/重复/缺失语义不变。

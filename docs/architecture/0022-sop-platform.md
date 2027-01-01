@@ -124,7 +124,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 | 面 | 当前状态 | 证据 |
 |---|---|---|
 | SOP 文本 | `docs/SOP.md` 是 Clowder 猫猫开发 SAT 的工作 SOP / 迁移源；SAT 人类叙事是 `docs/sop/develop-sop.md`；机器真相是 `sop-definitions/develop-sop.yaml`（v0.13.0：4 roles / 6 stages / 6 gates / 50 rules；F123.2 默认项目局部 Fxxx / BACKLOG / docs，pi-downstream 才套 kernel/upstream 规则） | `docs/SOP.md`、`docs/sop/develop-sop.md`、`sop-definitions/develop-sop.yaml` |
-| SOP 机器定义 | `sop-definitions/develop-sop.yaml` 由 `scripts/sop-definitions-lib.mjs` 校验，生成 `packages/superagentteam-shared/src/types/sop-definition.generated.ts`（`SOP_DEFINITIONS_BY_ID`，含每规则 `rules` 投影）；`check:sop-definitions` / `gen:sop-definitions` 纳入 npm；50 条规则分布为 **49 `manual_only` / 1 `command_pattern` / 0 changed_files / 0 git_state / 0 path_exists** | `sop-definitions/develop-sop.yaml`、`scripts/check-sop-definitions.mjs`、`packages/superagentteam-shared/src/types/sop-definition.generated.ts` |
+| SOP 机器定义 | `sop-definitions/develop-sop.yaml` 由 `scripts/superagentteam/sop-definitions-lib.mjs` 校验，生成 `packages/superagentteam-shared/src/types/sop-definition.generated.ts`（`SOP_DEFINITIONS_BY_ID`，含每规则 `rules` 投影）；`check:sop-definitions` / `gen:sop-definitions` 纳入 npm；50 条规则分布为 **49 `manual_only` / 1 `command_pattern` / 0 changed_files / 0 git_state / 0 path_exists** | `sop-definitions/develop-sop.yaml`、`scripts/superagentteam/check-sop-definitions.mjs`、`packages/superagentteam-shared/src/types/sop-definition.generated.ts` |
 | SOP 规则求值 | F121 窄求值（PR #609 merged `f4182885215f`，runtime bootSequence 314）：`StoredToolEvent.isError` + 最近 200 条 thread 消息的 bash/powershell 命令 trace；`quality-evidence` 在 `get_workflow_sop.ruleEvaluation` 返回 `pass` / `violation` / `unknown`（advisory，不阻断 gate）；其余 49 条保持人工 | `domains/sop-platform/sop-rule-eval.ts`、`domains/a2a/tools/tool-service.ts`、`domains/streaming/sink.ts` |
 | 项目 overlay / 默认治理 | F123.2：解析项目根 `superagentteam.project.yaml`（schema `superagentteam/project-profile@v1`）+ 自动探测 artifacts / commands / worktree / vcs / review；active SOP 绑定 / 首次 dispatch 时默认幂等 bootstrap 治理与 docs（`AGENTS.md` managed block、`BACKLOG.md`、docs 模板）；active SOP 时作为 `project-overlay` 段注入 turn prompt（T14），并随 `get_workflow_sop.projectProfile` 返回；`bootstrap.mode off|manual` / `artifacts.model external|none` 为显式退出 | `domains/sop-platform/project-profile.ts`、`domains/sop-platform/project-bootstrap.ts`、`domains/sop-platform/sop-turn-plan.ts`、`domains/turn-context/hooks.ts`、`domains/a2a/tools/tool-service.ts` |
 | 项目记忆 / 隔离 | F123.2：稳定 projectId（git 逻辑身份 + 子路径；linked worktree 共享、monorepo 子目录分离、同路径换 repo 不复用）；安装自身项目沿用 `dataDir/memory.db`，外部项目 `dataDir/projects/<projectId>/memory.db`；记忆索引根 home=installationRoot checkout、外部=主 checkout（`logicalRoot`）；A2A memory 工具 / T11 cues / API `?projectPath=` / CLI `--project-path` 按项目解析；message / session 索引按项目 thread 过滤 | `domains/workspace/project-identity.ts`、`memory/project-scope.ts`、`memory/tools.ts`、`memory/indexer.ts`、`memory/refresh.ts`、`cli/memory.ts`、`api/routes/memory.ts` |
@@ -134,7 +134,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 | pi-adapter | `resource-loader` 支持 `additionalSkillPaths`；`createAgentSessionWithL0` 支持 `curatedSkillPaths` | `resource-loader.ts`、`session.ts` |
 | L0 / system prompt | F091/F093 在 daemon 侧构建 per-session L0 与 turn-context prompt plan，通过 worker `--append-system-prompt` 注入；F128 起 L0 为中文（身份 / A2A 协作 / 治理 / 角色边界），tool 用法归 per-tool guidelines；pi-adapter 的 `compileL0` 不是当前 A2A daemon 主路径 | `domains/system-prompt/builder.ts`、`domains/turn-context/pipeline.ts`、`domains/workers/pi-spawn.ts` |
 | SOP 运行时状态 | thread-first v1 不恢复 `workflow_sops` / `backlog_items` 状态机；thread `sopBinding` 保存 `sopId@version@revision`、role assignments 与轻量 `bulletin` 告示牌（不是 WorkflowSop）；每轮 trace 落 `turn_executions.sop_trace_json` | `domains/threads/store.ts`、`domains/sop-platform/sop-turn-plan.ts`、`docs/reuse/sop-bulletin.md` |
-| SOP 观测 | F111：`/api/thread-trajectory` 与 `/api/invocation-trajectory` 暴露 `TrajectoryAgentSummary.sopTrace`；Hub `TrajectoryPane` 展示 SOP 摘要与审计块；`sop.binding_resolved` / `sop.plan_resolved` / `sop.plan_invalid` / `sop.drift_detected` / `sop.rebound` 经既有 `A2ALog` 写入本地 JSONL 日志；`check:sop-doc-sync` 校验叙事 stage/gate/skill 引用 | `domains/trajectory/project.ts`、`components/workspace/TrajectoryPane.tsx`、`domains/a2a/routing/route.ts`、`api/routes/threads.ts`、`scripts/check-sop-doc-sync.mjs` |
+| SOP 观测 | F111：`/api/thread-trajectory` 与 `/api/invocation-trajectory` 暴露 `TrajectoryAgentSummary.sopTrace`；Hub `TrajectoryPane` 展示 SOP 摘要与审计块；`sop.binding_resolved` / `sop.plan_resolved` / `sop.plan_invalid` / `sop.drift_detected` / `sop.rebound` 经既有 `A2ALog` 写入本地 JSONL 日志；`check:sop-doc-sync` 校验叙事 stage/gate/skill 引用 | `domains/trajectory/project.ts`、`components/workspace/TrajectoryPane.tsx`、`domains/a2a/routing/route.ts`、`api/routes/threads.ts`、`scripts/superagentteam/check-sop-doc-sync.mjs` |
 | A2A 底座 | thread / invocation / queue / turn / worker / credential / scheduler / hold 已 durable | `0005`、`0019` |
 
 **结论：** SAT 已经具备 thread-first 执行底座、development SOP 机器定义 / 绑定 /
@@ -445,9 +445,9 @@ compliance 报告里计为自动通过。
 9. 禁止 secret-shaped 内容（复用 catalog 的 secret scan）。
 
 > **Secret scan source（F089.2）：** standalone `.mjs` validator 目前在
-> `scripts/sop-definitions-lib.mjs` 保留一份与
+> `scripts/superagentteam/sop-definitions-lib.mjs` 保留一份与
 > `packages/superagentteam-skills/src/catalog.ts` 同步的 `SECRET_PATTERNS`；
-> `scripts/sop-definitions.test.mjs` 用 drift-guard 断言 label / pattern 一致。
+> `scripts/superagentteam/sop-definitions.test.mjs` 用 drift-guard 断言 label / pattern 一致。
 > 等包边界允许时再抽成共享模块。
 10. 规范化后计算 `revision = sha256(canonical_json)`；同内容必须同 revision。
 11. role id 唯一；`lead_role` 与 `stage.required_roles[]` 必须引用存在的 role；

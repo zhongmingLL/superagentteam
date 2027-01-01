@@ -250,7 +250,7 @@ roles:
     model, decision, evidenceRefs, exactRevision, consulted, recordedAt }`；tool
     result 返回 `{ gate, message, replayed }`；同 `piExtToolCallId` 幂等重放。
   - 编译定义新增 `gateAuthorities`（gate → roles + platform authorities），由
-    `scripts/generate-sop-definitions.mjs` 生成。
+    `scripts/superagentteam/generate-sop-definitions.mjs` 生成。
 
 ### Thread 创建时指定主架构师（F092.4 实现）
 

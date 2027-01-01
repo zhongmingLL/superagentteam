@@ -62,7 +62,7 @@ source_decision: "operator 2026-12-21：022 口径对齐 + SOP 可观测"
   它放进 `TrajectoryAgentSummary`；`semantic.ts` 的 detail 也没有透传。
 - `domains/a2a/routing/route.ts` 调用 `sopTurnPlanner`，但除了 `warnings` 外没有
   结构化事件；`api/routes/threads.ts` 绑定/解绑也没有事件。
-- `scripts/sop-definitions-lib.mjs` 只校验 YAML schema；没有运行期 predicate evaluator。
+- `scripts/superagentteam/sop-definitions-lib.mjs` 只校验 YAML schema；没有运行期 predicate evaluator。
 - `docs/sop/develop-sop.md` 与 YAML 的 stage / gate / skill 引用没有机器检查。
 
 ## 3. Scope
@@ -74,7 +74,7 @@ source_decision: "operator 2026-12-21：022 口径对齐 + SOP 可观测"
 - daemon `SopTurnPlan.drift` + 5 类 `sop.*` 生命周期日志（走 `A2ALog`）。
 - observability strict allowlist 放行 SOP 字段。
 - Web `TrajectoryPane` SOP 摘要行 + 审计块（单/多 agent 均可见）。
-- `scripts/check-sop-doc-sync.mjs` + 测试 + 接入 `npm run check`。
+- `scripts/superagentteam/check-sop-doc-sync.mjs` + 测试 + 接入 `npm run check`。
 - 定向验证：daemon 事件/trace、Web 渲染/typography、doc-sync、构建与根 tsc。
 
 ### Out of scope（不在本次宣称完成）
@@ -161,8 +161,8 @@ interface SopTurnPlanDrift {
 
 ## 6. 验证
 
-- `node scripts/check-sop-doc-sync.mjs`：`SOP doc sync OK: 6 stages, 6 gates, 32 catalog skills`。
-- `node --test scripts/check-sop-doc-sync.test.mjs`：3 passed。
+- `node scripts/superagentteam/check-sop-doc-sync.mjs`：`SOP doc sync OK: 6 stages, 6 gates, 32 catalog skills`。
+- `node --test scripts/superagentteam/check-sop-doc-sync.test.mjs`：3 passed。
 - daemon 定向回归（10 files / 53 tests）：`f111-sop-observability`、`f059-trajectory-project`、
   `f059-trajectory-api`、`f089-sop-turn-plan`、`f089-sop-runtime`、`f089-sop-thread-binding`、
   `f089-sop-role-agents`、`f093-turn-context-pipeline`、`f093-agent-roster`、
@@ -218,7 +218,7 @@ interface SopTurnPlanDrift {
   路由并发 `sop.rebound`；`observability/redaction.ts` 扩展 strict allowlist。
 - **Web**：`components/workspace/TrajectoryPane.tsx` 新增 `SopTraceBlock` 与 summary 行；
   `styles/global.css` 新增 `.st-trajectory-sop*` / `.st-trajectory-summary-sop` token 样式。
-- **Scripts**：新增 `scripts/check-sop-doc-sync.mjs`、`scripts/check-sop-doc-sync.test.mjs`；
+- **Scripts**：新增 `scripts/superagentteam/check-sop-doc-sync.mjs`、`scripts/superagentteam/check-sop-doc-sync.test.mjs`；
   `package.json` 增加 `check:sop-doc-sync` 并接入 `npm run check`。
 - **Docs**：本文件、`docs/plans/0094-f111-sop-observability.md`、`BACKLOG.md`、`docs/README.md`、
   `docs/architecture/0022-sop-platform.md`、`docs/features/F089/clowder-dev-sop-action-gap.md`。

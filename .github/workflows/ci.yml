@@ -83,14 +83,14 @@ jobs:
           if [ "${{ github.base_ref }}" = "main" ] && [ "${{ github.head_ref }}" = "superagentteam-work" ]; then
             release_flag="--release"
           fi
-          node scripts/check-e2e-trigger.mjs \
+          node scripts/superagentteam/check-e2e-trigger.mjs \
             --base "${{ github.event.pull_request.base.sha }}" \
             --head "${{ github.event.pull_request.head.sha }}" \
             --body-file "$body_file" \
             $release_flag
 
       - name: Documentation index check
-        run: node scripts/check-doc-index.mjs
+        run: node scripts/superagentteam/check-doc-index.mjs
 
       - name: Docs whitespace check
         if: needs.changes.outputs.mode == 'docs'
@@ -200,7 +200,7 @@ jobs:
       - name: Test (SuperAgentTeam packages)
         if: needs.changes.outputs.mode == 'superagentteam'
         run: |
-          node scripts/check-legacy-boundary.mjs
+          node scripts/superagentteam/check-legacy-boundary.mjs
           npm test --workspace @superagentteam/pi-adapter --workspace @superagentteam/skills --workspace @superagentteam/daemon --workspace @superagentteam/web
 
   build-check-test:

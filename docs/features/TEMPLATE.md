@@ -25,7 +25,7 @@ created: 2026-10-25
 - P: <planned/actual evidence path | n/a — reason>
 
 > U 层在“用户能在 Hub 看见/操作”时必填；`n/a` 必须写 reason。
-> 机器门禁见 `scripts/check-e2e-trigger.mjs`。
+> 机器门禁见 `scripts/superagentteam/check-e2e-trigger.mjs`。
 
 ## Dependencies
 ## Risk

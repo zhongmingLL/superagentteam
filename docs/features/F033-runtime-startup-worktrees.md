@@ -119,7 +119,7 @@ Clowder AI 的启动面已经把这些分清了，F033 借鉴机制而不复制�
 
 ### 2026-11-25 — Phase D script layout & runbook
 
-- runtime launcher 迁到 `scripts/superagentteam/runtime-daemon.mjs`；`scripts/f025-e2e-daemon.mjs` 保留兼容 wrapper；CLI 的 spawn/assertBuilt 指向新路径。
+- runtime launcher 迁到 `scripts/superagentteam/runtime-daemon.mjs`；`scripts/superagentteam/f025-e2e-daemon.mjs` 保留兼容 wrapper；CLI 的 spawn/assertBuilt 指向新路径。
 - port registry/test 迁到 `scripts/superagentteam/`；`check:runtime-ports` 指向新路径。
 - runbook 落 `docs/runbooks/F033-local-runtime.md`：正式入口、runtime/test 布局、env、端口、Windows 3103、故障恢复。
 - Windows proxy 模板 `scripts/superagentteam/windows-proxy.ps1` + WSL bridge `wsl-tcp-bridge.py` + `windows-proxy.mjs check|print`；3103 listener/root/session 实测通过。

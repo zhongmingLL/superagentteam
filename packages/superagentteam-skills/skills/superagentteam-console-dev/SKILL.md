@@ -106,8 +106,9 @@ UI 工作必须打开真实入口。证据写清 URL / 操作 / 结果，并按 
 - `superagentteam-quality-gate`：交付前总门禁；`console-dev` 是前端子门禁。
 - `superagentteam-rich-messaging`：负责 Chat 内结构化产出；`console-dev` 负责 Console
   页面与交互。
-- 设计稿工具与复杂 localhost 预览当前不在 SAT skill surface；需要时按现有
-  `docs/design/` + 真实浏览器 / U 层证据交付，不假装有独立工具。
+- Playwright MCP 已加载：设计稿基于 HTML（可运行原型）+ Playwright MCP 截图（主旅程 / 默认态 /
+  窄屏态）交 operator review；验收端到端体验（Playwright MCP 操作真实页面）+ 截图 / 录屏呈现给
+  operator。设计稿与截图按 `docs/design/` + U 层证据归档。
 
 ## 参考
 

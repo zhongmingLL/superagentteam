@@ -24,7 +24,7 @@ description: >
   风险车道驱动的开发工作流。覆盖需求 / 设计门、计划、代码开发、自检、代码
   review、合入、需求验收与 feature close。Stage 是告示牌车道，不是必须串行
   经过的状态机；按行为、数据、安全、契约、不可逆五轴选择真实需要的车道。
-version: 0.17.0
+version: 0.18.0
 status: active
 extends: base-collaboration
 lead_role: architect
@@ -194,6 +194,12 @@ stages:
         predicate:
           type: manual_only
           reason: 拍板是否以 interactive rich block 呈现是消息形态判断；v1 由 operator / reviewer 对照 thread 消息人工核对（见 superagentteam-decision 拍板流程）。
+      - id: kickoff-frontend-html-design-mockup
+        text: 涉及前端 UI/UX 的 feature：architect 在 design_gate 前必须基于 HTML 给出设计稿（可运行原型），用 Playwright MCP 渲染并截图（主旅程 / 默认态 / 窄屏态）呈交 operator review；不能用纯文字 / 字段表 / 抽象 wireframe 代替；operator review 通过前不实现
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 前端设计稿是否基于 HTML 并截图交 operator review 是设计证据判断；v1 由 operator / reviewer 人工核对。
       - id: kickoff-reuse-card
         text: 复用参考实现前按项目 profile 记录 reuse / intentional divergence；SAT / pi downstream 项目先读 REUSE-MATRIX 与对应 reuse card
         severity: blocker
@@ -512,6 +518,12 @@ stages:
         predicate:
           type: manual_only
           reason: 结果类型不同，但都必须有 fresh 证据；v1 无自动验收器。
+      - id: completion-acceptance-frontend-e2e-evidence
+        text: 涉及前端 / 用户可见 UI 的验收：acceptor 必须端到端体验（Playwright MCP 打开真实页面走关键交互），并截图或录屏呈现给 operator；不能只凭代码、单测或局部截图宣称通过
+        severity: blocker
+        predicate:
+          type: manual_only
+          reason: 端到端体验与截图 / 录屏证据是否呈交 operator 是验收证据判断；v1 由 operator / reviewer 人工核对。
       - id: acceptance-main-live
         text: 区分 implemented / verified locally / merged / live / accepted；不把 merged 当 accepted
         severity: blocker

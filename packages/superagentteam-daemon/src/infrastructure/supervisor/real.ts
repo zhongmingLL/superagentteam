@@ -20,6 +20,24 @@ function stringEnv(env: Readonly<Record<string, string | undefined>>): Record<st
 	return result;
 }
 
+// Per-invocation ownership tokens injected by agent CLI supervisors. The
+// cat-cafe CLI supervisor stamps CAT_CAFE_PROCESS_OWNER_ID on every descendant
+// and terminates env-matching processes when the invocation ends; `detached`
+// does not escape that, so a runtime started from inside an agent session
+// would be stopped (cleanly) seconds after the session exits. The runtime is a
+// long-lived detached service and must never inherit the token.
+const INVOCATION_OWNERSHIP_ENV_KEYS = ["CAT_CAFE_PROCESS_OWNER_ID"] as const;
+
+/** Env for detached runtime daemon/web: process env + runtime.env, minus invocation ownership tokens. */
+export function detachedRuntimeEnv(
+	base: Readonly<Record<string, string | undefined>>,
+	override: Readonly<Record<string, string | undefined>> = {},
+): Record<string, string> {
+	const result = { ...stringEnv(base), ...stringEnv(override) };
+	for (const key of INVOCATION_OWNERSHIP_ENV_KEYS) delete result[key];
+	return result;
+}
+
 export class RealRuntimeSpawner implements RuntimeSpawner {
 	private readonly dataDir: string;
 
@@ -34,8 +52,7 @@ export class RealRuntimeSpawner implements RuntimeSpawner {
 			detached: true,
 			stdio: ["ignore", log.fd, log.fd],
 			env: {
-				...stringEnv(process.env),
-				...stringEnv(input.env),
+				...detachedRuntimeEnv(process.env, input.env),
 				SUPERAGENTTEAM_E2E_DATA_DIR: input.dataDir,
 				SUPERAGENTTEAM_E2E_PORT: String(input.port),
 				SUPERAGENTTEAM_HUB_ORIGIN: input.hubOrigin,
@@ -62,20 +79,15 @@ export class RealRuntimeSpawner implements RuntimeSpawner {
 			mode === "preview"
 				? ["preview", "--host", "0.0.0.0", "--port", String(input.webPort), "--strictPort"]
 				: ["--host", "0.0.0.0", "--port", String(input.webPort), "--strictPort"];
-		const child = spawn(
-			process.execPath,
-			[join(input.worktree, "node_modules", ".bin", "vite"), ...viteArgs],
-			{
-				cwd: webRoot,
-				detached: true,
-				stdio: ["ignore", log.fd, log.fd],
-				env: {
-					...stringEnv(process.env),
-					...stringEnv(input.env),
-					SUPERAGENTTEAM_DAEMON_ORIGIN: `http://127.0.0.1:${input.daemonPort}`,
-				},
+		const child = spawn(process.execPath, [join(input.worktree, "node_modules", ".bin", "vite"), ...viteArgs], {
+			cwd: webRoot,
+			detached: true,
+			stdio: ["ignore", log.fd, log.fd],
+			env: {
+				...detachedRuntimeEnv(process.env, input.env),
+				SUPERAGENTTEAM_DAEMON_ORIGIN: `http://127.0.0.1:${input.daemonPort}`,
 			},
-		);
+		});
 		closeSync(log.fd);
 		child.unref();
 		if (child.pid === undefined) throw new Error("web spawn did not return a pid");

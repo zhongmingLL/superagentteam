@@ -7,6 +7,22 @@ function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : "加载工作区变更失败";
 }
 
+function statusTone(status: string): string {
+	switch (status) {
+		case "M":
+			return "is-mod";
+		case "A":
+			return "is-add";
+		case "D":
+			return "is-del";
+		case "R":
+		case "C":
+			return "is-ren";
+		default:
+			return "is-untracked";
+	}
+}
+
 export function ChangesPane({ threadId, api = workspaceApi }: { threadId: string; api?: WorkspaceApi }) {
 	const [changedFiles, setChangedFiles] = useState<WorkspaceChangedFileView[]>([]);
 	const [truncated, setTruncated] = useState(false);
@@ -64,7 +80,12 @@ export function ChangesPane({ threadId, api = workspaceApi }: { threadId: string
 	return (
 		<section className="st-workspace-pane" aria-label="变更">
 			<header className="st-workspace-pane-head">
-				<strong>变更</strong>
+				<span className="st-workspace-pane-title">
+					<strong>变更</strong>
+					{changedFiles.length > 0 ? (
+						<span className="st-workspace-count">{changedFiles.length}</span>
+					) : null}
+				</span>
 				<button type="button" className="st-button st-button-secondary" onClick={() => void loadFiles()}>
 					刷新
 				</button>
@@ -81,7 +102,7 @@ export function ChangesPane({ threadId, api = workspaceApi }: { threadId: string
 								className={`st-workspace-changed-item${selectedPath === "*" ? " is-active" : ""}`}
 								onClick={() => void showDiff()}
 							>
-								<span className="st-workspace-changed-status">ALL</span>
+								<span className="st-workspace-status-badge is-all">ALL</span>
 								<span>全部变更 diff</span>
 							</button>
 						</li>
@@ -92,7 +113,9 @@ export function ChangesPane({ threadId, api = workspaceApi }: { threadId: string
 									className={`st-workspace-changed-item${selectedPath === file.path ? " is-active" : ""}`}
 									onClick={() => void showDiff(file.path)}
 								>
-									<span className="st-workspace-changed-status">{file.status}</span>
+									<span className={`st-workspace-status-badge ${statusTone(file.status)}`}>
+										{file.status}
+									</span>
 									<span className="st-workspace-changed-path">{file.path}</span>
 								</button>
 							</li>
@@ -102,7 +125,9 @@ export function ChangesPane({ threadId, api = workspaceApi }: { threadId: string
 					{loadingDiff ? (
 						<p className="st-workspace-note">正在读取 diff…</p>
 					) : diff !== "" ? (
-						<DiffViewer diff={diff} />
+						<div className="st-workspace-diff-area">
+							<DiffViewer diff={diff} />
+						</div>
 					) : selectedPath !== null ? (
 						<p className="st-workspace-empty">该文件没有可显示的 diff。</p>
 					) : (

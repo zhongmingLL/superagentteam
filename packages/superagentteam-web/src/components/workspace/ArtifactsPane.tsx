@@ -339,6 +339,16 @@ function ArtifactDetail({
 			{artifact.threadTitle && scope === "global" ? (
 				<p className="st-workspace-note">来源会话：{artifact.threadTitle}</p>
 			) : null}
+			{artifact.fileOps && artifact.fileOps.length > 0 ? (
+				<p className="st-workspace-note">
+					改动：<code>{artifact.fileOps.join(" / ")}</code>
+				</p>
+			) : null}
+			{artifact.fileOps && artifact.fileOps.length > 0 && artifact.workspacePath ? (
+				<p className="st-workspace-note">
+					工作区路径：<code>{artifact.workspacePath}</code>
+				</p>
+			) : null}
 			{artifact.type === "image" ? (
 				url ? (
 					<img className="st-workspace-image" src={url} alt={artifact.name} />

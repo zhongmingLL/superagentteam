@@ -14451,3 +14451,390 @@ a.st-mission-card:hover {
 		margin-left: 0;
 	}
 }
+
+/* =====================================================================
+   F140: Workspace panes (变更 / Git / 产物) — Clowder-parity redesign
+   ===================================================================== */
+
+.st-workspace-pane {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 12px 14px 18px;
+	background: var(--st-surface-1);
+	color: var(--st-body);
+}
+
+.st-workspace-pane .st-workspace-note,
+.st-workspace-pane .st-workspace-empty,
+.st-workspace-pane .st-workspace-error {
+	margin: 0;
+	font-size: var(--st-text-ui);
+}
+
+.st-workspace-pane .st-workspace-empty {
+	padding: 10px 12px;
+	border: 1px dashed var(--st-hairline-strong);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-2);
+}
+
+.st-workspace-pane-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex: none;
+}
+
+.st-workspace-pane-title {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.st-workspace-pane-head strong {
+	font-size: var(--st-text-body);
+	font-weight: 650;
+	color: var(--st-ink);
+	letter-spacing: 0.01em;
+}
+
+.st-workspace-pane-head .st-button {
+	padding: 2px 9px;
+	font-size: var(--st-text-caption);
+}
+
+.st-workspace-count,
+.st-workspace-section-count {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 18px;
+	padding: 0 5px;
+	border-radius: 999px;
+	background: var(--st-surface-3);
+	color: var(--st-muted);
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+	font-weight: 600;
+	line-height: 16px;
+}
+
+.st-workspace-section-title {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	font-size: var(--st-text-meta);
+	font-weight: 650;
+	letter-spacing: 0.03em;
+	color: var(--st-muted);
+}
+
+/* --- status badges (shared by 变更 / Git) --- */
+
+.st-workspace-status-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	min-width: 22px;
+	padding: 1px 5px;
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-3);
+	color: var(--st-muted);
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+	font-weight: 700;
+	line-height: 1.35;
+	letter-spacing: 0.02em;
+}
+
+.st-workspace-status-badge.is-mod {
+	background: color-mix(in srgb, var(--st-warning) 16%, transparent);
+	color: var(--st-warning);
+}
+
+.st-workspace-status-badge.is-add {
+	background: color-mix(in srgb, var(--st-success) 16%, transparent);
+	color: var(--st-success);
+}
+
+.st-workspace-status-badge.is-del {
+	background: color-mix(in srgb, var(--st-danger) 16%, transparent);
+	color: var(--st-danger);
+}
+
+.st-workspace-status-badge.is-ren {
+	background: color-mix(in srgb, var(--st-info) 16%, transparent);
+	color: var(--st-info);
+}
+
+.st-workspace-status-badge.is-untracked {
+	background: var(--st-surface-3);
+	color: var(--st-muted);
+}
+
+.st-workspace-status-badge.is-all {
+	background: var(--st-primary-soft);
+	color: var(--st-primary);
+}
+
+/* --- Git: branch row + status groups --- */
+
+.st-workspace-git-branch-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.st-workspace-branch-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 2px 8px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 999px;
+	background: var(--st-surface-2);
+	color: var(--st-ink);
+	font-size: var(--st-text-meta);
+}
+
+.st-workspace-branch-chip::before {
+	content: "⎇";
+	color: var(--st-muted);
+	font-size: var(--st-text-meta);
+	line-height: 1;
+}
+
+.st-workspace-branch-chip code {
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-meta);
+}
+
+.st-workspace-clean-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: var(--st-text-caption);
+	font-weight: 600;
+}
+
+.st-workspace-clean-badge.is-clean {
+	background: color-mix(in srgb, var(--st-success) 14%, transparent);
+	color: var(--st-success);
+}
+
+.st-workspace-clean-badge.is-dirty {
+	background: color-mix(in srgb, var(--st-warning) 14%, transparent);
+	color: var(--st-warning);
+}
+
+.st-workspace-status-groups {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.st-workspace-status-group {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.st-workspace-status-group-title {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+	font-weight: 600;
+}
+
+.st-workspace-status-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.st-workspace-status-item {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 3px 6px;
+	border-radius: var(--st-radius-sm);
+}
+
+.st-workspace-status-item:hover {
+	background: var(--st-surface-2);
+}
+
+.st-workspace-status-path {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--st-body);
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-meta);
+}
+
+/* --- Git: commit list --- */
+
+.st-workspace-git-section {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.st-workspace-commit-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.st-workspace-commit-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	width: 100%;
+	padding: 6px 8px;
+	border: 1px solid transparent;
+	border-radius: var(--st-radius-md);
+	background: transparent;
+	color: var(--st-body);
+	text-align: left;
+	cursor: pointer;
+	transition: background 120ms ease, border-color 120ms ease;
+}
+
+.st-workspace-commit-item:hover {
+	background: var(--st-surface-2);
+}
+
+.st-workspace-commit-item.is-active {
+	background: var(--st-primary-soft);
+	border-color: color-mix(in srgb, var(--st-primary) 30%, transparent);
+}
+
+.st-workspace-commit-short {
+	flex: none;
+	padding: 1px 5px;
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-3);
+	color: var(--st-ink);
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+	font-weight: 600;
+	line-height: 1.5;
+}
+
+.st-workspace-commit-item.is-active .st-workspace-commit-short {
+	background: var(--st-surface-1);
+	color: var(--st-primary);
+}
+
+.st-workspace-commit-main {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	flex: 1;
+}
+
+.st-workspace-commit-subject {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	font-size: var(--st-text-value);
+	color: var(--st-ink);
+	line-height: 1.35;
+}
+
+.st-workspace-commit-meta {
+	color: var(--st-muted);
+	font-size: var(--st-text-caption);
+}
+
+.st-workspace-commit-files {
+	padding: 6px 8px;
+	border: 1px solid var(--st-hairline);
+	border-radius: var(--st-radius-md);
+	background: var(--st-surface-2);
+}
+
+/* --- 变更 / commit file rows --- */
+
+.st-workspace-changed-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.st-workspace-changed-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 5px 8px;
+	border: 0;
+	border-radius: var(--st-radius-sm);
+	background: transparent;
+	color: var(--st-body);
+	font-size: var(--st-text-value);
+	text-align: left;
+	cursor: pointer;
+	transition: background 120ms ease, color 120ms ease;
+}
+
+button.st-workspace-changed-item:hover {
+	background: var(--st-surface-2);
+}
+
+.st-workspace-changed-item.is-active {
+	background: var(--st-primary-soft);
+	color: var(--st-ink);
+}
+
+.st-workspace-changed-item.is-static {
+	cursor: default;
+}
+
+.st-workspace-changed-path {
+	min-width: 0;
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-meta);
+}
+
+.st-workspace-changed-summary {
+	flex: none;
+	color: var(--st-muted);
+	font-family: var(--st-font-mono);
+	font-size: var(--st-text-caption);
+	white-space: pre;
+}
+
+.st-workspace-diff-area {
+	min-width: 0;
+}

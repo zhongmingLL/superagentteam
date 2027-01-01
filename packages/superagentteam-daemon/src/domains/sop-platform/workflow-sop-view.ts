@@ -1,17 +1,21 @@
 import type {
+	FeatureIndexEntry,
 	ReviewRequestRecord,
 	ReviewVerdictRecord,
 	SopGateRecord,
 	StoredMessage,
 	Thread,
+	TurnExecution,
 	WorkflowGateDecisionView,
 	WorkflowReviewRequestView,
 	WorkflowReviewView,
+	WorkflowRoleCount,
+	WorkflowRoleFlow,
 	WorkflowSopView,
 } from "@superagentteam/shared/types";
 import { SOP_DEFINITIONS_BY_ID } from "@superagentteam/shared/types";
 
-import { readFeatureIndex } from "../feature-index/index.ts";
+import { FEATURE_INDEX_MAX_LIMIT, readFeatureIndex } from "../feature-index/index.ts";
 import { resolveProjectProfile } from "./project-profile.ts";
 import { buildWorkflowRuleEvaluation } from "./sop-rule-eval.ts";
 import { materializeWorkflowChecks } from "./workflow-checks.ts";
@@ -26,7 +30,61 @@ export interface BuildWorkflowSopViewInput {
 	recentMessages: readonly StoredMessage[];
 	/** F145: all-time gate records for the thread (drives `gateCounts`). */
 	gateHistory?: readonly WorkflowSopGateHistoryEntry[];
+	/** F145 follow-up: all turn executions for the thread (drives `roleFlow`). */
+	turns?: readonly TurnExecution[];
 	now: number;
+}
+
+function sortedRoleCounts(counts: Map<string | null, number>): WorkflowRoleCount[] {
+	return [...counts.entries()]
+		.map(([role, count]) => ({ role, count }))
+		.sort((left, right) => {
+			if (right.count !== left.count) return right.count - left.count;
+			if (left.role === right.role) return 0;
+			if (left.role === null) return 1;
+			if (right.role === null) return -1;
+			return left.role.localeCompare(right.role);
+		});
+}
+
+function buildRoleFlow(turns: readonly TurnExecution[], stageOrder: readonly string[]): WorkflowRoleFlow {
+	const stageCounts = new Map<string | null, Map<string | null, number>>();
+	const roleTotals = new Map<string | null, number>();
+	let totalTurns = 0;
+	let degradedTurns = 0;
+	for (const turn of turns) {
+		const trace = turn.sopTrace ?? null;
+		const stage = trace?.stageHint ?? null;
+		const role = trace?.actingRole ?? null;
+		totalTurns += 1;
+		if (trace?.degraded) degradedTurns += 1;
+		roleTotals.set(role, (roleTotals.get(role) ?? 0) + 1);
+		const byRole = stageCounts.get(stage) ?? new Map<string | null, number>();
+		byRole.set(role, (byRole.get(role) ?? 0) + 1);
+		stageCounts.set(stage, byRole);
+	}
+	const order = new Map<string, number>();
+	for (const [index, stage] of stageOrder.entries()) order.set(stage, index);
+	const stageKeys = [...stageCounts.keys()].sort((left, right) => {
+		if (left === right) return 0;
+		if (left === null) return 1;
+		if (right === null) return -1;
+		const leftIndex = order.get(left);
+		const rightIndex = order.get(right);
+		if (leftIndex !== undefined && rightIndex !== undefined) return leftIndex - rightIndex;
+		if (leftIndex !== undefined) return -1;
+		if (rightIndex !== undefined) return 1;
+		return left.localeCompare(right);
+	});
+	return {
+		totalTurns,
+		degradedTurns,
+		stages: stageKeys.map((stage) => {
+			const roles = sortedRoleCounts(stageCounts.get(stage)!);
+			return { stage, total: roles.reduce((sum, entry) => sum + entry.count, 0), roles };
+		}),
+		roles: sortedRoleCounts(roleTotals),
+	};
 }
 
 /**
@@ -38,6 +96,7 @@ export function buildWorkflowSopView({
 	thread,
 	recentMessages,
 	gateHistory,
+	turns,
 	now,
 }: BuildWorkflowSopViewInput): WorkflowSopView {
 	const binding = thread.sopBinding;
@@ -58,15 +117,33 @@ export function buildWorkflowSopView({
 	}
 	const bulletin = binding?.bulletin ?? null;
 	const checks = materializeWorkflowChecks(bulletin?.checks);
-	let feature: WorkflowSopView["feature"] = null;
-	if (bulletin?.featureId && thread.projectPath.trim() !== "") {
+	const featureIds: string[] = [];
+	for (const id of [...(thread.featureIds ?? []), ...(bulletin?.featureId ? [bulletin.featureId] : [])]) {
+		if (typeof id === "string" && id !== "" && !featureIds.includes(id)) featureIds.push(id);
+	}
+	let features: FeatureIndexEntry[] = [];
+	if (featureIds.length > 0 && thread.projectPath.trim() !== "") {
 		try {
-			const indexed = readFeatureIndex(thread.projectPath, { featureId: bulletin.featureId });
-			feature = indexed.results.find((entry) => entry.id === bulletin.featureId) ?? null;
+			const indexed = readFeatureIndex(thread.projectPath, { limit: FEATURE_INDEX_MAX_LIMIT });
+			const byId = new Map(indexed.results.map((entry) => [entry.id, entry]));
+			for (const id of featureIds) {
+				let entry = byId.get(id);
+				if (!entry) {
+					try {
+						entry = readFeatureIndex(thread.projectPath, { featureId: id }).results.find(
+							(item) => item.id === id,
+						);
+					} catch {
+						entry = undefined;
+					}
+				}
+				if (entry) features.push(entry);
+			}
 		} catch {
-			feature = null;
+			features = [];
 		}
 	}
+	const feature = features.find((entry) => entry.id === bulletin?.featureId) ?? null;
 	const gateByGateId = new Map<string, WorkflowGateDecisionView>();
 	const reviewRequests = new Map<string, ReviewRequestRecord & { messageId: string }>();
 	const reviewAcks = new Set<string>();
@@ -128,16 +205,21 @@ export function buildWorkflowSopView({
 		if (typeof gateId !== "string" || gateId === "") continue;
 		gateCounts[gateId] = (gateCounts[gateId] ?? 0) + 1;
 	}
+	const roleFlow = turns
+		? buildRoleFlow(turns, (definition?.stages as readonly string[] | undefined) ?? [])
+		: undefined;
 	return {
 		threadId: thread.id,
 		sop,
 		bulletin,
 		checks,
 		feature,
+		...(features.length > 0 ? { features } : {}),
 		latestGates,
 		review,
 		...(ruleEvaluation ? { ruleEvaluation } : {}),
 		...(projectProfile ? { projectProfile } : {}),
 		...(gateHistory ? { gateCounts } : {}),
+		...(roleFlow ? { roleFlow } : {}),
 	};
 }

@@ -144,6 +144,14 @@ export class TurnExecutionStore {
 		return rows.map(mapTurn);
 	}
 
+	/** F145 follow-up: every turn execution in a thread in chronological order (workflow SOP role flow). */
+	listByThread(threadId: string): TurnExecution[] {
+		const rows = this.db
+			.prepare("SELECT * FROM turn_executions WHERE thread_id = ? ORDER BY started_at ASC, turn_execution_id ASC")
+			.all(threadId) as unknown as TurnRow[];
+		return rows.map(mapTurn);
+	}
+
 	listRunning(): TurnExecution[] {
 		const rows = this.db
 			.prepare("SELECT * FROM turn_executions WHERE status = 'running'")

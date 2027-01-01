@@ -9,6 +9,7 @@ import type { TelemetryApi } from "@/domains/telemetry/api";
 import type { TrajectoryApi } from "@/domains/trajectory/api";
 import type { WorkspaceApi } from "@/domains/workspace/api";
 import { useWorkspaceStore } from "@/domains/workspace/store";
+import type { WorkflowSopApi } from "@/domains/workflow-sop/api";
 
 const agents: AgentView[] = [{ id: "a1", displayName: "Agent A1", enabled: true, status: "idle" }];
 
@@ -132,6 +133,61 @@ describe("F070 workspace workbench rail", () => {
 		fireEvent.click(screen.getByRole("button", { name: "关闭 Sessions" }));
 		expect(useWorkspaceStore.getState().surfaces).not.toContain("sessions");
 		expect(screen.queryByRole("tab", { name: "Sessions" })).not.toBeInTheDocument();
+	});
+
+	it("keeps opened surfaces mounted when switching tabs so panes are not reloaded", async () => {
+		const workflowSopApi = {
+			get: vi.fn(async () => ({
+				threadId: "t1",
+				sop: null,
+				bulletin: null,
+				checks: {
+					qualityGatePassed: "unknown",
+					reviewApproved: "unknown",
+					visionGuardDone: "unknown",
+					branchSynced: "unknown",
+				},
+				feature: null,
+				latestGates: [],
+				review: { latestRequest: null, latestVerdict: null },
+			})),
+		} as unknown as WorkflowSopApi;
+		const trajectoryApi = {
+			get: vi.fn(async () => ({ invocations: [], scannedInvocations: 0, truncated: false })),
+		} as unknown as TrajectoryApi;
+		render(
+			<MemoryRouter>
+				<RightRail
+					threadId="t1"
+					agents={agents}
+					onClose={vi.fn()}
+					workspaceApi={workspaceApi}
+					trajectoryApi={trajectoryApi}
+					workflowSopApi={workflowSopApi}
+				/>
+			</MemoryRouter>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: /文件与代码/ }));
+		await screen.findByLabelText("Workspace");
+		fireEvent.click(screen.getByRole("button", { name: "打开功能页" }));
+		fireEvent.click(screen.getByRole("button", { name: /^SOP/ }));
+		expect(await screen.findByTestId("sop-empty")).toBeInTheDocument();
+		expect(workflowSopApi.get).toHaveBeenCalledTimes(1);
+
+		// switch away: SOP pane stays mounted, only hidden
+		fireEvent.click(screen.getByRole("tab", { name: "文件与代码" }));
+		const sopSurface = document.querySelector('.st-right-rail-surface[data-surface="sop"]');
+		expect(sopSurface).not.toBeNull();
+		expect(sopSurface).toHaveAttribute("hidden");
+		expect(screen.getByTestId("sop-empty")).toBeInTheDocument();
+		expect(workflowSopApi.get).toHaveBeenCalledTimes(1);
+
+		// switch back: visible again, still no refetch
+		fireEvent.click(screen.getByRole("tab", { name: "SOP" }));
+		expect(sopSurface).not.toHaveAttribute("hidden");
+		expect(screen.getByTestId("sop-empty")).toBeInTheDocument();
+		expect(workflowSopApi.get).toHaveBeenCalledTimes(1);
 	});
 
 	it("resizes with drag and resets with double click", () => {

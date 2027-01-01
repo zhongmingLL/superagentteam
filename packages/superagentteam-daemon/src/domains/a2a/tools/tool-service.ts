@@ -43,6 +43,7 @@ import type { ApprovalService } from "../../approvals/index.ts";
 import type { AttachmentStore } from "../../attachments/store.ts";
 import type { InvocationCredentialStore } from "../../credentials/store.ts";
 import { FeatureIndexError, normalizeFeatureId, readFeatureIndex } from "../../feature-index/index.ts";
+import type { TurnExecutionStore } from "../../invocation/turns/store.ts";
 import { PublishImageError, type PublishImageResult, publishWorkspaceImage } from "../../media/publish-image.ts";
 import type { MessageStore } from "../../messages/store.ts";
 import { hasLineStartOperatorMention } from "../../messages/user-mention.ts";
@@ -386,6 +387,8 @@ export interface A2AToolServiceDeps {
 	attachments?: AttachmentStore | null;
 	/** F117: thread-scoped multi-agent votes. */
 	votes?: VoteService;
+	/** F145 follow-up: all-turn SOP role flow for get_workflow_sop. */
+	turns?: TurnExecutionStore;
 	changeBus?: ChangeBus;
 	/** F113: how long the navigate tool waits for a Hub client ack before returning queued. */
 	navigateAckTimeoutMs?: number;
@@ -1205,7 +1208,8 @@ export class A2AToolService {
 		if (thread.createdBy !== ctx.userId) fail("thread_access_denied");
 		const recentMessages = this.deps.messages.getByThread(thread.id, 200);
 		const gateHistory = this.deps.messages.listSopGates(thread.id, 500);
-		return buildWorkflowSopView({ thread, recentMessages, gateHistory, now: this.clock() });
+		const turns = this.deps.turns?.listByThread(thread.id);
+		return buildWorkflowSopView({ thread, recentMessages, gateHistory, turns, now: this.clock() });
 	}
 
 	/** F108: create a review packet + wake the reviewer. */

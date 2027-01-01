@@ -6498,6 +6498,17 @@ svg {
 	overflow: hidden;
 }
 
+.st-right-rail-surface {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.st-right-rail-surface[hidden] {
+	display: none;
+}
+
 .st-workspace-home {
 	flex: 1;
 	overflow: auto;
@@ -15405,6 +15416,7 @@ button.st-workspace-changed-item:hover {
 }
 
 .st-sop-section {
+	flex: none;
 	border: 1px solid var(--st-hairline);
 	border-radius: var(--st-radius-lg);
 	background: var(--st-surface-1);
@@ -15636,6 +15648,60 @@ button.st-workspace-changed-item:hover {
 .st-sop-turn-chip .n {
 	color: var(--st-muted);
 	font-weight: 600;
+}
+
+.st-sop-feature-chips {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+}
+
+.st-sop-role-flow {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 0 12px 4px;
+}
+
+.st-sop-role-flow-row {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 3px 0;
+}
+
+.st-sop-role-flow-stage {
+	flex: none;
+	min-width: 86px;
+	color: var(--st-ink);
+	font-size: 11px;
+	font-weight: 600;
+}
+
+.st-sop-role-flow-roles {
+	flex: 1;
+	min-width: 0;
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+}
+
+.st-sop-role-flow-total {
+	flex: none;
+	color: var(--st-muted);
+	font-size: 10.5px;
+	font-variant-numeric: tabular-nums;
+}
+
+.st-sop-turns-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 4px;
+	padding: 6px 12px 2px;
+	border-top: 1px dashed var(--st-hairline);
 }
 
 .st-sop-turn-list {

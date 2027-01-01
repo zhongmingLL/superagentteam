@@ -196,7 +196,7 @@ updated: 2026-12-14
 | [`features/F135-prompt-order.md`](features/F135-prompt-order.md) | F135（implemented，PR #659 merged `e6d7a40c6`）：当前 turn 置尾 + 最近历史窗口 — F-14 prompt 组装顺序修复（recent window + tombstone + T15 Current turn + 历史字符预算） |
 | [`features/F136-thread-feature-links.md`](features/F136-thread-feature-links.md) | F136（implemented，PR #661 merged `8b56e5f30`）：持久 thread↔feature 关联 — thread.featureIds + Mission Hub 按它显示（多 feature 共用 thread / 一 feature 多 thread） |
 | [`features/F137-workspace-git-changes.md`](features/F137-workspace-git-changes.md) | F137（implemented，PR #663 merged `0a363dcc9`）：Workspace「变更 / Git」面 + 产物补 PR 来源 — 参考 Clowder 实现 workspace diff/git 路由与面板 |
-| [`features/F138-implicit-target-priority.md`](features/F138-implicit-target-priority.md) | F138（in-progress）：隐式 target 优先级对齐 Clowder + SOP lead 兜底（F-19）— 显式 > 连续性 > thread preferredAgents > SOP lead > participants > default |
+| [`features/F138-implicit-target-priority.md`](features/F138-implicit-target-priority.md) | F138（implemented，PR #665 merged `b30765b35`）：隐式 target 优先级对齐 Clowder + SOP lead 兜底（F-19）— 显式 > 连续性 > thread preferredAgents > SOP lead > participants > default；`sop-definition@v1` 增 `lead_role`（v0.15.0） |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

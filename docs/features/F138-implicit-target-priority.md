@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F138]
 related_features: [superagentteam/F073, superagentteam/F092, superagentteam/F018]
 topics: [routing, sop, implicit-target, preferred-agents]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-01
 updated: 2027-01-01
@@ -12,6 +12,10 @@ source_decision: "operator 2027-01-01：F-19 对齐 Clowder thread preferred tar
 
 # F138: 隐式 target 优先级对齐 Clowder + SOP lead 兜底（F-19）
 
+> **Status: implemented — PR #665 merged `b30765b35`（reviewed exact HEAD `eac14d99d`，砚砚
+> approve，P1/P2 零）；PR CI run `53082531684` 全绿、post-merge CI run `53083748305` success；
+> runtime 部署 `b30765b35`（boot 364，health ready / check-write ok）。** F-19 闭环。
+>
 > **运行态先读**：`docs/architecture/0007-a2a-runtime-chain.md`（§3.0 ingress）、
 > `docs/architecture/0009-thread-model.md`（§2.2 Access / 隐式路由）、
 > `docs/architecture/0022-sop-platform.md`（§2.2 SOP definition schema）。
@@ -76,7 +80,7 @@ source_decision: "operator 2027-01-01：F-19 对齐 Clowder thread preferred tar
       → 落下一层，不报错。
 - [x] AC-5：显式 `@` / `targetAgentIds` 行为不变（不可路由仍 typed reject）；
       `preferredAgents` 在无连续性信号的新 thread 仍生效（`thread_preferred`）。
-- [ ] AC-6：targeted + daemon 全量 + `npm run check` + `build:offline` 绿；
+- [x] AC-6：targeted + daemon 全量 + `npm run check` + `build:offline` 绿；
       非作者 exact-HEAD review 通过；runtime 部署后实测。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
@@ -121,3 +125,12 @@ source_decision: "operator 2027-01-01：F-19 对齐 Clowder thread preferred tar
 - daemon 全量：196 passed | 4 skipped（200 files），1285 passed | 5 skipped（1290 tests）。
 - `scripts` tests：144 passed；`check:sop-definitions` / `check:doc-index` /
   `check:sop-doc-sync` 绿；`npm run check` 绿；`build:offline` 绿。
+
+## 合入与部署
+
+- PR #665 merged `b30765b356d1a4c5c8bb2ad6e14e7e50f2ab91db`（reviewed exact HEAD
+  `eac14d99d4e85638aa2e090493283c4eca3c17b0`，砚砚 approve，P1/P2 零，3 条 P3 放行）。
+- PR CI run `53082531684` 7/7 全绿（`tests` full suite 10m33s、`e2e-browser` 2m41s、`verify`、
+  `supply-chain`、`mcp-conformance`、`build-check-test`、`changes`）；post-merge CI run
+  `53083748305` success。
+- runtime 部署 `b30765b35`（boot 364，health ready，check-write ok）；F-19 live 回归见 R5。

@@ -10,7 +10,23 @@ import type {
 	TaskCompletion,
 	TaskCustodyView,
 	TaskEvent,
+	TaskKind,
 } from "@superagentteam/shared/types";
+
+export type TaskTypeTone = "ordinary" | "contract" | "pr" | "issue";
+
+export interface TaskTypeLabel {
+	label: "普通任务" | "契约任务" | "PR 跟踪" | "Issue 跟踪";
+	tone: TaskTypeTone;
+}
+
+/** F142: unified task type label for every task — ordinary / contract / PR tracking / issue tracking. */
+export function taskTypeOf(task: { kind: TaskKind; entrustedWork?: EntrustedWorkV1 | null }): TaskTypeLabel {
+	if (task.kind === "pr_tracking") return { label: "PR 跟踪", tone: "pr" };
+	if (task.kind === "issue_tracking") return { label: "Issue 跟踪", tone: "issue" };
+	if (task.entrustedWork != null) return { label: "契约任务", tone: "contract" };
+	return { label: "普通任务", tone: "ordinary" };
+}
 
 /** F098: contract closure state labels. */
 export const CONTRACT_STATE_LABELS: Record<EntrustedWorkV1["closure"]["state"], string> = {

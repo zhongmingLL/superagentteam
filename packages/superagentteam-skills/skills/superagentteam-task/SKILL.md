@@ -12,7 +12,7 @@ Task 是 thread-scoped 的持久追踪记录（tracking record）：记录谁负
 
 - 跨 turn / session 的持久工作项 → task；
 - 本 turn 就能做完的一次性动作 → 直接做，不建 task；
-- 要叫醒另一只猫 / 派活 → `post_message` / `cross_post_message`（可带 `dispatch`），不是 `create_task`；
+- 要叫醒另一个 agent / 派活 → `post_message` / `cross_post_message`（可带 `dispatch`），不是 `create_task`；
 - 定时 / 周期 → `superagentteam-schedule-tasks`（`propose_schedule` 审批）；
   operator 决策 → `request_approval`；
 - 新建前先 `list_tasks` 查重；PR / Issue 跟踪同 thread 内按 subject 幂等。
@@ -25,6 +25,9 @@ Task 是 thread-scoped 的持久追踪记录（tracking record）：记录谁负
 | 契约任务 | `create_task` + `entrustedWork` | `admission.sourceRefs` 必须引用同 thread 用户消息；`developmentScope` 需 `relatedFeatureId` 匹配；只能用 `close_contract_task` 关闭 |
 | PR 跟踪 | `track_pr` | 只读轮询 `gh pr view`，不 merge、不改 status；无 owner 时只更新快照 |
 | Issue 跟踪 | `track_issue` | 只读轮询 `gh issue view`，不写 GitHub；采集 / 投递双游标 |
+
+SOP feature 开发用**契约任务**（`develop-sop` 的 `kickoff-contract-task` /
+`completion-contract-close`）：`create_task` + `entrustedWork`，关闭走 `close_contract_task`。
 
 ## 所有权与收口
 
@@ -44,14 +47,14 @@ Task 是 thread-scoped 的持久追踪记录（tracking record）：记录谁负
 - active lease 期间：holder（经 `executionRef` 绑定）可更新租约任务并标 `done`；旧 holder → `lease_stale`；非 holder 非 owner → `lease_holder_mismatch`；generic 改 owner / 删除 → `task_lease_active`。`handoff_task` 同事务切 lease（gen+1），任务 done 同事务 `lease_completed`。
 - 接不动时：holder 用 `return_task` 退回（目标顺序：派活者 → task owner → 上一代 holder → 未分配；有目标 gen+1 + `[任务退回]` 唤醒），或用 `release_task` 放手（lease `cancelled`、无消息）；两者都带 `expectedGeneration` CAS。`replace` 只有 owner/operator 能做。
 - 接球前核验 owner / lease / dispatchGate / review claim 见
-  `superagentteam-receive-handoff-grounding`；跨猫交接与 review 路由见
+  `superagentteam-receive-handoff-grounding`；跨 agent 交接与 review 路由见
   `superagentteam-cross-cat-handoff`。
 - `review` / `investigate` dispatch 不建 lease（仅消息）；v1 只 `implement + task_done`。全局视图：Hub `/custody` 或 `list_custody`（默认 active）。
 
 ## 等待与跟踪
 
 - work 任务等待：`update_task wait:{when:[...], expiresAt?}`（any-of：`github_pr` merged/closed/ci_success/review_approved/cloud_review_result、`deployment_revision`）。注册时冻结 baseline、换代旧 wait；满足/超时一次性 outcome 并只唤醒 owner 一次，不改 status/revision。`cloud_review_result` 只匹配同一 baseline HEAD 上新出现的合法 `sat-cloud-review@v1` 结果（不会回放注册前已有结果；HEAD 变了不匹配）。`wait:null` 取消；done 也取消。
-- 等 operator 或另一只猫**不是** task wait：对方消息本就会唤醒你。`hold_ball` 只用于 harness 看不见的外部条件（≤1h）。
+- 等 operator 或另一个 agent**不是** task wait：对方消息本就会唤醒你。`hold_ball` 只用于 harness 看不见的外部条件（≤1h）。
 - PR / Issue 跟踪是持续观察：变化 / 新评论唤醒 owner；终态自动停止轮询；可 stop / resume。
 - `list_tasks` 看 thread 快照；全局 `/tasks` 看跨 thread，`/custody` + `list_custody` 看球权；`task_events` 记录 create / claim / edit / status / done / wait / nudge / tracking / archive / handoff / dispatch_gate / lease_*。
 
@@ -67,6 +70,6 @@ Task 是 thread-scoped 的持久追踪记录（tracking record）：记录谁负
 | holder 接不动却硬扛或想做 replace | replace 只有 owner/operator 能做 | 用 `return_task`（退回）或 `release_task`（放手） |
 | 更新不带 `expectedRevision` / `expectedOwnerRevision` | 并发下 409 | 重读最新 revision 再 CAS |
 | 以为 tracker 会 merge 或自动 done | 违反只读契约 | tracker 只观察；动作由流程 / owner 做 |
-| 等人或猫用 `hold_ball` / task wait | 重复唤醒或无效等待 | 等对方消息；`hold_ball` 仅限外部条件 |
+| 等人或 agent 用 `hold_ball` / task wait | 重复唤醒或无效等待 | 等对方消息；`hold_ball` 仅限外部条件 |
 
 细粒度字段、错误码与工具参数对照见 [`refs/task-operations.md`](refs/task-operations.md)。

@@ -12206,16 +12206,20 @@ svg {
 	min-width: 0;
 }
 
+.st-task-badges {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	flex-wrap: wrap;
+}
+
 .st-task-title {
 	flex: 1;
 	min-width: 0;
 	font-size: 13px;
 	color: var(--st-ink);
 	word-break: break-word;
-}
-
-.st-task-item.is-done .st-task-title {
-	text-decoration: line-through;
 }
 
 .st-task-feature {
@@ -12758,6 +12762,22 @@ button.st-task-triggers:hover {
 	background: var(--st-surface-3);
 	color: var(--st-muted);
 	font-size: 10px;
+	font-weight: 600;
+}
+
+.st-task-kind.is-contract {
+	background: var(--st-primary-soft);
+	color: var(--st-primary);
+}
+
+.st-task-kind.is-pr {
+	background: color-mix(in srgb, var(--st-info) 14%, transparent);
+	color: var(--st-info);
+}
+
+.st-task-kind.is-issue {
+	background: color-mix(in srgb, var(--st-warning) 16%, transparent);
+	color: var(--st-warning);
 }
 
 .st-global-task-thread {

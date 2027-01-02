@@ -148,6 +148,15 @@ describe("message list", () => {
 		expect(screen.queryByRole("dialog", { name: "图片预览" })).not.toBeInTheDocument();
 	});
 
+	it("shows absolute MM/DD HH:mm message times instead of relative labels", () => {
+		const ts = new Date(2027, 0, 2, 13, 28).getTime();
+		renderList({
+			messages: [message({ timestamp: ts, updatedAt: ts }), message({ id: "msg:2", timestamp: ts, updatedAt: ts })],
+		});
+		expect(screen.getAllByText("01/02 13:28").length).toBeGreaterThanOrEqual(2);
+		expect(screen.queryByText(/小时前|分钟前|刚刚/)).toBeNull();
+	});
+
 	it("renders document attachments as a file link instead of an image", () => {
 		renderList({
 			messages: [

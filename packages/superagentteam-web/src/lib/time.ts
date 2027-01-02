@@ -18,6 +18,16 @@ export function formatRelativeCompact(timestamp: number, now = Date.now()): stri
 	return `${Math.floor(diff / (365 * 86_400_000))}年前`;
 }
 
+/** Absolute local message timestamp: MM/DD HH:mm (e.g. 01/02 13:28). */
+export function formatMessageTime(timestamp: number): string {
+	const date = new Date(timestamp);
+	const mm = String(date.getMonth() + 1).padStart(2, "0");
+	const dd = String(date.getDate()).padStart(2, "0");
+	const hh = String(date.getHours()).padStart(2, "0");
+	const mi = String(date.getMinutes()).padStart(2, "0");
+	return `${mm}/${dd} ${hh}:${mi}`;
+}
+
 export function formatElapsed(startedAt: number, now = Date.now()): string {
 	const minutes = Math.max(0, Math.floor((now - startedAt) / 60_000));
 	if (minutes < 1) return "不到 1 分";

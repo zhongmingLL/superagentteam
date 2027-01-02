@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatRelativeCompact } from "@/lib/time";
+import { formatMessageTime, formatRelativeCompact } from "@/lib/time";
 
 describe("formatRelativeCompact", () => {
 	const now = 1_800_000_000_000;
@@ -15,5 +15,12 @@ describe("formatRelativeCompact", () => {
 	it("keeps older timestamps compact instead of switching to a date", () => {
 		expect(formatRelativeCompact(now - 45 * 86_400_000, now)).toBe("1月前");
 		expect(formatRelativeCompact(now - 400 * 86_400_000, now)).toBe("1年前");
+	});
+});
+
+describe("formatMessageTime", () => {
+	it("formats an absolute local MM/DD HH:mm timestamp (not relative)", () => {
+		expect(formatMessageTime(new Date(2027, 0, 2, 13, 28).getTime())).toBe("01/02 13:28");
+		expect(formatMessageTime(new Date(2026, 11, 31, 9, 5).getTime())).toBe("12/31 09:05");
 	});
 });

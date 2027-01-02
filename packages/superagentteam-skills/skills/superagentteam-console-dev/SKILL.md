@@ -108,7 +108,8 @@ UI 工作必须打开真实入口。证据写清 URL / 操作 / 结果，并按 
   页面与交互。
 - Playwright MCP 已加载：设计稿基于 HTML（可运行原型）+ Playwright MCP 截图（主旅程 / 默认态 /
   窄屏态）交 operator review；验收端到端体验（Playwright MCP 操作真实页面）+ 截图 / 录屏呈现给
-  operator。设计稿与截图按 `docs/design/` + U 层证据归档。
+  operator。设计稿与截图按 `docs/design/` + U 层证据归档。允许根 / 截图落盘路径 / 常见坑见
+  `superagentteam-playwright`。
 
 ## 参考
 

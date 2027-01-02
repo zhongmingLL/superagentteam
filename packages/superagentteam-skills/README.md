@@ -3,14 +3,12 @@
 Curated skill catalog for SuperAgentTeam. The manifest lists only routing metadata; the skill
 `name`, `description`, and `triggers` come from each `SKILL.md` frontmatter.
 
-The shipped catalog contains 40 skills (F119): **27 base** + **13 development-SOP**
+The shipped catalog contains 41 skills (F152): **20 base** + **21 development-SOP**
 skills. Base skills are loaded for every worker (including generic / unbound
-threads): identity, A2A, task, decision, evidence, safety, context, rich messaging,
-memory navigation/search, workspace navigation, schedule proposals, cross-thread
-sync, cross-cat handoff, receive-handoff grounding, thread orchestration, and
-cross-cutting methods (collaborative-thinking, source-audit, plain-language,
-tech-writing, code-as-harness, writing-skills, self-evolution, incident-response,
-vision-rescue, eval-design, opensource-ops). Development-SOP skills are only
+threads); current base list is in `manifest.yaml` (identity / A2A / task / decision /
+evidence / safety / context / rich-messaging / memory / workspace / schedule /
+cross-thread / handoff / orchestration / collaborative-thinking / plain-language /
+writing-skills / playwright …). Development-SOP skills are only
 loaded when the `development` SOP is bound and must declare
 `layer: sop` + `sops: [development]`.
 

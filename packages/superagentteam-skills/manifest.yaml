@@ -541,3 +541,17 @@ skills:
     output: "通过 Product / Design-System / Implementation / Verification gate 的前端代码与证据"
     next: superagentteam-quality-gate
     sop_step: impl
+  - skillId: superagentteam-playwright
+    path: skills/superagentteam-playwright
+    sourceKind: repo-local
+    category: dev
+    layer: base
+    sops: []
+    load: always
+    not_for:
+      - jsdom 组件 / 单元测试
+      - 纯 curl 的契约验证
+      - 无浏览器的纯后端改动
+    output: "真实浏览器走查证据（完整旅程 + 截图）或可复跑的 Playwright e2e spec"
+    next: superagentteam-acceptance
+    sop_step: quality_gate

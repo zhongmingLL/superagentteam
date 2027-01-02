@@ -207,7 +207,7 @@ updated: 2027-01-01
 | [`features/F146-sop-decision-flow.md`](features/F146-sop-decision-flow.md) | F146（implemented，PR #691 merged `dff75cef8`）：拍板流程 — operator 决策用 interactive rich block 呈现（选项 / 「其他（自行输入）」自填）；SOP 0.17.0 规则 + skills + architect prompt |
 | [`features/F147-frontend-delivery-evidence.md`](features/F147-frontend-delivery-evidence.md) | F147（implemented，PR #692 merged `bd9bc298e`）：前端交付证据 — 涉前端设计稿必须基于 HTML + Playwright MCP 截图交 operator review；验收必须端到端体验 + 截图 / 录屏；SOP 0.18.0 规则 + skills + prompts |
 | [`features/F148-single-bubble-response.md`](features/F148-single-bubble-response.md) | F148（implemented，PR #694 merged `7a153fe40`）：响应单气泡 — 正文跨 assistant 消息累积（Clowder textParts append 语义）+ publish_image 挂当前响应 rich block（不再独立消息） |
-| [`features/F149-image-lightbox.md`](features/F149-image-lightbox.md) | F149（in-progress）：图片点击放大 — 聊天图片（media_gallery / 附件图片）点击弹全屏 lightbox（contain 放大 + caption + 查看原图 + ✕/ESC/背景关闭）；设计稿 `docs/design/F149/` |
+| [`features/F149-image-lightbox.md`](features/F149-image-lightbox.md) | F149（implemented，PR #696 merged `ab9a32c3c`）：图片点击放大 — 聊天图片（media_gallery / 附件图片）点击弹全屏 lightbox（contain 放大 + caption + 查看原图 + ✕/ESC/背景关闭）；设计稿 `docs/design/F149/` |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

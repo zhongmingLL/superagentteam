@@ -152,4 +152,23 @@ message identity 与投递真相由服务端持有（bubble-pipeline 卡），�
 - F064c 真实浏览器回归：`packages/superagentteam-web/e2e/tests/f056-interactive.spec.ts`
   （选择方案 → 生成用户消息、block 锁定、已提交状态）。
 
+## 2027-01-02 bugfix — 拍板卡题面 / 排版 / 选中态 + 写入规范补 `title`
+
+**Source**：operator 2027-01-02 反馈「拍板的 rich block 只有选项，没有对应的问题描述；选择后背景颜色不好看；字体太小」。设计稿 `docs/design/rich-blocks-polish/`（7 张截图 + mockup）经 operator review 确认（`可以，开工`）后实施。
+
+**根因**：
+
+1. `RichInteractiveBlock` 类型 / 前端已支持 `title` + `description`，但 decision skill、create_rich_block 工具说明与 SOP 规则 / architect prompt 从未要求填 → F022 的 3 个 block 只有 options + messageTemplate（题面藏在 messageTemplate 里，UI 不显示）。
+2. `.st-rich-option` 11px / 小字 9.5px；选中态是 `color-mix(info 10%)` 淡蓝灰底。
+
+**What**：
+
+1. 写入规范（SOP 0.21.0）：`kickoff-operator-decision-interactive` 规则 + architect base_prompt + `superagentteam-decision` / `superagentteam-rich-messaging` skill + `superagentteam_create_rich_block` tool description 统一要求：每个 interactive block 必带 `title`（问题本身）、建议带 `description`（背景 / 后果）。
+2. UI 读旧数据兜底：无 `title` 时从 `messageTemplate` 派生（去 `{selection}` + 尾部冒号，如 `F022 拍板 · Q1 持久化语义：{selection}` → `F022 拍板 · Q1 持久化语义`）；两者皆无显示「请选择」。
+3. 排版：title 14px/650 + description 12px；option label 13px、desc 11.5px；padding 10px 14px、gap 8px；提交按钮 12.5px。
+4. 选中态：去掉淡蓝底 → info 边框（1.5px + inset 1px 描边）+ 右上 `✓` 圆形徽标 + label 变 info 色（暗色主题同一套 token）；hover 仅边框变 info。
+5. 测试：`test/rich-blocks-interactive.test.tsx` 增题面派生 / 「请选择」兜底 / ✓ 徽标；`e2e/tests/rich-blocks-polish.spec.ts` 真实栈回归（派生题面 + 选中态 ✓ + aria-pressed）。
+
+**不动**：shared 类型 / 存储格式 / API / daemon 行为；不新增 feature 号。
+
 [宪宪/deepseek-flash🐾]

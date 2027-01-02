@@ -236,3 +236,45 @@ describe("F056 interactive rich blocks", () => {
 		);
 	});
 });
+
+describe("interactive decision card presentation (2027-01-02 bugfix)", () => {
+	it("derives the question title from messageTemplate when title is missing", () => {
+		const block = {
+			id: "derive",
+			kind: "interactive",
+			v: 1,
+			interactiveType: "select",
+			messageTemplate: "F022 拍板 · Q1 持久化语义：{selection}",
+			options: [
+				{ id: "a", label: "1A" },
+				{ id: "b", label: "1B" },
+			],
+		};
+		render(<RichBlocks extra={extra(block)} messageId="msg:10" onRespond={() => {}} />);
+		expect(screen.getByText("F022 拍板 · Q1 持久化语义")).toBeInTheDocument();
+	});
+
+	it("falls back to 请选择 when both title and messageTemplate are missing", () => {
+		const block = {
+			id: "untitled",
+			kind: "interactive",
+			v: 1,
+			interactiveType: "select",
+			options: [{ id: "a", label: "A" }],
+		};
+		render(<RichBlocks extra={extra(block)} messageId="msg:11" onRespond={() => {}} />);
+		expect(screen.getByText("请选择")).toBeInTheDocument();
+	});
+
+	it("shows a check badge on the selected option", () => {
+		render(<RichBlocks extra={extra(selectBlock)} messageId="msg:12" onRespond={() => {}} />);
+		const option = screen.getByRole("button", { name: /方案 A/ });
+		expect(option.querySelector(".st-rich-option-check")).toBeNull();
+		fireEvent.click(option);
+		const selected = screen.getByRole("button", { name: /方案 A/ });
+		const badge = selected.querySelector(".st-rich-option-check");
+		expect(badge).not.toBeNull();
+		expect(badge).toHaveTextContent("✓");
+		expect(badge).toHaveAttribute("aria-hidden", "true");
+	});
+});

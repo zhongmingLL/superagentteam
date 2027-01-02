@@ -3063,6 +3063,35 @@ svg {
 	font-size: 9.5px;
 }
 
+/* 2027-01-02 bugfix: merged 1-item media_gallery run → one grid (200px cols / 124px thumb) */
+.st-rich-gallery.is-run .st-rich-gallery-grid {
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	gap: 10px;
+}
+
+.st-rich-gallery.is-run .st-rich-gallery-item {
+	border: 1px solid var(--st-hairline);
+}
+
+.st-rich-gallery.is-run .st-rich-gallery-open img {
+	height: 124px;
+	max-height: none;
+	object-fit: cover;
+}
+
+.st-rich-gallery.is-run .st-rich-gallery-item figcaption {
+	padding: 6px 8px;
+	font-size: 11px;
+	line-height: 1.35;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.st-rich-gallery.is-run.is-single .st-rich-gallery-grid {
+	grid-template-columns: minmax(0, 360px);
+}
+
 /* F149: chat image lightbox */
 .st-lightbox {
 	position: fixed;
@@ -3103,10 +3132,53 @@ svg {
 }
 
 .st-lightbox-caption {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 	color: #e2e8f0;
 	font-size: 13px;
 	text-align: center;
 	padding: 0 12px;
+}
+
+.st-lightbox-counter {
+	display: inline-block;
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: rgba(15, 23, 42, 0.72);
+	border: 1px solid rgba(255, 255, 255, 0.25);
+	color: #f8fafc;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.st-lightbox-arrow {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	z-index: 2;
+	width: 40px;
+	height: 40px;
+	border-radius: 999px;
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	background: rgba(15, 23, 42, 0.72);
+	color: #fff;
+	font-size: 22px;
+	line-height: 36px;
+	cursor: pointer;
+}
+
+.st-lightbox-prev {
+	left: 14px;
+}
+
+.st-lightbox-next {
+	right: 14px;
+}
+
+.st-lightbox-arrow:disabled {
+	opacity: 0.32;
+	cursor: default;
 }
 
 .st-lightbox-actions {
@@ -3155,6 +3227,11 @@ svg {
 		max-width: 98vw;
 		max-height: 78vh;
 	}
+
+	.st-rich-gallery.is-run:not(.is-single) .st-rich-gallery-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
 }
 
 .st-rich-file {
@@ -3201,15 +3278,27 @@ svg {
 	background: #fff;
 }
 
+.st-rich-interactive {
+	padding: 12px 14px;
+}
+
+.st-rich-interactive .st-rich-interactive-title {
+	margin: 0 0 4px;
+	font-size: 14px;
+	font-weight: 650;
+	letter-spacing: -0.005em;
+}
+
 .st-rich-interactive-description {
-	margin: 0 0 8px;
+	margin: 0 0 10px;
 	color: var(--st-muted);
-	font-size: 11px;
+	font-size: 12px;
+	line-height: 1.45;
 }
 
 .st-rich-options {
 	display: grid;
-	gap: 6px;
+	gap: 8px;
 }
 
 .st-rich-options.is-grid {
@@ -3217,26 +3306,34 @@ svg {
 }
 
 .st-rich-option {
+	position: relative;
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
-	padding: 6px 9px;
-	border: 1px solid var(--st-hairline);
-	border-radius: var(--st-radius-sm);
-	background: transparent;
+	align-items: stretch;
+	gap: 3px;
+	padding: 10px 14px;
+	border: 1.5px solid var(--st-hairline);
+	border-radius: 8px;
+	background: var(--st-surface-1);
 	color: var(--st-ink);
-	font-size: 11px;
+	font-size: 13px;
 	text-align: left;
 	cursor: pointer;
 }
 
 .st-rich-option:hover:not(:disabled) {
-	border-color: var(--st-accent, var(--st-info));
+	border-color: var(--st-info);
 }
 
 .st-rich-option.is-selected {
 	border-color: var(--st-info);
-	background: color-mix(in srgb, var(--st-info) 10%, transparent);
+	box-shadow: 0 0 0 1px var(--st-info) inset;
+	background: var(--st-surface-1);
+	padding-right: 38px;
+}
+
+.st-rich-option.is-selected .st-rich-option-label {
+	color: var(--st-info);
 }
 
 .st-rich-option:disabled {
@@ -3245,12 +3342,30 @@ svg {
 }
 
 .st-rich-option-label {
-	font-weight: 600;
+	font-weight: 650;
+	font-size: 13px;
+	line-height: 1.35;
 }
 
 .st-rich-option small {
 	color: var(--st-muted);
-	font-size: 9.5px;
+	font-size: 11.5px;
+	line-height: 1.45;
+}
+
+.st-rich-option-check {
+	position: absolute;
+	right: 12px;
+	top: 10px;
+	width: 18px;
+	height: 18px;
+	border-radius: 999px;
+	background: var(--st-info);
+	color: #fff;
+	font-size: 12px;
+	line-height: 18px;
+	text-align: center;
+	font-weight: 700;
 }
 
 .st-rich-confirm-row {
@@ -3270,7 +3385,7 @@ svg {
 
 .st-rich-submit-row {
 	display: flex;
-	margin-top: 8px;
+	margin-top: 10px;
 }
 
 /* F150: grouped interactive blocks (same groupId) share one submit */
@@ -3286,12 +3401,12 @@ svg {
 }
 
 .st-rich-confirm {
-	padding: 6px 14px;
+	padding: 8px 16px;
 	border: 1px solid var(--st-info);
 	border-radius: 999px;
 	background: var(--st-info);
 	color: #fff;
-	font-size: 11px;
+	font-size: 12.5px;
 	font-weight: 650;
 	cursor: pointer;
 }

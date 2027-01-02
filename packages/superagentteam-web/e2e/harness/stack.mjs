@@ -845,6 +845,92 @@ function seedInteractiveThread(thread) {
 	db.close();
 }
 
+function writeFixtureAttachment(thread, fileName, bytes) {
+	const attachmentId = `att_${createHash("sha256").update(bytes).digest("hex").slice(0, 32)}`;
+	const dir = join(dataDir, "attachments", createHash("sha256").update(thread.id).digest("hex").slice(0, 32));
+	mkdirSync(dir, { recursive: true, mode: 0o700 });
+	writeFileSync(join(dir, `${attachmentId}.bin`), bytes, { mode: 0o600 });
+	writeFileSync(
+		join(dir, `${attachmentId}.json`),
+		JSON.stringify({
+			id: attachmentId,
+			threadId: thread.id,
+			ownerUserId: thread.createdBy,
+			fileName,
+			mimeType: "image/png",
+			size: bytes.length,
+			createdAt: Date.now(),
+		}),
+		{ mode: 0o600 },
+	);
+	return attachmentId;
+}
+
+const RICH_BLOCKS_POLISH_SHOTS = [
+	{
+		title: "设计稿 1 首页",
+		png: "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGNQTX5NEmIY1TCqYfhqAAB2SXMQ7mVTQgAAAABJRU5ErkJggg==",
+	},
+	{
+		title: "设计稿 2 详情",
+		png: "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGMQW+xFEmIY1TCqYfhqAAB+RAMQaxPAoAAAAABJRU5ErkJggg==",
+	},
+	{
+		title: "设计稿 3 窄屏",
+		png: "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGN4FcFDEmIY1TCqYfhqAABvEE4QA9VaIgAAAABJRU5ErkJggg==",
+	},
+];
+
+function seedRichBlocksPolishThread(thread) {
+	const db = openDb();
+	const createdAt = Date.now() - 15_000;
+	const shots = RICH_BLOCKS_POLISH_SHOTS.map((shot, index) => {
+		const attachmentId = writeFixtureAttachment(thread, `shot-${index + 1}.png`, Buffer.from(shot.png, "base64"));
+		const url = `/api/attachments/${encodeURIComponent(attachmentId)}?threadId=${encodeURIComponent(thread.id)}`;
+		return {
+			id: `shot-${index + 1}`,
+			kind: "media_gallery",
+			v: 1,
+			title: shot.title,
+			items: [{ url, alt: shot.title, caption: shot.title }],
+		};
+	});
+	insertMessage(db, {
+		threadId: thread.id,
+		seq: 1,
+		authorKind: "agent",
+		authorId: "f064-agent",
+		body: "设计稿已完成，请 review。",
+		createdAt,
+		extra: {
+			rich: {
+				v: 1,
+				blocks: [
+					...shots,
+					{
+						id: "decide-q1",
+						kind: "interactive",
+						v: 1,
+						interactiveType: "select",
+						messageTemplate: "F022 拍板 · Q1 持久化语义：{selection}",
+						description: "编辑 / 删除的变更写到哪里？重启后是否保留？",
+						options: [
+							{ id: "1a", label: "1A 内存语义沿用（推荐）", description: "不落盘；与既有拍板一致" },
+							{ id: "1b", label: "1B JSON sidecar 自动落盘", description: "写 sidecar；面积较大" },
+						],
+					},
+				],
+			},
+		},
+	});
+	db.prepare("INSERT INTO thread_participants (thread_id, agent_id, joined_at) VALUES (?, 'f064-agent', ?)").run(
+		thread.id,
+		createdAt,
+	);
+	updateThreadActivity(db, thread.id, createdAt);
+	db.close();
+}
+
 function seedSessionThread(thread) {
 	const db = openDb();
 	const createdAt = Date.now() - 90_000;
@@ -1421,6 +1507,15 @@ async function main() {
 		"F056 Interactive E2E",
 	]);
 	seedInteractiveThread(interactiveThread);
+	const richBlocksThread = jsonCli([
+		"thread",
+		"create",
+		"--project-path",
+		repoRoot,
+		"--title",
+		"Rich Blocks Polish E2E",
+	]);
+	seedRichBlocksPolishThread(richBlocksThread);
 	const sessionThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F054 Sessions E2E"]);
 	seedSessionThread(sessionThread);
 	const queueThread = jsonCli(["thread", "create", "--project-path", repoRoot, "--title", "F053 Queue Steer E2E"]);

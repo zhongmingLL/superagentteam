@@ -163,16 +163,31 @@ function BlockChecklist({ block }: { block: Record<string, unknown> }) {
 	);
 }
 
-function BlockMediaGallery({ block }: { block: Record<string, unknown> }) {
-	const [zoom, setZoom] = useState<LightboxImage | null>(null);
+interface MediaGalleryEntry {
+	title?: string;
+	media: LightboxImage[];
+	hiddenCount: number;
+}
+
+function mediaGalleryEntry(block: Record<string, unknown>): MediaGalleryEntry {
 	const title = text(block.title);
-	const items = list(block.items)
+	const rawItems = list(block.items);
+	const items = rawItems
 		.map((item) => record(item))
 		.filter((item): item is Record<string, unknown> => item !== undefined)
 		.slice(0, MAX_MEDIA_ITEMS);
-	const media = items
-		.map((item) => ({ url: safeImageUrl(item.url), alt: text(item.alt), caption: text(item.caption) }))
-		.filter((item): item is { url: string; alt: string | undefined; caption: string | undefined } => item.url !== undefined);
+	const media: LightboxImage[] = [];
+	for (const item of items) {
+		const url = safeImageUrl(item.url);
+		if (url === undefined) continue;
+		media.push({ url, alt: text(item.alt), caption: text(item.caption) });
+	}
+	return { title, media, hiddenCount: Math.max(0, rawItems.length - items.length) };
+}
+
+function BlockMediaGallery({ block }: { block: Record<string, unknown> }) {
+	const [zoomIndex, setZoomIndex] = useState<number | null>(null);
+	const { title, media, hiddenCount } = mediaGalleryEntry(block);
 	if (media.length === 0) return <RichFallback kind="media_gallery" reason="没有可展示的图片" />;
 	return (
 		<section className="st-rich-gallery">
@@ -184,7 +199,7 @@ function BlockMediaGallery({ block }: { block: Record<string, unknown> }) {
 							type="button"
 							className="st-rich-gallery-open"
 							aria-label={`放大查看：${item.alt ?? item.caption ?? `图片 ${index + 1}`}`}
-							onClick={() => setZoom({ url: item.url, alt: item.alt, caption: item.caption })}
+							onClick={() => setZoomIndex(index)}
 						>
 							<img src={item.url} alt={item.alt ?? item.caption ?? ""} loading="lazy" />
 							<span className="st-rich-gallery-zoom" aria-hidden="true">
@@ -195,10 +210,55 @@ function BlockMediaGallery({ block }: { block: Record<string, unknown> }) {
 					</figure>
 				))}
 			</div>
-			{items.length < list(block.items).length ? (
-				<p className="st-rich-note">还有 {list(block.items).length - items.length} 张未展示</p>
-			) : null}
-			<ImageLightbox image={zoom} onClose={() => setZoom(null)} />
+			{hiddenCount > 0 ? <p className="st-rich-note">还有 {hiddenCount} 张未展示</p> : null}
+			<ImageLightbox
+				image={zoomIndex === null ? null : (media[zoomIndex] ?? null)}
+				images={media}
+				index={zoomIndex ?? 0}
+				onIndexChange={setZoomIndex}
+				onClose={() => setZoomIndex(null)}
+			/>
+		</section>
+	);
+}
+
+/** 2027-01-02 bugfix: consecutive 1-item media_gallery blocks render as one gallery grid. */
+function BlockMediaGalleryRun({ blocks }: { blocks: Record<string, unknown>[] }) {
+	const [zoomIndex, setZoomIndex] = useState<number | null>(null);
+	const shots: LightboxImage[] = blocks.map((block) => {
+		const entry = mediaGalleryEntry(block);
+		const item = entry.media[0]!;
+		const caption = entry.title ?? item.caption ?? item.alt;
+		return { url: item.url, alt: item.alt ?? caption, caption };
+	});
+	const single = shots.length === 1;
+	return (
+		<section className={`st-rich-gallery is-run${single ? " is-single" : ""}`}>
+			<div className="st-rich-gallery-grid">
+				{shots.map((shot, index) => (
+					<figure className="st-rich-gallery-item" key={`${shot.url}-${index}`}>
+						<button
+							type="button"
+							className="st-rich-gallery-open"
+							aria-label={`放大查看：${shot.caption ?? shot.alt ?? `图片 ${index + 1}`}`}
+							onClick={() => setZoomIndex(index)}
+						>
+							<img src={shot.url} alt={shot.alt ?? shot.caption ?? ""} loading="lazy" />
+							<span className="st-rich-gallery-zoom" aria-hidden="true">
+								⤢
+							</span>
+						</button>
+						{shot.caption ? <figcaption title={shot.caption}>{shot.caption}</figcaption> : null}
+					</figure>
+				))}
+			</div>
+			<ImageLightbox
+				image={zoomIndex === null ? null : (shots[zoomIndex] ?? null)}
+				images={shots}
+				index={zoomIndex ?? 0}
+				onIndexChange={setZoomIndex}
+				onClose={() => setZoomIndex(null)}
+			/>
 		</section>
 	);
 }
@@ -318,10 +378,18 @@ interface InteractiveQuestionModel {
 	disabled: boolean;
 }
 
+/** 2027-01-02 bugfix: old blocks may carry the question only inside messageTemplate. */
+function titleFromMessageTemplate(template: string | undefined): string | undefined {
+	if (!template) return undefined;
+	const stripped = template.replaceAll("{selection}", "").replace(/\s+/g, " ").trim();
+	const cleaned = stripped.replace(/[\s:：·\-—]+$/u, "").trim();
+	return cleaned === "" ? undefined : cleaned;
+}
+
 function interactiveQuestionModel(
 	block: Record<string, unknown>,
 ): InteractiveQuestionModel | { fallback: string } {
-	const title = text(block.title);
+	const title = text(block.title) ?? titleFromMessageTemplate(text(block.messageTemplate));
 	const description = text(block.description);
 	const rawType = text(block.interactiveType) ?? "select";
 	const interactiveType: InteractiveType | null =
@@ -389,12 +457,17 @@ function InteractiveQuestionView({
 					{option.label}
 				</span>
 				{option.description ? <small>{option.description}</small> : null}
+				{isSelected ? (
+					<span className="st-rich-option-check" aria-hidden="true">
+						✓
+					</span>
+				) : null}
 			</button>
 		);
 	};
 	return (
 		<section className="st-rich-interactive" aria-label={model.title ?? "交互选项"}>
-			{model.title ? <h4 className="st-rich-card-title">{model.title}</h4> : null}
+			<h4 className="st-rich-card-title st-rich-interactive-title">{model.title ?? "请选择"}</h4>
 			{model.description ? <p className="st-rich-interactive-description">{model.description}</p> : null}
 			{model.interactiveType === "confirm" ? (
 				<div className="st-rich-confirm-row">
@@ -719,6 +792,14 @@ function interactiveBlockGroupId(block: RichBlock): string | undefined {
 	return text((block as Record<string, unknown>).groupId);
 }
 
+/** 2027-01-02 bugfix: a media_gallery block that holds exactly one renderable image. */
+function isSingleImageGalleryBlock(block: RichBlock): boolean {
+	if (block.kind !== "media_gallery") return false;
+	const data = block as Record<string, unknown>;
+	if (list(data.items).length !== 1) return false;
+	return mediaGalleryEntry(data).media.length === 1;
+}
+
 export function RichBlocks({
 	extra,
 	messageId,
@@ -734,7 +815,9 @@ export function RichBlocks({
 	if (blocks.length === 0) return null;
 	const hidden = (extra?.blocks.length ?? 0) - blocks.length;
 	const items: Array<
-		{ kind: "block"; block: RichBlock } | { kind: "group"; groupId: string; blocks: RichBlock[] }
+		| { kind: "block"; block: RichBlock }
+		| { kind: "group"; groupId: string; blocks: RichBlock[] }
+		| { kind: "gallery"; blocks: RichBlock[] }
 	> = [];
 	const groupIndex = new Map<string, number>();
 	for (const block of blocks) {
@@ -747,9 +830,18 @@ export function RichBlocks({
 				groupIndex.set(groupId, items.length);
 				items.push({ kind: "group", groupId, blocks: [block] });
 			}
-		} else {
-			items.push({ kind: "block", block });
+			continue;
 		}
+		if (isSingleImageGalleryBlock(block)) {
+			const last = items[items.length - 1];
+			if (last?.kind === "gallery") {
+				last.blocks.push(block);
+			} else {
+				items.push({ kind: "gallery", blocks: [block] });
+			}
+			continue;
+		}
+		items.push({ kind: "block", block });
 	}
 	return (
 		<div className="st-rich-blocks">
@@ -761,6 +853,11 @@ export function RichBlocks({
 						blocks={item.blocks.map((block) => block as Record<string, unknown>)}
 						messageId={messageId}
 						onRespondGroup={onRespondGroup}
+					/>
+				) : item.kind === "gallery" ? (
+					<BlockMediaGalleryRun
+						key={`gallery:${item.blocks[0]?.id ?? index}`}
+						blocks={item.blocks.map((block) => block as Record<string, unknown>)}
 					/>
 				) : (
 					<RichBlockView

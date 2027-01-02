@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rich blocks 打磨 · 设计稿（media_gallery 多图 + interactive 拍板卡）</title>
+<style>
+  :root {
+    color-scheme: light;
+    --st-canvas:#f8fbff; --st-surface-1:#ffffff; --st-surface-2:#f1f5f9; --st-surface-3:#e8eef7;
+    --st-hairline:#e2e8f0; --st-hairline-strong:#cbd5e1;
+    --st-ink:#0f172a; --st-body:#334155; --st-muted:#64748b;
+    --st-primary:#2563eb; --st-primary-soft:#dbeafe; --st-info:#0284c7; --st-success:#16a34a; --st-danger:#dc2626;
+    --st-radius-sm:6px; --st-radius-md:8px; --st-radius-lg:12px;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --st-canvas:#0b1220; --st-surface-1:#0f172a; --st-surface-2:#111c30; --st-surface-3:#1a2740;
+    --st-hairline:#22314d; --st-hairline-strong:#33456b;
+    --st-ink:#f8fafc; --st-body:#cbd5e1; --st-muted:#94a3b8;
+    --st-primary:#3b82f6; --st-primary-soft:#172554; --st-info:#38bdf8; --st-success:#4ade80; --st-danger:#f87171;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--st-canvas); color:var(--st-body); font:14px/1.5 Inter,-apple-system,"PingFang SC","Noto Sans CJK SC",system-ui,sans-serif; }
+  .screen { display:none; max-width:1120px; margin:0 auto; padding:28px 28px 40px; }
+  .screen.active { display:block; }
+  h1 { font-size:20px; margin:0 0 4px; color:var(--st-ink); }
+  .sub { color:var(--st-muted); font-size:12px; margin:0 0 20px; }
+  h2 { font-size:14px; margin:26px 0 8px; color:var(--st-ink); }
+  .kicker { font-size:11px; color:var(--st-muted); text-transform:uppercase; letter-spacing:.06em; margin:18px 0 8px; }
+  .chat { max-width:900px; border:1px solid var(--st-hairline); border-radius:12px; background:var(--st-surface-1); padding:14px 16px; box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.04); }
+  .msg-head { font-size:11px; color:var(--st-muted); margin-bottom:8px; display:flex; gap:8px; align-items:center; }
+  .msg-head b { color:var(--st-ink); font-weight:650; }
+  .msg-body { font-size:13px; color:var(--st-body); margin:0 0 10px; }
+  .st-rich-blocks { display:flex; flex-direction:column; gap:8px; }
+
+  /* ===== media_gallery ===== */
+  .st-rich-gallery { padding:9px 11px; border:1px solid var(--st-hairline); border-radius:var(--st-radius-md); background:var(--st-surface-1); }
+  .st-rich-gallery-grid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); }
+  .st-rich-gallery-item { margin:0; overflow:hidden; border-radius:var(--st-radius-sm); background:var(--st-surface-2); border:1px solid var(--st-hairline); }
+  .st-rich-gallery-open { position:relative; display:block; width:100%; padding:0; border:0; background:transparent; cursor:zoom-in; }
+  .st-rich-gallery-open svg, .st-rich-gallery-open img { display:block; width:100%; height:124px; object-fit:cover; }
+  .st-rich-gallery-zoom { position:absolute; right:6px; top:6px; width:20px; height:20px; border-radius:999px; background:rgba(15,23,42,.62); color:#fff; font-size:11px; line-height:20px; text-align:center; }
+  .st-rich-gallery-item figcaption { padding:6px 8px; color:var(--st-muted); font-size:11px; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* before (current) */
+  .before .st-rich-gallery { margin-bottom:8px; }
+  .before .st-rich-gallery-grid { grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); }
+  .before .st-rich-gallery-open svg { height:220px; }
+  .before .st-rich-gallery h4 { margin:0 0 6px; font-size:11.5px; font-weight:650; color:var(--st-ink); }
+
+  /* ===== lightbox ===== */
+  .lb-stage { position:relative; height:620px; border-radius:12px; overflow:hidden; }
+  .st-lightbox { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(2,6,23,.86); }
+  .st-lightbox-figure { position:relative; z-index:1; margin:0; max-width:96%; display:flex; flex-direction:column; align-items:center; gap:10px; }
+  .st-lightbox-img { width:760px; max-width:86%; max-height:430px; border-radius:8px; background:#fff; box-shadow:0 18px 48px rgba(0,0,0,.55); }
+  .st-lightbox-caption { color:#e2e8f0; font-size:13px; }
+  .st-lightbox-counter { display:inline-block; margin-right:8px; padding:1px 8px; border-radius:999px; background:rgba(15,23,42,.72); border:1px solid rgba(255,255,255,.25); color:#f8fafc; font-size:12px; font-variant-numeric:tabular-nums; }
+  .lb-arrow { position:absolute; top:50%; transform:translateY(-50%); z-index:2; width:40px; height:40px; border-radius:999px; border:1px solid rgba(255,255,255,.28); background:rgba(15,23,42,.72); color:#fff; font-size:22px; line-height:36px; cursor:pointer; }
+  .lb-prev { left:14px; } .lb-next { right:14px; }
+  .lb-arrow[disabled] { opacity:.32; cursor:default; }
+  .lb-actions { position:absolute; top:12px; right:14px; z-index:2; display:flex; gap:8px; }
+  .lb-raw { color:#fff; background:rgba(15,23,42,.72); border:1px solid rgba(255,255,255,.28); border-radius:8px; padding:7px 12px; font-size:12px; text-decoration:none; }
+  .lb-close { width:36px; height:36px; border-radius:999px; border:1px solid rgba(255,255,255,.28); background:rgba(15,23,42,.72); color:#fff; font-size:16px; }
+  .lb-hint { position:absolute; bottom:12px; left:50%; transform:translateX(-50%); color:#cbd5e1; font-size:12px; z-index:2; }
+
+  /* ===== interactive ===== */
+  .st-rich-interactive { padding:12px 14px; border:1px solid var(--st-hairline); border-radius:var(--st-radius-md); background:var(--st-surface-1); }
+  .st-rich-interactive + .st-rich-interactive { margin-top:8px; }
+  .iq-title { margin:0 0 4px; color:var(--st-ink); font-size:14px; font-weight:650; letter-spacing:-.005em; }
+  .st-rich-interactive-description { margin:0 0 10px; color:var(--st-muted); font-size:12px; line-height:1.45; }
+  .st-rich-options { display:grid; gap:8px; }
+  .st-rich-option { position:relative; display:flex; flex-direction:column; align-items:stretch; gap:3px; padding:10px 14px; border:1.5px solid var(--st-hairline); border-radius:8px; background:var(--st-surface-1); color:var(--st-ink); font-size:13px; text-align:left; cursor:pointer; }
+  .st-rich-option:hover:not(:disabled) { border-color:var(--st-info); }
+  .st-rich-option.is-selected { border-color:var(--st-info); box-shadow:0 0 0 1px var(--st-info) inset; background:var(--st-surface-1); }
+  .st-rich-option.is-selected .st-rich-option-label { color:var(--st-info); }
+  .st-rich-option-label { font-weight:650; font-size:13px; line-height:1.35; }
+  .st-rich-option small { color:var(--st-muted); font-size:11.5px; line-height:1.45; }
+  .st-rich-option-check { position:absolute; right:12px; top:10px; width:18px; height:18px; border-radius:999px; background:var(--st-info); color:#fff; font-size:12px; line-height:18px; text-align:center; font-weight:700; }
+  .st-rich-option.is-selected { padding-right:38px; }
+  .st-rich-submit-row { display:flex; justify-content:flex-end; margin-top:10px; }
+  .st-rich-confirm { padding:8px 16px; border-radius:999px; border:1px solid var(--st-info); background:var(--st-info); color:#fff; font-size:12.5px; font-weight:650; }
+  .st-rich-confirm[disabled] { opacity:.5; }
+  .st-rich-note { margin:6px 0 0; font-size:10.5px; color:var(--st-muted); }
+
+  /* before interactive */
+  .before-iq .st-rich-interactive { padding:9px 11px; }
+  .before-iq .st-rich-options { gap:6px; }
+  .before-iq .st-rich-option { padding:6px 9px; border-width:1px; border-radius:6px; font-size:11px; gap:2px; }
+  .before-iq .st-rich-option.is-selected { border-color:var(--st-info); background:color-mix(in srgb,var(--st-info) 10%,transparent); }
+  .before-iq .st-rich-option small { font-size:9.5px; }
+  .before-iq .st-rich-confirm { padding:6px 14px; font-size:11px; }
+
+  .theme-card { border:1px solid var(--st-hairline); border-radius:12px; padding:18px; background:var(--st-surface-1); }
+  .row { display:flex; gap:16px; }
+  .col { flex:1; min-width:0; }
+  .label { font-size:11px; color:var(--st-muted); margin:0 0 6px; font-weight:600; }
+  .legend { margin-top:14px; font-size:11.5px; color:var(--st-muted); line-height:1.7; }
+  .legend b { color:var(--st-ink); }
+</style>
+</head>
+<body>
+
+<!-- ============ 1. gallery before ============ -->
+<section class="screen before" id="gallery-before">
+  <h1>media_gallery · 现状（Before）</h1>
+  <p class="sub">每张 screenshot 是一个独立的 1-item media_gallery block → 各自占一整行，缩略图小、右侧大片空白。</p>
+  <div class="chat">
+    <div class="msg-head"><b>Architect Agent</b> · 02:03 · 6 张设计截图</div>
+    <div class="msg-body">F022 设计完成，可运行原型已出，开放问题见下方选择卡。</div>
+    <div class="st-rich-blocks" id="before-gallery"></div>
+  </div>
+</section>
+
+<!-- ============ 2. gallery after ============ -->
+<section class="screen" id="gallery-after">
+  <h1>media_gallery · 提案（After）</h1>
+  <p class="sub">同一响应内连续的 1-item media_gallery 合并为一个图廊：一行多张（自适应 2–4 列），图高约 124px，caption 一行省略；点击任意图进 lightbox 可左右翻阅全部。</p>
+  <div class="chat">
+    <div class="msg-head"><b>Architect Agent</b> · 02:03 · 6 张设计截图</div>
+    <div class="msg-body">F022 设计完成，可运行原型已出，开放问题见下方选择卡。</div>
+    <div class="st-rich-blocks">
+      <section class="st-rich-gallery">
+        <div class="st-rich-gallery-grid" id="after-gallery"></div>
+      </section>
+    </div>
+  </div>
+  <div class="legend">
+    <b>规则</b>：① 连续 ≥2 个单图 media_gallery block → 合并为一个 grid；② 单图 block 限宽 ≤360px 不拉满；③ 多 item block 保持原 grid；④ 无数据/存储改动（旧消息自动受益）；⑤ 390px 下 2 列。<br/>
+    <b>Caption</b>：每张图沿用自己 block 的 title/caption（一行省略，hover title 显示全文）。
+  </div>
+</section>
+
+<!-- ============ 3. lightbox multi ============ -->
+<section class="screen" id="lightbox">
+  <h1>Lightbox · 多图翻阅</h1>
+  <p class="sub">从图廊进入时携带整个图廊的图片列表：左右箭头 / ← → 键切换，底部显示 <code>2 / 6</code> 与当前图 caption；首/末张箭头禁用；单张图不显示箭头与计数。</p>
+  <div class="lb-stage">
+    <div class="st-lightbox" role="dialog" aria-modal="true" aria-label="图片预览">
+      <div class="st-lightbox-figure">
+        <svg class="st-lightbox-img" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
+          <rect width="1280" height="720" fill="#ffffff"/>
+          <rect width="1280" height="64" fill="#f8fafc"/>
+          <text x="24" y="40" font-size="22" font-weight="700" fill="#0f172a">账目汇总面板</text>
+          <rect x="24" y="84" width="360" height="90" rx="10" fill="#2563eb"/>
+          <text x="44" y="118" font-size="14" fill="#dbeafe">合计</text>
+          <text x="44" y="156" font-size="32" font-weight="700" fill="#ffffff">30,477.27</text>
+          <text x="420" y="112" font-size="15" font-weight="600" fill="#0f172a">编辑账目 #7（表单卡片切换编辑态）</text>
+          <rect x="420" y="132" width="200" height="34" rx="6" fill="#f1f5f9"/><rect x="636" y="132" width="160" height="34" rx="6" fill="#f1f5f9"/>
+          <rect x="420" y="178" width="200" height="34" rx="6" fill="#f1f5f9"/><rect x="636" y="178" width="320" height="34" rx="6" fill="#f1f5f9"/>
+          <rect x="24" y="220" width="1232" height="42" rx="6" fill="#f1f5f9"/><text x="40" y="247" font-size="14" fill="#0f172a">交通</text><text x="1230" y="247" font-size="14" fill="#334155" text-anchor="end">45.5 CNY</text>
+          <rect x="24" y="270" width="1232" height="42" rx="6" fill="#f1f5f9"/><text x="40" y="297" font-size="14" fill="#0f172a">餐饮</text><text x="1230" y="297" font-size="14" fill="#334155" text-anchor="end">18 CNY</text>
+          <rect x="24" y="320" width="1232" height="42" rx="6" fill="#f1f5f9"/><text x="40" y="347" font-size="14" fill="#0f172a">娱乐</text><text x="1230" y="347" font-size="14" fill="#334155" text-anchor="end">3.2 USD</text>
+        </svg>
+        <figcaption class="st-lightbox-caption"><span class="st-lightbox-counter">2 / 6</span>编辑态（Q3=3A 复用表单卡片）</figcaption>
+      </div>
+      <button class="lb-arrow lb-prev" aria-label="上一张">‹</button>
+      <button class="lb-arrow lb-next" aria-label="下一张">›</button>
+      <div class="lb-actions">
+        <a class="lb-raw" href="#">查看原图 ↗</a>
+        <button class="lb-close" aria-label="关闭预览">✕</button>
+      </div>
+      <div class="lb-hint">ESC 或点击背景关闭 · ← → 切换图片</div>
+    </div>
+  </div>
+  <div class="legend">
+    <b>交互</b>：← / → 键或箭头切换（首张 ‹ 禁用、末张 › 禁用）；ESC / 背景 / ✕ 关闭；「查看原图 ↗」始终指向当前图；切换时 caption、计数、原图链接同步更新。<br/>
+    <b>兼容</b>：消息附件图片（单图）仍打开现有单图 lightbox，不显示箭头与计数。
+  </div>
+</section>
+
+<!-- ============ 4. interactive before ============ -->
+<section class="screen before-iq" id="interactive-before">
+  <h1>interactive 拍板卡 · 现状（Before）</h1>
+  <p class="sub">F022 实际数据：block 只填了 options + messageTemplate，无 title/description → UI 只显示选项；字号 11px / 9.5px；选中是一层淡蓝底。</p>
+  <div class="chat">
+    <div class="msg-head"><b>Architect Agent</b> · 02:03</div>
+    <div class="st-rich-blocks">
+      <section class="st-rich-interactive">
+        <div class="st-rich-options">
+          <button class="st-rich-option is-selected"><span class="st-rich-option-label">1A 内存语义沿用（推荐）</span><small>编辑/删除与新增同为进程内存写入，不落盘；UI 常驻提示与 README 明示重启即失；与既有拍板一致、零新格式、零写损坏面</small></button>
+          <button class="st-rich-option"><span class="st-rich-option-label">1B JSON sidecar 自动落盘</span><small>变更写 &lt;data&gt;.memory.json + CSV/sidecar 装载合并语义；面积大</small></button>
+          <button class="st-rich-option"><span class="st-rich-option-label">1C 内存 + 导出下载按钮</span><small>不落盘；前端加「导出当前内存数据（JSON）」按钮；新 UI 面 + 下载契约</small></button>
+          <button class="st-rich-option"><span class="st-rich-option-label">其他（自行输入）</span><small>如「1C 先做 + 1B 另立 feature」或自定义方案</small></button>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5. interactive after ============ -->
+<section class="screen" id="interactive-after">
+  <h1>interactive 拍板卡 · 提案（After）</h1>
+  <p class="sub">题目来自 block.title（缺省时从 messageTemplate 去掉 {selection} 兜底派生）；字号 13/11.5px；选中态改为 2px info 边框 + 右侧 ✓ 徽标 + 标签变色（不再用淡蓝底色）。</p>
+  <div class="chat">
+    <div class="msg-head"><b>Architect Agent</b> · 02:03</div>
+    <div class="st-rich-blocks">
+      <section class="st-rich-interactive">
+        <h4 class="iq-title">F022 拍板 · Q1 持久化语义</h4>
+        <p class="st-rich-interactive-description">编辑 / 删除的变更写到哪里？重启后是否保留？（推荐 1A，与 F021 新增账目一致）</p>
+        <div class="st-rich-options">
+          <button class="st-rich-option is-selected"><span class="st-rich-option-check">✓</span><span class="st-rich-option-label">1A 内存语义沿用（推荐）</span><small>编辑/删除与新增同为进程内存写入，不落盘；UI 常驻提示与 README 明示重启即失；与既有拍板一致、零新格式、零写损坏面</small></button>
+          <button class="st-rich-option"><span class="st-rich-option-label">1B JSON sidecar 自动落盘</span><small>变更写 &lt;data&gt;.memory.json + CSV/sidecar 装载合并语义；面积大，如需要持久化建议另立 feature</small></button>
+          <button class="st-rich-option"><span class="st-rich-option-label">1C 内存 + 导出下载按钮</span><small>不落盘；前端加「导出当前内存数据（JSON）」按钮；新 UI 面 + 下载契约</small></button>
+          <button class="st-rich-option"><span class="st-rich-option-label">其他（自行输入）</span><small>如「1C 先做 + 1B 另立 feature」或自定义方案</small></button>
+        </div>
+      </section>
+      <section class="st-rich-interactive">
+        <h4 class="iq-title">F022 拍板 · Q2 删除二次确认形态</h4>
+        <p class="st-rich-interactive-description">删除前的二次确认用什么形态？（推荐 2A 行内确认）</p>
+        <div class="st-rich-options">
+          <button class="st-rich-option"><span class="st-rich-option-label">2A 页面内行内确认（推荐）</span><small>点删除 → 行内原位切换 [确认删除][取消] + 危险色调；可样式化、键盘可达、E2E 直接可测</small></button>
+          <button class="st-rich-option is-selected"><span class="st-rich-option-check">✓</span><span class="st-rich-option-label">2B 原生 confirm() 对话框</span><small>window.confirm 一行代码；不可样式化、阻塞事件循环</small></button>
+          <button class="st-rich-option"><span class="st-rich-option-label">其他（自行输入）</span><small>如页内确认弹层（非行内）或其他方案</small></button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div class="legend">
+    <b>题目兜底</b>：无 title 时从 <code>messageTemplate</code> 去 <code>{selection}</code> + 尾部冒号 → 「F022 拍板 · Q1 持久化语义」；两者皆无则显示「请选择」。<br/>
+    <b>规范同步</b>：<code>superagentteam-decision</code> skill + <code>create_rich_block</code> 工具说明补「每个 interactive block 必带 <b>title</b>（问题）/建议带 description（背景）」。
+  </div>
+</section>
+
+<!-- ============ 6. interactive dark ============ -->
+<section class="screen" id="interactive-dark" data-theme="dark">
+  <h1>interactive 拍板卡 · 提案（暗色主题）</h1>
+  <p class="sub">同一套 token：选中态 = info 边框 + ✓ 徽标，浅色 / 暗色都清晰。</p>
+  <div class="chat">
+    <div class="msg-head"><b>Architect Agent</b> · 02:03</div>
+    <div class="st-rich-blocks">
+      <section class="st-rich-interactive">
+        <h4 class="iq-title">F022 拍板 · Q3 编辑入口形态</h4>
+        <p class="st-rich-interactive-description">编辑已有账目的入口怎么放？（推荐 3A 复用表单卡片）</p>
+        <div class="st-rich-options">
+          <button class="st-rich-option is-selected"><span class="st-rich-option-check">✓</span><span class="st-rich-option-label">3A 复用表单卡片编辑模式（推荐）</span><small>点行内「编辑」→ 表单卡片切换编辑态（预填四字段 + [保存修改][取消]）；完整复用既有校验机器</small></button>
+          <button class="st-rich-option"><span class="st-rich-option-label">3B 表格行内编辑</span><small>表格行内变输入框；窄屏与可访问性面积大，校验逻辑需第二套实现</small></button>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7. narrow 390 ============ -->
+<section class="screen" id="narrow" style="max-width:430px;padding:16px 8px;">
+  <h1 style="font-size:16px;">窄屏 390px · 图廊 + 拍板卡</h1>
+  <p class="sub">图廊 2 列（minmax 150px）；拍板卡整宽、字号不变、选项可读。</p>
+  <div class="chat" style="padding:10px;">
+    <div class="msg-head"><b>Architect Agent</b> · 02:03</div>
+    <div class="st-rich-blocks">
+      <section class="st-rich-gallery">
+        <div class="st-rich-gallery-grid" id="narrow-gallery" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;"></div>
+      </section>
+      <section class="st-rich-interactive">
+        <h4 class="iq-title">F022 拍板 · Q1 持久化语义</h4>
+        <p class="st-rich-interactive-description">编辑 / 删除的变更写到哪里？重启后是否保留？</p>
+        <div class="st-rich-options">
+          <button class="st-rich-option is-selected"><span class="st-rich-option-check">✓</span><span class="st-rich-option-label">1A 内存语义沿用（推荐）</span><small>编辑/删除与新增同为进程内存写入，不落盘</small></button>
+          <button class="st-rich-option"><span class="st-rich-option-label">1B JSON sidecar 自动落盘</span><small>变更写 &lt;data&gt;.memory.json + CSV/sidecar 装载合并语义</small></button>
+        </div>
+        <div class="st-rich-submit-row"><button class="st-rich-confirm" disabled>提交拍板（还有 2 题未选）</button></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<script>
+  const shots = [
+    ["默认态（新增模式 + 备注/操作列）", "#2563eb", "账目汇总面板", "30,477.27"],
+    ["编辑态（Q3=3A 复用表单卡片）", "#0e7490", "编辑账目 #7", "45.5 CNY"],
+    ["非法输入错误态（parseMoney 逐字内联报错）", "#b45309", "编辑账目 #7", "abc → 红字"],
+    ["删除确认态（Q2=2A 行内二次确认）", "#be185d", "删除确认", "[确认删除][取消]"],
+    ["删除后刷新态（汇总 + meta 实时一致）", "#15803d", "删除后刷新", "30,422.77"],
+    ["窄屏 390px（删除确认态）", "#7c3aed", "窄屏 390", "无溢出"],
+  ];
+  function svgShot(i) {
+    const [label, color, h1, h2] = shots[i];
+    return `<svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-label="${label}">
+      <rect width="1280" height="720" fill="#ffffff"/>
+      <rect width="1280" height="64" fill="#f8fafc"/>
+      <text x="24" y="40" font-size="22" font-weight="700" fill="#0f172a">账目汇总面板</text>
+      <rect x="24" y="84" width="360" height="90" rx="10" fill="${color}"/>
+      <text x="44" y="118" font-size="14" fill="#dbeafe">合计</text>
+      <text x="44" y="156" font-size="30" font-weight="700" fill="#ffffff">${h2}</text>
+      <text x="420" y="112" font-size="16" font-weight="600" fill="#0f172a">${h1}</text>
+      <rect x="24" y="220" width="1232" height="42" rx="6" fill="#f1f5f9"/>
+      <rect x="24" y="270" width="1232" height="42" rx="6" fill="#f1f5f9"/>
+      <rect x="24" y="320" width="1232" height="42" rx="6" fill="#f1f5f9"/>
+      <text x="40" y="660" font-size="16" fill="#94a3b8">F022 mock 示例图 · ${i + 1}/6</text>
+    </svg>`;
+  }
+  const beforeG = document.getElementById("before-gallery");
+  const afterG = document.getElementById("after-gallery");
+  const narrowG = document.getElementById("narrow-gallery");
+  shots.forEach((s, i) => {
+    // before: one block per image (current)
+    const sec = document.createElement("section");
+    sec.className = "st-rich-gallery";
+    sec.innerHTML = `<h4>${s[0]}</h4><div class="st-rich-gallery-grid"><figure class="st-rich-gallery-item"><button class="st-rich-gallery-open" aria-label="放大查看：${s[0]}">${svgShot(i)}<span class="st-rich-gallery-zoom">⤢</span></button><figcaption>${s[0]}</figcaption></figure></div>`;
+    beforeG.appendChild(sec);
+    // after: one grid tile
+    const fig = document.createElement("figure");
+    fig.className = "st-rich-gallery-item";
+    fig.innerHTML = `<button class="st-rich-gallery-open" aria-label="放大查看：${s[0]}" title="${s[0]}">${svgShot(i)}<span class="st-rich-gallery-zoom">⤢</span></button><figcaption title="${s[0]}">${s[0]}</figcaption>`;
+    afterG.appendChild(fig);
+    const nfig = fig.cloneNode(true);
+    narrowG.appendChild(nfig);
+  });
+  // hash routing: only one screen visible
+  function show() {
+    const id = (location.hash || "#gallery-after").slice(1);
+    document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
+  }
+  window.addEventListener("hashchange", show);
+  show();
+</script>
+</body>
+</html>

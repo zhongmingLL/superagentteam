@@ -212,6 +212,6 @@ feature close 的 CloseGateReport / unmet AC 三路处置由
 
 ## 下一步
 
-Quality Gate 通过后，按风险路由进入 `superagentteam-request-review` 或直接进入
-`superagentteam-merge-gate`。Gate 未通过时：P1 补完再过 gate；P2 当轮补完；
+Quality Gate 通过后，按风险路由进入 `superagentteam-request-review`（由作者本人开
+review packet 给非作者 reviewer）或直接进入 `superagentteam-merge-gate`。Gate 未通过时：P1 补完再过 gate；P2 当轮补完；
 相关检查失败先修，已证实无关的失败交原 owner。

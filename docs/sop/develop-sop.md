@@ -315,6 +315,9 @@ bash/powershell 记录）；它不阻断 gate、不替代人工 / review 语义�
   verdict（findings 必带 severity + stance）；`approved` 由 daemon 写
   `checks.reviewApproved = verified`，`changes_requested` 回落 `unknown`，复审开新
   request（新 HEAD 不继承旧 approval）。
+- review packet 由实现作者（coder）在 quality_gate 通过后直接开
+  （`superagentteam_request_review`）；不经 architect 转交或代开。architect 仅在换
+  reviewer、争议 / 结构变化、或 coder 无法继续时介入，并在 packet summary 写明原因。
 - 每个 finding 有 severity（P1/P2 blocking，P3 non-blocking）与 stance
   （修 / 不修 + 理由）；“修不修都行”不是 review。
 - `superagentteam-fresh-context-review` 是 finding generator，不是 verdict 或

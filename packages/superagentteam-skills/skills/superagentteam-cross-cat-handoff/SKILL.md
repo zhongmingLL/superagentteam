@@ -50,6 +50,10 @@ triggers: ["交接", "传话", "handoff", "下一棒", "fallback", "exact-HEAD r
 
 ## Review 路由
 
+- **谁开 packet**：实现作者（coder）过 quality_gate 后自己调用
+  `superagentteam_request_review`；不经 architect 中转 / 代开（architect 仅在换
+  reviewer、争议 / 结构变化、coder 无法继续时介入）。派活消息不要写「完成后回报
+  architect 开 review」。
 - 请求：`superagentteam_request_review`（`reviewerAgentId` 非作者、`subjectRef`、
   `reviewedHeadSha` 与当前准备被审 HEAD 一致、`summary`；有 feature doc/thread source
   时带 `acceptedSourceRef` + `acceptedRevision`；可带 `evidenceRefs`）。
@@ -69,6 +73,7 @@ triggers: ["交接", "传话", "handoff", "下一棒", "fallback", "exact-HEAD r
 | 缺少 `expectedRevision` / `expectedOwnerRevision` / head | 并发覆盖或 review 无效 | 读最新状态 + CAS / exact HEAD |
 | 只报改了什么，没有缘由/下一步 | 接手者需要重新摸索 | 写目标、证据、风险、下一步 |
 | 把 session handoff 当跨猫交接 | 接错对象 | 同 agent 续接才用 `propose_session_handoff` |
+| 把 review packet 交给 architect 代开 / 派活文案写「回报 architect 开 review」 | 多一跳 + 重复核验 | 作者本人过 quality_gate 后直接 `request_review` |
 | 在自己分支上自审或绕过非作者 review | 违反 SAT 硬门 | `request_review` 给非作者 |
 | 消息说“PR 已合并”但没有 PR truth | 虚假完成 | `gh pr view` / PR tracking / review verdict 核对 |
 

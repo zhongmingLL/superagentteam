@@ -119,7 +119,7 @@ test("unknown stage required role is rejected", () => {
 	assert.match(errorsFor(definition).join("\n"), /unknown role "reviewer"/);
 });
 
-test("canonical development definition audits to 54 manual_only + 1 command_pattern", () => {
+test("canonical development definition audits to 55 manual_only + 1 command_pattern", () => {
 	const data = YAML.parse(readFileSync(join(repoRoot, "sop-definitions", "develop-sop.yaml"), "utf8"));
 	const rules = [];
 	for (const stage of data.stages) {
@@ -130,10 +130,10 @@ test("canonical development definition audits to 54 manual_only + 1 command_patt
 			for (const rule of list) rules.push({ ...rule, stage: stage.id, kind });
 		}
 	}
-	assert.equal(rules.length, 55);
+	assert.equal(rules.length, 56);
 	const counts = {};
 	for (const rule of rules) counts[rule.predicate.type] = (counts[rule.predicate.type] ?? 0) + 1;
-	assert.deepEqual(counts, { manual_only: 54, command_pattern: 1 });
+	assert.deepEqual(counts, { manual_only: 55, command_pattern: 1 });
 	assert.deepEqual(
 		rules.filter((rule) => rule.predicate.type !== "manual_only").map((rule) => rule.id),
 		["quality-evidence"],
@@ -147,8 +147,8 @@ test("canonical development definition audits to 54 manual_only + 1 command_patt
 	}
 	const compiled = compileDefinitions(loadDefinitionFiles(join(repoRoot, "sop-definitions")).entries);
 	const definition = compiled["develop-sop"];
-	assert.equal(definition.version, "0.19.0");
-	assert.equal(definition.rules.length, 55);
+	assert.equal(definition.version, "0.20.0");
+	assert.equal(definition.rules.length, 56);
 	assert.deepEqual(definition.rules.find((rule) => rule.id === "quality-evidence"), {
 		id: "quality-evidence",
 		stage: "quality_gate",

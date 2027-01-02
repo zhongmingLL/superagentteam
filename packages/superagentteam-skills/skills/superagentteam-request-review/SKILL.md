@@ -33,6 +33,16 @@ Reviewer 要回读原始需求 / 讨论 / 已接受决定，再看计划与实�
   reviewer 叠加仪式性 review。
 - 迭代修复只请改动所在那一面的 reviewer 复审；稀缺席位不进常规迭代循环。
 
+## 谁开 packet
+
+- **默认 opener = 实现作者（coder）**：过 quality_gate 后由 coder 本人调用
+  `superagentteam_request_review` 直接唤醒非作者 reviewer；不需要先交给 architect
+  中转或回报（`request_review` 没有角色门槛，只禁止自己审自己）。
+- **architect 只在例外介入**：换 reviewer、争议 / 结构变化、或 coder 无法继续时，
+  由 architect 开 packet 并在 `summary` 写明介入原因；不做默认「接球核验」。
+- **同一 HEAD / 流程修复重开**：由作者或原 requester 开新 request（一个 request
+  只能 record 一次 verdict，新 request 用新 requestId）。
+
 ## Context-blind cloud review（DP-SOP-3）
 
 - 只有风险路由选中 context-blind 时才触发；不默认叠加，也不因“开了 PR”自动跑。

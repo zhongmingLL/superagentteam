@@ -140,7 +140,7 @@ describe("F089.3 SOP turn plan", () => {
 			thread: thread({ sopBinding: developmentBinding() }),
 			agent: agent({ sopDefinitionId: "development", roleId: "coder" }),
 		});
-		expect(plan.sopPromptPrefix).toContain("## SOP: Development SOP (development@0.19.0)");
+		expect(plan.sopPromptPrefix).toContain("## SOP: Development SOP (development@0.20.0)");
 		expect(plan.sopPromptPrefix).toContain("### Workflow hints");
 		expect(plan.sopPromptPrefix).not.toContain("### SOP role:");
 		expect(plan.sopPromptPrefix).not.toContain("### Agent overlay");
@@ -152,9 +152,11 @@ describe("F089.3 SOP turn plan", () => {
 		]);
 		expect(plan.l0).not.toBeNull();
 		expect(plan.l0!.sopDefinitionId).toBe("development");
-		expect(plan.l0!.sopVersion).toBe("0.19.0");
+		expect(plan.l0!.sopVersion).toBe("0.20.0");
 		expect(plan.l0!.actingRole).toBe("coder");
 		expect(plan.l0!.roleBasePrompt).toContain("开发 SOP 的编码");
+		expect(plan.l0!.roleBasePrompt).toContain("由你本人调用 superagentteam_request_review");
+		expect(plan.l0!.roleBasePrompt).toContain("不要把 packet 交给 architect 代开或中转");
 		expect(plan.l0!.roleBasePromptHash).toMatch(/^[0-9a-f]{64}$/u);
 		expect(plan.l0!.leadArchitectId).toBeNull();
 		expect(plan.l0!.pinnedRoles).toEqual([]);
@@ -190,6 +192,18 @@ describe("F089.3 SOP turn plan", () => {
 			"superagentteam-writing-plans",
 		]);
 		expect(plan.warnings.some((warning) => warning.includes("not in the catalog"))).toBe(false);
+	});
+
+	it("tells the architect not to open review packets by default (author opens packet)", () => {
+		const planner = createSopTurnPlanner({ catalog: catalog() });
+		const plan = planner({
+			thread: thread({ sopBinding: developmentBinding() }),
+			agent: agent({ sopDefinitionId: "development", roleId: "architect" }),
+		});
+		expect(plan.l0!.actingRole).toBe("architect");
+		expect(plan.l0!.roleBasePrompt).toContain("开发 SOP 的架构师");
+		expect(plan.l0!.roleBasePrompt).toContain("review packet 由实现作者（coder）本人");
+		expect(plan.l0!.roleBasePrompt).toContain("你不代开 packet、不做默认接球核验");
 	});
 
 	it("keeps a generic participant base-only inside a bound thread without duplicating role text", () => {

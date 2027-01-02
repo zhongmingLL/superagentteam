@@ -128,7 +128,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 | SOP 规则求值 | F121 窄求值（PR #609 merged `f4182885215f`，runtime bootSequence 314）：`StoredToolEvent.isError` + 最近 200 条 thread 消息的 bash/powershell 命令 trace；`quality-evidence` 在 `get_workflow_sop.ruleEvaluation` 返回 `pass` / `violation` / `unknown`（advisory，不阻断 gate）；其余 49 条保持人工 | `domains/sop-platform/sop-rule-eval.ts`、`domains/a2a/tools/tool-service.ts`、`domains/streaming/sink.ts` |
 | 项目 overlay / 默认治理 | F123.2：解析项目根 `superagentteam.project.yaml`（schema `superagentteam/project-profile@v1`）+ 自动探测 artifacts / commands / worktree / vcs / review；active SOP 绑定 / 首次 dispatch 时默认幂等 bootstrap 治理与 docs（`AGENTS.md` managed block、`BACKLOG.md`、docs 模板）；active SOP 时作为 `project-overlay` 段注入 turn prompt（T14），并随 `get_workflow_sop.projectProfile` 返回；`bootstrap.mode off|manual` / `artifacts.model external|none` 为显式退出 | `domains/sop-platform/project-profile.ts`、`domains/sop-platform/project-bootstrap.ts`、`domains/sop-platform/sop-turn-plan.ts`、`domains/turn-context/hooks.ts`、`domains/a2a/tools/tool-service.ts` |
 | 项目记忆 / 隔离 | F123.2：稳定 projectId（git 逻辑身份 + 子路径；linked worktree 共享、monorepo 子目录分离、同路径换 repo 不复用）；安装自身项目沿用 `dataDir/memory.db`，外部项目 `dataDir/projects/<projectId>/memory.db`；记忆索引根 home=installationRoot checkout、外部=主 checkout（`logicalRoot`）；A2A memory 工具 / T11 cues / API `?projectPath=` / CLI `--project-path` 按项目解析；message / session 索引按项目 thread 过滤 | `domains/workspace/project-identity.ts`、`memory/project-scope.ts`、`memory/tools.ts`、`memory/indexer.ts`、`memory/refresh.ts`、`cli/memory.ts`、`api/routes/memory.ts` |
-| skill catalog | `packages/superagentteam-skills` 有 manifest + 校验器；当前 shipped catalog 为 40 skills（19 base + 21 development SOP；F105 新增 `superagentteam-task`，F119 迁移 8 个开发相关 skill 并把通用方法论升 base，F128 再把 8 个开发/方法论 skill 移回 development SOP、`writing-skills` 保留 base） | `packages/superagentteam-skills/manifest.yaml`、`src/catalog.ts` |
+| skill catalog | `packages/superagentteam-skills` 有 manifest + 校验器；当前 shipped catalog 为 41 skills（20 base + 21 development SOP；F105 新增 `superagentteam-task`，F119 迁移 8 个开发相关 skill 并把通用方法论升 base，F128 再把 8 个开发/方法论 skill 移回 development SOP、`writing-skills` 保留 base，F152 新增 base `superagentteam-playwright`） | `packages/superagentteam-skills/manifest.yaml`、`src/catalog.ts` |
 | worker skill 注入 | A2A worker 以 `--no-skills` 启动；daemon 的 `sop-turn-plan` 生成显式 `--skill` 路径（base 在前，SOP 在后），由 turn-context pipeline 传给 worker；每轮记录 `SopTurnTrace` | `domains/sop-platform/sop-turn-plan.ts`、`domains/turn-context/pipeline.ts`、`domains/workers/pi-spawn.ts` |
 | worker tool loadout | F128：38 A2A tools 分 base（30）/ development SOP（8）；worker 以 `--tools` 精确白名单启动（4 pi 内置 + base A2A + `create_rich_block`；SOP 绑定时再加 SOP tools），credential `allowedTools` 与 loadout 同源，pool 在 loadout 变化时回收 worker；`promptGuidelines` 按 tool 拆分，未加载工具的 rules 条目不出现 | `domains/a2a/tools/tool-surface.ts`、`domains/workers/tool-loadout.ts`、`domains/workers/pool.ts`、`domains/workers/pi-spawn.ts`、`domains/execution/turn.ts` |
 | pi-adapter | `resource-loader` 支持 `additionalSkillPaths`；`createAgentSessionWithL0` 支持 `curatedSkillPaths` | `resource-loader.ts`、`session.ts` |
@@ -139,7 +139,7 @@ source_decision: "operator 2026-12-08: 先做 SOP 平台设计，再实现；开
 
 **结论：** SAT 已经具备 thread-first 执行底座、development SOP 机器定义 / 绑定 /
 注入 / 观测、1 条 command-evidence advisory 求值、project overlay、默认项目治理写入、
-项目级记忆隔离和 40-skill catalog（19 base + 21 SOP）。当前主要缺口是完整 predicate
+项目级记忆隔离和 41-skill catalog（20 base + 21 SOP）。当前主要缺口是完整 predicate
 evaluator / 复放 trace、v0.13.0 dogfood / compliance eval、
 以及 F089 / F093 close 双门，而不是基础执行链。
 
@@ -1096,7 +1096,7 @@ HookPipeline 组装；它没有 per-SOP `assets/sop-assets`、SOP role catalog�
 > `docs/features/F089/clowder-sop-isolation-mapping.md`.
 
 > **历史快照说明（2026-12-21）：** 下表记录 F089 cleanup 当时点的 catalog 归属；
-> 当前 shipped catalog 已由 F089.2 / F105 / F119 / F128 扩为 40 skills（19 base + 21
+> 当前 shipped catalog 已由 F089.2 / F105 / F119 / F128 / F152 扩为 41 skills（20 base + 21
 > development SOP），见 §1.1。保留下表仅用于追溯 `rich-messaging` 与已删除占位的来源。
 
 F089 cleanup 后的 catalog 归属（历史）：

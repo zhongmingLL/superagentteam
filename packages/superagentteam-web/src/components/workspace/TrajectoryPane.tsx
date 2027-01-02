@@ -8,6 +8,7 @@ import type {
 	TrajectoryStep,
 	TrajectoryToolOutcome,
 	TrajectoryToolSource,
+	TrajectoryTurnPrompt,
 	TrajectoryUsage,
 } from "@superagentteam/shared/types";
 import { useEffect, useRef, useState } from "react";
@@ -284,6 +285,85 @@ function SystemPromptBlock({ agent }: { agent: TrajectoryAgent }) {
 				))}
 			</div>
 		</details>
+	);
+}
+
+/** F153: copy action for one replayed per-turn prompt. */
+function PromptCopyButton({ prompt }: { prompt: TrajectoryTurnPrompt }) {
+	const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+	const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (timerRef.current) clearTimeout(timerRef.current);
+		};
+	}, []);
+
+	const copyPrompt = async (): Promise<void> => {
+		const ok = await copyText(prompt.text);
+		setCopyState(ok ? "copied" : "failed");
+		if (timerRef.current) clearTimeout(timerRef.current);
+		timerRef.current = setTimeout(() => setCopyState("idle"), 1600);
+	};
+
+	return (
+		<button type="button" className="st-link-button" onClick={() => void copyPrompt()}>
+			{copyState === "copied"
+				? prompt.truncated
+					? "已复制截断提示词"
+					: "已复制完整提示词"
+				: copyState === "failed"
+					? "复制失败，请手动选择"
+					: prompt.truncated
+						? "复制已截断提示词"
+						: "复制完整提示词"}
+		</button>
+	);
+}
+
+/** F153: per-turn prompt the model actually received (replayed from the pi transcript user message). */
+function TurnPromptBlock({ agent }: { agent: TrajectoryAgent }) {
+	const prompts = agent.prompts;
+	if (!prompts || prompts.length === 0) return null;
+	return (
+		<div className="st-trajectory-turn-prompts" data-testid="trajectory-turn-prompts">
+			{prompts.map((prompt, index) => (
+				<details
+					key={`${prompt.capturedAt}-${index}`}
+					className="st-trajectory-turn-prompt"
+					data-testid={index === 0 ? "trajectory-turn-prompt" : "trajectory-steer-prompt"}
+					open={index > 0}
+				>
+					<summary className="st-trajectory-system-prompt-head">
+						<span className="st-trajectory-role">{index === 0 ? "本轮提示词" : "追加提示"}</span>
+						<span className="st-trajectory-system-prompt-meta">
+							{prompt.sections.length} 段 · {prompt.text.length} 字
+						</span>
+						{prompt.truncated ? <span className="st-trajectory-sop-chip is-warn">已截断</span> : null}
+					</summary>
+					<div className="st-trajectory-system-prompt-body">
+						<PromptCopyButton prompt={prompt} />
+						{prompt.sections.map((section, sectionIndex) => (
+							<details
+								key={`${section.id}-${sectionIndex}`}
+								className="st-trajectory-system-prompt-section"
+								open={section.id === "Current turn"}
+							>
+								<summary>
+									<span className="st-trajectory-system-prompt-section-title">
+										{section.id === "preamble" ? "开头" : section.id}
+									</span>
+									<span className="st-trajectory-system-prompt-section-meta">
+										{section.text.length} 字{section.truncated ? " · 已截断" : ""}
+									</span>
+								</summary>
+								<pre>{section.text}</pre>
+							</details>
+						))}
+					</div>
+				</details>
+			))}
+		</div>
 	);
 }
 
@@ -987,6 +1067,7 @@ function AgentTimeline({
 			{agent.sopTrace ? <SopTraceBlock trace={agent.sopTrace} /> : null}
 			<SystemPromptBlock agent={agent} />
 			<ToolsBlock agent={agent} />
+			<TurnPromptBlock agent={agent} />
 			{hideHeader && agent.transcript !== "pi_session" ? (
 				<p className="st-trajectory-fallback-note">
 					{agent.transcript === "unavailable"

@@ -286,7 +286,8 @@ SAT 的 canonical 数据已经足够：
 
 - 不持久化新的 stream segment 表；pi transcript 已是 canonical provider transcript。
 - 不做 raw JSONL 全文查看器、user prompt / 工具结果全文 X-Ray、跨 thread 全局轨迹。
-  （2026-12-27 F082.1 起：agent system prompt 观察纳入范围，见上方 follow-up。）
+  （2026-12-27 F082.1 起：agent system prompt 观察纳入范围，见上方 follow-up；
+  2027-01-03 F153 起：每 turn 注入的 user prompt 重放纳入范围，见 `F153-trajectory-turn-prompt.md`。）
 - 不做控制面（重试/取消/接管）。
 - 不改变工具执行语义；来源是按工具名的展示映射。
 

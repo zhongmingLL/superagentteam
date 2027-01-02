@@ -511,6 +511,128 @@ describe("F082 TrajectoryPane", () => {
 		expect(block).toHaveTextContent("已截断");
 	});
 
+	it("shows the per-turn prompt block with sections and opens the current turn", async () => {
+		const detail: InvocationTrajectoryDetail = {
+			...DETAIL,
+			agents: [
+				{
+					...DETAIL.agents[0]!,
+					prompts: [
+						{
+							text: "## SOP: Development SOP\n\n定阶段\n\n## Current turn\n\n修一下登录",
+							sections: [
+								{ id: "SOP: Development SOP", text: "定阶段" },
+								{ id: "Current turn", text: "修一下登录" },
+							],
+							capturedAt: 1150,
+							contentHash: "sha256-turn-prompt",
+						},
+					],
+				},
+			],
+		};
+		render(
+			<TrajectoryPane
+				threadId="thread:1"
+				api={fakeApi({ invocations: [SUMMARY], scannedInvocations: 1, truncated: false }, detail)}
+				agentLabel={(id) => labels[id] ?? id}
+			/>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /Agent a1/ }));
+		const block = await screen.findByTestId("trajectory-turn-prompt");
+		expect(block).toHaveTextContent("本轮提示词");
+		expect(block).toHaveTextContent("2 段");
+		expect(block).toHaveTextContent("SOP: Development SOP");
+		expect(block).toHaveTextContent("定阶段");
+		expect(block).toHaveTextContent("Current turn");
+		expect(block).toHaveTextContent("修一下登录");
+		expect(block).toHaveTextContent("复制完整提示词");
+	});
+
+	it("labels mid-turn steer prompts after the turn prompt", async () => {
+		const detail: InvocationTrajectoryDetail = {
+			...DETAIL,
+			agents: [
+				{
+					...DETAIL.agents[0]!,
+					prompts: [
+						{
+							text: "## Current turn\n\n原始任务",
+							sections: [{ id: "Current turn", text: "原始任务" }],
+							capturedAt: 1150,
+							contentHash: "sha256-turn-prompt",
+						},
+						{
+							text: "测试steer",
+							sections: [{ id: "preamble", text: "测试steer" }],
+							capturedAt: 2000,
+							contentHash: "sha256-steer",
+						},
+					],
+				},
+			],
+		};
+		render(
+			<TrajectoryPane
+				threadId="thread:1"
+				api={fakeApi({ invocations: [SUMMARY], scannedInvocations: 1, truncated: false }, detail)}
+				agentLabel={(id) => labels[id] ?? id}
+			/>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /Agent a1/ }));
+		const steer = await screen.findByTestId("trajectory-steer-prompt");
+		expect(steer).toHaveTextContent("追加提示");
+		expect(steer).toHaveTextContent("测试steer");
+	});
+
+	it("marks a truncated turn prompt and its copy action", async () => {
+		const detail: InvocationTrajectoryDetail = {
+			...DETAIL,
+			agents: [
+				{
+					...DETAIL.agents[0]!,
+					prompts: [
+						{
+							text: "## Current turn\n\n超长",
+							sections: [{ id: "Current turn", text: "超长", truncated: true }],
+							capturedAt: 1150,
+							contentHash: "sha256-turn-prompt",
+							truncated: true,
+						},
+					],
+				},
+			],
+		};
+		render(
+			<TrajectoryPane
+				threadId="thread:1"
+				api={fakeApi({ invocations: [SUMMARY], scannedInvocations: 1, truncated: false }, detail)}
+				agentLabel={(id) => labels[id] ?? id}
+			/>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /Agent a1/ }));
+		const block = await screen.findByTestId("trajectory-turn-prompt");
+		expect(block).toHaveTextContent("已截断");
+		expect(within(block).getByText("复制已截断提示词")).toBeInTheDocument();
+	});
+
+	it("omits the turn prompt block when the transcript has no user messages", async () => {
+		const detail: InvocationTrajectoryDetail = {
+			...DETAIL,
+			agents: [{ ...DETAIL.agents[0]!, prompts: undefined }],
+		};
+		render(
+			<TrajectoryPane
+				threadId="thread:1"
+				api={fakeApi({ invocations: [SUMMARY], scannedInvocations: 1, truncated: false }, detail)}
+				agentLabel={(id) => labels[id] ?? id}
+			/>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /Agent a1/ }));
+		await screen.findAllByText("模型输出");
+		expect(screen.queryByTestId("trajectory-turn-prompts")).not.toBeInTheDocument();
+	});
+
 	it("shows empty and error states", async () => {
 		const empty = fakeApi({ invocations: [], scannedInvocations: 0, truncated: false });
 		const { rerender } = render(<TrajectoryPane threadId="thread:1" api={empty} />);

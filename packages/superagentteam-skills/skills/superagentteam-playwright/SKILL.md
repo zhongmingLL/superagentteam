@@ -41,34 +41,60 @@ triggers: ["Playwright", "playwright", "Playwright MCP", "browser_navigate", "br
 ### SAT web e2e 接线（写之前先对齐）
 
 - 位置：`packages/superagentteam-web/e2e/tests/<feature>.spec.ts`。
-- `e2e/playwright.config.ts`：`webServer` 启动 `e2e/harness/stack.mjs`（临时 dataDir + 真 daemon + preview web），默认 `web 3007 / daemon 3016 / sse 3099`（可用 `SUPERAGENTTEAM_E2E_*_PORT` 覆盖）；`screenshot: only-on-failure`、`trace: retain-on-failure`；`workers: 1`。
+- `e2e/playwright.config.ts`：`webServer` 启动 `e2e/harness/stack.mjs`（临时 dataDir + 真 daemon + preview web），默认 `web 3007 / daemon 3016 / sse 3099`（可用 `SUPERAGENTTEAM_E2E_*_PORT` 覆盖）；`screenshot: only-on-failure`、`trace: retain-on-failure`；`workers: 1`；timeout 45s / expect 10s。
 - 加数据：在 `stack.mjs` 里加 `seedXxxThread(thread)`（`insertMessage()` 直接写 SQLite：`extra.rich` / `extra.attachments` / `lifecycle`），主流程 `jsonCli(["thread","create",…])` 后调用；附件用 `writeFixtureAttachment(thread, name, bytes)`。
 - 跑：worktree 里先 `NODE_ENV=development npm run build:offline`（preview 用 `dist`；缺 `coding-agent/dist/cli.js` 时真实 worker 类测试会超时）；再 `cd packages/superagentteam-web && npx playwright test --config e2e/playwright.config.ts e2e/tests/<spec>.ts`。
-- 真实栈 e2e = 浏览器 + 真 daemon + 真 SQLite；不要 mock 掉被测链路。
 
-### 通用最佳实践（从上游 Playwright best-practices skill 精选）
+### 先选对测试层，再动手
 
-- **Locator 优先级**：`getByRole` → `getByLabel` / `getByPlaceholder` → `getByText` → `getByTestId` → CSS / XPath 最后。`getByRole("button", { name: "保存" })` 胜过 `#btn`。
-- **Web-first assertions + 自动等待**：`await expect(locator).toBeVisible() / toHaveText() / toHaveCount() / toHaveAttribute()`；action 已自动等 attached / visible / stable / enabled。
-- **禁止 `waitForTimeout` 当同步手段**：等 URL 用 `waitForURL`，等网络用 `waitForResponse` / `waitForRequest`，等条件用 `expect.poll` / `expect(...).toPass()`。
-- **每个 test 自足**：自建数据，不依赖上一个 test 的顺序 / 状态；并行下不互踩数据。
+| 你要验的东西 | 用哪层 | 为什么 |
+|---|---|---|
+| 跨页 / 多步真实旅程、路由与持久化、真实浏览器交互（点击交互块 → 用户消息…） | **E2E（Playwright）** | 只有整条链路能证明 |
+| 校验规则、错误文案、状态分支、渲染细节 | **vitest + testing-library**（`packages/superagentteam-web/test/`） | 快、稳，不起浏览器 |
+| 数据完整性、状态码与错误形状、契约 | **daemon 测试 / curl**（`packages/superagentteam-daemon/test/`） | 直接在 API 层验 |
+
+- 每个 E2E 只测**一条关键路径**（一个功能 5 分钟巨型 E2E 最难定位）；分步用 `test.step()`。
+- E2E 别拿来测每条校验规则（一条规则 30s 浏览器测试 vs API 层 200ms）。
+- **数据准备走 seed / API，不走 UI**：SAT 用 `stack.mjs` 直接 seed SQLite；外部项目用 API 建数据，再测真实流程。
+- 别把同一断言在 API / 组件 / E2E 三层重复维护——每层只测它独有的东西。
+
+### Mock 只 mock 外部边界
+
+- **SAT 自己的 frontend ↔ daemon ↔ SQLite 链路不 mock**：harness 跑的就是真 daemon + 真 SQLite，数据用 seed 准备。
+- 该 mock 的是第三方 / 付费 / 限流 / 不稳定外部服务（支付、邮件、OAuth、地图、分析…）；用 `page.route()` 拦截或 HAR 回放（见 `refs/network-visual-a11y-forms.md`）。
+- 要模拟 500 / 超时 / 断网：`page.route()` 改单条请求或 `route.abort()`、`context.setOffline(true)`——不要因此 mock 掉整个后端。
+
+### Locator 与断言（两条铁律）
+
+- **Locator 优先级**：`getByRole` → `getByLabel` / `getByPlaceholder` → `getByText` → `getByTestId` → CSS / XPath 最后。按用户看得见的角色与可访问名找（`getByRole("button", { name: "保存修改" })`），别猜 id、别用 nth-child。
+- **Web-first assertions + 自动等待**：`await expect(locator).toBeVisible() / toHaveText() / toHaveCount() / toHaveAttribute() / toBeDisabled()`；action 自动等 attached / visible / stable / enabled。
+- **禁止 `waitForTimeout` 当同步**：等 URL 用 `waitForURL`；等网络用 `waitForResponse` / `waitForRequest`；等条件用 `expect.poll` / `expect(...).toPass()`。
 - **断言用户可见语义**（role / label / 文本 / aria-pressed / URL / 计数），少断言颜色、内部 class、私有字段。
-- **flaky 先分类**（时序 / 数据 / 并行泄漏 / 环境），读 trace 定位；不要用固定 sleep 或重试掩盖。
-- **失败留证据**：trace / screenshot（SAT config 已配 only-on-failure）。
+- 细节（filter / chaining、动态内容、软断言、超时）见 [refs/locators-assertions.md](refs/locators-assertions.md)。
 
-### 上游参考（需要深挖时）
+### 让它可维护（结构 / 复用 / 配置）
 
-[refs/upstream-best-practices.md](refs/upstream-best-practices.md) 是 currents-dev/playwright-best-practices-skill 的活动索引（57 篇）：POM、fixtures、clock mocking、视觉回归、a11y、security、websocket、multi-user、CI sharding 等，遇到对应主题再读。
+- 复用三选一：**Page Object**（同页 5+ 交互且 3+ 文件复用）、**Custom Fixture**（有 setup + teardown 的资源：登录态、测试用户、数据）、**Helper**（无副作用纯函数）。不确定先从 helper 开始。
+- 反模式：page object 管资源生命周期（建/删用户应在 fixture）；只有 locator 没有意图方法的 POM；一个 fixture 干所有事；helper 里放模块级可变状态（并行泄漏）；为一行操作过度抽象。
+- Fixtures：`test.extend`；默认 test-scope 每 test 新；贵资源用 `{ scope: "worker" }`；并行隔离用 `testInfo.workerIndex` 生成唯一数据。
+- 配置：不要为个别慢测拉大全局 timeout——先查等待策略；timeout / expect / webServer 的选择表见 [refs/e2e-structure-fixtures.md](refs/e2e-structure-fixtures.md)。
+- 标签与注解：`{ tag: "@smoke" }` + `--grep @smoke`；`test.skip` / `test.fixme` / `test.slow`；`test.step()` 分段——见 [refs/e2e-structure-fixtures.md](refs/e2e-structure-fixtures.md)。
 
-## 常见错误
+### 调试与 flaky
 
-| 错误 | 正确做法 |
-|---|---|
-| 在验收 clone（projectPath 外）直接截图 | 先写 `.playwright-mcp/` 再拷贝 |
-| 把 `.playwright-mcp/...` 直接 `publish_image` | 先拷到 workspace 正常目录 |
-| 用 `browser_fill_form` 填 datalist 输入框 | 用 `browser_type` |
-| `browser_run_code_unsafe` 里 Node 侧 `fetch('/api/...')` | 绝对 URL 或 `page.evaluate` |
-| 过滤态 / 弹层没退就去点别的行 | 先重置状态，看 snapshot |
-| e2e 用 `waitForTimeout(1000)` 碰运气 | web-first assertions / `waitForResponse` |
-| 断言内部 class / 颜色当唯一结果 | 断言可见语义 |
-| 用 `pkill -f` 停本地服务 | PID / `lsof -ti:PORT` |
+- 失败先看 trace / screenshot（config 已 only-on-failure）；本地复现：`npx playwright test --debug` / `--headed` / `--ui`；`npx playwright show-trace`。
+- **flaky 先分类**：本地也挂 → 时序（查等待/断言）；仅 CI → 环境差异；仅多 worker → 数据/并行隔离；仅特定顺序 → 状态泄漏；随机 → 外部依赖。**不要用固定 sleep / 重试掩盖 flaky。**
+- console error：已知噪音（如 `favicon.ico 404`）别当回归；只看影响断言与关键路径的 error。
+- 细节（trace viewer、flaky 修法、console 捕获、错误 / 离线模拟）见 [refs/debugging-flaky.md](refs/debugging-flaky.md)。
+
+### 其他按需主题（[refs/network-visual-a11y-forms.md](refs/network-visual-a11y-forms.md)）
+
+- 网络拦截 / mock / HAR 回放；
+- 视觉回归（`toHaveScreenshot` + mask 动态内容 + 停动画 + 阈值）；
+- 无障碍（`@axe-core/playwright` + 键盘导航）；
+- 表单（autocomplete / datalist、动态字段、多步 wizard、提交等响应）；
+- API 测试（`request` fixture 做 CRUD / 响应断言 / 用 API seed 数据）。
+
+---
+
+部分 e2e 实践改编自 [currents-dev/playwright-best-practices-skill](https://github.com/currents-dev/playwright-best-practices-skill)（MIT，© 2026 Currents Software Inc.），已按 SAT 场景重写与裁剪；许可与署名原文见 [refs/UPSTREAM-LICENSE.md](refs/UPSTREAM-LICENSE.md)。

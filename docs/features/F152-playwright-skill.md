@@ -81,3 +81,23 @@ source_decision: "operator 2027-01-03：把 Playwright 使用经验整理成一�
 - `NODE_ENV=development npm run build:offline` ✓；`NODE_ENV=development npm run check` ✓（biome 顺手改的 6 个无关文件已恢复，未入 commit）。
 - PR CI run `53327383478` 8/8 绿（tests 2m43s / verify / e2e-browser / mcp-conformance / supply-chain / build-check-test 等）；post-merge CI run `53327842980` success。
 - runtime 部署：boot **397**（rev `87661e240`），health ready / write path ok；live 读 runtime catalog：`skills=41 base=20 diagnostics=0`，`superagentteam-playwright` = base / load always / 10 triggers。
+
+## Round 2（2027-01-03）— 吸收上游并适配 SAT
+
+**Source**：operator 2027-01-03 反馈：「这个 skill 写得太敷衍，为什么直接贴了一个上游的路由——那个开源项目的不一定适合；你要吸收、适配，不一定要所有文件」。
+
+**问题**：round 1 的 `refs/upstream-best-practices.md` 只是 currents-dev 57 篇的上游文件路由索引（指向外部仓库），SKILL.md 只精选了几条；没有把上游内容真正吸收改写成 SAT 自己的东西。
+
+**What**：
+
+1. **删除** `refs/upstream-best-practices.md`（纯路由表）；不再让读者去外部仓库按表格找文件。
+2. **SKILL.md 重写**（100 行）：新增「先选对测试层」「Mock 只 mock 外部边界」「Locator 与断言两条铁律」「让它可维护（结构 / 复用 / 配置）」「调试与 flaky」，全部改成 SAT 场景的规则（SAT harness / 端口 / 真栈 / `stack.mjs` seed；E2E vs vitest vs daemon 分层；`getByRole`…；web-first assertions；禁用 `waitForTimeout` 同步；POM vs fixture vs helper）。
+3. **新增 4 篇 SAT 适配版 refs**（吸收上游内容并改写，非链接索引）：
+   - `refs/locators-assertions.md`（locator 优先级 / filter chaining / shadow DOM / web-first assertions / 等待策略 / 反模式 / 超时表）
+   - `refs/e2e-structure-fixtures.md`（SAT e2e 目录 / 复用三选一 + 反模式 / fixtures 与 hooks / 数据工厂 / 配置速查 / 标签注解）
+   - `refs/debugging-flaky.md`（调试工具 / flaky 分类决策树与修法 / console error / 错误与离线模拟）
+   - `refs/network-visual-a11y-forms.md`（route / mock / HAR / GraphQL / 视觉回归 / a11y / 表单 / API 测试）
+4. `refs/UPSTREAM-LICENSE.md`：MIT 署名 + 许可原文（改编来源：currents-dev/playwright-best-practices-skill，© 2026 Currents Software Inc.）；上游只作为署名来源，不再作为阅读依赖。
+5. 保留 round 1 被认可的 SAT 硬事实（允许根 / `.playwright-mcp` / 五期踩坑表）与 e2e harness 接线。
+
+**验收**：skills catalog 仍 41 skills（20 base / 21 SOP）0 diagnostics；skills 测试 18 ✓；`check:sop-doc-sync`（41 skills）/ `check:doc-index` ✓；`build:offline` ✓；`npm run check` ✓；非作者 review。

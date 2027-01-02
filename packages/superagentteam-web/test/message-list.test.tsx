@@ -379,6 +379,31 @@ describe("message list", () => {
 		}
 	});
 
+	it("puts the operator label next to the avatar (after the time) while agent keeps name first", () => {
+		const ts = new Date(2027, 0, 2, 13, 28).getTime();
+		const { container } = renderList({
+			messages: [
+				message({ id: "msg:user", timestamp: ts, updatedAt: ts, content: "hello" }),
+				message({
+					id: "msg:agent",
+					type: "assistant",
+					from: { kind: "agent", agentId: "a1" },
+					timestamp: ts,
+					updatedAt: ts,
+					content: "answer",
+				}),
+			],
+		});
+		const order = (id: string) =>
+			Array.from(
+				container.querySelectorAll(
+					`article[data-message-id="${id}"] .st-message-meta time, article[data-message-id="${id}"] .st-message-meta .st-message-sender`,
+				),
+			).map((el) => (el.tagName === "TIME" ? "time" : "sender"));
+		expect(order("msg:user")).toEqual(["time", "sender"]);
+		expect(order("msg:agent")).toEqual(["sender", "time"]);
+	});
+
 	it("labels operator messages as operator instead of 你", () => {
 		renderList({ messages: [message()] });
 
@@ -387,11 +412,16 @@ describe("message list", () => {
 	});
 
 	it("labels pending operator messages as operator", () => {
-		renderList({ messages: [], pendingUserMessages: [{ messageId: "msg:sent", content: "new message" }] });
+		const { container } = renderList({
+			messages: [],
+			pendingUserMessages: [{ messageId: "msg:sent", content: "new message" }],
+		});
 
 		expect(screen.getByText("operator")).toBeInTheDocument();
 		expect(screen.getByText("发送中…")).toBeInTheDocument();
 		expect(screen.queryByText("你")).not.toBeInTheDocument();
+		const meta = container.querySelector("article.is-pending .st-message-meta");
+		expect(meta?.textContent).toBe("发送中…operator");
 	});
 
 	it("keeps live invocation metadata above its bubble surface", () => {

@@ -13,6 +13,10 @@ source_decision: "operator 2026-12-22：1-5 都做，建 5 个 task，连续完�
 # F115: 发布图片 — agent 把本地图片持久发布到 thread
 
 > **Status: implemented** — 依赖 F089（Agent 主动能力 P1 #3）；Clowder 参考 `cat_cafe_publish_image`。
+>
+> **F148 变更（2027-01-02）**：`superagentteam_publish_image` 不再新建独立消息，改为把 `media_gallery` rich block
+> `upsertRichBlock` 到**当前响应** draft（与 `create_rich_block` 同一挂载通道）——一次回复一个气泡（正文 + 拍板卡 + 截图）；
+> block id = `img:<sha256(turnExecutionId:toolCallId)[:24]>`，返回 `messageId = resp:<turnExecutionId>`。见 [F148](F148-single-bubble-response.md)。
 
 ## Why
 

@@ -114,7 +114,7 @@ export const A2A_TOOL_POLICY: Readonly<Record<A2A_V1ToolName, A2AToolPolicy>> = 
 	superagentteam_publish_image: {
 		...BASE_TOOL_POLICY,
 		guidelines: [
-			"Use superagentteam_publish_image to publish an existing PNG/JPEG/WebP/GIF inside the thread workspace as a durable image message (AttachmentStore + media_gallery; max 8MB). It returns messageId, attachment metadata, and attachment URL; replaying the same tool call is idempotent.",
+			"Use superagentteam_publish_image to publish an existing PNG/JPEG/WebP/GIF inside the thread workspace as a media_gallery rich block attached to the CURRENT response (same bubble as the final answer; AttachmentStore + media_gallery; max 8MB). It returns messageId (the current response), attachment metadata, and attachment URL; replaying the same tool call is idempotent.",
 		],
 	},
 	superagentteam_start_vote: {
@@ -631,7 +631,7 @@ export const A2A_V1_TOOL_SPECS: readonly A2A_V1ToolSpec[] = [
 	{
 		name: "superagentteam_publish_image",
 		description:
-			"Publish an existing local image from the current thread workspace into a durable thread message. Use for UI screenshots or evidence that must stay visible after the worktree changes. path may be workspace-relative or an absolute path inside the thread workspace; only .png/.jpeg/.jpg/.webp/.gif files up to 8MB with matching magic bytes are accepted. The message carries a media_gallery rich block (so it renders inline and projects to thread artifacts) whose URL is the thread-scoped attachment route. Idempotent: replaying the same tool call returns the existing message and attachment (replayed=true).",
+			"Publish an existing local image from the current thread workspace as a media_gallery rich block attached to the CURRENT response (one bubble with the final answer — not a separate message). Use for UI screenshots or evidence that must stay visible after the worktree changes. path may be workspace-relative or an absolute path inside the thread workspace; only .png/.jpeg/.jpg/.webp/.gif files up to 8MB with matching magic bytes are accepted. The block renders inline and projects to thread artifacts; its URL is the thread-scoped attachment route. Idempotent: replaying the same tool call returns the existing attachment (replayed=true).",
 		inputSchema: {
 			type: "object",
 			additionalProperties: false,

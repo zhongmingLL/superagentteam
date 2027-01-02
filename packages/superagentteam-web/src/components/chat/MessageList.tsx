@@ -12,7 +12,7 @@ import { HoldMessage } from "@/components/holds/HoldMessage";
 import { ApprovalCard, type ApprovalDecisionChoice } from "@/components/approvals/ApprovalCard";
 import type { ThreadView } from "@/domains/thread/api";
 import { initialForName, toneFor } from "@/lib/identity";
-import { formatElapsed, formatRelative } from "@/lib/time";
+import { formatElapsed, formatMessageTime } from "@/lib/time";
 import {
 	exportSelectionImage,
 	exportSelectionText,
@@ -439,7 +439,7 @@ function MultiMentionCard({
 				</span>
 				{message.mentionsUser ? <span className="st-message-badge is-mention">提到了你</span> : null}
 				<time className="st-mm-time" dateTime={new Date(message.timestamp).toISOString()}>
-					{formatRelative(message.timestamp)}
+					{formatMessageTime(message.timestamp)}
 				</time>
 			</div>
 			{question ? <p className="st-mm-question">{question}</p> : null}
@@ -730,7 +730,7 @@ const MessageRow = memo(function MessageRow({
 								))}
 							</>
 						) : null}
-						<time dateTime={new Date(message.timestamp).toISOString()}>{formatRelative(message.timestamp)}</time>
+						<time dateTime={new Date(message.timestamp).toISOString()}>{formatMessageTime(message.timestamp)}</time>
 					</div>
 					<div className="st-cross-post-body">
 						<div className="st-cross-post-kind">cross_post_message</div>
@@ -770,7 +770,7 @@ const MessageRow = memo(function MessageRow({
 						</span>
 						<span className="st-a2a-private-recipient">{recipientLabel}</span>
 						<span className="st-a2a-private-badge">A2A</span>
-						<time dateTime={new Date(message.timestamp).toISOString()}>{formatRelative(message.timestamp)}</time>
+						<time dateTime={new Date(message.timestamp).toISOString()}>{formatMessageTime(message.timestamp)}</time>
 					</div>
 					<div className="st-a2a-private-body">
 						<div className="st-a2a-private-kind">post_message</div>
@@ -808,7 +808,7 @@ const MessageRow = memo(function MessageRow({
 		<div className="st-message-meta">
 			{sender === "user" ? hoverActions : null}
 			<span className="st-message-sender">{senderName}</span>
-			<time dateTime={new Date(message.timestamp).toISOString()}>{formatRelative(message.timestamp)}</time>
+			<time dateTime={new Date(message.timestamp).toISOString()}>{formatMessageTime(message.timestamp)}</time>
 			{sender === "agent" && replySource && !replySourceExpanded ? (
 				<ReplySourcePill info={replySource} onExpand={() => setReplySourceExpanded(true)} />
 			) : null}

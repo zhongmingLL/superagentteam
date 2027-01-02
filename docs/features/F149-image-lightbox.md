@@ -3,13 +3,15 @@ feature_ids: [superagentteam/F149]
 related_features: [superagentteam/F031, superagentteam/F115, superagentteam/F056]
 topics: [ui, chat, rich-block, media-gallery, lightbox]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-02
 source_decision: "operator 2027-01-02：点击图片不能弹出放大看细节 → 聊天图片（media_gallery / 附件图片）点击弹出 lightbox 放大查看。"
 ---
 
 # F149: 图片点击放大 — 聊天图片 lightbox
+
+> **Status: implemented — PR #696 merged `ab9a32c3c`（reviewed exact HEAD `5ffa02d8e`，砚砚 approve，P1/P2 零，3 条 P3 放行）；PR CI run `53253223352` 7/7 绿、post-merge CI run `53253540988` success；runtime 部署 `ab9a32c3c`（boot 388，health ready）。**
 
 ## Why
 

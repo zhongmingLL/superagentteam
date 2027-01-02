@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.19.0",
+    "version": "0.20.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -465,6 +465,16 @@ export const SOP_DEFINITIONS = {
         }
       },
       {
+        "id": "review-author-opens-packet",
+        "stage": "review",
+        "kind": "hard_rule",
+        "severity": "warn",
+        "predicate": {
+          "type": "manual_only",
+          "reason": "packet 由谁发起是流程语义判断；非作者 review 的机械硬门已有 review-non-author。"
+        }
+      },
+      {
         "id": "review-exact-head",
         "stage": "review",
         "kind": "hard_rule",
@@ -736,7 +746,7 @@ export const SOP_DEFINITIONS = {
         }
       }
     ],
-    "revision": "d37550c43c846bf68efa9dabd034a1f84a6e472d9d1c146a04d9345544189a1d"
+    "revision": "9866336c535bf456235b909167f61b0d0f4a526850678e12f94f7c7fa1d6e551"
   }
 } as const;
 

@@ -150,15 +150,15 @@ const QUALITY_RULE: SopRuleLike = {
 };
 
 describe("F121 SOP rule audit + command evidence evaluator", () => {
-	it("compiles the audited definition as 54 manual_only + 1 command_pattern rule", () => {
+	it("compiles the audited definition as 55 manual_only + 1 command_pattern rule", () => {
 		const definition = SOP_DEFINITIONS_BY_ID.development;
-		expect(definition.version).toBe("0.19.0");
-		expect(definition.rules).toHaveLength(55);
+		expect(definition.version).toBe("0.20.0");
+		expect(definition.rules).toHaveLength(56);
 		const counts: Record<string, number> = {};
 		for (const rule of definition.rules) {
 			counts[rule.predicate.type] = (counts[rule.predicate.type] ?? 0) + 1;
 		}
-		expect(counts).toEqual({ manual_only: 54, command_pattern: 1 });
+		expect(counts).toEqual({ manual_only: 55, command_pattern: 1 });
 		expect(definition.rules.filter((rule) => rule.predicate.type !== "manual_only")).toEqual([
 			{
 				id: "quality-evidence",

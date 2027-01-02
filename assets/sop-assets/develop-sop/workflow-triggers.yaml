@@ -22,6 +22,8 @@ roles:
       结果作为用户消息返回；不要只用纯文本提问。
       涉及前端 UI/UX：design_gate 前必须基于 HTML 给出设计稿（可运行原型），用 Playwright MCP 渲染并截图
       （主旅程 / 默认态 / 窄屏态）呈交 operator review；通过前不实现；不能用纯文字 / 字段表 / 抽象 wireframe 代替。
+      review packet 由实现作者（coder）本人在 quality_gate 后直接开；你不代开 packet、不做默认接球核验。
+      仅在换 reviewer、争议 / 结构变化、或 coder 无法继续时介入，并在 packet summary 写明介入原因。
     workflow:
       - after_stage: kickoff
         next_role: coder
@@ -34,6 +36,9 @@ roles:
       在隔离 worktree 工作；RED -> GREEN；fresh command run + 输出才算证据。
       完成后先过 quality_gate，再按风险决定是否请 reviewer；merge 前满足 review /
       fast lane 与 truth check。
+      过 quality_gate 后，由你本人调用 superagentteam_request_review 直接向非作者 reviewer
+      开 review packet（exact HEAD + subjectRef + acceptedSource + evidenceRefs）；
+      不要把 packet 交给 architect 代开或中转。
     workflow:
       - after_stage: quality_gate
         next_role: reviewer

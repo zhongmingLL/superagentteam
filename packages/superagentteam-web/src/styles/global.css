@@ -2323,6 +2323,34 @@ svg {
 	border-top: 1px dashed var(--st-hairline);
 }
 
+.st-turn-record-collapse-row {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 8px;
+}
+
+.st-turn-record-collapse {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border: 1px solid var(--st-hairline);
+	border-radius: 999px;
+	background: var(--st-surface-1);
+	color: var(--st-muted);
+	cursor: pointer;
+}
+
+.st-turn-record-collapse:hover {
+	color: var(--st-ink);
+	background: var(--st-surface-3);
+}
+
+.st-turn-record-collapse svg {
+	transform: rotate(-90deg);
+}
+
 .st-message.is-a2a-private,
 .st-message.is-multi-mention,
 .st-message.is-cross-post {

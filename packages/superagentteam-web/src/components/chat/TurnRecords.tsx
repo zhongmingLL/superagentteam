@@ -4,6 +4,7 @@ import { Icon } from "@/components/ui/Icon";
 import type { MessageView } from "@/domains/chat/api";
 import { formatMessageTime } from "@/lib/time";
 
+import { shouldFoldMarkdown } from "./CollapsibleMarkdown";
 import { MessageContent } from "./MessageContent";
 
 // F151 round 2: one collapsed fold per turn record, rendered right under the
@@ -50,6 +51,8 @@ function TurnRecord({
 }) {
 	const [open, setOpen] = useState(false);
 	const ref = useRef<HTMLDetailsElement>(null);
+	const summaryRef = useRef<HTMLElement>(null);
+	const longContent = shouldFoldMarkdown(record.content);
 	useEffect(() => {
 		if (highlighted) setOpen(true);
 	}, [highlighted]);
@@ -60,6 +63,15 @@ function TurnRecord({
 			element.scrollIntoView({ behavior: "smooth", block: "center" });
 		}
 	}, [open, highlighted]);
+	const collapse = (): void => {
+		setOpen(false);
+		requestAnimationFrame(() => {
+			const summary = summaryRef.current;
+			if (summary && typeof summary.scrollIntoView === "function") {
+				summary.scrollIntoView({ behavior: "smooth", block: "center" });
+			}
+		});
+	};
 	return (
 		<details
 			ref={ref}
@@ -68,7 +80,7 @@ function TurnRecord({
 			onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}
 			data-message-id={record.id}
 		>
-			<summary className="st-turn-record-summary">
+			<summary ref={summaryRef} className="st-turn-record-summary">
 				<span className={`st-turn-record-chev${open ? " is-open" : ""}`}>
 					<Icon name="chevron" size={11} />
 				</span>
@@ -78,7 +90,20 @@ function TurnRecord({
 				</time>
 			</summary>
 			<div className="st-turn-record-body">
-				<MessageContent content={record.content} collapsible />
+				<MessageContent content={record.content} />
+				{longContent && open ? (
+					<div className="st-turn-record-collapse-row">
+						<button
+							type="button"
+							className="st-turn-record-collapse"
+							aria-label="收起"
+							title="收起"
+							onClick={collapse}
+						>
+							<Icon name="chevron" size={12} />
+						</button>
+					</div>
+				) : null}
 			</div>
 		</details>
 	);

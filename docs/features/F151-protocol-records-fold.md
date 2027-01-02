@@ -37,6 +37,12 @@ source_decision: "operator 2027-01-02（四期复盘 Q4）：review 答复为什
 - [x] AC-3：`jumpToMessage` 命中折叠记录时自动展开 details、高亮并滚动到记录；`?message=` 导航（SOP 页「查看签核消息」）同样触发 jump（自动展开 + 高亮）。
 - [x] AC-4：web 定向测试 + 全量 + `npm run check` + `build:offline` 绿。
 
+### 补充（operator 2027-01-02 反馈）：记录正文去掉内层「展开」；长文本末尾给「收起」
+
+- `TurnRecord` 正文直接渲染完整 `MessageContent`（不再套 `CollapsibleMarkdown`）：外层 `<details>` 折叠本身就是展开/收起，正文内不再出现「展开 / 收起」文字按钮。
+- 正文过长（沿用 `shouldFoldMarkdown` 阈值：> 20 行）且已展开时：正文末尾给一个 icon-only「收起」按钮（chevron-up；`aria-label="收起"` + `title="收起"`）——点击收合该 `<details>`，并把 summary 滚回视口（`scrollIntoView` smooth/center）。
+- 短记录（≤ 20 行）不显示「收起」按钮；`sop gate` 等长内容同样走该规则。
+
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
 - B: n/a — 纯 web 展示
@@ -118,6 +124,7 @@ source_decision: "operator 2027-01-02（四期复盘 Q4）：review 答复为什
 - [x] AC-6：`post_message` 同 turn 记录折叠（summary `post_message <From> → <To>`，例 `post_message Architect Agent → Coder Agent`）；`cross_post_message` 投递卡片保持不变（不折）；multi_mention / hold / 无 response fallback 仍独立；回话回执保持。
 - [x] AC-7：jump（页内 + `?message=`）命中折叠记录 → 展开该条 + 高亮 + 滚动到记录。
 - [x] AC-8：测试（message-folding / turn-records / message-list）+ web 全量 + `npm run check` + `build:offline` 绿；e2e 回归（f037 cross-post 卡片保持不变 / f088 / f095 / f143 / f145）。
+- [x] AC-9：记录正文去掉内层「展开」（外层折叠即展开）；长内容（> 20 行）展开后正文末尾提供 icon「收起」按钮（点击收合折叠 + 滚动回 summary）；短记录无收起按钮。
 
 ## Open Questions
 

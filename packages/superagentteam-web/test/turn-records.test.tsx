@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { TurnRecords } from "@/components/chat/TurnRecords";
@@ -47,6 +47,33 @@ describe("F151 TurnRecords (round 2)", () => {
 		expect(screen.getByText("task dispatch")).toBeInTheDocument();
 		expect(container.textContent).not.toContain("协议记录");
 		expect(container.querySelector('details[data-message-id="msg:gate"]')).not.toBeNull();
+	});
+
+	it("renders long record bodies fully (no inner 展开) with an end-of-body 收起 control", () => {
+		const longContent = Array.from({ length: 25 }, (_, index) => `line ${index + 1}`).join("\n");
+		const { container } = render(
+			<TurnRecords
+				records={[record("msg:long", { targetAgentIds: ["coder-agent"] }, { content: longContent })]}
+				highlightedRecordId="msg:long"
+			/>,
+		);
+		const fold = container.querySelector('details.st-turn-record[data-message-id="msg:long"]') as HTMLDetailsElement;
+		expect(fold.open).toBe(true);
+		// the fold itself is the collapse: no inner CollapsibleMarkdown 展开/收起 text toggle, no clipping
+		expect(container.querySelector(".st-markdown-toggle")).toBeNull();
+		expect(container.querySelector(".is-collapsed")).toBeNull();
+		expect(container.textContent).toContain("line 25");
+		fireEvent.click(screen.getByRole("button", { name: "收起" }));
+		expect(fold.open).toBe(false);
+		expect(screen.queryByRole("button", { name: "收起" })).toBeNull();
+	});
+
+	it("does not add a 收起 control for short record bodies", () => {
+		const { container } = render(
+			<TurnRecords records={[record("msg:short", { reviewAck: {} })]} highlightedRecordId="msg:short" />,
+		);
+		expect((container.querySelector("details.st-turn-record") as HTMLDetailsElement).open).toBe(true);
+		expect(screen.queryByRole("button", { name: "收起" })).toBeNull();
 	});
 
 	it("auto-opens, highlights and scrolls to a record when jump targets it", () => {

@@ -2927,10 +2927,133 @@ svg {
 	object-fit: cover;
 }
 
+.st-rich-gallery-open {
+	position: relative;
+	display: block;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: zoom-in;
+}
+
+.st-rich-gallery-open:focus-visible {
+	outline: 2px solid var(--st-primary);
+	outline-offset: 2px;
+}
+
+.st-rich-gallery-zoom {
+	position: absolute;
+	right: 6px;
+	top: 6px;
+	width: 20px;
+	height: 20px;
+	border-radius: 999px;
+	background: rgba(15, 23, 42, 0.62);
+	color: #fff;
+	font-size: 11px;
+	line-height: 20px;
+	text-align: center;
+}
+
 .st-rich-gallery-item figcaption {
 	padding: 5px 7px;
 	color: var(--st-muted);
 	font-size: 9.5px;
+}
+
+/* F149: chat image lightbox */
+.st-lightbox {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.st-lightbox-backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba(2, 6, 23, 0.82);
+}
+
+.st-lightbox-figure {
+	position: relative;
+	z-index: 1;
+	margin: 0;
+	max-width: 96vw;
+	max-height: 92vh;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+}
+
+.st-lightbox-img {
+	max-width: 96vw;
+	max-height: 82vh;
+	width: auto;
+	height: auto;
+	object-fit: contain;
+	border-radius: 8px;
+	background: #fff;
+	box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+.st-lightbox-caption {
+	color: #e2e8f0;
+	font-size: 13px;
+	text-align: center;
+	padding: 0 12px;
+}
+
+.st-lightbox-actions {
+	position: fixed;
+	z-index: 2;
+	top: 14px;
+	right: 14px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.st-lightbox-raw {
+	color: #fff;
+	background: rgba(15, 23, 42, 0.72);
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	border-radius: 8px;
+	padding: 7px 12px;
+	font-size: 12px;
+	text-decoration: none;
+}
+
+.st-lightbox-close {
+	width: 36px;
+	height: 36px;
+	border-radius: 999px;
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	background: rgba(15, 23, 42, 0.72);
+	color: #fff;
+	font-size: 16px;
+	cursor: pointer;
+}
+
+.st-lightbox-hint {
+	position: fixed;
+	z-index: 2;
+	bottom: 14px;
+	left: 50%;
+	transform: translateX(-50%);
+	color: #cbd5e1;
+	font-size: 12px;
+}
+
+@media (max-width: 480px) {
+	.st-lightbox-img {
+		max-width: 98vw;
+		max-height: 78vh;
+	}
 }
 
 .st-rich-file {

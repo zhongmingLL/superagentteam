@@ -19,6 +19,7 @@ import {
 	type SelectionExportFormat,
 } from "@/lib/message-selection-export";
 import { ForwardSelectionDialog } from "./ForwardSelectionDialog";
+import { ImageLightbox, type LightboxImage } from "./ImageLightbox";
 import { MessageExecutionRecord } from "./MessageExecutionRecord";
 import { MessageActions } from "./MessageActions";
 import { MessageHoverActions } from "./MessageHoverActions";
@@ -224,45 +225,54 @@ function attachmentSize(bytes: number): string {
 }
 
 function MessageAttachments({ message }: { message: MessageView }) {
+	const [zoom, setZoom] = useState<LightboxImage | null>(null);
 	const attachments = message.extra?.attachments;
 	if (!attachments || attachments.length === 0) return null;
 	return (
-		<div className="st-message-attachments" data-testid="message-attachments">
-			{attachments.map((attachment) => {
-				const url = attachmentUrl(message.threadId, attachment.id);
-				if (!isImageAttachmentMimeType(attachment.mimeType)) {
+		<>
+			<div className="st-message-attachments" data-testid="message-attachments">
+				{attachments.map((attachment) => {
+					const url = attachmentUrl(message.threadId, attachment.id);
+					if (!isImageAttachmentMimeType(attachment.mimeType)) {
+						return (
+							<a
+								key={attachment.id}
+								className="st-message-attachment is-file"
+								href={url}
+								title={`${attachment.fileName} · ${attachment.mimeType}`}
+							>
+								<span className="st-message-file">
+									<Icon name="file" size={16} />
+									<span className="st-message-file-copy">
+										<strong>{attachment.fileName}</strong>
+										<small>{attachmentSize(attachment.size)}</small>
+									</span>
+								</span>
+							</a>
+						);
+					}
 					return (
 						<a
 							key={attachment.id}
-							className="st-message-attachment is-file"
+							className="st-message-attachment"
 							href={url}
+							target="_blank"
+							rel="noreferrer"
 							title={`${attachment.fileName} · ${attachment.mimeType}`}
+							onClick={(event) => {
+								if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+								event.preventDefault();
+								setZoom({ url, alt: attachment.fileName, caption: attachment.fileName });
+							}}
 						>
-							<span className="st-message-file">
-								<Icon name="file" size={16} />
-								<span className="st-message-file-copy">
-									<strong>{attachment.fileName}</strong>
-									<small>{attachmentSize(attachment.size)}</small>
-								</span>
-							</span>
+							<img src={url} alt={attachment.fileName} loading="lazy" />
+							<span>{attachment.fileName}</span>
 						</a>
 					);
-				}
-				return (
-					<a
-						key={attachment.id}
-						className="st-message-attachment"
-						href={url}
-						target="_blank"
-						rel="noreferrer"
-						title={`${attachment.fileName} · ${attachment.mimeType}`}
-					>
-						<img src={url} alt={attachment.fileName} loading="lazy" />
-						<span>{attachment.fileName}</span>
-					</a>
-				);
-			})}
-		</div>
+				})}
+			</div>
+			<ImageLightbox image={zoom} onClose={() => setZoom(null)} />
+		</>
 	);
 }
 

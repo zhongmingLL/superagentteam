@@ -807,8 +807,20 @@ const MessageRow = memo(function MessageRow({
 	const meta = (
 		<div className="st-message-meta">
 			{sender === "user" ? hoverActions : null}
-			<span className="st-message-sender">{senderName}</span>
-			<time dateTime={new Date(message.timestamp).toISOString()}>{formatMessageTime(message.timestamp)}</time>
+			{sender === "user" ? (
+				<>
+					{/* user meta mirrors agent meta: time before the name so "operator" sits next to its avatar */}
+					<time dateTime={new Date(message.timestamp).toISOString()}>{formatMessageTime(message.timestamp)}</time>
+					<span className="st-message-sender">{senderName}</span>
+				</>
+			) : (
+				<>
+					<span className="st-message-sender">{senderName}</span>
+					<time dateTime={new Date(message.timestamp).toISOString()}>
+						{formatMessageTime(message.timestamp)}
+					</time>
+				</>
+			)}
 			{sender === "agent" && replySource && !replySourceExpanded ? (
 				<ReplySourcePill info={replySource} onExpand={() => setReplySourceExpanded(true)} />
 			) : null}
@@ -1317,8 +1329,8 @@ export function MessageList({
 				<article className="st-message is-user is-pending" key={pending.messageId}>
 					<div className="st-message-stack is-user">
 						<div className="st-message-meta">
-							<span className="st-message-sender">operator</span>
 							<span>发送中…</span>
+							<span className="st-message-sender">operator</span>
 						</div>
 						<div className="st-message-body">
 							<MessageContent content={pending.content} />

@@ -59,3 +59,18 @@ source_decision: "operator 2027-01-02：点击图片不能弹出放大看细节 
 - `styles/global.css`：`.st-rich-gallery-open` / `.st-rich-gallery-zoom` / `.st-lightbox*` + `≤480px` 媒体查询（98vw / 78vh）。
 - tests：`test/rich-blocks-media-lightbox.test.tsx`（打开 / caption / 查看原图 / ✕ / 背景 / ESC / 切换）；`test/message-list.test.tsx` 增附件图片点击 lightbox（修饰键保持新标签）。
 - 验证：web 定向 2 files / 44 tests ✓；web 全量 496 tests ✓；`build:offline` ✓；`npm run check` ✓。
+
+## 2027-01-02 bugfix — 连续单图图廊合并 + lightbox 多图翻阅
+
+**Source**：operator 2027-01-02 反馈「图片 rich block 每行一张太浪费，能否一行多张；放大查看时可以翻看图片」。设计稿 `docs/design/rich-blocks-polish/`（7 张截图 + mockup）经 operator review 确认（`可以，开工`）后实施。
+
+**根因**：`publish_image` 每次写一个独立的 1-item `media_gallery` block → 每个 block 各自一格 grid（`minmax(140px)`），宽屏一行也只有 1 张、右侧大片空白；lightbox 只接受单张图，不能翻阅。
+
+**What**：
+
+1. `RichBlocks` 渲染层合并：同一条响应里**连续**的 1-item `media_gallery` block 合并成一个图廊 grid（`BlockMediaGalleryRun`，`.st-rich-gallery.is-run`）——`repeat(auto-fill, minmax(200px, 1fr))`、gap 10px、缩略图高 124px `object-fit: cover`；每张 caption 用自己的 block `title`（一行省略 + `title` 全文）；单图 block 限宽 ≤360px（`is-single`）；≤480px 宽 2 列。非连续的 1-item block 不合并；多 item block 保持原 grid。**无存储 / 数据改动（旧消息自动受益）**。
+2. `ImageLightbox` 多图模式：可选 `images` / `index` / `onIndexChange` —— 左右箭头（首 / 末禁用）、键盘 ← →、底部 `n / total · caption`；当前图 caption 与「查看原图 ↗」跟随切换；ESC / 背景 / ✕ 不变；单图（消息附件 / 单图 block）不显示箭头与计数。
+3. 测试：`test/rich-blocks-media-lightbox.test.tsx` 增合并 / 不合并 / 多图翻阅 / 单图无箭头；`e2e/tests/rich-blocks-polish.spec.ts` 真实栈浏览器回归（合并 grid + lightbox 1/3→2/3→3/3 + ESC）+ harness `Rich Blocks Polish E2E` seed。
+4. 设计 / live 证据：`docs/design/rich-blocks-polish/rb-0*.png`（设计稿）、`rb-live-0*.png`（真实栈 1440 / 390 截图）。
+
+**验收**：web 定向 18 tests ✓；web 全量 517 tests ✓；e2e 1/1 ✓；`build:offline` ✓；`npm run check` ✓。

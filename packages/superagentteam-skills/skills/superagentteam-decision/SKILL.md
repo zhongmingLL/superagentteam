@@ -51,6 +51,7 @@ live 激活、凭证、外部发布。
 
 - 正文先写 1–2 句结论 + 你的推荐；block 做结构化选择。
 - 每个决定一个 block：`interactiveType: "select"`（多选用 `multi-select`，确认用 `confirm`）。
+- 每个 block 必带 `title`（问题本身，让读者不看正文也知道在问什么）；建议带 `description`（背景 / 后果）。
 - `options` 2–6 个：推荐选项放首位并标「（推荐）」；每个选项带 `description`（影响 / 后果）。
 - 必带自填选项：`{ "id": "custom", "label": "其他（自行输入）", "customInput": true, "customInputPlaceholder": "写下你的拍板…" }`
 - `messageTemplate`: `"拍板：{selection}"`（`{selection}` 会被替换成所选 label / 自填内容）。

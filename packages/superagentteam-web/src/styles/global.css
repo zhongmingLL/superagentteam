@@ -14166,13 +14166,26 @@ button.st-task-triggers:hover {
 }
 
 /* F082.1 — effective system prompt (pi transcript replay) */
-.st-trajectory-system-prompt {
+.st-trajectory-system-prompt,
+.st-trajectory-turn-prompt {
 	margin-top: 10px;
 	border: 1px solid var(--st-hairline);
 	border-radius: var(--st-radius-md);
 	background: var(--st-surface-1);
 	font-size: var(--st-text-caption);
 	color: var(--st-body);
+}
+
+/* F153 — per-turn injected prompt (pi transcript user message replay) */
+.st-trajectory-turn-prompts {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-top: 10px;
+}
+
+.st-trajectory-turn-prompts .st-trajectory-turn-prompt {
+	margin-top: 0;
 }
 
 .st-trajectory-system-prompt-head {

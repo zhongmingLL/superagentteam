@@ -17,6 +17,8 @@ const MAX_SYSTEM_SECTION_CHARS = 24_000;
 const MAX_TOOL_DESCRIPTION_CHARS = 4_000;
 const MAX_TOOL_PARAMETERS_CHARS = 8_000;
 const MAX_TOOLS_TOTAL_CHARS = 128_000;
+// F153: bounded per-turn prompt replayed from the transcript's role=user messages.
+const MAX_TURN_PROMPT_CHARS = 128_000;
 
 const SENSITIVE_KEY = /token|secret|password|passwd|api[_-]?key|authorization|cookie|credential|private[_-]?key/i;
 
@@ -78,12 +80,20 @@ export interface PiToolReplay {
 	truncated: boolean;
 }
 
+/** F153: one prompt injected to the model, replayed from a pi `role:"user"` message. */
+export interface PiTurnPrompt {
+	at: number;
+	text: string;
+	truncated?: boolean;
+}
+
 export type PiTranscriptRead =
 	| {
 			status: "ok";
 			events: PiTranscriptEvent[];
 			systemPrompt?: PiSystemPromptState;
 			tools?: PiToolReplay;
+			turnPrompts?: PiTurnPrompt[];
 			lineCount: number;
 			truncated: boolean;
 	  }
@@ -91,6 +101,12 @@ export type PiTranscriptRead =
 
 function clip(value: string, max = MAX_TEXT_CHARS): string {
 	return value.length > max ? `${value.slice(0, max)}…` : value;
+}
+
+/** F153: bound a replayed turn prompt (the raw user message can exceed 100k chars). */
+function boundTurnPrompt(text: string): { text: string; truncated: boolean } {
+	if (text.length <= MAX_TURN_PROMPT_CHARS) return { text, truncated: false };
+	return { text: `${text.slice(0, MAX_TURN_PROMPT_CHARS)}…`, truncated: true };
 }
 
 function sanitize(value: unknown, depth = 0): unknown {
@@ -408,6 +424,7 @@ export function readPiTranscript(
 		const raw = readFileSync(realFile, "utf8");
 		const lines = raw.split("\n");
 		const events: PiTranscriptEvent[] = [];
+		const turnPrompts: PiTurnPrompt[] = [];
 		const systemPromptAccumulator: SystemPromptAccumulator = {
 			capturedAt: 0,
 			contentParts: [],
@@ -443,6 +460,14 @@ export function readPiTranscript(
 			if (at === undefined || at < window.from || at > window.to) continue;
 			if (role === "assistant") parseAssistant(typedMessage, at, events);
 			else if (role === "toolResult") parseToolResult(typedMessage, at, events);
+			else if (role === "user") {
+				// F153: the per-turn prompt is delivered as the pi worker's user message.
+				const text = systemContentText(typedMessage.content);
+				if (text.trim() !== "") {
+					const bounded = boundTurnPrompt(text);
+					turnPrompts.push({ at, text: bounded.text, ...(bounded.truncated ? { truncated: true } : {}) });
+				}
+			}
 		}
 		events.sort((a, b) => a.at - b.at);
 		const readTruncated = lines.length > MAX_LINES;
@@ -453,6 +478,7 @@ export function readPiTranscript(
 			events,
 			...(systemPrompt ? { systemPrompt } : {}),
 			...(tools ? { tools } : {}),
+			...(turnPrompts.length > 0 ? { turnPrompts } : {}),
 			lineCount,
 			truncated: readTruncated,
 		};

@@ -9,11 +9,19 @@ import type {
 	TrajectoryAgent,
 	TrajectoryStep,
 	TrajectorySystemPrompt,
+	TrajectoryTurnPrompt,
+	TrajectoryTurnPromptSection,
 	TrajectoryUsage,
 	TurnExecution,
 } from "@superagentteam/shared/types";
 
-import { boundedJson, type PiSystemPromptState, type PiTranscriptEvent, readPiTranscript } from "./pi-session.ts";
+import {
+	boundedJson,
+	type PiSystemPromptState,
+	type PiTranscriptEvent,
+	type PiTurnPrompt,
+	readPiTranscript,
+} from "./pi-session.ts";
 import {
 	attemptForAgent,
 	latestTurnForAgent,
@@ -24,6 +32,8 @@ import {
 } from "./project.ts";
 
 const MODEL_CONTENT_LIMIT = 12_000;
+// F153: bounded per-turn prompt sections replayed from the transcript's user messages.
+const MAX_TURN_PROMPT_SECTION_CHARS = 32_000;
 
 function clip(value: string): string {
 	return value.length > MODEL_CONTENT_LIMIT ? `${value.slice(0, MODEL_CONTENT_LIMIT)}…` : value;
@@ -200,6 +210,53 @@ function transcriptUsage(events: readonly PiTranscriptEvent[]): TrajectoryUsage 
 	return usage;
 }
 
+/**
+ * F153: split a replayed per-turn prompt into markdown H2 sections ("## Section").
+ * Fenced code blocks never start a section; text before the first H2 is kept as "preamble".
+ */
+function promptSections(text: string): { id: string; text: string }[] {
+	const groups: { id: string; lines: string[] }[] = [];
+	let current: { id: string; lines: string[] } = { id: "preamble", lines: [] };
+	let inFence = false;
+	const flush = (): void => {
+		if (current.lines.some((line) => line.trim() !== "")) groups.push(current);
+		current = { id: "preamble", lines: [] };
+	};
+	for (const line of text.split("\n")) {
+		if (/^\s*```/.test(line)) inFence = !inFence;
+		const heading = inFence ? null : /^##\s+(.+?)\s*$/.exec(line);
+		if (heading) {
+			flush();
+			current = { id: heading[1]!, lines: [] };
+			continue;
+		}
+		current.lines.push(line);
+	}
+	flush();
+	return groups.map((group) => ({ id: group.id, text: group.lines.join("\n").trim() }));
+}
+
+/** F153: shape a replayed user message as the public per-turn prompt DTO. */
+function turnPromptView(source: PiTurnPrompt): TrajectoryTurnPrompt {
+	let truncated = source.truncated === true;
+	const sections: TrajectoryTurnPromptSection[] = promptSections(source.text).map((section) => {
+		if (section.text.length <= MAX_TURN_PROMPT_SECTION_CHARS) return section;
+		truncated = true;
+		return {
+			id: section.id,
+			text: `${section.text.slice(0, MAX_TURN_PROMPT_SECTION_CHARS)}…`,
+			truncated: true,
+		};
+	});
+	return {
+		text: source.text,
+		sections,
+		capturedAt: source.at,
+		contentHash: sha256Revision(source.text),
+		...(truncated ? { truncated: true } : {}),
+	};
+}
+
 export interface SemanticProjectionInput {
 	dataDir: string;
 	record: InvocationRecord;
@@ -240,12 +297,21 @@ export function projectInvocationDetail(input: SemanticProjectionInput): Invocat
 		const usage = (transcript.status === "ok" ? transcriptUsage(transcript.events) : undefined) ?? summary.usage;
 		const systemPrompt = transcript.status === "ok" ? systemPromptView(transcript.systemPrompt) : undefined;
 		const tools = transcript.status === "ok" ? transcript.tools : undefined;
+		const prompts =
+			transcript.status === "ok"
+				? (transcript.turnPrompts ?? [])
+						// F153: only the user messages delivered inside this turn window; the transcript
+						// window starts 5s early so system message patches can be replayed.
+						.filter((prompt) => prompt.at >= startedAt && prompt.at <= endedAt)
+						.map(turnPromptView)
+				: undefined;
 		return {
 			...summary,
 			...(usage ? { usage } : {}),
 			...(systemPrompt ? { systemPrompt } : {}),
 			...(tools && tools.tools.length > 0 ? { tools: tools.tools } : {}),
 			...(tools?.truncated ? { toolsTruncated: true } : {}),
+			...(prompts && prompts.length > 0 ? { prompts } : {}),
 			transcript: usableTranscript ? "pi_session" : session?.piSessionFile ? "unavailable" : "ledger",
 			steps,
 		};

@@ -107,6 +107,26 @@ export interface TrajectoryToolDeclaration {
 	truncated?: boolean;
 }
 
+/** F153: one section of a prompt injected as a pi session user message (split on markdown H2 headings). */
+export interface TrajectoryTurnPromptSection {
+	/** Markdown H2 heading text (e.g. "Recent messages", "Current turn"); "preamble" before the first heading. */
+	id: string;
+	text: string;
+	truncated?: boolean;
+}
+
+/** F153: one prompt injected to the model for this agent turn, replayed from a pi `role:"user"` message. */
+export interface TrajectoryTurnPrompt {
+	/** User message text (bounded), exactly as recorded in the pi session transcript. */
+	text: string;
+	sections: TrajectoryTurnPromptSection[];
+	/** Timestamp of the user message that delivered this prompt. */
+	capturedAt: number;
+	/** sha256 of the replayed (bounded) prompt text. */
+	contentHash: string;
+	truncated?: boolean;
+}
+
 export interface TrajectoryAgent extends TrajectoryAgentSummary {
 	steps: TrajectoryStep[];
 	/** F082.1: effective system prompt observed in the pi session transcript; absent when unavailable. */
@@ -115,6 +135,11 @@ export interface TrajectoryAgent extends TrajectoryAgentSummary {
 	tools?: TrajectoryToolDeclaration[];
 	/** F082.1b: true when the tool replay was clipped by the display budget. */
 	toolsTruncated?: boolean;
+	/**
+	 * F153: prompts injected to the model for this turn, in transcript order.
+	 * The first entry is the turn prompt; later entries are mid-turn steer / additional prompts.
+	 */
+	prompts?: TrajectoryTurnPrompt[];
 }
 
 export interface InvocationTrajectory {

@@ -3,7 +3,7 @@ feature_ids: [superagentteam/F152]
 related_features: [superagentteam/F119, superagentteam/F126, superagentteam/F144, superagentteam/F147, superagentteam/F149, superagentteam/F151]
 topics: [skill, playwright, e2e, browser-verification, base-skill]
 doc_kind: spec
-status: spec
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-03
 source_decision: "operator 2027-01-03：把 Playwright 使用经验整理成一个 base skill；参考 https://github.com/currents-dev/playwright-best-practices-skill，结合当前使用经验，构建一个 SAT playwright skill。"
@@ -11,7 +11,7 @@ source_decision: "operator 2027-01-03：把 Playwright 使用经验整理成一�
 
 # F152: SAT Playwright skill — 真实浏览器走查 + e2e 测试最佳实践（base skill）
 
-> **Status: spec（实现中）。**
+> **Status: implemented — PR #711 merged `87661e240`（reviewed exact HEAD `cc6b2ba47`，砚砚 approve，P1/P2 零，1 条 P3 放行）；PR CI run `53327383478` 8/8 绿、post-merge CI run `53327842980` success；runtime 部署 `87661e240`（boot 397，health ready）；live 复验 catalog 41 skills（20 base / 21 SOP；`superagentteam-playwright` base + always，0 diagnostics）。**
 
 ## Why
 
@@ -40,10 +40,10 @@ source_decision: "operator 2027-01-03：把 Playwright 使用经验整理成一�
 
 ## Acceptance Criteria
 
-- [ ] AC-1：`superagentteam-playwright` 作为 base skill 进 catalog（`layer: base` / `sops: []` / `load: always`），`loadCuratedCatalog` 0 diagnostics，catalog 41 skills（20 base / 21 SOP）。
-- [ ] AC-2：SKILL.md 同时覆盖 Playwright MCP 走查（含五期 6 个 playwright 坑 + 允许根 / 证据路径）与 e2e 测试最佳实践（上游精选 + SAT harness 接线）。
-- [ ] AC-3：`superagentteam-acceptance` 交叉引用；`packages/superagentteam-skills/README.md` 计数同步。
-- [ ] AC-4：skills 测试 + `npm run check` + `build:offline` 绿；非作者 review。
+- [x] AC-1：`superagentteam-playwright` 作为 base skill 进 catalog（`layer: base` / `sops: []` / `load: always`），`loadCuratedCatalog` 0 diagnostics，catalog 41 skills（20 base / 21 SOP）。
+- [x] AC-2：SKILL.md 同时覆盖 Playwright MCP 走查（含五期 6 个 playwright 坑 + 允许根 / 证据路径）与 e2e 测试最佳实践（上游精选 + SAT harness 接线）。
+- [x] AC-3：`superagentteam-acceptance` 交叉引用；`packages/superagentteam-skills/README.md` 计数同步。
+- [x] AC-4：skills 测试 + `npm run check` + `build:offline` 绿；非作者 review。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
@@ -64,3 +64,20 @@ source_decision: "operator 2027-01-03：把 Playwright 使用经验整理成一�
 ## Open Questions
 
 - MCP 允许根是否要支持额外 roots（验收 clone 在 projectPath 外的根因）；本 feature 先在 skill 写明绕行路径，不改 MCP 配置。
+
+## 实施记录
+
+- `packages/superagentteam-skills/skills/superagentteam-playwright/SKILL.md`（新，base skill）：A. Playwright MCP 真实浏览器走查（SAT 硬事实 + 五期 6+1 踩坑表）；B. Playwright e2e（SAT harness 接线 + 上游精选最佳实践）+ `refs/upstream-best-practices.md`（currents-dev 57 篇活动索引，路由用）。
+- `packages/superagentteam-skills/manifest.yaml`：新增 `superagentteam-playwright`（`category: dev`、`layer: base`、`sops: []`、`load: always`、`next: superagentteam-acceptance`）。
+- `packages/superagentteam-skills/test/catalog.test.ts`：40 → 41 skills（base 19 → 20）；`packages/superagentteam-daemon/test/f119-skill-layering.test.ts`：40 → 41、19 → 20（4 处）+ unbound `baseSkillIds` 含 `superagentteam-playwright` 断言（CI 首轮抓回的漏改，`cc6b2ba47` 修复）。
+- `superagentteam-acceptance` / `superagentteam-console-dev` skill 交叉引用 `superagentteam-playwright`。
+- `packages/superagentteam-skills/README.md` 计数同步（base 枚举改指 `manifest.yaml`）；`docs/architecture/0022-sop-platform.md` 当前计数快照 40 → 41（20 base + 21 SOP）；BACKLOG F152 + docs/README。
+
+## 验证记录
+
+- `npm test --workspace @superagentteam-skills`：2 files / 18 tests ✓（catalog 0 diagnostics，41 skills / 20 base / 21 SOP）。
+- `check:sop-definitions` ✓（56 rules）；`check:sop-doc-sync` ✓（41 catalog skills）；`check:prompt-assets` ✓；`check:doc-index` ✓（162 feature docs / 152 BACKLOG rows）。
+- daemon 全量：**202 files / 1327 passed / 5 skipped** ✓（含 `f119-skill-layering.test.ts` 3/3）。
+- `NODE_ENV=development npm run build:offline` ✓；`NODE_ENV=development npm run check` ✓（biome 顺手改的 6 个无关文件已恢复，未入 commit）。
+- PR CI run `53327383478` 8/8 绿（tests 2m43s / verify / e2e-browser / mcp-conformance / supply-chain / build-check-test 等）；post-merge CI run `53327842980` success。
+- runtime 部署：boot **397**（rev `87661e240`），health ready / write path ok；live 读 runtime catalog：`skills=41 base=20 diagnostics=0`，`superagentteam-playwright` = base / load always / 10 triggers。

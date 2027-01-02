@@ -31,12 +31,15 @@ operator 2027-01-03 看轨迹详情时发现少了 prompt：「之前轨迹感�
 - live 抽查（2027-01-02 runtime 数据）：turn prompt 约 22k–74k 字（p50 33k、20–44 个 H2 段）；
   1558 条 attempt 中 prompt 已交付的 100% 能在 `[turn.startedAt, turn.endedAt]` 内找到对应
   user message（4 条带 steer 追加，6 条窗口前 5 秒是上一轮的 user message）。
+  2026-12（F135 历史窗口预算之前）的 152 条 prompt 里 95 条 >128k（p50 208k、max 338k）——
+  超限不能只保留开头，否则末尾的 `## Current turn` / 触发消息会被切掉，故采用 head+tail。
 
 ## What
 
 - **daemon**：`readPiTranscript` 额外重放 turn 窗口内的 `role:"user"` 消息（text part 拼接，
-  总长 ≤128k）；`projectInvocationDetail` 只取 `[turn.startedAt, turn.endedAt]` 内的消息，
-  按 `## ` H2 分段（fence 代码块内不切），段 ≤32k，超限标 `truncated`；返回
+  总长 ≤128k，超限保留头 96k + 尾 32k、中段内联标记）；`projectInvocationDetail` 只取
+  `[turn.startedAt, turn.endedAt]` 内的消息，按 `## ` H2 分段（fence 代码块内不切），
+  段 ≤32k，超限标 `truncated`；返回
   `TrajectoryAgent.prompts`（第一条是本轮提示词，之后是 steer / 追加提示）。
 - **Hub `TrajectoryPane`**：每个 agent 增「本轮提示词」折叠块（`N 段 · M 字`、段列表、
   `Current turn` 段默认展开、复制全文）；steer 追加提示另起「追加提示」块（默认展开）；
@@ -51,7 +54,8 @@ operator 2027-01-03 看轨迹详情时发现少了 prompt：「之前轨迹感�
       的 `role:"user"` 消息重放，只取该 turn 窗口内（排除 5s 预读里上一轮的 user message、
       排除 turn 结束后的下一轮 user message）；mid-turn steer 消息按时间顺序排在后面。
 - [ ] AC-2：分段按 markdown H2（`## `）切分，fence 代码块内的 `## ` 不切；段 ≤32k、总 ≤128k，
-      超限 `truncated=true` 并在 UI 标「已截断」。
+      超限 `truncated=true` 并在 UI 标「已截断」；超限保留头 96k + 尾 32k（中段内联标记，
+      末尾 `Current turn` 不丢）。
 - [ ] AC-3：Hub `TrajectoryPane` 每个 agent 显示「本轮提示词」块（段列表、`Current turn`
       默认展开、复制）；追加提示显示为「追加提示」块；transcript 无 user message 时不显示、不伪造。
 - [ ] AC-4：daemon unit + web unit + `npm run check` + `build:offline` 全绿；独立 review 覆盖最终 HEAD。

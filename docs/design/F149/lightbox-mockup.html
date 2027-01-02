@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>F149 图片点击放大 · 设计稿</title>
+<style>
+  :root { color-scheme: light; --st-bg: #f8fafc; --st-surface: #ffffff; --st-border: #e2e8f0; --st-text: #0f172a; --st-muted: #64748b; --st-primary: #2563eb; --st-radius: 10px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--st-bg); color: var(--st-text); font: 14px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  .page { max-width: 460px; margin: 24px auto; padding: 0 12px; }
+  .msg { background: var(--st-surface); border: 1px solid var(--st-border); border-radius: var(--st-radius); padding: 14px; }
+  .msg-head { font-size: 12px; color: var(--st-muted); margin-bottom: 8px; }
+  .msg-body h2 { font-size: 16px; margin: 0 0 8px; }
+  .msg-body p { margin: 0 0 10px; color: #334155; }
+  .rich-gallery { border: 1px solid var(--st-border); border-radius: 8px; padding: 10px; margin: 10px 0; }
+  .rich-gallery h4 { margin: 0 0 8px; font-size: 13px; }
+  .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .gallery-item { margin: 0; overflow: hidden; border-radius: 6px; background: #f1f5f9; }
+  .gallery-thumb { position: relative; display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+  .gallery-thumb img { display: block; width: 100%; max-height: 220px; object-fit: cover; }
+  .zoom-hint { position: absolute; right: 6px; top: 6px; width: 22px; height: 22px; border-radius: 999px; background: rgba(15, 23, 42, 0.62); color: #fff; font-size: 12px; line-height: 22px; text-align: center; opacity: 0.9; }
+  .gallery-item figcaption { padding: 5px 7px; color: var(--st-muted); font-size: 11px; }
+  .rich-note { margin: 8px 0 0; font-size: 11px; color: var(--st-muted); }
+
+  /* F149 lightbox：全屏遮罩 + 等比放大 + 原图链接 + 关闭 */
+  .lightbox[hidden] { display: none; }
+  .lightbox { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; }
+  .lightbox-backdrop { position: absolute; inset: 0; background: rgba(2, 6, 23, 0.82); backdrop-filter: blur(2px); }
+  .lightbox-figure { position: relative; margin: 0; max-width: 96vw; max-height: 92vh; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .lightbox-img { max-width: 96vw; max-height: 82vh; width: auto; height: auto; object-fit: contain; border-radius: 8px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55); background: #fff; }
+  .lightbox-caption { color: #e2e8f0; font-size: 13px; text-align: center; padding: 0 12px; }
+  .lightbox-actions { position: fixed; top: 14px; right: 14px; display: flex; align-items: center; gap: 8px; }
+  .lightbox-raw { color: #fff; background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(255,255,255,0.28); border-radius: 8px; padding: 7px 12px; font-size: 12px; text-decoration: none; }
+  .lightbox-close { width: 36px; height: 36px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.28); background: rgba(15, 23, 42, 0.72); color: #fff; font-size: 16px; cursor: pointer; }
+  .lightbox-hint { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); color: #cbd5e1; font-size: 12px; }
+  @media (max-width: 480px) {
+    .page { margin: 12px auto; padding: 0 8px; }
+    .lightbox-img { max-width: 98vw; max-height: 78vh; }
+    .lightbox-actions { top: 10px; right: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="msg">
+    <div class="msg-head">architect-agent · SuperFinaceTeam 开发 · 四期</div>
+    <div class="msg-body">
+      <h2>F021 设计稿已就绪，2 个开放问题待你拍板</h2>
+      <p>已产出设计稿 + 可运行 HTML 原型 + 7 张 Playwright 截图（同一气泡：正文 + 拍板卡 + 截图块）。</p>
+      <section class="rich-gallery">
+        <h4 class="rich-card-title">F021 原型截图</h4>
+        <div class="gallery-grid">
+      <figure class="gallery-item">
+        <button type="button" class="gallery-thumb" aria-label="放大查看：默认态（面板 + 新增账目卡片）" data-idx="0" data-caption="默认态（面板 + 新增账目卡片）">
+          <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%221280%22%20height%3D%22720%22%20viewBox%3D%220%200%201280%20720%22%3E%0A%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22%23ffffff%22/%3E%0A%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%221280%22%20height%3D%2296%22%20fill%3D%22%23f8fafc%22/%3E%0A%3Ctext%20x%3D%2240%22%20y%3D%2260%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%230f172a%22%3E%E8%B4%A6%E7%9B%AE%E6%B1%87%E6%80%BB%E9%9D%A2%E6%9D%BF%3C/text%3E%0A%3Ctext%20x%3D%221240%22%20y%3D%2258%22%20font-size%3D%2220%22%20fill%3D%22%2364748b%22%20text-anchor%3D%22end%22%3E%E5%9F%BA%E5%87%86%E5%B8%81%E7%A7%8D%20CNY%20%C2%B7%203%20%E7%A7%8D%E5%B8%81%E7%A7%8D%3C/text%3E%0A%3Crect%20x%3D%2240%22%20y%3D%22120%22%20width%3D%22420%22%20height%3D%22140%22%20rx%3D%2214%22%20fill%3D%22%232563eb%22/%3E%0A%3Ctext%20x%3D%2264%22%20y%3D%22168%22%20font-size%3D%2222%22%20fill%3D%22%23dbeafe%22%3E%E5%90%88%E8%AE%A1%3C/text%3E%0A%3Ctext%20x%3D%2264%22%20y%3D%22230%22%20font-size%3D%2248%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3E30%2C477.27%3C/text%3E%0A%3Crect%20x%3D%22500%22%20y%3D%22120%22%20width%3D%22740%22%20height%3D%22140%22%20rx%3D%2214%22%20fill%3D%22%23f8fafc%22%20stroke%3D%22%23e2e8f0%22/%3E%0A%3Ctext%20x%3D%22530%22%20y%3D%22162%22%20font-size%3D%2224%22%20font-weight%3D%22600%22%20fill%3D%22%230f172a%22%3E%E9%BB%98%E8%AE%A4%E6%80%81%3C/text%3E%0A%3Ctext%20x%3D%22530%22%20y%3D%22212%22%20font-size%3D%2220%22%20fill%3D%22%2364748b%22%3E%E6%96%B0%E5%A2%9E%E8%B4%A6%E7%9B%AE%EF%BC%9A%E7%B1%BB%E5%88%AB%20/%20%E9%87%91%E9%A2%9D%20/%20%E5%B8%81%E7%A7%8D%20/%20%E5%A4%87%E6%B3%A8%20%E2%86%92%20%E6%8F%90%E4%BA%A4%E5%90%8E%E5%88%97%E8%A1%A8%E4%B8%8E%E6%B1%87%E6%80%BB%E5%AE%9E%E6%97%B6%E5%88%B7%E6%96%B0%3C/text%3E%0A%3Crect%20x%3D%2240%22%20y%3D%22300%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22332%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E4%BA%A4%E9%80%9A%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22332%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E45.5%20CNY%3C/text%3E%3Crect%20x%3D%2240%22%20y%3D%22364%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22396%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E9%A4%90%E9%A5%AE%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22396%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E18%20CNY%3C/text%3E%3Crect%20x%3D%2240%22%20y%3D%22428%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22460%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E5%A8%B1%E4%B9%90%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22460%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E3.2%20USD%3C/text%3E%0A%3Ctext%20x%3D%2240%22%20y%3D%22690%22%20font-size%3D%2218%22%20fill%3D%22%2394a3b8%22%3EF021%20%E5%8E%9F%E5%9E%8B%E7%A4%BA%E4%BE%8B%E5%9B%BE%EF%BC%88F149%20lightbox%20%E8%AE%BE%E8%AE%A1%E7%A8%BF%E5%86%85%E5%B5%8C%E7%A4%BA%E6%84%8F%EF%BC%89%3C/text%3E%0A%3C/svg%3E" alt="默认态（面板 + 新增账目卡片）" />
+          <span class="zoom-hint" aria-hidden="true">⤢</span>
+        </button>
+        <figcaption>默认态（面板 + 新增账目卡片）</figcaption>
+      </figure>
+      <figure class="gallery-item">
+        <button type="button" class="gallery-thumb" aria-label="放大查看：过滤态（类别=餐饮，合计 140.3）" data-idx="1" data-caption="过滤态（类别=餐饮，合计 140.3）">
+          <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%221280%22%20height%3D%22720%22%20viewBox%3D%220%200%201280%20720%22%3E%0A%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22%23ffffff%22/%3E%0A%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%221280%22%20height%3D%2296%22%20fill%3D%22%23f8fafc%22/%3E%0A%3Ctext%20x%3D%2240%22%20y%3D%2260%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%230f172a%22%3E%E8%B4%A6%E7%9B%AE%E6%B1%87%E6%80%BB%E9%9D%A2%E6%9D%BF%3C/text%3E%0A%3Ctext%20x%3D%221240%22%20y%3D%2258%22%20font-size%3D%2220%22%20fill%3D%22%2364748b%22%20text-anchor%3D%22end%22%3E%E5%9F%BA%E5%87%86%E5%B8%81%E7%A7%8D%20CNY%20%C2%B7%203%20%E7%A7%8D%E5%B8%81%E7%A7%8D%3C/text%3E%0A%3Crect%20x%3D%2240%22%20y%3D%22120%22%20width%3D%22420%22%20height%3D%22140%22%20rx%3D%2214%22%20fill%3D%22%230e7490%22/%3E%0A%3Ctext%20x%3D%2264%22%20y%3D%22168%22%20font-size%3D%2222%22%20fill%3D%22%23dbeafe%22%3E%E5%90%88%E8%AE%A1%3C/text%3E%0A%3Ctext%20x%3D%2264%22%20y%3D%22230%22%20font-size%3D%2248%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3E140.3%3C/text%3E%0A%3Crect%20x%3D%22500%22%20y%3D%22120%22%20width%3D%22740%22%20height%3D%22140%22%20rx%3D%2214%22%20fill%3D%22%23f8fafc%22%20stroke%3D%22%23e2e8f0%22/%3E%0A%3Ctext%20x%3D%22530%22%20y%3D%22162%22%20font-size%3D%2224%22%20font-weight%3D%22600%22%20fill%3D%22%230f172a%22%3E%E8%BF%87%E6%BB%A4%E6%80%81%3C/text%3E%0A%3Ctext%20x%3D%22530%22%20y%3D%22212%22%20font-size%3D%2220%22%20fill%3D%22%2364748b%22%3E%E6%96%B0%E5%A2%9E%E8%B4%A6%E7%9B%AE%EF%BC%9A%E7%B1%BB%E5%88%AB%20/%20%E9%87%91%E9%A2%9D%20/%20%E5%B8%81%E7%A7%8D%20/%20%E5%A4%87%E6%B3%A8%20%E2%86%92%20%E6%8F%90%E4%BA%A4%E5%90%8E%E5%88%97%E8%A1%A8%E4%B8%8E%E6%B1%87%E6%80%BB%E5%AE%9E%E6%97%B6%E5%88%B7%E6%96%B0%3C/text%3E%0A%3Crect%20x%3D%2240%22%20y%3D%22300%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22332%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E4%BA%A4%E9%80%9A%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22332%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E45.5%20CNY%3C/text%3E%3Crect%20x%3D%2240%22%20y%3D%22364%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22396%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E9%A4%90%E9%A5%AE%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22396%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E18%20CNY%3C/text%3E%3Crect%20x%3D%2240%22%20y%3D%22428%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22460%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E5%A8%B1%E4%B9%90%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22460%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E3.2%20USD%3C/text%3E%0A%3Ctext%20x%3D%2240%22%20y%3D%22690%22%20font-size%3D%2218%22%20fill%3D%22%2394a3b8%22%3EF021%20%E5%8E%9F%E5%9E%8B%E7%A4%BA%E4%BE%8B%E5%9B%BE%EF%BC%88F149%20lightbox%20%E8%AE%BE%E8%AE%A1%E7%A8%BF%E5%86%85%E5%B5%8C%E7%A4%BA%E6%84%8F%EF%BC%89%3C/text%3E%0A%3C/svg%3E" alt="过滤态（类别=餐饮，合计 140.3）" />
+          <span class="zoom-hint" aria-hidden="true">⤢</span>
+        </button>
+        <figcaption>过滤态（类别=餐饮，合计 140.3）</figcaption>
+      </figure>
+      <figure class="gallery-item">
+        <button type="button" class="gallery-thumb" aria-label="放大查看：非法输入错误态（金额 abc）" data-idx="2" data-caption="非法输入错误态（金额 abc）">
+          <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%221280%22%20height%3D%22720%22%20viewBox%3D%220%200%201280%20720%22%3E%0A%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22%23ffffff%22/%3E%0A%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%221280%22%20height%3D%2296%22%20fill%3D%22%23f8fafc%22/%3E%0A%3Ctext%20x%3D%2240%22%20y%3D%2260%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%230f172a%22%3E%E8%B4%A6%E7%9B%AE%E6%B1%87%E6%80%BB%E9%9D%A2%E6%9D%BF%3C/text%3E%0A%3Ctext%20x%3D%221240%22%20y%3D%2258%22%20font-size%3D%2220%22%20fill%3D%22%2364748b%22%20text-anchor%3D%22end%22%3E%E5%9F%BA%E5%87%86%E5%B8%81%E7%A7%8D%20CNY%20%C2%B7%203%20%E7%A7%8D%E5%B8%81%E7%A7%8D%3C/text%3E%0A%3Crect%20x%3D%2240%22%20y%3D%22120%22%20width%3D%22420%22%20height%3D%22140%22%20rx%3D%2214%22%20fill%3D%22%232563eb%22/%3E%0A%3Ctext%20x%3D%2264%22%20y%3D%22168%22%20font-size%3D%2222%22%20fill%3D%22%23dbeafe%22%3E%E5%90%88%E8%AE%A1%3C/text%3E%0A%3Ctext%20x%3D%2264%22%20y%3D%22230%22%20font-size%3D%2248%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3E30%2C477.27%3C/text%3E%0A%3Crect%20x%3D%22500%22%20y%3D%22120%22%20width%3D%22740%22%20height%3D%22140%22%20rx%3D%2214%22%20fill%3D%22%23f8fafc%22%20stroke%3D%22%23e2e8f0%22/%3E%0A%3Ctext%20x%3D%22530%22%20y%3D%22162%22%20font-size%3D%2224%22%20font-weight%3D%22600%22%20fill%3D%22%230f172a%22%3E%E9%94%99%E8%AF%AF%E6%80%81%3C/text%3E%0A%3Ctext%20x%3D%22530%22%20y%3D%22212%22%20font-size%3D%2220%22%20fill%3D%22%2364748b%22%3E%E6%96%B0%E5%A2%9E%E8%B4%A6%E7%9B%AE%EF%BC%9A%E7%B1%BB%E5%88%AB%20/%20%E9%87%91%E9%A2%9D%20/%20%E5%B8%81%E7%A7%8D%20/%20%E5%A4%87%E6%B3%A8%20%E2%86%92%20%E6%8F%90%E4%BA%A4%E5%90%8E%E5%88%97%E8%A1%A8%E4%B8%8E%E6%B1%87%E6%80%BB%E5%AE%9E%E6%97%B6%E5%88%B7%E6%96%B0%3C/text%3E%0A%3Crect%20x%3D%2240%22%20y%3D%22300%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22332%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E4%BA%A4%E9%80%9A%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22332%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E45.5%20CNY%3C/text%3E%3Crect%20x%3D%2240%22%20y%3D%22364%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22396%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E9%A4%90%E9%A5%AE%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22396%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E18%20CNY%3C/text%3E%3Crect%20x%3D%2240%22%20y%3D%22428%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22460%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E5%A8%B1%E4%B9%90%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22460%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E3.2%20USD%3C/text%3E%0A%3Ctext%20x%3D%2240%22%20y%3D%22690%22%20font-size%3D%2218%22%20fill%3D%22%2394a3b8%22%3EF021%20%E5%8E%9F%E5%9E%8B%E7%A4%BA%E4%BE%8B%E5%9B%BE%EF%BC%88F149%20lightbox%20%E8%AE%BE%E8%AE%A1%E7%A8%BF%E5%86%85%E5%B5%8C%E7%A4%BA%E6%84%8F%EF%BC%89%3C/text%3E%0A%3C/svg%3E" alt="非法输入错误态（金额 abc）" />
+          <span class="zoom-hint" aria-hidden="true">⤢</span>
+        </button>
+        <figcaption>非法输入错误态（金额 abc）</figcaption>
+      </figure>
+      <figure class="gallery-item">
+        <button type="button" class="gallery-thumb" aria-label="放大查看：提交成功态（30,522.77 实时刷新）" data-idx="3" data-caption="提交成功态（30,522.77 实时刷新）">
+          <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%221280%22%20height%3D%22720%22%20viewBox%3D%220%200%201280%20720%22%3E%0A%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22%23ffffff%22/%3E%0A%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%221280%22%20height%3D%2296%22%20fill%3D%22%23f8fafc%22/%3E%0A%3Ctext%20x%3D%2240%22%20y%3D%2260%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%230f172a%22%3E%E8%B4%A6%E7%9B%AE%E6%B1%87%E6%80%BB%E9%9D%A2%E6%9D%BF%3C/text%3E%0A%3Ctext%20x%3D%221240%22%20y%3D%2258%22%20font-size%3D%2220%22%20fill%3D%22%2364748b%22%20text-anchor%3D%22end%22%3E%E5%9F%BA%E5%87%86%E5%B8%81%E7%A7%8D%20CNY%20%C2%B7%203%20%E7%A7%8D%E5%B8%81%E7%A7%8D%3C/text%3E%0A%3Crect%20x%3D%2240%22%20y%3D%22120%22%20width%3D%22420%22%20height%3D%22140%22%20rx%3D%2214%22%20fill%3D%22%230e7490%22/%3E%0A%3Ctext%20x%3D%2264%22%20y%3D%22168%22%20font-size%3D%2222%22%20fill%3D%22%23dbeafe%22%3E%E5%90%88%E8%AE%A1%3C/text%3E%0A%3Ctext%20x%3D%2264%22%20y%3D%22230%22%20font-size%3D%2248%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3E30%2C522.77%3C/text%3E%0A%3Crect%20x%3D%22500%22%20y%3D%22120%22%20width%3D%22740%22%20height%3D%22140%22%20rx%3D%2214%22%20fill%3D%22%23f8fafc%22%20stroke%3D%22%23e2e8f0%22/%3E%0A%3Ctext%20x%3D%22530%22%20y%3D%22162%22%20font-size%3D%2224%22%20font-weight%3D%22600%22%20fill%3D%22%230f172a%22%3E%E6%88%90%E5%8A%9F%E6%80%81%3C/text%3E%0A%3Ctext%20x%3D%22530%22%20y%3D%22212%22%20font-size%3D%2220%22%20fill%3D%22%2364748b%22%3E%E6%96%B0%E5%A2%9E%E8%B4%A6%E7%9B%AE%EF%BC%9A%E7%B1%BB%E5%88%AB%20/%20%E9%87%91%E9%A2%9D%20/%20%E5%B8%81%E7%A7%8D%20/%20%E5%A4%87%E6%B3%A8%20%E2%86%92%20%E6%8F%90%E4%BA%A4%E5%90%8E%E5%88%97%E8%A1%A8%E4%B8%8E%E6%B1%87%E6%80%BB%E5%AE%9E%E6%97%B6%E5%88%B7%E6%96%B0%3C/text%3E%0A%3Crect%20x%3D%2240%22%20y%3D%22300%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22332%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E4%BA%A4%E9%80%9A%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22332%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E45.5%20CNY%3C/text%3E%3Crect%20x%3D%2240%22%20y%3D%22364%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22396%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E9%A4%90%E9%A5%AE%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22396%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E18%20CNY%3C/text%3E%3Crect%20x%3D%2240%22%20y%3D%22428%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22460%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E5%A8%B1%E4%B9%90%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22460%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E3.2%20USD%3C/text%3E%0A%3Ctext%20x%3D%2240%22%20y%3D%22690%22%20font-size%3D%2218%22%20fill%3D%22%2394a3b8%22%3EF021%20%E5%8E%9F%E5%9E%8B%E7%A4%BA%E4%BE%8B%E5%9B%BE%EF%BC%88F149%20lightbox%20%E8%AE%BE%E8%AE%A1%E7%A8%BF%E5%86%85%E5%B5%8C%E7%A4%BA%E6%84%8F%EF%BC%89%3C/text%3E%0A%3C/svg%3E" alt="提交成功态（30,522.77 实时刷新）" />
+          <span class="zoom-hint" aria-hidden="true">⤢</span>
+        </button>
+        <figcaption>提交成功态（30,522.77 实时刷新）</figcaption>
+      </figure>
+      <figure class="gallery-item">
+        <button type="button" class="gallery-thumb" aria-label="放大查看：成功态整页（新条目高亮行）" data-idx="4" data-caption="成功态整页（新条目高亮行）">
+          <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%221280%22%20height%3D%22720%22%20viewBox%3D%220%200%201280%20720%22%3E%0A%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22%23ffffff%22/%3E%0A%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%221280%22%20height%3D%2296%22%20fill%3D%22%23f8fafc%22/%3E%0A%3Ctext%20x%3D%2240%22%20y%3D%2260%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%230f172a%22%3E%E8%B4%A6%E7%9B%AE%E6%B1%87%E6%80%BB%E9%9D%A2%E6%9D%BF%3C/text%3E%0A%3Ctext%20x%3D%221240%22%20y%3D%2258%22%20font-size%3D%2220%22%20fill%3D%22%2364748b%22%20text-anchor%3D%22end%22%3E%E5%9F%BA%E5%87%86%E5%B8%81%E7%A7%8D%20CNY%20%C2%B7%203%20%E7%A7%8D%E5%B8%81%E7%A7%8D%3C/text%3E%0A%3Crect%20x%3D%2240%22%20y%3D%22120%22%20width%3D%22420%22%20height%3D%22140%22%20rx%3D%2214%22%20fill%3D%22%232563eb%22/%3E%0A%3Ctext%20x%3D%2264%22%20y%3D%22168%22%20font-size%3D%2222%22%20fill%3D%22%23dbeafe%22%3E%E5%90%88%E8%AE%A1%3C/text%3E%0A%3Ctext%20x%3D%2264%22%20y%3D%22230%22%20font-size%3D%2248%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3E30%2C522.77%3C/text%3E%0A%3Crect%20x%3D%22500%22%20y%3D%22120%22%20width%3D%22740%22%20height%3D%22140%22%20rx%3D%2214%22%20fill%3D%22%23f8fafc%22%20stroke%3D%22%23e2e8f0%22/%3E%0A%3Ctext%20x%3D%22530%22%20y%3D%22162%22%20font-size%3D%2224%22%20font-weight%3D%22600%22%20fill%3D%22%230f172a%22%3E%E6%95%B4%E9%A1%B5%3C/text%3E%0A%3Ctext%20x%3D%22530%22%20y%3D%22212%22%20font-size%3D%2220%22%20fill%3D%22%2364748b%22%3E%E6%96%B0%E5%A2%9E%E8%B4%A6%E7%9B%AE%EF%BC%9A%E7%B1%BB%E5%88%AB%20/%20%E9%87%91%E9%A2%9D%20/%20%E5%B8%81%E7%A7%8D%20/%20%E5%A4%87%E6%B3%A8%20%E2%86%92%20%E6%8F%90%E4%BA%A4%E5%90%8E%E5%88%97%E8%A1%A8%E4%B8%8E%E6%B1%87%E6%80%BB%E5%AE%9E%E6%97%B6%E5%88%B7%E6%96%B0%3C/text%3E%0A%3Crect%20x%3D%2240%22%20y%3D%22300%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22332%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E4%BA%A4%E9%80%9A%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22332%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E45.5%20CNY%3C/text%3E%3Crect%20x%3D%2240%22%20y%3D%22364%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22396%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E9%A4%90%E9%A5%AE%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22396%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E18%20CNY%3C/text%3E%3Crect%20x%3D%2240%22%20y%3D%22428%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22460%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E5%A8%B1%E4%B9%90%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22460%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E3.2%20USD%3C/text%3E%0A%3Ctext%20x%3D%2240%22%20y%3D%22690%22%20font-size%3D%2218%22%20fill%3D%22%2394a3b8%22%3EF021%20%E5%8E%9F%E5%9E%8B%E7%A4%BA%E4%BE%8B%E5%9B%BE%EF%BC%88F149%20lightbox%20%E8%AE%BE%E8%AE%A1%E7%A8%BF%E5%86%85%E5%B5%8C%E7%A4%BA%E6%84%8F%EF%BC%89%3C/text%3E%0A%3C/svg%3E" alt="成功态整页（新条目高亮行）" />
+          <span class="zoom-hint" aria-hidden="true">⤢</span>
+        </button>
+        <figcaption>成功态整页（新条目高亮行）</figcaption>
+      </figure>
+      <figure class="gallery-item">
+        <button type="button" class="gallery-thumb" aria-label="放大查看：窄屏态（390px）" data-idx="5" data-caption="窄屏态（390px）">
+          <img src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%221280%22%20height%3D%22720%22%20viewBox%3D%220%200%201280%20720%22%3E%0A%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22%23ffffff%22/%3E%0A%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%221280%22%20height%3D%2296%22%20fill%3D%22%23f8fafc%22/%3E%0A%3Ctext%20x%3D%2240%22%20y%3D%2260%22%20font-size%3D%2234%22%20font-weight%3D%22700%22%20fill%3D%22%230f172a%22%3E%E8%B4%A6%E7%9B%AE%E6%B1%87%E6%80%BB%E9%9D%A2%E6%9D%BF%3C/text%3E%0A%3Ctext%20x%3D%221240%22%20y%3D%2258%22%20font-size%3D%2220%22%20fill%3D%22%2364748b%22%20text-anchor%3D%22end%22%3E%E5%9F%BA%E5%87%86%E5%B8%81%E7%A7%8D%20CNY%20%C2%B7%203%20%E7%A7%8D%E5%B8%81%E7%A7%8D%3C/text%3E%0A%3Crect%20x%3D%2240%22%20y%3D%22120%22%20width%3D%22420%22%20height%3D%22140%22%20rx%3D%2214%22%20fill%3D%22%230e7490%22/%3E%0A%3Ctext%20x%3D%2264%22%20y%3D%22168%22%20font-size%3D%2222%22%20fill%3D%22%23dbeafe%22%3E%E5%90%88%E8%AE%A1%3C/text%3E%0A%3Ctext%20x%3D%2264%22%20y%3D%22230%22%20font-size%3D%2248%22%20font-weight%3D%22700%22%20fill%3D%22%23ffffff%22%3E30%2C477.27%3C/text%3E%0A%3Crect%20x%3D%22500%22%20y%3D%22120%22%20width%3D%22740%22%20height%3D%22140%22%20rx%3D%2214%22%20fill%3D%22%23f8fafc%22%20stroke%3D%22%23e2e8f0%22/%3E%0A%3Ctext%20x%3D%22530%22%20y%3D%22162%22%20font-size%3D%2224%22%20font-weight%3D%22600%22%20fill%3D%22%230f172a%22%3E%E7%AA%84%E5%B1%8F%3C/text%3E%0A%3Ctext%20x%3D%22530%22%20y%3D%22212%22%20font-size%3D%2220%22%20fill%3D%22%2364748b%22%3E%E6%96%B0%E5%A2%9E%E8%B4%A6%E7%9B%AE%EF%BC%9A%E7%B1%BB%E5%88%AB%20/%20%E9%87%91%E9%A2%9D%20/%20%E5%B8%81%E7%A7%8D%20/%20%E5%A4%87%E6%B3%A8%20%E2%86%92%20%E6%8F%90%E4%BA%A4%E5%90%8E%E5%88%97%E8%A1%A8%E4%B8%8E%E6%B1%87%E6%80%BB%E5%AE%9E%E6%97%B6%E5%88%B7%E6%96%B0%3C/text%3E%0A%3Crect%20x%3D%2240%22%20y%3D%22300%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22332%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E4%BA%A4%E9%80%9A%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22332%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E45.5%20CNY%3C/text%3E%3Crect%20x%3D%2240%22%20y%3D%22364%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22396%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E9%A4%90%E9%A5%AE%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22396%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E18%20CNY%3C/text%3E%3Crect%20x%3D%2240%22%20y%3D%22428%22%20width%3D%221200%22%20height%3D%2248%22%20rx%3D%228%22%20fill%3D%22%23f1f5f9%22/%3E%3Ctext%20x%3D%2264%22%20y%3D%22460%22%20font-size%3D%2222%22%20fill%3D%22%230f172a%22%3E%E5%A8%B1%E4%B9%90%3C/text%3E%3Ctext%20x%3D%221180%22%20y%3D%22460%22%20font-size%3D%2222%22%20fill%3D%22%23334155%22%20text-anchor%3D%22end%22%3E3.2%20USD%3C/text%3E%0A%3Ctext%20x%3D%2240%22%20y%3D%22690%22%20font-size%3D%2218%22%20fill%3D%22%2394a3b8%22%3EF021%20%E5%8E%9F%E5%9E%8B%E7%A4%BA%E4%BE%8B%E5%9B%BE%EF%BC%88F149%20lightbox%20%E8%AE%BE%E8%AE%A1%E7%A8%BF%E5%86%85%E5%B5%8C%E7%A4%BA%E6%84%8F%EF%BC%89%3C/text%3E%0A%3C/svg%3E" alt="窄屏态（390px）" />
+          <span class="zoom-hint" aria-hidden="true">⤢</span>
+        </button>
+        <figcaption>窄屏态（390px）</figcaption>
+      </figure>
+        </div>
+        <p class="rich-note">点击图片放大查看细节（ESC / 点击背景 / ✕ 关闭；右上「查看原图」开新标签）</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="图片预览">
+  <div class="lightbox-backdrop" data-close="1"></div>
+  <figure class="lightbox-figure">
+    <img class="lightbox-img" id="lightbox-img" src="" alt="" />
+    <figcaption class="lightbox-caption" id="lightbox-caption"></figcaption>
+  </figure>
+  <div class="lightbox-actions">
+    <a class="lightbox-raw" id="lightbox-raw" href="#" target="_blank" rel="noreferrer">查看原图 ↗</a>
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="关闭预览">✕</button>
+  </div>
+  <div class="lightbox-hint">ESC 或点击背景关闭</div>
+</div>
+
+<script>
+  const lightbox = document.getElementById("lightbox");
+  const img = document.getElementById("lightbox-img");
+  const caption = document.getElementById("lightbox-caption");
+  const raw = document.getElementById("lightbox-raw");
+  function openLightbox(thumb) {
+    const source = thumb.querySelector("img");
+    img.src = source.src;
+    img.alt = source.alt;
+    caption.textContent = thumb.dataset.caption || source.alt;
+    raw.href = source.src;
+    lightbox.hidden = false;
+    document.body.style.overflow = "hidden";
+  }
+  function closeLightbox() {
+    lightbox.hidden = true;
+    document.body.style.overflow = "";
+  }
+  document.querySelectorAll(".gallery-thumb").forEach((thumb) => {
+    thumb.addEventListener("click", () => openLightbox(thumb));
+  });
+  document.getElementById("lightbox-close").addEventListener("click", closeLightbox);
+  document.querySelector(".lightbox-backdrop").addEventListener("click", closeLightbox);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !lightbox.hidden) closeLightbox();
+  });
+  // 设计稿截图状态：?state=open&idx=N 直接展示放大态
+  const params = new URLSearchParams(location.search);
+  if (params.get("state") === "open") {
+    const idx = Number(params.get("idx") || 0);
+    const thumb = document.querySelectorAll(".gallery-thumb")[idx];
+    if (thumb) openLightbox(thumb);
+  }
+</script>
+</body>
+</html>

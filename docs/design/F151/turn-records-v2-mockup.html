@@ -130,7 +130,7 @@
 <body>
 <div class="page">
 	<h1 class="page-title">F151 round 2 · 每 turn 记录折叠（sop gate / post_message 等）— 设计稿</h1>
-	<p class="page-sub">operator 2027-01-02 反馈：① 不放最底下 → 放「执行记录」下面；每一条一个折叠（默认收起）；不写「协议记录」，写具体名称（<code>sop gate · design_gate</code>）。② <code>post_message</code> 同样折叠，写 <code>post_message Architect Agent → Coder Agent</code>；<code>cross_post_message</code> 同理，写 <code>cross_post_message From → To · 来自 &lt;源 thread&gt;</code>。</p>
+	<p class="page-sub">operator 2027-01-02 反馈：① 不放最底下 → 放「执行记录」下面；每一条一个折叠（默认收起）；不写「协议记录」，写具体名称（<code>sop gate · design_gate</code>）。② <code>post_message</code> 同样折叠，写 <code>post_message Architect Agent → Coder Agent</code>；<code>cross_post_message</code> 会投递到其他 thread —— 投递卡片保持不变（不折）。</p>
 
 	<div class="section-label">默认态 · 折叠（每记录一行，位于执行记录下面 / 正文上面）</div>
 	<div class="bubble-row">
@@ -253,14 +253,6 @@
 					</summary>
 					<div class="record-body"><p>[reviewer 操作纠正 → 请对同一 HEAD 重开 review packet] …</p></div>
 				</details>
-				<details class="record-panel">
-					<summary class="record-summary">
-						<span class="chev">▸</span>
-						<span class="record-kind">cross_post_message <span class="record-arrow">Reviewer Agent → Coder Agent · 来自 SuperFinaceTeam 开发 · 四期</span></span>
-						<span class="record-time">02:25</span>
-					</summary>
-					<div class="record-body"><p>（跨线程同步）F021 review approved @ 3506275，请按 merge_gate 合入 …</p></div>
-				</details>
 			</div>
 			<div class="response">
 				<p>## F021 Review Verdict: APPROVED …</p>
@@ -279,12 +271,11 @@
 			<tbody>
 				<tr><td><code>extra.sopGate</code></td><td><code>sop gate · &lt;gateId&gt;</code>（例：<code>sop gate · design_gate</code>）</td></tr>
 				<tr><td><code>extra.targetAgentIds</code>（post_message，同 turn）</td><td><code>post_message &lt;From&gt; → &lt;To&gt;</code>（例：<code>post_message Architect Agent → Coder Agent</code>；多目标用「、」连接）</td></tr>
-				<tr><td><code>extra.crossPost</code>（cross_post_message，同 turn）</td><td><code>cross_post_message &lt;From&gt; → &lt;To&gt; · 来自 &lt;源 thread&gt;</code>（例：<code>cross_post_message Reviewer Agent → Coder Agent · 来自 SuperFinaceTeam 开发 · 四期</code>）</td></tr>
 				<tr><td><code>extra.reviewVerdict</code></td><td><code>review verdict · &lt;verdict&gt;</code>（例：<code>review verdict · approved</code>）</td></tr>
 				<tr><td><code>extra.reviewAck</code></td><td><code>review ack</code></td></tr>
 				<tr><td><code>extra.reviewRequest</code></td><td><code>review request</code></td></tr>
 				<tr><td><code>extra.taskDispatch</code></td><td><code>task dispatch</code></td></tr>
-				<tr><td>不折（保持独立气泡）</td><td><code>multi_mention</code>、<code>hold</code>、普通消息、无对应 response 的 fallback</td></tr>
+				<tr><td>不折（保持独立气泡）</td><td><code>cross_post_message</code>（跨线程投递，保持不变）、<code>multi_mention</code>、<code>hold</code>、普通消息、无对应 response 的 fallback</td></tr>
 			</tbody>
 		</table>
 	</div>

@@ -2250,60 +2250,77 @@ svg {
 	border-radius: var(--st-radius-md);
 }
 
-/* F151: protocol records folded into their response bubble */
-.st-protocol-records {
-	margin-top: 6px;
-	padding: 4px 8px;
-	border: 1px dashed var(--st-hairline);
-	border-radius: var(--st-radius-sm);
-	background: var(--st-surface-2);
-}
-
-.st-protocol-records > summary {
-	cursor: pointer;
-	color: var(--st-muted);
-	font-size: 10px;
-	user-select: none;
-}
-
-.st-protocol-record-list {
+/* F151 round 2: one collapsed fold per turn record, under the execution record */
+.st-turn-records {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
-	margin: 6px 0 0;
-	padding: 0;
-	list-style: none;
+	gap: 4px;
+	margin-top: 4px;
 }
 
-.st-protocol-record {
-	padding-top: 6px;
-	border-top: 1px solid var(--st-hairline);
+.st-turn-record {
+	overflow: hidden;
+	border: 1px solid var(--st-hairline);
+	border-radius: 10px;
+	background: var(--st-surface-2);
 	scroll-margin-top: 24px;
 }
 
-.st-protocol-record:first-child {
-	padding-top: 0;
-	border-top: 0;
-}
-
-.st-protocol-record.is-jump-highlight {
+.st-turn-record.is-jump-highlight {
 	outline: 2px solid var(--st-primary);
 	outline-offset: 2px;
 	border-radius: var(--st-radius-sm);
 }
 
-.st-protocol-record-head {
+.st-turn-record > summary {
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	margin-bottom: 4px;
-	color: var(--st-muted);
+	gap: 6px;
+	padding: 6px 9px;
+	cursor: pointer;
+	user-select: none;
+	list-style: none;
+	font-family: var(--st-font-mono);
 	font-size: 10px;
+	color: var(--st-muted);
 }
 
-.st-protocol-record-kind {
-	color: var(--st-ink);
+.st-turn-record > summary::-webkit-details-marker {
+	display: none;
+}
+
+.st-turn-record > summary:hover {
+	background: var(--st-surface-3);
+}
+
+.st-turn-record-chev {
+	display: inline-flex;
+	flex: none;
+	transition: transform 150ms ease;
+}
+
+.st-turn-record-chev.is-open {
+	transform: rotate(90deg);
+}
+
+.st-turn-record-kind {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	font-weight: 600;
+	color: var(--st-ink);
+}
+
+.st-turn-record-time {
+	margin-left: auto;
+	flex: none;
+	font-variant-numeric: tabular-nums;
+}
+
+.st-turn-record-body {
+	padding: 0 10px 10px;
+	border-top: 1px dashed var(--st-hairline);
 }
 
 .st-message.is-a2a-private,

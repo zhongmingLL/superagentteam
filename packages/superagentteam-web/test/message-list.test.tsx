@@ -148,12 +148,13 @@ describe("message list", () => {
 		expect(screen.queryByRole("dialog", { name: "图片预览" })).not.toBeInTheDocument();
 	});
 
-	it("F151: folds a turn's protocol records into the response bubble", () => {
+	it("F151: folds a turn's records under the execution record with concrete labels", () => {
 		const response = message({
 			id: "msg:resp",
 			type: "assistant",
 			from: { kind: "agent", agentId: "a1" },
-			content: "## Review Verdict: APPROVED",
+			content: "the reply summary",
+			thinking: "thinking through the review",
 			lifecycle: {
 				kind: "response",
 				parentInvocationId: "inv:1",
@@ -182,6 +183,7 @@ describe("message list", () => {
 			type: "assistant",
 			from: { kind: "agent", agentId: "a1" },
 			content: "review approved → merge",
+			lifecycle: { kind: "input", dispatchRefs: [] },
 			extra: { producerTurnExecutionId: "te:review", targetAgentIds: ["agent:2"] },
 		});
 		const standalone = message({
@@ -191,15 +193,33 @@ describe("message list", () => {
 			content: "unrelated record",
 			extra: { producerTurnExecutionId: "te:other" },
 		});
-		const { container } = renderList({ messages: [response, verdict, gate, handoff, standalone] });
-		expect(container.querySelectorAll("article.st-message")).toHaveLength(3);
-		expect(container.querySelector('article[data-message-id="msg:handoff"]')).not.toBeNull();
-		const details = container.querySelector("details.st-protocol-records");
-		expect(details).not.toBeNull();
-		expect(details?.querySelector("summary")?.textContent).toContain("协议记录 · 2 条");
-		expect(details?.querySelector('[data-message-id="msg:verdict"]')).not.toBeNull();
-		expect(details?.querySelector('[data-message-id="msg:gate"]')).not.toBeNull();
+		const { container } = renderList({
+			messages: [response, verdict, gate, handoff, standalone],
+			agentLabel: (agentId) => (agentId === "a1" ? "Agent A" : agentId === "agent:2" ? "Agent B" : agentId),
+		});
+		expect(container.querySelectorAll("article.st-message")).toHaveLength(2);
+		expect(container.querySelector('article[data-message-id="msg:handoff"]')).toBeNull();
 		expect(container.querySelector('article[data-message-id="msg:standalone"]')).not.toBeNull();
+		const responseArticle = container.querySelector('article[data-message-id="msg:resp"]')!;
+		const folds = responseArticle.querySelectorAll("details.st-turn-record");
+		expect(folds).toHaveLength(3);
+		for (const fold of folds) expect((fold as HTMLDetailsElement).open).toBe(false);
+		expect(screen.getByText("review verdict · approved")).toBeInTheDocument();
+		expect(screen.getByText("sop gate · review_gate")).toBeInTheDocument();
+		expect(screen.getByText("post_message Agent A → Agent B")).toBeInTheDocument();
+		expect(container.textContent).not.toContain("协议记录");
+		expect(responseArticle.querySelector('details[data-message-id="msg:verdict"]')).not.toBeNull();
+		expect(responseArticle.querySelector('details[data-message-id="msg:gate"]')).not.toBeNull();
+		expect(responseArticle.querySelector('details[data-message-id="msg:handoff"]')).not.toBeNull();
+		// order: execution record → turn records → response content
+		const exec = responseArticle.querySelector('[data-testid="message-execution-record"]')!;
+		const recordsEl = responseArticle.querySelector(".st-turn-records")!;
+		const summaryText = Array.from(responseArticle.querySelectorAll("p")).find((el) =>
+			el.textContent?.includes("the reply summary"),
+		);
+		expect(summaryText).not.toBeUndefined();
+		expect(exec.compareDocumentPosition(recordsEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(recordsEl.compareDocumentPosition(summaryText!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
 	it("F151: focusMessageId jump (?message=) expands and highlights a folded protocol record", () => {
@@ -231,9 +251,9 @@ describe("message list", () => {
 				extra: { producerTurnExecutionId: "te:review", reviewVerdict: { verdict: "approved" } },
 			});
 			const { container } = renderList({ messages: [response, verdict], focusMessageId: "msg:verdict" });
-			const details = container.querySelector("details.st-protocol-records") as HTMLDetailsElement;
-			expect(details.open).toBe(true);
-			expect(container.querySelector('[data-message-id="msg:verdict"]')?.className).toContain("is-jump-highlight");
+			const record = container.querySelector('details.st-turn-record[data-message-id="msg:verdict"]') as HTMLDetailsElement;
+			expect(record.open).toBe(true);
+			expect(record.className).toContain("is-jump-highlight");
 			expect(scrollIntoView).toHaveBeenCalled();
 		} finally {
 			Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
@@ -1288,8 +1308,10 @@ describe("message receipts", () => {
 		expect(sourceReceipt).toHaveTextContent("交给");
 		expect(sourceReceipt).toHaveTextContent("Agent B");
 		expect(sourceReceipt).toHaveTextContent("收到，已回复");
-		const a2a = screen.getByTestId("message-a2a-private");
-		expect(a2a.querySelector('[data-testid="message-receipts"]')).toBeNull();
+		expect(screen.queryByTestId("message-a2a-private")).toBeNull();
+		const fold = sourceRow.querySelector('details.st-turn-record[data-message-id="msg:handoff"]');
+		expect(fold).not.toBeNull();
+		expect(fold?.querySelector("summary")?.textContent).toContain("post_message Agent A → Agent B");
 	});
 
 	it("shows the reply source pill on an agent response and expands it", () => {

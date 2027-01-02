@@ -24,7 +24,7 @@ source_decision: "operator 2027-01-02（四期复盘 Q4）：review 答复为什
    - **不折叠** A2A 私有卡片（`targetAgentIds` / `crossPost` / `multiMention` / `hold`——它们有 receipts 与专属卡片面）与普通消息；
    - response 不在当前窗口时，记录保持独立气泡（fallback）。
 2. `components/chat/ProtocolRecords.tsx`：response 气泡内渲染 `<details class="st-protocol-records">`（summary `协议记录 · N 条`），每条记录：类型标签（review verdict / review ack / review request / sop gate · `<gateId>` / task dispatch / handoff）+ 时间 + `MessageContent`（可折叠）；记录上保留 `data-message-id`。
-3. `MessageList.tsx`：`topLevelMessages = visibleMessages − folded.hiddenIds` 渲染；response 气泡传 `foldedRecords` + `highlightedRecordId`；`jumpToMessage` 命中折叠记录时自动展开 details 并高亮（`is-jump-highlight`，兼容 F145 SOP 页「跳签核消息」）。
+3. `MessageList.tsx`：`topLevelMessages = visibleMessages − folded.hiddenIds` 渲染；response 气泡传 `foldedRecords` + `highlightedRecordId`；`jumpToMessage` 命中折叠记录时自动展开 details、高亮（`is-jump-highlight`）并在展开后滚动到记录；`?message=` 导航（F145 SOP 页「查看签核消息」/ Observability / RightRail / Needs Me）通过 `focusMessageId` prop 触发同一条 jump 路径（live 复验发现的缺口修复）。
 4. `global.css`：`.st-protocol-records` / `.st-protocol-record*` 样式 + 高亮。
 5. tests：`message-folding.test.ts`（折叠 / 不折叠 handoff·plain / 无 response fallback）；`message-list.test.tsx` 断言折叠后 article 数量、details summary、`data-message-id`、handoff / standalone 保持独立。
 
@@ -32,7 +32,7 @@ source_decision: "operator 2027-01-02（四期复盘 Q4）：review 答复为什
 
 - [x] AC-1：同 turn 的协议记录（gate / verdict / ack）折叠进 response 气泡（`协议记录 · N 条` details），不再单独占气泡；数据不变。
 - [x] AC-2：A2A 私有卡片（`targetAgentIds` / `crossPost` / `multiMention` / `hold`）与普通消息保持独立气泡；response 不在窗口内时记录保持独立（fallback）。
-- [x] AC-3：`jumpToMessage` 命中折叠记录时自动展开 details 并高亮。
+- [x] AC-3：`jumpToMessage` 命中折叠记录时自动展开 details、高亮并滚动到记录；`?message=` 导航（SOP 页「查看签核消息」）同样触发 jump（自动展开 + 高亮）。
 - [x] AC-4：web 定向测试 + 全量 + `npm run check` + `build:offline` 绿。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）

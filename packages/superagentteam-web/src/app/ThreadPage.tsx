@@ -520,6 +520,7 @@ export function ThreadPage() {
 				hasMore={chatMatches ? hasMore : false}
 				loadingOlder={chatMatches ? loadingOlder : false}
 				followingLatest={chatMatches ? followingLatest : true}
+				focusMessageId={focusMessageId}
 				offlineSnapshot={chatMatches ? offlineSnapshot : false}
 				pendingUserMessages={chatMatches ? pendingUserMessages : []}
 				onLoadOlder={() => void loadOlder()}

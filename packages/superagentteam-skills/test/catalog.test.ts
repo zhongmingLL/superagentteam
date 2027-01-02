@@ -84,8 +84,9 @@ describe("curated skill catalog", () => {
 			"superagentteam-fresh-context-review",
 			"superagentteam-co-creation-docs",
 			"superagentteam-console-dev",
+			"superagentteam-playwright",
 		]);
-		expect(catalog.skillPaths).toHaveLength(40);
+		expect(catalog.skillPaths).toHaveLength(41);
 		expect(catalog.skills[0]?.description).toContain("结构化");
 		expect(catalog.skills[0]?.triggers).toEqual(["结构化回答", "卡片", "清单", "diff", "创建 rich block 前"]);
 		expect(catalog.skills[0]?.next).toBeNull();
@@ -98,7 +99,7 @@ describe("curated skill catalog", () => {
 
 		const baseIds = catalog.skills.filter((skill) => skill.layer === "base").map((skill) => skill.skillId);
 		const sopIds = catalog.skills.filter((skill) => skill.layer === "sop").map((skill) => skill.skillId);
-		expect(baseIds).toHaveLength(19);
+		expect(baseIds).toHaveLength(20);
 		expect(sopIds).toHaveLength(21);
 		for (const skillId of [
 			"superagentteam-memory-navigation",
@@ -112,6 +113,7 @@ describe("curated skill catalog", () => {
 			"superagentteam-collaborative-thinking",
 			"superagentteam-plain-language",
 			"superagentteam-writing-skills",
+			"superagentteam-playwright",
 		]) {
 			const skill = catalog.skills.find((entry) => entry.skillId === skillId);
 			expect(skill?.layer, skillId).toBe("base");

@@ -12,6 +12,7 @@ import { HoldMessage } from "@/components/holds/HoldMessage";
 import { ApprovalCard, type ApprovalDecisionChoice } from "@/components/approvals/ApprovalCard";
 import type { ThreadView } from "@/domains/thread/api";
 import { initialForName, toneFor } from "@/lib/identity";
+import { foldProtocolRecords } from "@/lib/message-folding";
 import { formatElapsed, formatMessageTime } from "@/lib/time";
 import {
 	exportSelectionImage,
@@ -26,8 +27,9 @@ import { MessageHoverActions } from "./MessageHoverActions";
 import { MessageSelectionBar, type SelectionBusy } from "./MessageSelectionBar";
 import { MessageContent } from "./MessageContent";
 import { MessageReceipts } from "./MessageReceipts";
+import { ProtocolRecords } from "./ProtocolRecords";
 import { producedHandoffMessages } from "./message-receipts";
-import { RichBlocks, type RichBlockRespondHandler } from "./RichBlocks";
+import { RichBlocks, type RichBlockGroupRespondHandler, type RichBlockRespondHandler } from "./RichBlocks";
 import { Icon } from "@/components/ui/Icon";
 
 export interface PendingUserMessageView {
@@ -101,6 +103,7 @@ export interface MessageListProps {
 	onRetryInvocation?: (invocationId: string) => Promise<void>;
 	onResumeLatest: () => void;
 	onRichBlockRespond?: RichBlockRespondHandler;
+	onRichBlockGroupRespond?: RichBlockGroupRespondHandler;
 	onReplyMessage?: (message: MessageView) => void;
 	onBranchMessage?: (message: MessageView) => void;
 	onDeleteMessage?: (message: MessageView) => Promise<void>;
@@ -497,6 +500,9 @@ const MessageRow = memo(function MessageRow({
 	highlighted = false,
 	live,
 	onRichBlockRespond,
+	onRichBlockGroupRespond,
+	foldedRecords,
+	highlightedRecordId,
 	selectionMode = false,
 	selected = false,
 	onToggleSelection,
@@ -529,6 +535,9 @@ const MessageRow = memo(function MessageRow({
 	highlighted?: boolean;
 	live?: LiveExecutionState;
 	onRichBlockRespond?: RichBlockRespondHandler;
+	onRichBlockGroupRespond?: RichBlockGroupRespondHandler;
+	foldedRecords?: readonly MessageView[];
+	highlightedRecordId?: string | null;
 	selectionMode?: boolean;
 	selected?: boolean;
 	onToggleSelection?: (messageId: string) => void;
@@ -873,7 +882,15 @@ const MessageRow = memo(function MessageRow({
 					<MessageContent content={liveText} />
 				) : null}
 				<MessageAttachments message={message} />
-				<RichBlocks extra={message.extra?.rich} messageId={message.id} onRespond={onRichBlockRespond} />
+				<RichBlocks
+					extra={message.extra?.rich}
+					messageId={message.id}
+					onRespond={onRichBlockRespond}
+					onRespondGroup={onRichBlockGroupRespond}
+				/>
+				{foldedRecords && foldedRecords.length > 0 ? (
+					<ProtocolRecords records={foldedRecords} highlightedRecordId={highlightedRecordId} />
+				) : null}
 				{processing ? <p className="st-message-processing">正在回复…</p> : null}
 				{terminal ? <p className={`st-message-terminal is-${terminal.status}`}>{terminalLabel}</p> : null}
 				{terminal?.status === "failed" && diagnostics ? (
@@ -1000,6 +1017,7 @@ export function MessageList({
 	onRetryInvocation,
 	onResumeLatest,
 	onRichBlockRespond,
+	onRichBlockGroupRespond,
 	onReplyMessage,
 	onBranchMessage,
 	onDeleteMessage,
@@ -1029,6 +1047,11 @@ export function MessageList({
 	const scrollKey = `superagentteam:scroll:${thread.id}`;
 	threadIdRef.current = thread.id;
 	const visibleMessages = useMemo(() => messages.filter((message) => !isRetryFragment(message)), [messages]);
+	const foldedRecords = useMemo(() => foldProtocolRecords(visibleMessages), [visibleMessages]);
+	const topLevelMessages = useMemo(
+		() => visibleMessages.filter((message) => !foldedRecords.hiddenIds.has(message.id)),
+		[visibleMessages, foldedRecords],
+	);
 
 	useEffect(() => {
 		olderAnchor.current = null;
@@ -1285,12 +1308,19 @@ export function MessageList({
 					<p className="st-thread-empty-hint">在下面发第一条消息。</p>
 				</div>
 			) : null}
-			{visibleMessages.map((message) => (
+			{topLevelMessages.map((message) => {
+				const messageRecords = foldedRecords.byResponseId.get(message.id);
+				const highlightedRecordId = messageRecords?.some((record) => record.id === highlightedMessageId)
+					? highlightedMessageId
+					: null;
+				return (
 				<MessageRow
 					key={message.id}
 					message={message}
 					messagesById={messagesById}
 					messages={visibleMessages}
+					foldedRecords={messageRecords}
+					highlightedRecordId={highlightedRecordId}
 					onRetryInvocation={onRetryInvocation}
 					liveParentIds={liveParentIds}
 					agentLabel={agentLabel}
@@ -1299,6 +1329,7 @@ export function MessageList({
 					onJumpToMessage={jumpToMessage}
 					highlighted={highlightedMessageId === message.id}
 					onRichBlockRespond={onRichBlockRespond}
+					onRichBlockGroupRespond={onRichBlockGroupRespond}
 					selectionMode={selectionMode}
 					selected={selectedIds.has(message.id)}
 					onToggleSelection={toggleSelection}
@@ -1324,7 +1355,8 @@ export function MessageList({
 							: undefined
 					}
 				/>
-			))}
+				);
+			})}
 			{pendingUserMessages.map((pending) => (
 				<article className="st-message is-user is-pending" key={pending.messageId}>
 					<div className="st-message-stack is-user">

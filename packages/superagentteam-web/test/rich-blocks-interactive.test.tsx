@@ -133,4 +133,106 @@ describe("F056 interactive rich blocks", () => {
 		expect(screen.getByText("当前上下文不支持交互提交")).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: /方案 A/ })).toBeDisabled();
 	});
+
+	it("F150: groups blocks with the same groupId under one shared submit", async () => {
+		const onRespond = vi.fn();
+		const onRespondGroup = vi.fn().mockResolvedValue(undefined);
+		const groupBlocks = [
+			{
+				id: "q1",
+				kind: "interactive",
+				v: 1,
+				groupId: "decide",
+				interactiveType: "select",
+				title: "Q1 持久化",
+				options: [
+					{ id: "a", label: "1A" },
+					{ id: "b", label: "1B" },
+				],
+			},
+			{
+				id: "q2",
+				kind: "interactive",
+				v: 1,
+				groupId: "decide",
+				interactiveType: "select",
+				title: "Q2 表单形态",
+				options: [
+					{ id: "x", label: "2A" },
+					{ id: "y", label: "2B" },
+				],
+			},
+		];
+		render(
+			<RichBlocks
+				extra={{ v: 1, blocks: groupBlocks as unknown as RichMessageExtra["blocks"] }}
+				messageId="msg:8"
+				onRespond={onRespond}
+				onRespondGroup={onRespondGroup}
+			/>,
+		);
+		expect(screen.queryByRole("button", { name: "确认选择" })).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /提交拍板/ })).toBeDisabled();
+		fireEvent.click(screen.getByRole("button", { name: "1A" }));
+		expect(screen.getByRole("button", { name: /提交拍板/ })).toBeDisabled();
+		fireEvent.click(screen.getByRole("button", { name: "2B" }));
+		fireEvent.click(screen.getByRole("button", { name: "提交拍板" }));
+		await waitFor(() =>
+			expect(onRespondGroup).toHaveBeenCalledWith("msg:8", "decide", [
+				{ blockId: "q1", selectedIds: ["a"] },
+				{ blockId: "q2", selectedIds: ["y"] },
+			]),
+		);
+		expect(onRespond).not.toHaveBeenCalled();
+		expect(screen.getByText("已提交选择")).toBeInTheDocument();
+	});
+
+	it("F150: requires custom input for a group member that accepts it", async () => {
+		const onRespondGroup = vi.fn().mockResolvedValue(undefined);
+		const groupBlocks = [
+			{
+				id: "q1",
+				kind: "interactive",
+				v: 1,
+				groupId: "g",
+				interactiveType: "select",
+				messageTemplate: "Q1：{selection}",
+				options: [
+					{ id: "a", label: "1A" },
+					{ id: "b", label: "1B" },
+				],
+			},
+			{
+				id: "q2",
+				kind: "interactive",
+				v: 1,
+				groupId: "g",
+				interactiveType: "select",
+				options: [
+					{ id: "x", label: "2A" },
+					{ id: "y", label: "自定义", customInput: true },
+				],
+			},
+		];
+		render(
+			<RichBlocks
+				extra={{ v: 1, blocks: groupBlocks as unknown as RichMessageExtra["blocks"] }}
+				messageId="msg:9"
+				onRespondGroup={onRespondGroup}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "1A" }));
+		fireEvent.click(screen.getByRole("button", { name: "自定义" }));
+		fireEvent.click(screen.getByRole("button", { name: "提交拍板" }));
+		expect(await screen.findByRole("alert")).toHaveTextContent("请填写内容后再提交");
+		expect(onRespondGroup).not.toHaveBeenCalled();
+		fireEvent.change(screen.getByLabelText("自定义输入"), { target: { value: "自填方案" } });
+		fireEvent.click(screen.getByRole("button", { name: "提交拍板" }));
+		await waitFor(() =>
+			expect(onRespondGroup).toHaveBeenCalledWith("msg:9", "g", [
+				{ blockId: "q1", selectedIds: ["a"] },
+				{ blockId: "q2", selectedIds: ["y"], customInput: "自填方案" },
+			]),
+		);
+	});
 });

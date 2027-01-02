@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import {
 	MAX_INTERACTIVE_OPTIONS,
@@ -278,6 +278,19 @@ export type RichBlockRespondHandler = (
 	input: RichBlockResponseInput,
 ) => Promise<void> | void;
 
+/** F150: one answer inside a grouped decision submit. */
+export interface RichBlockGroupAnswerInput {
+	blockId: string;
+	selectedIds: string[];
+	customInput?: string;
+}
+
+export type RichBlockGroupRespondHandler = (
+	messageId: string,
+	groupId: string,
+	answers: RichBlockGroupAnswerInput[],
+) => Promise<void> | void;
+
 function interactiveOptions(block: Record<string, unknown>): InteractiveOptionView[] {
 	return list(block.options)
 		.map((option) => record(option))
@@ -294,15 +307,20 @@ function interactiveOptions(block: Record<string, unknown>): InteractiveOptionVi
 		.slice(0, MAX_INTERACTIVE_OPTIONS);
 }
 
-function BlockInteractive({
-	block,
-	messageId,
-	onRespond,
-}: {
-	block: Record<string, unknown>;
-	messageId?: string;
-	onRespond?: RichBlockRespondHandler;
-}) {
+interface InteractiveQuestionModel {
+	blockId: string;
+	title?: string;
+	description?: string;
+	interactiveType: InteractiveType;
+	options: InteractiveOptionView[];
+	persistedSelected: string[];
+	maxSelect?: number;
+	disabled: boolean;
+}
+
+function interactiveQuestionModel(
+	block: Record<string, unknown>,
+): InteractiveQuestionModel | { fallback: string } {
 	const title = text(block.title);
 	const description = text(block.description);
 	const rawType = text(block.interactiveType) ?? "select";
@@ -318,29 +336,127 @@ function BlockInteractive({
 		typeof block.maxSelect === "number" && Number.isInteger(block.maxSelect) && block.maxSelect > 0
 			? block.maxSelect
 			: undefined;
-	const [selected, setSelected] = useState<string[]>(persistedSelected);
+	if (list(block.options).length > MAX_INTERACTIVE_OPTIONS) {
+		return { fallback: `选项超过 ${MAX_INTERACTIVE_OPTIONS} 个` };
+	}
+	if (!interactiveType || options.length === 0) {
+		return { fallback: options.length === 0 ? "没有可展示的选项" : "未知交互类型" };
+	}
+	return {
+		blockId: String(block.id ?? ""),
+		title,
+		description,
+		interactiveType,
+		options,
+		persistedSelected,
+		maxSelect,
+		disabled: block.disabled === true,
+	};
+}
+
+function InteractiveQuestionView({
+	model,
+	selected,
+	customInput,
+	locked,
+	onToggle,
+	onCustomInputChange,
+	children,
+}: {
+	model: InteractiveQuestionModel;
+	selected: string[];
+	customInput: string;
+	locked: boolean;
+	onToggle(optionId: string): void;
+	onCustomInputChange(value: string): void;
+	children?: ReactNode;
+}) {
+	const activeOption = model.options.find((option) => selected.includes(option.id));
+	const showCustomInput = !locked && activeOption?.customInput === true;
+	const renderOption = (option: InteractiveOptionView, index: number) => {
+		const isSelected = selected.includes(option.id);
+		return (
+			<button
+				key={option.id || `option-${index}`}
+				type="button"
+				className={`st-rich-option${isSelected ? " is-selected" : ""}`}
+				aria-pressed={isSelected}
+				disabled={locked}
+				onClick={() => onToggle(option.id)}
+			>
+				<span className="st-rich-option-label">
+					{option.emoji ? <span aria-hidden="true">{option.emoji} </span> : null}
+					{option.label}
+				</span>
+				{option.description ? <small>{option.description}</small> : null}
+			</button>
+		);
+	};
+	return (
+		<section className="st-rich-interactive" aria-label={model.title ?? "交互选项"}>
+			{model.title ? <h4 className="st-rich-card-title">{model.title}</h4> : null}
+			{model.description ? <p className="st-rich-interactive-description">{model.description}</p> : null}
+			{model.interactiveType === "confirm" ? (
+				<div className="st-rich-confirm-row">
+					{(() => {
+						const confirmOption = model.options.find((option) => option.id === "__confirm__") ?? model.options[0]!;
+						const cancelOption =
+							model.options.find((option) => option.id === "__cancel__") ??
+							model.options.find((option) => option.id !== confirmOption.id);
+						return (
+							<>
+								{cancelOption ? renderOption(cancelOption, model.options.indexOf(cancelOption)) : null}
+								{renderOption(confirmOption, model.options.indexOf(confirmOption))}
+							</>
+						);
+					})()}
+				</div>
+			) : (
+				<div className={`st-rich-options${model.interactiveType === "card-grid" ? " is-grid" : ""}`}>
+					{model.options.map(renderOption)}
+				</div>
+			)}
+			{showCustomInput ? (
+				<input
+					type="text"
+					className="st-rich-custom-input"
+					value={customInput}
+					onChange={(event) => onCustomInputChange(event.target.value)}
+					placeholder={activeOption?.customInputPlaceholder ?? "输入你的想法…"}
+					aria-label="自定义输入"
+					disabled={locked}
+				/>
+			) : null}
+			{children}
+		</section>
+	);
+}
+
+function BlockInteractive({
+	block,
+	messageId,
+	onRespond,
+}: {
+	block: Record<string, unknown>;
+	messageId?: string;
+	onRespond?: RichBlockRespondHandler;
+}) {
+	const model = interactiveQuestionModel(block);
+	const [selected, setSelected] = useState<string[]>("fallback" in model ? [] : model.persistedSelected);
 	const [customInput, setCustomInput] = useState("");
 	const [submitting, setSubmitting] = useState(false);
 	const [answered, setAnswered] = useState(false);
 	const [error, setError] = useState<string>();
-	const disabled = block.disabled === true;
-	const interactiveEnabled = messageId !== undefined && onRespond !== undefined;
-	const locked = disabled || answered || submitting || !interactiveEnabled;
-	const selectedForDisplay = persistedSelected.length > 0 ? persistedSelected : selected;
-	const activeOption = options.find((option) => selectedForDisplay.includes(option.id));
-	const showCustomInput = !locked && activeOption?.customInput === true;
-	const customReady = !showCustomInput || customInput.trim() !== "";
+	if ("fallback" in model) return <RichFallback kind="interactive" reason={model.fallback} />;
 
-	if (list(block.options).length > MAX_INTERACTIVE_OPTIONS) {
-		return <RichFallback kind="interactive" reason={`选项超过 ${MAX_INTERACTIVE_OPTIONS} 个`} />;
-	}
-	if (!interactiveType || options.length === 0) {
-		return <RichFallback kind="interactive" reason={options.length === 0 ? "没有可展示的选项" : "未知交互类型"} />;
-	}
+	const interactiveEnabled = messageId !== undefined && onRespond !== undefined;
+	const locked = model.disabled || answered || submitting || !interactiveEnabled;
+	const activeOption = model.options.find((option) => selected.includes(option.id));
+	const customReady = activeOption?.customInput !== true || customInput.trim() !== "";
 
 	const submit = async (ids: string[]) => {
 		if (!messageId || !onRespond || ids.length === 0 || locked) return;
-		const chosen = options.find((option) => ids.includes(option.id));
+		const chosen = model.options.find((option) => ids.includes(option.id));
 		const trimmed = chosen?.customInput ? customInput.trim() : "";
 		if (chosen?.customInput && trimmed === "") {
 			setError("请输入内容后再提交");
@@ -349,7 +465,7 @@ function BlockInteractive({
 		setSubmitting(true);
 		setError(undefined);
 		try {
-			await onRespond(messageId, block.id as string, {
+			await onRespond(messageId, model.blockId, {
 				selectedIds: ids,
 				...(trimmed !== "" ? { customInput: trimmed } : {}),
 			});
@@ -364,10 +480,10 @@ function BlockInteractive({
 
 	const toggle = (id: string) => {
 		if (locked) return;
-		if (interactiveType === "multi-select") {
+		if (model.interactiveType === "multi-select") {
 			setSelected((current) => {
 				if (current.includes(id)) return current.filter((item) => item !== id);
-				if (maxSelect !== undefined && current.length >= maxSelect) return current;
+				if (model.maxSelect !== undefined && current.length >= model.maxSelect) return current;
 				return [...current, id];
 			});
 			return;
@@ -377,88 +493,183 @@ function BlockInteractive({
 		setError(undefined);
 	};
 
-	const renderOption = (option: InteractiveOptionView, index: number) => {
-		const isSelected = selectedForDisplay.includes(option.id);
-		return (
-			<button
-				key={option.id || `option-${index}`}
-				type="button"
-				className={`st-rich-option${isSelected ? " is-selected" : ""}`}
-				aria-pressed={isSelected}
-				disabled={locked}
-				onClick={() => (interactiveType === "confirm" ? void submit([option.id]) : toggle(option.id))}
-			>
-				<span className="st-rich-option-label">
-					{option.emoji ? <span aria-hidden="true">{option.emoji} </span> : null}
-					{option.label}
-				</span>
-				{option.description ? <small>{option.description}</small> : null}
-			</button>
-		);
+	const onToggle = (optionId: string) => {
+		if (model.interactiveType === "confirm") {
+			void submit([optionId]);
+			return;
+		}
+		toggle(optionId);
 	};
 
-	const submitButton = (ids: string[], label: string) => (
-		<button
-			type="button"
-			className="st-rich-confirm"
-			disabled={!onRespond || messageId === undefined || locked || !customReady || ids.length === 0}
-			onClick={() => void submit(ids)}
-		>
-			{submitting ? "提交中…" : label}
-		</button>
-	);
-
 	return (
-		<section className="st-rich-interactive" aria-label={title ?? "交互选项"}>
-			{title ? <h4 className="st-rich-card-title">{title}</h4> : null}
-			{description ? <p className="st-rich-interactive-description">{description}</p> : null}
-			{interactiveType === "confirm" ? (
-				<div className="st-rich-confirm-row">
-					{(() => {
-						const confirmOption = options.find((option) => option.id === "__confirm__") ?? options[0]!;
-						const cancelOption =
-							options.find((option) => option.id === "__cancel__") ??
-							options.find((option) => option.id !== confirmOption.id);
-						return (
-							<>
-								{cancelOption ? renderOption(cancelOption, options.indexOf(cancelOption)) : null}
-								{renderOption(confirmOption, options.indexOf(confirmOption))}
-							</>
-						);
-					})()}
-				</div>
-			) : (
-				<div className={`st-rich-options${interactiveType === "card-grid" ? " is-grid" : ""}`}>
-					{options.map(renderOption)}
-				</div>
-			)}
-			{showCustomInput ? (
-				<input
-					type="text"
-					className="st-rich-custom-input"
-					value={customInput}
-					onChange={(event) => setCustomInput(event.target.value)}
-					placeholder={activeOption?.customInputPlaceholder ?? "输入你的想法…"}
-					aria-label="自定义输入"
-					disabled={locked}
-				/>
-			) : null}
-			{interactiveType !== "confirm" && !locked && selected.length > 0 ? (
+		<InteractiveQuestionView
+			model={model}
+			selected={selected}
+			customInput={customInput}
+			locked={locked}
+			onToggle={onToggle}
+			onCustomInputChange={setCustomInput}
+		>
+			{model.interactiveType !== "confirm" && !locked && selected.length > 0 ? (
 				<div className="st-rich-submit-row">
-					{submitButton(
-						selected,
-						interactiveType === "multi-select" ? `确认选择 (${selected.length})` : "确认选择",
-					)}
+					<button
+						type="button"
+						className="st-rich-confirm"
+						disabled={!onRespond || messageId === undefined || locked || !customReady || selected.length === 0}
+						onClick={() => void submit(selected)}
+					>
+						{submitting
+							? "提交中…"
+							: model.interactiveType === "multi-select"
+								? `确认选择 (${selected.length})`
+								: "确认选择"}
+					</button>
 				</div>
 			) : null}
 			{!onRespond || !messageId ? <p className="st-rich-note">当前上下文不支持交互提交</p> : null}
-			{locked && disabled && persistedSelected.length > 0 ? <p className="st-rich-note">已提交选择</p> : null}
+			{locked && model.disabled && model.persistedSelected.length > 0 ? (
+				<p className="st-rich-note">已提交选择</p>
+			) : null}
 			{error ? (
 				<p className="st-rich-error" role="alert">
 					{error}
 				</p>
 			) : null}
-		</section>
+		</InteractiveQuestionView>
+	);
+}
+
+/** F150: several interactive blocks sharing a groupId — select each, submit once. */
+function BlockInteractiveGroup({
+	groupId,
+	blocks,
+	messageId,
+	onRespondGroup,
+}: {
+	groupId: string;
+	blocks: Record<string, unknown>[];
+	messageId?: string;
+	onRespondGroup?: RichBlockGroupRespondHandler;
+}) {
+	const models = blocks.map(interactiveQuestionModel);
+	const fallbackModel = models.find((model): model is { fallback: string } => "fallback" in model);
+	const validModels = models.filter((model): model is InteractiveQuestionModel => !("fallback" in model));
+	const [answers, setAnswers] = useState<Record<string, { selectedIds: string[]; customInput: string }>>(() => {
+		const initial: Record<string, { selectedIds: string[]; customInput: string }> = {};
+		for (const model of validModels) {
+			initial[model.blockId] = { selectedIds: model.persistedSelected, customInput: "" };
+		}
+		return initial;
+	});
+	const [submitting, setSubmitting] = useState(false);
+	const [answered, setAnswered] = useState(false);
+	const [error, setError] = useState<string>();
+	if (fallbackModel) return <RichFallback kind="interactive" reason={fallbackModel.fallback} />;
+
+	const interactiveEnabled = messageId !== undefined && onRespondGroup !== undefined;
+	const allDisabled = validModels.length > 0 && validModels.every((model) => model.disabled);
+	const locked = allDisabled || answered || submitting || !interactiveEnabled;
+	const answerOf = (blockId: string) => answers[blockId] ?? { selectedIds: [], customInput: "" };
+	const missingCount = validModels.filter((model) => answerOf(model.blockId).selectedIds.length === 0).length;
+
+	const setAnswer = (blockId: string, next: { selectedIds?: string[]; customInput?: string }) => {
+		if (locked) return;
+		setAnswers((current) => {
+			const previous = current[blockId] ?? { selectedIds: [], customInput: "" };
+			return {
+				...current,
+				[blockId]: {
+					selectedIds: next.selectedIds ?? previous.selectedIds,
+					customInput: next.customInput ?? previous.customInput,
+				},
+			};
+		});
+	};
+
+	const toggleOption = (model: InteractiveQuestionModel, optionId: string) => {
+		const current = answerOf(model.blockId);
+		if (model.interactiveType === "multi-select") {
+			const selectedIds = current.selectedIds.includes(optionId)
+				? current.selectedIds.filter((id) => id !== optionId)
+				: model.maxSelect !== undefined && current.selectedIds.length >= model.maxSelect
+					? current.selectedIds
+					: [...current.selectedIds, optionId];
+			setAnswer(model.blockId, { selectedIds });
+			return;
+		}
+		setAnswer(model.blockId, { selectedIds: [optionId], customInput: "" });
+		setError(undefined);
+	};
+
+	const submitGroup = async () => {
+		if (!messageId || !onRespondGroup || locked) return;
+		if (missingCount > 0) {
+			setError(`还有 ${missingCount} 题未选择`);
+			return;
+		}
+		const payload: RichBlockGroupAnswerInput[] = [];
+		for (const model of validModels) {
+			const answer = answerOf(model.blockId);
+			const chosen = model.options.find((option) => answer.selectedIds.includes(option.id));
+			const trimmed = chosen?.customInput ? answer.customInput.trim() : "";
+			if (chosen?.customInput && trimmed === "") {
+				setError(`「${model.title ?? "题目"}」请填写内容后再提交`);
+				return;
+			}
+			payload.push({
+				blockId: model.blockId,
+				selectedIds: answer.selectedIds,
+				...(trimmed !== "" ? { customInput: trimmed } : {}),
+			});
+		}
+		setSubmitting(true);
+		setError(undefined);
+		try {
+			await onRespondGroup(messageId, groupId, payload);
+			setAnswered(true);
+		} catch (submitError) {
+			setError(submitError instanceof Error ? submitError.message : "提交失败，请重试");
+		} finally {
+			setSubmitting(false);
+		}
+	};
+
+	return (
+		<div className="st-rich-interactive-group" data-group-id={groupId}>
+			{validModels.map((model) => {
+				const answer = answerOf(model.blockId);
+				return (
+					<InteractiveQuestionView
+						key={model.blockId}
+						model={model}
+						selected={answer.selectedIds}
+						customInput={answer.customInput}
+						locked={locked}
+						onToggle={(optionId) => toggleOption(model, optionId)}
+						onCustomInputChange={(value) => setAnswer(model.blockId, { customInput: value })}
+					/>
+				);
+			})}
+			{!locked ? (
+				<div className="st-rich-submit-row st-rich-group-submit-row">
+					<button
+						type="button"
+						className="st-rich-confirm"
+						disabled={submitting || missingCount > 0}
+						onClick={() => void submitGroup()}
+					>
+						{submitting ? "提交中…" : missingCount > 0 ? `提交拍板（还有 ${missingCount} 题未选）` : "提交拍板"}
+					</button>
+				</div>
+			) : null}
+			{!interactiveEnabled ? <p className="st-rich-note">当前上下文不支持交互提交</p> : null}
+			{allDisabled || answered ? <p className="st-rich-note">已提交选择</p> : null}
+			{error ? (
+				<p className="st-rich-error" role="alert">
+					{error}
+				</p>
+			) : null}
+		</div>
 	);
 }
 
@@ -503,23 +714,63 @@ function RichBlockView({
 	}
 }
 
+function interactiveBlockGroupId(block: RichBlock): string | undefined {
+	if (block.kind !== "interactive") return undefined;
+	return text((block as Record<string, unknown>).groupId);
+}
+
 export function RichBlocks({
 	extra,
 	messageId,
 	onRespond,
+	onRespondGroup,
 }: {
 	extra?: RichMessageExtra;
 	messageId?: string;
 	onRespond?: RichBlockRespondHandler;
+	onRespondGroup?: RichBlockGroupRespondHandler;
 }) {
 	const blocks = Array.isArray(extra?.blocks) ? extra.blocks.slice(0, MAX_BLOCKS) : [];
 	if (blocks.length === 0) return null;
 	const hidden = (extra?.blocks.length ?? 0) - blocks.length;
+	const items: Array<
+		{ kind: "block"; block: RichBlock } | { kind: "group"; groupId: string; blocks: RichBlock[] }
+	> = [];
+	const groupIndex = new Map<string, number>();
+	for (const block of blocks) {
+		const groupId = interactiveBlockGroupId(block);
+		if (groupId) {
+			const existing = groupIndex.get(groupId);
+			if (existing !== undefined) {
+				(items[existing] as { kind: "group"; groupId: string; blocks: RichBlock[] }).blocks.push(block);
+			} else {
+				groupIndex.set(groupId, items.length);
+				items.push({ kind: "group", groupId, blocks: [block] });
+			}
+		} else {
+			items.push({ kind: "block", block });
+		}
+	}
 	return (
 		<div className="st-rich-blocks">
-			{blocks.map((block, index) => (
-				<RichBlockView key={block.id || `block-${index}`} block={block} messageId={messageId} onRespond={onRespond} />
-			))}
+			{items.map((item, index) =>
+				item.kind === "group" ? (
+					<BlockInteractiveGroup
+						key={`group:${item.groupId}`}
+						groupId={item.groupId}
+						blocks={item.blocks.map((block) => block as Record<string, unknown>)}
+						messageId={messageId}
+						onRespondGroup={onRespondGroup}
+					/>
+				) : (
+					<RichBlockView
+						key={item.block.id || `block-${index}`}
+						block={item.block}
+						messageId={messageId}
+						onRespond={onRespond}
+					/>
+				),
+			)}
 			{hidden > 0 ? <p className="st-rich-note">还有 {hidden} 个富块未展示</p> : null}
 		</div>
 	);

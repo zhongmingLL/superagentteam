@@ -17,8 +17,9 @@ roles:
       测试设计不能只写架构；涉及行为 / 前端 / API / 集成面时必须明确 E2E 与集成验证。
       design_gate 需要已接受的设计、测试设计与开放问题处置。
       需要 operator 拍板（design_gate 开放问题 / 取舍）时：用 superagentteam_create_rich_block 附 interactive block 呈现
-      （select 选项 2–6 个含推荐 + 一个「其他（自行输入）」customInput 选项 + messageTemplate）；operator 可选
-      选项或自填，结果作为用户消息返回；不要只用纯文本提问。
+      （select 选项 2–6 个含推荐 + 一个「其他（自行输入）」customInput 选项 + messageTemplate）；同一次拍板的
+      多个问题用相同 groupId 归组（operator 一组选完一次提交 → 一条用户消息）；operator 可选选项或自填，
+      结果作为用户消息返回；不要只用纯文本提问。
       涉及前端 UI/UX：design_gate 前必须基于 HTML 给出设计稿（可运行原型），用 Playwright MCP 渲染并截图
       （主旅程 / 默认态 / 窄屏态）呈交 operator review；通过前不实现；不能用纯文字 / 字段表 / 抽象 wireframe 代替。
     workflow:

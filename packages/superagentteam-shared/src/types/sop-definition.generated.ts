@@ -7,7 +7,7 @@ export const SOP_DEFINITIONS = {
     "slug": "develop-sop",
     "domain": "engineering",
     "label": "Development SOP",
-    "version": "0.18.0",
+    "version": "0.19.0",
     "status": "active",
     "extends": "base-collaboration",
     "roles": [
@@ -736,7 +736,7 @@ export const SOP_DEFINITIONS = {
         }
       }
     ],
-    "revision": "1dd30836cba8bb5d344f1896aff7b3a11669d0a8a3e053709afca444555bcb23"
+    "revision": "d37550c43c846bf68efa9dabd034a1f84a6e472d9d1c146a04d9345544189a1d"
   }
 } as const;
 

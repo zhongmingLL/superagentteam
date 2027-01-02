@@ -2250,6 +2250,62 @@ svg {
 	border-radius: var(--st-radius-md);
 }
 
+/* F151: protocol records folded into their response bubble */
+.st-protocol-records {
+	margin-top: 6px;
+	padding: 4px 8px;
+	border: 1px dashed var(--st-hairline);
+	border-radius: var(--st-radius-sm);
+	background: var(--st-surface-2);
+}
+
+.st-protocol-records > summary {
+	cursor: pointer;
+	color: var(--st-muted);
+	font-size: 10px;
+	user-select: none;
+}
+
+.st-protocol-record-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 6px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.st-protocol-record {
+	padding-top: 6px;
+	border-top: 1px solid var(--st-hairline);
+	scroll-margin-top: 24px;
+}
+
+.st-protocol-record:first-child {
+	padding-top: 0;
+	border-top: 0;
+}
+
+.st-protocol-record.is-jump-highlight {
+	outline: 2px solid var(--st-primary);
+	outline-offset: 2px;
+	border-radius: var(--st-radius-sm);
+}
+
+.st-protocol-record-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 4px;
+	color: var(--st-muted);
+	font-size: 10px;
+}
+
+.st-protocol-record-kind {
+	color: var(--st-ink);
+	font-weight: 600;
+}
+
 .st-message.is-a2a-private,
 .st-message.is-multi-mention,
 .st-message.is-cross-post {
@@ -3170,6 +3226,18 @@ svg {
 .st-rich-submit-row {
 	display: flex;
 	margin-top: 8px;
+}
+
+/* F150: grouped interactive blocks (same groupId) share one submit */
+.st-rich-interactive-group {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.st-rich-group-submit-row {
+	justify-content: flex-end;
+	margin-top: 0;
 }
 
 .st-rich-confirm {

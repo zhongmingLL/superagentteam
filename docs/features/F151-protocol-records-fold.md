@@ -57,7 +57,7 @@ source_decision: "operator 2027-01-02（四期复盘 Q4）：review 答复为什
 
 > operator 2027-01-02 反馈（四期 thread 截图）：
 > ① 折叠不要放气泡最底下 → 放「执行记录」下面；**每一条一个折叠**（默认收起）；不要写「协议记录」，写具体名称（例：`sop gate · design_gate`）；
-> ② `post_message` 同处理，写 `post_message Architect Agent → Coder Agent`。
+> ② `post_message` 同处理，写 `post_message Architect Agent → Coder Agent`；`cross_post_message` 同理（`cross_post_message From → To · 来自 <源 thread>`）。
 > 设计稿：`docs/design/F151/turn-records-v2-mockup.html` + 截图 `docs/design/F151/f151-v2-turn-records-1280.png`。
 
 ### 布局（response 气泡内，从上到下）
@@ -85,19 +85,22 @@ source_decision: "operator 2027-01-02（四期复盘 Q4）：review 答复为什
 |---|---|
 | `extra.sopGate` | `sop gate · <gateId>`（例：`sop gate · design_gate`；不拼 decision，展开可见 approved / 证据） |
 | `extra.targetAgentIds`（post_message） | `post_message <From> → <To>`（显示名用 `agentLabel`；多目标 `、` 连接；例：`post_message Architect Agent → Coder Agent`） |
+| `extra.crossPost`（cross_post_message） | `cross_post_message <From> → <To> · 来自 <源 thread>`（显示名用 `agentLabel` / `threadLabel`；例：`cross_post_message Reviewer Agent → Coder Agent · 来自 SuperFinaceTeam 开发 · 四期`；无源 thread 标题时省略「· 来自 …」） |
 | `extra.reviewVerdict` | `review verdict · <verdict>`（例：`review verdict · approved`） |
 | `extra.reviewAck` | `review ack` |
 | `extra.reviewRequest` | `review request` |
 | `extra.taskDispatch` | `task dispatch` |
 
-- 同时命中多个时优先级：`targetAgentIds`（post_message）→ `sopGate` → `reviewVerdict` → `reviewAck` → `reviewRequest` → `taskDispatch`。
+- 同时命中多个时优先级：`targetAgentIds`（post_message）/ `crossPost`（cross_post_message）→ `sopGate` → `reviewVerdict` → `reviewAck` → `reviewRequest` → `taskDispatch`。
 
-### post_message 折叠（本轮新增）
+### post_message / cross_post_message 折叠（本轮新增）
 
-- 折叠范围：agent 产出的 `post_message`（`from.kind=agent` + `extra.targetAgentIds` 非空 + 非 `crossPost`/`multiMention`/`hold`），且 `extra.producerTurnExecutionId` 匹配窗口内 response 的 `lifecycle.turnExecutionId`。
-- **仍不折**（保持独立气泡）：`cross_post_message`、`multi_mention`、`hold`、普通消息、无 `producerTurnExecutionId` / response 不在窗口内（fallback，同现在）。
-- **回话回执**（「交给 Coder Agent · 收到，已回复 · 看回复 ↓」）保持现状不折叠——它是状态行不是气泡；`producedHandoffMessages` 逻辑不变。
-- post_message 折叠后不再渲染 `message-a2a-private` 独立卡片；`data-message-id` 移到折叠行（jump 仍可命中）。
+- 折叠范围：agent 产出且 `extra.producerTurnExecutionId` 匹配窗口内 response `lifecycle.turnExecutionId` 的：
+  - `post_message`（`extra.targetAgentIds` 非空）；
+  - `cross_post_message`（`extra.crossPost`，含 `sourceThreadId` / `sourceTriggerMessageId`）——operator 2027-01-02 补充：与 post_message 同样折叠。
+- **仍不折**（保持独立气泡）：`multi_mention`、`hold`、普通消息、无 `producerTurnExecutionId` / response 不在窗口内（fallback，同现在）。
+- **回话回执**（「交给 Coder Agent · 收到，已回复 · 看回复 ↓」）保持现状不折叠——它是状态行不是气泡；`producedHandoffMessages` 逻辑不变（post_message / cross_post_message 均是 input + producerTurnExecutionId → 回执照常渲染）。
+- post_message 折叠后不再渲染 `message-a2a-private` 独立卡片；cross_post_message 折叠后不再渲染 `message-cross-post` 独立卡片；`data-message-id` 移到折叠行（jump 仍可命中）。
 
 ### jump / 高亮（保持 & 适配）
 
@@ -113,9 +116,9 @@ source_decision: "operator 2027-01-02（四期复盘 Q4）：review 答复为什
 ### Acceptance Criteria（round 2）
 
 - [ ] AC-5：折叠记录渲染在「执行记录」下方、正文上方；每条记录独立折叠、默认收起；界面不再出现「协议记录」字样，summary 用具体名称（`sop gate · design_gate` 等）。
-- [ ] AC-6：`post_message` 同 turn 记录折叠（summary `post_message <From> → <To>`，例 `post_message Architect Agent → Coder Agent`）；cross_post / multi_mention / hold / 无 response fallback 仍独立；回话回执保持。
+- [ ] AC-6：`post_message` 与 `cross_post_message` 同 turn 记录折叠（summary `post_message <From> → <To>` / `cross_post_message <From> → <To> · 来自 <源 thread>`）；multi_mention / hold / 无 response fallback 仍独立；回话回执保持。
 - [ ] AC-7：jump（页内 + `?message=`）命中折叠记录 → 展开该条 + 高亮 + 滚动到记录。
-- [ ] AC-8：测试（message-folding / turn-records / message-list）+ web 全量 + `npm run check` + `build:offline` 绿；e2e 回归（f037 / f088 / f095 / f143 / f145）。
+- [ ] AC-8：测试（message-folding / turn-records / message-list）+ web 全量 + `npm run check` + `build:offline` 绿；e2e 回归（f037 cross-post 仍独立兜底面 / f088 / f095 / f143 / f145）。
 
 ## Open Questions
 

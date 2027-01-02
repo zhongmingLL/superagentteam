@@ -1161,8 +1161,10 @@ export function MessageList({
 		window.setTimeout(() => {
 			setHighlightedMessageId((current) => (current === messageId ? null : current));
 		}, 1600);
+		// Leave `pinned` state alone: a smooth scroll starting from the bottom fires
+		// onScroll events within the 80px atBottom window, which would flip pinned
+		// back to true → auto-scroll-to-bottom cancels the jump.
 		pinnedRef.current = false;
-		setPinned(false);
 	}, []);
 	const focusJumpRef = useRef<string | null>(null);
 	useEffect(() => {

@@ -11,7 +11,7 @@ source_decision: "operator 2027-01-02（四期复盘 Q4）：review 答复为什
 
 # F151: 协议记录折叠 — 同 turn 的工具记录收进 response 气泡
 
-> **Status: implemented — PR #700 merged `204ee32fb`（reviewed exact HEAD `8a97105c2`，砚砚 approve，P1/P2 零，3 条 P3 放行）；PR CI run `53275058754` 7/7 绿、post-merge CI run `53276263372` success；runtime 部署 `204ee32fb`（boot 391）。live 复验：四期 thread 6 处「协议记录 · N 条」折叠进 response 气泡 ✓；发现 SOP 页「查看签核消息」（`?message=`）不展开折叠记录的缺口 → 修复 PR #701 merged `e1bebbabd`（exact HEAD `439bc88b4`，砚砚 approve；PR CI run `53278645361` 7/7 绿、post-merge CI run `53279112064` success）；runtime 部署 `e1bebbabd`（boot 392，health ready）→ live 复验通过：SOP 页「查看签核消息」→ 折叠 details 自动展开 + 记录 `is-jump-highlight` 高亮 + 展开后滚动到记录（视口内）✓。**
+> **Status: implemented — PR #700 merged `204ee32fb`（reviewed exact HEAD `8a97105c2`，砚砚 approve，P1/P2 零，3 条 P3 放行）；PR CI run `53275058754` 7/7 绿、post-merge CI run `53276263372` success；runtime 部署 `204ee32fb`（boot 391）。live 复验：四期 thread 6 处「协议记录 · N 条」折叠进 response 气泡 ✓；发现 SOP 页「查看签核消息」（`?message=`）不展开折叠记录的缺口 → 修复 PR #701 merged `e1bebbabd`（exact HEAD `439bc88b4`，砚砚 approve；PR CI run `53278645361` 7/7 绿、post-merge CI run `53279112064` success）；runtime 部署 `e1bebbabd`（boot 392，health ready）→ live 复验通过：SOP 页「查看签核消息」→ 折叠 details 自动展开 + 记录 `is-jump-highlight` 高亮 + 展开后滚动到记录（视口内）✓。**round 2（PR #703 merged `5342a322c`，exact HEAD `bb6e470ce`，砚砚 approve，P1/P2 零）：每条记录独立折叠（位于执行记录下面、默认收起）+ 具体命名（`sop gate · design_gate` / `post_message Architect Agent → Coder Agent` …）+ post_message 折叠；cross_post 投递卡片不变；PR CI run `53281979806` 7/7 绿、post-merge CI run `53282310670` success；runtime 部署 `5342a322c`（boot 393，health ready）；live 复验通过。**
 
 ## Why
 
@@ -53,7 +53,9 @@ source_decision: "operator 2027-01-02（四期复盘 Q4）：review 答复为什
 - 契约面：无 API / 数据变化。
 - 数据面 / 安全面 / 不可逆：无。
 
-## 设计修订 · round 2（operator 2027-01-02 反馈，待 review）
+## 设计修订 · round 2（operator 2027-01-02 反馈，已实现）
+
+> **Status: implemented — PR #703 merged `5342a322c`（reviewed exact HEAD `bb6e470ce`，砚砚 approve，P1/P2 零）；PR CI run `53281979806` 7/7 绿、post-merge CI run `53282310670` success；runtime 部署 `5342a322c`（boot 393，health ready）。live 复验：四期 thread 8 个 turn 按「执行记录 → 逐条折叠 → 正文」渲染（`sop gate · design_gate` / `post_message Architect Agent → Coder Agent` / `review verdict · approved` …，全部默认收起）；SOP 页「查看签核消息」→ 对应 fold 自动展开 + `is-jump-highlight` + 滚动到视口；回话回执保留；cross-post 卡片不变。**
 
 > operator 2027-01-02 反馈（四期 thread 截图）：
 > ① 折叠不要放气泡最底下 → 放「执行记录」下面；**每一条一个折叠**（默认收起）；不要写「协议记录」，写具体名称（例：`sop gate · design_gate`）；

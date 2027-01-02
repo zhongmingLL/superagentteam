@@ -202,6 +202,44 @@ describe("message list", () => {
 		expect(container.querySelector('article[data-message-id="msg:standalone"]')).not.toBeNull();
 	});
 
+	it("F151: focusMessageId jump (?message=) expands and highlights a folded protocol record", () => {
+		const scrollIntoView = vi.fn();
+		Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+			configurable: true,
+			value: scrollIntoView,
+		});
+		try {
+			const response = message({
+				id: "msg:resp",
+				type: "assistant",
+				from: { kind: "agent", agentId: "a1" },
+				content: "## Review Verdict: APPROVED",
+				lifecycle: {
+					kind: "response",
+					parentInvocationId: "inv:1",
+					turnExecutionId: "te:review",
+					target: { kind: "agent", id: "a1" },
+					status: "completed",
+					startedAt: 1,
+				},
+			});
+			const verdict = message({
+				id: "msg:verdict",
+				type: "assistant",
+				from: { kind: "agent", agentId: "a1" },
+				content: "Review verdict: APPROVED @ head",
+				extra: { producerTurnExecutionId: "te:review", reviewVerdict: { verdict: "approved" } },
+			});
+			const { container } = renderList({ messages: [response, verdict], focusMessageId: "msg:verdict" });
+			const details = container.querySelector("details.st-protocol-records") as HTMLDetailsElement;
+			expect(details.open).toBe(true);
+			expect(container.querySelector('[data-message-id="msg:verdict"]')?.className).toContain("is-jump-highlight");
+			expect(scrollIntoView).toHaveBeenCalled();
+		} finally {
+			Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+		}
+	});
+
 	it("shows absolute MM/DD HH:mm message times instead of relative labels", () => {
 		const ts = new Date(2027, 0, 2, 13, 28).getTime();
 		renderList({

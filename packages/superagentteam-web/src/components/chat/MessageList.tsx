@@ -90,6 +90,8 @@ export interface MessageListProps {
 	hasMore: boolean;
 	loadingOlder: boolean;
 	followingLatest: boolean;
+	/** F151: `?message=` target from navigation (SOP pane / observability / right rail). */
+	focusMessageId?: string | null;
 	offlineSnapshot?: boolean;
 	pendingUserMessages: PendingUserMessageView[];
 	liveInvocations?: LiveInvocationView[];
@@ -1004,6 +1006,7 @@ export function MessageList({
 	hasMore,
 	loadingOlder,
 	followingLatest,
+	focusMessageId,
 	offlineSnapshot = false,
 	pendingUserMessages,
 	liveInvocations = EMPTY_LIVE_INVOCATIONS,
@@ -1161,6 +1164,17 @@ export function MessageList({
 		pinnedRef.current = false;
 		setPinned(false);
 	}, []);
+	const focusJumpRef = useRef<string | null>(null);
+	useEffect(() => {
+		if (!focusMessageId) {
+			focusJumpRef.current = null;
+			return;
+		}
+		if (focusJumpRef.current === focusMessageId) return;
+		if (!visibleMessages.some((message) => message.id === focusMessageId)) return;
+		focusJumpRef.current = focusMessageId;
+		jumpToMessage(focusMessageId);
+	}, [focusMessageId, visibleMessages, jumpToMessage]);
 	const toggleSelection = useCallback((messageId: string): void => {
 		setSelectedIds((current) => {
 			const next = new Set(current);

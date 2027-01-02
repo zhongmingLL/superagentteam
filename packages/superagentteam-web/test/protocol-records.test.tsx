@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ProtocolRecords } from "@/components/chat/ProtocolRecords";
 import type { MessageView } from "@/domains/chat/api";
@@ -44,5 +44,25 @@ describe("F151 ProtocolRecords", () => {
 		const details = container.querySelector("details.st-protocol-records") as HTMLDetailsElement;
 		expect(details.open).toBe(true);
 		expect(container.querySelector('[data-message-id="msg:gate"]')?.className).toContain("is-jump-highlight");
+	});
+
+	it("scrolls the expanded record into view when jump targets it", () => {
+		const scrollIntoView = vi.fn();
+		Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+			configurable: true,
+			value: scrollIntoView,
+		});
+		try {
+			render(
+				<ProtocolRecords
+					records={[record("msg:verdict", { reviewVerdict: {} }), record("msg:gate", { sopGate: { gateId: "review_gate" } })]}
+					highlightedRecordId="msg:gate"
+				/>,
+			);
+			expect(scrollIntoView).toHaveBeenCalledTimes(1);
+			expect(scrollIntoView.mock.calls[0]?.[0]).toEqual({ behavior: "smooth", block: "center" });
+		} finally {
+			Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+		}
 	});
 });

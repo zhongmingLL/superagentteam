@@ -152,7 +152,7 @@ const QUALITY_RULE: SopRuleLike = {
 describe("F121 SOP rule audit + command evidence evaluator", () => {
 	it("compiles the audited definition as 54 manual_only + 1 command_pattern rule", () => {
 		const definition = SOP_DEFINITIONS_BY_ID.development;
-		expect(definition.version).toBe("0.18.0");
+		expect(definition.version).toBe("0.19.0");
 		expect(definition.rules).toHaveLength(55);
 		const counts: Record<string, number> = {};
 		for (const rule of definition.rules) {

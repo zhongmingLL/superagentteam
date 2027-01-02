@@ -148,6 +148,60 @@ describe("message list", () => {
 		expect(screen.queryByRole("dialog", { name: "图片预览" })).not.toBeInTheDocument();
 	});
 
+	it("F151: folds a turn's protocol records into the response bubble", () => {
+		const response = message({
+			id: "msg:resp",
+			type: "assistant",
+			from: { kind: "agent", agentId: "a1" },
+			content: "## Review Verdict: APPROVED",
+			lifecycle: {
+				kind: "response",
+				parentInvocationId: "inv:1",
+				turnExecutionId: "te:review",
+				target: { kind: "agent", id: "a1" },
+				status: "completed",
+				startedAt: 1,
+			},
+		});
+		const verdict = message({
+			id: "msg:verdict",
+			type: "assistant",
+			from: { kind: "agent", agentId: "a1" },
+			content: "Review verdict: APPROVED @ head",
+			extra: { producerTurnExecutionId: "te:review", reviewVerdict: { verdict: "approved" } },
+		});
+		const gate = message({
+			id: "msg:gate",
+			type: "assistant",
+			from: { kind: "agent", agentId: "a1" },
+			content: "review_gate 通过",
+			extra: { producerTurnExecutionId: "te:review", sopGate: { gateId: "review_gate" } },
+		});
+		const handoff = message({
+			id: "msg:handoff",
+			type: "assistant",
+			from: { kind: "agent", agentId: "a1" },
+			content: "review approved → merge",
+			extra: { producerTurnExecutionId: "te:review", targetAgentIds: ["agent:2"] },
+		});
+		const standalone = message({
+			id: "msg:standalone",
+			type: "assistant",
+			from: { kind: "agent", agentId: "a1" },
+			content: "unrelated record",
+			extra: { producerTurnExecutionId: "te:other" },
+		});
+		const { container } = renderList({ messages: [response, verdict, gate, handoff, standalone] });
+		expect(container.querySelectorAll("article.st-message")).toHaveLength(3);
+		expect(container.querySelector('article[data-message-id="msg:handoff"]')).not.toBeNull();
+		const details = container.querySelector("details.st-protocol-records");
+		expect(details).not.toBeNull();
+		expect(details?.querySelector("summary")?.textContent).toContain("协议记录 · 2 条");
+		expect(details?.querySelector('[data-message-id="msg:verdict"]')).not.toBeNull();
+		expect(details?.querySelector('[data-message-id="msg:gate"]')).not.toBeNull();
+		expect(container.querySelector('article[data-message-id="msg:standalone"]')).not.toBeNull();
+	});
+
 	it("shows absolute MM/DD HH:mm message times instead of relative labels", () => {
 		const ts = new Date(2027, 0, 2, 13, 28).getTime();
 		renderList({

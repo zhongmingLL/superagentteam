@@ -208,6 +208,8 @@ updated: 2027-01-01
 | [`features/F147-frontend-delivery-evidence.md`](features/F147-frontend-delivery-evidence.md) | F147（implemented，PR #692 merged `bd9bc298e`）：前端交付证据 — 涉前端设计稿必须基于 HTML + Playwright MCP 截图交 operator review；验收必须端到端体验 + 截图 / 录屏；SOP 0.18.0 规则 + skills + prompts |
 | [`features/F148-single-bubble-response.md`](features/F148-single-bubble-response.md) | F148（implemented，PR #694 merged `7a153fe40`）：响应单气泡 — 正文跨 assistant 消息累积（Clowder textParts append 语义）+ publish_image 挂当前响应 rich block（不再独立消息） |
 | [`features/F149-image-lightbox.md`](features/F149-image-lightbox.md) | F149（implemented，PR #696 merged `ab9a32c3c`）：图片点击放大 — 聊天图片（media_gallery / 附件图片）点击弹全屏 lightbox（contain 放大 + caption + 查看原图 + ✕/ESC/背景关闭）；设计稿 `docs/design/F149/` |
+| [`features/F150-batch-interactive-group-submit.md`](features/F150-batch-interactive-group-submit.md) | F150（in-progress）：拍板批量提交 — interactive `groupId` 同组一次提交（一条用户消息 / 一次 wake）；SOP 0.19.0 |
+| [`features/F151-protocol-records-fold.md`](features/F151-protocol-records-fold.md) | F151（in-progress）：协议记录折叠 — 同 turn 的 ack/verdict/gate/dispatch 记录折叠进 response 气泡（details · N 条），a2a 卡片不折叠，jump 自动展开 |
 | [`plans/0015-w6c-observability-trajectory.md`](plans/0015-w6c-observability-trajectory.md) | W6c observability/trajectory 实施计划与 AC 映射 |
 | [`plans/0018-f016a-a2a-ingress-e2e.md`](plans/0018-f016a-a2a-ingress-e2e.md) | F016a：8 类 ingress × scenario real RPC E2E、P0 工具面、withdraw/parallel/loop guard |
 | [`plans/0020-f018-thread-first-runtime.md`](plans/0020-f018-thread-first-runtime.md) | F018：A2A runtime v1 R0-R5、AgentConfig/Registry、schema/migration、same/cross-thread post、multi_mention fan-out、验收与回滚 |

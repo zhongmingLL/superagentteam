@@ -5,6 +5,8 @@ import {
 	type MessageApi,
 	type MessageView,
 	messageApi,
+	type RespondToRichBlockGroupAnswer,
+	type RespondToRichBlockGroupReceipt,
 	type RespondToRichBlockReceipt,
 	type SendMessageReceipt,
 } from "./api.ts";
@@ -55,12 +57,18 @@ export interface ChatState {
 		selectedIds: string[],
 		customInput?: string,
 	): Promise<RespondToRichBlockReceipt>;
+	respondToRichBlockGroup(
+		messageId: string,
+		groupId: string,
+		answers: RespondToRichBlockGroupAnswer[],
+	): Promise<RespondToRichBlockGroupReceipt>;
 	reset(): void;
 	clearSession(): Promise<void>;
 }
 
 export interface ChatStoreDeps {
-	api: Pick<MessageApi, "list" | "send" | "respondToRichBlock"> & Partial<Pick<MessageApi, "delete" | "detail">>;
+	api: Pick<MessageApi, "list" | "send" | "respondToRichBlock"> &
+		Partial<Pick<MessageApi, "delete" | "detail" | "respondToRichBlockGroup">>;
 	offline?: ChatOfflineStore;
 }
 
@@ -418,6 +426,36 @@ export function createChatStore(deps: ChatStoreDeps) {
 									blocks: rich.blocks.map((block) =>
 										block.id === blockId ? { ...block, disabled: true, selectedIds } : block,
 									),
+								},
+							},
+						};
+					}),
+				}));
+				await get().refresh();
+				return receipt;
+			},
+
+			async respondToRichBlockGroup(messageId, groupId, answers) {
+				if (!deps.api.respondToRichBlockGroup) {
+					throw new Error("respondToRichBlockGroup is not configured");
+				}
+				const receipt = await deps.api.respondToRichBlockGroup({ messageId, groupId, answers });
+				const answerByBlock = new Map(answers.map((answer) => [answer.blockId, answer]));
+				set((state) => ({
+					messages: state.messages.map((message) => {
+						if (message.id !== messageId) return message;
+						const rich = message.extra?.rich;
+						if (!rich) return message;
+						return {
+							...message,
+							extra: {
+								...(message.extra ?? {}),
+								rich: {
+									...rich,
+									blocks: rich.blocks.map((block) => {
+										const answer = answerByBlock.get(block.id);
+										return answer ? { ...block, disabled: true, selectedIds: answer.selectedIds } : block;
+									}),
 								},
 							},
 						};

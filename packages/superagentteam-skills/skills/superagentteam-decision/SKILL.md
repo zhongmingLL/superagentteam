@@ -56,7 +56,7 @@ live 激活、凭证、外部发布。
 - `messageTemplate`: `"拍板：{selection}"`（`{selection}` 会被替换成所选 label / 自填内容）。
 - operator 的选择 / 自填会作为用户消息返回；收到后把决定回填 feature doc（决议 + operator 回复消息 id），
   并作为 gate evidenceRefs；不再重复索要确认。
-- 多问题：每题一个 block（逐题提交）；问题太多时先合并成 ≤3 个决策。
+- 多问题：每题一个 block，且**同一批拍板用相同 `groupId`**（如 `"f021-decide"`）——operator 组内逐题选完后**一次提交**（一条用户消息 / 一次唤醒）；问题太多时先合并成 ≤3 个决策。
 
 参考：Clowder F096 interactive rich blocks + F322 conversation decision（live interactive block 常驻
 Chat / Needs Me，durable）。

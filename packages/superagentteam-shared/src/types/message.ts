@@ -86,6 +86,12 @@ export interface RichInteractiveBlock extends RichBlock {
 	maxSelect?: number;
 	/** `{selection}` is replaced with the selected labels. */
 	messageTemplate?: string;
+	/**
+	 * F150: interactive blocks sharing a groupId form one decision set. The UI
+	 * hides per-block submit buttons and submits the whole group once (one
+	 * user message, one wake).
+	 */
+	groupId?: string;
 	disabled?: boolean;
 	selectedIds?: string[];
 }

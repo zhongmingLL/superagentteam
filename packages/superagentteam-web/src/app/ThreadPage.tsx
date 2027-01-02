@@ -4,7 +4,7 @@ import type { ApprovalItem, ThreadProposalOverrides } from "@superagentteam/shar
 
 import { Composer } from "@/components/chat/Composer";
 import { MessageList } from "@/components/chat/MessageList";
-import type { RichBlockResponseInput } from "@/components/chat/RichBlocks";
+import type { RichBlockGroupAnswerInput, RichBlockResponseInput } from "@/components/chat/RichBlocks";
 import { ExecutionRow } from "@/components/a2a/ExecutionRow";
 import { HoldCard } from "@/components/holds/HoldCard";
 import { CreateTaskFromMessageDialog } from "@/components/tasks/CreateTaskFromMessageDialog";
@@ -66,6 +66,7 @@ export function ThreadPage() {
 	const replyTo = useChatStore((state) => state.replyTo);
 	const setReplyTo = useChatStore((state) => state.setReplyTo);
 	const respondToRichBlock = useChatStore((state) => state.respondToRichBlock);
+	const respondToRichBlockGroup = useChatStore((state) => state.respondToRichBlockGroup);
 	const threadApprovals = useApprovalsStore((state) =>
 		state.threadId === threadId ? state.threadApprovals : EMPTY_APPROVALS,
 	);
@@ -261,6 +262,14 @@ export function ThreadPage() {
 			await refreshA2A();
 		},
 		[respondToRichBlock, refreshA2A],
+	);
+
+	const handleRichBlockGroupRespond = useCallback(
+		async (messageId: string, groupId: string, answers: RichBlockGroupAnswerInput[]) => {
+			await respondToRichBlockGroup(messageId, groupId, answers);
+			await refreshA2A();
+		},
+		[respondToRichBlockGroup, refreshA2A],
 	);
 
 	const handleEventRefresh = useCallback(
@@ -524,6 +533,7 @@ export function ThreadPage() {
 				threadLabel={threadLabel}
 				onOpenThread={handleOpenThread}
 				onRichBlockRespond={deleted ? undefined : handleRichBlockRespond}
+				onRichBlockGroupRespond={deleted ? undefined : handleRichBlockGroupRespond}
 				onReplyMessage={deleted ? undefined : handleReplyMessage}
 				onBranchMessage={deleted ? undefined : (message) => void handleBranchMessage(message)}
 				onDeleteMessage={deleted ? undefined : handleDeleteMessage}

@@ -32,6 +32,8 @@ export interface ParsedInteractiveBlock {
 	options: InteractiveOption[];
 	maxSelect?: number;
 	messageTemplate?: string;
+	/** F150: blocks sharing a groupId submit together (one message). */
+	groupId?: string;
 	disabled: boolean;
 	selectedIds: string[];
 }
@@ -105,6 +107,7 @@ export function parseInteractiveBlock(block: RichBlock): ParsedInteractiveBlock 
 		options,
 		...(maxSelect !== undefined ? { maxSelect } : {}),
 		...(text(raw.messageTemplate) ? { messageTemplate: text(raw.messageTemplate)! } : {}),
+		...(text(raw.groupId) ? { groupId: text(raw.groupId)! } : {}),
 		disabled: raw.disabled === true,
 		selectedIds,
 	};

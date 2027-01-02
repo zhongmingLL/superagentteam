@@ -422,6 +422,48 @@ export class MessageStore {
 	}
 
 	/**
+	 * F150: update several interactive blocks of one message in a single write
+	 * (group submit marks every block in the group disabled + selected).
+	 */
+	updateRichBlockStates(
+		id: string,
+		updates: ReadonlyArray<{ blockId: string; patch: { disabled?: boolean; selectedIds?: string[] } }>,
+		now: number,
+	):
+		| { outcome: "updated"; message: StoredMessage }
+		| { outcome: "message_not_found" }
+		| { outcome: "block_not_found" }
+		| { outcome: "not_interactive" } {
+		const current = this.get(id);
+		if (!current) return { outcome: "message_not_found" };
+		const rich = current.extra?.rich;
+		if (!rich || !Array.isArray(rich.blocks)) return { outcome: "block_not_found" };
+		const byId = new Map(updates.map((update) => [update.blockId, update.patch]));
+		const blocks = rich.blocks.map((block) => {
+			const patch = byId.get(block.id);
+			if (!patch) return block;
+			return {
+				...block,
+				...(patch.disabled !== undefined ? { disabled: patch.disabled } : {}),
+				...(patch.selectedIds !== undefined ? { selectedIds: [...patch.selectedIds] } : {}),
+			};
+		});
+		for (const update of updates) {
+			const block = rich.blocks.find((item) => item.id === update.blockId);
+			if (!block) return { outcome: "block_not_found" };
+			if (block.kind !== "interactive") return { outcome: "not_interactive" };
+		}
+		if (updates.length === 0) return { outcome: "updated", message: current };
+		const extra = { ...(current.extra ?? {}), rich: { v: 1 as const, blocks } };
+		const changed =
+			this.db
+				.prepare("UPDATE messages SET extra_json = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL")
+				.run(JSON.stringify(extra), now, id).changes > 0;
+		if (!changed) return { outcome: "message_not_found" };
+		return { outcome: "updated", message: this.get(id)! };
+	}
+
+	/**
 	 * F018 R2-a Phase B (0007 §3.1): append a dispatch receipt to an input
 	 * message's lifecycle. Only kind='input' rows accept dispatchRefs; the
 	 * append is idempotent per (queueEntryId, attempt).

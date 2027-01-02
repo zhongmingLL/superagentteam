@@ -92,6 +92,28 @@ export interface RespondToRichBlockInput {
 	customInput?: string;
 }
 
+export interface RespondToRichBlockGroupAnswer {
+	blockId: string;
+	selectedIds: string[];
+	customInput?: string;
+}
+
+export interface RespondToRichBlockGroupInput {
+	messageId: string;
+	groupId: string;
+	answers: RespondToRichBlockGroupAnswer[];
+}
+
+export interface RespondToRichBlockGroupReceipt {
+	status: "queued";
+	userMessageId: string;
+	entryId?: string;
+	queuePosition?: number;
+	targetAgentIds?: string[];
+	blocks: Array<{ id: string; disabled: true; selectedIds: string[] }>;
+	blockState: "persisted" | "stale";
+}
+
 export interface RespondToRichBlockReceipt {
 	status: "queued";
 	userMessageId: string;
@@ -108,6 +130,7 @@ export interface MessageApi {
 	send(input: SendMessageInput): Promise<SendMessageReceipt>;
 	delete(messageId: string): Promise<{ messageId: string; deletedAt: number }>;
 	respondToRichBlock(input: RespondToRichBlockInput): Promise<RespondToRichBlockReceipt>;
+	respondToRichBlockGroup(input: RespondToRichBlockGroupInput): Promise<RespondToRichBlockGroupReceipt>;
 }
 
 export function createMessageApi(client: Pick<ApiClient, "get" | "post" | "request">): MessageApi {
@@ -136,6 +159,13 @@ export function createMessageApi(client: Pick<ApiClient, "get" | "post" | "reque
 			return client.post<RespondToRichBlockReceipt>(
 				`/api/messages/${encodeURIComponent(messageId)}/rich-blocks/${encodeURIComponent(blockId)}/respond`,
 				body,
+			);
+		},
+		respondToRichBlockGroup(input) {
+			const { messageId, groupId, answers } = input;
+			return client.post<RespondToRichBlockGroupReceipt>(
+				`/api/messages/${encodeURIComponent(messageId)}/rich-block-groups/${encodeURIComponent(groupId)}/respond`,
+				{ answers },
 			);
 		},
 	};

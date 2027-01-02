@@ -3,13 +3,15 @@ feature_ids: [superagentteam/F150]
 related_features: [superagentteam/F056, superagentteam/F146, superagentteam/F031]
 topics: [rich-block, interactive, decision, group-submit]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-02
 source_decision: "operator 2027-01-02（四期复盘 Q1）：两个拍板 block 要点两次、触发两次 architect；应像 Claude Code 一样所有待拍板项一个一个选好后再点提交，才触发下一次回答。"
 ---
 
 # F150: 拍板批量提交 — interactive `groupId` 同组一次提交
+
+> **Status: implemented — PR #700 merged `204ee32fb`（reviewed exact HEAD `8a97105c2`，砚砚 approve，P1/P2 零，3 条 P3 放行）；PR CI run `53275058754` 7/7 绿、post-merge CI run `53276263372` success；runtime 部署 `204ee32fb`（boot 391，health ready）。live 复验（临时 thread 2 个同 groupId interactive block）：一组渲染 + 共享「提交拍板（还有 N 题未选）」（未选完禁用）→ 选完启用 → customInput 空提交内联报错（不发请求）→ 填字提交 `POST /api/messages/:id/rich-block-groups/:groupId/respond` 202 → 一条用户消息（`\n` 拼接）+ 全组 block disabled 持久化 ✓。**
 
 ## Why
 

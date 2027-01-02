@@ -3,13 +3,15 @@ feature_ids: [superagentteam/F151]
 related_features: [superagentteam/F148, superagentteam/F056, superagentteam/F115]
 topics: [ui, chat, protocol-record, folding, review]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-02
 source_decision: "operator 2027-01-02（四期复盘 Q4）：review 答复为什么分成 3 个气泡显示 → 把同 turn 的协议记录（ack / verdict / gate）折叠进 response 气泡。"
 ---
 
 # F151: 协议记录折叠 — 同 turn 的工具记录收进 response 气泡
+
+> **Status: implemented — PR #700 merged `204ee32fb`（reviewed exact HEAD `8a97105c2`，砚砚 approve，P1/P2 零，3 条 P3 放行）；PR CI run `53275058754` 7/7 绿、post-merge CI run `53276263372` success；runtime 部署 `204ee32fb`（boot 391）。live 复验：四期 thread 6 处「协议记录 · N 条」折叠进 response 气泡 ✓；发现 SOP 页「查看签核消息」（`?message=`）不展开折叠记录的缺口 → 修复 PR #701 merged `e1bebbabd`（exact HEAD `439bc88b4`，砚砚 approve；PR CI run `53278645361` 7/7 绿、post-merge CI run `53279112064` success）；runtime 部署 `e1bebbabd`（boot 392，health ready）→ live 复验通过：SOP 页「查看签核消息」→ 折叠 details 自动展开 + 记录 `is-jump-highlight` 高亮 + 展开后滚动到记录（视口内）✓。**
 
 ## Why
 

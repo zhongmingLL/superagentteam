@@ -223,16 +223,22 @@ describe("F153 trajectory per-turn prompt replay", () => {
 		expect(prompts![1]!.sections).toEqual([{ id: "preamble", text: "测试steer" }]);
 	});
 
-	it("bounds a prompt over 128k chars and flags the truncation", () => {
+	it("bounds a prompt over 128k chars by keeping head + tail and flags the truncation", () => {
 		const root = mkdtempSync(join(tmpdir(), "f153-turn-prompt-cap-"));
-		const huge = `## Current turn\n\n${"甲".repeat(129_000)}`;
+		const huge = `## SOP: Development SOP\n\n${"甲".repeat(130_000)}\n\n## Current turn\n\n最后一句`;
 		const file = writeSession(root, [transcriptLine(T0 + 200, "user", [{ type: "text", text: huge }])]);
 		const prompt = project(root, file).agents[0]!.prompts![0]!;
 		expect(prompt.truncated).toBe(true);
-		expect(prompt.text.length).toBe(128_001);
-		expect(prompt.text.endsWith("…")).toBe(true);
+		// head 96k + tail 32k + inline omitted marker
+		expect(prompt.text.length).toBeGreaterThan(128_000);
+		expect(prompt.text.length).toBeLessThan(128_200);
+		expect(prompt.text).toContain("中段");
+		expect(prompt.text).toContain("已截断");
+		expect(prompt.text.endsWith("## Current turn\n\n最后一句")).toBe(true);
+		expect(prompt.sections.map((section) => section.id)).toEqual(["SOP: Development SOP", "Current turn"]);
 		expect(prompt.sections[0]!.truncated).toBe(true);
 		expect(prompt.sections[0]!.text.length).toBeLessThanOrEqual(32_001);
+		expect(prompt.sections[1]!.text).toBe("最后一句");
 	});
 
 	it("omits prompts when the session has no user message in the turn window", () => {

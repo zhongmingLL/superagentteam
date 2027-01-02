@@ -19,6 +19,9 @@ const MAX_TOOL_PARAMETERS_CHARS = 8_000;
 const MAX_TOOLS_TOTAL_CHARS = 128_000;
 // F153: bounded per-turn prompt replayed from the transcript's role=user messages.
 const MAX_TURN_PROMPT_CHARS = 128_000;
+// F153: keep the tail (the trigger message / current turn) when a prompt overflows the bound.
+const MAX_TURN_PROMPT_HEAD_CHARS = 96_000;
+const MAX_TURN_PROMPT_TAIL_CHARS = 32_000;
 
 const SENSITIVE_KEY = /token|secret|password|passwd|api[_-]?key|authorization|cookie|credential|private[_-]?key/i;
 
@@ -103,10 +106,17 @@ function clip(value: string, max = MAX_TEXT_CHARS): string {
 	return value.length > max ? `${value.slice(0, max)}…` : value;
 }
 
-/** F153: bound a replayed turn prompt (the raw user message can exceed 100k chars). */
+/**
+ * F153: bound a replayed turn prompt (the raw user message can exceed 100k chars).
+ * Over the bound, keep head + tail: the tail carries the current turn / trigger message,
+ * which is the part the operator is looking for. The omitted middle is marked inline.
+ */
 function boundTurnPrompt(text: string): { text: string; truncated: boolean } {
 	if (text.length <= MAX_TURN_PROMPT_CHARS) return { text, truncated: false };
-	return { text: `${text.slice(0, MAX_TURN_PROMPT_CHARS)}…`, truncated: true };
+	const head = text.slice(0, MAX_TURN_PROMPT_HEAD_CHARS);
+	const tail = text.slice(-MAX_TURN_PROMPT_TAIL_CHARS);
+	const omitted = text.length - head.length - tail.length;
+	return { text: `${head}\n\n…（中段 ${omitted} 字已截断）…\n\n${tail}`, truncated: true };
 }
 
 function sanitize(value: unknown, depth = 0): unknown {

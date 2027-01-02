@@ -3,13 +3,15 @@ feature_ids: [superagentteam/F148]
 related_features: [superagentteam/F018, superagentteam/F031, superagentteam/F056, superagentteam/F115]
 topics: [response, rich-block, chat-ux, streaming, publish-image]
 doc_kind: spec
-status: in-progress
+status: implemented
 owner: "宪宪 (Ragdoll/DeepSeek Flash)"
 created: 2027-01-02
 source_decision: "operator 2027-01-02（四期 thread 反馈）：architect 首次回复被拆成多个气泡、最终回答只在轨迹里看到；应像 Clowder 一样一个气泡包含最终回答 + 拍板 rich block 选项 + 前端设计截图 rich block。"
 ---
 
 # F148: 响应单气泡 — 正文跨 assistant 消息累积 + publish_image 挂当前响应 rich block
+
+> **Status: implemented — PR #694 merged `7a153fe40`（reviewed exact HEAD `0f5a90c04`，砚砚 approve，P1/P2 零，3 条 P3 放行）；PR CI run `53251797290` 7/7 绿、post-merge CI run `53252282786` success；runtime 部署 `7a153fe40`（boot 387，health ready）。**
 
 ## Why
 

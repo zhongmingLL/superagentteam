@@ -2179,8 +2179,9 @@ type AgentStreamEvent =
     `ResponseDraftStore.upsert(全量 DraftRecord)`，同时发 ephemeral
     `AgentStreamEvent` 给 UI 做即时反馈；
   - **每个 delta 不写 messages/run_events**；draft 是唯一 in-flight body。
-- `message_end`：用最终 text/tool events 覆盖 accumulator，再 upsert 全量 snapshot，
-  避免 delta 重复。
+- `message_end`：**每条 assistant 消息**的最终 text 追加进累积正文（段间 `\n\n`，F148 Clowder
+  `textParts` append 语义；不再用最后一条覆盖）；tool events 用最终值覆盖 accumulator，再 upsert
+  全量 snapshot，避免 delta 重复。
 - `agent_settled`：触发 T1；child terminal 事务把 TurnExecution 标 terminal、
   attempt.delivery_state 投影为 handled/failed/interrupted/canceled、
   attempt.settlement 标 `response_pending`。
@@ -3695,7 +3696,7 @@ CREATE INDEX response_drafts_thread
   toolEvents 生成。
 - 不存 draft `seq`；单 writer 串行 flush 保证后写覆盖。`AgentStreamEvent.seq` 只用于
   UI/传输顺序。
-- stream 每 100ms 或 4KB flush 一次；`message_end` 用最终值覆盖；R terminal 后删除。
+- stream 每 100ms 或 4KB flush 一次；`message_end` 的最终 text 按 assistant 消息累积（F148）；R terminal 后删除。
 - daemon 崩溃时 draft 保留；`response_pending` + startup reconciler 用它结算 R。
 
 Store 契约见 `0017-response-draft-store.md`：一个 `DraftRecord` + `create` + `upsert`
@@ -4127,7 +4128,7 @@ parent partial_failed: successful=[A], failed=[B]
   `settlement='streaming'`。
 - stream delta/tool event 只写 `response_drafts`，不产生 per-delta message，不消耗 `messages.seq`。
 - processing R 不推进 `deliveryCursor` 越过它；R terminal 后才允许 ack。
-- bounded flush（100ms/4KB）后 draft 可被刷新/重连读取；`message_end` 用最终值覆盖，不重复。
+- bounded flush（100ms/4KB）后 draft 可被刷新/重连读取；`message_end` 的最终 text 按 assistant 消息累积（F148），不重复。
 - T1 child terminal 同事务：TurnExecution terminal + `projectChildTerminal` +
   attempt `settlement='response_pending'` + credential terminalize + ack。
 - T2 settlement：R `processing → terminal`（content/thinking/toolEvents/richBlocks 来自

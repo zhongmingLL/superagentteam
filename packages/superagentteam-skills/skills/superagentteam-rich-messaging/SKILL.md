@@ -28,6 +28,7 @@ triggers: ["结构化回答", "卡片", "清单", "diff", "创建 rich block 前
 ## 规则
 
 - 优先 1–3 个 block。绝不超过 20 个 block 或单 block 64 KiB。
+- 图片证据用 `superagentteam_publish_image`：它把 `media_gallery` 挂到**当前响应**（与正文同一气泡），不要为此另发独立消息。
 - 不要创建 `approval` 或权限 block；它们不属于这个 surface。
 - 不要用 card / checklist 藏住真正答案。先写答案，再加 block。
 - `interactive` 选项可点击。使用 `select` / `multi-select` / `card-grid` /

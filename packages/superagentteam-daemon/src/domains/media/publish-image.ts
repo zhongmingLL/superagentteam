@@ -10,7 +10,7 @@ import {
 } from "@superagentteam/shared/types";
 
 import { AttachmentError, type AttachmentStore } from "../attachments/store.ts";
-import type { MessageStore } from "../messages/store.ts";
+import type { ResponseDraftStore } from "../streaming/store.ts";
 import { guessMime, resolveWorkspaceRoot, resolveWorkspaceTarget, WorkspaceError } from "../workspace/files.ts";
 
 export class PublishImageError extends Error {
@@ -34,6 +34,7 @@ export interface PublishImageResult {
 }
 
 const MAX_LABEL_LENGTH = 200;
+const ATTACHMENT_URL_PATTERN = /^\/api\/attachments\/([^?]+)\?threadId=/;
 
 function optionalLabel(value: unknown, field: string): string | undefined {
 	if (value === undefined) return undefined;
@@ -45,6 +46,16 @@ function optionalLabel(value: unknown, field: string): string | undefined {
 	return trimmed === "" ? undefined : trimmed;
 }
 
+function attachmentIdFromUrl(url: string): string | null {
+	const match = ATTACHMENT_URL_PATTERN.exec(url);
+	if (!match?.[1]) return null;
+	try {
+		return decodeURIComponent(match[1]);
+	} catch {
+		return null;
+	}
+}
+
 export interface PublishImageInput {
 	threadId: string;
 	userId: string;
@@ -54,15 +65,20 @@ export interface PublishImageInput {
 	toolCallId: string;
 	request: Record<string, unknown>;
 	attachments: AttachmentStore | null;
-	messages: MessageStore;
+	drafts: ResponseDraftStore;
 	now: number;
 }
 
 /**
- * F115: publish a workspace image into a durable thread message. Bytes go
- * through AttachmentStore (size + magic-byte validation); the message carries
- * a media_gallery rich block so the Hub renders it and artifacts project it.
- * The message id is derived from the tool call so replays are idempotent.
+ * F115 + F148: publish a workspace image as a media_gallery rich block on the
+ * CURRENT RESPONSE draft (same bubble as the final answer — Clowder semantics),
+ * not as a separate message. Bytes still go through AttachmentStore (size +
+ * magic-byte validation); the thread-scoped attachment URL stays durable and
+ * `collectThreadArtifacts` projects it to a thread image artifact once the
+ * response settles with the draft's rich blocks.
+ *
+ * The block id is derived from (turnExecutionId, toolCallId) so a replayed
+ * tool call hits the existing block (and attachment) and returns replayed=true.
  */
 export function publishWorkspaceImage(input: PublishImageInput): PublishImageResult {
 	const rawPath = input.request.path;
@@ -84,23 +100,35 @@ export function publishWorkspaceImage(input: PublishImageInput): PublishImageRes
 		throw new PublishImageError("invalid_input", `image exceeds ${MAX_ATTACHMENT_BYTES} bytes`);
 	}
 
+	const messageId = `resp:${input.turnExecutionId}`;
 	const digest = createHash("sha256")
 		.update(`${input.turnExecutionId}:${input.toolCallId}`)
 		.digest("hex")
 		.slice(0, 24);
-	const messageId = `msg:${input.threadId}:img:${digest}`;
-	const existing = input.messages.get(messageId, { includeDeleted: true });
-	const existingImage = existing?.extra?.publishedImage;
-	if (existing && existingImage) {
-		return {
-			messageId,
-			attachment: existingImage.attachment,
-			url: `/api/attachments/${encodeURIComponent(existingImage.attachment.id)}?threadId=${encodeURIComponent(input.threadId)}`,
-			path: existingImage.path,
-			...(existingImage.alt !== undefined ? { alt: existingImage.alt } : {}),
-			...(existingImage.title !== undefined ? { title: existingImage.title } : {}),
-			replayed: true,
-		};
+	const blockId = `img:${digest}`;
+
+	const draft = input.drafts.getByTurn(input.turnExecutionId);
+	if (!draft) {
+		throw new PublishImageError("invalid_input", "response draft is not open (turn already settled)");
+	}
+	const existingBlock = draft.richBlocks.find((block) => block.id === blockId);
+	if (existingBlock) {
+		const items = Array.isArray(existingBlock.items) ? existingBlock.items : [];
+		const item = items[0] as { url?: unknown; alt?: unknown } | undefined;
+		const url = typeof item?.url === "string" ? item.url : null;
+		const attachmentId = url ? attachmentIdFromUrl(url) : null;
+		const stored = attachmentId && input.attachments ? input.attachments.read(input.threadId, attachmentId) : null;
+		if (stored && url) {
+			return {
+				messageId,
+				attachment: stored.meta,
+				url,
+				path: target.relativePath,
+				...(typeof item?.alt === "string" ? { alt: item.alt } : {}),
+				...(typeof existingBlock.title === "string" ? { title: existingBlock.title } : {}),
+				replayed: true,
+			};
+		}
 	}
 	if (!input.attachments) {
 		throw new PublishImageError("attachments_unavailable", "attachment storage is not configured");
@@ -124,7 +152,7 @@ export function publishWorkspaceImage(input: PublishImageInput): PublishImageRes
 	if (!attachment) throw new PublishImageError("invalid_input", "attachment was not stored");
 	const url = `/api/attachments/${encodeURIComponent(attachment.id)}?threadId=${encodeURIComponent(input.threadId)}`;
 	const block: RichBlock = {
-		id: `img:${attachment.id}`,
+		id: blockId,
 		kind: "media_gallery",
 		v: 1,
 		...(title !== undefined ? { title } : {}),
@@ -136,24 +164,18 @@ export function publishWorkspaceImage(input: PublishImageInput): PublishImageRes
 			},
 		],
 	};
-	input.messages.append({
-		id: messageId,
-		threadId: input.threadId,
-		from: { kind: "agent", agentId: input.agentId },
-		content: title ?? alt ?? `图片：${attachment.fileName}`,
-		extra: {
-			rich: { v: 1, blocks: [block] },
-			publishedImage: {
-				v: 1,
-				attachment,
-				path: target.relativePath,
-				...(alt !== undefined ? { alt } : {}),
-				...(title !== undefined ? { title } : {}),
-			},
-			producerTurnExecutionId: input.turnExecutionId,
-		},
-		now: input.now,
-	});
+	let blocks: RichBlock[] | null;
+	try {
+		blocks = input.drafts.upsertRichBlock(input.turnExecutionId, block, input.now);
+	} catch (error) {
+		if (error instanceof Error && error.message === "rich_block_too_many") {
+			throw new PublishImageError("invalid_input", "a response may contain at most 20 rich blocks");
+		}
+		throw error;
+	}
+	if (!blocks) {
+		throw new PublishImageError("invalid_input", "response draft is no longer open for rich blocks");
+	}
 	return {
 		messageId,
 		attachment,

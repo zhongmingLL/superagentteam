@@ -65,6 +65,7 @@ import {
 } from "../../sop-platform/sop-role-selection.ts";
 import { isSopCheckStatus, SOP_WORKFLOW_CHECK_KEYS } from "../../sop-platform/workflow-checks.ts";
 import { buildWorkflowSopView } from "../../sop-platform/workflow-sop-view.ts";
+import type { ResponseDraftStore } from "../../streaming/store.ts";
 import {
 	parseTaskWaitInput,
 	type TaskActor,
@@ -385,6 +386,8 @@ export interface A2AToolServiceDeps {
 	sessions?: AgentSessionStore;
 	/** F115: thread-scoped attachment storage for publish_image. */
 	attachments?: AttachmentStore | null;
+	/** F148: response draft store so publish_image attaches its media_gallery block to the current response. */
+	drafts?: ResponseDraftStore;
 	/** F117: thread-scoped multi-agent votes. */
 	votes?: VoteService;
 	/** F145 follow-up: all-turn SOP role flow for get_workflow_sop. */
@@ -816,12 +819,13 @@ export class A2AToolService {
 		}
 	}
 
-	/** F115: publish a workspace image into a durable thread message (AttachmentStore + media_gallery). */
+	/** F115 + F148: publish a workspace image as a media_gallery block on the current response (same bubble). */
 	publishImage(ctx: A2AToolContext, input: Record<string, unknown>): PublishImageResult {
 		const thread = this.deps.threads.get(ctx.threadId);
 		if (!thread) fail("thread_not_found");
 		if (thread.createdBy !== ctx.userId) fail("thread_access_denied");
 		if (!thread.projectPath.trim()) fail("thread_project_path_required");
+		if (!this.deps.drafts) fail("invalid_input", "response drafts are not configured");
 		const now = ctx.now ?? this.clock();
 		try {
 			const result = publishWorkspaceImage({
@@ -833,10 +837,9 @@ export class A2AToolService {
 				toolCallId: ctx.piExtToolCallId,
 				request: input,
 				attachments: this.deps.attachments ?? null,
-				messages: this.deps.messages,
+				drafts: this.deps.drafts,
 				now,
 			});
-			if (!result.replayed) this.deps.changeBus?.publish(ctx.threadId, ["messages", "thread"]);
 			return result;
 		} catch (error) {
 			if (error instanceof PublishImageError) {

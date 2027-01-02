@@ -548,6 +548,54 @@ describe("ResponseEventSink (0007 §3.6.1)", () => {
 		expect(new Set(seqs).size).toBe(seqs.length);
 	});
 
+	it("F148: accumulates every assistant message_end into one response body (multi-step tool loop)", () => {
+		const w = makeWorld();
+		seedDrafts(w);
+		const sink = new ResponseEventSink({
+			drafts: w.drafts,
+			attemptId: "att1",
+			turnExecutionId: "te1",
+			parentInvocationId: "inv1",
+			threadId: "t1",
+			agentId: "a1",
+			createdAt: 10,
+			clock: () => 100,
+		});
+		// Step 1: the substantive answer text + a tool call (create_rich_block).
+		sink.handle({
+			type: "message_update",
+			assistantMessageEvent: { type: "text_delta", delta: "## 设计稿已就绪" },
+		});
+		sink.handle({
+			type: "message_end",
+			message: { role: "assistant", content: [{ type: "text", text: "## 设计稿已就绪" }] },
+		});
+		sink.handle({
+			type: "tool_execution_start",
+			toolCallId: "tc-rich",
+			toolName: "create_rich_block",
+			args: { block: { id: "q1" } },
+		});
+		sink.handle({
+			type: "tool_execution_end",
+			toolCallId: "tc-rich",
+			toolName: "create_rich_block",
+			result: { blockId: "q1" },
+		});
+		// Step 2: short closing text after the tool result.
+		sink.handle({
+			type: "message_update",
+			assistantMessageEvent: { type: "text_delta", delta: "两个拍板卡片已附上" },
+		});
+		sink.handle({
+			type: "message_end",
+			message: { role: "assistant", content: [{ type: "text", text: "两个拍板卡片已附上" }] },
+		});
+		sink.handle({ type: "agent_settled", aborted: false });
+		expect(sink.summary().content).toBe("## 设计稿已就绪\n\n两个拍板卡片已附上");
+		expect(w.drafts.getByTurn("te1")?.content).toBe("## 设计稿已就绪\n\n两个拍板卡片已附上");
+	});
+
 	it("provider error message surfaces in the summary", () => {
 		const w = makeWorld();
 		seedDrafts(w);

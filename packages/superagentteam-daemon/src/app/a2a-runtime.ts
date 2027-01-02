@@ -419,6 +419,7 @@ export function buildA2ARuntime(deps: A2ARuntimeDeps): A2ARuntime {
 		votes,
 		sessions,
 		attachments,
+		drafts,
 		turns,
 		waitBaseline: taskWait,
 		changeBus: deps.changeBus,

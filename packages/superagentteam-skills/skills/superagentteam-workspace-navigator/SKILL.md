@@ -47,7 +47,7 @@ Workspace 面板定位；不是把一长串路径丢回聊天。
 | 需求 | 用什么 |
 |---|---|
 | 打开本地文件 / 目录到 Workspace | `superagentteam_workspace_navigate` |
-| 展示图片证据并留在 thread | `superagentteam_publish_image` |
+| 展示图片证据并留在 thread（挂当前响应同一气泡） | `superagentteam_publish_image` |
 | 打开本地 dev server 页面 | `superagentteam_preview_open` |
 | 读内容做分析 | `superagentteam_memory_read` / `thread_context` / 直接 read |
 | 修改文件 | 直接编辑工具；workspace_navigate 只导航，不改文件 |

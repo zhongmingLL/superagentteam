@@ -51,7 +51,7 @@ export class ResponseEventSink {
 	private lastFlushAt = 0;
 	private pendingBytes = 0;
 	private firstVisibleFired = false;
-	private finalContent: string | null = null;
+	private finalTexts: string[] = [];
 
 	constructor(deps: ResponseEventSinkDeps) {
 		this.deps = deps;
@@ -87,7 +87,7 @@ export class ResponseEventSink {
 		if (!final && now - this.lastFlushAt < FLUSH_INTERVAL_MS && this.pendingBytes < FLUSH_PENDING_BYTES) return;
 		this.lastFlushAt = now;
 		this.pendingBytes = 0;
-		const content = this.finalContent ?? this.text;
+		const content = this.currentContent();
 		const landed = this.deps.drafts.upsert({
 			attemptId: this.deps.attemptId,
 			turnExecutionId: this.deps.turnExecutionId,
@@ -256,16 +256,23 @@ export class ResponseEventSink {
 				const typed = part as { type?: unknown; text?: unknown };
 				if (typed?.type === "text" && typeof typed.text === "string") texts.push(typed.text);
 			}
-			if (texts.length > 0) this.finalContent = texts.join("\n\n");
-			if ((this.finalContent ?? "").trim().length > 0) this.maybeFirstVisible();
+			// F148: pi emits message_end per assistant message (multi-step tool loops).
+			// Accumulate each step's final text into one response body (Clowder
+			// textParts append semantics) instead of overwriting with the last one.
+			if (texts.length > 0) this.finalTexts.push(texts.join("\n\n"));
+			if (this.currentContent().trim().length > 0) this.maybeFirstVisible();
 		}
 		this.flush(true);
+	}
+
+	private currentContent(): string {
+		return this.finalTexts.length > 0 ? this.finalTexts.join("\n\n") : this.text;
 	}
 
 	summary(): ResponseSummary {
 		this.flush(true);
 		return {
-			content: this.finalContent ?? this.text,
+			content: this.currentContent(),
 			thinking: this.thinking,
 			usage: this.usage,
 			compactionCount: this.compactionCount,

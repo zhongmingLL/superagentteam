@@ -12,7 +12,7 @@ import { HoldMessage } from "@/components/holds/HoldMessage";
 import { ApprovalCard, type ApprovalDecisionChoice } from "@/components/approvals/ApprovalCard";
 import type { ThreadView } from "@/domains/thread/api";
 import { initialForName, toneFor } from "@/lib/identity";
-import { foldProtocolRecords } from "@/lib/message-folding";
+import { foldTurnRecords } from "@/lib/message-folding";
 import { formatElapsed, formatMessageTime } from "@/lib/time";
 import {
 	exportSelectionImage,
@@ -27,7 +27,7 @@ import { MessageHoverActions } from "./MessageHoverActions";
 import { MessageSelectionBar, type SelectionBusy } from "./MessageSelectionBar";
 import { MessageContent } from "./MessageContent";
 import { MessageReceipts } from "./MessageReceipts";
-import { ProtocolRecords } from "./ProtocolRecords";
+import { TurnRecords } from "./TurnRecords";
 import { producedHandoffMessages } from "./message-receipts";
 import { RichBlocks, type RichBlockGroupRespondHandler, type RichBlockRespondHandler } from "./RichBlocks";
 import { Icon } from "@/components/ui/Icon";
@@ -878,6 +878,13 @@ const MessageRow = memo(function MessageRow({
 						}
 					/>
 				) : null}
+				{foldedRecords && foldedRecords.length > 0 ? (
+					<TurnRecords
+						records={foldedRecords}
+						highlightedRecordId={highlightedRecordId}
+						agentLabel={agentLabel}
+					/>
+				) : null}
 				{message.content !== "" ? (
 					<MessageContent content={message.content} collapsible />
 				) : liveText ? (
@@ -890,9 +897,6 @@ const MessageRow = memo(function MessageRow({
 					onRespond={onRichBlockRespond}
 					onRespondGroup={onRichBlockGroupRespond}
 				/>
-				{foldedRecords && foldedRecords.length > 0 ? (
-					<ProtocolRecords records={foldedRecords} highlightedRecordId={highlightedRecordId} />
-				) : null}
 				{processing ? <p className="st-message-processing">正在回复…</p> : null}
 				{terminal ? <p className={`st-message-terminal is-${terminal.status}`}>{terminalLabel}</p> : null}
 				{terminal?.status === "failed" && diagnostics ? (
@@ -1050,7 +1054,7 @@ export function MessageList({
 	const scrollKey = `superagentteam:scroll:${thread.id}`;
 	threadIdRef.current = thread.id;
 	const visibleMessages = useMemo(() => messages.filter((message) => !isRetryFragment(message)), [messages]);
-	const foldedRecords = useMemo(() => foldProtocolRecords(visibleMessages), [visibleMessages]);
+	const foldedRecords = useMemo(() => foldTurnRecords(visibleMessages), [visibleMessages]);
 	const topLevelMessages = useMemo(
 		() => visibleMessages.filter((message) => !foldedRecords.hiddenIds.has(message.id)),
 		[visibleMessages, foldedRecords],

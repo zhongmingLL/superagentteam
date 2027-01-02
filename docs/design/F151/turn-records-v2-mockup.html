@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>F151 round 2 · 每 turn 记录折叠（设计稿）</title>
+<style>
+	:root {
+		--st-canvas: #f8fbff;
+		--st-surface-1: #ffffff;
+		--st-surface-2: #f1f5f9;
+		--st-surface-3: #e8eef7;
+		--st-hairline: #e2e8f0;
+		--st-hairline-strong: #cbd5e1;
+		--st-ink: #0f172a;
+		--st-body: #334155;
+		--st-muted: #64748b;
+		--st-primary: #2563eb;
+		--st-font-body: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+		--st-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+	}
+	* { box-sizing: border-box; }
+	body {
+		margin: 0;
+		background: var(--st-canvas);
+		color: var(--st-body);
+		font-family: var(--st-font-body);
+		font-size: 14px;
+		line-height: 1.55;
+	}
+	.page { max-width: 980px; margin: 0 auto; padding: 28px 24px 48px; }
+	.page-title { font-size: 16px; font-weight: 700; color: var(--st-ink); margin: 0 0 4px; }
+	.page-sub { font-size: 12px; color: var(--st-muted); margin: 0 0 22px; }
+	.section-label {
+		display: inline-block; margin: 26px 0 10px; padding: 2px 8px;
+		border-radius: 999px; background: var(--st-primary); color: #fff;
+		font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+	}
+	.section-label.is-muted { background: var(--st-surface-3); color: var(--st-muted); }
+
+	/* message bubble (approximation of .st-message.is-agent / .st-message-stack) */
+	.bubble-row { display: flex; gap: 10px; align-items: flex-start; }
+	.avatar {
+		width: 26px; height: 26px; border-radius: 999px; flex: none;
+		display: inline-flex; align-items: center; justify-content: center;
+		background: #f59e0b; color: #fff; font-size: 12px; font-weight: 700; margin-top: 2px;
+	}
+	.bubble {
+		flex: 1; min-width: 0;
+		border: 1px solid var(--st-hairline);
+		border-radius: 12px;
+		background: var(--st-surface-1);
+		box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+		padding: 10px 14px 12px;
+	}
+	.meta { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 11px; }
+	.meta .name { font-weight: 700; color: var(--st-ink); }
+	.meta time { color: var(--st-muted); font-variant-numeric: tabular-nums; }
+	.reply-pill {
+		font-size: 11px; color: var(--st-muted); background: var(--st-surface-2);
+		border: 1px solid var(--st-hairline); border-radius: 999px; padding: 1px 8px;
+		max-width: 420px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+	}
+
+	/* execution rows (Thinking / 执行记录) — same visual family as live */
+	.exec { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 0; }
+	.exec-panel, .record-panel {
+		overflow: hidden;
+		border: 1px solid var(--st-hairline);
+		border-radius: 10px;
+		background: var(--st-surface-2);
+	}
+	.exec-head, .record-summary {
+		display: flex; align-items: center; gap: 6px;
+		padding: 6px 9px; cursor: pointer; user-select: none;
+		font-family: var(--st-font-mono); font-size: 10px; color: var(--st-muted);
+	}
+	.exec-head .chev, .record-summary .chev {
+		display: inline-flex; flex: none; transition: transform 150ms ease; transform: rotate(0deg);
+	}
+	details[open] > summary .chev { transform: rotate(90deg); }
+	.exec-preview { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.exec-label { font-weight: 600; color: var(--st-ink); }
+
+	/* F151 round 2: one folded row per record, under 执行记录, above response text */
+	.records { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 0; }
+	.record-panel { scroll-margin-top: 24px; }
+	.record-panel > summary { list-style: none; }
+	.record-panel > summary::-webkit-details-marker { display: none; }
+	.record-panel .record-kind { font-weight: 600; color: var(--st-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.record-panel .record-arrow { color: var(--st-muted); }
+	.record-panel .record-time { margin-left: auto; color: var(--st-muted); font-variant-numeric: tabular-nums; }
+	.record-panel .record-body {
+		padding: 0 10px 10px; color: var(--st-body); font-size: 12.5px;
+		border-top: 1px dashed var(--st-hairline);
+	}
+	.record-panel .record-body p { margin: 8px 0 0; }
+	.record-panel .record-body code {
+		font-family: var(--st-font-mono); font-size: 11px;
+		background: var(--st-surface-3); border-radius: 4px; padding: 0 4px;
+	}
+	.record-panel.is-jump-highlight { outline: 2px solid var(--st-primary); outline-offset: 2px; }
+
+	/* response body */
+	.response { margin-top: 8px; }
+	.response p { margin: 6px 0; }
+	.response strong { color: var(--st-ink); }
+	.response ul { margin: 6px 0; padding-left: 20px; }
+	.response li { margin: 3px 0; }
+	.response .check { color: var(--st-success); font-weight: 700; }
+
+	/* receipts line */
+	.receipts {
+		display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 8px;
+		border-top: 1px solid var(--st-hairline); font-size: 11px; color: var(--st-muted);
+	}
+	.receipt-chip { display: inline-flex; align-items: center; gap: 4px; }
+	.receipt-name { color: var(--st-ink); font-weight: 600; }
+	.receipt-link { color: var(--st-primary); }
+
+	/* label legend */
+	.legend { margin-top: 26px; border: 1px solid var(--st-hairline); border-radius: 10px; background: #fff; }
+	.legend table { width: 100%; border-collapse: collapse; font-size: 12px; }
+	.legend th, .legend td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--st-hairline); }
+	.legend th { font-size: 11px; color: var(--st-muted); font-weight: 600; }
+	.legend tr:last-child td { border-bottom: 0; }
+	.legend code { font-family: var(--st-font-mono); font-size: 11px; background: var(--st-surface-2); border-radius: 4px; padding: 1px 5px; }
+</style>
+</head>
+<body>
+<div class="page">
+	<h1 class="page-title">F151 round 2 · 每 turn 记录折叠（sop gate / post_message 等）— 设计稿</h1>
+	<p class="page-sub">operator 2027-01-02 反馈：① 不放最底下 → 放「执行记录」下面；每一条一个折叠（默认收起）；不写「协议记录」，写具体名称（<code>sop gate · design_gate</code>）。② <code>post_message</code> 同样折叠，写 <code>post_message Architect Agent → Coder Agent</code>；<code>cross_post_message</code> 会投递到其他 thread —— 投递卡片保持不变（不折）。</p>
+
+	<div class="section-label">默认态 · 折叠（每记录一行，位于执行记录下面 / 正文上面）</div>
+	<div class="bubble-row">
+		<span class="avatar" aria-hidden="true">A</span>
+		<div class="bubble">
+			<div class="meta">
+				<span class="name">Architect Agent</span>
+				<time>01/02 02:11</time>
+				<span class="reply-pill">↩ operator 其他（自行输入）：2A 常驻卡片——按推荐即可 →</span>
+			</div>
+			<div class="exec">
+				<div class="exec-panel">
+					<div class="exec-head">
+						<span class="chev">▸</span><span>🧠</span><span>Thinking</span>
+						<span class="exec-preview">Now seq 10 triggered this turn. Both Q1 and Q2 are decided: Q1: 1A 内存写…</span>
+					</div>
+				</div>
+				<div class="exec-panel">
+					<div class="exec-head">
+						<span class="chev">▸</span><span>🔧</span><span class="exec-label">执行记录 · 3 次工具调用 · 10s</span>
+					</div>
+				</div>
+			</div>
+			<div class="records" aria-label="本 turn 记录">
+				<details class="record-panel">
+					<summary class="record-summary">
+						<span class="chev">▸</span>
+						<span class="record-kind">sop gate · design_gate</span>
+						<span class="record-time">02:11</span>
+					</summary>
+					<div class="record-body">
+						<p><strong>design_gate 通过</strong>（signer: architect-agent，role=architect）· exactRevision <code>d75e4e1</code> · 决策：approved · 6 条证据</p>
+					</div>
+				</details>
+				<details class="record-panel">
+					<summary class="record-summary">
+						<span class="chev">▸</span>
+						<span class="record-kind">post_message <span class="record-arrow">Architect Agent → Coder Agent</span></span>
+						<span class="record-time">02:12</span>
+					</summary>
+					<div class="record-body">
+						<p>[任务派发] F021 实现：账目 Web 面板 · 新增账目（表单 + 校验 + 实时刷新）— design_gate 已过（approved @ d75e4e1），契约任务 <code>task:49a45f79</code> 派给你（impl → quality_gate → 回报 architect 开 review）。</p>
+					</div>
+				</details>
+			</div>
+			<div class="response">
+				<p>F021 kickoff 全链路闭环，coder 已进场：</p>
+				<p><strong>本 turn 完成</strong></p>
+				<ul>
+					<li><span class="check">✓</span> design_gate 签发：approved，signer architect-agent（lead），exactRevision d75e4e1，证据含两拍板消息（seq 9 / seq 10）+ 决议回写 commit + kickoff 设计稿 + 原型截图目录</li>
+					<li><span class="check">✓</span> 契约任务派发：task:49a45f79（entrustedWork 锁 feature:F021 / impl / d75e4e1）→ coder-agent 已持执行 lease（lease:69fae885，gen 1）并被唤醒</li>
+					<li><span class="check">✓</span> 告示牌：impl / baton=coder / nextSkill=tdd</li>
+				</ul>
+				<p><strong>后续流水：</strong>coder 交付 → quality_gate → 我开 review packet 派非作者 reviewer → merge → acceptance/close。无需 operator 介入，除非 review 或 merge 出现升级点。</p>
+			</div>
+			<div class="receipts">
+				<span>回话回执 ›</span>
+				<span class="receipt-chip">交给 <span class="receipt-name">Coder Agent</span> · 收到，已回复 · <span class="receipt-link">看回复 ↓</span></span>
+			</div>
+		</div>
+	</div>
+
+	<div class="section-label">展开态 · 逐条点开（示例：reviewer turn 的 6 条记录）</div>
+	<div class="bubble-row">
+		<span class="avatar" style="background:#2563eb" aria-hidden="true">R</span>
+		<div class="bubble">
+			<div class="meta">
+				<span class="name">Reviewer Agent</span>
+				<time>01/02 02:21</time>
+			</div>
+			<div class="exec">
+				<div class="exec-panel">
+					<div class="exec-head">
+						<span class="chev">▸</span><span>🔧</span><span class="exec-label">执行记录 · 12 次工具调用 · 2m49s</span>
+					</div>
+				</div>
+			</div>
+			<div class="records" aria-label="本 turn 记录">
+				<details class="record-panel">
+					<summary class="record-summary">
+						<span class="chev">▸</span>
+						<span class="record-kind">review ack</span>
+						<span class="record-time">02:21</span>
+					</summary>
+					<div class="record-body"><p>[review_ack] branch:feature/F021-web-add-entry @ 35062759480a</p></div>
+				</details>
+				<details class="record-panel" open>
+					<summary class="record-summary">
+						<span class="chev">▸</span>
+						<span class="record-kind">review verdict · approved</span>
+						<span class="record-time">02:22</span>
+					</summary>
+					<div class="record-body">
+						<p>Review verdict: APPROVED @ exact HEAD <code>35062759480abba4</code>（no P1/P2；3×P3 doc/evidence truth-sync，stance=accept，非阻断）</p>
+					</div>
+				</details>
+				<details class="record-panel">
+					<summary class="record-summary">
+						<span class="chev">▸</span>
+						<span class="record-kind">sop gate · review_gate</span>
+						<span class="record-time">02:22</span>
+					</summary>
+					<div class="record-body">
+						<p>review_gate 通过（signer: reviewer-agent，role=reviewer，非作者；exact HEAD <code>35062759480a</code>）· 7 条证据</p>
+					</div>
+				</details>
+				<details class="record-panel">
+					<summary class="record-summary">
+						<span class="chev">▸</span>
+						<span class="record-kind">post_message <span class="record-arrow">Reviewer Agent → Coder Agent</span></span>
+						<span class="record-time">02:22</span>
+					</summary>
+					<div class="record-body"><p>[review approved → merge] F021 review 通过，请按 merge_gate 合入 feature/F021-web-add-entry → main。</p></div>
+				</details>
+				<details class="record-panel">
+					<summary class="record-summary">
+						<span class="chev">▸</span>
+						<span class="record-kind">post_message <span class="record-arrow">Reviewer Agent → Architect Agent</span></span>
+						<span class="record-time">02:24</span>
+					</summary>
+					<div class="record-body"><p>[reviewer 操作纠正 → 请对同一 HEAD 重开 review packet] …</p></div>
+				</details>
+			</div>
+			<div class="response">
+				<p>## F021 Review Verdict: APPROVED …</p>
+			</div>
+			<div class="receipts">
+				<span>回话回执 ›</span>
+				<span class="receipt-chip">交给 <span class="receipt-name">Coder Agent</span> · 收到，已回复 · <span class="receipt-link">看回复 ↓</span></span>
+			</div>
+		</div>
+	</div>
+
+	<div class="section-label is-muted">标签规则（summary 用具体名称，不再出现「协议记录」）</div>
+	<div class="legend">
+		<table>
+			<thead><tr><th>来源记录</th><th>summary 文案</th></tr></thead>
+			<tbody>
+				<tr><td><code>extra.sopGate</code></td><td><code>sop gate · &lt;gateId&gt;</code>（例：<code>sop gate · design_gate</code>）</td></tr>
+				<tr><td><code>extra.targetAgentIds</code>（post_message，同 turn）</td><td><code>post_message &lt;From&gt; → &lt;To&gt;</code>（例：<code>post_message Architect Agent → Coder Agent</code>；多目标用「、」连接）</td></tr>
+				<tr><td><code>extra.reviewVerdict</code></td><td><code>review verdict · &lt;verdict&gt;</code>（例：<code>review verdict · approved</code>）</td></tr>
+				<tr><td><code>extra.reviewAck</code></td><td><code>review ack</code></td></tr>
+				<tr><td><code>extra.reviewRequest</code></td><td><code>review request</code></td></tr>
+				<tr><td><code>extra.taskDispatch</code></td><td><code>task dispatch</code></td></tr>
+				<tr><td>不折（保持独立气泡）</td><td><code>cross_post_message</code>（跨线程投递，保持不变）、<code>multi_mention</code>、<code>hold</code>、普通消息、无对应 response 的 fallback</td></tr>
+			</tbody>
+		</table>
+	</div>
+</div>
+</body>
+</html>

@@ -101,3 +101,5 @@ source_decision: "operator 2027-01-03：把 Playwright 使用经验整理成一�
 5. 保留 round 1 被认可的 SAT 硬事实（允许根 / `.playwright-mcp` / 五期踩坑表）与 e2e harness 接线。
 
 **验收**：skills catalog 仍 41 skills（20 base / 21 SOP）0 diagnostics；skills 测试 18 ✓；`check:sop-doc-sync`（41 skills）/ `check:doc-index` ✓；`build:offline` ✓；`npm run check` ✓；非作者 review。
+
+**落地**：PR #716 merged `14cc86030`（reviewed exact HEAD `02fcac5ce`，砚砚 approve，P1/P2 零）；PR CI run `53330981856` 8/8 绿（tests 4m3s / verify / e2e-browser 3m13s / build-check-test 等）、post-merge CI run `53331556801` success；runtime 部署 `14cc86030`（boot 400，health ready / write path ok）；live 读 runtime：catalog 41 skills / 20 base / 0 diagnostics，`superagentteam-playwright` SKILL.md 7029 bytes（含「先选对测试层」「Mock 只 mock 外部边界」），`refs/upstream-best-practices.md` 已消失，refs = 4 篇 SAT 适配版 + `UPSTREAM-LICENSE.md`。

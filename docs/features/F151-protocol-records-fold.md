@@ -39,6 +39,8 @@ source_decision: "operator 2027-01-02（四期复盘 Q4）：review 答复为什
 
 ### 补充（operator 2027-01-02 反馈）：记录正文去掉内层「展开」；长文本末尾给「收起」
 
+> **Status: implemented — PR #705 merged `07c276845`（reviewed exact HEAD `30fb54cba`，砚砚 approve，P1/P2 零）；PR CI run `53285715328` 7/7 绿、post-merge CI run `53286177711` success；runtime 部署 `07c276845`（boot 394，health ready）。live 复验：post_message 折叠展开 = 全文（无内层「展开」/无 clip）；>20 行长记录（post_message / quality_gate）末尾出现 icon「收起」→ 点击收合折叠；短记录（design_gate）无收起按钮。**
+
 - `TurnRecord` 正文直接渲染完整 `MessageContent`（不再套 `CollapsibleMarkdown`）：外层 `<details>` 折叠本身就是展开/收起，正文内不再出现「展开 / 收起」文字按钮。
 - 正文过长（沿用 `shouldFoldMarkdown` 阈值：> 20 行）且已展开时：正文末尾给一个 icon-only「收起」按钮（chevron-up；`aria-label="收起"` + `title="收起"`）——点击收合该 `<details>`，并把 summary 滚回视口（`scrollIntoView` smooth/center）。
 - 短记录（≤ 20 行）不显示「收起」按钮；`sop gate` 等长内容同样走该规则。

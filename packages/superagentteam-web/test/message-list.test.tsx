@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MessageList } from "@/components/chat/MessageList";
@@ -117,6 +117,35 @@ describe("message list", () => {
 		const image = screen.getByAltText("shot.png");
 		expect(image).toHaveAttribute("src", "/api/attachments/att_123?threadId=thread%3A1");
 		expect(screen.getByText("shot.png")).toBeInTheDocument();
+	});
+
+	it("F149: clicking an image attachment opens the lightbox (modifier-click keeps new-tab)", () => {
+		renderList({
+			messages: [
+				message({
+					content: "",
+					extra: {
+						attachments: [{ id: "att_123", fileName: "shot.png", mimeType: "image/png", size: 12 }],
+					},
+				}),
+			],
+		});
+		const link = screen.getByTitle("shot.png · image/png");
+		const plainClick = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+		fireEvent(link, plainClick);
+		expect(plainClick.defaultPrevented).toBe(true);
+		const dialog = screen.getByRole("dialog", { name: "图片预览" });
+		expect(within(dialog).getByRole("img")).toHaveAttribute(
+			"src",
+			"/api/attachments/att_123?threadId=thread%3A1",
+		);
+		fireEvent.keyDown(document, { key: "Escape" });
+		expect(screen.queryByRole("dialog", { name: "图片预览" })).not.toBeInTheDocument();
+
+		const metaClick = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, metaKey: true });
+		fireEvent(link, metaClick);
+		expect(metaClick.defaultPrevented).toBe(false);
+		expect(screen.queryByRole("dialog", { name: "图片预览" })).not.toBeInTheDocument();
 	});
 
 	it("renders document attachments as a file link instead of an image", () => {

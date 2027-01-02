@@ -27,11 +27,11 @@ source_decision: "operator 2027-01-02：点击图片不能弹出放大看细节 
 
 ## Acceptance Criteria
 
-- [ ] AC-1：`media_gallery` 图片缩略图可点击（按钮语义 + aria-label），点击弹出 lightbox 放大显示原图（`object-fit: contain`，不裁切）。
-- [ ] AC-2：lightbox 显示 caption；提供「查看原图 ↗」新标签链接；✕ / ESC / 点击背景都关闭。
-- [ ] AC-3：消息图片附件点击同样打开 lightbox（保留 Ctrl/Cmd/中键新标签打开）。
-- [ ] AC-4：窄屏 390px 下 lightbox 可用。
-- [ ] AC-5：web 定向测试 + `npm run check` + `build:offline` 绿；非作者 review。
+- [x] AC-1：`media_gallery` 图片缩略图可点击（按钮语义 + aria-label），点击弹出 lightbox 放大显示原图（`object-fit: contain`，不裁切）。
+- [x] AC-2：lightbox 显示 caption；提供「查看原图 ↗」新标签链接；✕ / ESC / 点击背景都关闭。
+- [x] AC-3：消息图片附件点击同样打开 lightbox（保留 Ctrl/Cmd/中键新标签打开）。
+- [x] AC-4：窄屏 390px 下 lightbox 可用。
+- [x] AC-5：web 定向测试 + `npm run check` + `build:offline` 绿；非作者 review。
 
 ## AC-E2E（0021；新 feature 必填，不可删除）
 
@@ -45,7 +45,15 @@ source_decision: "operator 2027-01-02：点击图片不能弹出放大看细节 
 - 「查看原图 ↗」：`<a href={url} target="_blank" rel="noreferrer">`（100% 像素细节可用新标签看）。
 - 焦点与滚动：打开时 `document.body.style.overflow = hidden`，关闭恢复；`role="dialog" aria-modal="true" aria-label="图片预览"`。
 
-## Open Questions（拍板卡）
+## 拍板记录
 
-- Q1 放大方式：1A 全屏 lightbox + 「查看原图」链接（推荐） / 1B 仅新标签打开原图 / 1C 可缩放拖拽（复杂）。
-- Q2 承载范围：2A `media_gallery` + 消息附件图片（推荐） / 2B 仅 `media_gallery`。
+- operator 2027-01-02（interactive 拍板卡 + 3 张设计稿截图 review）：**1A + 2A 按推荐** —— 全屏 lightbox + 「查看原图 ↗」链接；`media_gallery` 与消息附件图片都支持。
+
+## 实施记录
+
+- `components/chat/ImageLightbox.tsx`：`createPortal` 全屏遮罩 + contain 放大 + caption + 「查看原图 ↗」+ ✕；ESC / 点击背景关闭；`role="dialog" aria-modal="true" aria-label="图片预览"`；打开时锁 body 滚动、关闭恢复。
+- `RichBlocks.BlockMediaGallery`：缩略图改为 `<button type="button" aria-label="放大查看：<alt>">` + 右上 `⤢` 徽标（`cursor: zoom-in`）→ 点击打开 lightbox；点另一张切换。
+- `MessageList.MessageAttachments`：图片附件点击打开同一 lightbox（保留 `<a href>`：Ctrl/Cmd/Shift/Alt/中键仍新标签打开）。
+- `styles/global.css`：`.st-rich-gallery-open` / `.st-rich-gallery-zoom` / `.st-lightbox*` + `≤480px` 媒体查询（98vw / 78vh）。
+- tests：`test/rich-blocks-media-lightbox.test.tsx`（打开 / caption / 查看原图 / ✕ / 背景 / ESC / 切换）；`test/message-list.test.tsx` 增附件图片点击 lightbox（修饰键保持新标签）。
+- 验证：web 定向 2 files / 44 tests ✓；web 全量 496 tests ✓；`build:offline` ✓；`npm run check` ✓。

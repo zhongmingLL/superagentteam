@@ -8,6 +8,7 @@ import {
 
 import { requestWorkspaceOpen } from "@/lib/workspace-events";
 
+import { ImageLightbox, type LightboxImage } from "./ImageLightbox";
 import { MessageContent } from "./MessageContent";
 
 type RichBlock = RichMessageExtra["blocks"][number];
@@ -163,6 +164,7 @@ function BlockChecklist({ block }: { block: Record<string, unknown> }) {
 }
 
 function BlockMediaGallery({ block }: { block: Record<string, unknown> }) {
+	const [zoom, setZoom] = useState<LightboxImage | null>(null);
 	const title = text(block.title);
 	const items = list(block.items)
 		.map((item) => record(item))
@@ -178,7 +180,17 @@ function BlockMediaGallery({ block }: { block: Record<string, unknown> }) {
 			<div className="st-rich-gallery-grid">
 				{media.map((item, index) => (
 					<figure className="st-rich-gallery-item" key={`${item.url}-${index}`}>
-						<img src={item.url} alt={item.alt ?? item.caption ?? ""} loading="lazy" />
+						<button
+							type="button"
+							className="st-rich-gallery-open"
+							aria-label={`放大查看：${item.alt ?? item.caption ?? `图片 ${index + 1}`}`}
+							onClick={() => setZoom({ url: item.url, alt: item.alt, caption: item.caption })}
+						>
+							<img src={item.url} alt={item.alt ?? item.caption ?? ""} loading="lazy" />
+							<span className="st-rich-gallery-zoom" aria-hidden="true">
+								⤢
+							</span>
+						</button>
 						{item.caption ? <figcaption>{item.caption}</figcaption> : null}
 					</figure>
 				))}
@@ -186,6 +198,7 @@ function BlockMediaGallery({ block }: { block: Record<string, unknown> }) {
 			{items.length < list(block.items).length ? (
 				<p className="st-rich-note">还有 {list(block.items).length - items.length} 张未展示</p>
 			) : null}
+			<ImageLightbox image={zoom} onClose={() => setZoom(null)} />
 		</section>
 	);
 }
